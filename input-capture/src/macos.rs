@@ -213,7 +213,6 @@ enum ProducerEvent {
     Create(Position),
     Destroy(Position),
     SetCrossingModifier(Position, Option<CrossingModifier>),
-    Grab(Position),
     EventTapDisabled {
         recovery_generation: u64,
         interrupted_pos: Option<Position>,
@@ -225,9 +224,7 @@ enum ProducerEvent {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct TapRecovery {
     generation: u64,
-    /// Capture edge whose direct-channel `Begin` needs a matching
-    /// `AutoRelease`. This may be filled later by a `Grab` that was queued
-    /// immediately before the disabled-tap notification.
+    /// 需要配对发送 AutoRelease 的跨屏方向。
     interrupted_pos: Option<Position>,
     /// Set while holding the shared state lock before publishing AutoRelease.
     /// Carrying this bit into a superseding recovery generation prevents two
@@ -269,14 +266,6 @@ fn complete_event_tap_recovery(pending: &mut Option<TapRecovery>, generation: u6
         return false;
     }
     *pending = None;
-    true
-}
-
-fn defer_grab_during_tap_recovery(pending: &mut Option<TapRecovery>, position: Position) -> bool {
-    let Some(recovery) = pending.as_mut() else {
-        return false;
-    };
-    recovery.interrupted_pos.get_or_insert(position);
     true
 }
 
@@ -412,7 +401,11 @@ impl InputCaptureState {
         .ok_or(CaptureError::DisplayTopologyUnavailable)?;
         let location = CGPoint { x, y };
         self.enter_position = Some(location);
-        self.reset_cursor()
+        self.reset_cursor()?;
+        // 与 Begin 在同一次回调内完成捕获，避免异步隐藏光标的操作晚于 UU 接管。
+        self.hide_cursor()?;
+        self.current_pos = Some(position);
+        Ok(())
     }
 
     /// resets the cursor to the position, where the capture started
@@ -483,20 +476,6 @@ impl InputCaptureState {
                     // synchronously. If its first show request failed, the
                     // ordinary outer release is another chance to repair it.
                     self.retry_show_cursor_if_unowned("capture release");
-                }
-            }
-            ProducerEvent::Grab(pos) => {
-                if defer_grab_during_tap_recovery(&mut self.tap_recovery_pending, pos) {
-                    // `Begin` travels on the direct event channel, while Grab
-                    // travels on the producer channel. A tap disable can set
-                    // the shared recovery gate after Begin but before this
-                    // queued Grab is consumed. Record the edge for the
-                    // disabled event's AutoRelease, but do not re-hide the
-                    // cursor or restore capture ownership.
-                    log::debug!("discarding queued Grab({pos:?}) during CGEventTap recovery");
-                } else if self.current_pos.is_none() {
-                    self.hide_cursor()?;
-                    self.current_pos = Some(pos);
                 }
             }
             ProducerEvent::Create(p) => {
@@ -1024,39 +1003,38 @@ fn get_events(
     Ok(())
 }
 
-fn create_event_tap<'a>(
+// 只识别 UU 的输入进程。Mousehop 自己回放的移动也带有进程号，
+// 必须保留它的边缘检测，否则从对端移回本机会失效。
+fn is_uu_source(pid: i64) -> bool {
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return false;
+    };
+    if pid <= 0 || pid as u32 == std::process::id() {
+        return false;
+    }
+
+    let mut path = [0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: 缓冲区可写，大小与传给 proc_pidpath 的字节数一致。
+    let len = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
+    path.get(..len as usize).is_some_and(is_uu_executable)
+}
+
+fn is_uu_executable(path: &[u8]) -> bool {
+    path.ends_with(b"/Contents/Helpers/UURemoteServer")
+        || path.ends_with(b"/Contents/MacOS/UURemote")
+        || path.ends_with(b"/Contents/MacOS/UURemoteService")
+        || path.ends_with(b"/Contents/MacOS/UURemoteDaemon")
+        || path.ends_with(b"/Contents/XPCServices/UURemoteHelper.xpc/Contents/MacOS/UURemoteHelper")
+}
+
+fn event_tap_callback(
     client_state: Arc<Mutex<InputCaptureState>>,
     notify_tx: Sender<ProducerEvent>,
     event_tx: Sender<(Position, CaptureEvent)>,
-) -> Result<(CGEventTap<'a>, Arc<OnceLock<usize>>), MacosCaptureCreationError> {
-    // Shared slot for the tap's mach port pointer. Stored as `usize`
-    // because raw pointers aren't `Send`, but the integer
-    // representation is — and CGEventTapEnable is documented as
-    // thread-safe. Set immediately after CGEventTap::new returns;
-    // read by the callback to recover from either disabled-tap notification.
-    let tap_mach_port: Arc<OnceLock<usize>> = Arc::new(OnceLock::new());
-    let tap_mach_port_cb = Arc::clone(&tap_mach_port);
-
-    let cg_events_of_interest: Vec<CGEventType> = vec![
-        CGEventType::LeftMouseDown,
-        CGEventType::LeftMouseUp,
-        CGEventType::RightMouseDown,
-        CGEventType::RightMouseUp,
-        CGEventType::OtherMouseDown,
-        CGEventType::OtherMouseUp,
-        CGEventType::MouseMoved,
-        CGEventType::LeftMouseDragged,
-        CGEventType::RightMouseDragged,
-        CGEventType::OtherMouseDragged,
-        CGEventType::ScrollWheel,
-        CGEventType::KeyDown,
-        CGEventType::KeyUp,
-        CGEventType::FlagsChanged,
-    ];
-
-    let event_tap_callback = move |_proxy: CGEventTapProxy,
-                                   event_type: CGEventType,
-                                   cg_ev: &CGEvent| {
+    tap_mach_port_cb: Arc<OnceLock<usize>>,
+    is_uu_source: impl Fn(i64) -> bool + Send,
+) -> impl Fn(CGEventTapProxy, CGEventType, &CGEvent) -> CallbackResult + Send {
+    move |_proxy, event_type, cg_ev| {
         // The daemon posts this same-position MouseMoved event to
         // reset macOS's screen-saver idle timer while capture is on a
         // peer. Let WindowServer consume it, but do not turn it into a
@@ -1126,8 +1104,25 @@ fn create_event_tap<'a>(
             return CallbackResult::Keep;
         }
 
-        // Are we in a client?
+        // 仅在可能转发或跨屏时查询来源，普通本机移动不需要查询进程。
+        let from_uu = || {
+            is_uu_source(cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID))
+        };
         if let Some(current_pos) = state.current_pos {
+            if !matches!(
+                event_type,
+                CGEventType::KeyDown | CGEventType::KeyUp | CGEventType::FlagsChanged
+            ) && from_uu()
+            {
+                // 先归还光标，保留触发接管的原始事件。AutoRelease 与 Begin 共用
+                // 有序队列，外层会清理对端按键且不会把光标移回屏幕边缘。
+                state.current_pos = None;
+                state.retry_show_cursor_if_unowned("UU 接管");
+                drop(state);
+                log::info!("UU 鼠标接管本机，结束向 {current_pos:?} 的转发");
+                let _ = event_tx.blocking_send((current_pos, CaptureEvent::AutoRelease));
+                return CallbackResult::Keep;
+            }
             capture_position = Some(current_pos);
             get_events(&event_type, cg_ev, &mut res_events).unwrap_or_else(|e| {
                 log::error!("Failed to get events: {e}");
@@ -1148,6 +1143,10 @@ fn create_event_tap<'a>(
         {
             // Did we cross a barrier?
             if let Some(new_pos) = state.crossed(cg_ev) {
+                // UU 移到边缘时也要留在本机。
+                if from_uu() {
+                    return CallbackResult::Keep;
+                }
                 // About to commit the cross — final gate: skip if the
                 // host is locked, since the lock screen consumes
                 // keyboard before our tap sees it and allowing the
@@ -1177,9 +1176,10 @@ fn create_event_tap<'a>(
                     let normalized_cursor =
                         normalize_cursor_in_layout(&state.display_layout, cursor_point);
                     let cursor = Some(cursor_point);
-                    state
-                        .start_capture(cg_ev, new_pos)
-                        .unwrap_or_else(|e| log::warn!("{e}"));
+                    if let Err(error) = state.start_capture(cg_ev, new_pos) {
+                        log::warn!("无法开始跨屏捕获，保留本机输入，{error}");
+                        return CallbackResult::Keep;
+                    }
                     // The crossing is a MouseMoved event, but Quartz carries
                     // the currently-held per-side modifier device bits on it.
                     // Emit this snapshot immediately after Begin so modifiers
@@ -1189,9 +1189,6 @@ fn create_event_tap<'a>(
                         normalized_cursor,
                     });
                     res_events.extend(modifier_snapshot(cg_ev.get_flags()));
-                    notify_tx
-                        .blocking_send(ProducerEvent::Grab(new_pos))
-                        .expect("Failed to send notification");
                 }
             }
         }
@@ -1241,7 +1238,46 @@ fn create_event_tap<'a>(
         } else {
             CallbackResult::Keep
         }
-    };
+    }
+}
+
+fn create_event_tap<'a>(
+    client_state: Arc<Mutex<InputCaptureState>>,
+    notify_tx: Sender<ProducerEvent>,
+    event_tx: Sender<(Position, CaptureEvent)>,
+) -> Result<(CGEventTap<'a>, Arc<OnceLock<usize>>), MacosCaptureCreationError> {
+    // Shared slot for the tap's mach port pointer. Stored as `usize`
+    // because raw pointers aren't `Send`, but the integer
+    // representation is — and CGEventTapEnable is documented as
+    // thread-safe. Set immediately after CGEventTap::new returns;
+    // read by the callback to recover from either disabled-tap notification.
+    let tap_mach_port: Arc<OnceLock<usize>> = Arc::new(OnceLock::new());
+    let tap_mach_port_cb = Arc::clone(&tap_mach_port);
+
+    let cg_events_of_interest: Vec<CGEventType> = vec![
+        CGEventType::LeftMouseDown,
+        CGEventType::LeftMouseUp,
+        CGEventType::RightMouseDown,
+        CGEventType::RightMouseUp,
+        CGEventType::OtherMouseDown,
+        CGEventType::OtherMouseUp,
+        CGEventType::MouseMoved,
+        CGEventType::LeftMouseDragged,
+        CGEventType::RightMouseDragged,
+        CGEventType::OtherMouseDragged,
+        CGEventType::ScrollWheel,
+        CGEventType::KeyDown,
+        CGEventType::KeyUp,
+        CGEventType::FlagsChanged,
+    ];
+
+    let event_tap_callback = event_tap_callback(
+        client_state,
+        notify_tx,
+        event_tx,
+        tap_mach_port_cb,
+        is_uu_source,
+    );
 
     let tap = CGEventTap::new(
         CGEventTapLocation::Session,
@@ -1817,6 +1853,162 @@ mod event_tap_tests {
     use super::*;
 
     #[test]
+    fn uu_source_requires_a_known_executable() {
+        assert!(is_uu_executable(
+            b"/Applications/UURemote.app/Contents/Helpers/UURemoteServer"
+        ));
+        assert!(is_uu_executable(
+            b"/Users/test/Applications/UURemote.app/Contents/MacOS/UURemote"
+        ));
+        assert!(!is_uu_executable(
+            b"/Applications/Mousehop.app/Contents/MacOS/mousehop"
+        ));
+        assert!(!is_uu_executable(
+            b"/Applications/UURemote.app/Contents/Helpers/UURemoteServerOld"
+        ));
+        for pid in [-1, 0, i64::from(std::process::id()), i64::MAX] {
+            assert!(!is_uu_source(pid));
+        }
+    }
+
+    fn mouse_event(kind: CGEventType, pid: i64) -> CGEvent {
+        let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState).unwrap();
+        let event = CGEvent::new_mouse_event(
+            source,
+            kind,
+            CGPoint { x: 0.0, y: 123.0 },
+            core_graphics::event::CGMouseButton::Left,
+        )
+        .unwrap();
+        event.set_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID, pid);
+        event.set_double_value_field(EventField::MOUSE_EVENT_DELTA_X, -4.0);
+        event
+    }
+
+    #[test]
+    fn uu_pointer_takes_back_capture_once_and_stays_local_at_the_edge() {
+        let mut state = InputCaptureState::new().unwrap();
+        state.current_pos = Some(Position::Left);
+        state.active_clients.insert(Position::Left);
+        state.display_layout = DisplayLayout::new([(0, 0, 1920, 1080)]);
+        let state = Arc::new(Mutex::new(state));
+        let (notify_tx, mut notifications) = mpsc::channel(8);
+        let (event_tx, mut events) = mpsc::channel(8);
+        let callback =
+            event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default(), |pid| {
+                pid == 990
+            });
+
+        // 既要处理先点击，也要处理先移动的接管。直接调用回调，不向桌面发事件。
+        for kind in [
+            CGEventType::LeftMouseDown,
+            CGEventType::LeftMouseDragged,
+            CGEventType::LeftMouseUp,
+            CGEventType::MouseMoved,
+            CGEventType::LeftMouseDown,
+            CGEventType::LeftMouseUp,
+        ] {
+            let event = mouse_event(kind, 990);
+            assert!(
+                matches!(
+                    callback(std::ptr::null(), kind, &event),
+                    CallbackResult::Keep
+                ),
+                "本机必须收到 {kind:?}"
+            );
+            assert_eq!(event.get_type() as u32, kind as u32);
+            assert_eq!(state.blocking_lock().current_pos, None);
+        }
+        assert_eq!(
+            events.try_recv().unwrap(),
+            (Position::Left, CaptureEvent::AutoRelease)
+        );
+        assert!(events.try_recv().is_err());
+        assert!(notifications.try_recv().is_err());
+
+        state.blocking_lock().current_pos = Some(Position::Right);
+        let motion = mouse_event(CGEventType::MouseMoved, 990);
+        assert!(matches!(
+            callback(std::ptr::null(), motion.get_type(), &motion),
+            CallbackResult::Keep
+        ));
+        assert_eq!(
+            events.try_recv().unwrap(),
+            (Position::Right, CaptureEvent::AutoRelease)
+        );
+        assert!(events.try_recv().is_err());
+    }
+
+    #[test]
+    fn ordinary_input_still_forwards_and_disconnect_restores_local_clicks() {
+        let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
+        let (notify_tx, _notifications) = mpsc::channel(8);
+        let (event_tx, mut events) = mpsc::channel(8);
+        let callback = event_tap_callback(
+            state.clone(),
+            notify_tx,
+            event_tx,
+            Arc::default(),
+            is_uu_source,
+        );
+        for pos in [Position::Right, Position::Left] {
+            {
+                let mut state = state.blocking_lock();
+                futures::executor::block_on(
+                    state.handle_producer_event(ProducerEvent::Create(pos)),
+                )
+                .unwrap();
+                state.current_pos = Some(pos);
+            }
+            for (kind, pressed) in [
+                (CGEventType::LeftMouseDown, 1),
+                (CGEventType::LeftMouseUp, 0),
+            ] {
+                let event = mouse_event(kind, 0);
+                assert!(matches!(
+                    callback(std::ptr::null(), kind, &event),
+                    CallbackResult::Drop
+                ));
+                assert_eq!(
+                    events.try_recv().unwrap(),
+                    (
+                        pos,
+                        CaptureEvent::Input(Event::Pointer(PointerEvent::Button {
+                            time: 0,
+                            button: BTN_LEFT,
+                            state: pressed,
+                        }))
+                    )
+                );
+            }
+            for down in [true, false] {
+                let source = CGEventSource::new(CGEventSourceStateID::Private).unwrap();
+                let event = CGEvent::new_keyboard_event(source, 0, down).unwrap();
+                assert!(matches!(
+                    callback(std::ptr::null(), event.get_type(), &event),
+                    CallbackResult::Drop
+                ));
+                assert!(matches!(events.try_recv().unwrap(),
+                    (edge, CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { state, .. })))
+                        if edge == pos && state == u8::from(down)));
+            }
+
+            futures::executor::block_on(
+                state
+                    .blocking_lock()
+                    .handle_producer_event(ProducerEvent::Destroy(pos)),
+            )
+            .unwrap();
+            let click = mouse_event(CGEventType::LeftMouseDown, 0);
+            assert!(matches!(
+                callback(std::ptr::null(), click.get_type(), &click),
+                CallbackResult::Keep
+            ));
+            assert!(events.try_recv().is_err());
+        }
+    }
+
+    #[test]
     fn disabled_tap_transition_clears_capture_and_reports_it_exactly_once() {
         let mut current_pos = Some(Position::Bottom);
         let mut generation = 0;
@@ -1896,13 +2088,12 @@ mod event_tap_tests {
     }
 
     #[test]
-    fn queued_grab_is_folded_into_the_shared_recovery_gate() {
-        let mut current_pos = None;
+    fn disabled_tap_recovery_claim_survives_a_second_interruption() {
+        let mut current_pos = Some(Position::Left);
         let mut generation = 0;
         let mut pending = None;
         let _ = event_tap_disabled_transition(&mut current_pos, &mut generation, &mut pending);
 
-        assert!(defer_grab_during_tap_recovery(&mut pending, Position::Left));
         assert_eq!(
             pending,
             Some(TapRecovery {
@@ -1927,12 +2118,6 @@ mod event_tap_tests {
             claim_tap_recovery_auto_release(&mut pending, 2),
             TapRecoveryClaim::SupersededOrClaimed
         );
-
-        let mut no_recovery = None;
-        assert!(!defer_grab_during_tap_recovery(
-            &mut no_recovery,
-            Position::Right
-        ));
     }
 }
 
