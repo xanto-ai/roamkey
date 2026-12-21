@@ -20,7 +20,13 @@ pub use input_event::{CrossingModifier, scancode};
 
 mod connect;
 mod connect_async;
+pub mod group;
 mod listen;
+
+pub use group::{
+    DeviceOs, DeviceStatus, DeviceTile, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo,
+    OwnerStatus, Role,
+};
 
 pub use connect::{FrontendEventReader, FrontendRequestWriter, connect, connect_once};
 pub use connect_async::{AsyncFrontendEventReader, AsyncFrontendRequestWriter, connect_async};
@@ -416,6 +422,25 @@ pub struct ClientConfig {
     /// user's selection.
     #[serde(default)]
     pub crossing_modifier: CrossingModifier,
+    /// Certificate fingerprint the peer is expected to present. Always
+    /// set on connections created by discovery; recorded on a legacy
+    /// manual connection once it is recognized. `None` (the default,
+    /// and every legacy connection) means the peer is not verified.
+    #[serde(default)]
+    pub fingerprint: Option<String>,
+    /// Created automatically by discovery (as opposed to added by the
+    /// user). Defaults to `false`.
+    #[serde(default)]
+    pub managed: bool,
+    /// The pointer has entered this computer at least once. Only
+    /// meaningful for [`Self::managed`] connections: until it is set, no
+    /// clipboard text or files flow over them in either direction (an
+    /// advertisement is unauthenticated, so a connection created from one
+    /// is trusted with data only after the user moved into it). Manual
+    /// connections ignore it. Defaults to `false` and is left out of the
+    /// JSON while false, so existing messages keep their form.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub entered: bool,
 }
 
 impl Default for ClientConfig {
@@ -435,6 +460,9 @@ impl Default for ClientConfig {
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
+            fingerprint: None,
+            managed: false,
+            entered: false,
         }
     }
 }
@@ -451,6 +479,12 @@ impl ClientConfig {
             file_receive: true,
             ..Self::default()
         }
+    }
+
+    /// Clipboard and file sharing with this connection waits for the
+    /// first entry (see [`Self::entered`]).
+    pub fn awaits_first_entry(&self) -> bool {
+        self.managed && !self.entered
     }
 }
 
@@ -775,6 +809,33 @@ pub enum FrontendEvent {
     /// Something the user tried (or a peer did) around file transfer
     /// that cannot work on the devices involved.
     FileTransferNotice(FileTransferNotice),
+    /// V01: name, LAN address and identity of this computer. Sent on
+    /// Sync and whenever the name or address changes.
+    LocalIdentity(LocalIdentity),
+    /// V02: current role and, on a member, the host it belongs to.
+    /// Sent on Sync and whenever the role, the owner or the owner's
+    /// status changes.
+    Role {
+        role: Role,
+        owner: Option<OwnerInfo>,
+    },
+    /// V03: hosts seen nearby and the decision pending for the user.
+    /// Sent on Sync and on every change. Always empty on a host.
+    NearbyHosts {
+        hosts: Vec<HostInfo>,
+        prompt: JoinPrompt,
+    },
+    /// V04: the host's device list. Sent on Sync and on every change.
+    /// Always empty when this computer is not the host.
+    Devices(Vec<DeviceTile>),
+    /// V05: a discovery round started.
+    DiscoveryStarted,
+    /// V06: a discovery round finished, with the number of computers
+    /// that appeared during it.
+    DiscoveryFinished { new_devices: u32 },
+    /// V07: the "ask before joining a host" setting. Sent on Sync and
+    /// after [`FrontendRequest::SetRequireJoinConfirm`].
+    RequireJoinConfirm(bool),
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -920,6 +981,25 @@ pub enum FrontendRequest {
     /// Turn starting RoamKey at login on or off. The daemon replies
     /// with [`FrontendEvent::LaunchAtLogin`].
     SetLaunchAtLogin(bool),
+    /// Q01: make this computer the host and start a discovery round.
+    BecomeHost,
+    /// Q02: stop being the host and return to standby.
+    ExitHost,
+    /// Q03: start another discovery round (host only).
+    Discover,
+    /// Q04: join (or reconnect to) the host with this certificate
+    /// fingerprint.
+    JoinHost(String),
+    /// Q05: do not join the host with this fingerprint; it is not
+    /// asked about again while the daemon runs.
+    DeclineHost(String),
+    /// Q06: disconnect from the host this computer belongs to.
+    DisconnectFromHost,
+    /// Q07: turn "ask before joining a host" on or off.
+    SetRequireJoinConfirm(bool),
+    /// Q08: move an outgoing client to another side of the host,
+    /// swapping with the client already there.
+    MoveDevice(ClientHandle, Position),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -1294,6 +1374,129 @@ mod tests {
             let decoded: FrontendEvent = serde_json::from_str(&json).unwrap();
             assert_eq!(format!("{decoded:?}"), format!("{event:?}"));
         }
+    }
+
+    #[test]
+    fn group_requests_and_events_round_trip_json() {
+        let fp = "sample-fingerprint".to_string();
+        let requests = [
+            FrontendRequest::BecomeHost,
+            FrontendRequest::ExitHost,
+            FrontendRequest::Discover,
+            FrontendRequest::JoinHost(fp.clone()),
+            FrontendRequest::DeclineHost(fp.clone()),
+            FrontendRequest::DisconnectFromHost,
+            FrontendRequest::SetRequireJoinConfirm(true),
+            FrontendRequest::MoveDevice(7, Position::Top),
+        ];
+        for request in requests {
+            let json = serde_json::to_string(&request).unwrap();
+            let decoded: FrontendRequest = serde_json::from_str(&json).unwrap();
+            assert_eq!(format!("{decoded:?}"), format!("{request:?}"));
+        }
+        let address = Some("192.0.2.5".parse().unwrap());
+        let events = [
+            FrontendEvent::LocalIdentity(LocalIdentity {
+                name: "sample-desk".into(),
+                address,
+                fingerprint: fp.clone(),
+                os: DeviceOs::Linux,
+            }),
+            FrontendEvent::LocalIdentity(LocalIdentity {
+                name: "sample-desk".into(),
+                address: None,
+                fingerprint: fp.clone(),
+                os: DeviceOs::Macos,
+            }),
+            FrontendEvent::Role {
+                role: Role::Standby,
+                owner: None,
+            },
+            FrontendEvent::Role {
+                role: Role::Member,
+                owner: Some(OwnerInfo {
+                    fingerprint: fp.clone(),
+                    name: "sample-host".into(),
+                    address,
+                    status: OwnerStatus::Offline,
+                }),
+            },
+            FrontendEvent::NearbyHosts {
+                hosts: vec![HostInfo {
+                    fingerprint: fp.clone(),
+                    name: "sample-host".into(),
+                    address: None,
+                    os: Some(DeviceOs::Windows),
+                }],
+                prompt: JoinPrompt::Confirm {
+                    fingerprint: fp.clone(),
+                },
+            },
+            FrontendEvent::Devices(vec![DeviceTile {
+                key: "handle:1".into(),
+                handle: Some(1),
+                fingerprint: None,
+                name: "sample-pc".into(),
+                os: None,
+                address,
+                side: Some(Position::Left),
+                status: DeviceStatus::Connecting,
+            }]),
+            FrontendEvent::DiscoveryStarted,
+            FrontendEvent::DiscoveryFinished { new_devices: 2 },
+            FrontendEvent::RequireJoinConfirm(false),
+        ];
+        for event in events {
+            let json = serde_json::to_string(&event).unwrap();
+            let decoded: FrontendEvent = serde_json::from_str(&json).unwrap();
+            assert_eq!(format!("{decoded:?}"), format!("{event:?}"));
+        }
+    }
+
+    #[test]
+    fn client_config_group_fields_default_and_round_trip() {
+        // A client serialized before the fields existed still decodes,
+        // unverified and not managed.
+        let mut value = serde_json::to_value(ClientConfig::default()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        object.remove("fingerprint");
+        object.remove("managed");
+        let legacy: ClientConfig = serde_json::from_value(value).unwrap();
+        assert_eq!(legacy.fingerprint, None);
+        assert!(!legacy.managed);
+        assert_eq!(legacy, ClientConfig::default());
+
+        let cfg = ClientConfig {
+            fingerprint: Some("sample-fingerprint".into()),
+            managed: true,
+            ..ClientConfig::new_connection()
+        };
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert_eq!(serde_json::from_str::<ClientConfig>(&json).unwrap(), cfg);
+    }
+
+    #[test]
+    fn client_config_entered_is_omitted_while_false_and_round_trips() {
+        let json = serde_json::to_string(&ClientConfig::new_connection()).unwrap();
+        assert!(!json.contains("entered"), "{json}");
+        let managed = ClientConfig {
+            managed: true,
+            ..ClientConfig::new_connection()
+        };
+        assert!(managed.awaits_first_entry());
+        let entered = ClientConfig {
+            entered: true,
+            ..managed
+        };
+        assert!(!entered.awaits_first_entry());
+        let json = serde_json::to_string(&entered).unwrap();
+        assert!(json.contains("\"entered\":true"), "{json}");
+        assert_eq!(
+            serde_json::from_str::<ClientConfig>(&json).unwrap(),
+            entered
+        );
+        // Manual connections never wait, whatever the flag says.
+        assert!(!ClientConfig::new_connection().awaits_first_entry());
     }
 
     #[test]

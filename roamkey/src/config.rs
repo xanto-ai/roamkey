@@ -18,8 +18,10 @@ use toml_edit::{self, DocumentMut};
 use roamkey_cli::CliArgs;
 use roamkey_ipc::{
     ClipboardSuppression, ConnectionMode, CrossingModifier, DEFAULT_PORT, IncomingPeerConfig,
-    Position,
+    Position, Role,
 };
+
+use crate::group::GroupSettings;
 
 use input_event::scancode::{
     self,
@@ -213,6 +215,64 @@ struct ConfigToml {
     /// shown (whatever the user answered). Absent means no; only `true`
     /// is ever written.
     firewall_prompted: Option<bool>,
+    /// What this computer is (data-model E01). Absent in configs written
+    /// before roles existed: the role is then inferred from the content
+    /// ([`infer_role`]) and only written once it really changes.
+    role: Option<Role>,
+    /// Certificate fingerprint of the host this computer belongs to.
+    owner: Option<String>,
+    /// Computer name of `owner`, shown while it is offline.
+    owner_name: Option<String>,
+    /// Ask before joining a host. Absent means no; only `true` is written.
+    require_join_confirm: Option<bool>,
+    /// The user disconnected from the host; no automatic joining until
+    /// they act. Absent means no; only `true` is written.
+    suspended: Option<bool>,
+}
+
+/// Role of a configuration without a `role` key (research R02): outgoing
+/// connections mean the keyboard and mouse are here (host), even when
+/// there are authorized incoming peers as well; only authorized incoming
+/// peers means member; neither means standby.
+fn infer_role(has_clients: bool, has_authorized: bool) -> Role {
+    match (has_clients, has_authorized) {
+        (true, _) => Role::Host,
+        (false, true) => Role::Member,
+        (false, false) => Role::Standby,
+    }
+}
+
+impl ConfigToml {
+    fn inferred_role(&self) -> Role {
+        infer_role(
+            self.clients.as_ref().is_some_and(|c| !c.is_empty()),
+            self.authorized_fingerprints
+                .as_ref()
+                .is_some_and(|a| !a.is_empty()),
+        )
+    }
+
+    fn group_settings(&self) -> GroupSettings {
+        GroupSettings {
+            role: self.role.unwrap_or_else(|| self.inferred_role()),
+            owner: self.owner.clone(),
+            owner_name: self.owner_name.clone(),
+            require_join_confirm: self.require_join_confirm.unwrap_or(false),
+            suspended: self.suspended.unwrap_or(false),
+        }
+    }
+
+    fn set_group_settings(&mut self, settings: GroupSettings) {
+        // Keep `role` implicit while it equals what reading the file would
+        // infer anyway; once written it stays, so later changes to the
+        // clients or authorizations cannot flip it.
+        self.role =
+            (self.role.is_some() || settings.role != self.inferred_role()).then_some(settings.role);
+        self.owner = settings.owner.filter(|o| !o.is_empty());
+        self.owner_name = settings.owner_name.filter(|n| !n.is_empty());
+        self.require_join_confirm = settings.require_join_confirm.then_some(true);
+        self.suspended = settings.suspended.then_some(true);
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq)]
@@ -261,6 +321,18 @@ struct TomlClient {
     /// re-enabling the gate does not lose the user's selection.
     #[serde(default)]
     crossing_modifier: Option<CrossingModifier>,
+    /// Certificate fingerprint the peer must present (data-model E02).
+    /// Absent on legacy manual connections: the peer is not verified.
+    #[serde(default)]
+    fingerprint: Option<String>,
+    /// Created by discovery. Absent means no; only `true` is written.
+    #[serde(default)]
+    managed: Option<bool>,
+    /// The pointer has entered this (managed) computer at least once,
+    /// which opens clipboard and file sharing with it. Absent means no;
+    /// only `true` is written.
+    #[serde(default)]
+    entered: Option<bool>,
 }
 
 impl ConfigToml {
@@ -517,6 +589,12 @@ pub struct ConfigClient {
     pub command_as_ctrl: bool,
     pub require_crossing_modifier: bool,
     pub crossing_modifier: CrossingModifier,
+    /// See [`roamkey_ipc::ClientConfig::fingerprint`].
+    pub fingerprint: Option<String>,
+    /// See [`roamkey_ipc::ClientConfig::managed`].
+    pub managed: bool,
+    /// See [`roamkey_ipc::ClientConfig::entered`].
+    pub entered: bool,
 }
 
 impl From<TomlClient> for ConfigClient {
@@ -538,6 +616,9 @@ impl From<TomlClient> for ConfigClient {
         let command_as_ctrl = toml.command_as_ctrl.unwrap_or(false);
         let require_crossing_modifier = toml.require_crossing_modifier.unwrap_or(false);
         let crossing_modifier = toml.crossing_modifier.unwrap_or_default();
+        let fingerprint = toml.fingerprint;
+        let managed = toml.managed.unwrap_or(false);
+        let entered = toml.entered.unwrap_or(false);
         Self {
             ips,
             hostname,
@@ -554,6 +635,9 @@ impl From<TomlClient> for ConfigClient {
             command_as_ctrl,
             require_crossing_modifier,
             crossing_modifier,
+            fingerprint,
+            managed,
+            entered,
         }
     }
 }
@@ -607,6 +691,9 @@ impl From<ConfigClient> for TomlClient {
         // sprout new keys on every save.
         let mode = (client.mode != ConnectionMode::default()).then_some(client.mode);
         let network_locks = (!client.network_locks.is_empty()).then_some(client.network_locks);
+        let fingerprint = client.fingerprint;
+        let managed = client.managed.then_some(true);
+        let entered = client.entered.then_some(true);
         Self {
             hostname,
             host_name,
@@ -624,6 +711,9 @@ impl From<ConfigClient> for TomlClient {
             command_as_ctrl,
             require_crossing_modifier,
             crossing_modifier,
+            fingerprint,
+            managed,
+            entered,
         }
     }
 }
@@ -789,6 +879,27 @@ impl Config {
         self.config_toml
             .get_or_insert_with(Default::default)
             .firewall_prompted = prompted.then_some(true);
+    }
+
+    /// Role, owner and join settings (data-model E01). Without a stored
+    /// `role` the role is inferred from the clients and authorized peers
+    /// currently in the configuration (research R02).
+    pub fn group_settings(&self) -> GroupSettings {
+        self.config_toml
+            .as_ref()
+            .map(ConfigToml::group_settings)
+            .unwrap_or_default()
+    }
+
+    /// Store role, owner and join settings. Keys holding their default are
+    /// not written; `role` is written only once it differs from what would
+    /// be inferred, and stays written after that. Call it after
+    /// [`Self::set_clients`] and [`Self::set_authorized_keys`] when saving
+    /// everything, so the comparison sees the final content.
+    pub fn set_group_settings(&mut self, settings: GroupSettings) {
+        self.config_toml
+            .get_or_insert_with(Default::default)
+            .set_group_settings(settings);
     }
 
     /// public key fingerprints authorized for connection, with each
@@ -1036,6 +1147,9 @@ mod connection_mode_tests {
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
+            fingerprint: None,
+            managed: false,
+            entered: false,
         }
     }
 
@@ -1420,6 +1534,320 @@ mod connection_mode_tests {
         let args = Args::try_parse_from(["roamkey", "--hidden", "daemon"]).expect("parse");
         assert!(args.hidden);
         assert_eq!(args.command, Some(Command::Daemon));
+    }
+}
+
+/// Helpers for tests in other modules.
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use super::*;
+
+    /// A client as read from one `[[clients]]` table of `config.toml`.
+    pub(crate) fn client_from_toml(text: &str) -> ConfigClient {
+        toml::from_str::<TomlClient>(text)
+            .expect("parse client")
+            .into()
+    }
+}
+
+#[cfg(test)]
+mod group_settings_tests {
+    use super::*;
+
+    const FP_A: &str = "0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9";
+    const FP_B: &str = "f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f:f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f";
+
+    fn parse(text: &str) -> ConfigToml {
+        toml::from_str(text).expect("parse config.toml")
+    }
+
+    /// Serialize the way `Config::write_back` does and parse it again.
+    fn save_and_reload(config: &ConfigToml) -> (String, ConfigToml) {
+        let text = toml_edit::ser::to_string_pretty(config).expect("serialize config");
+        let reloaded = parse(&text);
+        (text, reloaded)
+    }
+
+    const ONE_CLIENT: &str =
+        "[[clients]]\nhostname = \"sample-peer.local\"\nposition = \"right\"\n";
+    const ONE_AUTHORIZED: &str = "[authorized_fingerprints]\n\"0a:1b\" = \"sample-desc\"\n";
+
+    #[test]
+    fn role_is_inferred_from_outgoing_clients_only() {
+        assert_eq!(parse(ONE_CLIENT).group_settings().role, Role::Host);
+    }
+
+    #[test]
+    fn role_is_inferred_from_authorized_peers_only() {
+        assert_eq!(parse(ONE_AUTHORIZED).group_settings().role, Role::Member);
+    }
+
+    #[test]
+    fn role_is_inferred_as_standby_without_either() {
+        assert_eq!(parse("").group_settings().role, Role::Standby);
+        assert_eq!(
+            ConfigToml::default().group_settings(),
+            GroupSettings::default()
+        );
+        // An empty list counts as none.
+        assert_eq!(
+            parse("clients = []\n[authorized_fingerprints]\n")
+                .group_settings()
+                .role,
+            Role::Standby
+        );
+    }
+
+    #[test]
+    fn role_is_inferred_as_host_with_both() {
+        let both = format!("{ONE_CLIENT}\n{ONE_AUTHORIZED}");
+        assert_eq!(parse(&both).group_settings().role, Role::Host);
+    }
+
+    #[test]
+    fn inferred_role_is_not_written_back() {
+        for text in ["", ONE_CLIENT, ONE_AUTHORIZED] {
+            let mut config = parse(text);
+            let settings = config.group_settings();
+            config.set_group_settings(settings.clone());
+            let (saved, reloaded) = save_and_reload(&config);
+            assert!(!saved.contains("role"), "{saved}");
+            assert_eq!(reloaded.group_settings(), settings);
+        }
+    }
+
+    #[test]
+    fn new_keys_at_their_defaults_are_not_written() {
+        let mut config = ConfigToml::default();
+        config.set_group_settings(GroupSettings::default());
+        let (saved, reloaded) = save_and_reload(&config);
+        for key in [
+            "role",
+            "owner",
+            "owner_name",
+            "require_join_confirm",
+            "suspended",
+        ] {
+            assert!(!saved.contains(key), "{key} written: {saved}");
+        }
+        assert_eq!(reloaded, config);
+        assert_eq!(reloaded.group_settings(), GroupSettings::default());
+
+        // Empty strings count as absent.
+        config.set_group_settings(GroupSettings {
+            owner: Some(String::new()),
+            owner_name: Some(String::new()),
+            ..Default::default()
+        });
+        let (saved, _) = save_and_reload(&config);
+        assert!(!saved.contains("owner"), "{saved}");
+    }
+
+    #[test]
+    fn group_settings_roundtrip_and_role_is_written_once_it_changes() {
+        let mut config = ConfigToml::default();
+        let member = GroupSettings {
+            role: Role::Member,
+            owner: Some(FP_A.into()),
+            owner_name: Some("sample-host".into()),
+            require_join_confirm: true,
+            suspended: true,
+        };
+        config.set_group_settings(member.clone());
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(saved.contains("role = \"member\""), "{saved}");
+        assert!(saved.contains("require_join_confirm = true"), "{saved}");
+        assert!(saved.contains("suspended = true"), "{saved}");
+        assert_eq!(reloaded.group_settings(), member);
+
+        // Back to standby: the role stays written (it would otherwise be
+        // inferred again from whatever the file holds).
+        let mut config = reloaded;
+        config.set_group_settings(GroupSettings::default());
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(saved.contains("role = \"standby\""), "{saved}");
+        assert!(!saved.contains("suspended"), "{saved}");
+        assert!(!saved.contains("require_join_confirm"), "{saved}");
+        assert_eq!(reloaded.group_settings(), GroupSettings::default());
+    }
+
+    #[test]
+    fn stored_role_wins_over_inference() {
+        let text = format!("role = \"standby\"\n{ONE_CLIENT}");
+        assert_eq!(parse(&text).group_settings().role, Role::Standby);
+        // A host that later loses its clients keeps its role.
+        let mut config = parse(ONE_CLIENT);
+        config.clients = None;
+        config.set_group_settings(GroupSettings {
+            role: Role::Host,
+            ..Default::default()
+        });
+        let (_, reloaded) = save_and_reload(&config);
+        assert_eq!(reloaded.group_settings().role, Role::Host);
+    }
+
+    fn sample_client(fingerprint: Option<&str>, managed: bool) -> ConfigClient {
+        let mut client: ConfigClient = parse(ONE_CLIENT).clients.unwrap().remove(0).into();
+        client.fingerprint = fingerprint.map(Into::into);
+        client.managed = managed;
+        client
+    }
+
+    #[test]
+    fn client_fingerprint_and_managed_roundtrip() {
+        let toml: TomlClient = sample_client(Some(FP_B), true).into();
+        assert_eq!(toml.fingerprint.as_deref(), Some(FP_B));
+        assert_eq!(toml.managed, Some(true));
+        let config = ConfigToml {
+            clients: Some(vec![toml]),
+            ..Default::default()
+        };
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(saved.contains("managed = true"), "{saved}");
+        let back: ConfigClient = reloaded.clients.unwrap().remove(0).into();
+        assert_eq!(back.fingerprint.as_deref(), Some(FP_B));
+        assert!(back.managed);
+    }
+
+    #[test]
+    fn client_fingerprint_and_managed_defaults_are_not_written() {
+        let toml: TomlClient = sample_client(None, false).into();
+        assert_eq!(toml.fingerprint, None);
+        assert_eq!(toml.managed, None);
+        let config = ConfigToml {
+            clients: Some(vec![toml.clone()]),
+            ..Default::default()
+        };
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(!saved.contains("fingerprint"), "{saved}");
+        assert!(!saved.contains("managed"), "{saved}");
+        assert_eq!(reloaded.clients.unwrap()[0], toml);
+    }
+
+    #[test]
+    fn client_entered_is_written_only_when_true() {
+        // Not entered yet: no key.
+        let toml: TomlClient = sample_client(Some(FP_A), true).into();
+        assert_eq!(toml.entered, None);
+        let config = ConfigToml {
+            clients: Some(vec![toml]),
+            ..Default::default()
+        };
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(!saved.contains("entered"), "{saved}");
+        let back: ConfigClient = reloaded.clients.unwrap().remove(0).into();
+        assert!(back.managed && !back.entered);
+
+        // Entered: `entered = true`, read back as such.
+        let mut client = sample_client(Some(FP_A), true);
+        client.entered = true;
+        let config = ConfigToml {
+            clients: Some(vec![client.into()]),
+            ..Default::default()
+        };
+        let (saved, reloaded) = save_and_reload(&config);
+        assert!(saved.contains("entered = true"), "{saved}");
+        let back: ConfigClient = reloaded.clients.unwrap().remove(0).into();
+        assert!(back.managed && back.entered);
+    }
+
+    #[test]
+    fn legacy_clients_read_as_not_entered_and_not_gated() {
+        // A `[[clients]]` table written before the key existed.
+        let back: ConfigClient = parse(ONE_CLIENT).clients.unwrap().remove(0).into();
+        assert!(!back.entered);
+        assert!(!back.managed, "a legacy client is manual, so never gated");
+    }
+
+    /// Everything a legacy sample sets, as read through the public types.
+    fn effective(config: &ConfigToml) -> (Vec<String>, HashMap<String, IncomingPeerConfig>) {
+        let clients = config
+            .clients
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|c| {
+                let c: ConfigClient = c.into();
+                let mut ips: Vec<_> = c.ips.iter().collect();
+                ips.sort();
+                format!(
+                    "{:?} {ips:?} {} {:?} {} {:?} {:?} {:?} {} {} {} {} {} {} {:?} {:?} {}",
+                    c.hostname,
+                    c.port,
+                    c.pos,
+                    c.active,
+                    c.enter_hook,
+                    c.mode,
+                    c.network_locks,
+                    c.clipboard_send,
+                    c.clipboard_receive,
+                    c.file_send,
+                    c.file_receive,
+                    c.command_as_ctrl,
+                    c.require_crossing_modifier,
+                    c.crossing_modifier,
+                    c.fingerprint,
+                    c.managed,
+                )
+            })
+            .collect();
+        (
+            clients,
+            config.authorized_fingerprints.clone().unwrap_or_default(),
+        )
+    }
+
+    /// The three sanitized configs from the 001 acceptance run: the
+    /// center Mac had two outgoing connections, the side Macs only
+    /// authorized incoming peers.
+    #[test]
+    fn legacy_samples_infer_roles_and_keep_their_settings() {
+        let samples = [
+            (
+                include_str!(
+                    "../../specs/001-default-on-sharing/acceptance/legacy-config-center.toml"
+                ),
+                Role::Host,
+            ),
+            (
+                include_str!(
+                    "../../specs/001-default-on-sharing/acceptance/legacy-config-left.toml"
+                ),
+                Role::Member,
+            ),
+            (
+                include_str!(
+                    "../../specs/001-default-on-sharing/acceptance/legacy-config-right.toml"
+                ),
+                Role::Member,
+            ),
+        ];
+        for (text, role) in samples {
+            let original = parse(text);
+            let settings = original.group_settings();
+            assert_eq!(settings.role, role);
+            assert_eq!(settings.owner, None);
+            assert!(!settings.require_join_confirm && !settings.suspended);
+
+            // What the daemon does on its first save after the upgrade.
+            let mut config = original.clone();
+            let clients: Vec<ConfigClient> = config
+                .clients
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .map(Into::into)
+                .collect();
+            config.clients =
+                (!clients.is_empty()).then(|| clients.into_iter().map(Into::into).collect());
+            config.set_group_settings(settings.clone());
+            let (saved, reloaded) = save_and_reload(&config);
+            assert!(!saved.contains("role"), "{saved}");
+            assert_eq!(reloaded.group_settings(), settings);
+            assert_eq!(effective(&reloaded), effective(&original));
+            assert_eq!(reloaded.release_bind, original.release_bind);
+            assert_eq!(reloaded.release_threshold_px, original.release_threshold_px);
+        }
     }
 }
 

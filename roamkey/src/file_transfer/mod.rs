@@ -28,21 +28,26 @@ pub(crate) mod paste_filter;
 pub(crate) mod tls;
 
 use std::collections::{HashMap, VecDeque};
+use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use roamkey_ipc::ClientHandle;
+use roamkey_ipc::group::normalize_fingerprint;
 use roamkey_proto::{CAP_FILE_DRAG_V1, FileOffer, PROTOCOL_CAPABILITIES};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
+use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 use webrtc_dtls::crypto::Certificate;
 
 use self::archive::Progress;
@@ -177,6 +182,134 @@ impl Offers {
     }
 }
 
+/// Open transfer streams by peer, so a peer that lost access can be cut
+/// off mid-transfer (S04): removing its authorization only refuses new
+/// connections.
+#[derive(Default)]
+struct ActiveStreams {
+    next: u64,
+    /// Stream id → (normalized peer fingerprint, its cancellation).
+    streams: HashMap<u64, (String, CancellationToken)>,
+}
+
+impl ActiveStreams {
+    fn register(&mut self, fingerprint: &str) -> (u64, CancellationToken) {
+        self.next = self.next.wrapping_add(1);
+        let token = CancellationToken::new();
+        self.streams
+            .insert(self.next, (peer_key(fingerprint), token.clone()));
+        (self.next, token)
+    }
+
+    /// Cancel and forget every stream with `fingerprint`; returns how many.
+    fn abort(&mut self, fingerprint: &str) -> usize {
+        let wanted = peer_key(fingerprint);
+        let before = self.streams.len();
+        self.streams.retain(|_, (peer, token)| {
+            let matched = *peer == wanted;
+            if matched {
+                token.cancel();
+            }
+            !matched
+        });
+        before - self.streams.len()
+    }
+}
+
+/// Comparable form of a certificate fingerprint.
+fn peer_key(fingerprint: &str) -> String {
+    normalize_fingerprint(fingerprint).unwrap_or_else(|| fingerprint.trim().to_lowercase())
+}
+
+/// A transfer stream with a known peer: registered in [`ActiveStreams`]
+/// while it lives, and failing with `ConnectionAborted` once
+/// [`FileTransfer::abort_peer`] cancels that peer. Dropping it (the
+/// task ending either way) closes the connection.
+pub(crate) struct Tracked<S> {
+    inner: S,
+    token: CancellationToken,
+    cancelled: Pin<Box<WaitForCancellationFutureOwned>>,
+    id: u64,
+    registry: Arc<Mutex<ActiveStreams>>,
+}
+
+impl<S> Tracked<S> {
+    fn new(inner: S, fingerprint: &str, registry: Arc<Mutex<ActiveStreams>>) -> Self {
+        let (id, token) = registry.lock().expect("lock").register(fingerprint);
+        Self {
+            inner,
+            cancelled: Box::pin(token.clone().cancelled_owned()),
+            token,
+            id,
+            registry,
+        }
+    }
+
+    /// `Err` once the peer was cut off; otherwise registers the waker so
+    /// a later cancellation wakes the pending read or write.
+    fn check(&mut self, cx: &mut Context<'_>) -> io::Result<()> {
+        if self.token.is_cancelled() || self.cancelled.as_mut().poll(cx).is_ready() {
+            return Err(io::Error::new(
+                io::ErrorKind::ConnectionAborted,
+                "file transfer aborted: the peer is no longer allowed",
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl<S> Drop for Tracked<S> {
+    fn drop(&mut self) {
+        if let Ok(mut registry) = self.registry.lock() {
+            registry.streams.remove(&self.id);
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Tracked<S> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        if let Err(e) = this.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut this.inner).poll_read(cx, buf)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Tracked<S> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.get_mut();
+        if let Err(e) = this.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut this.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        if let Err(e) = this.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut this.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        if let Err(e) = this.check(cx) {
+            return Poll::Ready(Err(e));
+        }
+        Pin::new(&mut this.inner).poll_shutdown(cx)
+    }
+}
+
 /// State shared between the service and spawned transfer tasks.
 struct PendingPush {
     expected: Option<String>,
@@ -190,6 +323,8 @@ struct Ctx {
     offers: Mutex<Offers>,
     pending_push: Mutex<HashMap<u64, PendingPush>>,
     events: UnboundedSender<TransferEvent>,
+    /// Every dialed or accepted transfer stream, by peer.
+    streams: Arc<Mutex<ActiveStreams>>,
 }
 
 impl Ctx {
@@ -206,8 +341,14 @@ impl Ctx {
             #[cfg(target_os = "macos")]
             drags: Default::default(),
             events,
+            streams: Default::default(),
         });
         (ctx, event_rx)
+    }
+
+    /// Register `stream` as a transfer with the peer `fingerprint`.
+    fn track<S>(&self, stream: S, fingerprint: &str) -> Tracked<S> {
+        Tracked::new(stream, fingerprint, self.streams.clone())
     }
 }
 
@@ -447,6 +588,14 @@ impl FileTransfer {
         if self.armed.as_ref().is_some_and(|(o, _)| o.id == offer_id) {
             self.disarm();
         }
+    }
+
+    /// Cut off every transfer with the peer `fingerprint` that is in
+    /// progress (fetches it makes from us, pushes, downloads and relays
+    /// through it). New connections are refused by the authorized list;
+    /// call this after removing it. Returns how many streams were aborted.
+    pub(crate) fn abort_peer(&self, fingerprint: &str) -> usize {
+        self.ctx.streams.lock().expect("lock").abort(fingerprint)
     }
 
     /// An outgoing client asked us to push `offer_id` to it.
@@ -711,7 +860,8 @@ async fn dial(
     ctx: &Ctx,
     addr: SocketAddr,
     fingerprint: String,
-) -> io::Result<tokio_rustls::client::TlsStream<TcpStream>> {
+) -> io::Result<Tracked<tokio_rustls::client::TlsStream<TcpStream>>> {
+    let peer = fingerprint.clone();
     let config = tls::client_config(&ctx.cert, fingerprint).map_err(io::Error::other)?;
     let tcp = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr))
         .await
@@ -723,7 +873,8 @@ async fn dial(
         })??;
     let _ = tcp.set_nodelay(true);
     let name = rustls::pki_types::ServerName::try_from(tls::SERVER_NAME).expect("static name");
-    TlsConnector::from(config).connect(name, tcp).await
+    let stream = TlsConnector::from(config).connect(name, tcp).await?;
+    Ok(ctx.track(stream, &peer))
 }
 
 async fn write_request<W: AsyncWrite + Unpin>(w: &mut W, kind: u8, id: u64) -> io::Result<()> {
@@ -752,7 +903,7 @@ async fn check_status<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<()> {
 /// or a PUSH answering one of our pulls.
 async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) -> io::Result<()> {
     let _ = tcp.set_nodelay(true);
-    let mut stream = acceptor.accept(tcp).await?;
+    let stream = acceptor.accept(tcp).await?;
     let fingerprint = stream
         .get_ref()
         .1
@@ -760,6 +911,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
         .and_then(|c| c.first())
         .map(|c| crate::crypto::generate_fingerprint(c))
         .ok_or_else(|| io::Error::other("peer presented no certificate"))?;
+    let mut stream = ctx.track(stream, &fingerprint);
     let mut magic = [0u8; 8];
     stream.read_exact(&mut magic).await?;
     if &magic != STREAM_MAGIC {
@@ -978,6 +1130,66 @@ mod tests {
         let stream = open_upstream(&ctx_b, &upstream(addr_a), id).await.unwrap();
         assert_eq!(receive(stream).await.unwrap(), b"files on");
         let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[tokio::test]
+    async fn abort_peer_stops_only_that_peers_transfers() {
+        let (a, b, c) = (cert(), cert(), cert());
+        let (ctx_a, _rx_a, addr_a) = node(&a, authorized(&[(&b, true)])).await;
+        let (ctx_b, _rx_b, _) = node(&b, authorized(&[])).await;
+        let payload: Vec<u8> = (0..3_000_000u32).map(|i| i as u8).collect();
+        let (id, src) = share(&ctx_a, &payload);
+        let upstream = Upstream::Client {
+            addr: addr_a,
+            fingerprint: fp(&a),
+        };
+        // A download from a is under way on b...
+        let from_a = open_upstream(&ctx_b, &upstream, id).await.unwrap();
+        // ...next to a transfer with another peer, c.
+        let (near, mut far) = tokio::io::duplex(64);
+        let mut with_c = ctx_b.track(near, &fp(&c));
+
+        // Matched in normalized form, like the fingerprints from config.
+        let aborted = ctx_b.streams.lock().unwrap().abort(&fp(&a).to_uppercase());
+        assert_eq!(aborted, 1);
+        assert!(receive(from_a).await.is_err());
+
+        with_c.write_all(b"still here").await.unwrap();
+        let mut got = [0u8; 10];
+        far.read_exact(&mut got).await.unwrap();
+        assert_eq!(&got, b"still here");
+        assert_eq!(ctx_b.streams.lock().unwrap().abort(&fp(&a)), 0);
+
+        // A stream unregisters itself when it ends.
+        drop(with_c);
+        assert!(ctx_b.streams.lock().unwrap().streams.is_empty());
+        let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[tokio::test]
+    async fn aborted_stream_fails_pending_reads_and_writes() {
+        let registry: Arc<Mutex<ActiveStreams>> = Default::default();
+        let (near, _far) = tokio::io::duplex(64);
+        let mut stream = Tracked::new(near, "AA:BB", registry.clone());
+        let (other, _other_far) = tokio::io::duplex(64);
+        let _other = Tracked::new(other, "cc:dd", registry.clone());
+        // A read waiting for data is woken by the abort.
+        let reader = async {
+            let mut buf = [0u8; 1];
+            stream.read(&mut buf).await
+        };
+        let abort = async {
+            tokio::task::yield_now().await;
+            registry.lock().unwrap().abort("aa:bb")
+        };
+        let (read, aborted) = tokio::join!(reader, abort);
+        assert_eq!(aborted, 1);
+        assert_eq!(read.unwrap_err().kind(), io::ErrorKind::ConnectionAborted);
+        assert_eq!(
+            stream.write_all(b"x").await.unwrap_err().kind(),
+            io::ErrorKind::ConnectionAborted
+        );
+        assert_eq!(registry.lock().unwrap().streams.len(), 1);
     }
 
     #[test]

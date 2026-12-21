@@ -23,8 +23,6 @@ use ksni::{
     menu::{MenuItem, StandardItem},
 };
 
-use crate::window::Window;
-
 #[derive(Debug)]
 enum TrayCmd {
     TogglePresent,
@@ -319,7 +317,7 @@ fn pixbuf_bbox_crop_argb32(pixbuf: &Pixbuf) -> Option<Icon> {
 /// Register the tray and arm the lifetime hold. The returned guard
 /// MUST be kept alive for as long as the tray should run — we stash
 /// it in a thread-local at the call site, mirroring the macOS code.
-pub(crate) fn setup(app: &adw::Application, window: &Window) -> gio::ApplicationHoldGuard {
+pub(crate) fn setup(app: &adw::Application, window: &gtk::Window) -> gio::ApplicationHoldGuard {
     let hold = app.hold();
     let (tx, rx) = async_channel::bounded::<TrayCmd>(8);
     let icon_pixmaps = render_tray_pixmaps();

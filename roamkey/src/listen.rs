@@ -1,6 +1,6 @@
 use futures::{Stream, StreamExt};
 use local_channel::mpsc::{Receiver, Sender, channel};
-use roamkey_ipc::IncomingPeerConfig;
+use roamkey_ipc::{IncomingPeerConfig, group::normalize_fingerprint};
 use roamkey_proto::{
     MAX_CLIPBOARD_SIZE, MAX_EVENT_SIZE, PROTOCOL_MAGIC, ProtoEvent, decode_clipboard_event,
     decode_display_layout_event, decode_fixed_event, encode_clipboard_event,
@@ -49,6 +49,78 @@ pub(crate) type ListenerSession = u64;
 struct AcceptedConnection {
     session: ListenerSession,
     conn: ArcConn,
+    /// Certificate fingerprint the peer presented.
+    fingerprint: String,
+}
+
+type AuthorizedKeys = Arc<RwLock<HashMap<String, IncomingPeerConfig>>>;
+
+/// Comparable form of a fingerprint: normalized when valid, otherwise a
+/// trimmed lower-case copy (which no valid fingerprint equals).
+fn fingerprint_key(raw: &str) -> String {
+    normalize_fingerprint(raw).unwrap_or_else(|| raw.trim().to_lowercase())
+}
+
+/// Accepted sessions whose peer presented `fingerprint`.
+fn sessions_with_fingerprint(
+    conns: &HashMap<SocketAddr, AcceptedConnection>,
+    fingerprint: &str,
+) -> Vec<(SocketAddr, ListenerSession)> {
+    let wanted = fingerprint_key(fingerprint);
+    let mut matching: Vec<_> = conns
+        .iter()
+        .filter(|(_, slot)| fingerprint_key(&slot.fingerprint) == wanted)
+        .map(|(addr, slot)| (*addr, slot.session))
+        .collect();
+    matching.sort();
+    matching
+}
+
+/// Closes established incoming sessions by peer fingerprint (S04). Cheap
+/// to clone; obtained from [`RoamKeyListener::closer`] before the listener
+/// is handed to emulation.
+#[derive(Clone)]
+pub(crate) struct IncomingCloser {
+    conns: Rc<AsyncMutex<HashMap<SocketAddr, AcceptedConnection>>>,
+    sessions: ListenerSessions,
+    listen_tx: Sender<ListenEvent>,
+}
+
+impl IncomingCloser {
+    /// Close every established incoming input session whose peer
+    /// presented `fingerprint` (`Action::CloseIncoming`). Takes effect
+    /// immediately: the sessions are unregistered, events still queued
+    /// from them are dropped, and a `Disconnected` event per session lets
+    /// emulation release keys held by that peer. Run it after removing the
+    /// fingerprint from the authorized list, so a reconnect is refused.
+    /// Does not touch file-transfer connections. Returns how many
+    /// sessions were closed.
+    pub(crate) async fn close_fingerprint(&self, fingerprint: &str) -> usize {
+        let closed: Vec<(SocketAddr, AcceptedConnection)> = {
+            let mut conns = self.conns.lock().await;
+            sessions_with_fingerprint(&conns, fingerprint)
+                .into_iter()
+                .filter_map(|(addr, session)| {
+                    let slot = remove_connection_if_current(&mut conns, addr, session)?;
+                    self.sessions.remove_if_current(addr, session);
+                    Some((addr, slot))
+                })
+                .collect()
+        };
+        for (addr, slot) in &closed {
+            log::info!(
+                "closing incoming session {} from {addr}: peer {} is no longer allowed",
+                slot.session,
+                slot.fingerprint
+            );
+            let _ = self.listen_tx.send(ListenEvent::Disconnected {
+                addr: *addr,
+                session: slot.session,
+            });
+            let _ = slot.conn.close().await;
+        }
+        closed.len()
+    }
 }
 
 #[derive(Clone, Default)]
@@ -147,7 +219,7 @@ impl RoamKeyListener {
     pub(crate) async fn new(
         port: u16,
         cert: Certificate,
-        authorized_keys: Arc<RwLock<HashMap<String, IncomingPeerConfig>>>,
+        authorized_keys: AuthorizedKeys,
     ) -> Result<Self, ListenerCreationError> {
         let (listen_tx, listen_rx) = channel();
         let (request_port_change, request_port_change_rx) = channel();
@@ -202,7 +274,7 @@ impl RoamKeyListener {
         // Per-IP binds make replies symmetric automatically: each
         // listener's reply socket is bound to a specific IP, so the
         // kernel uses *that* IP as source.
-        let initial_addrs = enumerate_listenable_addrs();
+        let initial_addrs = listenable_addrs().await.unwrap_or_default();
         if initial_addrs.is_empty() {
             // Fall back to 0.0.0.0 so we at least listen somewhere if
             // interface enumeration fails (very unusual).
@@ -219,6 +291,7 @@ impl RoamKeyListener {
                         conns.clone(),
                         sessions.clone(),
                         connection_attempts.clone(),
+                        authorized_keys.clone(),
                     );
                     listeners.insert(*ip, ListenerSlot { accept_task: task });
                     bound_count += 1;
@@ -239,6 +312,7 @@ impl RoamKeyListener {
                         conns.clone(),
                         sessions.clone(),
                         connection_attempts.clone(),
+                        authorized_keys.clone(),
                     );
                     listeners.insert(fallback, ListenerSlot { accept_task: task });
                     log::info!(
@@ -269,6 +343,7 @@ impl RoamKeyListener {
             conns.clone(),
             sessions.clone(),
             connection_attempts,
+            authorized_keys,
             request_port_change_rx,
             port_changed_tx,
             wake_rx,
@@ -293,6 +368,16 @@ impl RoamKeyListener {
 
     pub(crate) async fn port_changed(&mut self) -> Result<u16, ListenerCreationError> {
         self.port_changed.recv().await.expect("channel closed")
+    }
+
+    /// Handle for closing incoming sessions by fingerprint; it keeps
+    /// working after the listener moved into emulation.
+    pub(crate) fn closer(&self) -> IncomingCloser {
+        IncomingCloser {
+            conns: self.conns.clone(),
+            sessions: self.sessions.clone(),
+            listen_tx: self.listen_tx.clone(),
+        }
     }
 
     pub(crate) fn current_session(&self, addr: SocketAddr) -> Option<ListenerSession> {
@@ -431,10 +516,24 @@ fn is_listenable_addr(ip: IpAddr) -> bool {
     }
 }
 
+/// [`enumerate_listenable_addrs`] on the blocking pool. The listener's
+/// tasks share the service's single-threaded runtime, and enumerating
+/// interfaces can take about a second on some Windows machines, stalling
+/// everything else. `None` only when the blocking task itself failed.
+async fn listenable_addrs() -> Option<Vec<IpAddr>> {
+    match tokio::task::spawn_blocking(enumerate_listenable_addrs).await {
+        Ok(addrs) => Some(addrs),
+        Err(e) => {
+            log::warn!("interface enumeration task failed: {e}");
+            None
+        }
+    }
+}
+
 /// Enumerate local addresses suitable for binding a DTLS listener.
 /// Returns both IPv4 and IPv6 addresses; `is_listenable_addr` drops
 /// the ones a remote peer cannot reach (loopback, link-local,
-/// unspecified, multicast).
+/// unspecified, multicast). Blocking: only through [`listenable_addrs`].
 fn enumerate_listenable_addrs() -> Vec<IpAddr> {
     let ifaces = match if_addrs::get_if_addrs() {
         Ok(v) => v,
@@ -475,6 +574,7 @@ fn spawn_accept_task(
     conns: Rc<AsyncMutex<HashMap<SocketAddr, AcceptedConnection>>>,
     sessions: ListenerSessions,
     connection_attempts: Arc<Mutex<VecDeque<String>>>,
+    authorized: AuthorizedKeys,
 ) -> JoinHandle<()> {
     spawn_local(async move {
         loop {
@@ -485,6 +585,20 @@ fn spawn_accept_task(
                 c = listener.accept() => match c {
                     Ok((conn, addr)) => {
                         log::info!("dtls client connected, ip: {addr}");
+                        let dtls_conn: &DTLSConn = conn.as_any().downcast_ref().expect("dtls conn");
+                        let certs = dtls_conn.connection_state().await.peer_certificates;
+                        let cert = certs.first().expect("cert");
+                        let fingerprint = crypto::generate_fingerprint(cert);
+                        // The handshake checked the authorized list; check
+                        // again so a peer removed (and its sessions closed)
+                        // while it was handshaking cannot slip in.
+                        if !authorized.read().expect("lock").contains_key(&fingerprint) {
+                            log::warn!(
+                                "refusing {addr}: peer {fingerprint} is no longer authorized"
+                            );
+                            let _ = conn.close().await;
+                            continue;
+                        }
                         let session = sessions.allocate(addr);
                         let replaced = {
                             let mut conns_guard = conns.lock().await;
@@ -493,6 +607,7 @@ fn spawn_accept_task(
                                 AcceptedConnection {
                                     session,
                                     conn: conn.clone(),
+                                    fingerprint: fingerprint.clone(),
                                 },
                             )
                         };
@@ -503,10 +618,6 @@ fn spawn_accept_task(
                             );
                             let _ = replaced.conn.close().await;
                         }
-                        let dtls_conn: &DTLSConn = conn.as_any().downcast_ref().expect("dtls conn");
-                        let certs = dtls_conn.connection_state().await.peer_certificates;
-                        let cert = certs.first().expect("cert");
-                        let fingerprint = crypto::generate_fingerprint(cert);
                         listen_tx
                             .send(ListenEvent::Accept {
                                 addr,
@@ -565,6 +676,7 @@ fn spawn_supervisor_task(
     conns: Rc<AsyncMutex<HashMap<SocketAddr, AcceptedConnection>>>,
     sessions: ListenerSessions,
     connection_attempts: Arc<Mutex<VecDeque<String>>>,
+    authorized: AuthorizedKeys,
     mut request_port_change_rx: Receiver<u16>,
     port_changed_tx: Sender<Result<u16, ListenerCreationError>>,
     mut wake_rx: Option<tokio::sync::mpsc::UnboundedReceiver<()>>,
@@ -599,8 +711,12 @@ fn spawn_supervisor_task(
         loop {
             tokio::select! {
                 _ = reconcile_tick.tick() => {
-                    let current_ips: HashSet<IpAddr> =
-                        enumerate_listenable_addrs().into_iter().collect();
+                    // A failed enumeration task must not look like "no
+                    // addresses" and drop every listener.
+                    let Some(current_ips) = listenable_addrs().await else {
+                        continue;
+                    };
+                    let current_ips: HashSet<IpAddr> = current_ips.into_iter().collect();
                     let to_drop: Vec<IpAddr> = listeners
                         .keys()
                         .filter(|ip| !current_ips.contains(*ip))
@@ -634,6 +750,7 @@ fn spawn_supervisor_task(
                                         conns.clone(),
                                         sessions.clone(),
                                         connection_attempts.clone(),
+                                        authorized.clone(),
                                     );
                                     slot.insert(ListenerSlot { accept_task: task });
                                     log::info!(
@@ -665,6 +782,7 @@ fn spawn_supervisor_task(
                                         conns.clone(),
                                         sessions.clone(),
                                         connection_attempts.clone(),
+                                        authorized.clone(),
                                     );
                                     listeners.insert(ip, ListenerSlot { accept_task: task });
                                     log::info!("interface up: now listening on {ip}:{port}");
@@ -722,7 +840,7 @@ fn spawn_supervisor_task(
                     let new_port = p.expect("channel closed");
                     listeners.clear(); // Drop aborts each accept task
                     let mut bound = 0usize;
-                    let addrs = enumerate_listenable_addrs();
+                    let addrs = listenable_addrs().await.unwrap_or_default();
                     for ip in &addrs {
                         match try_bind_listener(*ip, new_port, &cfg).await {
                             Ok(l) => {
@@ -732,6 +850,7 @@ fn spawn_supervisor_task(
                                     conns.clone(),
                                     sessions.clone(),
                                     connection_attempts.clone(),
+                                    authorized.clone(),
                                 );
                                 listeners.insert(*ip, ListenerSlot { accept_task: task });
                                 bound += 1;
@@ -951,6 +1070,36 @@ mod tests {
         Arc::new(UdpSocket::bind("127.0.0.1:0").await.expect("test socket"))
     }
 
+    /// The listener's tasks run on the service's single-threaded runtime,
+    /// where an interface enumeration stalls everything (about a second
+    /// per call on some Windows machines). Outside the tests it is only
+    /// ever handed to `spawn_blocking`, never called in place.
+    #[test]
+    fn interfaces_are_enumerated_off_the_runtime_thread() {
+        let source = include_str!("listen.rs");
+        let code = source.split(concat!("#[cfg(", "test)]")).next().unwrap();
+        // The definition itself is not a call.
+        let code = code.replacen(concat!("fn enumerate_listenable_addrs", "()"), "", 1);
+        for forbidden in [
+            concat!("enumerate_listenable_addrs", "()"),
+            concat!("netdev", "::"),
+            concat!("current_network_id", "("),
+        ] {
+            assert!(!code.contains(forbidden), "listen.rs calls {forbidden}");
+        }
+        assert_eq!(
+            code.matches(concat!("if_addrs::", "get_if_addrs()"))
+                .count(),
+            1,
+            "only inside enumerate_listenable_addrs"
+        );
+        assert_eq!(
+            code.matches(concat!("spawn_blocking(", "enumerate_listenable_addrs)"))
+                .count(),
+            1
+        );
+    }
+
     #[tokio::test]
     async fn stale_same_address_read_loop_cannot_remove_replacement() {
         let addr: SocketAddr = "127.0.0.1:4242".parse().expect("test address");
@@ -962,6 +1111,7 @@ mod tests {
             AcceptedConnection {
                 session: replacement_session,
                 conn: replacement.clone(),
+                fingerprint: String::new(),
             },
         )]);
 
@@ -982,6 +1132,7 @@ mod tests {
             AcceptedConnection {
                 session,
                 conn: current.clone(),
+                fingerprint: String::new(),
             },
         )]);
 
@@ -1017,5 +1168,109 @@ mod tests {
 
         let _replacement = sessions.allocate(addr);
         assert!(!listen_event_is_current(&sessions, &disconnected));
+    }
+
+    const FP_A: &str = "0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9";
+    const FP_B: &str = "f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f:f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f";
+
+    fn sample_addr(last: u8, port: u16) -> SocketAddr {
+        SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, last)), port)
+    }
+
+    #[tokio::test]
+    async fn only_sessions_with_the_fingerprint_are_selected() {
+        let mut conns = HashMap::new();
+        for (addr, session, fp) in [
+            (sample_addr(1, 4252), 1, FP_A),
+            (sample_addr(1, 4253), 2, FP_A),
+            (sample_addr(2, 4252), 3, FP_B),
+        ] {
+            conns.insert(
+                addr,
+                AcceptedConnection {
+                    session,
+                    conn: test_conn().await,
+                    fingerprint: fp.to_owned(),
+                },
+            );
+        }
+        assert_eq!(
+            sessions_with_fingerprint(&conns, &format!(" {} ", FP_A.to_uppercase())),
+            vec![(sample_addr(1, 4252), 1), (sample_addr(1, 4253), 2)]
+        );
+        assert_eq!(
+            sessions_with_fingerprint(&conns, FP_B),
+            vec![(sample_addr(2, 4252), 3)]
+        );
+        assert!(sessions_with_fingerprint(&conns, "not-a-fingerprint").is_empty());
+        assert!(sessions_with_fingerprint(&conns, "").is_empty());
+    }
+
+    #[tokio::test]
+    async fn closing_a_fingerprint_closes_only_its_sessions() {
+        let (listen_tx, mut listen_rx) = channel();
+        let sessions = ListenerSessions::default();
+        let conns: Rc<AsyncMutex<HashMap<SocketAddr, AcceptedConnection>>> = Default::default();
+        let mut registered = Vec::new();
+        for (addr, fp) in [
+            (sample_addr(1, 4252), FP_A),
+            (sample_addr(3, 4252), FP_A),
+            (sample_addr(2, 4252), FP_B),
+        ] {
+            let session = sessions.allocate(addr);
+            conns.lock().await.insert(
+                addr,
+                AcceptedConnection {
+                    session,
+                    conn: test_conn().await,
+                    fingerprint: fp.to_owned(),
+                },
+            );
+            registered.push((addr, session));
+        }
+        let closer = IncomingCloser {
+            conns: conns.clone(),
+            sessions: sessions.clone(),
+            listen_tx,
+        };
+
+        assert_eq!(closer.close_fingerprint(FP_A).await, 2);
+
+        // The other peer's session is untouched.
+        let remaining = conns.lock().await;
+        assert_eq!(remaining.len(), 1);
+        let (other_addr, other_session) = registered[2];
+        assert_eq!(remaining[&other_addr].session, other_session);
+        assert!(sessions.is_current(other_addr, other_session));
+        drop(remaining);
+
+        // The closed ones are unregistered, so queued input from them is
+        // dropped, and each reports a disconnect that passes the filter.
+        for &(addr, session) in &registered[..2] {
+            assert!(!sessions.is_current(addr, session));
+            let queued = ListenEvent::Msg {
+                event: ProtoEvent::Ping,
+                addr,
+                session,
+            };
+            assert!(!listen_event_is_current(&sessions, &queued));
+        }
+        let mut disconnected = Vec::new();
+        for _ in 0..2 {
+            match listen_rx.recv().await {
+                Some(event @ ListenEvent::Disconnected { .. }) => {
+                    assert!(listen_event_is_current(&sessions, &event));
+                    if let ListenEvent::Disconnected { addr, session } = event {
+                        disconnected.push((addr, session));
+                    }
+                }
+                _ => panic!("expected a disconnect"),
+            }
+        }
+        disconnected.sort();
+        assert_eq!(disconnected, registered[..2].to_vec());
+
+        // Nothing left to close.
+        assert_eq!(closer.close_fingerprint(FP_A).await, 0);
     }
 }

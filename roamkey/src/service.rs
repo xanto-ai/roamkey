@@ -11,9 +11,14 @@ use crate::{
     discovery::{Discovery, DiscoveryEvent, PrimaryCache},
     dns::{DnsEvent, DnsResolver},
     emulation::{Emulation, EmulationEvent},
+    group::{
+        Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, Input, KnownClient,
+        Request as GroupRequest, TICK_INTERVAL_MS,
+    },
+    identity::{self, LocalState},
     latency::{LatencyProber, ProbeResult},
-    listen::{ListenerCreationError, ListenerSession, RoamKeyListener},
-    network::current_network_id,
+    listen::{IncomingCloser, ListenerCreationError, ListenerSession, RoamKeyListener},
+    network::NetworkSnapshot,
 };
 use futures::StreamExt;
 use input_capture::clipboard::{ClipboardMonitor, SuppressionList};
@@ -25,7 +30,8 @@ use log;
 use roamkey_ipc::{
     AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
     FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
-    IpcListenerCreationError, Position, RemoteHostState, Status,
+    IpcListenerCreationError, LocalIdentity, Position, RemoteHostState, Role, Status,
+    group::normalize_fingerprint,
 };
 use roamkey_proto::{ClipboardPayload, ProtoEvent};
 use std::{
@@ -37,7 +43,7 @@ use std::{
     time::{Duration, Instant},
 };
 use thiserror::Error;
-use tokio::{process::Command, signal, sync::Notify};
+use tokio::{process::Command, signal, sync::Notify, task::JoinHandle};
 
 async fn shutdown_signal() -> io::Result<()> {
     #[cfg(unix)]
@@ -159,6 +165,198 @@ pub struct Service {
     /// File-transfer support of the incoming peers connected right now,
     /// from their Hello. Replayed to the GUI on Sync.
     incoming_file_transfer: IncomingFileSupport,
+    /// Host/member state logic (feature 002), driven by `group_*` methods.
+    group: GroupState,
+    /// Origin of the monotonic milliseconds fed to `group`.
+    group_epoch: Instant,
+    /// Actions of the first `Tick`, computed in `new()` and run on the
+    /// first loop iteration (`run()` must not await before its loop).
+    group_startup: Vec<Action>,
+    /// Established incoming sessions and their peers, for the group's
+    /// `IncomingConnected` / `IncomingDisconnected`.
+    incoming_peers: IncomingPeers,
+    /// Closes incoming sessions by peer fingerprint (S04); taken from the
+    /// listener before it moved into emulation.
+    incoming_closer: IncomingCloser,
+    /// This computer's name, LAN address and fingerprint as published.
+    local_identity: LocalIdentity,
+    /// Content of the version-1 advertisement as last published.
+    advert_content: Option<AdvertContent>,
+    /// Identity, interface snapshot and network fingerprint refresh in
+    /// flight on the blocking pool (it runs external commands and
+    /// enumerates interfaces).
+    identity_task: Option<JoinHandle<LocalState>>,
+    /// `ROAMKEY_NO_CLIPBOARD` (L04): peers' file offers are ignored too.
+    no_clipboard: bool,
+    /// What the clipboard here holds as far as sharing knows, with its
+    /// originator: the last local copy that was fanned out, or the last
+    /// text / file offer accepted from a peer. Sent to a managed client
+    /// when the pointer enters it for the first time (its sharing was
+    /// held back until then, see `ClientConfig::entered`).
+    last_clipboard: Option<(String, ClipboardPayload)>,
+}
+
+/// What `Service::new` reads off the runtime before anything starts.
+struct Startup {
+    identity: LocalIdentity,
+    /// `None` only when the background task failed.
+    network: Option<NetworkSnapshot>,
+    network_id: Option<String>,
+}
+
+/// How often this computer's name, LAN address and interfaces are
+/// re-read (R03). A changed interface snapshot re-registers the mDNS
+/// advertisement.
+const IDENTITY_REFRESH: Duration = Duration::from_secs(5);
+
+/// Rounds of "report the new clients / authorized list back" after
+/// actions changed them, before giving up on the group settling.
+const GROUP_FEEDBACK_ROUNDS: usize = 4;
+
+/// What executing a group action requires afterwards.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct ActionEffects {
+    /// The outgoing clients or the authorized list changed: report them.
+    report: bool,
+    /// A client was created, enabled or re-addressed: a host dials it.
+    dial: bool,
+}
+
+fn action_effects(action: &Action) -> ActionEffects {
+    let (report, dial) = match action {
+        Action::Unauthorize { .. }
+        | Action::Authorize { .. }
+        | Action::ClaimClient { .. }
+        | Action::SetClientSide { .. } => (true, false),
+        Action::SetClientActive { active, .. } => (true, *active),
+        Action::CreateClient { .. } | Action::UpdateClientAddress { .. } => (true, true),
+        Action::CloseIncoming { .. }
+        | Action::StoreSettings(_)
+        | Action::SaveConfig
+        | Action::UpdateAdvert(_)
+        | Action::RestartDiscoveryQuery
+        | Action::Notify(_) => (false, false),
+    };
+    ActionEffects { report, dial }
+}
+
+/// Outgoing clients for `Input::Clients`. A managed client reports the
+/// addresses taken from its advertisement, in advertised order
+/// (`fixed`); the DNS and discovery results the dialer adds would
+/// otherwise look like an address change on every report.
+fn with_advertised_addresses(
+    clients: Vec<KnownClient>,
+    fixed: &HashMap<ClientHandle, Vec<IpAddr>>,
+) -> Vec<KnownClient> {
+    clients
+        .into_iter()
+        .map(|mut client| {
+            if let Some(addresses) = fixed.get(&client.handle) {
+                client.addresses.clone_from(addresses);
+            }
+            client
+        })
+        .collect()
+}
+
+/// The authorized list for `Input::Authorized`, in a stable order.
+fn authorized_entries(keys: &HashMap<String, IncomingPeerConfig>) -> Vec<AuthorizedEntry> {
+    let mut entries: Vec<AuthorizedEntry> = keys
+        .iter()
+        .map(|(fingerprint, peer)| AuthorizedEntry {
+            fingerprint: fingerprint.clone(),
+            name: peer.description.clone(),
+        })
+        .collect();
+    entries.sort_by(|a, b| a.fingerprint.cmp(&b.fingerprint));
+    entries
+}
+
+/// The key under which `fingerprint` is authorized, compared in
+/// normalized form (the group logic hands out normalized fingerprints;
+/// the configuration keeps whatever was written).
+fn authorized_key_for(
+    keys: &HashMap<String, IncomingPeerConfig>,
+    fingerprint: &str,
+) -> Option<String> {
+    if keys.contains_key(fingerprint) {
+        return Some(fingerprint.to_owned());
+    }
+    let wanted = normalize_fingerprint(fingerprint)?;
+    keys.keys()
+        .find(|key| normalize_fingerprint(key).as_deref() == Some(wanted.as_str()))
+        .cloned()
+}
+
+/// Authorized fingerprints in `old` that `new` no longer contains
+/// (compared in normalized form, so a re-cased key is not a removal).
+/// Sorted for a stable order.
+fn revoked_fingerprints(
+    old: &HashMap<String, IncomingPeerConfig>,
+    new: &HashMap<String, IncomingPeerConfig>,
+) -> Vec<String> {
+    let mut revoked: Vec<String> = old
+        .keys()
+        .filter(|key| authorized_key_for(new, key).is_none())
+        .cloned()
+        .collect();
+    revoked.sort();
+    revoked
+}
+
+/// Established incoming sessions by address, turned into the group's
+/// per-peer connect / disconnect inputs. Only real session ends count:
+/// the "not responding" pseudo-disconnect after an idle second keeps
+/// the session and is not reported here.
+#[derive(Debug, Default)]
+struct IncomingPeers(HashMap<SocketAddr, (ListenerSession, String)>);
+
+impl IncomingPeers {
+    fn connected(
+        &mut self,
+        addr: SocketAddr,
+        session: ListenerSession,
+        fingerprint: &str,
+    ) -> Vec<Input> {
+        let connected = Input::IncomingConnected {
+            fingerprint: fingerprint.to_owned(),
+        };
+        match self.0.insert(addr, (session, fingerprint.to_owned())) {
+            // A new generation from the same peer replaces the old one.
+            Some((_, previous)) if previous == fingerprint => Vec::new(),
+            Some((_, previous)) => vec![
+                Input::IncomingDisconnected {
+                    fingerprint: previous,
+                },
+                connected,
+            ],
+            None => vec![connected],
+        }
+    }
+
+    fn disconnected(&mut self, addr: SocketAddr, session: ListenerSession) -> Option<Input> {
+        match self.0.get(&addr) {
+            Some((current, _)) if *current == session => self
+                .0
+                .remove(&addr)
+                .map(|(_, fingerprint)| Input::IncomingDisconnected { fingerprint }),
+            _ => None,
+        }
+    }
+}
+
+/// Pull the advertisement content out of the first tick's actions so
+/// discovery can start with it (see `Service::new`).
+fn take_advert(actions: &mut Vec<Action>) -> Option<AdvertContent> {
+    let mut content = None;
+    actions.retain(|action| match action {
+        Action::UpdateAdvert(c) => {
+            content = Some(c.clone());
+            false
+        }
+        _ => true,
+    });
+    content
 }
 
 /// Consecutive probe observations a faster candidate must win before
@@ -189,6 +387,59 @@ fn select_clipboard_targets(
         targets.push(handle);
     }
     (targets, exclude_ips)
+}
+
+/// The outgoing client a capture event says the pointer is entering:
+/// a capture that began on a client's edge, or the capture switching to
+/// a client. Incoming peers' return edges are not clients (their handles
+/// are never in the client manager), so they yield nothing further on.
+fn entered_client(event: &ICaptureEvent) -> Option<ClientHandle> {
+    match event {
+        ICaptureEvent::CaptureBegin { handle, .. } | ICaptureEvent::ClientEntered(handle) => {
+            Some(*handle)
+        }
+        _ => None,
+    }
+}
+
+/// Lift the first-entry wait of `handle` when the pointer enters it with
+/// its session up (`session_up`, only asked for a waiting client).
+/// `true` exactly once per managed client: the caller then saves the
+/// configuration and sends the current clipboard.
+fn pass_entry_gate(
+    client_manager: &ClientManager,
+    handle: ClientHandle,
+    session_up: impl FnOnce() -> bool,
+) -> bool {
+    client_manager.awaits_first_entry(handle) && session_up() && client_manager.mark_entered(handle)
+}
+
+/// Why the clipboard held here is not sent to a client entered for the
+/// first time, or `None` to send it. `allowed`: the client is a send
+/// target for this content type. A file offer must still be served
+/// here (`knows`); content is never sent back to the peer it came from.
+fn catch_up_skip_reason(
+    content: &ClipboardPayload,
+    from_fingerprint: &str,
+    peer_fingerprint: Option<&str>,
+    allowed: bool,
+    knows: impl FnOnce(u64) -> bool,
+) -> Option<&'static str> {
+    if !allowed {
+        return Some("its sharing switch for this content is off");
+    }
+    let same_peer = peer_fingerprint
+        .and_then(normalize_fingerprint)
+        .is_some_and(|peer| normalize_fingerprint(from_fingerprint) == Some(peer));
+    if same_peer {
+        return Some("it came from that computer");
+    }
+    match content {
+        ClipboardPayload::Text(_) => None,
+        ClipboardPayload::FileOffer(offer) if knows(offer.id) => None,
+        ClipboardPayload::FileOffer(_) => Some("the file offer is no longer available"),
+        ClipboardPayload::FilePull { .. } => Some("a file pull is not clipboard content"),
+    }
 }
 
 fn clipboard_hash(content: &ClipboardPayload) -> u64 {
@@ -387,12 +638,31 @@ impl Service {
         // events arrive.
         let listener =
             RoamKeyListener::new(config.port(), cert.clone(), authorized_keys.clone()).await?;
+        let incoming_closer = listener.closer();
         // Check the login item against the stored setting on every start.
         // Done here, after both listeners exist (a second instance or a
         // busy port fails above and leaves the item alone) and before the
         // capture task is spawned, so this await cannot delay anything
         // that is already running concurrently (see `run()`).
         Self::apply_launch_at_login(config.launch_at_login()).await;
+        // Same reason: read the computer name, LAN address, interfaces and
+        // network fingerprint before the capture task exists, off the
+        // runtime thread (each interface query can take about a second
+        // on some Windows machines).
+        let Startup {
+            identity: local_identity,
+            network,
+            network_id: current_network,
+        } = Self::read_startup_network(public_key_fingerprint.clone()).await;
+        let mut group = GroupState::new(
+            local_identity.clone(),
+            config.group_settings(),
+            authorized_entries(&authorized_keys.read().expect("lock")),
+            Self::group_clients(&client_manager),
+        );
+        let group_epoch = Instant::now();
+        let mut group_startup = group.handle(Input::Tick, 0);
+        let advert_content = take_advert(&mut group_startup);
 
         let primary_cache: PrimaryCache = Default::default();
         let conn =
@@ -424,16 +694,27 @@ impl Service {
 
         let port = config.port();
         let (discovery_event_tx, discovery_event_rx) = channel();
-        let discovery = Discovery::new(
-            port,
-            config.mdns_discovery(),
-            primary_cache.clone(),
-            discovery_event_tx,
-        );
+        // Created inert and enabled once the version-1 content and the
+        // first interface snapshot are set, so the first announcement
+        // already carries them instead of a legacy one that is replaced
+        // (and withdrawn) right after. Without a snapshot (its task
+        // failed) the first registration follows the next identity
+        // refresh.
+        let mut discovery = Discovery::new(port, primary_cache.clone(), discovery_event_tx);
+        if let Some(content) = advert_content.as_ref() {
+            discovery.set_advert(&local_identity, content);
+        }
+        if let Some(network) = network {
+            discovery.set_network(network);
+        }
+        if config.mdns_discovery() {
+            discovery.set_enabled(true);
+        } else {
+            log::info!("mdns discovery disabled by config");
+        }
         // Resolve the lock (if any) for the network we boot on, before
         // the first dial, so a locked client connects on the right
         // interface immediately.
-        let current_network = current_network_id();
         for handle in client_manager.registered_clients() {
             client_manager.recompute_active_lock(handle, current_network.as_deref());
         }
@@ -500,8 +781,44 @@ impl Service {
             clipboard_suppression,
             fastest_streak: HashMap::new(),
             incoming_file_transfer: IncomingFileSupport::default(),
+            group,
+            group_epoch,
+            group_startup,
+            incoming_peers: IncomingPeers::default(),
+            incoming_closer,
+            local_identity,
+            advert_content,
+            identity_task: None,
+            no_clipboard: input_emulation::clipboard::clipboard_disabled_by_env(),
+            last_clipboard: None,
         };
         Ok(service)
+    }
+
+    /// This computer's identity, interface snapshot and network
+    /// fingerprint, read off the async runtime.
+    async fn read_startup_network(fingerprint: String) -> Startup {
+        let fallback = Startup {
+            identity: LocalIdentity {
+                name: String::new(),
+                address: None,
+                fingerprint: fingerprint.clone(),
+                os: identity::local_os(),
+            },
+            network: None,
+            network_id: None,
+        };
+        match identity::spawn_local_state(fingerprint).await {
+            Ok(state) => Startup {
+                identity: state.identity,
+                network: Some(state.network),
+                network_id: state.network_id,
+            },
+            Err(e) => {
+                log::warn!("could not read the computer name and address: {e}");
+                fallback
+            }
+        }
     }
 
     pub async fn run(&mut self) -> Result<(), ServiceError> {
@@ -525,18 +842,30 @@ impl Service {
             self.activate_client(handle);
         }
 
-        // Periodic refresh of the Discovery service registration so
-        // its TXT record stays accurate when the OS-preferred
-        // interface (default route) changes — e.g. user switches
-        // off Wi-Fi and Mac falls back to Ethernet. Cheap: at most
-        // one re-publish every 30s, and a no-op when the primary
-        // hasn't moved. `Skip` so a long suspend doesn't backlog-
-        // burst on resume.
+        // Periodic discovery housekeeping. Interface changes (e.g. user
+        // switches off Wi-Fi and the Mac falls back to Ethernet) and
+        // network changes reach the advertisement and the per-network
+        // locks through the 5 s identity refresh, which reads the
+        // interface snapshot and the network fingerprint off the
+        // runtime; this tick only retries a registration from that
+        // snapshot (no system query). `Skip` so a long suspend doesn't
+        // backlog-burst on resume.
         let mut discovery_refresh_tick = tokio::time::interval(Duration::from_secs(30));
         discovery_refresh_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         // skip the immediate-fire of the first tick — Discovery
         // already published once at startup
         discovery_refresh_tick.tick().await;
+        // Group clock. Its first tick completes at once, inside the loop;
+        // the startup actions computed in `new()` run on whichever comes
+        // first, that tick or any other group input (`run_group_startup`).
+        let mut group_tick = tokio::time::interval(Duration::from_millis(TICK_INTERVAL_MS));
+        group_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // The identity was read in `new()`; the first refresh is due later.
+        let mut identity_tick = tokio::time::interval_at(
+            tokio::time::Instant::now() + IDENTITY_REFRESH,
+            IDENTITY_REFRESH,
+        );
+        identity_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {
             tokio::select! {
@@ -549,19 +878,33 @@ impl Service {
                     }
                     #[cfg(target_os="macos")]
                     ICaptureEvent::FileDrop{files,target}=>self.drop_files(files,target).await,
-                    event => self.handle_capture_event(event),
+                    event => {
+                        let entered = entered_client(&event);
+                        self.handle_capture_event(event);
+                        if let Some(handle) = entered {
+                            self.on_client_entry(handle).await;
+                        }
+                    }
                 },
                 event = self.resolver.event() => self.handle_resolver_event(event),
                 result = self.latency.event() => self.handle_probe_result(result).await,
                 event = recv_discovery(&mut self.discovery_event_rx) => {
-                    self.handle_discovery_event(event)
+                    self.handle_discovery_event(event).await
                 }
                 _ = self.config.changed() => self.handle_config_change().await,
-                _ = discovery_refresh_tick.tick() => self.on_discovery_refresh().await,
+                _ = discovery_refresh_tick.tick() => self.on_discovery_refresh(),
                 event = recv_clipboard(&mut self.clipboard_monitor) => {
                     self.handle_local_clipboard_event(event).await;
                 }
                 event = self.file_transfer.event() => self.handle_transfer_event(event).await,
+                _ = group_tick.tick() => self.on_group_tick().await,
+                _ = identity_tick.tick() => self.start_identity_refresh(),
+                identity = recv_identity(&mut self.identity_task) => {
+                    self.on_local_identity(identity).await
+                }
+                handle = self.conn.fingerprint_mismatch() => {
+                    self.group_input(Input::ClientFingerprintMismatch { handle }).await
+                }
                 result = shutdown_signal() => break result?,
             }
         }
@@ -630,8 +973,15 @@ impl Service {
             FrontendRequest::ResolveDns(handle) => self.resolve(handle),
             FrontendRequest::Sync => self.sync_frontend(),
             FrontendRequest::RemoveAuthorizedKey(key) => {
-                self.remove_authorized_key(key);
+                self.remove_authorized_key(key.clone());
                 self.save_config().await;
+                // Like a disconnect: what the peer already has open ends
+                // now, not when it next drops on its own.
+                let still_allowed =
+                    authorized_key_for(&self.authorized_keys.read().expect("lock"), &key).is_some();
+                if !still_allowed {
+                    self.revoke_access(&key).await;
+                }
             }
             FrontendRequest::UpdateEnterHook(handle, enter_hook) => {
                 self.update_enter_hook(handle, enter_hook)
@@ -703,11 +1053,11 @@ impl Service {
                 }
             }
             FrontendRequest::SetConnectionMode(handle, mode) => {
-                // Resolve the live network first: the user is acting on a
-                // connected machine, so a stale cached `None` (from a
-                // transient blip) must not leave this network's lock in
-                // place to silently re-activate later.
-                self.refresh_network().await;
+                // The network fingerprint is the one read by the latest
+                // identity refresh (at most `IDENTITY_REFRESH` old); it is
+                // never queried here, on the runtime thread. A refresh is
+                // started so a network change is picked up promptly.
+                self.start_identity_refresh();
                 let net = self.current_network.clone();
                 if self.client_manager.set_mode(handle, mode, net.as_deref()) {
                     // The mode change may have cleared this network's
@@ -721,8 +1071,11 @@ impl Service {
                 }
             }
             FrontendRequest::SetNetworkLock(handle, ip) => {
-                // Resolve the live network first (see SetConnectionMode).
-                self.refresh_network().await;
+                // The cached network fingerprint (see SetConnectionMode).
+                // When it is unknown the lock cannot be scoped: refuse, as
+                // before, and let the started refresh fill it in for a
+                // retry.
+                self.start_identity_refresh();
                 let Some(net) = self.current_network.clone() else {
                     log::warn!("cannot lock client {handle}: current network unknown");
                     return;
@@ -785,6 +1138,19 @@ impl Service {
                 Self::apply_launch_at_login(enabled).await;
                 self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
                 self.save_config().await;
+            }
+            // Host/member requests (Q01–Q08) go to the group logic.
+            request @ (FrontendRequest::BecomeHost
+            | FrontendRequest::ExitHost
+            | FrontendRequest::Discover
+            | FrontendRequest::JoinHost(_)
+            | FrontendRequest::DeclineHost(_)
+            | FrontendRequest::DisconnectFromHost
+            | FrontendRequest::SetRequireJoinConfirm(_)
+            | FrontendRequest::MoveDevice(_, _)) => {
+                if let Some(request) = GroupRequest::from_frontend(&request) {
+                    self.group_input(Input::Request(request)).await;
+                }
             }
         }
     }
@@ -1010,6 +1376,17 @@ impl Service {
     }
 
     async fn save_config(&mut self) {
+        self.stage_config(self.group.settings().clone());
+        if let Err(e) = self.config.write_back().await {
+            log::warn!("failed to write config: {e}");
+        }
+    }
+
+    /// Put the clients, the authorized list and then the group settings
+    /// into the configuration, without writing it. In this order:
+    /// whether `role` is written depends on what the clients and the
+    /// authorized list imply.
+    fn stage_config(&mut self, settings: GroupSettings) {
         let clients = self.client_manager.clients();
         let clients = clients
             .into_iter()
@@ -1029,14 +1406,15 @@ impl Service {
                 command_as_ctrl: c.command_as_ctrl,
                 require_crossing_modifier: c.require_crossing_modifier,
                 crossing_modifier: c.crossing_modifier,
+                fingerprint: c.fingerprint,
+                managed: c.managed,
+                entered: c.entered,
             })
             .collect();
         self.config.set_clients(clients);
         let authorized_keys = self.authorized_keys.read().expect("lock").clone();
         self.config.set_authorized_keys(authorized_keys);
-        if let Err(e) = self.config.write_back().await {
-            log::warn!("failed to write config: {e}");
-        }
+        self.config.set_group_settings(settings);
     }
 
     async fn handle_config_change(&mut self) {
@@ -1059,11 +1437,20 @@ impl Service {
         self.capture.set_release_threshold(release_threshold);
         self.notify_frontend(FrontendEvent::ReleaseThreshold(release_threshold));
         let authorized_keys = self.config.authorized_fingerprints();
+        let revoked = revoked_fingerprints(
+            &self.authorized_keys.read().expect("lock"),
+            &authorized_keys,
+        );
         self.authorized_keys
             .write()
             .unwrap()
             .clone_from(&authorized_keys);
         self.emulation.set_incoming_peers(authorized_keys);
+        // Removed from the file: end what those peers have open, as when
+        // removed in the settings.
+        for fingerprint in revoked {
+            self.revoke_access(&fingerprint).await;
+        }
         self.sync_frontend();
     }
 
@@ -1101,6 +1488,13 @@ impl Service {
                 session,
                 fingerprint,
             } => {
+                // Without a fingerprint it is the "not responding" release,
+                // not the end of the session.
+                if fingerprint.is_some() {
+                    if let Some(input) = self.incoming_peers.disconnected(addr, session) {
+                        self.group_input(input).await;
+                    }
+                }
                 if self
                     .incoming_session(addr)
                     .is_some_and(|current| current != session)
@@ -1163,6 +1557,9 @@ impl Service {
                 self.update_incoming_peer_address(addr, &fingerprint).await;
                 if let Some(recovery) = self.remote_host_states.get_mut(&fingerprint) {
                     recovery.addr = addr;
+                }
+                for input in self.incoming_peers.connected(addr, session, &fingerprint) {
+                    self.group_input(input).await;
                 }
                 self.notify_frontend(FrontendEvent::DeviceConnected { addr, fingerprint });
             }
@@ -1275,6 +1672,7 @@ impl Service {
     /// Fan a clipboard payload that originated on this device out to peers.
     async fn broadcast_local_clipboard(&mut self, content: ClipboardPayload) {
         let from_fingerprint = self.public_key_fingerprint.clone();
+        self.last_clipboard = Some((from_fingerprint.clone(), content.clone()));
         self.prune_recent_forwarded();
         self.recent_forwarded.insert(
             (from_fingerprint.clone(), clipboard_hash(&content)),
@@ -1310,6 +1708,7 @@ impl Service {
                 self.apply_clipboard(text, &format!("incoming peer {from_addr}"))
                     .await;
             }
+            ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
                 let outcome = self
                     .file_transfer
@@ -1322,6 +1721,7 @@ impl Service {
             }
             ClipboardPayload::FilePull { .. } => return,
         }
+        self.last_clipboard = Some((from_fingerprint.clone(), content.clone()));
         self.forward_clipboard(&from_fingerprint, &content, None, from_addr.ip())
             .await;
     }
@@ -1353,6 +1753,16 @@ impl Service {
         from_fingerprint: String,
         content: ClipboardPayload,
     ) {
+        // A connection made from an (unauthenticated) advertisement gets
+        // no data until the pointer entered it once: its clipboard text
+        // and file offers are not applied, its file pulls not served.
+        if self.client_manager.awaits_first_entry(handle) {
+            log::debug!(
+                "ignoring clipboard frame ({}) from client {handle}: not entered yet",
+                describe_payload(&content)
+            );
+            return;
+        }
         if let ClipboardPayload::FilePull { offer_id, token } = content {
             self.handle_file_pull(handle, from_addr, offer_id, token);
             return;
@@ -1382,6 +1792,7 @@ impl Service {
                 self.apply_clipboard(text, &format!("client {handle}"))
                     .await;
             }
+            ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
                 let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
                     log::warn!(
@@ -1404,6 +1815,7 @@ impl Service {
             }
             ClipboardPayload::FilePull { .. } => unreachable!("handled above"),
         }
+        self.last_clipboard = Some((from_fingerprint.clone(), content.clone()));
         self.forward_clipboard(&from_fingerprint, &content, Some(handle), from_addr.ip())
             .await;
     }
@@ -1464,6 +1876,13 @@ impl Service {
                 paste,
             } => {
                 self.file_transfer.finished(offer_id);
+                // Offers are not armed under L04; never touch the pasteboard.
+                if self.no_clipboard {
+                    log::info!(
+                        "not publishing received files: clipboard disabled (test isolation)"
+                    );
+                    return;
+                }
                 #[cfg(target_os = "macos")]
                 {
                     if let Some(monitor) = self.clipboard_monitor.as_ref() {
@@ -1536,6 +1955,13 @@ impl Service {
         source_handle: Option<ClientHandle>,
         source_ip: Option<IpAddr>,
     ) -> usize {
+        let withheld = self.client_manager.withheld_targets_for(content);
+        if !withheld.is_empty() {
+            log::debug!(
+                "not sending clipboard ({}) to client(s) {withheld:?}: not entered yet",
+                describe_payload(content)
+            );
+        }
         let candidates: Vec<(ClientHandle, Option<IpAddr>)> = self
             .client_manager
             .send_targets_for(content)
@@ -1803,12 +2229,22 @@ impl Service {
     /// configured hostname matches the mDNS instance: add the
     /// discovered addresses to the candidate set and record per-address
     /// interface kinds. Re-broadcasts only the clients that changed.
-    fn handle_discovery_event(&mut self, event: DiscoveryEvent) {
-        let DiscoveryEvent::Resolved {
-            instance,
-            addresses,
-            interfaces,
-        } = event;
+    async fn handle_discovery_event(&mut self, event: DiscoveryEvent) {
+        let (instance, addresses, interfaces) = match event {
+            DiscoveryEvent::Resolved {
+                instance,
+                addresses,
+                interfaces,
+            } => (instance, addresses, interfaces),
+            // Version-1 advertisements drive the group logic (a `Resolved`
+            // for the same computer follows separately).
+            DiscoveryEvent::Advert(advert) => {
+                return self.group_input(Input::AdvertSeen(advert)).await;
+            }
+            DiscoveryEvent::Gone { fingerprint } => {
+                return self.group_input(Input::AdvertRemoved { fingerprint }).await;
+            }
+        };
         for handle in self.client_manager.registered_clients() {
             let matches = self
                 .client_manager
@@ -1838,19 +2274,20 @@ impl Service {
         }
     }
 
-    /// Periodic discovery housekeeping: re-publish our advertisement
-    /// (primary interface may have changed) and re-evaluate which
-    /// network we're on for per-network lock resolution.
-    async fn on_discovery_refresh(&mut self) {
+    /// Periodic discovery housekeeping: retry our advertisement from the
+    /// stored snapshot. Which network we are on arrives with every
+    /// identity refresh (see [`Self::apply_network_id`]); nothing here
+    /// queries the system.
+    fn on_discovery_refresh(&mut self) {
         self.discovery.refresh();
-        self.refresh_network().await;
     }
 
-    /// Recompute the current-network fingerprint. On change, re-resolve
-    /// every client's active lock and re-dial those whose lock moved so
-    /// the new network's pin (or its absence) takes effect at once.
-    async fn refresh_network(&mut self) {
-        let net = current_network_id();
+    /// Take the current-network fingerprint read by the latest identity
+    /// refresh (off the runtime thread, every [`IDENTITY_REFRESH`]). On
+    /// change, re-resolve every client's active lock and re-dial those
+    /// whose lock moved so the new network's pin (or its absence) takes
+    /// effect at once.
+    async fn apply_network_id(&mut self, net: Option<String>) {
         if net == self.current_network {
             return;
         }
@@ -1904,6 +2341,312 @@ impl Service {
         for event in recovery_events {
             self.notify_frontend(event);
         }
+        // V01–V04, V07 (and V05 during a discovery round).
+        for action in self.group.sync() {
+            match action {
+                Action::Notify(event) => self.notify_frontend(*event),
+                other => log::warn!("unexpected group action on sync: {other:?}"),
+            }
+        }
+    }
+
+    // ----- host / member state logic (feature 002) --------------------
+
+    fn group_now(&self) -> u64 {
+        u64::try_from(self.group_epoch.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    /// Outgoing clients as the group logic sees them.
+    fn group_clients(client_manager: &ClientManager) -> Vec<KnownClient> {
+        let fixed: HashMap<ClientHandle, Vec<IpAddr>> = client_manager
+            .get_client_states()
+            .into_iter()
+            .filter(|(_, config, _)| config.managed)
+            .map(|(handle, config, _)| (handle, config.fix_ips))
+            .collect();
+        with_advertised_addresses(client_manager.known_clients(), &fixed)
+    }
+
+    /// Full `Clients` and `Authorized` reports, then `extra` (if any).
+    fn group_report(&mut self, extra: Option<Input>) -> Vec<Action> {
+        let now = self.group_now();
+        let clients = Self::group_clients(&self.client_manager);
+        let authorized = authorized_entries(&self.authorized_keys.read().expect("lock"));
+        let mut actions = self.group.handle(Input::Clients(clients), now);
+        actions.extend(self.group.handle(Input::Authorized(authorized), now));
+        if let Some(input) = extra {
+            actions.extend(self.group.handle(input, now));
+        }
+        actions
+    }
+
+    /// Run the startup actions computed in `new()`, once. Every path that
+    /// feeds the group state calls this first, so a notification computed
+    /// at startup can never be sent after one from a later input.
+    async fn run_group_startup(&mut self) {
+        // Take before running: re-entrant calls then see an empty list.
+        let startup = std::mem::take(&mut self.group_startup);
+        if !startup.is_empty() {
+            self.run_group_actions(startup).await;
+        }
+    }
+
+    /// Every [`TICK_INTERVAL_MS`]: the startup actions if nothing has run
+    /// them yet, then the current clients and authorized list (so changes
+    /// made in the settings window or the CLI and connections coming and
+    /// going show up) and the tick itself. A host keeps its clients
+    /// connected.
+    async fn on_group_tick(&mut self) {
+        self.run_group_startup().await;
+        let actions = self.group_report(Some(Input::Tick));
+        self.run_group_actions(actions).await;
+        self.keep_clients_connected().await;
+    }
+
+    async fn group_input(&mut self, input: Input) {
+        // The loop may handle a request before its first tick.
+        self.run_group_startup().await;
+        let now = self.group_now();
+        let actions = self.group.handle(input, now);
+        self.run_group_actions(actions).await;
+    }
+
+    /// Execute `actions` in order. After actions that changed the clients
+    /// or the authorized list, report them back and execute what that
+    /// yields, for a bounded number of rounds.
+    async fn run_group_actions(&mut self, mut actions: Vec<Action>) {
+        for round in 0.. {
+            let mut effects = ActionEffects::default();
+            for action in actions {
+                let e = action_effects(&action);
+                effects.report |= e.report;
+                effects.dial |= e.dial;
+                self.run_group_action(action).await;
+            }
+            if effects.dial {
+                self.keep_clients_connected().await;
+            }
+            if !effects.report {
+                return;
+            }
+            if round == GROUP_FEEDBACK_ROUNDS {
+                log::warn!("group state did not settle after {round} reports");
+                return;
+            }
+            actions = self.group_report(None);
+            if actions.is_empty() {
+                return;
+            }
+        }
+    }
+
+    async fn run_group_action(&mut self, action: Action) {
+        log::debug!("group action: {action:?}");
+        match action {
+            Action::Unauthorize { fingerprint } => {
+                let key =
+                    authorized_key_for(&self.authorized_keys.read().expect("lock"), &fingerprint);
+                match key {
+                    Some(key) => self.remove_authorized_key(key),
+                    None => log::debug!("{fingerprint} is not authorized; nothing to remove"),
+                }
+            }
+            Action::CloseIncoming { fingerprint } => self.revoke_access(&fingerprint).await,
+            Action::Authorize { fingerprint, name } => {
+                let key =
+                    authorized_key_for(&self.authorized_keys.read().expect("lock"), &fingerprint)
+                        .unwrap_or(fingerprint);
+                self.add_authorized_key(name, key);
+            }
+            Action::CreateClient {
+                fingerprint,
+                name,
+                hostname,
+                addresses,
+                port,
+                side,
+            } => {
+                let Some(handle) = self.client_manager.add_managed_connection(
+                    &fingerprint,
+                    hostname,
+                    addresses,
+                    port,
+                    side,
+                ) else {
+                    log::warn!("could not add a connection for {name} ({fingerprint})");
+                    return;
+                };
+                log::info!("added client {handle} for {name} ({side})");
+                let (c, s) = self.client_manager.get_state(handle).expect("just added");
+                self.notify_frontend(FrontendEvent::Created(handle, c, s));
+                self.activate_client(handle);
+            }
+            Action::ClaimClient {
+                handle,
+                fingerprint,
+            } => {
+                if self.client_manager.claim_client(handle, &fingerprint) {
+                    log::info!("client {handle} is {fingerprint}");
+                    self.broadcast_client(handle);
+                }
+            }
+            Action::UpdateClientAddress {
+                handle,
+                addresses,
+                port,
+            } => {
+                if self
+                    .client_manager
+                    .set_managed_address(handle, addresses.clone(), port)
+                {
+                    // A session on an address no longer advertised is stale.
+                    let stale = self
+                        .client_manager
+                        .active_addr(handle)
+                        .is_some_and(|a| a.port() != port || !addresses.contains(&a.ip()));
+                    if stale {
+                        self.conn.reset_handle(handle).await;
+                    }
+                    self.broadcast_client(handle);
+                }
+            }
+            Action::SetClientActive { handle, active } => self.set_client_active(handle, active),
+            Action::SetClientSide { handle, side } => self.update_pos(handle, side),
+            Action::StoreSettings(settings) => self.stage_config(settings),
+            Action::SaveConfig => self.save_config().await,
+            Action::UpdateAdvert(content) => {
+                self.discovery.set_advert(&self.local_identity, &content);
+                self.advert_content = Some(content);
+            }
+            Action::RestartDiscoveryQuery => {
+                self.discovery.rediscover();
+                self.start_identity_refresh();
+            }
+            Action::Notify(event) => self.notify_frontend(*event),
+        }
+    }
+
+    /// `fingerprint` is no longer authorized: close its incoming sessions
+    /// and abort its file transfers (both match the normalized form).
+    async fn revoke_access(&mut self, fingerprint: &str) {
+        let sessions = self.incoming_closer.close_fingerprint(fingerprint).await;
+        let transfers = self.file_transfer.abort_peer(fingerprint);
+        log::info!(
+            "peer {fingerprint} lost access: closed {sessions} incoming session(s), \
+             aborted {transfers} file transfer stream(s)"
+        );
+    }
+
+    /// The pointer is entering outgoing client `handle` (a capture began
+    /// for it while its session is up, or the capture switched to it).
+    /// The first time this happens for a managed client, sharing with it
+    /// opens for good: record and save that, then send it what the
+    /// clipboard holds now, so a copy made before the first move across
+    /// can be pasted there. Nothing to do for any other client.
+    async fn on_client_entry(&mut self, handle: ClientHandle) {
+        let session_up = || self.conn.current_session(handle).is_some();
+        if !pass_entry_gate(&self.client_manager, handle, session_up) {
+            return;
+        }
+        log::info!("first entry into client {handle}: clipboard and file sharing open");
+        self.broadcast_client(handle);
+        self.save_config().await;
+        self.send_current_clipboard(handle).await;
+    }
+
+    /// Send [`Self::last_clipboard`] to `handle` alone, under the same
+    /// per-type send switch as any fan-out.
+    async fn send_current_clipboard(&mut self, handle: ClientHandle) {
+        let Some((from_fingerprint, content)) = self.last_clipboard.clone() else {
+            log::debug!("nothing on the clipboard to send to client {handle}");
+            return;
+        };
+        let peer = self.client_manager.peer_fingerprint(handle);
+        let reason = catch_up_skip_reason(
+            &content,
+            &from_fingerprint,
+            peer.as_deref(),
+            self.client_manager
+                .send_targets_for(&content)
+                .contains(&handle),
+            |id| self.file_transfer.knows(id),
+        );
+        if let Some(reason) = reason {
+            log::debug!(
+                "not sending the clipboard ({}) to client {handle}: {reason}",
+                describe_payload(&content)
+            );
+            return;
+        }
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint,
+            content: content.clone(),
+        };
+        match self.conn.send(event, handle).await {
+            Ok(()) => log::info!(
+                "sent the current clipboard ({}) to client {handle}",
+                describe_payload(&content)
+            ),
+            Err(e) => log::debug!("clipboard send to client {handle} failed: {e}"),
+        }
+    }
+
+    /// A host dials every enabled client that is not connected (T12),
+    /// within the dialer's retry backoff; elsewhere clients are dialed
+    /// on first use as before.
+    async fn keep_clients_connected(&self) {
+        if self.group.role() != Role::Host {
+            return;
+        }
+        for handle in self.client_manager.active_clients() {
+            self.conn.ensure_dialing(handle).await;
+        }
+    }
+
+    /// Re-read the computer name, address and interfaces in the
+    /// background.
+    fn start_identity_refresh(&mut self) {
+        if self.identity_task.is_none() {
+            let fingerprint = self.public_key_fingerprint.clone();
+            self.identity_task = Some(identity::spawn_local_state(fingerprint));
+        }
+    }
+
+    async fn on_local_identity(&mut self, refreshed: Option<LocalState>) {
+        let Some(LocalState {
+            identity,
+            network,
+            network_id,
+        }) = refreshed
+        else {
+            return;
+        };
+        let changed = identity != self.local_identity;
+        if changed {
+            log::info!("local identity changed");
+            self.local_identity = identity.clone();
+        }
+        // The advertised primary address comes from the identity, the
+        // other addresses from the snapshot; re-registers only when the
+        // resulting content changed.
+        let advert = match self.advert_content.as_ref() {
+            Some(content) if changed => Some((&self.local_identity, content)),
+            _ => None,
+        };
+        self.discovery.update(network, advert);
+        self.apply_network_id(network_id).await;
+        if changed {
+            self.group_input(Input::LocalIdentity(identity)).await;
+        }
+    }
+
+    /// L04: with the clipboard disabled, a peer's file offer is dropped
+    /// (not armed, not downloaded, not forwarded).
+    fn ignores_peer_files(&self, from: SocketAddr) -> bool {
+        if self.no_clipboard {
+            log::info!("ignoring file offer from {from}: clipboard disabled (test isolation)");
+        }
+        self.no_clipboard
     }
 
     const ENTER_HANDLE_BEGIN: u64 = u64::MAX / 2 + 1;
@@ -2186,6 +2929,23 @@ async fn recv_clipboard(
     }
 }
 
+/// `tokio::select!` arm helper for an identity refresh in flight. Pends
+/// forever while none runs; `None` if the task failed.
+async fn recv_identity(task: &mut Option<JoinHandle<LocalState>>) -> Option<LocalState> {
+    let Some(handle) = task.as_mut() else {
+        return std::future::pending().await;
+    };
+    let result = handle.await;
+    *task = None;
+    match result {
+        Ok(identity) => Some(identity),
+        Err(e) => {
+            log::warn!("could not re-read the computer name and address: {e}");
+            None
+        }
+    }
+}
+
 /// `tokio::select!` arm helper for the discovery event stream. Pends
 /// forever once the channel is closed so the `select!` doesn't
 /// busy-spin during shutdown.
@@ -2224,6 +2984,197 @@ mod tests {
                 ..existing
             }
         );
+    }
+
+    /// A valid fingerprint made of one repeated byte.
+    fn sample_fp(byte: u8) -> String {
+        vec![format!("{byte:02x}"); 32].join(":")
+    }
+
+    fn known_client(handle: ClientHandle, managed: bool, addresses: Vec<IpAddr>) -> KnownClient {
+        KnownClient {
+            handle,
+            fingerprint: managed.then(|| sample_fp(0xaa)),
+            peer_fingerprint: None,
+            managed,
+            hostname: Some("sample-host".into()),
+            addresses,
+            port: 4342,
+            side: Position::Right,
+            active: true,
+            connected: false,
+        }
+    }
+
+    #[test]
+    fn group_actions_that_change_clients_or_trust_are_reported_back() {
+        let effects = |action: Action| action_effects(&action);
+        let report = ActionEffects {
+            report: true,
+            dial: false,
+        };
+        let dial = ActionEffects {
+            report: true,
+            dial: true,
+        };
+        let fp = sample_fp(0xaa);
+        assert_eq!(
+            effects(Action::Authorize {
+                fingerprint: fp.clone(),
+                name: "sample-a".into()
+            }),
+            report
+        );
+        assert_eq!(
+            effects(Action::Unauthorize {
+                fingerprint: fp.clone()
+            }),
+            report
+        );
+        assert_eq!(
+            effects(Action::ClaimClient {
+                handle: 1,
+                fingerprint: fp.clone()
+            }),
+            report
+        );
+        assert_eq!(
+            effects(Action::SetClientSide {
+                handle: 1,
+                side: Position::Left
+            }),
+            report
+        );
+        assert_eq!(
+            effects(Action::SetClientActive {
+                handle: 1,
+                active: false
+            }),
+            report
+        );
+        // Creating, enabling and re-addressing make a host dial.
+        assert_eq!(
+            effects(Action::SetClientActive {
+                handle: 1,
+                active: true
+            }),
+            dial
+        );
+        assert_eq!(
+            effects(Action::UpdateClientAddress {
+                handle: 1,
+                addresses: vec![ip(5)],
+                port: 4342
+            }),
+            dial
+        );
+        assert_eq!(
+            effects(Action::CreateClient {
+                fingerprint: fp.clone(),
+                name: "sample-b".into(),
+                hostname: None,
+                addresses: vec![ip(5)],
+                port: 4342,
+                side: Position::Right,
+            }),
+            dial
+        );
+        for quiet in [
+            Action::CloseIncoming { fingerprint: fp },
+            Action::SaveConfig,
+            Action::RestartDiscoveryQuery,
+            Action::Notify(Box::new(FrontendEvent::DiscoveryStarted)),
+        ] {
+            assert_eq!(effects(quiet), ActionEffects::default());
+        }
+    }
+
+    #[test]
+    fn managed_clients_report_their_advertised_addresses_only() {
+        // The dialer added a DNS result and sorted; the advertisement had
+        // 192.0.2.9 first.
+        let managed = known_client(0, true, vec![ip(3), ip(9)]);
+        let manual = known_client(1, false, vec![ip(4), ip(7)]);
+        let fixed = HashMap::from([(0, vec![ip(9)])]);
+        let clients = with_advertised_addresses(vec![managed, manual.clone()], &fixed);
+        assert_eq!(clients[0].addresses, vec![ip(9)]);
+        assert_eq!(clients[1], manual);
+    }
+
+    #[test]
+    fn authorized_list_is_matched_by_normalized_fingerprint() {
+        let upper = sample_fp(0xab).to_uppercase();
+        let keys = HashMap::from([
+            (
+                upper.clone(),
+                IncomingPeerConfig::new_authorized("sample-b".into()),
+            ),
+            (
+                sample_fp(0x01),
+                IncomingPeerConfig::new_authorized("sample-a".into()),
+            ),
+        ]);
+        assert_eq!(
+            authorized_key_for(&keys, &sample_fp(0xab)),
+            Some(upper.clone())
+        );
+        assert_eq!(authorized_key_for(&keys, &upper), Some(upper));
+        assert_eq!(authorized_key_for(&keys, &sample_fp(0xcd)), None);
+        assert_eq!(authorized_key_for(&keys, "not a fingerprint"), None);
+        let entries = authorized_entries(&keys);
+        let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["sample-a", "sample-b"]);
+    }
+
+    #[test]
+    fn incoming_peers_report_each_session_start_and_end_once() {
+        let addr: SocketAddr = "192.0.2.4:4252".parse().expect("address");
+        let (a, b) = (sample_fp(0xaa), sample_fp(0xbb));
+        let fps = |inputs: Vec<Input>| -> Vec<(bool, String)> {
+            inputs
+                .into_iter()
+                .map(|input| match input {
+                    Input::IncomingConnected { fingerprint } => (true, fingerprint),
+                    Input::IncomingDisconnected { fingerprint } => (false, fingerprint),
+                    other => panic!("unexpected {other:?}"),
+                })
+                .collect()
+        };
+        let mut peers = IncomingPeers::default();
+        assert_eq!(fps(peers.connected(addr, 1, &a)), [(true, a.clone())]);
+        // A new generation of the same peer is not a new connection.
+        assert!(peers.connected(addr, 2, &a).is_empty());
+        // The old generation's end is stale.
+        assert!(peers.disconnected(addr, 1).is_none());
+        // Another peer taking over the address replaces the first.
+        assert_eq!(
+            fps(peers.connected(addr, 3, &b)),
+            [(false, a.clone()), (true, b.clone())]
+        );
+        assert_eq!(
+            fps(peers.disconnected(addr, 3).into_iter().collect()),
+            [(false, b)]
+        );
+        assert!(peers.disconnected(addr, 3).is_none());
+    }
+
+    #[test]
+    fn startup_advertisement_is_taken_out_of_the_first_tick() {
+        let content = AdvertContent {
+            role: Role::Standby,
+            owner: None,
+            join: crate::group::JoinMode::Auto,
+        };
+        let mut actions = vec![
+            Action::UpdateAdvert(content.clone()),
+            Action::Notify(Box::new(FrontendEvent::DiscoveryStarted)),
+        ];
+        assert_eq!(take_advert(&mut actions), Some(content));
+        assert_eq!(
+            actions,
+            vec![Action::Notify(Box::new(FrontendEvent::DiscoveryStarted))]
+        );
+        assert_eq!(take_advert(&mut actions), None);
     }
 
     #[test]
@@ -2466,5 +3417,172 @@ mod tests {
             addr,
             RemoteHostState::Unlocked,
         ));
+    }
+
+    // ----- first entry into a managed client ----------------------------
+
+    #[test]
+    fn first_entry_opens_sharing_once_and_only_with_a_session() {
+        let cm = ClientManager::default();
+        let managed = cm
+            .add_managed_connection(&sample_fp(1), None, vec![ip(10)], 4335, Position::Right)
+            .unwrap();
+        cm.activate_client(managed);
+        let manual = cm.add_new_connection();
+        cm.activate_client(manual);
+        let text = ClipboardPayload::Text("hello".into());
+        assert_eq!(cm.send_targets_for(&text), vec![manual]);
+
+        // Crossing before the session is up lifts nothing.
+        assert!(!pass_entry_gate(&cm, managed, || false));
+        assert!(cm.awaits_first_entry(managed));
+        // The first real entry lifts the wait, once (one save, one catch-up).
+        assert!(pass_entry_gate(&cm, managed, || true));
+        assert!(!pass_entry_gate(&cm, managed, || true));
+        assert!(cm.get_state(managed).unwrap().0.entered);
+        let mut targets = cm.send_targets_for(&text);
+        targets.sort();
+        assert_eq!(targets, vec![managed, manual]);
+        // Manual clients and incoming return edges never trigger it, and
+        // the session is not even looked at for them.
+        assert!(!pass_entry_gate(&cm, manual, || unreachable!()));
+        assert!(!pass_entry_gate(&cm, Service::ENTER_HANDLE_BEGIN, || {
+            unreachable!()
+        }));
+    }
+
+    #[test]
+    fn capture_begin_and_client_switch_count_as_entering() {
+        let begin = ICaptureEvent::CaptureBegin {
+            handle: 3,
+            handover: false,
+            #[cfg(target_os = "macos")]
+            returning_files: None,
+        };
+        assert_eq!(entered_client(&begin), Some(3));
+        assert_eq!(entered_client(&ICaptureEvent::ClientEntered(4)), Some(4));
+        assert_eq!(entered_client(&ICaptureEvent::CaptureEnabled), None);
+        assert_eq!(entered_client(&ICaptureEvent::PeerCommitUpdated(3)), None);
+    }
+
+    #[test]
+    fn catch_up_sends_what_the_rules_allow() {
+        let me = sample_fp(1);
+        let peer = sample_fp(2);
+        let text = ClipboardPayload::Text("hello".into());
+        let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
+            id: 7,
+            total_bytes: 3,
+            file_count: 1,
+            names: vec!["a.txt".into()],
+        });
+        let known = |id| id == 7;
+        assert_eq!(
+            catch_up_skip_reason(&text, &me, Some(&peer), true, known),
+            None
+        );
+        assert_eq!(
+            catch_up_skip_reason(&offer, &me, Some(&peer), true, known),
+            None
+        );
+        // Text from a third computer is passed on like any forward.
+        assert_eq!(
+            catch_up_skip_reason(&text, &sample_fp(3), Some(&peer), true, known),
+            None
+        );
+        // The per-type switch is off.
+        assert!(catch_up_skip_reason(&text, &me, Some(&peer), false, known).is_some());
+        // An offer this computer no longer serves.
+        assert!(catch_up_skip_reason(&offer, &me, Some(&peer), true, |_| false).is_some());
+        // Never back to where it came from (compared normalized).
+        assert!(
+            catch_up_skip_reason(&text, &peer.to_uppercase(), Some(&peer), true, known).is_some()
+        );
+        let pull = ClipboardPayload::FilePull {
+            offer_id: 7,
+            token: 1,
+        };
+        assert!(catch_up_skip_reason(&pull, &me, Some(&peer), true, known).is_some());
+    }
+
+    // ----- revoking access ---------------------------------------------
+
+    #[test]
+    fn fingerprints_removed_from_the_file_are_revoked() {
+        let entry = || IncomingPeerConfig::new_authorized("sample".into());
+        let (a, b, c) = (sample_fp(1), sample_fp(2), sample_fp(3));
+        let old = HashMap::from([(a.clone(), entry()), (b.clone(), entry())]);
+        // b removed, a kept (re-cased), c added.
+        let new = HashMap::from([(a.to_uppercase(), entry()), (c, entry())]);
+        assert_eq!(revoked_fingerprints(&old, &new), vec![b]);
+        assert!(revoked_fingerprints(&old, &old).is_empty());
+        let mut both = revoked_fingerprints(&old, &HashMap::new());
+        both.sort();
+        assert_eq!(both, vec![a, sample_fp(2)]);
+    }
+
+    // ----- nothing blocking on the runtime thread ------------------------
+
+    /// The service's main loop shares one thread with capture, the
+    /// listener and the frontend; an interface or gateway query there
+    /// stalls everything (about a second per call on some Windows
+    /// machines). Outside the tests they only run through
+    /// `identity::spawn_local_state`, on the blocking pool.
+    #[test]
+    fn main_loop_makes_no_network_queries() {
+        let source = include_str!("service.rs");
+        let code = source.split(concat!("#[cfg(", "test)]")).next().unwrap();
+        for forbidden in [
+            concat!("netdev", "::"),
+            concat!("if_addrs", "::"),
+            concat!("current_network_id", "("),
+            concat!("NetworkSnapshot::", "capture"),
+            concat!("local_addresses_with_kind", "("),
+            concat!("lan_primary_address", "("),
+            concat!("local_identity_and_network", "("),
+            concat!("identity::local_identity", "("),
+            concat!("computer_name", "("),
+        ] {
+            assert!(!code.contains(forbidden), "service.rs calls {forbidden}");
+        }
+    }
+
+    // ----- group startup ordering ----------------------------------------
+
+    /// The startup actions were computed from the state at `new()`. If a
+    /// request is handled before the first tick, they must still run
+    /// first, or a stale `Role` notification overwrites the newer one.
+    /// `Service` cannot be built in a unit test, so this checks the
+    /// call order in the source.
+    #[test]
+    fn group_startup_runs_before_any_other_group_input() {
+        let source = include_str!("service.rs");
+        let code = source.split(concat!("#[cfg(", "test)]")).next().unwrap();
+        let body = |signature: &str| {
+            let start = code.find(signature).expect(signature);
+            let rest = &code[start..];
+            let end = rest.find("\n    }\n").expect("end of fn");
+            rest[..end].to_string()
+        };
+        let input = body("async fn group_input(");
+        let startup = input
+            .find("run_group_startup().await")
+            .expect("startup call");
+        let handle = input.find("self.group.handle(").expect("handle call");
+        assert!(startup < handle, "group_input must run startup first");
+        let tick = body("async fn on_group_tick(");
+        let startup = tick
+            .find("run_group_startup().await")
+            .expect("startup call");
+        let report = tick.find("self.group_report(").expect("report call");
+        assert!(startup < report, "on_group_tick must run startup first");
+        // The list is emptied before anything runs.
+        let run = body("async fn run_group_startup(");
+        let take = run
+            .find("std::mem::take(&mut self.group_startup)")
+            .expect("take");
+        assert!(take < run.find("run_group_actions").expect("run"));
+        // `group_report` (3 calls) and `group_input` (1) are the only entry points.
+        assert_eq!(code.matches("self.group.handle(").count(), 4);
     }
 }

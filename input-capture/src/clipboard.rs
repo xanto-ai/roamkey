@@ -12,6 +12,26 @@ use tokio::time::interval;
 use crate::frontmost_app;
 use crate::{CaptureError, CaptureEvent};
 
+const NO_CLIPBOARD_ENV: &str = "ROAMKEY_NO_CLIPBOARD";
+
+/// Test-isolation switch: `ROAMKEY_NO_CLIPBOARD` set to anything non-empty
+/// other than `0` disables clipboard monitoring/writing entirely.
+fn no_clipboard_value_disables(value: Option<&str>) -> bool {
+    matches!(value, Some(v) if !v.is_empty() && v != "0")
+}
+
+/// True when the environment disables the clipboard. Logs once per process.
+fn clipboard_disabled_by_env() -> bool {
+    let disabled = no_clipboard_value_disables(std::env::var(NO_CLIPBOARD_ENV).ok().as_deref());
+    if disabled {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            log::info!("clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)")
+        });
+    }
+    disabled
+}
+
 /// Shared, mutable suppression list. Service owns the canonical
 /// `Arc<Mutex<HashSet<AppIdent>>>` and clones the handle into each
 /// freshly-spawned [`ClipboardMonitor`]; mutations from
@@ -48,6 +68,9 @@ impl ClipboardMonitor {
     /// monitor "blind" to the suppressed content so a later non-
     /// suppressed copy of the same string still emits normally.
     pub fn with_suppression(suppression: SuppressionList) -> Result<Self, CaptureError> {
+        if clipboard_disabled_by_env() {
+            return Err(CaptureError::ClipboardDisabled);
+        }
         let (event_tx, event_rx) = mpsc::channel(16);
         let last_content: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let last_change: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
@@ -587,5 +610,21 @@ mod tests {
             Some(Duration::from_secs(1))
         ));
         assert!(PollDecision::content_might_emit("new", None, None));
+    }
+}
+
+#[cfg(test)]
+mod no_clipboard_tests {
+    use super::no_clipboard_value_disables as f;
+
+    #[test]
+    fn env_value_decides_whether_clipboard_is_disabled() {
+        assert!(!f(None));
+        assert!(!f(Some("")));
+        assert!(!f(Some("0")));
+        assert!(f(Some("1")));
+        assert!(f(Some("true")));
+        assert!(f(Some("yes")));
+        assert!(f(Some("00")));
     }
 }

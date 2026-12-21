@@ -13,6 +13,7 @@ use roamkey_ipc::{DEFAULT_PORT, FrontendRequestWriter};
 
 use crate::authorization_window::AuthorizationWindow;
 use crate::clipboard_privacy_window::ClipboardPrivacyWindow;
+use crate::i18n::tr;
 use crate::lock_recovery_window::LockRecoveryWindow;
 
 #[derive(CompositeTemplate, Default)]
@@ -59,6 +60,10 @@ pub struct Window {
     #[template_child]
     pub launch_at_login_switch: TemplateChild<Switch>,
     #[template_child]
+    pub ask_before_join_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub ask_before_join_switch: TemplateChild<Switch>,
+    #[template_child]
     pub mdns_discovery_row: TemplateChild<ActionRow>,
     #[template_child]
     pub mdns_discovery_switch: TemplateChild<Switch>,
@@ -83,6 +88,9 @@ pub struct Window {
     pub clients: RefCell<Option<gio::ListStore>>,
     pub authorized: RefCell<Option<gio::ListStore>>,
     pub frontend_request_writer: RefCell<Option<FrontendRequestWriter>>,
+    /// The main window, where notices and dialogs go while this (settings)
+    /// window is hidden. See [`super::pick_notice_host`].
+    pub main_window: glib::WeakRef<crate::main_window::MainWindow>,
     pub port: Cell<u16>,
     pub capture_active: Cell<bool>,
     pub emulation_active: Cell<bool>,
@@ -97,6 +105,8 @@ pub struct Window {
     pub release_threshold_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Same pattern for the launch-at-login switch.
     pub launch_at_login_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Same pattern for the "ask before joining a host" switch.
+    pub ask_before_join_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Same pattern for the mDNS-discovery switch.
     pub mdns_discovery_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Long-lived clipboard-privacy modal. Kept alive (rather than
@@ -384,6 +394,25 @@ impl ObjectImpl for Window {
             }
         ));
         self.launch_at_login_handler.replace(Some(launch_handler));
+
+        // "Ask before joining a host" switch: texts are the only ones in
+        // this window that go through the translation files so far.
+        self.obj().set_title(Some(&tr!("settings-open")));
+        self.ask_before_join_row
+            .set_title(&tr!("settings-ask-before-join"));
+        self.ask_before_join_row
+            .set_subtitle(&tr!("settings-ask-before-join-hint"));
+        let ask_handler = self.ask_before_join_switch.connect_state_set(clone!(
+            #[weak(rename_to = window)]
+            obj,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                window.request_require_join_confirm(state);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.ask_before_join_handler.replace(Some(ask_handler));
 
         // mDNS-discovery switch — identical pattern.
         let mdns_switch = self.mdns_discovery_switch.clone();
