@@ -1,7 +1,7 @@
-// 离屏验证拖影，不启动 Mousehop 或改动系统剪贴板。
+// 离屏验证拖影，不启动 RoamKey 或改动系统剪贴板。
 // clang -fobjc-arc -fblocks -framework AppKit -framework CoreText -framework ApplicationServices \
 //   -framework QuartzCore -framework UniformTypeIdentifiers scripts/test-macos-drag-preview.m -o target/test-drag-preview
-#import "../mousehop/src/file_transfer/drop.m"
+#import "../roamkey/src/file_transfer/drop.m"
 
 int main(void) {
     @autoreleasepool {

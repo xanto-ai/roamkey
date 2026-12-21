@@ -2239,179 +2239,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mousehop"
-version = "0.17.1"
-dependencies = [
- "cc",
- "clap 4.6.0",
- "core-graphics",
- "env_logger",
- "futures",
- "hostname",
- "if-addrs 0.13.4",
- "if-watch",
- "libc",
- "local-channel",
- "log",
- "mdns-sd",
- "mousehop-cli",
- "mousehop-gtk",
- "mousehop-input-capture",
- "mousehop-input-emulation",
- "mousehop-input-event",
- "mousehop-ipc",
- "mousehop-proto",
- "netdev",
- "notify",
- "rcgen",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "shadow-rs",
- "slab",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "toml 0.8.23",
- "toml_edit 0.22.27",
- "webrtc-dtls",
- "webrtc-util",
- "windows 0.61.3",
-]
-
-[[package]]
-name = "mousehop-cli"
-version = "0.17.1"
-dependencies = [
- "clap 4.6.0",
- "futures",
- "mousehop-ipc",
- "thiserror 2.0.18",
- "tokio",
-]
-
-[[package]]
-name = "mousehop-gtk"
-version = "0.17.1"
-dependencies = [
- "async-channel",
- "glib-build-tools",
- "gtk4",
- "hostname",
- "ksni",
- "libadwaita",
- "log",
- "mousehop-input-capture",
- "mousehop-input-event",
- "mousehop-ipc",
- "thiserror 2.0.18",
- "windows 0.61.3",
-]
-
-[[package]]
-name = "mousehop-input-capture"
-version = "0.17.1"
-dependencies = [
- "arboard",
- "ashpd",
- "async-trait",
- "bitflags 2.11.0",
- "core-foundation 0.10.1",
- "core-foundation-sys",
- "core-graphics",
- "futures",
- "futures-core",
- "keycode",
- "libc",
- "log",
- "memmap",
- "mousehop-input-event",
- "mousehop-ipc",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "once_cell",
- "reis",
- "serde_json",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tokio-util",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "windows 0.61.3",
- "x11",
- "x11rb",
-]
-
-[[package]]
-name = "mousehop-input-emulation"
-version = "0.17.1"
-dependencies = [
- "arboard",
- "ashpd",
- "async-trait",
- "bitflags 2.11.0",
- "core-foundation 0.10.1",
- "core-foundation-sys",
- "core-graphics",
- "futures",
- "keycode",
- "log",
- "mousehop-input-event",
- "once_cell",
- "reis",
- "thiserror 2.0.18",
- "tokio",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-misc",
- "wayland-protocols-wlr",
- "windows 0.61.3",
- "x11",
-]
-
-[[package]]
-name = "mousehop-input-event"
-version = "0.17.1"
-dependencies = [
- "futures-core",
- "log",
- "num_enum",
- "reis",
- "serde",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "mousehop-ipc"
-version = "0.17.1"
-dependencies = [
- "futures",
- "log",
- "mousehop-input-event",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "tokio",
- "tokio-stream",
-]
-
-[[package]]
-name = "mousehop-proto"
-version = "0.17.1"
-dependencies = [
- "mousehop-input-event",
- "num_enum",
- "paste",
- "thiserror 2.0.18",
-]
-
-[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3324,6 +3151,179 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "roamkey"
+version = "0.17.1"
+dependencies = [
+ "cc",
+ "clap 4.6.0",
+ "core-graphics",
+ "env_logger",
+ "futures",
+ "hostname",
+ "if-addrs 0.13.4",
+ "if-watch",
+ "libc",
+ "local-channel",
+ "log",
+ "mdns-sd",
+ "netdev",
+ "notify",
+ "rcgen",
+ "roamkey-cli",
+ "roamkey-gtk",
+ "roamkey-input-capture",
+ "roamkey-input-emulation",
+ "roamkey-input-event",
+ "roamkey-ipc",
+ "roamkey-proto",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shadow-rs",
+ "slab",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "toml 0.8.23",
+ "toml_edit 0.22.27",
+ "webrtc-dtls",
+ "webrtc-util",
+ "windows 0.61.3",
+]
+
+[[package]]
+name = "roamkey-cli"
+version = "0.17.1"
+dependencies = [
+ "clap 4.6.0",
+ "futures",
+ "roamkey-ipc",
+ "thiserror 2.0.18",
+ "tokio",
+]
+
+[[package]]
+name = "roamkey-gtk"
+version = "0.17.1"
+dependencies = [
+ "async-channel",
+ "glib-build-tools",
+ "gtk4",
+ "hostname",
+ "ksni",
+ "libadwaita",
+ "log",
+ "roamkey-input-capture",
+ "roamkey-input-event",
+ "roamkey-ipc",
+ "thiserror 2.0.18",
+ "windows 0.61.3",
+]
+
+[[package]]
+name = "roamkey-input-capture"
+version = "0.17.1"
+dependencies = [
+ "arboard",
+ "ashpd",
+ "async-trait",
+ "bitflags 2.11.0",
+ "core-foundation 0.10.1",
+ "core-foundation-sys",
+ "core-graphics",
+ "futures",
+ "futures-core",
+ "keycode",
+ "libc",
+ "log",
+ "memmap",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "once_cell",
+ "reis",
+ "roamkey-input-event",
+ "roamkey-ipc",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-util",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "windows 0.61.3",
+ "x11",
+ "x11rb",
+]
+
+[[package]]
+name = "roamkey-input-emulation"
+version = "0.17.1"
+dependencies = [
+ "arboard",
+ "ashpd",
+ "async-trait",
+ "bitflags 2.11.0",
+ "core-foundation 0.10.1",
+ "core-foundation-sys",
+ "core-graphics",
+ "futures",
+ "keycode",
+ "log",
+ "once_cell",
+ "reis",
+ "roamkey-input-event",
+ "thiserror 2.0.18",
+ "tokio",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-misc",
+ "wayland-protocols-wlr",
+ "windows 0.61.3",
+ "x11",
+]
+
+[[package]]
+name = "roamkey-input-event"
+version = "0.17.1"
+dependencies = [
+ "futures-core",
+ "log",
+ "num_enum",
+ "reis",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "roamkey-ipc"
+version = "0.17.1"
+dependencies = [
+ "futures",
+ "log",
+ "roamkey-input-event",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tokio",
+ "tokio-stream",
+]
+
+[[package]]
+name = "roamkey-proto"
+version = "0.17.1"
+dependencies = [
+ "num_enum",
+ "paste",
+ "roamkey-input-event",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

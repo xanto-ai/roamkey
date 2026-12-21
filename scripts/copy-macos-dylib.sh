@@ -2,7 +2,7 @@
 set -eu
 
 homebrew_path=""
-exec_path="target/debug/bundle/osx/Mousehop.app/Contents/MacOS/mousehop"
+exec_path="target/debug/bundle/osx/RoamKey.app/Contents/MacOS/roamkey"
 
 usage() {
     cat <<EOF

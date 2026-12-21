@@ -4,24 +4,24 @@ members = [
     "input-capture",
     "input-emulation",
     "input-event",
-    "mousehop",
-    "mousehop-ipc",
-    "mousehop-cli",
-    "mousehop-gtk",
-    "mousehop-proto",
+    "roamkey",
+    "roamkey-ipc",
+    "roamkey-cli",
+    "roamkey-gtk",
+    "roamkey-proto",
 ]
 
 [workspace.package]
 version = "0.17.1"
 
 [workspace.dependencies]
-input-event = { package = "mousehop-input-event", path = "input-event", version = "0.17.1" }
-input-capture = { package = "mousehop-input-capture", path = "input-capture", version = "0.17.1" }
-input-emulation = { package = "mousehop-input-emulation", path = "input-emulation", version = "0.17.1" }
-mousehop-proto = { path = "mousehop-proto", version = "0.17.1" }
-mousehop-ipc = { path = "mousehop-ipc", version = "0.17.1" }
-mousehop-cli = { path = "mousehop-cli", version = "0.17.1" }
-mousehop-gtk = { path = "mousehop-gtk", version = "0.17.1" }
+input-event = { package = "roamkey-input-event", path = "input-event", version = "0.17.1" }
+input-capture = { package = "roamkey-input-capture", path = "input-capture", version = "0.17.1" }
+input-emulation = { package = "roamkey-input-emulation", path = "input-emulation", version = "0.17.1" }
+roamkey-proto = { path = "roamkey-proto", version = "0.17.1" }
+roamkey-ipc = { path = "roamkey-ipc", version = "0.17.1" }
+roamkey-cli = { path = "roamkey-cli", version = "0.17.1" }
+roamkey-gtk = { path = "roamkey-gtk", version = "0.17.1" }
 
 [profile.release]
 codegen-units = 1

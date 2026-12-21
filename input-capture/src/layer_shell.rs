@@ -251,7 +251,7 @@ impl Window {
             &surface,
             Some(output),
             Layer::Overlay,
-            "Mousehop Sharing".into(),
+            "RoamKey Sharing".into(),
             qh,
             (),
         );

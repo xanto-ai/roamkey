@@ -7,9 +7,9 @@ const path = require("node:path");
 const os = require("node:os");
 const { setTimeout: pause } = require("node:timers/promises");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "mousehop-drop-"));
-const stage = path.join(root, "Library/Caches/Mousehop/drops/.mousehop-input");
-const exe = path.resolve(process.argv[2] || "target/debug/mousehop");
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "roamkey-drop-"));
+const stage = path.join(root, "Library/Caches/RoamKey/drops/.roamkey-input");
+const exe = path.resolve(process.argv[2] || "target/debug/roamkey");
 app.setPath("userData", root);
 app.dock.hide();
 
@@ -52,7 +52,7 @@ async function checkDrop() {
     assert(Number(id) > 0);
     async function send(window, ...args) {
         return new Promise((resolve, reject) => {
-            const child = spawn(exe, ["--mousehop-native-drop", stage, String(x), String(y),
+            const child = spawn(exe, ["--roamkey-native-drop", stage, String(x), String(y),
                 String(process.pid), window, ...args], {env: {...process.env, HOME:root}, timeout: 7000});
             child.on("error", reject);
             child.on("exit", resolve);
