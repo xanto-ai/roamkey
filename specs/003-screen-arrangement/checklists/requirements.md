@@ -1,0 +1,38 @@
+# Specification Quality Checklist: 屏幕排列画布
+
+**Purpose**: 在进入规划之前核对需求文档是否完整、清楚
+**Created**: 2026-12-21
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- 核对日期 2026-12-21，核对对象为当日落盘并回读的 `spec.md`：7 个用户故事、26 条验收场景、25 条功能需求、7 条成功标准。
+- 本清单只说明需求文档的质量，不表示需求已获用户确认。需求确认状态见 `spec.md` 的"需求确认"节，目前为尚未确认。
+- 标为"托管推导"的决定是 AI 的推导，不是用户答复，见 `spec.md` 的"托管推导与待定事项"节。
+- 核对中发现"新电脑落位顺序"与 002 重复定义，已把 FR-014 改为引用 `specs/002-host-home-discovery` 的 FR-019。
+- SC-003 以 16 台为检验下限；超过手头设备数量的部分需用模拟设备验证，这一点已写入 Assumptions。

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>漫键 RoamKey · 交互原型</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #e9e9ee; --win: #f6f6f8; --card: #ffffff; --line: #dcdce2;
+    --text: #1d1d1f; --sub: #6e6e73; --accent: #0a84ff; --ok: #30d158;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    color: var(--text); background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    user-select: none; -webkit-user-select: none;
+  }
+  /* ---------- 原型外的切换条（不属于产品界面） ---------- */
+  .proto-bar { display: flex; gap: 6px; align-items: center; color: var(--sub); font-size: 12px; }
+  .proto-bar button {
+    font: inherit; border: 1px solid var(--line); background: #fff; color: var(--text);
+    border-radius: 999px; padding: 4px 12px; cursor: pointer;
+  }
+  .proto-bar button.on { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* ---------- 模拟窗口 ---------- */
+  .win {
+    background: var(--win); border-radius: 14px; overflow: hidden; position: relative;
+    box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.18);
+    width: 400px; height: 500px;
+    transition: width .55s cubic-bezier(.2,.8,.2,1), height .55s cubic-bezier(.2,.8,.2,1);
+    display: flex; flex-direction: column;
+  }
+  .win.wide { width: 900px; height: 580px; }
+  .titlebar { height: 38px; display: flex; align-items: center; padding: 0 12px; gap: 8px; flex: none; }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; display: block; }
+  .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+  .title { flex: 1; text-align: center; font-weight: 600; font-size: 13px; color: var(--sub); }
+  .icon-btn { width: 26px; height: 26px; border-radius: 7px; border: 0; background: transparent; cursor: pointer; color: var(--sub); font-size: 15px; }
+  .icon-btn:hover { background: rgba(0,0,0,.06); }
+  .view { flex: 1; display: none; position: relative; min-height: 0; }
+  .win[data-state="home"] #home, .win[data-state="client"] #home { display: flex; }
+  .win[data-state="scan"] #host, .win[data-state="arrange"] #host { display: flex; }
+
+  /* ---------- 首屏（每台电脑打开后都看到） ---------- */
+  #home { flex-direction: column; align-items: center; justify-content: center; padding: 0 36px 30px; text-align: center; }
+  .me-tile {
+    width: 196px; height: 124px; border-radius: 14px; position: relative; overflow: hidden;
+    box-shadow: 0 10px 26px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.25);
+  }
+  .wall { position: absolute; inset: -18px; filter: blur(14px) saturate(1.15); }
+  .me-tile .glyph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .me-name { font-size: 22px; font-weight: 650; margin-top: 22px; letter-spacing: .2px; }
+  .me-ip { font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sub); margin-top: 4px; }
+  .primary {
+    margin-top: 30px; width: 100%; height: 46px; border-radius: 12px; border: 0; cursor: pointer;
+    background: var(--accent); color: #fff; font: 600 16px/1 inherit; font-family: inherit;
+    box-shadow: 0 6px 16px rgba(10,132,255,.35); transition: transform .12s, filter .12s;
+  }
+  .primary:hover { filter: brightness(1.06); } .primary:active { transform: scale(.98); }
+  .hint { margin-top: 10px; color: var(--sub); font-size: 13px; }
+  .wait { margin-top: 26px; display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 12.5px; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(10,132,255,.5);} 100% { box-shadow: 0 0 0 10px rgba(10,132,255,0);} }
+  /* 被控端已连接 */
+  .linked { display: none; margin-top: 30px; width: 100%; padding: 14px 16px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 .5px var(--line); text-align: left; }
+  .linked b { display: block; font-size: 15px; } .linked span { color: var(--sub); font-size: 12.5px; }
+  .linked .row { display: flex; align-items: center; gap: 10px; }
+  .dot-ok { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+  .link-btn { border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
+  .win[data-state="client"] .primary, .win[data-state="client"] .hint, .win[data-state="client"] .wait { display: none; }
+  .win[data-state="client"] .linked { display: block; }
+  .win[data-state="client"] .become { display: block; }
+  .become { display: none; margin-top: 14px; font-size: 12.5px; }
+
+  /* ---------- 主控端：发现 + 排列 ---------- */
+  #host { flex-direction: column; }
+  .canvas { flex: 1; margin: 0 14px; border-radius: 12px; background: #ececf0; position: relative; overflow: hidden;
+    background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1px); background-size: 22px 22px; }
+  .world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  .tile {
+    position: absolute; border-radius: 10px; overflow: hidden; cursor: grab;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.35);
+    transition: left .32s cubic-bezier(.2,.9,.2,1), top .32s cubic-bezier(.2,.9,.2,1), box-shadow .2s, transform .2s, opacity .3s;
+  }
+  .tile.pop { animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .tile.drag { cursor: grabbing; transition: box-shadow .2s, transform .2s; transform: scale(1.04); z-index: 20;
+    box-shadow: 0 18px 40px rgba(0,0,0,.35), 0 0 0 .5px rgba(0,0,0,.35); }
+  .tile .wall { inset: -22px; filter: blur(16px) saturate(1.2); }
+  .tile .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.28)); }
+  .tile .menubar { position: absolute; left: 0; right: 0; top: 0; height: 9px; background: rgba(255,255,255,.82); display: none; }
+  .tile.host .menubar { display: block; }
+  .tile .label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.55); padding: 0 8px; text-align: center; pointer-events: none; }
+  .tile .label b { font-size: 14px; font-weight: 650; line-height: 1.25; }
+  .tile .label small { font-size: 10.5px; opacity: .9; margin-top: 3px; }
+  .tile .badge { position: absolute; left: 7px; bottom: 6px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.9); color: #1d1d1f; display: none; }
+  .tile.host .badge { display: block; }
+  .tile .st { position: absolute; right: 8px; bottom: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
+  .ghost { position: absolute; border-radius: 10px; border: 2px dashed var(--accent); background: rgba(10,132,255,.1); display: none; transition: left .12s, top .12s; }
+  .seam { position: absolute; background: var(--accent); border-radius: 3px; box-shadow: 0 0 8px rgba(10,132,255,.8); opacity: .9; pointer-events: none; }
+  .ring { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(10,132,255,.55); opacity: 0; pointer-events: none; }
+  .scanning .ring { animation: ring 2.4s linear infinite; }
+  .scanning .ring:nth-child(2) { animation-delay: .8s; } .scanning .ring:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes ring { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(6.5); opacity: 0; } }
+  .scan-text { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; color: var(--sub); font-size: 13px; opacity: 0; transition: opacity .3s; }
+  .scanning .scan-text { opacity: 1; }
+  .bar { height: 62px; display: flex; align-items: center; gap: 12px; padding: 0 18px; flex: none; }
+  .bar .tip { flex: 1; color: var(--sub); font-size: 13px; }
+  .btn { height: 34px; padding: 0 16px; border-radius: 9px; border: 0; background: #fff; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgba(0,0,0,.08); font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; color: var(--text); }
+  .btn.blue { background: var(--accent); color: #fff; box-shadow: 0 3px 10px rgba(10,132,255,.3); }
+  .count { color: var(--sub); font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="win" id="win" data-state="home">
+    <div class="titlebar">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="title">漫键</div>
+      <button class="icon-btn" title="设置（高级选项、语言）">⚙</button>
+    </div>
+
+    <!-- 首屏 / 被控端 -->
+    <section class="view" id="home">
+      <div class="me-tile"><div class="wall" id="meWall"></div><div class="glyph">⌨︎</div></div>
+      <div class="me-name" id="meName">刘的 MacBook Pro</div>
+      <div class="me-ip" id="meIp">192.168.1.23</div>
+      <button class="primary" id="beHost">设为主控端</button>
+      <div class="hint">主控端连接键盘和鼠标</div>
+      <div class="wait"><span class="pulse"></span>正在等待主控端…</div>
+      <div class="linked">
+        <div class="row"><span class="dot-ok"></span><div style="flex:1"><b>已连接到主控端</b><span>办公室 iMac · 192.168.1.10 · 可共享键鼠、剪贴板和文件</span></div><button class="link-btn">断开</button></div>
+      </div>
+      <div class="become"><button class="link-btn" id="takeOver">改由这台电脑做主控端</button></div>
+    </section>
+
+    <!-- 主控端 -->
+    <section class="view" id="host">
+      <div class="canvas" id="canvas">
+        <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+        <div class="world" id="world"><div class="ghost" id="ghost"></div></div>
+        <div class="scan-text">正在寻找附近的电脑…</div>
+      </div>
+      <div class="bar">
+        <div class="tip" id="tip">拖动电脑，摆成和桌面上一样的位置</div>
+        <span class="count" id="count"></span>
+        <button class="btn blue" id="scan">发现</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="proto-bar">原型切换（不属于产品界面）：
+    <button data-go="home" class="on">① 首屏</button>
+    <button data-go="scan">② 主控端·发现中</button>
+    <button data-go="arrange">③ 主控端·排列</button>
+    <button data-go="client">④ 被控端·已连接</button>
+  </div>
+
+<script>
+const WALLS = [
+  'linear-gradient(135deg,#1e6fd9 0%,#62b8f5 38%,#f3d9a6 62%,#2c8f8a 100%)',
+  'linear-gradient(160deg,#ff8a3d 0%,#ff3d77 45%,#5b2a86 100%)',
+  'linear-gradient(140deg,#0f2027 0%,#2c5364 50%,#7fd1ae 100%)',
+  'linear-gradient(150deg,#3a1c71 0%,#d76d77 55%,#ffaf7b 100%)',
+  'linear-gradient(135deg,#11998e 0%,#38ef7d 100%)',
+  'linear-gradient(145deg,#2b5876 0%,#4e4376 100%)',
+  'linear-gradient(135deg,#f7971e 0%,#ffd200 100%)',
+];
+const POOL = [
+  { name: '办公室 iMac', os: 'macOS', ip: '192.168.1.10' },
+  { name: 'DESKTOP-WIN11', os: 'Windows', ip: '192.168.1.31' },
+  { name: 'Surface Laptop', os: 'Windows', ip: '192.168.1.42' },
+  { name: 'Mac mini', os: 'macOS', ip: '192.168.1.15' },
+  { name: 'ThinkPad X1', os: 'Windows', ip: '192.168.1.57' },
+  { name: '会议室 Mac Studio', os: 'macOS', ip: '192.168.1.66' },
+];
+const CW = 168, CH = 105, GAP = 6;           // 宫格单元尺寸
+const win = document.getElementById('win'), world = document.getElementById('world');
+const canvas = document.getElementById('canvas'), ghost = document.getElementById('ghost');
+let devices = [], scale = 1, poolIdx = 0, timers = [];
+document.getElementById('meWall').style.background = WALLS[0];
+
+const key = (x, y) => x + ',' + y;
+const px = c => ({ left: c.x * (CW + GAP) - CW / 2, top: c.y * (CH + GAP) - CH / 2 });
+const occupied = (skip) => new Map(devices.filter(d => d !== skip).map(d => [key(d.x, d.y), d]));
+const N4 = [[1,0],[-1,0],[0,1],[0,-1]];
+
+function connected(cells) {                  // 所有电脑是否连成一片
+  if (!cells.length) return true;
+  const set = new Set(cells.map(c => key(c.x, c.y))), seen = new Set([key(cells[0].x, cells[0].y)]), q = [cells[0]];
+  while (q.length) { const c = q.pop(); for (const [dx, dy] of N4) { const k = key(c.x + dx, c.y + dy);
+    if (set.has(k) && !seen.has(k)) { seen.add(k); q.push({ x: c.x + dx, y: c.y + dy }); } } }
+  return seen.size === set.size;
+}
+function nextFreeCell() {                    // 新电脑自动落位：离主控端最近的空位，右→左→下→上
+  const occ = occupied(), order = [];
+  for (let r = 1; r < 8; r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++)
+    if (Math.abs(x) + Math.abs(y) === r) order.push({ x, y, r, pri: (x > 0 && !y) ? 0 : (x < 0 && !y) ? 1 : (y > 0 && !x) ? 2 : (y < 0 && !x) ? 3 : 4 });
+  order.sort((a, b) => a.r - b.r || a.pri - b.pri);
+  return order.find(c => !occ.has(key(c.x, c.y)) && N4.some(([dx, dy]) => occ.has(key(c.x + dx, c.y + dy))));
+}
+function components() {                     // 把电脑按"是否相邻"分成若干组
+  const left = new Set(devices), groups = [];
+  while (left.size) { const first = left.values().next().value, g = [first], q = [first]; left.delete(first);
+    while (q.length) { const c = q.pop(); for (const d of [...left]) if (Math.abs(d.x - c.x) + Math.abs(d.y - c.y) === 1) { left.delete(d); g.push(d); q.push(d); } }
+    groups.push(g); }
+  return groups;
+}
+function healIslands() {                     // 出现落单的电脑时，整组自动吸附回最近的空位
+  for (let guard = 0; guard < 20; guard++) {
+    const groups = components(); if (groups.length < 2) return;
+    const main = groups.find(g => g.some(d => d.host)) || groups[0], island = groups.find(g => g !== main);
+    const rest = new Set(devices.filter(d => !island.includes(d)).map(d => key(d.x, d.y)));
+    const mainSet = new Set(main.map(d => key(d.x, d.y))); let best = null;
+    for (let r = 1; r < 30 && !best; r++) for (let dx = -r; dx <= r && !best; dx++) for (const dy of new Set([r - Math.abs(dx), Math.abs(dx) - r])) {
+      const moved = island.map(d => ({ x: d.x + dx, y: d.y + dy }));
+      if (moved.some(m => rest.has(key(m.x, m.y)))) continue;
+      if (moved.some(m => N4.some(([ax, ay]) => mainSet.has(key(m.x + ax, m.y + ay))))) { best = [dx, dy]; break; }
+    }
+    if (!best) return; for (const d of island) { d.x += best[0]; d.y += best[1]; }
+  }
+}
+function fit() {                             // 自动缩放，保证不限数量也能看全
+  if (!devices.length) return;
+  const xs = devices.map(d => d.x), ys = devices.map(d => d.y);
+  const minX = Math.min(...xs) - .75, maxX = Math.max(...xs) + .75, minY = Math.min(...ys) - .7, maxY = Math.max(...ys) + .7;
+  const w = (maxX - minX + 1) * (CW + GAP), h = (maxY - minY + 1) * (CH + GAP);
+  const cw = canvas.clientWidth || 872, ch = canvas.clientHeight || 480;
+  scale = Math.min(1, cw / w, ch / h);
+  const cx = (minX + maxX) / 2 * (CW + GAP), cy = (minY + maxY) / 2 * (CH + GAP);
+  world.style.transform = `scale(${scale}) translate(${-cx}px, ${-cy}px)`;
+}
+function render() {
+  for (const d of devices) {
+    if (!d.el) {
+      const el = d.el = document.createElement('div');
+      el.className = 'tile pop' + (d.host ? ' host' : '');
+      el.style.width = CW + 'px'; el.style.height = CH + 'px';
+      el.innerHTML = `<div class="wall" style="background:${d.wall}"></div><div class="shade"></div><div class="menubar"></div>
+        <div class="label"><b>${d.name}</b><small>${d.os} · ${d.ip}</small></div><span class="badge">主控端 ⌨︎</span><span class="st"></span>`;
+      el.addEventListener('pointerdown', e => startDrag(e, d));
+      world.appendChild(el);
+    }
+    if (!d.dragging) { const p = px(d); d.el.style.left = p.left + 'px'; d.el.style.top = p.top + 'px'; }
+  }
+  world.querySelectorAll('.seam').forEach(s => s.remove());
+  for (const a of devices) for (const b of devices) {   // 相邻的边发光：鼠标可以从这里穿过去
+    if (a.dragging || b.dragging) continue;
+    if (b.x === a.x + 1 && b.y === a.y) seam(px(b).left - GAP / 2 - 2, px(a).top + CH * .2, 4, CH * .6);
+    if (b.y === a.y + 1 && b.x === a.x) seam(px(a).left + CW * .2, px(b).top - GAP / 2 - 2, CW * .6, 4);
+  }
+  document.getElementById('count').textContent = devices.length > 1 ? `已连接 ${devices.length - 1} 台` : '';
+  fit();
+}
+function seam(l, t, w, h) { const s = document.createElement('div'); s.className = 'seam'; Object.assign(s.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' }); world.appendChild(s); }
+
+function startDrag(e, d) {
+  if (win.dataset.state !== 'arrange') return;
+  e.preventDefault(); try { d.el.setPointerCapture(e.pointerId); } catch (_) {} d.dragging = true; d.el.classList.add('drag'); d.el.classList.remove('pop');
+  const sx = e.clientX, sy = e.clientY, o = px(d); let target = { x: d.x, y: d.y };
+  ghost.style.width = CW + 'px'; ghost.style.height = CH + 'px'; ghost.style.display = 'block';
+  const move = ev => {
+    const l = o.left + (ev.clientX - sx) / scale, t = o.top + (ev.clientY - sy) / scale;
+    d.el.style.left = l + 'px'; d.el.style.top = t + 'px';
+    const fx = (l + CW / 2) / (CW + GAP), fy = (t + CH / 2) / (CH + GAP), occ = occupied(d);
+    // 候选位置：已有电脑的格子（交换）或紧挨着任意电脑的空格；取离手最近的一个
+    const cand = new Map(); cand.set(key(d.x, d.y), { x: d.x, y: d.y });
+    for (const o2 of occ.values()) { cand.set(key(o2.x, o2.y), { x: o2.x, y: o2.y }); for (const [dx, dy] of N4) cand.set(key(o2.x + dx, o2.y + dy), { x: o2.x + dx, y: o2.y + dy }); }
+    target = [...cand.values()].sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy))[0];
+    const g = px(target); ghost.style.left = g.left + 'px'; ghost.style.top = g.top + 'px';
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up);
+    const other = occupied(d).get(key(target.x, target.y));
+    if (other) { other.x = d.x; other.y = d.y; }          // 落在别的电脑上：两台交换位置
+    d.x = target.x; d.y = target.y; d.dragging = false; d.el.classList.remove('drag'); ghost.style.display = 'none';
+    healIslands(); render();
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+}
+
+function addDevice(dev) { const c = dev.host ? { x: 0, y: 0 } : nextFreeCell(); devices.push({ ...dev, x: c.x, y: c.y }); render(); }
+function discover(n) {                       // 发现动画：光圈扩散，电脑一台台出现并自动落位
+  canvas.classList.add('scanning'); document.getElementById('tip').textContent = '正在寻找附近的电脑…';
+  for (let i = 0; i < n; i++) timers.push(setTimeout(() => { if (poolIdx < POOL.length) addDevice({ ...POOL[poolIdx], wall: WALLS[(poolIdx + 1) % WALLS.length] }), poolIdx++; }, 900 + i * 700));
+  timers.push(setTimeout(() => { canvas.classList.remove('scanning'); win.dataset.state = 'arrange'; mark('arrange');
+    document.getElementById('tip').textContent = poolIdx >= POOL.length ? '附近没有新的电脑了。拖动电脑，摆成和桌面上一样的位置' : '拖动电脑，摆成和桌面上一样的位置'; }, 1100 + n * 700));
+}
+function reset() { timers.forEach(clearTimeout); timers = []; devices.forEach(d => d.el && d.el.remove()); devices = []; poolIdx = 0; canvas.classList.remove('scanning'); }
+function mark(s) { document.querySelectorAll('.proto-bar button').forEach(b => b.classList.toggle('on', b.dataset.go === s)); }
+function go(state, instant) {
+  reset(); win.dataset.state = state; win.classList.toggle('wide', state === 'scan' || state === 'arrange'); mark(state);
+  if (state === 'scan' || state === 'arrange') {
+    setTimeout(() => { addDevice({ name: '刘的 MacBook Pro', os: 'macOS', ip: '192.168.1.23', wall: WALLS[0], host: true });
+      if (state === 'arrange' || instant) { for (let i = 0; i < (state === 'arrange' ? 4 : 2); i++) addDevice({ ...POOL[poolIdx], wall: WALLS[(poolIdx + 1) % WALLS.length] }), poolIdx++;
+        if (state === 'arrange') { devices[4].x = 1; devices[4].y = -1; render(); } else { canvas.classList.add('scanning'); document.getElementById('tip').textContent = '已发现 2 台，正在继续寻找…'; } }
+      else discover(3); }, instant ? 0 : 420);
+  }
+}
+document.getElementById('beHost').onclick = () => go('scan');
+document.getElementById('takeOver').onclick = () => go('scan');
+document.getElementById('scan').onclick = () => { if (win.dataset.state === 'arrange') { win.dataset.state = 'scan'; discover(1); } };
+document.querySelectorAll('.proto-bar button').forEach(b => b.onclick = () => go(b.dataset.go));
+window.addEventListener('resize', fit);
+// 自测：prototype.html#selftest 用合成指针事件验证"交换 / 落位 / 落单吸附 / 新电脑落位"
+function dragTo(d, cx, cy) {
+  const r = d.el.getBoundingClientRect(), sx = r.left + r.width / 2, sy = r.top + r.height / 2, step = (CW + GAP) * scale, stepY = (CH + GAP) * scale;
+  const ex = sx + (cx - d.x) * step, ey = sy + (cy - d.y) * stepY, o = { bubbles: true, pointerId: 1 };
+  d.el.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: sx, clientY: sy }));
+  window.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: ex, clientY: ey }));
+  window.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: ex, clientY: ey }));
+}
+function selftest() {
+  win.style.transition = 'none'; go('arrange', true); setTimeout(runSelftest, 80);
+}
+function runSelftest() {
+  const out = [], by = n => devices.find(d => d.name === n), pos = d => `(${d.x},${d.y})`;
+  const check = (name, ok, detail) => out.push((ok ? 'PASS ' : 'FAIL ') + name + ' ' + detail);
+  const host = by('刘的 MacBook Pro'), imac = by('办公室 iMac'), winpc = by('DESKTOP-WIN11'), surf = by('Surface Laptop'), mini = by('Mac mini');
+  check('初始落位 右→左→下', imac.x === 1 && imac.y === 0 && winpc.x === -1 && winpc.y === 0 && surf.x === 0 && surf.y === 1, [imac, winpc, surf].map(pos).join(' '));
+  dragTo(winpc, 1, 0);                        // 把左边的电脑拖到右边电脑身上 → 交换
+  check('拖到已有电脑上=交换', winpc.x === 1 && winpc.y === 0 && imac.x === -1 && imac.y === 0, `win${pos(winpc)} imac${pos(imac)}`);
+  dragTo(surf, -2, 0);                        // 拖到 iMac 左侧空位
+  check('拖到相邻空位=落位', surf.x === -2 && surf.y === 0, `surface${pos(surf)}`);
+  dragTo(surf, 9, 9);                         // 往远处空白拖 → 吸附到离手最近的合法位置
+  check('拖向空白=吸附到最近合法格', components().length === 1, `surface${pos(surf)}`);
+  dragTo(imac, 1, 1);                         // 把中间一台抽走，留下空洞
+  check('抽走中间一台=自动补位仍连成一片', components().length === 1, devices.map(d => d.name[0] + pos(d)).join(' '));
+  // 真正的"空洞"场景：一排三台 主控-Win-iMac，把中间的 Win 抽到下面，iMac 应自动左移补位
+  Object.assign(host, { x: 0, y: 0 }); Object.assign(winpc, { x: 1, y: 0 }); Object.assign(imac, { x: 2, y: 0 }); Object.assign(surf, { x: 0, y: 1 }); Object.assign(mini, { x: 0, y: -1 }); render();
+  dragTo(winpc, 0, 2);
+  check('一排三台抽走中间=右边那台自动左移补位', components().length === 1 && imac.x === 1 && imac.y === 0 && winpc.x === 0 && winpc.y === 2, `win${pos(winpc)} imac${pos(imac)}`);
+  const cells = new Set(devices.map(d => key(d.x, d.y)));
+  check('没有两台电脑重叠', cells.size === devices.length, String(cells.size) + '/' + devices.length);
+  for (let i = 0; i < 2; i++) addDevice({ ...POOL[poolIdx], wall: WALLS[0] }), poolIdx++;
+  check('第 6、7 台仍能自动落位', devices.length === 7 && components().length === 1 && new Set(devices.map(d => key(d.x, d.y))).size === 7, devices.length + ' 台');
+  const pre = document.createElement('pre'); pre.id = 'selftest'; pre.textContent = out.join('\n'); document.body.appendChild(pre);
+}
+// 截图用：prototype.html#scan / #arrange / #client 直接进入对应画面（跳过动画）
+const h = location.hash.slice(1); if (h === 'selftest') setTimeout(selftest, 0); else if (h) { document.documentElement.style.setProperty('--t', '0s'); win.style.transition = 'none'; go(h, true); }
+</script>
+</body>
+</html>
