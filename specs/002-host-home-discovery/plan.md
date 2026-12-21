@@ -18,6 +18,8 @@
 
 决定与理由见 `research.md`，字段见 `data-model.md`，接口见 `contracts/interfaces.md`，验证步骤见 `quickstart.md`。
 
+2026-12-21 修订（用户答复「2允许和忽略 都要支持 和mac最新蓝牙交互学习」）：主控端不再自动连接新出现的电脑，而是在主控窗口里列出来，由用户点"允许"或"忽略"；允许过的电脑以后直接连上。实施安排见文末"增补：主控端的允许与忽略"。
+
 ## Technical Context
 
 **Language/Version**: Rust 1.95.0（`rust-toolchain.toml` 固定）
@@ -181,3 +183,73 @@ DOC.md                             改  发现、加入与信任的说明
 ## Complexity Tracking
 
 无。
+
+## 增补：主控端的允许与忽略（2026-12-21 修订）
+
+依据：spec 的 User Story 7、FR-007（改写）、FR-026–FR-034、SC-001、SC-003、SC-007；research 的 R19；data-model 的 E07；contracts 第 0 节。任务是 `tasks.md` 的 T073–T099。
+
+### 涉及的文件
+
+全部是修改，没有新文件。网络协议、广播、配置格式不变。
+
+```text
+roamkey-ipc/src/
+├── group.rs              改  DeviceStatus 新增 WaitingApproval（G08）
+└── lib.rs                改  请求 Q14 AllowDevice、Q15 IgnoreDevice；V06 新增 awaiting_approval；ClientConfig::entered 的注释
+
+roamkey/src/
+├── group.rs              改  "等待你允许"的判定；已允许、忽略两个内存集合；只为已允许的电脑 CreateClient；发现结束的计数；单元测试（含改写现有测试）
+├── client.rs             改  add_managed_connection 新增参数 entered
+└── service.rs            改  把 Q14、Q15 交给组状态；执行 CreateClient 时 entered 为真；现有测试的调用补参数
+
+roamkey-gtk/
+├── src/device_tile.rs    改  WaitingApproval 的状态文字与状态点
+├── resources/main_window.ui  改  主控端画面新增"发现了新电脑"一栏
+├── src/main_window/imp.rs    改  这一栏的模板子控件
+├── src/main_window.rs    改  画这一栏、发出 Q14 与 Q15；方块区与"等待排列"一栏不画等待允许的电脑；发现结果文字；被控端"等待主控端连接"与提示行
+├── resources/style.css   改  这一栏每一行的样式
+├── resources/i18n/en.ftl     改  新文字（contracts 第 7 节的修订表）
+├── resources/i18n/zh-CN.ftl  改  同上
+├── examples/ui_snapshot.rs   改  新画面
+└── examples/ui_selftest.rs   改  点"允许""忽略"核对发出的请求
+
+README.md                 改  使用步骤里多一步"允许"；Security of automatic joining 一节按修订改写
+DOC.md                    改  发现、加入与信任的说明里加上"允许 / 忽略"
+```
+
+不改：`roamkey/src/roles.rs`（被控端的加入规则不变）、`roamkey/src/discovery.rs`、`roamkey/src/config.rs`（`entered` 已能读写）、`roamkey-cli/`（托管推导 T27）、`roamkey-gtk/src/lib.rs`（新请求经由 `connect_request` 原路发出；`needs_settings_window` 用 `{ .. }` 匹配 V06，新字段不影响）。
+
+### 工作包
+
+| 顺序 | 工作包 | 文件 | 执行者 | 任务 | 理由 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 后台：类型、组状态、接线 | `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs`、`roamkey/src/client.rs`、`roamkey/src/service.rs` | Opus | T074–T078 | 这是信任边界本身（只为允许过的电脑建连接），并要改写一批现有的组状态测试；放在一个包里，是因为 `service.rs` 对 `FrontendRequest` 的匹配是逐个列举的，类型一改它就编译不过，拆开的话前一个包无法单独跑测试 |
+| 2 | 界面 | `roamkey-gtk/src/device_tile.rs`、`roamkey-gtk/resources/main_window.ui`、`roamkey-gtk/src/main_window/imp.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/resources/style.css`、两份 `.ftl`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs` | Sonnet | T079–T084 | 照现有"选择主控端"卡片里每台一行的写法做；要边做边出图 |
+| 3 | 文档 | `README.md`、`DOC.md` | Sonnet | T085、T086 | 简单 |
+| 4 | 只读复核 | 包 1、包 2 的全部改动与验收记录 | Opus（未参与包 1、包 2） | T097 | 重点看还有没有不经"允许"就新建连接或共享数据的路径 |
+| — | 验证、质量门、验收记录、提交 | `acceptance.md` 等 | 主 Agent | T073、T087–T096、T098、T099 | — |
+
+### 先后与并行
+
+- 包 1 先做。包 1 改了 `roamkey-ipc` 之后、包 2 合并之前，`roamkey-gtk` 编译不过（`DeviceStatus` 的逐个列举匹配、`DiscoveryFinished { new_devices }` 的结构模式）。包 1 的执行者只跑 `cargo test -p roamkey-ipc -p roamkey`、`cargo build -p roamkey -p roamkey-cli`，不处理界面包。
+- 想缩短时间时：包 1 的执行者先完成并交出 T074、T075（只动 `roamkey-ipc` 两个文件），主 Agent 合并后即可同时启动包 2；包 1 继续做 T076–T078。包 1 余下的文件（`roamkey/src/*`）与包 2 的文件（`roamkey-gtk/*`）不重叠，可以并行。
+- 包 3 只依赖 spec 与 research，可以与包 1、包 2 同时做，但要在包 2 出图之后再核对一遍界面文字是否一致。
+- 包 4 在包 1、包 2 都合并、主 Agent 的本机验证做完之后。
+- 与 `specs/003-screen-arrangement` 的先后：003 第 2a 轮的"组状态"工作包同样改 `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs`，第 3 轮还要改主窗口。建议本修订的包 1、包 2 在 003 第 2a 轮开始之前合并，003 在此基础上改；否则两边会在同样的函数（`reconcile_host`、`tiles`、`user_removed`）上冲突。需要 003 跟着改的条目由主 Agent 另行整理。
+
+### 验证安排
+
+| 验收场景 | 白天在本机能做到的 | 需要夜里 3:00 之后或其他条件的 |
+| --- | --- | --- |
+| US7 场景 1、2、8 | 三份隔离实例：A 设为主控端，B、C 出现为"等待你允许"、没有连接、没有位置；向 A 发 Q14 允许 B，5 秒内 B 已连接、`entered = true` 写进配置；C 仍在等；截图 | 真机上看提示的样子与点按钮 |
+| US7 场景 3、4、10 | 向 A 发 Q15 忽略 C：C 从列表消失，重启 C 后不再出现；发 Q03 后 C 重新为"等待你允许"、发现结果里 `awaiting_approval = 1`；向 A 发 Q02 后列表为空，再发 Q01 时 C 又出现 | — |
+| US7 场景 5 | A、B 停 10 分钟不发 Q14：B 一直是"等待你允许"、没有连接；停掉 B 后它从列表消失，再起 B 后重新出现 | — |
+| US7 场景 6、11 | 已允许的 B：重启 B、改 B 的端口、重启 A、A 退出再设为主控端，都不出现"等待你允许"；用修订前留下的配置（有 `managed = true`、没有 `entered`）启动 A，B 直接连上，`entered` 仍为假 | 真机换地址 |
+| US7 场景 7（SC-007） | 第四份实例 X 用自己的指纹、广播 `owner = A`：不对 X 发 Q14，核对 X 的回放日志里没有任何键鼠与剪贴板记录；A 的 dummy 采集在四条边各触边一次都不进入 X；A 的配置与授权名单里都没有 X；X 主动连 A 被拒绝 | — |
+| US7 场景 9 | B 加入 A、A 未允许：B 的角色事件为被控端、归属 A、状态 `Online`；截图显示"等待主控端连接"与提示行 | — |
+| US2 场景 1、3，US3 场景 1，US4 场景 1，US5 场景 1、3（改写后） | 按 `quickstart.md` 修订后的第 3 节，在原步骤里插入 Q14 后重跑 | 真机 |
+| SC-001、SC-003 | 本机实例：数发出的请求（2 条、2 条 / 1 条） | 真机计时 30 秒 |
+
+## 增补后的规模
+
+修订涉及 16 个作者文件（全部是修改）：`roamkey-ipc` 2 个、`roamkey` 3 个、`roamkey-gtk` 9 个、`README.md`、`DOC.md`。

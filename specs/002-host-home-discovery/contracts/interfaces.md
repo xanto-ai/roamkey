@@ -4,6 +4,21 @@
 - 日期：2026-12-21
 - 范围：界面与后台之间的请求和事件、局域网广播、命令行与环境变量、界面文字。名称在第一个实现任务完成后以代码为准，并回来更新本文。
 - 网络协议（`roamkey-proto`）本 feature 不改，协议版本不变。
+- 2026-12-21 修订（主控端的"允许"与"忽略"，research 的 R19）：G08 新增 `WaitingApproval`；新增请求 Q14、Q15；V06 新增字段 `awaiting_approval`；S02 改写；第 7 节新增文字；第 8 节补充输入与动作的变化。网络协议、局域网广播、配置文件格式、命令行都不变。
+  - 编号说明：`specs/003-screen-arrangement/contracts/interfaces.md` 已经占用 Q09–Q13、V08–V10、S06–S11，所以本修订的两条请求编为 Q14、Q15，不新增事件编号与 S 编号。
+
+## 0. 修订一览（2026-12-21）
+
+| 编号 | 名称 | 改动 | 所在文件 |
+| --- | --- | --- | --- |
+| G08 | `DeviceStatus` | 新增 `WaitingApproval`（等待你允许） | `roamkey-ipc/src/group.rs` |
+| Q14 | `AllowDevice(指纹)` | 新增 | `roamkey-ipc/src/lib.rs` |
+| Q15 | `IgnoreDevice(指纹)` | 新增 | `roamkey-ipc/src/lib.rs` |
+| V06 | `DiscoveryFinished { new_devices, awaiting_approval }` | 新增字段 `awaiting_approval: u32`，`#[serde(default)]` | `roamkey-ipc/src/lib.rs` |
+| S02 | 主控端为哪些电脑建连接 | 加上"用户允许过"这一条件 | — |
+| — | `ClientConfig::entered` | 不改结构，只改文档注释：允许时新建的连接为真 | `roamkey-ipc/src/lib.rs` |
+| — | `ClientManager::add_managed_connection` | 新增参数 `entered: bool` | `roamkey/src/client.rs` |
+| — | 组状态的 `Request` | 新增 `AllowDevice(String)`、`IgnoreDevice(String)` | `roamkey/src/group.rs` |
 
 ## 1. 共用类型（放在 `roamkey-ipc/src/group.rs`）
 
@@ -16,7 +31,7 @@
 | G05 | `HostInfo` | `fingerprint`、`name`、`address`（可空）、`os`（可空） |
 | G06 | `JoinPrompt` | `None`、`Choose`（请选择一台）、`Confirm { fingerprint }`（是否改为加入它）、`Reconnect { fingerprint }`（是否重新连接） |
 | G07 | `DeviceTile` | 见数据模型 E05 |
-| G08 | `DeviceStatus` | `Connected`、`Connecting`、`Offline`、`Disconnected`、`WaitingArrangement`、`WaitingConfirm` |
+| G08 | `DeviceStatus` | `Connected`、`Connecting`、`Offline`、`Disconnected`、`WaitingArrangement`、`WaitingConfirm`、`WaitingApproval`（2026-12-21 修订新增：归属于本机、用户还没有允许；这类项的 `handle`、`side` 都为空） |
 | G09 | `next_free_side(已占用的各侧) -> 可空的一侧` | 按右、左、下、上取第一个空位 |
 | G10 | `move_to_side(各台当前的一侧, 要移动的那台, 目标一侧) -> 新的各侧` | 目标空着就移过去，有电脑就对调 |
 
@@ -32,8 +47,12 @@
 | Q06 | `DisconnectFromHost` | 断开 | 移除授权，关闭连接，`suspended` 为真，角色变为待命，保存；回 V02、V03 |
 | Q07 | `SetRequireJoinConfirm(布尔)` | 加入前需要我确认 | 保存；回 V07 |
 | Q08 | `MoveDevice(连接编号, 一侧)` | 移到另一侧 | 按 G10 调整，保存；回 V04 以及各连接的状态更新 |
+| Q14 | `AllowDevice(指纹)` | 允许这台电脑（2026-12-21 修订新增） | 只对 V04 里状态为 `WaitingApproval` 的指纹生效：记入"已允许"，随后新建自动连接（`entered` 为真）、落位、启用、保存；回 V04（先变为"连接中…"，连上后"已连接"）。四侧已满时为"等待排列" |
+| Q15 | `IgnoreDevice(指纹)` | 忽略这台电脑（2026-12-21 修订新增） | 只对状态为 `WaitingApproval` 的指纹生效：记入忽略集合，不连接；回 V04（它从列表里消失）。下次 Q01 或 Q03 时清空 |
 
 - 不属于当前角色的请求（例如被控端收到 `Discover`）：忽略并记一条日志，不改变状态。
+- Q14、Q15 的指纹按 `normalize_fingerprint` 规范化后比较；对不上任何"等待你允许"的电脑时（对方已离开、已有连接、本机不是主控端），忽略并记一条日志（托管推导 T26）。
+- 取名依据：与 Q04 `JoinHost(指纹)`、Q05 `DeclineHost(指纹)` 对称，用"动词 + 对象"、参数是指纹；对象叫 `Device`，与 G07 `DeviceTile`、G08 `DeviceStatus` 一致。
 - "按 IP 手动添加"沿用现有的添加连接请求，不新增。
 
 ## 3. 后台发给界面的事件（`FrontendEvent` 新增）
@@ -45,7 +64,7 @@
 | V03 | `NearbyHosts { hosts: HostInfo 列表, prompt: JoinPrompt }` | 同步时；附近的主控端或待决定事项变化时。主控端一侧始终为空 |
 | V04 | `Devices(DeviceTile 列表)` | 同步时；列表或任何一项的状态变化时。非主控端一侧始终为空 |
 | V05 | `DiscoveryStarted` | 一轮发现开始 |
-| V06 | `DiscoveryFinished { new_devices: 数量 }` | 一轮发现结束 |
+| V06 | `DiscoveryFinished { new_devices: 数量, awaiting_approval: 数量 }` | 一轮发现结束。`awaiting_approval`（2026-12-21 修订新增，`#[serde(default)]`）：`new_devices` 里此刻仍是 `WaitingApproval` 的个数，不会大于 `new_devices` |
 | V07 | `RequireJoinConfirm(布尔)` | 同步时；设置变化时 |
 
 - 同步（界面连上后台时）必须把 V01、V02、V03、V04、V07 全部发一遍，界面不依赖历史事件。
@@ -64,7 +83,7 @@
 | 编号 | 约定 |
 | --- | --- |
 | S01 | 被控端只把用户同意的、或按规则自动加入的那一台主控端写入授权名单 |
-| S02 | 主控端只给广播里 `owner` 等于自己指纹的电脑建立自动连接 |
+| S02 | 主控端只给广播里 `owner` 等于自己指纹、**并且用户允许过**的电脑建立自动连接。"允许过"指本次运行里对它发过 Q14，或配置里已有它的自动连接（2026-12-21 修订，修订前为"主控端只给广播里 `owner` 等于自己指纹的电脑建立自动连接"） |
 | S03 | 主控端拨号时核对对方证书指纹等于期望的指纹，不一致即断开，并把那台显示为离线、记一条警告日志 |
 | S04 | "断开"之后，主控端已有的连接在 2 秒内被关闭，之后的握手被拒绝 |
 | S05 | 传输所用的加密配置不变 |
@@ -77,6 +96,8 @@
 | L02 | 环境变量 `ROAMKEY_DUMMY_SCRIPT` | 仅供测试：dummy 采集后端从这个文件逐行读取指令（在哪条边触边、移动、按键、离开） |
 | L03 | 环境变量 `ROAMKEY_DUMMY_LOG` | 仅供测试：dummy 回放后端把收到的事件逐行写进这个文件 |
 | L04 | 环境变量 `ROAMKEY_NO_CLIPBOARD` | 仅供测试：不监视、也不写入系统剪贴板，收到对端的文件通告时也不向系统剪贴板发布 |
+
+- 2026-12-21 修订：命令行（`roamkey-cli`）不新增"允许""忽略"命令，因为它没有"加入""不加入主控端"这类同类命令（托管推导 T27）。本机多实例验证里发 Q14、Q15 的方式与发 Q01、Q03 相同（`quickstart.md` 第 3 节）。
 
 四个变量都只在显式设置时起作用，正式使用不受影响。`scripts/dev-instance.sh` 默认给实例设置 L04：同一台电脑上的多份实例共用一个系统剪贴板，本 feature 之后自动加入的连接默认开着剪贴板与文件共享，不隔离的话实例之间会互相转发用户正在复制的内容并写回系统剪贴板（`specs/001-default-on-sharing/acceptance.md` 第 11 节）。
 
@@ -153,6 +174,23 @@ release                           # 后端自己结束这次采集
 | 设置项 | 加入前需要我确认 | Ask before joining a host |
 | 设置项说明 | 开启后，主控端要控制这台电脑时会先在这里询问 | When on, this computer asks you before a host can control it |
 
+2026-12-21 修订新增与改写的文字（research R19.4 第 9 条；托管推导 T21、T24、T25）：
+
+| 位置 | 中文 | 英文 | 键名建议 |
+| --- | --- | --- | --- |
+| "发现了新电脑"一栏的标题 | 发现了新电脑 | New computers found | `host-approval-title` |
+| 一栏的说明（后果句） | 允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。 | Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize. | `host-approval-explain` |
+| 每一行的主按钮 | 允许 | Allow | `host-approval-allow` |
+| 每一行的次按钮 | 忽略 | Ignore | `host-approval-ignore` |
+| 方块与列表里的状态 | 等待你允许 | Waiting for you to allow it | `device-status-waiting-approval` |
+| 发现结果：都在等允许 | 找到 {n} 台新电脑，等待你允许 | Found {n} new computers waiting for you to allow them | `home-found-awaiting` |
+| 发现结果：部分在等允许 | 找到 {n} 台新电脑，其中 {m} 台等待你允许 | Found {n} new computers, {m} waiting for you to allow them | `home-found-some-awaiting` |
+| 被控端：主控端在线但没连上（改写，原为"正在连接主控端…"） | 等待主控端连接 | Waiting for the host to connect | `controlled-connecting`（键名不变，只改文字） |
+| 被控端：上一行下面的说明 | 如果“{name}”上出现了提示，请点“允许” | If “{name}” shows a prompt, click Allow there | `controlled-approve-hint` |
+
+- 英文的单复数按 Fluent 的 `[one]`、`*[other]` 写，与现有的 `home-found-count` 一致。
+- 每一行的次要文字沿用方块的写法（`device_tile::subtitle`：系统 · 地址），不另设键。
+
 - 计算机名相同时，名称后补“（地址最后一段）”，例如“办公室的电脑（.23）”。
 - 中文稿里包住计算机名的引号用中文弯引号（“ ”），与英文稿一致；键名以 `roamkey-gtk/resources/i18n/en.ftl` 为准，一行文字一个键，“移到左侧 / 右侧 / 上方 / 下方”是四个键。
 
@@ -212,3 +250,13 @@ release                           # 后端自己结束这次采集
 | `Notify(Box<FrontendEvent>)` | 发给界面 |
 
 **计时常量**：时钟间隔 500 毫秒；一轮发现最长 15 秒、连续 4 秒没有新电脑即结束；离线宽限 10 秒；等待新建连接生效 5 秒；加入前的观察期 3 秒（`roles::OBSERVATION_MS`）。
+
+**2026-12-21 修订（主控端的"允许"与"忽略"）对本节的改动**
+
+- `Request` 新增 `AllowDevice(String)`、`IgnoreDevice(String)`，`Request::from_frontend` 对应 Q14、Q15。`Input::Request` 的说明改为"Q01–Q08、Q14、Q15"。
+- `service.rs` 的 `handle_frontend_request` 里交给组状态的那一支（约 1157 行，逐个列举的 `request @ (…)`）加上 `FrontendRequest::AllowDevice(_)`、`FrontendRequest::IgnoreDevice(_)`。
+- `Action::CreateClient` 的字段不变；它的前提改为"只为已允许的电脑"（S02）。`service.rs` 执行它时调用 `add_managed_connection(…, entered: true)`。
+- `ClientManager::add_managed_connection(fingerprint, hostname, addresses, port, pos, entered)`：新增最后一个参数，写进 `ClientConfig::entered`。现有测试里需要"未进入的自动连接"的地方传 `false`。
+- `GroupState` 新增内存集合"已允许"（最多 32 个）；`user_removed` 改名（建议 `dismissed`），注释写明两种来源（用户删掉的自动连接、用户点了忽略）。规则见 data-model E07 与 research R19.4。
+- `DiscoveryFinished` 由 `update_round` 给出时带上 `awaiting_approval`。
+- 没有新增的 `Input`、`Action`，也没有新的计时常量。
