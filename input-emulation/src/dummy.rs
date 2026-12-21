@@ -20,16 +20,35 @@
 //! | `clipboard_text`  | `len` (text length in bytes; the text is not logged)   |
 //! | `clipboard_files` | `count` (number of paths; the paths are not logged)    |
 //!
+//! With `ROAMKEY_DUMMY_SCREEN` set (a virtual desktop, see
+//! `input_event::dummy_desktop`) the backend also keeps a virtual cursor and
+//! writes these records. They never appear without that variable:
+//!
+//! | `kind`   | extra fields                                                   |
+//! |----------|----------------------------------------------------------------|
+//! | `warp`   | `x`, `y` (numbers; virtual desktop coordinates). `handle` is `null` |
+//! | `edge`   | `side` (`left`/`right`/`top`/`bottom`), `fraction` (0..1 along the edge, across the bounds of the whole desktop) |
+//! | `cursor` | `x`, `y` (numbers; only with `ROAMKEY_DUMMY_LOG_CURSOR=1`)     |
+//!
+//! `warp` is written when the host asks to put the cursor on an entry edge.
+//! A `motion` line is followed by an `edge` line when that motion pushed the
+//! virtual cursor into the desktop boundary (the cursor stays clamped on the
+//! boundary and every further push reports again), then by a `cursor` line.
+//! `edge` and `cursor` carry the handle of the motion that caused them.
+//! The `edge` hit is also queued for the dummy capture backend of the same
+//! process whether or not a log file is configured.
+//!
 //! Non-finite numbers are written as `null`. A failed write is warned about
 //! once and logging stops; replay is never affected.
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
-use std::sync::OnceLock;
 use std::time::Instant;
 
 use async_trait::async_trait;
+use input_event::display::DisplayLayout;
+use input_event::dummy_desktop::{self, EdgeQueue};
 use input_event::{ClipboardEvent, Event, KeyboardEvent, PointerEvent};
 
 use crate::error::EmulationError;
@@ -37,14 +56,41 @@ use crate::error::EmulationError;
 use super::{Emulation, EmulationHandle};
 
 const LOG_ENV: &str = "ROAMKEY_DUMMY_LOG";
+const LOG_CURSOR_ENV: &str = "ROAMKEY_DUMMY_LOG_CURSOR";
 
+/// Shared with the dummy capture backend so both write on one clock.
 fn process_start() -> Instant {
-    static START: OnceLock<Instant> = OnceLock::new();
-    *START.get_or_init(Instant::now)
+    dummy_desktop::process_start()
+}
+
+/// Virtual desktop state; present only when `ROAMKEY_DUMMY_SCREEN` is set.
+struct Desktop {
+    layout: DisplayLayout,
+    cursor: (f64, f64),
+    queue: EdgeQueue,
+    log_cursor: bool,
+}
+
+impl Desktop {
+    fn new(layout: DisplayLayout, queue: EdgeQueue, log_cursor: bool) -> Self {
+        let cursor = layout.bounds().map_or((0.0, 0.0), |b| {
+            (
+                f64::from(b.x()) + f64::from(b.width()) / 2.0,
+                f64::from(b.y()) + f64::from(b.height()) / 2.0,
+            )
+        });
+        Self {
+            layout,
+            cursor,
+            queue,
+            log_cursor,
+        }
+    }
 }
 
 pub(crate) struct DummyEmulation {
     log: Option<File>,
+    desktop: Option<Desktop>,
 }
 
 impl Default for DummyEmulation {
@@ -56,7 +102,16 @@ impl Default for DummyEmulation {
 impl DummyEmulation {
     pub(crate) fn new() -> Self {
         let path = std::env::var(LOG_ENV).ok().filter(|p| !p.is_empty());
-        Self::with_log_path(path.as_deref().map(Path::new))
+        let mut emulation = Self::with_log_path(path.as_deref().map(Path::new));
+        if let Some(layout) = dummy_desktop::configured_layout() {
+            let log_cursor = std::env::var(LOG_CURSOR_ENV).is_ok_and(|v| v == "1");
+            log::info!(
+                "dummy emulation: virtual desktop enabled ({} screen(s))",
+                layout.len()
+            );
+            emulation.desktop = Some(Desktop::new(layout, EdgeQueue::global(), log_cursor));
+        }
+        emulation
     }
 
     fn with_log_path(path: Option<&Path>) -> Self {
@@ -74,7 +129,7 @@ impl DummyEmulation {
                     }
                 },
             );
-        Self { log }
+        Self { log, desktop: None }
     }
 
     fn write_line(&mut self, handle: Option<EmulationHandle>, kind: &str, fields: &str) {
@@ -94,11 +149,7 @@ impl DummyEmulation {
 }
 
 fn num(v: f64) -> String {
-    if v.is_finite() {
-        v.to_string()
-    } else {
-        "null".to_string()
-    }
+    dummy_desktop::json_num(v)
 }
 
 /// `(kind, extra JSON fields starting with a comma)` for an event.
@@ -162,6 +213,9 @@ impl Emulation for DummyEmulation {
             let (kind, fields) = describe(&event);
             self.write_line(Some(client_handle), kind, &fields);
         }
+        if let Event::Pointer(PointerEvent::Motion { dx, dy, .. }) = &event {
+            self.track_motion(client_handle, *dx, *dy);
+        }
         Ok(())
     }
     async fn create(&mut self, handle: EmulationHandle) {
@@ -172,6 +226,63 @@ impl Emulation for DummyEmulation {
     }
     async fn terminate(&mut self) {
         self.write_line(None, "terminate", "");
+    }
+
+    fn display_layout(&mut self) -> Option<DisplayLayout> {
+        self.desktop.as_ref().map(|d| d.layout.clone())
+    }
+
+    fn supports_edge_warp(&self) -> bool {
+        self.desktop.is_some()
+    }
+
+    async fn warp_cursor_in_layout(
+        &mut self,
+        x: i32,
+        y: i32,
+        layout: &DisplayLayout,
+    ) -> Result<(), EmulationError> {
+        let Some(desktop) = self.desktop.as_mut() else {
+            return self.warp_cursor(x, y).await;
+        };
+        // `x`/`y` are relative to the union origin of the snapshot.
+        let (origin_x, origin_y) = layout
+            .origin()
+            .ok_or(EmulationError::DisplayTopologyUnavailable)?;
+        let (gx, gy) = (
+            i64::from(origin_x) + i64::from(x),
+            i64::from(origin_y) + i64::from(y),
+        );
+        desktop.cursor = (gx as f64, gy as f64);
+        self.write_line(None, "warp", &format!(",\"x\":{gx},\"y\":{gy}"));
+        Ok(())
+    }
+}
+
+impl DummyEmulation {
+    /// Integrate a relative motion into the virtual cursor (virtual desktop
+    /// only): log and queue a boundary hit, then log the cursor if asked to.
+    fn track_motion(&mut self, handle: EmulationHandle, dx: f64, dy: f64) {
+        let Some(desktop) = self.desktop.as_mut() else {
+            return;
+        };
+        let (cursor, hit) = dummy_desktop::apply_motion(&desktop.layout, desktop.cursor, dx, dy);
+        desktop.cursor = cursor;
+        let queue = desktop.queue.clone();
+        let log_cursor = desktop.log_cursor;
+        if let Some(hit) = hit {
+            let fields = format!(
+                ",\"side\":\"{}\",\"fraction\":{}",
+                dummy_desktop::edge_name(hit.edge),
+                num(hit.fraction)
+            );
+            self.write_line(Some(handle), "edge", &fields);
+            queue.push(hit);
+        }
+        if log_cursor {
+            let fields = format!(",\"x\":{},\"y\":{}", num(cursor.0), num(cursor.1));
+            self.write_line(Some(handle), "cursor", &fields);
+        }
     }
 }
 
@@ -328,6 +439,113 @@ mod tests {
         .await
         .unwrap();
         emu.terminate().await;
+    }
+
+    fn desktop_emulation(
+        path: Option<&Path>,
+        spec: &str,
+        queue: &EdgeQueue,
+        log_cursor: bool,
+    ) -> DummyEmulation {
+        let mut emu = DummyEmulation::with_log_path(path);
+        let layout = dummy_desktop::parse_screen_spec(spec).unwrap();
+        emu.desktop = Some(Desktop::new(layout, queue.clone(), log_cursor));
+        emu
+    }
+
+    fn motion(dx: f64, dy: f64) -> Event {
+        Event::Pointer(PointerEvent::Motion { time: 0, dx, dy })
+    }
+
+    /// Log lines with the `t_ms` prefix removed.
+    fn bodies(path: &Path) -> Vec<String> {
+        std::fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .map(|l| {
+                let rest = l.strip_prefix("{\"t_ms\":").unwrap();
+                rest[rest.find(',').unwrap()..].to_string()
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn virtual_desktop_warp_motion_and_edge_are_logged_and_queued() {
+        let dir = TempDir::new();
+        let path = dir.path().join("events.jsonl");
+        let queue = EdgeQueue::new();
+        let mut emu = desktop_emulation(Some(&path), "1920x1080", &queue, true);
+        assert!(emu.supports_edge_warp());
+        assert_eq!(emu.display_layout().unwrap().len(), 1);
+
+        let layout = emu.display_layout().unwrap();
+        emu.warp_cursor_in_layout(0, 324, &layout).await.unwrap();
+        emu.consume(motion(100.0, 0.0), 4).await.unwrap();
+        assert_eq!(queue.try_pop(), None);
+        emu.consume(motion(5000.0, 0.0), 4).await.unwrap();
+
+        assert_eq!(
+            bodies(&path),
+            vec![
+                ",\"handle\":null,\"kind\":\"warp\",\"x\":0,\"y\":324}",
+                ",\"handle\":4,\"kind\":\"motion\",\"dx\":100,\"dy\":0}",
+                ",\"handle\":4,\"kind\":\"cursor\",\"x\":100,\"y\":324}",
+                ",\"handle\":4,\"kind\":\"motion\",\"dx\":5000,\"dy\":0}",
+                ",\"handle\":4,\"kind\":\"edge\",\"side\":\"right\",\"fraction\":0.3}",
+                ",\"handle\":4,\"kind\":\"cursor\",\"x\":1919,\"y\":324}",
+            ]
+        );
+        let hit = queue.try_pop().expect("edge hit queued");
+        assert_eq!(hit.edge, input_event::display::DisplayEdge::Right);
+        assert!((hit.fraction - 0.3).abs() < 1e-9);
+        assert_eq!(queue.try_pop(), None);
+    }
+
+    #[tokio::test]
+    async fn warp_adds_the_layout_origin_and_cursor_log_is_opt_in() {
+        let dir = TempDir::new();
+        let path = dir.path().join("events.jsonl");
+        let queue = EdgeQueue::new();
+        let mut emu = desktop_emulation(Some(&path), "800x600@-800,10", &queue, false);
+        let layout = emu.display_layout().unwrap();
+        emu.warp_cursor_in_layout(799, 5, &layout).await.unwrap();
+        emu.consume(motion(0.0, -100.0), 1).await.unwrap();
+        assert_eq!(
+            bodies(&path),
+            vec![
+                ",\"handle\":null,\"kind\":\"warp\",\"x\":-1,\"y\":15}",
+                ",\"handle\":1,\"kind\":\"motion\",\"dx\":0,\"dy\":-100}",
+                ",\"handle\":1,\"kind\":\"edge\",\"side\":\"top\",\"fraction\":0.99875}",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn edge_is_queued_even_without_a_log_file() {
+        let queue = EdgeQueue::new();
+        let mut emu = desktop_emulation(None, "100x100", &queue, false);
+        emu.consume(motion(-1000.0, 0.0), 1).await.unwrap();
+        assert_eq!(
+            queue.try_pop().map(|h| h.edge),
+            Some(input_event::display::DisplayEdge::Left)
+        );
+    }
+
+    #[tokio::test]
+    async fn without_a_virtual_desktop_nothing_extra_happens() {
+        let dir = TempDir::new();
+        let path = dir.path().join("events.jsonl");
+        let mut emu = DummyEmulation::with_log_path(Some(&path));
+        assert!(!emu.supports_edge_warp());
+        assert!(emu.display_layout().is_none());
+        assert!(emu.display_bounds().is_none());
+        let layout = DisplayLayout::new([(0, 0, 100, 100)]);
+        emu.warp_cursor_in_layout(5, 5, &layout).await.unwrap();
+        emu.consume(motion(1.0e6, 0.0), 1).await.unwrap();
+        assert_eq!(
+            bodies(&path),
+            vec![",\"handle\":1,\"kind\":\"motion\",\"dx\":1000000,\"dy\":0}"]
+        );
     }
 
     #[tokio::test]

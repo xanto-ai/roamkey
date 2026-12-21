@@ -29,9 +29,19 @@ usage() {
                     可选，传给实例，覆盖计算机名（仅供测试）。
   ROAMKEY_DUMMY_SCRIPT
                     可选，传给实例：dummy 采集后端从这个文件逐行读取指令
-                    （wait/begin/move/key/button/release）。
+                    （wait/begin/move/key/button/release，另有 begin <边> <比例>、waitfile <路径>）。
   ROAMKEY_DUMMY_LOG 可选，传给实例：dummy 回放后端把收到的事件逐行写成 JSON 追加到这个文件。
-  以上三个变量没设置（或为空）就不传给实例。
+  ROAMKEY_DUMMY_SCREEN
+                    可选，传给实例：dummy 后端的虚拟桌面，格式 宽x高，多块屏用分号隔开并带原点，
+                    例如 1920x1080 或 1920x1080@0,0;1280x800@1920,0。设置后回放端维护虚拟光标，
+                    碰到边缘时通知同一进程里的采集端，日志里多出 warp、edge、capture_release 记录。
+  ROAMKEY_DUMMY_LOG_CURSOR
+                    可选，传给实例：设为 1 时回放端每次移动后额外记一行 cursor（需要同时设置 ROAMKEY_DUMMY_SCREEN）。
+  ROAMKEY_WALLPAPER_FILE
+                    可选，传给实例：把这张图当作本机壁纸（仅供测试）。
+  ROAMKEY_NO_WALLPAPER
+                    可选，传给实例：当作取不到壁纸，广播里不带壁纸色块（仅供测试）。
+  以上变量（含 ROAMKEY_DEVICE_NAME）没设置（或为空）就不传给实例。
   ROAMKEY_DEV_REAL_CLIPBOARD
                     默认不设置。实例默认带 ROAMKEY_NO_CLIPBOARD=1：不监视、不写入系统剪贴板，
                     收到对端文件通告也不向系统剪贴板发布。只有设为 1 才让实例读写真实剪贴板。
@@ -173,7 +183,8 @@ cmd_start() {
     # 测试用变量只在调用者设置了（非空）时才传，不传空值
     local extra_env=()
     local v
-    for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG; do
+    for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
+        ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done
     # 默认隔离系统剪贴板；只有明确要求才放开

@@ -2092,7 +2092,8 @@ mod tests {
         assert!(!capture.set_report_only(Position::Left, true).await);
         assert!(capture.report_only.is_empty());
 
-        // The real fallback backend uses the trait default.
+        // Without ROAMKEY_DUMMY_SCREEN the dummy backend has no virtual
+        // cursor and cannot report edges.
         let mut dummy = InputCapture::new(Some(Backend::Dummy))
             .await
             .expect("dummy capture");

@@ -11,6 +11,8 @@ mod discovery;
 mod dns;
 mod emulation;
 pub mod emulation_test;
+#[allow(dead_code)] // 003-R3
+mod exit_edges;
 pub mod file_log;
 mod file_transfer;
 pub mod firewall;
@@ -28,6 +30,8 @@ mod network;
 mod notify;
 pub mod panic_log;
 pub mod roles;
+#[allow(dead_code)] // 003-R3
+mod route;
 pub mod service;
 #[cfg(windows)]
 pub mod windows_console;
