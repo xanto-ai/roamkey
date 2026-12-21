@@ -3,13 +3,19 @@
 //! this computer's role.
 //!
 //! The window only displays what the daemon reports (events V01–V07) and
-//! turns user actions into requests (Q01–Q06, Q08) handed to the closure
+//! turns user actions into requests (Q01–Q06, Q08, Q14, Q15) handed to the closure
 //! set with [`MainWindow::connect_request`]. It never talks to the daemon
 //! itself.
 
 mod imp;
 
-use std::{cell::Cell, collections::HashMap, net::IpAddr, rc::Rc};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    net::IpAddr,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -105,9 +111,26 @@ impl Arrangement {
     }
 }
 
+/// Computers waiting for the user's Allow/Ignore decision; they live in
+/// their own section, never in the grid or the "waiting to be arranged"
+/// row.
+pub fn awaiting_approval(tiles: &[TileData]) -> Vec<usize> {
+    tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.status == DeviceStatus::WaitingApproval)
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+/// `Arrangement` indices refer to `tiles`; computers waiting for approval
+/// are skipped.
 pub fn arrange(tiles: &[TileData]) -> Arrangement {
     let mut result = Arrangement::default();
     for (idx, tile) in tiles.iter().enumerate() {
+        if tile.status == DeviceStatus::WaitingApproval {
+            continue;
+        }
         match tile.side {
             Some(side) if !result.sides.iter().any(|(s, _)| *s == side) => {
                 result.sides.push((side, idx));
@@ -145,6 +168,10 @@ pub enum DiscoveryMessage {
     Nothing,
     Searching,
     Found(u32),
+    /// `Found(n)`, all of them waiting for the user to allow them.
+    FoundAwaiting(u32),
+    /// `n` new computers, `m` of them waiting for the user to allow them.
+    FoundSomeAwaiting(u32, u32),
     /// A round found nothing new, but there are computers already.
     NoneNew,
     /// A round found nothing and the list is empty: show the three tips.
@@ -154,14 +181,53 @@ pub enum DiscoveryMessage {
 pub fn discovery_message(
     discovering: bool,
     last_round: Option<u32>,
+    awaiting: u32,
     list_empty: bool,
 ) -> DiscoveryMessage {
     match (discovering, last_round) {
         (true, _) => DiscoveryMessage::Searching,
         (false, None) => DiscoveryMessage::Nothing,
+        (false, Some(n)) if n > 0 && awaiting >= n => DiscoveryMessage::FoundAwaiting(n),
+        (false, Some(n)) if n > 0 && awaiting > 0 => {
+            DiscoveryMessage::FoundSomeAwaiting(n, awaiting)
+        }
         (false, Some(n)) if n > 0 => DiscoveryMessage::Found(n),
         (false, Some(_)) if list_empty => DiscoveryMessage::Troubleshoot,
         (false, Some(_)) => DiscoveryMessage::NoneNew,
+    }
+}
+
+/// A "nothing new" result contradicts a section that lists computers
+/// waiting to be allowed, so it is dropped while that section has rows.
+/// Results that name a count ("Found N …") and the other states stay.
+pub fn visible_discovery_message(
+    message: DiscoveryMessage,
+    awaiting_rows: usize,
+) -> DiscoveryMessage {
+    match message {
+        DiscoveryMessage::NoneNew | DiscoveryMessage::Troubleshoot if awaiting_rows > 0 => {
+            DiscoveryMessage::Nothing
+        }
+        // The results naming waiting computers go stale once none is left.
+        DiscoveryMessage::FoundAwaiting(n) | DiscoveryMessage::FoundSomeAwaiting(n, _)
+            if awaiting_rows == 0 =>
+        {
+            DiscoveryMessage::Found(n)
+        }
+        other => other,
+    }
+}
+
+/// How long a clicked Allow/Ignore row stays grey before it can be clicked
+/// again, in case the daemon dropped the request and sent no new list.
+pub const APPROVAL_GREY_TIME: Duration = Duration::from_secs(5);
+
+/// Whether a waiting row's buttons are clickable: always, unless they were
+/// clicked less than [`APPROVAL_GREY_TIME`] ago.
+pub fn approval_clickable(clicked_at: Option<Instant>, now: Instant) -> bool {
+    match clicked_at {
+        Some(at) => now.saturating_duration_since(at) >= APPROVAL_GREY_TIME,
+        None => true,
     }
 }
 
@@ -173,6 +239,16 @@ pub fn member_status(owner: Option<&OwnerInfo>) -> (&'static str, &'static str) 
         None | Some(OwnerStatus::Connected) => ("status-ok", "controlled-status"),
         Some(OwnerStatus::Online) => ("status-busy", "controlled-connecting"),
         Some(OwnerStatus::Offline) => ("status-off", "controlled-host-offline"),
+    }
+}
+
+/// Text key of the line under the member screen's title, with the host
+/// name it needs; `None` hides the line.
+pub fn member_hint_key(owner: Option<&OwnerInfo>) -> Option<&'static str> {
+    match owner.map(|o| o.status) {
+        None | Some(OwnerStatus::Connected) => Some("controlled-hint"),
+        Some(OwnerStatus::Online) => Some("controlled-approve-hint"),
+        Some(OwnerStatus::Offline) => None,
     }
 }
 
@@ -240,6 +316,8 @@ impl MainWindow {
         imp.troubleshoot_tip2
             .set_text(&format!("•  {}", tr!("home-troubleshoot-2")));
         imp.troubleshoot_tip3.set_label(&tr!("home-troubleshoot-3"));
+        imp.approval_title.set_text(&tr!("host-approval-title"));
+        imp.approval_explain.set_text(&tr!("host-approval-explain"));
         imp.waiting_title.set_text(&tr!("host-waiting-arrange"));
         imp.waiting_reason.set_text(&tr!("host-waiting-reason"));
         imp.member_hint.set_text(&tr!("controlled-hint"));
@@ -305,7 +383,8 @@ impl MainWindow {
 
     /// Install the receiver of every request the window wants sent to the
     /// daemon: `BecomeHost`, `ExitHost`, `Discover`, `JoinHost`,
-    /// `DeclineHost`, `DisconnectFromHost` and `MoveDevice`. Replaces any
+    /// `DeclineHost`, `DisconnectFromHost`, `MoveDevice`, `AllowDevice` and
+    /// `IgnoreDevice`. Replaces any
     /// previous receiver.
     pub fn connect_request<F: Fn(&Self, FrontendRequest) + 'static>(&self, f: F) {
         self.imp().request_handler.replace(Some(Rc::new(f)));
@@ -362,9 +441,10 @@ impl MainWindow {
             }
             FrontendEvent::Devices(devices) => self.set_devices(devices.clone()),
             FrontendEvent::DiscoveryStarted => self.discovery_started(),
-            FrontendEvent::DiscoveryFinished { new_devices } => {
-                self.discovery_finished(*new_devices)
-            }
+            FrontendEvent::DiscoveryFinished {
+                new_devices,
+                awaiting_approval,
+            } => self.discovery_finished(*new_devices, *awaiting_approval),
             FrontendEvent::RequireJoinConfirm(on) => self.set_require_join_confirm(*on),
             _ => return false,
         }
@@ -384,6 +464,7 @@ impl MainWindow {
         let imp = self.imp();
         if imp.role.replace(role) != role {
             imp.last_round.set(None);
+            imp.last_awaiting.set(0);
             if role != Role::Host {
                 imp.discovering.set(false);
             }
@@ -411,14 +492,16 @@ impl MainWindow {
         let imp = self.imp();
         imp.discovering.set(true);
         imp.last_round.set(None);
+        imp.last_awaiting.set(0);
         self.refresh_discovery();
     }
 
     /// V06: a discovery round finished.
-    pub fn discovery_finished(&self, new_devices: u32) {
+    pub fn discovery_finished(&self, new_devices: u32, awaiting_approval: u32) {
         let imp = self.imp();
         imp.discovering.set(false);
         imp.last_round.set(Some(new_devices));
+        imp.last_awaiting.set(awaiting_approval);
         self.refresh_discovery();
     }
 
@@ -521,11 +604,19 @@ impl MainWindow {
         imp.member_owner
             .set_text(owner_line.as_deref().unwrap_or_default());
         imp.member_owner.set_visible(owner_line.is_some());
-        imp.member_hint.set_visible(
-            owner
-                .as_ref()
-                .is_none_or(|o| o.status == OwnerStatus::Connected),
-        );
+        match member_hint_key(owner.as_ref()) {
+            Some("controlled-approve-hint") => {
+                let name = owner.as_ref().map(|o| o.name.clone()).unwrap_or_default();
+                imp.member_hint
+                    .set_text(&tr!("controlled-approve-hint", name = name));
+                imp.member_hint.set_visible(true);
+            }
+            Some(key) => {
+                imp.member_hint.set_text(&tr!(key));
+                imp.member_hint.set_visible(true);
+            }
+            None => imp.member_hint.set_visible(false),
+        }
     }
 
     fn refresh_devices(&self) {
@@ -562,7 +653,10 @@ impl MainWindow {
         // Drop tiles of computers that left the list.
         let mut tiles = imp.tiles.borrow_mut();
         tiles.retain(|key, tile| {
-            let keep = devices.iter().any(|d| &d.key == key);
+            // Computers waiting for approval have no tile here.
+            let keep = devices
+                .iter()
+                .any(|d| &d.key == key && d.status != DeviceStatus::WaitingApproval);
             if !keep {
                 detach(tile);
             }
@@ -626,11 +720,128 @@ impl MainWindow {
         imp.waiting_title.set_visible(waiting_arrangement);
         imp.waiting_reason.set_visible(waiting_arrangement);
 
+        self.refresh_approvals(&devices, &names);
+
         let n = connected_count(&devices);
         imp.connected_label
             .set_text(&tr!("host-connected-count", n = n));
         imp.radar.queue_draw();
         self.refresh_discovery();
+    }
+
+    /// The "new computers found" section: one row per computer waiting for
+    /// the user's decision. A row is only removed when the daemon's next
+    /// list no longer has it; after a click its buttons just go grey.
+    fn refresh_approvals(&self, devices: &[TileData], names: &[String]) {
+        let imp = self.imp();
+        while let Some(child) = imp.approval_list.first_child() {
+            imp.approval_list.remove(&child);
+        }
+        let mut waiting = Vec::new();
+        for idx in awaiting_approval(devices) {
+            match &devices[idx].fingerprint {
+                Some(fingerprint) => waiting.push((idx, fingerprint.clone())),
+                None => log::warn!("main window: computer waiting for approval has no fingerprint"),
+            }
+        }
+        imp.answered
+            .borrow_mut()
+            .retain(|fp, _| waiting.iter().any(|(_, w)| w == fp));
+        let now = Instant::now();
+        for (idx, fingerprint) in &waiting {
+            let data = &devices[*idx];
+            let clicked_at = imp.answered.borrow().get(fingerprint).copied();
+            let sensitive = approval_clickable(clicked_at, now);
+            let row = self.approval_row(data, &names[idx + 1], fingerprint, sensitive);
+            imp.approval_list.append(&row);
+        }
+        imp.approval_box.set_visible(!waiting.is_empty());
+    }
+
+    fn approval_row(
+        &self,
+        data: &TileData,
+        name: &str,
+        fingerprint: &str,
+        sensitive: bool,
+    ) -> gtk::Box {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        row.add_css_class("approval-row");
+        let dot = DeviceTile::new(TileVariant::Swatch);
+        dot.set_info(&TileInfo {
+            seed: color_seed(Some(fingerprint), data.handle, &data.name),
+            ..TileInfo::default()
+        });
+        dot.set_valign(gtk::Align::Center);
+        row.append(&dot);
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        text.set_hexpand(true);
+        text.set_valign(gtk::Align::Center);
+        let title = gtk::Label::new(Some(name));
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        text.append(&title);
+        let sub = device_tile::subtitle(data.os, data.address);
+        if !sub.is_empty() {
+            let sub = gtk::Label::new(Some(&sub));
+            sub.set_xalign(0.0);
+            sub.add_css_class("caption");
+            sub.add_css_class("dim-label");
+            text.append(&sub);
+        }
+        row.append(&text);
+        let ignore = gtk::Button::with_label(&tr!("host-approval-ignore"));
+        let allow = gtk::Button::with_label(&tr!("host-approval-allow"));
+        allow.add_css_class("suggested-action");
+        for (button, allow_it) in [(&ignore, false), (&allow, true)] {
+            button.set_valign(gtk::Align::Center);
+            button.set_sensitive(sensitive);
+            let fingerprint = fingerprint.to_owned();
+            // Weak: the two buttons must not keep each other alive, or a
+            // row removed by `refresh_approvals` would never be freed.
+            button.connect_clicked(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                #[weak]
+                ignore,
+                #[weak]
+                allow,
+                move |_| {
+                    // Grey the row out in place; it is not rebuilt inside
+                    // its own click handler.
+                    ignore.set_sensitive(false);
+                    allow.set_sensitive(false);
+                    window.answer_approval(&fingerprint, allow_it)
+                }
+            ));
+            row.append(button);
+        }
+        row
+    }
+
+    /// Allow (Q14) or ignore (Q15) a computer. The row stays until the
+    /// daemon sends a new list; the buttons are grey for
+    /// [`APPROVAL_GREY_TIME`], then the row is redrawn from the last list
+    /// so a request the daemon dropped can be repeated.
+    fn answer_approval(&self, fingerprint: &str, allow: bool) {
+        self.imp()
+            .answered
+            .borrow_mut()
+            .insert(fingerprint.to_owned(), Instant::now());
+        // A little late, so the elapsed time is surely past the limit.
+        glib::timeout_add_local_once(
+            APPROVAL_GREY_TIME + Duration::from_millis(100),
+            glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move || window.refresh_devices()
+            ),
+        );
+        self.send(if allow {
+            FrontendRequest::AllowDevice(fingerprint.to_owned())
+        } else {
+            FrontendRequest::IgnoreDevice(fingerprint.to_owned())
+        });
     }
 
     fn new_device_tile(&self, key: &str) -> DeviceTile {
@@ -673,14 +884,21 @@ impl MainWindow {
         let message = discovery_message(
             discovering,
             imp.last_round.get(),
+            imp.last_awaiting.get(),
             imp.devices.borrow().is_empty(),
         );
+        let message =
+            visible_discovery_message(message, awaiting_approval(&imp.devices.borrow()).len());
         imp.radar.set_running(discovering);
         imp.discover_button.set_sensitive(!discovering);
         let text = match message {
             DiscoveryMessage::Nothing | DiscoveryMessage::Troubleshoot => None,
             DiscoveryMessage::Searching => Some(tr!("home-discovering")),
             DiscoveryMessage::Found(n) => Some(tr!("home-found-count", n = n)),
+            DiscoveryMessage::FoundAwaiting(n) => Some(tr!("home-found-awaiting", n = n)),
+            DiscoveryMessage::FoundSomeAwaiting(n, m) => {
+                Some(tr!("home-found-some-awaiting", n = n, m = m))
+            }
             DiscoveryMessage::NoneNew => Some(tr!("home-none-new")),
         };
         imp.discovery_label
@@ -988,6 +1206,97 @@ mod tests {
     }
 
     #[test]
+    fn nothing_new_is_hidden_while_computers_wait_for_approval() {
+        use DiscoveryMessage::*;
+        assert_eq!(visible_discovery_message(NoneNew, 2), Nothing);
+        assert_eq!(visible_discovery_message(Troubleshoot, 1), Nothing);
+        assert_eq!(visible_discovery_message(NoneNew, 0), NoneNew);
+        assert_eq!(visible_discovery_message(Troubleshoot, 0), Troubleshoot);
+        for message in [
+            Searching,
+            Found(2),
+            FoundAwaiting(2),
+            FoundSomeAwaiting(2, 1),
+        ] {
+            assert_eq!(visible_discovery_message(message, 2), message);
+        }
+    }
+
+    #[test]
+    fn awaiting_results_fall_back_to_plain_count_when_nobody_waits() {
+        use DiscoveryMessage::*;
+        assert_eq!(visible_discovery_message(FoundAwaiting(3), 0), Found(3));
+        assert_eq!(
+            visible_discovery_message(FoundSomeAwaiting(3, 2), 0),
+            Found(3)
+        );
+        assert_eq!(visible_discovery_message(Found(3), 0), Found(3));
+        assert_eq!(visible_discovery_message(Searching, 0), Searching);
+    }
+
+    #[test]
+    fn clicked_row_is_clickable_again_after_the_grey_time() {
+        let t0 = Instant::now();
+        assert!(approval_clickable(None, t0));
+        assert!(!approval_clickable(Some(t0), t0));
+        let almost = t0 + APPROVAL_GREY_TIME - Duration::from_millis(1);
+        assert!(!approval_clickable(Some(t0), almost));
+        assert!(approval_clickable(Some(t0), t0 + APPROVAL_GREY_TIME));
+        // A clock reading before the click never panics and stays grey.
+        assert!(!approval_clickable(Some(t0 + Duration::from_secs(1)), t0));
+    }
+
+    #[test]
+    fn arrange_skips_computers_waiting_for_approval() {
+        let tiles = vec![
+            tile("a", Some(Right), DeviceStatus::Connected),
+            tile("b", None, DeviceStatus::WaitingApproval),
+            tile("c", None, DeviceStatus::WaitingArrangement),
+            tile("d", None, DeviceStatus::WaitingApproval),
+        ];
+        let a = arrange(&tiles);
+        assert_eq!(a.sides, vec![(Right, 0)]);
+        assert_eq!(a.below, vec![2]);
+        assert_eq!(awaiting_approval(&tiles), vec![1, 3]);
+    }
+
+    #[test]
+    fn member_hint_depends_on_the_owner_state() {
+        let owner = |status| OwnerInfo {
+            fingerprint: "fp".into(),
+            name: "sample-host".into(),
+            address: None,
+            status,
+        };
+        assert_eq!(
+            member_hint_key(Some(&owner(OwnerStatus::Connected))),
+            Some("controlled-hint")
+        );
+        assert_eq!(member_hint_key(None), Some("controlled-hint"));
+        assert_eq!(
+            member_hint_key(Some(&owner(OwnerStatus::Online))),
+            Some("controlled-approve-hint")
+        );
+        assert_eq!(member_hint_key(Some(&owner(OwnerStatus::Offline))), None);
+    }
+
+    #[test]
+    fn approval_texts_exist_in_both_languages() {
+        use crate::i18n::{Language, translate_in};
+        for lang in [Language::En, Language::ZhCn] {
+            for key in [
+                "host-approval-title",
+                "host-approval-explain",
+                "host-approval-allow",
+                "host-approval-ignore",
+                "controlled-approve-hint",
+            ] {
+                assert_ne!(translate_in(lang, key, None), key, "{key}");
+            }
+        }
+    }
+
+    #[test]
     fn movable_sides_follow_the_swap_rules() {
         // A placed computer can go to any other side (swap when taken).
         assert_eq!(
@@ -1013,12 +1322,20 @@ mod tests {
     #[test]
     fn discovery_message_distinguishes_the_two_empty_results() {
         use DiscoveryMessage::*;
-        assert_eq!(discovery_message(true, None, true), Searching);
-        assert_eq!(discovery_message(true, Some(2), false), Searching);
-        assert_eq!(discovery_message(false, None, false), Nothing);
-        assert_eq!(discovery_message(false, Some(3), false), Found(3));
-        assert_eq!(discovery_message(false, Some(0), true), Troubleshoot);
-        assert_eq!(discovery_message(false, Some(0), false), NoneNew);
+        assert_eq!(discovery_message(true, None, 0, true), Searching);
+        assert_eq!(discovery_message(true, Some(2), 2, false), Searching);
+        assert_eq!(discovery_message(false, None, 0, false), Nothing);
+        assert_eq!(discovery_message(false, Some(3), 0, false), Found(3));
+        assert_eq!(discovery_message(false, Some(0), 0, true), Troubleshoot);
+        assert_eq!(discovery_message(false, Some(0), 0, false), NoneNew);
+        assert_eq!(
+            discovery_message(false, Some(2), 2, false),
+            FoundAwaiting(2)
+        );
+        assert_eq!(
+            discovery_message(false, Some(2), 1, false),
+            FoundSomeAwaiting(2, 1)
+        );
     }
 
     #[test]

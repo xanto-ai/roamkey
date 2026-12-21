@@ -3,7 +3,7 @@
 //! [`GroupState`] is a pure state machine: it never touches the
 //! network, files, the OS or the clock. The daemon feeds it [`Input`]s
 //! — LAN advertisements, the current outgoing clients, incoming
-//! sessions, the authorized list, user requests (Q01–Q08) and periodic
+//! sessions, the authorized list, user requests (Q01–Q08, Q14, Q15) and periodic
 //! ticks, each with the current monotonic time in milliseconds — and
 //! carries out the [`Action`]s it returns, in order, without further
 //! checks.
@@ -25,7 +25,13 @@
 //! Trust boundary: [`Action::Authorize`] is only produced for a host
 //! the user chose (Q04) or one picked by the automatic-join rule in
 //! [`crate::roles`] (S01), and [`Action::CreateClient`] only for a
-//! computer whose advertisement names this computer as its owner (S02).
+//! computer whose advertisement names this computer as its owner and
+//! that the user allowed on this host (Q14) during this run (S02). A
+//! computer that already has a connection in the configuration counts as
+//! allowed: that connection is the record of the decision, so it is only
+//! re-activated and re-addressed, never created again. Every other
+//! computer naming this one as its owner is only listed as
+//! [`DeviceStatus::WaitingApproval`]: no connection, no side, no data.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
@@ -50,6 +56,9 @@ pub const OFFLINE_GRACE_MS: Millis = 10_000;
 /// How long a requested [`Action::CreateClient`] reserves its side
 /// while waiting for the client to show up in [`Input::Clients`].
 pub const PENDING_CREATE_MS: Millis = 5_000;
+/// At most this many computers are remembered as allowed but not yet
+/// connected; further "allow" requests are ignored (data-model E07).
+pub const MAX_APPROVED: usize = 32;
 
 /// Value of the `join` key in the LAN advertisement.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -137,7 +146,7 @@ pub struct KnownClient {
     pub connected: bool,
 }
 
-/// User requests handled here (Q01–Q08).
+/// User requests handled here (Q01–Q08, Q14, Q15).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     BecomeHost,
@@ -148,6 +157,10 @@ pub enum Request {
     DisconnectFromHost,
     SetRequireJoinConfirm(bool),
     MoveDevice(ClientHandle, Position),
+    /// Q14: allow a computer that is waiting for approval.
+    AllowDevice(String),
+    /// Q15: ignore a computer that is waiting for approval.
+    IgnoreDevice(String),
 }
 
 impl Request {
@@ -162,6 +175,8 @@ impl Request {
             FrontendRequest::DisconnectFromHost => Self::DisconnectFromHost,
             FrontendRequest::SetRequireJoinConfirm(on) => Self::SetRequireJoinConfirm(*on),
             FrontendRequest::MoveDevice(handle, side) => Self::MoveDevice(*handle, *side),
+            FrontendRequest::AllowDevice(fp) => Self::AllowDevice(fp.clone()),
+            FrontendRequest::IgnoreDevice(fp) => Self::IgnoreDevice(fp.clone()),
             _ => return None,
         })
     }
@@ -309,9 +324,18 @@ pub struct GroupState {
     clients: Vec<KnownClient>,
     pending: BTreeMap<String, Pending>,
     mismatched: BTreeSet<ClientHandle>,
-    /// Managed clients the user deleted: not re-created until the user
-    /// asks for discovery again.
-    user_removed: BTreeSet<String>,
+    /// Computers not to list or connect until the next discovery round
+    /// or "make this the host" (Q03, Q01), from two sources: the user
+    /// deleted their managed client (which also withdraws the approval,
+    /// so they wait for approval again afterwards), or the user ignored
+    /// them while they waited for approval (Q15). Memory only.
+    dismissed: BTreeSet<String>,
+    /// Computers the user allowed (Q14) whose connection does not exist
+    /// yet, at most [`MAX_APPROVED`]. Left as soon as the connection shows
+    /// up in [`Input::Clients`] (from then on the connection is the
+    /// record), when it is deleted, and when this computer stops being
+    /// the host. Memory only.
+    approved: BTreeSet<String>,
     incoming: BTreeMap<String, u32>,
     declined: BTreeSet<String>,
     /// Distinct other computers seen advertising the host role during
@@ -364,7 +388,8 @@ impl GroupState {
             clients: Vec::new(),
             pending: BTreeMap::new(),
             mismatched: BTreeSet::new(),
-            user_removed: BTreeSet::new(),
+            dismissed: BTreeSet::new(),
+            approved: BTreeSet::new(),
             incoming: BTreeMap::new(),
             declined: BTreeSet::new(),
             hosts_seen: BTreeSet::new(),
@@ -577,6 +602,13 @@ impl GroupState {
             if let Some(fp) = &client.fingerprint {
                 self.pending.remove(fp);
             }
+            // Its connection now records the approval.
+            for fp in [&client.fingerprint, &client.peer_fingerprint]
+                .into_iter()
+                .flatten()
+            {
+                self.approved.remove(fp);
+            }
         }
         let current: BTreeSet<&String> = self
             .clients
@@ -585,8 +617,11 @@ impl GroupState {
             .collect();
         for fp in previous {
             if !current.contains(&fp) {
-                // Deleted in the settings window or the CLI.
-                self.user_removed.insert(fp);
+                // Deleted in the settings window, the CLI or the file:
+                // that withdraws the approval too (asked again after the
+                // next discovery round).
+                self.approved.remove(&fp);
+                self.dismissed.insert(fp);
             }
         }
         let handles: BTreeSet<ClientHandle> = self.clients.iter().map(|c| c.handle).collect();
@@ -609,8 +644,10 @@ impl GroupState {
                 self.settings.role = Role::Host;
                 self.settings.suspended = false;
                 self.prompt = JoinPrompt::None;
-                self.user_removed.clear();
+                // Counted before the dismissed ones reappear, so they count
+                // as new in this round.
                 self.start_round(out);
+                self.dismissed.clear();
             }
             Request::ExitHost if role == Role::Host => {
                 for client in self.clients.iter_mut().filter(|c| c.managed && c.active) {
@@ -621,13 +658,14 @@ impl GroupState {
                     });
                 }
                 self.pending.clear();
+                self.approved.clear();
                 self.round = None;
                 self.settings.role = Role::Standby;
                 self.dirty = true;
             }
             Request::Discover if role == Role::Host => {
-                self.user_removed.clear();
                 self.start_round(out);
+                self.dismissed.clear();
             }
             Request::JoinHost(raw) if role != Role::Host => {
                 let host = normalize_fingerprint(&raw).and_then(|fp| {
@@ -656,6 +694,23 @@ impl GroupState {
             Request::MoveDevice(handle, side) if role == Role::Host => {
                 self.move_device(handle, side, out)
             }
+            Request::AllowDevice(raw) => match self.waiting_for_approval(&raw) {
+                Some(_) if self.approved.len() >= MAX_APPROVED => {
+                    log::info!("not allowing: too many computers allowed but not yet connected");
+                }
+                Some(fp) => {
+                    log::info!("allowed {}", self.peer_name(&fp));
+                    self.approved.insert(fp);
+                }
+                None => log::info!("ignoring allow: that computer is not waiting for approval"),
+            },
+            Request::IgnoreDevice(raw) => match self.waiting_for_approval(&raw) {
+                Some(fp) => {
+                    log::info!("ignoring {} until the next discovery", self.peer_name(&fp));
+                    self.dismissed.insert(fp);
+                }
+                None => log::info!("not ignoring: that computer is not waiting for approval"),
+            },
             request => log::info!("ignoring {request:?}: not applicable as {role:?}"),
         }
     }
@@ -774,6 +829,7 @@ impl GroupState {
                 self.dirty = true;
             }
             self.pending.clear();
+            self.approved.clear();
             self.round = None;
             // A join changes what the rules see; evaluate once more so
             // the prompt and role reflect the new owner.
@@ -934,10 +990,13 @@ impl GroupState {
                 }
                 continue;
             }
-            if !peer.present
+            // S02: a new connection only for a computer the user allowed;
+            // the others wait for approval (see `awaits_approval`).
+            if !self.approved.contains(&fp)
+                || !peer.present
                 || advert.join == JoinMode::Off
                 || self.pending.contains_key(&fp)
-                || self.user_removed.contains(&fp)
+                || self.dismissed.contains(&fp)
                 || self.legacy_candidate(advert).is_some()
             {
                 continue;
@@ -1004,9 +1063,25 @@ impl GroupState {
         let elapsed = now.saturating_sub(round.started);
         let quiet = now.saturating_sub(round.last_new);
         if elapsed >= DISCOVERY_MAX_MS || (!round.new.is_empty() && quiet >= DISCOVERY_QUIET_MS) {
-            let new_devices = u32::try_from(round.new.len()).unwrap_or(u32::MAX);
+            // Only new computers still listed now: one ignored or gone
+            // since it turned up is not reported as found.
+            let listed_new = |waiting_only: bool| {
+                tiles
+                    .iter()
+                    .filter(|t| !waiting_only || t.status == DeviceStatus::WaitingApproval)
+                    .filter_map(|t| t.fingerprint.as_ref())
+                    .filter(|fp| round.new.contains(*fp))
+                    .collect::<BTreeSet<_>>()
+                    .len()
+            };
+            let new_devices = u32::try_from(listed_new(false)).unwrap_or(u32::MAX);
+            let awaiting = listed_new(true);
+            let awaiting_approval = u32::try_from(awaiting).unwrap_or(u32::MAX);
             self.round = None;
-            out.push(notify(FrontendEvent::DiscoveryFinished { new_devices }));
+            out.push(notify(FrontendEvent::DiscoveryFinished {
+                new_devices,
+                awaiting_approval,
+            }));
         }
     }
 
@@ -1181,8 +1256,11 @@ impl GroupState {
                 status,
             });
         }
+        // Rows without a connection outlive a withdrawal by the offline
+        // grace: the mDNS library sometimes reports computers that are
+        // still there as gone and resolves them again a moment later.
         for (fp, peer) in &self.peers {
-            if !peer.present
+            if !peer.online(now)
                 || peer.advert.role == Role::Host
                 || self.client_index(fp).is_some()
                 || self.legacy_candidate(&peer.advert).is_some()
@@ -1191,12 +1269,23 @@ impl GroupState {
             }
             let advert = &peer.advert;
             let (side, status) = if advert.owner.as_ref() == Some(&me) {
-                if advert.join == JoinMode::Off || self.user_removed.contains(fp) {
+                if advert.join == JoinMode::Off || self.dismissed.contains(fp) {
                     continue;
                 }
-                match self.pending.get(fp) {
-                    Some(p) => (Some(p.side), DeviceStatus::Connecting),
-                    None => (None, DeviceStatus::WaitingArrangement),
+                if self.awaits_approval(fp, peer) {
+                    (None, DeviceStatus::WaitingApproval)
+                } else {
+                    match self.pending.get(fp) {
+                        Some(p) => (Some(p.side), DeviceStatus::Connecting),
+                        // Allowed, but disputed: no connection until that
+                        // ends (T20). Or withdrawn within the grace: the
+                        // connection is made once it advertises again.
+                        None if advert.disputed || !peer.present => {
+                            (None, DeviceStatus::Connecting)
+                        }
+                        // Allowed, but every side is taken (T19).
+                        None => (None, DeviceStatus::WaitingArrangement),
+                    }
                 }
             } else if advert.owner.is_none()
                 && advert.role == Role::Standby
@@ -1290,6 +1379,34 @@ impl GroupState {
         self.clients.iter().position(|c| {
             c.fingerprint.as_deref() == Some(fp) || c.peer_fingerprint.as_deref() == Some(fp)
         })
+    }
+
+    /// Whether `fp` (normalized, with advertisement `peer`) is a computer
+    /// the host lists as waiting for the user to allow it (research R19.4
+    /// item 1): this computer is the host; the peer is advertising (or was
+    /// withdrawn less than [`OFFLINE_GRACE_MS`] ago), is not a host, names this computer as its owner and has not switched
+    /// joining off; no client exists for it, it is not the candidate for
+    /// claiming a legacy manual client, and the user has neither ignored
+    /// nor allowed it. Disputed computers are included.
+    fn awaits_approval(&self, fp: &str, peer: &Peer) -> bool {
+        let advert = &peer.advert;
+        self.settings.role == Role::Host
+            && peer.online(self.now)
+            && advert.role != Role::Host
+            && advert.owner.as_deref() == Some(self.me.as_str())
+            && advert.join != JoinMode::Off
+            && self.client_index(fp).is_none()
+            && self.legacy_candidate(advert).is_none()
+            && !self.dismissed.contains(fp)
+            && !self.approved.contains(fp)
+    }
+
+    /// The normalized fingerprint in a Q14/Q15 request, if it names a
+    /// computer that is waiting for approval right now (T26).
+    fn waiting_for_approval(&self, raw: &str) -> Option<String> {
+        let fp = normalize_fingerprint(raw)?;
+        let peer = self.peers.get(&fp)?;
+        self.awaits_approval(&fp, peer).then_some(fp)
     }
 
     /// An active manual client without any fingerprint that looks like
@@ -1556,6 +1673,35 @@ mod tests {
             self.run(Input::AdvertRemoved { fingerprint: fp(n) })
         }
 
+        /// The user clicks "Allow" for computer `n` (Q14).
+        fn allow(&mut self, n: u8) -> Vec<Action> {
+            self.request(Request::AllowDevice(fp(n)))
+        }
+
+        /// The user clicks "Ignore" for computer `n` (Q15).
+        fn ignore(&mut self, n: u8) -> Vec<Action> {
+            self.request(Request::IgnoreDevice(fp(n)))
+        }
+
+        /// Computer `n` shows up as owned by this host and the user
+        /// allows it.
+        fn see_and_allow(&mut self, advert: Advert) -> Vec<Action> {
+            let n = self.number_of(&advert);
+            let mut actions = self.see(advert);
+            actions.extend(self.allow(n));
+            actions
+        }
+
+        fn number_of(&self, advert: &Advert) -> u8 {
+            (0..=u8::MAX)
+                .find(|n| fp(*n) == advert.fingerprint)
+                .expect("test fingerprint")
+        }
+
+        fn status_of(&mut self, n: u8) -> Option<DeviceStatus> {
+            self.tile(n).map(|t| t.status)
+        }
+
         fn advance(&mut self, ms: Millis) -> Vec<Action> {
             self.now += ms;
             self.run(Input::Tick)
@@ -1630,8 +1776,16 @@ mod tests {
     }
 
     fn finished(actions: &[Action]) -> Option<u32> {
+        finished_counts(actions).map(|(new_devices, _)| new_devices)
+    }
+
+    /// `(new_devices, awaiting_approval)` of a finished round.
+    fn finished_counts(actions: &[Action]) -> Option<(u32, u32)> {
         events(actions).into_iter().find_map(|e| match e {
-            FrontendEvent::DiscoveryFinished { new_devices } => Some(new_devices),
+            FrontendEvent::DiscoveryFinished {
+                new_devices,
+                awaiting_approval,
+            } => Some((new_devices, awaiting_approval)),
             _ => None,
         })
     }
@@ -2126,6 +2280,7 @@ mod tests {
         let mut a = Harness::host(1);
         // Disputed from the start: no connection is created.
         a.see(disputed(advert(2, Role::Member, Some(1))));
+        a.allow(2);
         a.advance(10_000);
         assert!(creates(&a.log).is_empty());
         // The dispute ends: normal handling resumes.
@@ -2191,13 +2346,16 @@ mod tests {
         a.see(garbage);
         a.see(advert(5, Role::Host, Some(1)));
         a.advance(20_000);
+        for n in 2..=5 {
+            a.allow(n);
+        }
         assert!(creates(&a.log).is_empty());
         assert_eq!(a.tile(2).unwrap().status, DeviceStatus::WaitingConfirm);
         assert!(a.tile(3).is_none());
         assert!(a.tile(5).is_none());
 
-        // It joins us: now it gets a connection.
-        let actions = a.see(advert(2, Role::Member, Some(1)));
+        // It joins us: now it gets a connection once allowed.
+        let actions = a.see_and_allow(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&actions), vec![fp(2)]);
         assert!(actions.iter().any(|act| matches!(
             act,
@@ -2211,7 +2369,7 @@ mod tests {
     fn host_places_right_left_bottom_top_then_waits() {
         let mut a = Harness::host(1);
         for n in 2..=6 {
-            a.see(advert(n, Role::Member, Some(1)));
+            a.see_and_allow(advert(n, Role::Member, Some(1)));
         }
         assert_eq!(creates(&a.log).len(), 4);
         assert_eq!(
@@ -2250,15 +2408,15 @@ mod tests {
             Vec::new(),
             vec![manual],
         );
-        a.see(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
         assert_eq!(a.side_of(2), Some(Left));
     }
 
     #[test]
     fn address_change_updates_address_and_keeps_side() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
-        a.see(advert(3, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
         let mut moved = advert(2, Role::Member, Some(1));
         moved.addresses = vec![ip(77)];
         moved.port = 4999;
@@ -2275,8 +2433,8 @@ mod tests {
     #[test]
     fn move_device_swaps_and_saves() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
-        a.see(advert(3, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
         let h2 = a.clients[0].handle;
         let actions = a.request(Request::MoveDevice(h2, Left));
         assert_eq!(a.side_of(2), Some(Left));
@@ -2298,8 +2456,8 @@ mod tests {
     #[test]
     fn exit_host_deactivates_managed_clients_and_keeps_sides() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
-        a.see(advert(3, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
         let actions = a.request(Request::ExitHost);
         assert!(a.clients.iter().all(|c| !c.active));
         assert_eq!(a.clients.len(), 2, "kept in the configuration");
@@ -2310,12 +2468,16 @@ mod tests {
         a.see(advert(2, Role::Member, Some(1)));
         assert!(a.clients.iter().all(|c| !c.active));
         // Becoming host again restores them in place.
+        let before = a.log.len();
         a.request(Request::BecomeHost);
         a.see(advert(2, Role::Member, Some(1)));
         a.see(advert(3, Role::Standby, Some(1)));
         assert!(a.clients.iter().all(|c| c.active));
         assert_eq!((a.side_of(2), a.side_of(3)), (Some(Right), Some(Left)));
         assert_eq!(creates(&a.log).len(), 2);
+        // Their connections are the approval: not asked about again.
+        assert!(!ever_waiting_for_approval(&a.log[before..], 2));
+        assert!(!ever_waiting_for_approval(&a.log[before..], 3));
     }
 
     trait DevicesEmpty {
@@ -2332,8 +2494,8 @@ mod tests {
     #[test]
     fn member_disconnecting_or_switching_stops_the_host_dialing() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
-        a.see(advert(3, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
         a.connect_client(2, true);
         let mut off = advert(2, Role::Standby, Some(1));
         off.join = JoinMode::Off;
@@ -2349,7 +2511,7 @@ mod tests {
     #[test]
     fn host_shows_offline_only_after_grace_and_mismatch_as_offline() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
         a.remove(2);
         assert_eq!(a.tile(2).unwrap().status, DeviceStatus::Connecting);
         a.advance(OFFLINE_GRACE_MS);
@@ -2363,17 +2525,546 @@ mod tests {
     }
 
     #[test]
-    fn deleted_managed_client_is_not_recreated_until_discover() {
+    fn deleted_managed_client_waits_for_approval_after_discover() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
         a.clients.clear();
         a.run(Input::Clients(Vec::new()));
         a.see(advert(2, Role::Member, Some(1)));
         a.advance(10_000);
         assert_eq!(creates(&a.log).len(), 1);
         assert!(a.tile(2).is_none());
+        // Deleting withdrew the approval: it is asked about again, not
+        // re-created (T16).
+        let actions = a.request(Request::Discover);
+        assert!(creates(&actions).is_empty());
+        a.advance(10_000);
+        assert_eq!(creates(&a.log).len(), 1);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(creates(&a.allow(2)), vec![fp(2)]);
+    }
+
+    // ===== allow and ignore (User Story 7) ==============================
+
+    /// Actions that create, re-address, claim or (de)activate a client.
+    fn connection_changes(actions: &[Action]) -> Vec<Action> {
+        actions
+            .iter()
+            .filter(|a| {
+                matches!(
+                    a,
+                    Action::CreateClient { .. }
+                        | Action::ClaimClient { .. }
+                        | Action::UpdateClientAddress { .. }
+                        | Action::SetClientActive { .. }
+                        | Action::SetClientSide { .. }
+                )
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn ever_waiting_for_approval(actions: &[Action], n: u8) -> bool {
+        events(actions).iter().any(|e| {
+            matches!(e, FrontendEvent::Devices(d) if d.iter().any(|t| {
+                t.status == DeviceStatus::WaitingApproval && t.fingerprint == Some(fp(n))
+            }))
+        })
+    }
+
+    #[test]
+    fn new_owned_computer_waits_for_approval_and_takes_no_side() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(10_000);
+        assert!(connection_changes(&a.log).is_empty());
+        assert!(a.clients.is_empty());
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::WaitingApproval);
+        assert_eq!((tile.handle, tile.side), (None, None));
+        assert_eq!(tile.name, "sample-2");
+        assert_eq!(tile.address, Some(ip(2)));
+        // Another one allowed later still lands on the right.
+        a.see(advert(3, Role::Member, Some(1)));
+        let actions = a.allow(3);
+        assert!(actions.iter().any(|act| matches!(
+            act,
+            Action::CreateClient { fingerprint, side: Right, .. } if *fingerprint == fp(3)
+        )));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn allow_creates_on_the_first_free_side_then_connects() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        let actions = a.allow(2);
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert!(actions.contains(&Action::SaveConfig));
+        assert_eq!(a.side_of(2), Some(Right));
+        // The connection now records the approval.
+        assert!(a.state.approved.is_empty());
+        let shown = events(&actions).into_iter().rev().find_map(|e| match e {
+            FrontendEvent::Devices(d) => Some(d),
+            _ => None,
+        });
+        let shown = shown.expect("device list sent");
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].status, DeviceStatus::Connecting);
+        assert_eq!(shown[0].side, Some(Right));
+        a.connect_client(2, true);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+        // Allowing again changes nothing.
+        assert!(connection_changes(&a.allow(2)).is_empty());
+    }
+
+    #[test]
+    fn ignored_computer_stays_hidden_until_discover_or_become_host() {
+        let mut a = Harness::host(1);
+        a.advance(DISCOVERY_MAX_MS);
+        a.see(advert(2, Role::Member, Some(1)));
+        let actions = a.ignore(2);
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.tile(2), None);
+        // Leaving and coming back, or a new address: still hidden.
+        a.remove(2);
+        a.advance(OFFLINE_GRACE_MS + 1_000);
+        let mut moved = advert(2, Role::Member, Some(1));
+        moved.addresses = vec![ip(77)];
+        moved.port = 4999;
+        a.see(moved);
+        a.advance(20_000);
+        assert_eq!(a.tile(2), None);
+        // Q03: asked about again, and counted as new.
         a.request(Request::Discover);
-        assert_eq!(creates(&a.log).len(), 2);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((1, 1))
+        );
+        // Q02 then Q01: the same.
+        a.ignore(2);
+        assert_eq!(a.tile(2), None);
+        a.request(Request::ExitHost);
+        a.request(Request::BecomeHost);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert!(connection_changes(&a.log).is_empty());
+        assert!(a.clients.is_empty());
+    }
+
+    #[test]
+    fn unanswered_prompt_never_times_out() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        for _ in 0..10 {
+            a.advance(60_000);
+            assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        }
+        assert!(connection_changes(&a.log).is_empty());
+        assert!(a.clients.is_empty());
+    }
+
+    #[test]
+    fn waiting_computer_leaving_disappears_and_is_asked_about_again() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.remove(2);
+        a.advance(OFFLINE_GRACE_MS);
+        assert_eq!(a.tile(2), None);
+        // Gone, so "allow" no longer applies.
+        assert!(connection_changes(&a.allow(2)).is_empty());
+        a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert!(a.clients.is_empty());
+    }
+
+    #[test]
+    fn computer_with_a_configured_connection_is_not_asked_about() {
+        let existing = KnownClient {
+            handle: 0,
+            fingerprint: Some(fp(2)),
+            peer_fingerprint: None,
+            managed: true,
+            hostname: Some("sample-2.local".into()),
+            addresses: vec![ip(2)],
+            port: 4302,
+            side: Left,
+            active: false,
+            connected: false,
+        };
+        let mut a = Harness::with(
+            1,
+            GroupSettings {
+                role: Role::Host,
+                ..GroupSettings::default()
+            },
+            Vec::new(),
+            vec![existing],
+        );
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(
+            connection_changes(&actions),
+            vec![Action::SetClientActive {
+                handle: 0,
+                active: true
+            }]
+        );
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connecting));
+        let mut moved = advert(2, Role::Member, Some(1));
+        moved.addresses = vec![ip(77)];
+        moved.port = 4999;
+        let actions = a.see(moved);
+        assert_eq!(
+            connection_changes(&actions),
+            vec![Action::UpdateClientAddress {
+                handle: 0,
+                addresses: vec![ip(77)],
+                port: 4999
+            }]
+        );
+        assert_eq!(a.side_of(2), Some(Left));
+        assert!(creates(&a.log).is_empty());
+        assert!(!ever_waiting_for_approval(&a.log, 2));
+    }
+
+    #[test]
+    fn exit_host_forgets_approvals_without_a_connection() {
+        let mut a = Harness::host(1);
+        for n in 2..=5 {
+            a.see_and_allow(advert(n, Role::Member, Some(1)));
+        }
+        a.see_and_allow(advert(6, Role::Member, Some(1)));
+        assert_eq!(a.status_of(6), Some(DeviceStatus::WaitingArrangement));
+        assert_eq!(a.state.approved, BTreeSet::from([fp(6)]));
+        a.request(Request::ExitHost);
+        assert!(a.state.approved.is_empty());
+        assert!(a.state.tiles().is_empty());
+        a.request(Request::BecomeHost);
+        assert_eq!(a.status_of(6), Some(DeviceStatus::WaitingApproval));
+        // The four with connections are back without asking.
+        for n in 2..=5 {
+            assert_ne!(a.status_of(n), Some(DeviceStatus::WaitingApproval));
+        }
+        assert_eq!(creates(&a.log).len(), 4);
+    }
+
+    #[test]
+    fn allow_and_ignore_apply_only_to_waiting_computers() {
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.connect_client(2, true);
+        a.see(advert(3, Role::Member, Some(9)));
+        a.see(advert(4, Role::Standby, None));
+        a.see(advert(5, Role::Host, Some(1)));
+        let mut off = advert(6, Role::Standby, Some(1));
+        off.join = JoinMode::Off;
+        a.see(off);
+        let before = a.log.len();
+        for target in [
+            fp(2),
+            fp(3),
+            fp(4),
+            fp(5),
+            fp(6),
+            fp(7),
+            "sample-not-a-fingerprint".to_string(),
+            fp(1),
+        ] {
+            a.request(Request::AllowDevice(target.clone()));
+            a.request(Request::IgnoreDevice(target));
+        }
+        a.advance(10_000);
+        assert!(connection_changes(&a.log[before..]).is_empty());
+        assert!(a.state.approved.is_empty());
+        assert!(a.state.dismissed.is_empty());
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+
+        // Not the host: nothing either.
+        let mut b = Harness::standby(1);
+        b.see(advert(2, Role::Member, Some(1)));
+        b.allow(2);
+        b.ignore(2);
+        assert!(connection_changes(&b.log).is_empty());
+        assert!(b.state.dismissed.is_empty());
+        // The "allow" left nothing behind: once host, it is asked about.
+        b.request(Request::ExitHost);
+        let actions = b.request(Request::BecomeHost);
+        assert!(creates(&actions).is_empty());
+        assert_eq!(b.status_of(2), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn allow_and_ignore_accept_any_case_and_surrounding_spaces() {
+        let mut a = Harness::host(1);
+        a.see(advert(0xab, Role::Member, Some(1)));
+        a.see(advert(0xcd, Role::Member, Some(1)));
+        let shouted = |n: u8| format!("  {}\t", fp(n).to_uppercase());
+        let actions = a.request(Request::AllowDevice(shouted(0xab)));
+        assert_eq!(creates(&actions), vec![fp(0xab)]);
+        let actions = a.request(Request::IgnoreDevice(shouted(0xcd)));
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.tile(0xcd), None);
+        assert!(a.state.dismissed.contains(&fp(0xcd)));
+    }
+
+    /// Host 1 with computer 2 allowed but held back by a dispute, so the
+    /// approval is remembered without a connection.
+    fn allowed_without_connection() -> Harness {
+        let mut a = Harness::host(1);
+        a.see(disputed(advert(2, Role::Member, Some(1))));
+        a.allow(2);
+        assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
+        assert!(a.clients.is_empty());
+        a
+    }
+
+    #[test]
+    fn allowed_computer_switching_owner_and_back_connects_without_asking() {
+        let mut a = allowed_without_connection();
+        a.see(advert(2, Role::Member, Some(9)));
+        assert_eq!(a.tile(2), None);
+        assert!(a.clients.is_empty());
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert!(!ever_waiting_for_approval(&actions, 2));
+    }
+
+    #[test]
+    fn allowed_computer_back_after_the_grace_connects_without_asking() {
+        let mut a = allowed_without_connection();
+        a.remove(2);
+        a.advance(OFFLINE_GRACE_MS);
+        assert_eq!(a.tile(2), None);
+        assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert!(!ever_waiting_for_approval(&actions, 2));
+    }
+
+    // ----- short withdrawals (mDNS cache flushes) -----------------------
+
+    fn device_lists(actions: &[Action]) -> Vec<Vec<DeviceTile>> {
+        events(actions)
+            .into_iter()
+            .filter_map(|e| match e {
+                FrontendEvent::Devices(d) => Some(d),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Host 1, round over, computers 2 and 3 waiting for approval.
+    fn two_waiting() -> Harness {
+        let mut a = Harness::host(1);
+        a.advance(DISCOVERY_MAX_MS);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+        a
+    }
+
+    #[test]
+    fn waiting_rows_survive_a_short_withdrawal_without_any_event() {
+        let mut a = two_waiting();
+        let before = a.log.len();
+        a.remove(2);
+        a.remove(3);
+        for _ in 0..(OFFLINE_GRACE_MS / TICK_INTERVAL_MS - 1) {
+            a.advance(TICK_INTERVAL_MS);
+            assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        }
+        a.see(advert(3, Role::Member, Some(1)));
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(OFFLINE_GRACE_MS);
+        let actions = &a.log[before..];
+        assert!(device_lists(actions).is_empty(), "{actions:?}");
+        assert!(connection_changes(actions).is_empty());
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn waiting_row_disappears_once_the_grace_is_over() {
+        let mut a = two_waiting();
+        a.remove(2);
+        let actions = a.advance(OFFLINE_GRACE_MS - TICK_INTERVAL_MS);
+        assert!(device_lists(&actions).is_empty());
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        let actions = a.advance(TICK_INTERVAL_MS);
+        let lists = device_lists(&actions);
+        assert_eq!(lists.len(), 1, "the tick sends the shorter list");
+        assert_eq!(lists[0].len(), 1);
+        assert_eq!(lists[0][0].fingerprint, Some(fp(3)));
+        assert_eq!(a.tile(2), None);
+    }
+
+    #[test]
+    fn allow_during_the_grace_connects_only_once_it_advertises_again() {
+        let mut a = two_waiting();
+        a.remove(2);
+        a.advance(2_000);
+        let actions = a.allow(2);
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::Connecting);
+        assert_eq!((tile.handle, tile.side), (None, None));
+        // Still withdrawn: no connection.
+        assert!(connection_changes(&a.advance(5_000)).is_empty());
+        assert!(a.clients.is_empty());
+        // Back: connected (`CreateClient` makes an entered connection,
+        // see `service::create_allowed_client`).
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert_eq!(a.side_of(2), Some(Right));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connecting));
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn ignore_during_the_grace_applies() {
+        let mut a = two_waiting();
+        a.remove(2);
+        a.advance(1_000);
+        let actions = a.ignore(2);
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.tile(2), None);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(OFFLINE_GRACE_MS);
+        assert_eq!(a.tile(2), None);
+        assert!(creates(&a.log).is_empty());
+    }
+
+    #[test]
+    fn short_withdrawal_during_a_round_counts_once() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(1_000);
+        a.remove(2);
+        a.advance(1_000);
+        a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((1, 1))
+        );
+    }
+
+    #[test]
+    fn round_counts_only_computers_still_listed() {
+        // One ignored and one gone during the round: nothing found.
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        a.ignore(2);
+        a.remove(3);
+        let actions = a.advance(OFFLINE_GRACE_MS);
+        assert_eq!(finished_counts(&actions), Some((0, 0)));
+        // One of two ignored: one found, waiting.
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        a.ignore(2);
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((1, 1))
+        );
+    }
+
+    #[test]
+    fn allowed_with_every_side_taken_waits_for_a_free_side() {
+        let mut a = Harness::host(1);
+        for n in 2..=5 {
+            a.see_and_allow(advert(n, Role::Member, Some(1)));
+        }
+        a.see(advert(6, Role::Member, Some(1)));
+        let actions = a.allow(6);
+        assert!(creates(&actions).is_empty());
+        let tile = a.tile(6).unwrap();
+        assert_eq!(tile.status, DeviceStatus::WaitingArrangement);
+        assert_eq!((tile.handle, tile.side), (None, None));
+        // A side frees up: it is connected without asking again.
+        a.clients.retain(|c| c.fingerprint != Some(fp(2)));
+        let clients = a.clients.clone();
+        let actions = a.run(Input::Clients(clients));
+        assert!(actions.iter().any(|act| matches!(
+            act,
+            Action::CreateClient { fingerprint, side: Right, .. } if *fingerprint == fp(6)
+        )));
+        assert!(a.state.approved.is_empty());
+    }
+
+    #[test]
+    fn allowed_but_disputed_connects_only_after_the_dispute() {
+        let mut a = Harness::host(1);
+        a.see(disputed(advert(2, Role::Member, Some(1))));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        let actions = a.allow(2);
+        assert!(creates(&actions).is_empty());
+        a.advance(10_000);
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::Connecting);
+        assert_eq!((tile.handle, tile.side), (None, None));
+        assert!(creates(&a.log).is_empty());
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(creates(&actions), vec![fp(2)]);
+    }
+
+    #[test]
+    fn round_counts_computers_still_waiting_for_approval() {
+        // Both waiting.
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((2, 2))
+        );
+        // One allowed during the round.
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        a.allow(2);
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((2, 1))
+        );
+        // A standby computer without an owner counts as new only.
+        a.request(Request::Discover);
+        a.see(advert(4, Role::Standby, None));
+        a.see(advert(5, Role::Member, Some(1)));
+        assert_eq!(a.status_of(4), Some(DeviceStatus::WaitingConfirm));
+        assert_eq!(
+            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            Some((2, 1))
+        );
+    }
+
+    #[test]
+    fn approvals_without_a_connection_are_capped() {
+        let mut a = Harness::host(1);
+        // Disputed, so allowed ones stay without a connection.
+        for n in 100..133 {
+            a.see(disputed(advert(n, Role::Member, Some(1))));
+            a.allow(n);
+        }
+        assert_eq!(a.state.approved.len(), MAX_APPROVED);
+        assert_eq!(a.status_of(132), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.status_of(131), Some(DeviceStatus::Connecting));
+    }
+
+    #[test]
+    fn two_waiting_computers_are_decided_separately() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        assert_eq!(creates(&a.allow(2)), vec![fp(2)]);
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+        assert!(connection_changes(&a.ignore(3)).is_empty());
+        assert_eq!(a.tile(3), None);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connecting));
+        assert_eq!(a.side_of(2), Some(Right));
+        assert_eq!(a.clients.len(), 1);
     }
 
     #[test]
@@ -2404,6 +3095,10 @@ mod tests {
             creates(&a.log).is_empty(),
             "waits for the manual connection"
         );
+        // Not offered for approval, and "allow" does not apply to it.
+        assert!(a.tile(2).is_none());
+        a.allow(2);
+        assert!(creates(&a.log).is_empty());
         // It connects and presents the advertised fingerprint.
         a.clients[0].connected = true;
         a.clients[0].peer_fingerprint = Some(fp(2));
@@ -2448,7 +3143,7 @@ mod tests {
             Vec::new(),
             vec![manual],
         );
-        a.see(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&a.log), vec![fp(2)]);
         assert_eq!(a.side_of(2), Some(Right));
     }
@@ -2515,14 +3210,14 @@ mod tests {
     #[test]
     fn later_round_counts_only_new_devices() {
         let mut a = Harness::host(1);
-        a.see(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
         a.advance(DISCOVERY_MAX_MS);
         a.request(Request::Discover);
         a.see(advert(2, Role::Member, Some(1)));
         assert_eq!(finished(&a.advance(DISCOVERY_MAX_MS)), Some(0));
         assert_eq!(a.side_of(2), Some(Right), "existing device untouched");
         a.request(Request::Discover);
-        a.see(advert(3, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
         assert_eq!(finished(&a.advance(DISCOVERY_QUIET_MS)), Some(1));
         assert_eq!(a.side_of(3), Some(Left));
     }
@@ -2573,6 +3268,14 @@ mod tests {
         assert_eq!(
             Request::from_frontend(&FrontendRequest::JoinHost("x".into())),
             Some(Request::JoinHost("x".into()))
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::AllowDevice("x".into())),
+            Some(Request::AllowDevice("x".into()))
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::IgnoreDevice("x".into())),
+            Some(Request::IgnoreDevice("x".into()))
         );
         assert_eq!(Request::from_frontend(&FrontendRequest::Sync), None);
     }

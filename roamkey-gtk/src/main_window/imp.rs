@@ -76,6 +76,14 @@ pub struct MainWindow {
     #[template_child]
     pub troubleshoot_tip3: TemplateChild<gtk::Button>,
     #[template_child]
+    pub approval_box: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub approval_title: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub approval_explain: TemplateChild<gtk::Label>,
+    #[template_child]
+    pub approval_list: TemplateChild<gtk::Box>,
+    #[template_child]
     pub waiting_box: TemplateChild<gtk::Box>,
     #[template_child]
     pub waiting_title: TemplateChild<gtk::Label>,
@@ -121,6 +129,13 @@ pub struct MainWindow {
     /// New devices reported by the last finished round, until the next
     /// round starts or the role changes.
     pub last_round: Cell<Option<u32>>,
+    /// How many of `last_round` were still waiting to be allowed when the
+    /// round ended.
+    pub last_awaiting: Cell<u32>,
+    /// Fingerprints whose Allow/Ignore was clicked, with the click time;
+    /// their buttons stay grey for a few seconds or until the daemon's
+    /// next list drops the row.
+    pub answered: RefCell<HashMap<String, std::time::Instant>>,
     pub require_join_confirm: Cell<bool>,
 
     /// Tile widgets of other computers, keyed by `TileData::key`, reused

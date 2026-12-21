@@ -6,9 +6,9 @@ use crate::{
     capture::{Capture, CaptureType, ICaptureEvent},
     client::ClientManager,
     config::{Config, ConfigClient},
-    connect::RoamKeyConnection,
+    connect::{ConnectionSession, RoamKeyConnection},
     crypto,
-    discovery::{Discovery, DiscoveryEvent, PrimaryCache},
+    discovery::{Discovery, DiscoveryEvent, PrimaryCache, RequeryAfterGone},
     dns::{DnsEvent, DnsResolver},
     emulation::{Emulation, EmulationEvent},
     group::{
@@ -164,6 +164,15 @@ pub struct Service {
     /// substantially-faster candidate beat the active path, gating the
     /// `Fastest`-mode auto-upgrade so noise can't trigger a switch.
     fastest_streak: HashMap<ClientHandle, u8>,
+    /// When `Fastest` mode last tore down each client's connection to
+    /// switch interfaces, for [`FASTEST_SWITCH_COOLDOWN`].
+    fastest_last_switch: HashMap<ClientHandle, Instant>,
+    /// The outgoing client capture last reported entering
+    /// (`ClientEntered`), i.e. where the pointer most likely is now.
+    /// Capture does not report its releases to the service, so this is
+    /// cleared on the release paths the service can see and otherwise
+    /// judged by [`pointer_on_client`] (session match, age cap).
+    capture_target: Option<CaptureTarget>,
     /// File-transfer support of the incoming peers connected right now,
     /// from their Hello. Replayed to the GUI on Sync.
     incoming_file_transfer: IncomingFileSupport,
@@ -174,6 +183,9 @@ pub struct Service {
     /// Actions of the first `Tick`, computed in `new()` and run on the
     /// first loop iteration (`run()` must not await before its loop).
     group_startup: Vec<Action>,
+    /// When to ask the network again after an advertisement was
+    /// withdrawn (on the `group_epoch` clock, checked on the group tick).
+    requery: RequeryAfterGone,
     /// Established incoming sessions and their peers, for the group's
     /// `IncomingConnected` / `IncomingDisconnected`.
     incoming_peers: IncomingPeers,
@@ -240,6 +252,34 @@ fn action_effects(action: &Action) -> ActionEffects {
         | Action::Notify(_) => (false, false),
     };
     ActionEffects { report, dial }
+}
+
+/// Whether a new address list for a client must drop its live session.
+///
+/// Only a changed port does. The session already verified the peer's
+/// certificate fingerprint when it was dialed, and the address list only
+/// picks candidates for later redials. While an advertisement is being
+/// re-resolved the list is briefly incomplete, so an IP missing from it is
+/// no sign the session is bad. If the peer really moved, the connection
+/// layer's ping timeout notices the dead path and the redial uses the new
+/// list. A new port means the peer restarted or rebound, so the old session
+/// is certainly dead and is dropped at once.
+fn readdress_requires_reset(active: Option<SocketAddr>, new_port: u16) -> bool {
+    active.is_some_and(|a| a.port() != new_port)
+}
+
+/// The connection for [`Action::CreateClient`]. That action is only
+/// produced after the user allowed the computer (S02), which also agrees
+/// to sharing: created as entered, without a first-entry gate (T18).
+fn create_allowed_client(
+    client_manager: &ClientManager,
+    fingerprint: &str,
+    hostname: Option<String>,
+    addresses: Vec<IpAddr>,
+    port: u16,
+    side: Position,
+) -> Option<ClientHandle> {
+    client_manager.add_managed_connection(fingerprint, hostname, addresses, port, side, true)
 }
 
 /// Outgoing clients for `Input::Clients`. A managed client reports the
@@ -377,6 +417,60 @@ fn take_advert(actions: &mut Vec<Action>) -> Option<AdvertContent> {
 /// this is ~15 s of sustained advantage — long enough that a transient
 /// latency dip never causes a flap.
 const FASTEST_UPGRADE_STREAK: u8 = 3;
+
+/// Minimum time between two `Fastest`-mode interface switches of the
+/// same client. Each switch drops the live connection, so two paths
+/// that keep overtaking each other must not make it flap.
+const FASTEST_SWITCH_COOLDOWN: Duration = Duration::from_secs(5 * 60);
+
+/// How long after `ClientEntered` the pointer is still assumed to be on
+/// that client when nothing visible to the service ended the capture.
+/// Capture does not report a plain release (pointer pushed back, release
+/// bind), so without this cap such a release would block `Fastest`
+/// switches for good. Erring long only delays an upgrade; erring short
+/// lets a switch bounce the pointer out of a client still in use.
+const CAPTURE_TARGET_MAX_AGE: Duration = Duration::from_secs(60 * 60);
+
+/// Where capture last entered: the client, the transport session that
+/// was current then, and when.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CaptureTarget {
+    handle: ClientHandle,
+    session: Option<ConnectionSession>,
+    since: Instant,
+}
+
+/// Whether the pointer should be treated as being on `handle` now.
+/// `current_session` is the client's transport session right now: capture
+/// releases whenever the session it entered on closes or is replaced, so
+/// a different (or no) session means the pointer has left. Past
+/// [`CAPTURE_TARGET_MAX_AGE`] the entry is presumed released.
+fn pointer_on_client(
+    target: Option<&CaptureTarget>,
+    handle: ClientHandle,
+    current_session: Option<ConnectionSession>,
+    now: Instant,
+) -> bool {
+    target.is_some_and(|t| {
+        t.handle == handle
+            && t.session.is_some()
+            && t.session == current_session
+            && now.saturating_duration_since(t.since) < CAPTURE_TARGET_MAX_AGE
+    })
+}
+
+/// Whether `Fastest` mode may tear down a client's connection now: never
+/// while the pointer is on that client (the reset releases capture and
+/// throws the pointer back), and not within [`FASTEST_SWITCH_COOLDOWN`]
+/// of its previous switch.
+fn fastest_switch_allowed(
+    on_this_client: bool,
+    last_switch: Option<Instant>,
+    now: Instant,
+) -> bool {
+    !on_this_client
+        && last_switch.is_none_or(|t| now.saturating_duration_since(t) >= FASTEST_SWITCH_COOLDOWN)
+}
 
 const RECENT_FORWARD_TTL: Duration = Duration::from_secs(1);
 
@@ -796,10 +890,13 @@ impl Service {
             recent_forwarded: HashMap::new(),
             clipboard_suppression,
             fastest_streak: HashMap::new(),
+            fastest_last_switch: HashMap::new(),
+            capture_target: None,
             incoming_file_transfer: IncomingFileSupport::default(),
             group,
             group_epoch,
             group_startup,
+            requery: RequeryAfterGone::default(),
             incoming_peers: IncomingPeers::default(),
             incoming_closer,
             local_identity,
@@ -964,7 +1061,11 @@ impl Service {
                 self.remove_client(handle).await;
                 self.save_config().await;
             }
-            FrontendRequest::EnableCapture => self.capture.reenable(),
+            FrontendRequest::EnableCapture => {
+                // Re-enabling releases an active capture.
+                self.capture_target = None;
+                self.capture.reenable()
+            }
             FrontendRequest::EnableEmulation => self.emulation.reenable(),
             FrontendRequest::Enumerate() => self.enumerate(),
             FrontendRequest::UpdateFixIps(handle, fix_ips) => {
@@ -1025,6 +1126,9 @@ impl Service {
             FrontendRequest::SetMdnsDiscovery(enabled) => {
                 self.config.set_mdns_discovery(enabled);
                 self.discovery.set_enabled(enabled);
+                if !enabled {
+                    self.requery.cancel();
+                }
                 self.notify_frontend(FrontendEvent::MdnsDiscovery(enabled));
                 self.save_config().await;
             }
@@ -1153,7 +1257,7 @@ impl Service {
                 self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
                 self.save_config().await;
             }
-            // Host/member requests (Q01–Q08) go to the group logic.
+            // Host/member requests (Q01–Q08, Q14, Q15) go to the group logic.
             request @ (FrontendRequest::BecomeHost
             | FrontendRequest::ExitHost
             | FrontendRequest::Discover
@@ -1161,7 +1265,9 @@ impl Service {
             | FrontendRequest::DeclineHost(_)
             | FrontendRequest::DisconnectFromHost
             | FrontendRequest::SetRequireJoinConfirm(_)
-            | FrontendRequest::MoveDevice(_, _)) => {
+            | FrontendRequest::MoveDevice(_, _)
+            | FrontendRequest::AllowDevice(_)
+            | FrontendRequest::IgnoreDevice(_)) => {
                 if let Some(request) = GroupRequest::from_frontend(&request) {
                     self.group_input(Input::Request(request)).await;
                 }
@@ -1547,6 +1653,8 @@ impl Service {
                 self.notify_frontend(FrontendEvent::EmulationStatus(self.emulation_status));
             }
             EmulationEvent::ReleaseNotify(completion) => {
+                // An incoming peer is taking the pointer over.
+                self.capture_target = None;
                 self.capture.release_for_handover(completion)
             }
             EmulationEvent::Connected {
@@ -2145,6 +2253,8 @@ impl Service {
                 }
             }
             ICaptureEvent::CaptureDisabled => {
+                // The capture backend is gone, and with it any grab.
+                self.capture_target = None;
                 self.capture_status = Status::Disabled;
                 self.notify_frontend(FrontendEvent::CaptureStatus(self.capture_status));
             }
@@ -2154,6 +2264,11 @@ impl Service {
             }
             ICaptureEvent::ClientEntered(handle) => {
                 log::info!("entering client {handle} ...");
+                self.capture_target = Some(CaptureTarget {
+                    handle,
+                    session: self.conn.current_session(handle),
+                    since: Instant::now(),
+                });
                 self.spawn_hook_command(handle);
             }
             ICaptureEvent::PeerCommitUpdated(handle) => {
@@ -2215,10 +2330,29 @@ impl Service {
     /// and [`FASTEST_UPGRADE_STREAK`]), so probe noise can't cause
     /// flapping. Tearing down the connection makes the next send
     /// re-dial, which picks the new fastest.
+    ///
+    /// The teardown releases capture, so it never happens while the
+    /// pointer is on this client (that would throw the pointer back
+    /// mid-use), and at most once per [`FASTEST_SWITCH_COOLDOWN`] so two
+    /// paths overtaking each other can't make it flap. While either
+    /// blocks, the streak is reset: a switch needs a fresh full streak
+    /// once allowed again (see [`fastest_switch_allowed`]).
     async fn maybe_upgrade_fastest(&mut self, handle: ClientHandle) {
         let eligible = self.client_manager.get_active_lock(handle).is_none()
             && self.client_manager.get_mode(handle) == ConnectionMode::Fastest;
         if !eligible {
+            self.fastest_streak.remove(&handle);
+            return;
+        }
+        let now = Instant::now();
+        let on_this_client = pointer_on_client(
+            self.capture_target.as_ref(),
+            handle,
+            self.conn.current_session(handle),
+            now,
+        );
+        let last_switch = self.fastest_last_switch.get(&handle).copied();
+        if !fastest_switch_allowed(on_this_client, last_switch, now) {
             self.fastest_streak.remove(&handle);
             return;
         }
@@ -2232,6 +2366,7 @@ impl Service {
             if *streak >= FASTEST_UPGRADE_STREAK {
                 self.fastest_streak.remove(&handle);
                 log::info!("client {handle}: switching to a sustainedly-faster interface");
+                self.fastest_last_switch.insert(handle, now);
                 self.conn.reset_handle(handle).await;
             }
         } else {
@@ -2256,6 +2391,13 @@ impl Service {
                 return self.group_input(Input::AdvertSeen(advert)).await;
             }
             DiscoveryEvent::Gone { fingerprint } => {
+                // The library may report computers that are still there
+                // as gone (see `RequeryAfterGone`): ask again shortly.
+                // Not when discovery is off (switching it off reports
+                // everything gone).
+                if self.discovery.enabled() {
+                    self.requery.gone(self.group_now());
+                }
                 return self.group_input(Input::AdvertRemoved { fingerprint }).await;
             }
         };
@@ -2409,9 +2551,13 @@ impl Service {
     /// them yet, then the current clients and authorized list (so changes
     /// made in the settings window or the CLI and connections coming and
     /// going show up) and the tick itself. A host keeps its clients
-    /// connected.
+    /// connected. Also runs a re-query due after a withdrawal.
     async fn on_group_tick(&mut self) {
         self.run_group_startup().await;
+        if self.requery.poll(self.group_now()) && self.discovery.enabled() {
+            log::debug!("mdns: asking the network again after a withdrawal");
+            self.discovery.rediscover();
+        }
         let actions = self.group_report(Some(Input::Tick));
         self.run_group_actions(actions).await;
         self.keep_clients_connected().await;
@@ -2482,7 +2628,8 @@ impl Service {
                 port,
                 side,
             } => {
-                let Some(handle) = self.client_manager.add_managed_connection(
+                let Some(handle) = create_allowed_client(
+                    &self.client_manager,
                     &fingerprint,
                     hostname,
                     addresses,
@@ -2515,11 +2662,8 @@ impl Service {
                     .client_manager
                     .set_managed_address(handle, addresses.clone(), port)
                 {
-                    // A session on an address no longer advertised is stale.
-                    let stale = self
-                        .client_manager
-                        .active_addr(handle)
-                        .is_some_and(|a| a.port() != port || !addresses.contains(&a.ip()));
+                    let stale =
+                        readdress_requires_reset(self.client_manager.active_addr(handle), port);
                     if stale {
                         self.conn.reset_handle(handle).await;
                     }
@@ -2802,6 +2946,9 @@ impl Service {
 
     fn deactivate_client(&mut self, handle: ClientHandle) {
         log::debug!("deactivating client {handle}");
+        if self.capture_target.is_some_and(|t| t.handle == handle) {
+            self.capture_target = None;
+        }
         if self.client_manager.deactivate_client(handle) {
             self.capture.destroy(handle);
             self.broadcast_client(handle);
@@ -2857,6 +3004,13 @@ impl Service {
         // releases its emulation handle on connection close, and Capture gets
         // the matching terminal event before any replacement can dial.
         self.conn.reset_handle(handle).await;
+        // The handle may be reused for a different peer: drop its
+        // `Fastest` switching state and any capture entry with it.
+        self.fastest_streak.remove(&handle);
+        self.fastest_last_switch.remove(&handle);
+        if self.capture_target.is_some_and(|t| t.handle == handle) {
+            self.capture_target = None;
+        }
         if self
             .client_manager
             .remove_client(handle)
@@ -3108,6 +3262,28 @@ mod tests {
         ] {
             assert_eq!(effects(quiet), ActionEffects::default());
         }
+    }
+
+    #[test]
+    fn readdress_without_session_does_not_reset() {
+        assert!(!readdress_requires_reset(None, 4342));
+    }
+
+    #[test]
+    fn readdress_same_port_does_not_reset_even_if_ip_is_not_listed() {
+        // The IP may be missing from a half-resolved address list.
+        let v4: SocketAddr = "192.0.2.10:4342".parse().unwrap();
+        let v6: SocketAddr = "[2001:db8::10]:4342".parse().unwrap();
+        assert!(!readdress_requires_reset(Some(v4), 4342));
+        assert!(!readdress_requires_reset(Some(v6), 4342));
+    }
+
+    #[test]
+    fn readdress_different_port_resets() {
+        let v4: SocketAddr = "192.0.2.10:4342".parse().unwrap();
+        let v6: SocketAddr = "[2001:db8::10]:4342".parse().unwrap();
+        assert!(readdress_requires_reset(Some(v4), 4343));
+        assert!(readdress_requires_reset(Some(v6), 4343));
     }
 
     #[test]
@@ -3446,7 +3622,14 @@ mod tests {
     fn first_entry_opens_sharing_once_and_only_with_a_session() {
         let cm = ClientManager::default();
         let managed = cm
-            .add_managed_connection(&sample_fp(1), None, vec![ip(10)], 4335, Position::Right)
+            .add_managed_connection(
+                &sample_fp(1),
+                None,
+                vec![ip(10)],
+                4335,
+                Position::Right,
+                false,
+            )
             .unwrap();
         cm.activate_client(managed);
         let manual = cm.add_new_connection();
@@ -3470,6 +3653,70 @@ mod tests {
         assert!(!pass_entry_gate(&cm, Service::ENTER_HANDLE_BEGIN, || {
             unreachable!()
         }));
+    }
+
+    #[test]
+    fn create_client_action_makes_an_entered_connection() {
+        // The path `Action::CreateClient` takes (T18).
+        let cm = ClientManager::default();
+        let handle = create_allowed_client(
+            &cm,
+            &sample_fp(1),
+            Some("sample-b.local".into()),
+            vec![ip(10)],
+            4335,
+            Position::Right,
+        )
+        .unwrap();
+        let (config, _) = cm.get_state(handle).unwrap();
+        assert!(config.entered);
+        assert!(config.managed);
+        assert!(!cm.awaits_first_entry(handle));
+    }
+
+    #[test]
+    fn allowed_connection_has_no_gate_and_no_catch_up() {
+        // Created after "Allow": entered from the start, so the first entry
+        // neither saves nor re-sends the clipboard (T18).
+        let cm = ClientManager::default();
+        let allowed = cm
+            .add_managed_connection(
+                &sample_fp(1),
+                None,
+                vec![ip(10)],
+                4335,
+                Position::Right,
+                true,
+            )
+            .unwrap();
+        cm.activate_client(allowed);
+        assert!(!cm.awaits_first_entry(allowed));
+        assert!(!pass_entry_gate(&cm, allowed, || unreachable!()));
+        assert!(!gate_opened_by(
+            &cm,
+            &[ICaptureEvent::ClientEntered(allowed)]
+        ));
+        let text = ClipboardPayload::Text("hello".into());
+        assert!(cm.send_targets_for(&text).contains(&allowed));
+
+        // A connection from before the allow step still waits (T072 rules).
+        let legacy = cm
+            .add_managed_connection(
+                &sample_fp(2),
+                None,
+                vec![ip(11)],
+                4336,
+                Position::Left,
+                false,
+            )
+            .unwrap();
+        cm.activate_client(legacy);
+        assert!(cm.awaits_first_entry(legacy));
+        assert!(!cm.send_targets_for(&text).contains(&legacy));
+        assert!(!pass_entry_gate(&cm, legacy, || false));
+        assert!(!gate_opened_by(&cm, &[capture_begin(legacy)]));
+        assert!(gate_opened_by(&cm, &[ICaptureEvent::ClientEntered(legacy)]));
+        assert!(cm.send_targets_for(&text).contains(&legacy));
     }
 
     fn capture_begin(handle: ClientHandle) -> ICaptureEvent {
@@ -3507,7 +3754,14 @@ mod tests {
     fn capture_begin_without_client_entered_keeps_the_gate_closed() {
         let cm = ClientManager::default();
         let managed = cm
-            .add_managed_connection(&sample_fp(1), None, vec![ip(10)], 4335, Position::Right)
+            .add_managed_connection(
+                &sample_fp(1),
+                None,
+                vec![ip(10)],
+                4335,
+                Position::Right,
+                false,
+            )
             .unwrap();
         cm.activate_client(managed);
 
@@ -3695,5 +3949,71 @@ mod tests {
         assert!(take < run.find("run_group_actions").expect("run"));
         // `group_report` (3 calls) and `group_input` (1) are the only entry points.
         assert_eq!(code.matches("self.group.handle(").count(), 4);
+    }
+
+    #[test]
+    fn fastest_switch_blocked_while_pointer_on_client() {
+        let now = Instant::now();
+        assert!(!fastest_switch_allowed(true, None, now));
+        let long_ago = now - FASTEST_SWITCH_COOLDOWN * 2;
+        assert!(!fastest_switch_allowed(true, Some(long_ago), now));
+    }
+
+    #[test]
+    fn fastest_switch_allowed_when_never_switched() {
+        assert!(fastest_switch_allowed(false, None, Instant::now()));
+    }
+
+    #[test]
+    fn fastest_switch_respects_cooldown() {
+        let last = Instant::now();
+        let just_short = last + FASTEST_SWITCH_COOLDOWN - Duration::from_millis(1);
+        assert!(!fastest_switch_allowed(false, Some(last), last));
+        assert!(!fastest_switch_allowed(false, Some(last), just_short));
+        assert!(fastest_switch_allowed(
+            false,
+            Some(last),
+            last + FASTEST_SWITCH_COOLDOWN
+        ));
+        assert!(fastest_switch_allowed(
+            false,
+            Some(last),
+            last + FASTEST_SWITCH_COOLDOWN + Duration::from_secs(1)
+        ));
+    }
+
+    #[test]
+    fn pointer_on_client_follows_entry_session_and_age() {
+        let since = Instant::now();
+        let target = CaptureTarget {
+            handle: 3,
+            session: Some(7),
+            since,
+        };
+        let soon = since + Duration::from_secs(1);
+        // Entered on the session that is still current.
+        assert!(pointer_on_client(Some(&target), 3, Some(7), soon));
+        // Nothing entered, or a different client entered.
+        assert!(!pointer_on_client(None, 3, Some(7), soon));
+        assert!(!pointer_on_client(Some(&target), 4, Some(7), soon));
+        // The session it entered on closed or was replaced: capture
+        // released with it.
+        assert!(!pointer_on_client(Some(&target), 3, None, soon));
+        assert!(!pointer_on_client(Some(&target), 3, Some(8), soon));
+        // An entry without a session can't hold a capture.
+        let no_session = CaptureTarget {
+            session: None,
+            ..target
+        };
+        assert!(!pointer_on_client(Some(&no_session), 3, None, soon));
+        // Past the age cap an unreported release is presumed.
+        let almost = since + CAPTURE_TARGET_MAX_AGE - Duration::from_millis(1);
+        assert!(pointer_on_client(Some(&target), 3, Some(7), almost));
+        assert!(!pointer_on_client(
+            Some(&target),
+            3,
+            Some(7),
+            since + CAPTURE_TARGET_MAX_AGE
+        ));
     }
 }

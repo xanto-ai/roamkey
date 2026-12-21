@@ -12,6 +12,16 @@ home-found-count =
         [one] Found { $n } computer
        *[other] Found { $n } computers
     }
+home-found-awaiting =
+    { $n ->
+        [one] Found { $n } new computer waiting for you to allow it
+       *[other] Found { $n } new computers waiting for you to allow them
+    }
+home-found-some-awaiting =
+    { $m ->
+        [one] Found { $n } new computers, { $m } waiting for you to allow it
+       *[other] Found { $n } new computers, { $m } waiting for you to allow them
+    }
 home-none-new = No new computers nearby
 home-troubleshoot-title = No other computers found
 home-troubleshoot-1 = Make sure they are on the same network as this computer
@@ -20,6 +30,10 @@ home-troubleshoot-3 = You can also add one by IP address
 home-discover-button = Discover
 
 ## Host screen
+host-approval-title = New computers found
+host-approval-explain = Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.
+host-approval-allow = Allow
+host-approval-ignore = Ignore
 host-connected-count = { $n } connected
 host-stop = Stop Being the Host
 host-badge = Host
@@ -59,7 +73,9 @@ device-status-offline = Offline
 device-status-disconnected = Disconnected
 device-status-waiting-arrangement = Waiting to be arranged
 device-status-waiting-confirm = Waiting for them to accept
-controlled-connecting = Connecting to the host…
+controlled-connecting = Waiting for the host to connect
+controlled-approve-hint = If “{ $name }” shows a prompt, click Allow there
+device-status-waiting-approval = Waiting for you to allow it
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux

@@ -793,8 +793,12 @@ impl ClientManager {
 
     /// Add a connection created by discovery (`Action::CreateClient`):
     /// [`ClientConfig::new_connection`] with `fingerprint`, `managed`,
-    /// these addresses, port and side. Not activated. `None` when the
-    /// fingerprint is invalid or another client already carries it.
+    /// these addresses, port and side. `entered` is stored as
+    /// [`ClientConfig::entered`]: `true` for a connection the user allowed
+    /// on the host (no first-entry gate), `false` for the gated form that
+    /// connections created before the allow step have. Not activated.
+    /// `None` when the fingerprint is invalid or another client already
+    /// carries it.
     pub fn add_managed_connection(
         &self,
         fingerprint: &str,
@@ -802,6 +806,7 @@ impl ClientManager {
         addresses: Vec<IpAddr>,
         port: u16,
         pos: Position,
+        entered: bool,
     ) -> Option<ClientHandle> {
         let fingerprint = normalize_fingerprint(fingerprint)?;
         if self.client_by_fingerprint(&fingerprint).is_some() {
@@ -818,6 +823,7 @@ impl ClientManager {
                 pos,
                 fingerprint: Some(fingerprint),
                 managed: true,
+                entered,
                 ..ClientConfig::new_connection()
             },
         );
@@ -1325,6 +1331,7 @@ mod tests {
                 vec![sample_ip(10)],
                 4335,
                 Position::Right,
+                false,
             )
             .expect("created");
         let (config, state) = cm.get_state(h).unwrap();
@@ -1338,11 +1345,11 @@ mod tests {
         assert!(state.ips.contains(&sample_ip(10)));
         // One client per fingerprint; invalid ones are refused.
         assert_eq!(
-            cm.add_managed_connection(FP_A, None, vec![], 4252, Position::Left),
+            cm.add_managed_connection(FP_A, None, vec![], 4252, Position::Left, false),
             None
         );
         assert_eq!(
-            cm.add_managed_connection("bad", None, vec![], 4252, Position::Left),
+            cm.add_managed_connection("bad", None, vec![], 4252, Position::Left, false),
             None
         );
     }
@@ -1351,7 +1358,14 @@ mod tests {
     fn only_managed_clients_follow_the_advertised_address() {
         let cm = ClientManager::default();
         let managed = cm
-            .add_managed_connection(FP_A, None, vec![sample_ip(10)], 4335, Position::Right)
+            .add_managed_connection(
+                FP_A,
+                None,
+                vec![sample_ip(10)],
+                4335,
+                Position::Right,
+                false,
+            )
             .unwrap();
         assert!(cm.set_managed_address(managed, vec![sample_ip(11)], 4336));
         assert!(!cm.set_managed_address(managed, vec![sample_ip(11)], 4336));
@@ -1392,7 +1406,7 @@ mod tests {
         let cm = ClientManager::default();
         let legacy = manual_client(&cm, "sample-peer", None);
         let managed = cm
-            .add_managed_connection(FP_A, None, vec![sample_ip(10)], 4335, Position::Left)
+            .add_managed_connection(FP_A, None, vec![sample_ip(10)], 4335, Position::Left, false)
             .unwrap();
         cm.set_peer_fingerprint(legacy, Some(FP_B.into()));
         let addr = SocketAddr::new(sample_ip(20), 4252);
@@ -1439,6 +1453,7 @@ mod tests {
                 vec![sample_ip(10)],
                 4335,
                 Position::Right,
+                false,
             )
             .unwrap();
         assert!(cm.activate_client(h));
@@ -1477,6 +1492,39 @@ mod tests {
         // The per-type switches still apply after the entry.
         assert!(cm.set_clipboard_send(managed, false));
         assert_eq!(cm.send_targets_for(&text), vec![manual]);
+    }
+
+    #[test]
+    fn allowed_managed_connection_shares_data_from_the_start() {
+        let cm = ClientManager::default();
+        let manual = add_client(&cm, true, true, true);
+        let allowed = cm
+            .add_managed_connection(
+                FP_A,
+                Some("sample-peer".into()),
+                vec![sample_ip(10)],
+                4335,
+                Position::Right,
+                true,
+            )
+            .expect("created");
+        assert!(cm.activate_client(allowed));
+        let (config, _) = cm.get_state(allowed).unwrap();
+        assert!(config.managed && config.entered);
+        assert!(!cm.awaits_first_entry(allowed));
+        assert!(!cm.mark_entered(allowed), "no gate to lift");
+
+        let text = ClipboardPayload::Text("hello".into());
+        let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
+            id: 1,
+            total_bytes: 3,
+            file_count: 1,
+            names: vec!["a.txt".into()],
+        });
+        for content in [&text, &offer] {
+            assert_eq!(sorted(cm.send_targets_for(content)), vec![manual, allowed]);
+            assert!(cm.withheld_targets_for(content).is_empty());
+        }
     }
 
     #[test]
