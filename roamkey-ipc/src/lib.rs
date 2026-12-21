@@ -388,6 +388,18 @@ pub struct ClientConfig {
     /// Defaults to `false`.
     #[serde(default)]
     pub clipboard_receive: bool,
+    /// Whether files (drag-and-drop and copied files) may be sent to
+    /// this peer. Independent of [`Self::clipboard_send`], which only
+    /// gates clipboard text. In `config.toml` an absent key inherits
+    /// `clipboard_send` (files used to follow the clipboard gate); the
+    /// IPC wire format simply defaults to `false`.
+    #[serde(default)]
+    pub file_send: bool,
+    /// Whether files offered by this peer over our outgoing connection
+    /// may be received. Receive-side counterpart of [`Self::file_send`];
+    /// independent of [`Self::clipboard_receive`].
+    #[serde(default)]
+    pub file_receive: bool,
     /// On a macOS sender, translate this outgoing peer's Command keys
     /// into the corresponding Control keys. This is a one-way alias,
     /// not a swap: physical Control remains Control. Defaults to
@@ -418,9 +430,26 @@ impl Default for ClientConfig {
             network_locks: HashMap::new(),
             clipboard_send: false,
             clipboard_receive: false,
+            file_send: false,
+            file_receive: false,
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
+        }
+    }
+}
+
+impl ClientConfig {
+    /// Initial value for a connection the user (or discovery) creates
+    /// now: clipboard and file sharing on in both directions. `Default`
+    /// deliberately stays all-off because legacy configs rely on it.
+    pub fn new_connection() -> Self {
+        Self {
+            clipboard_send: true,
+            clipboard_receive: true,
+            file_send: true,
+            file_receive: true,
+            ..Self::default()
         }
     }
 }
@@ -474,6 +503,14 @@ pub struct IncomingPeerConfig {
     /// reverse direction; the peer's `ClientConfig::clipboard_receive`
     /// is the matching receive-side gate. Defaults to `false`.
     pub clipboard_send: bool,
+    /// Whether files offered by this peer may be received. Independent
+    /// of [`Self::clipboard_receive`]; when absent from a stored entry it
+    /// inherits `clipboard_receive` (files used to follow that gate).
+    pub file_receive: bool,
+    /// Whether files may be sent back to this peer over its incoming
+    /// connection. Independent of [`Self::clipboard_send`]; when absent
+    /// from a stored entry it inherits `clipboard_send`.
+    pub file_send: bool,
 }
 
 impl Default for IncomingPeerConfig {
@@ -486,6 +523,24 @@ impl Default for IncomingPeerConfig {
             last_hostname: None,
             clipboard_receive: false,
             clipboard_send: false,
+            file_receive: false,
+            file_send: false,
+        }
+    }
+}
+
+impl IncomingPeerConfig {
+    /// Initial value for a peer the user authorizes now: clipboard and
+    /// file sharing on in both directions. `Default` deliberately stays
+    /// all-off because the legacy deserialization paths rely on it.
+    pub fn new_authorized(description: String) -> Self {
+        Self {
+            description,
+            clipboard_receive: true,
+            clipboard_send: true,
+            file_receive: true,
+            file_send: true,
+            ..Self::default()
         }
     }
 }
@@ -512,6 +567,12 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 clipboard_receive: bool,
                 #[serde(default)]
                 clipboard_send: bool,
+                // Absent in entries written before file sharing had its
+                // own gates; inherit the clipboard gate of the same entry.
+                #[serde(default)]
+                file_receive: Option<bool>,
+                #[serde(default)]
+                file_send: Option<bool>,
             },
         }
         fn default_sensitivity() -> f64 {
@@ -530,6 +591,8 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 last_hostname,
                 clipboard_receive,
                 clipboard_send,
+                file_receive,
+                file_send,
             } => Self {
                 description,
                 natural_scroll,
@@ -538,6 +601,8 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 last_hostname,
                 clipboard_receive,
                 clipboard_send,
+                file_receive: file_receive.unwrap_or(clipboard_receive),
+                file_send: file_send.unwrap_or(clipboard_send),
             },
         })
     }
@@ -598,6 +663,12 @@ pub struct ClientState {
     /// that predates the Hello event. The frontend uses this to
     /// soft-warn on version mismatch.
     pub peer_commit: Option<[u8; 8]>,
+    /// Whether the peer can take part in file transfer (drag-and-drop
+    /// and file paste), as derived by the daemon from the peer's
+    /// capabilities. `None` while not connected or before the
+    /// handshake completed. Runtime state only, never persisted.
+    #[serde(default)]
+    pub file_transfer_supported: Option<bool>,
 }
 
 /// Receiver-side view of a remote host's input availability. `Locked` and
@@ -688,6 +759,34 @@ pub enum FrontendEvent {
     /// enumeration isn't reachable (no compositor support, missing
     /// permissions, transient race).
     RunningApps(Vec<RunningApp>),
+    /// Whether RoamKey is registered to start at login (the
+    /// `launch_at_login` setting). Sent on Sync and after
+    /// [`FrontendRequest::SetLaunchAtLogin`].
+    LaunchAtLogin(bool),
+    /// Whether this device supports file transfer at all. Sent on Sync.
+    LocalFileTransfer(bool),
+    /// Whether an incoming peer supports file transfer. Sent when the
+    /// peer completes its handshake (`Some`) and once more with `None`
+    /// when it disconnects.
+    IncomingPeerFileTransfer {
+        fingerprint: String,
+        supported: Option<bool>,
+    },
+    /// Something the user tried (or a peer did) around file transfer
+    /// that cannot work on the devices involved.
+    FileTransferNotice(FileTransferNotice),
+}
+
+/// Payload of [`FrontendEvent::FileTransferNotice`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FileTransferNotice {
+    /// Files were dragged towards a peer that does not support file
+    /// transfer. `peer` is the peer's display name.
+    PeerUnsupported { peer: String },
+    /// A peer copied files but this device cannot receive them.
+    /// `source` is the display name of the peer that copied them. Sent
+    /// once per offer.
+    LocalUnsupported { source: String },
 }
 
 /// One running-app candidate for the suppression-list picker. The
@@ -807,6 +906,20 @@ pub enum FrontendRequest {
     /// populated. The daemon replies with a
     /// [`FrontendEvent::RunningApps`].
     ListRunningApps,
+    /// Toggle whether files may be sent to the given outgoing client.
+    SetClientFileSend(ClientHandle, bool),
+    /// Toggle whether files offered by the given outgoing client over
+    /// our connection may be received.
+    SetClientFileReceive(ClientHandle, bool),
+    /// Toggle whether files may be sent back to the given authorized
+    /// peer, keyed on its TLS certificate fingerprint.
+    SetIncomingPeerFileSend(String, bool),
+    /// Toggle whether files offered by the given authorized peer may be
+    /// received, keyed on its TLS certificate fingerprint.
+    SetIncomingPeerFileReceive(String, bool),
+    /// Turn starting RoamKey at login on or off. The daemon replies
+    /// with [`FrontendEvent::LaunchAtLogin`].
+    SetLaunchAtLogin(bool),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -969,6 +1082,8 @@ mod tests {
             last_hostname: Some("foo.local".into()),
             clipboard_receive: true,
             clipboard_send: true,
+            file_receive: false,
+            file_send: true,
         };
         let s = serde_json::to_string(&original).unwrap();
         let decoded: IncomingPeerConfig = serde_json::from_str(&s).unwrap();
@@ -1013,6 +1128,172 @@ mod tests {
         assert!(!cfg.command_as_ctrl);
         assert!(!cfg.require_crossing_modifier);
         assert_eq!(cfg.crossing_modifier, CrossingModifier::Control);
+    }
+
+    #[test]
+    fn incoming_peer_legacy_string_file_gates_follow_clipboard_gates() {
+        // Oldest format: only a description. Every sharing gate is off,
+        // so the file gates (inherited from the clipboard gates) are off.
+        let peer: IncomingPeerConfig = serde_json::from_str(r#""my laptop""#).unwrap();
+        assert!(!peer.clipboard_send);
+        assert!(!peer.clipboard_receive);
+        assert_eq!(peer.file_send, peer.clipboard_send);
+        assert_eq!(peer.file_receive, peer.clipboard_receive);
+    }
+
+    #[test]
+    fn incoming_peer_legacy_full_file_gates_inherit_clipboard_gates() {
+        // Struct format written before the file gates existed: each file
+        // gate takes the clipboard gate of the same direction.
+        for (send, receive) in [(false, false), (true, false), (false, true), (true, true)] {
+            let json = format!(
+                r#"{{"description":"laptop","clipboard_send":{send},"clipboard_receive":{receive}}}"#
+            );
+            let peer: IncomingPeerConfig = serde_json::from_str(&json).unwrap();
+            assert_eq!(peer.clipboard_send, send);
+            assert_eq!(peer.clipboard_receive, receive);
+            assert_eq!(peer.file_send, send, "file_send must inherit in {json}");
+            assert_eq!(
+                peer.file_receive, receive,
+                "file_receive must inherit in {json}"
+            );
+        }
+    }
+
+    #[test]
+    fn incoming_peer_explicit_file_gates_override_inheritance() {
+        let json = r#"{
+            "description": "laptop",
+            "clipboard_send": true,
+            "clipboard_receive": true,
+            "file_send": false,
+            "file_receive": false
+        }"#;
+        let peer: IncomingPeerConfig = serde_json::from_str(json).unwrap();
+        assert!(peer.clipboard_send && peer.clipboard_receive);
+        assert!(!peer.file_send);
+        assert!(!peer.file_receive);
+    }
+
+    #[test]
+    fn incoming_peer_new_authorized_enables_all_sharing_and_round_trips() {
+        let peer = IncomingPeerConfig::new_authorized("laptop".into());
+        assert_eq!(peer.description, "laptop");
+        assert!(peer.clipboard_send);
+        assert!(peer.clipboard_receive);
+        assert!(peer.file_send);
+        assert!(peer.file_receive);
+        // Non-sharing fields keep their defaults.
+        assert!(!peer.natural_scroll);
+        assert_eq!(peer.mouse_sensitivity, 1.0);
+        assert_eq!(peer.last_addr, None);
+
+        let json = serde_json::to_string(&peer).unwrap();
+        assert_eq!(
+            serde_json::from_str::<IncomingPeerConfig>(&json).unwrap(),
+            peer
+        );
+    }
+
+    #[test]
+    fn incoming_peer_default_keeps_all_sharing_off() {
+        let peer = IncomingPeerConfig::default();
+        assert!(!peer.clipboard_send);
+        assert!(!peer.clipboard_receive);
+        assert!(!peer.file_send);
+        assert!(!peer.file_receive);
+    }
+
+    #[test]
+    fn client_config_new_connection_enables_all_sharing_and_round_trips() {
+        let cfg = ClientConfig::new_connection();
+        assert!(cfg.clipboard_send);
+        assert!(cfg.clipboard_receive);
+        assert!(cfg.file_send);
+        assert!(cfg.file_receive);
+        // Everything else matches `Default`.
+        assert_eq!(
+            ClientConfig {
+                clipboard_send: false,
+                clipboard_receive: false,
+                file_send: false,
+                file_receive: false,
+                ..cfg.clone()
+            },
+            ClientConfig::default()
+        );
+        let json = serde_json::to_string(&cfg).unwrap();
+        assert_eq!(serde_json::from_str::<ClientConfig>(&json).unwrap(), cfg);
+    }
+
+    #[test]
+    fn client_config_default_keeps_all_sharing_off() {
+        let cfg = ClientConfig::default();
+        assert!(!cfg.clipboard_send);
+        assert!(!cfg.clipboard_receive);
+        assert!(!cfg.file_send);
+        assert!(!cfg.file_receive);
+    }
+
+    #[test]
+    fn client_state_file_transfer_supported_defaults_to_unknown() {
+        assert_eq!(ClientState::default().file_transfer_supported, None);
+        // A state serialized without the field (older peer GUI/daemon
+        // pairing) still decodes.
+        let mut value = serde_json::to_value(ClientState::default()).unwrap();
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("file_transfer_supported");
+        let state: ClientState = serde_json::from_value(value).unwrap();
+        assert_eq!(state.file_transfer_supported, None);
+
+        let state = ClientState {
+            file_transfer_supported: Some(false),
+            ..Default::default()
+        };
+        let json = serde_json::to_string(&state).unwrap();
+        let decoded: ClientState = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded.file_transfer_supported, Some(false));
+    }
+
+    #[test]
+    fn new_requests_and_events_round_trip_json() {
+        let requests = [
+            FrontendRequest::SetClientFileSend(3, true),
+            FrontendRequest::SetClientFileReceive(3, false),
+            FrontendRequest::SetIncomingPeerFileSend("fp".into(), false),
+            FrontendRequest::SetIncomingPeerFileReceive("fp".into(), true),
+            FrontendRequest::SetLaunchAtLogin(false),
+        ];
+        for request in requests {
+            let json = serde_json::to_string(&request).unwrap();
+            let decoded: FrontendRequest = serde_json::from_str(&json).unwrap();
+            assert_eq!(format!("{decoded:?}"), format!("{request:?}"));
+        }
+        let events = [
+            FrontendEvent::LaunchAtLogin(true),
+            FrontendEvent::LocalFileTransfer(false),
+            FrontendEvent::IncomingPeerFileTransfer {
+                fingerprint: "fp".into(),
+                supported: None,
+            },
+            FrontendEvent::IncomingPeerFileTransfer {
+                fingerprint: "fp".into(),
+                supported: Some(true),
+            },
+            FrontendEvent::FileTransferNotice(FileTransferNotice::PeerUnsupported {
+                peer: "win-pc".into(),
+            }),
+            FrontendEvent::FileTransferNotice(FileTransferNotice::LocalUnsupported {
+                source: "mac".into(),
+            }),
+        ];
+        for event in events {
+            let json = serde_json::to_string(&event).unwrap();
+            let decoded: FrontendEvent = serde_json::from_str(&json).unwrap();
+            assert_eq!(format!("{decoded:?}"), format!("{event:?}"));
+        }
     }
 
     #[test]

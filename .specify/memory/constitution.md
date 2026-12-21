@@ -1,50 +1,64 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# 漫键 RoamKey 项目原则
 
-## Core Principles
+本文依据仓库根目录的 `AGENTS.md` 整理，是各 feature 做 plan 时的检查依据。两者不一致时以 `AGENTS.md` 为准并修正本文。
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+## 核心原则
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### 一、只做被要求的事
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+每个 feature 只实现它的需求文档写明的范围。顺手发现的改进写成后续事项，不混进当前改动。
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### 二、不同系统的行为分别对待
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+键鼠捕获与模拟在 macOS、Windows、Linux 上差别很大。涉及系统行为的改动要写明每个系统各自怎么做；无法在某个系统上实测时如实标为未测，不以"应该可以"代替。
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+### 三、数据通路不绕行
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+键鼠数据走 `input-capture` → `roamkey-ipc` → `input-emulation`。新增能力沿这条通路扩展：
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- 扫描码与抽象事件类型只在 `input-event` 里扩展，不另写一套转换。
+- 协议与序列化放在 `roamkey-proto` / `roamkey-ipc`；序列化格式变化时必须升协议版本，并保证与旧版本对接时不出错（能力位协商）。
+- `InputCapture` 自己驱动各后端，不绕过它的轮询逻辑。
+- 捕获端与模拟端都要记录按下的键，断开或异常时释放，避免卡键。
+- 一台电脑同一时刻要么在接收输入、要么可以发出输入，二者互斥，防止回环。
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### 四、条件编译要收紧
 
-## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+系统专属代码用模块级的 `cfg` 隔离，不靠逐个函数的 `cfg` 和空实现。功能开关集中在根目录 `Cargo.toml`。新增后端要加开关、隔离模块，并在日志里写明选用了哪个后端。
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+### 五、异步不阻塞
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+使用 Tokio、`futures` 流与 `async_trait`。新流程建模为流或异步方法；必须阻塞时用 `spawn_blocking`。
+
+### 六、Rust 惯用写法
+
+用 `Result` / `Option` 和 `thiserror` 表达错误；日志说明发生了什么；只在不明显的不变量处写简短注释。
+
+### 七、文档与代码同步
+
+改动公开接口、配置项或系统支持范围时，同一次改动里更新 `README.md` 或 `DOC.md`。
+
+## 质量门
+
+每个 feature 交付前：
+
+- `cargo fmt --all` 无改动
+- `cargo clippy --workspace --all-targets --all-features` 没有代码告警（开发前的基线是 0 条；Cargo 清单和构建脚本输出的既有告警不计）
+- `cargo build --workspace` 与 `cargo test --workspace` 通过
+- 工具函数有单元测试；协议行为有集成测试；能用 dummy 后端在一台电脑上跑通的流程用它验证
+- 系统专属后端在对应系统上实测，或在验收记录里写明没有实测及原因
+- 意外断开时 `terminate()` 会释放按键
+
+## 协作与交付
+
+- 在当前目录、当前分支上开发，不另建分支或工作副本。
+- 写代码的工作按难度交给 Opus 和 Sonnet 子代理；主 Agent 负责方案、任务拆分、审查、集成、验收和提交（用户 2026-12-21 要求）。
+- 每个 feature 可实测的部分通过后提交到当前分支；不推送、不打安装包（用户 2026-12-21 答复「2 提交」）。
+- 用户日常在用的旧版应用（Mousehop）与新版默认端口相同。白天的验证一律使用独立的配置目录和端口，不停掉、不干扰旧版；需要停掉它的实测放在夜里 3:00 之后，测完恢复（用户 2026-12-21 答复）。
+- 许可证为 GPL-3.0-or-later；新增依赖的许可证须与之兼容，并通过 `deny.toml` 的检查。
+
+## 治理
+
+本文随 `AGENTS.md` 更新。各 feature 的 `plan.md` 在"原则检查"一节逐条说明是否符合；不符合时写明理由和更简单的替代做法为什么不可行。
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-21 | **Last Amended**: 2026-12-21

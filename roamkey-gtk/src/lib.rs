@@ -14,6 +14,8 @@ mod macos_privacy;
 #[cfg(target_os = "macos")]
 mod macos_status_item;
 mod modal_keys;
+#[cfg(target_os = "macos")]
+mod permissions_window;
 mod release_shortcut;
 mod running_app_object;
 mod single_instance;
@@ -70,6 +72,136 @@ pub(crate) fn build_info() -> Option<&'static BuildInfo> {
     BUILD_INFO.get()
 }
 
+/// Entry points for the `ui_snapshot` development example only. They
+/// build real UI with fake data and never connect to the daemon, open
+/// the IPC socket, take the single-instance lock or touch the config.
+#[doc(hidden)]
+pub mod dev_snapshot {
+    use std::collections::HashMap;
+
+    use gtk::{gio, glib, prelude::*, subclass::prelude::*};
+    use roamkey_ipc::{ClientConfig, ClientHandle, ClientState, IncomingPeerConfig};
+
+    use super::{BUILD_INFO, BuildInfo, LOCAL_COMMIT, window::Window};
+
+    /// Everything `gtk_main` sets up before building a window, minus the
+    /// application, menu bar and status item. Call after `adw::init()`.
+    pub fn init(info: BuildInfo) {
+        let _ = LOCAL_COMMIT.set(info.local_commit);
+        let _ = BUILD_INFO.set(info);
+        gio::resources_register_include!("roamkey.gresource")
+            .expect("Failed to register resources.");
+        super::load_icons();
+        super::configure_text_rendering();
+        super::glyph_font::install();
+    }
+
+    /// The preferences window populated as if the daemon had synced
+    /// `clients` and `authorized`; `hostname` replaces this machine's
+    /// real name. Built without an application and
+    /// without a request writer: anything that would send a request
+    /// panics, which flags a screen that needs a different setup.
+    pub fn main_window(
+        clients: Vec<(ClientHandle, ClientConfig, ClientState)>,
+        authorized: HashMap<String, IncomingPeerConfig>,
+        hostname: &str,
+        fingerprint: &str,
+    ) -> gtk::Window {
+        let window: Window = glib::Object::new();
+        window.imp().hostname_label.set_text(hostname);
+        window.set_capture(true);
+        window.set_emulation(true);
+        window.set_pk_fp(fingerprint);
+        window.update_client_list(clients);
+        window.set_authorized_keys(authorized);
+        window.upcast()
+    }
+
+    /// Apply a `LaunchAtLogin` event to a window built by
+    /// [`main_window`].
+    pub fn set_launch_at_login(window: &gtk::Window, enabled: bool) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            window.set_launch_at_login(enabled);
+        }
+    }
+
+    /// Apply a `LocalFileTransfer` event to a window built by
+    /// [`main_window`].
+    pub fn set_local_file_transfer(window: &gtk::Window, supported: bool) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            window.set_local_file_transfer(supported);
+        }
+    }
+
+    /// Apply an `IncomingPeerFileTransfer` event to a window built by
+    /// [`main_window`].
+    pub fn set_incoming_peer_file_transfer(
+        window: &gtk::Window,
+        fingerprint: &str,
+        supported: Option<bool>,
+    ) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            window.set_incoming_peer_file_transfer(fingerprint, supported);
+        }
+    }
+
+    /// What the macOS permissions guide is showing.
+    #[cfg(target_os = "macos")]
+    pub enum PermissionsScreen {
+        /// Still waiting; each flag says whether that permission is granted.
+        Waiting {
+            accessibility: bool,
+            input_monitoring: bool,
+        },
+        /// Everything granted, restarting by itself.
+        Relaunching,
+        /// Everything granted, but this build must be reopened by hand.
+        ReopenManually,
+        /// Accessibility granted at runtime, Input Monitoring still reads
+        /// "not allowed" after the wait: "Restart RoamKey" is offered.
+        RestartOffered,
+    }
+
+    /// The macOS permissions guide rendered from a fake state. Nothing is
+    /// read from or sent to the system.
+    #[cfg(target_os = "macos")]
+    pub fn permissions_window(screen: PermissionsScreen) -> gtk::Window {
+        use super::macos_privacy::PermissionStatus;
+        use super::permissions_window::{GuidePhase, PermissionsWindow};
+
+        const ALL: PermissionStatus = PermissionStatus {
+            accessibility: true,
+            input_monitoring: true,
+        };
+        let restart_offered = matches!(screen, PermissionsScreen::RestartOffered);
+        let (status, phase) = match screen {
+            PermissionsScreen::Waiting {
+                accessibility,
+                input_monitoring,
+            } => (
+                PermissionStatus {
+                    accessibility,
+                    input_monitoring,
+                },
+                GuidePhase::Waiting,
+            ),
+            PermissionsScreen::Relaunching => (ALL, GuidePhase::Relaunching),
+            PermissionsScreen::ReopenManually => (ALL, GuidePhase::ReopenManually),
+            PermissionsScreen::RestartOffered => (
+                PermissionStatus {
+                    accessibility: true,
+                    input_monitoring: false,
+                },
+                GuidePhase::Waiting,
+            ),
+        };
+        let window = PermissionsWindow::new();
+        window.show_state(status, phase);
+        window.set_restart_offered(restart_offered);
+        window.upcast()
+    }
+}
+
 use roamkey_ipc::FrontendEvent;
 
 use adw::Application;
@@ -123,8 +255,25 @@ pub(crate) fn request_quit_with_backstop(app: &adw::Application) {
     app.quit();
 }
 
+/// How the GUI starts, beyond the build facts in [`BuildInfo`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RunOptions {
+    /// Start without showing the main window, leaving only the menu-bar /
+    /// tray icon (e.g. when launched at login with `--hidden`). The
+    /// `ROAMKEY_HIDDEN` environment variable has the same effect. Ignored
+    /// on Windows when the tray icon cannot be created, and on macOS the
+    /// permissions guide still appears if a system permission is missing.
+    pub hidden: bool,
+}
+
+/// Run the GUI with default options (main window shown).
 pub fn run(info: BuildInfo) -> Result<(), GtkError> {
-    log::debug!("running gtk frontend");
+    run_with_options(info, RunOptions::default())
+}
+
+/// Run the GUI with explicit [`RunOptions`].
+pub fn run_with_options(info: BuildInfo, options: RunOptions) -> Result<(), GtkError> {
+    log::debug!("running gtk frontend ({options:?})");
     LOCAL_COMMIT
         .set(info.local_commit)
         .expect("local_commit set once");
@@ -151,12 +300,12 @@ pub fn run(info: BuildInfo) -> Result<(), GtkError> {
     let ret = std::thread::Builder::new()
         .stack_size(8 * 1024 * 1024) // https://gitlab.gnome.org/GNOME/gtk/-/commit/52dbb3f372b2c3ea339e879689c1de535ba2c2c3 -> caused crash on windows
         .name("gtk".into())
-        .spawn(gtk_main)
+        .spawn(move || gtk_main(options))
         .unwrap()
         .join()
         .unwrap();
     #[cfg(not(windows))]
-    let ret = gtk_main();
+    let ret = gtk_main(options);
 
     match ret {
         glib::ExitCode::SUCCESS => Ok(()),
@@ -164,7 +313,9 @@ pub fn run(info: BuildInfo) -> Result<(), GtkError> {
     }
 }
 
-fn gtk_main() -> glib::ExitCode {
+fn gtk_main(options: RunOptions) -> glib::ExitCode {
+    let hidden = options.hidden || env::var_os("ROAMKEY_HIDDEN").is_some();
+
     #[cfg(target_os = "macos")]
     {
         configure_macos_bundle_environment();
@@ -220,12 +371,12 @@ fn gtk_main() -> glib::ExitCode {
     // off a relaunch on Linux, or any future re-activation — must
     // raise the existing window rather than build a second one: each
     // `build_ui` opens its own IPC connection and preferences window.
-    app.connect_activate(|app| {
+    app.connect_activate(move |app| {
         if let Some(window) = app.windows().into_iter().next() {
             window.present();
             return;
         }
-        build_ui(app);
+        build_ui(app, hidden);
     });
 
     let args: Vec<&'static str> = vec![];
@@ -438,7 +589,14 @@ async fn reconnect_ipc(window: &Window, sender: &async_channel::Sender<IpcMsg>) 
     false
 }
 
-fn build_ui(app: &Application) {
+/// Whether to show the main window when the GUI starts. A hidden start
+/// still shows it when there is no tray / menu-bar icon to reach the app
+/// from, otherwise the user would have no way to find it.
+fn show_main_window_at_startup(hidden: bool, has_tray: bool) -> bool {
+    !hidden || !has_tray
+}
+
+fn build_ui(app: &Application, hidden: bool) {
     log::debug!("connecting to roamkey-socket");
     let (reader, writer) = match roamkey_ipc::connect() {
         Ok(conn) => conn,
@@ -459,8 +617,13 @@ fn build_ui(app: &Application) {
     spawn_ipc_reader(reader, sender.clone());
 
     let window = Window::new(app, writer);
+    // macOS: read the permissions before `fire_initial_prompts` touches
+    // them; this decides whether the guide is shown and whether a later
+    // full grant needs a restart.
+    #[cfg(target_os = "macos")]
+    let permissions_at_launch = macos_privacy::PermissionStatus::current();
     #[cfg(target_os = "linux")]
-    {
+    let has_tray = {
         // Hide-on-close: the X button, GTK's `window.close` action
         // (bound to Super+W above), and any WM-level close request
         // (Hyprland's Super+W if mapped, an `hyprctl dispatch
@@ -482,9 +645,12 @@ fn build_ui(app: &Application) {
         TRAY_HOLD.with(|cell| {
             let _ = cell.set(hold);
         });
-    }
+        // The StatusNotifier item is always registered; whether a tray
+        // host actually displays it cannot be detected here.
+        true
+    };
     #[cfg(windows)]
-    {
+    let has_tray = {
         // Same hide-on-close deal as Linux, but wired up only once the
         // notification-area icon actually exists: hiding the window
         // with no tray to re-present it from would leave a running
@@ -503,10 +669,13 @@ fn build_ui(app: &Application) {
             TRAY_HOLD.with(|cell| {
                 let _ = cell.set(hold);
             });
+            true
+        } else {
+            false
         }
-    }
+    };
     #[cfg(target_os = "macos")]
-    {
+    let has_tray = {
         window.connect_close_request(|window| {
             window.set_visible(false);
             glib::Propagation::Stop
@@ -530,21 +699,22 @@ fn build_ui(app: &Application) {
         // Watch the Accessibility grant continuously for the lifetime
         // of the process. On a grant, swap the warning row into its
         // "relaunch required" state (its capture/emulation backends were
-        // created without permission and need a restart) and present the
-        // modal relaunch prompt — this transition is the one
-        // unambiguous "relaunch needed" moment. On a REVOKE, quit
+        // created without permission and need a restart) and bring up
+        // the permissions guide, which registers Input Monitoring and
+        // restarts RoamKey once everything is granted. On a REVOKE, quit
         // immediately — an active CGEventTap at HeadInsertEventTap can
         // wedge system input if the process lingers after losing AX,
         // and forcing the process to exit is the only bulletproof way
-        // to guarantee the kernel tears the tap down.
+        // to guarantee the kernel tears the tap down. The next launch
+        // then shows the guide with Accessibility marked as missing.
         let window_weak = window.downgrade();
         let app_weak = app.downgrade();
+        let show_main = show_main_window_at_startup(hidden, true);
         macos_privacy::watch_accessibility_state(move |change| match change {
             macos_privacy::AccessibilityChange::Granted => {
-                if let Some(window) = window_weak.upgrade() {
-                    window.present();
+                if let (Some(window), Some(app)) = (window_weak.upgrade(), app_weak.upgrade()) {
                     window.refresh_capture_emulation_status();
-                    window.show_relaunch_required_dialog();
+                    show_permissions_guide(&app, &window, permissions_at_launch, show_main);
                 }
             }
             macos_privacy::AccessibilityChange::Revoked => {
@@ -554,7 +724,8 @@ fn build_ui(app: &Application) {
                 }
             }
         });
-    }
+        true
+    };
 
     glib::spawn_future_local(clone!(
         #[weak]
@@ -634,23 +805,90 @@ fn build_ui(app: &Application) {
                     FrontendEvent::RunningApps(apps) => {
                         window.set_running_apps(apps);
                     }
+                    FrontendEvent::LaunchAtLogin(enabled) => {
+                        window.set_launch_at_login(enabled);
+                    }
+                    FrontendEvent::LocalFileTransfer(supported) => {
+                        window.set_local_file_transfer(supported);
+                    }
+                    FrontendEvent::IncomingPeerFileTransfer {
+                        fingerprint,
+                        supported,
+                    } => {
+                        window.set_incoming_peer_file_transfer(&fingerprint, supported);
+                    }
+                    FrontendEvent::FileTransferNotice(notice) => {
+                        window.show_file_transfer_notice(notice);
+                    }
                 }
             }
         }
     ));
 
-    #[cfg(not(target_os = "macos"))]
-    window.present();
+    // Present the main window on every launch so the user gets a visible
+    // confirmation that the app is running — including the post-grant
+    // relaunch and normal Dock/Finder/`open` launches — unless started
+    // hidden (`--hidden` / `ROAMKEY_HIDDEN=1`, e.g. at login) with a tray
+    // or menu-bar icon to come back through.
+    let show_main = show_main_window_at_startup(hidden, has_tray);
+    if !show_main {
+        log::info!("starting hidden — main window not shown");
+    }
 
-    // On macOS, default to presenting the main window on every launch
-    // so the user gets a visible confirmation that the app is running
-    // — including the post-grant relaunch and normal Dock/Finder/`open`
-    // launches. Opt out by setting `ROAMKEY_HIDDEN=1` in the
-    // environment (useful for a LaunchAgent / login-item configuration
-    // where the user wants the app to come up quietly into the menu
-    // bar only, with no window on boot).
+    // macOS: with Accessibility missing, the guide is what the user sees
+    // first (even when starting hidden); the main window stays back until
+    // the guide is closed. A restart after the grant finds Accessibility in
+    // place and goes straight to the main window. A false Input Monitoring
+    // preflight alone does not open the guide (see
+    // `macos_privacy::should_show_guide_at_launch`).
     #[cfg(target_os = "macos")]
-    if env::var_os("ROAMKEY_HIDDEN").is_none() {
+    {
+        if macos_privacy::should_show_guide_at_launch(permissions_at_launch) {
+            show_permissions_guide(app, &window, permissions_at_launch, show_main);
+            return;
+        }
+        if !permissions_at_launch.all_granted() {
+            log::info!(
+                "Accessibility granted but Input Monitoring preflight reads not allowed \
+                 ({permissions_at_launch:?}); not opening the permissions guide"
+            );
+        }
+    }
+
+    if show_main {
         window.present();
+    }
+}
+
+/// Show the macOS permissions guide; if the user closes it before it
+/// finishes, fall back to the main window (unless starting hidden).
+#[cfg(target_os = "macos")]
+fn show_permissions_guide(
+    app: &Application,
+    window: &Window,
+    at_launch: macos_privacy::PermissionStatus,
+    show_main: bool,
+) {
+    let window = window.downgrade();
+    permissions_window::show_guide(app, at_launch, move || {
+        if show_main {
+            if let Some(window) = window.upgrade() {
+                window.present();
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::show_main_window_at_startup;
+
+    #[test]
+    fn main_window_shown_unless_hidden_with_a_tray() {
+        assert!(show_main_window_at_startup(false, true));
+        assert!(show_main_window_at_startup(false, false));
+        assert!(!show_main_window_at_startup(true, true));
+        // Windows without a tray icon: hiding would strand the user.
+        assert!(show_main_window_at_startup(true, false));
     }
 }

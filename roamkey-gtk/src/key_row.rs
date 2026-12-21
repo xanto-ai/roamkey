@@ -49,6 +49,9 @@ impl KeyRow {
         self.refresh_sensitivity_widget(key_object.mouse_sensitivity());
         self.refresh_clipboard_receive_widget(key_object.clipboard_receive());
         self.refresh_clipboard_send_widget(key_object.clipboard_send());
+        self.refresh_file_send_widget(key_object.file_send());
+        self.refresh_file_receive_widget(key_object.file_receive());
+        self.refresh_file_gate(key_object);
         self.refresh_summary(
             key_object.natural_scroll(),
             key_object.mouse_sensitivity(),
@@ -129,6 +132,27 @@ impl KeyRow {
                     obj.clipboard_receive() || obj.clipboard_send(),
                 );
             }
+        ));
+        handlers.push((key_object.clone(), h));
+
+        let h = key_object.connect_file_send_notify(clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |obj| row.refresh_file_send_widget(obj.file_send())
+        ));
+        handlers.push((key_object.clone(), h));
+
+        let h = key_object.connect_file_receive_notify(clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |obj| row.refresh_file_receive_widget(obj.file_receive())
+        ));
+        handlers.push((key_object.clone(), h));
+
+        let h = key_object.connect_file_transfer_support_notify(clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |obj| row.refresh_file_gate(obj)
         ));
         handlers.push((key_object.clone(), h));
 
@@ -213,6 +237,75 @@ impl KeyRow {
         if let Some(id) = handler.as_ref() {
             switch.unblock_signal(id);
         }
+    }
+
+    fn refresh_file_send_widget(&self, value: bool) {
+        let imp = self.imp();
+        let switch = &imp.file_send_switch;
+        let handler = imp.file_send_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(value);
+        switch.set_state(value);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
+    }
+
+    fn refresh_file_receive_widget(&self, value: bool) {
+        let imp = self.imp();
+        let switch = &imp.file_receive_switch;
+        let handler = imp.file_receive_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(value);
+        switch.set_state(value);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
+    }
+
+    /// Show the note and disable the two file switches when this
+    /// computer or the peer can't transfer files; restore the normal
+    /// text otherwise. Never touches the switches' stored values.
+    pub fn refresh_file_gate(&self, key_object: &KeyObject) {
+        use crate::client_object::{
+            FILE_LOCAL_UNSUPPORTED_TEXT, FILE_PEER_UNSUPPORTED_TEXT, FileGate, file_gate,
+        };
+        let imp = self.imp();
+        let gate = file_gate(
+            crate::window::local_file_transfer_supported(),
+            key_object.file_transfer_support(),
+        );
+        let mut normal = imp.file_normal_subtitles.borrow_mut();
+        let (send_normal, receive_normal) = normal.get_or_insert_with(|| {
+            (
+                imp.file_send_row.subtitle().unwrap_or_default().to_string(),
+                imp.file_receive_row
+                    .subtitle()
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        });
+        let (send_text, receive_text, usable) = match gate {
+            FileGate::Available => (send_normal.as_str(), receive_normal.as_str(), true),
+            FileGate::PeerUnsupported => (
+                FILE_PEER_UNSUPPORTED_TEXT,
+                FILE_PEER_UNSUPPORTED_TEXT,
+                false,
+            ),
+            FileGate::LocalUnsupported => (
+                FILE_LOCAL_UNSUPPORTED_TEXT,
+                FILE_LOCAL_UNSUPPORTED_TEXT,
+                false,
+            ),
+        };
+        imp.file_send_row.set_subtitle(send_text);
+        imp.file_receive_row.set_subtitle(receive_text);
+        imp.file_send_switch.set_sensitive(usable);
+        imp.file_receive_switch.set_sensitive(usable);
     }
 
     /// Compute the title-row subtitle from the peer's most recent

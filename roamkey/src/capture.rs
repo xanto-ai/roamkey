@@ -53,6 +53,10 @@ pub(crate) enum ICaptureEvent {
         files: input_capture::file_drag::Files,
         target: DropTarget,
     },
+    /// Files were dropped on the client `handle`, whose peer does not
+    /// support file transfer. Service tells the user (E04).
+    #[cfg(target_os = "macos")]
+    FileDragUnsupported(CaptureHandle),
     /// capture disabled
     CaptureDisabled,
     /// capture disabled
@@ -1180,6 +1184,10 @@ impl CaptureTask {
                         }
                         RoamKeyConnectionEvent::Disconnected { handle, session } => {
                             self.peer_capabilities.remove(&(handle, session));
+                            // The connect side cleared the peer's commit and
+                            // file-transfer support; let Service push the
+                            // updated client state to the GUI.
+                            let _ = self.event_tx.send(ICaptureEvent::PeerCommitUpdated(handle));
                             self.pending_leaves.retain(|_, pending| {
                                 pending.handle != handle || pending.session != session
                             });
@@ -1578,6 +1586,9 @@ impl CaptureTask {
             .is_none_or(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 == 0)
         {
             log::warn!("对端不支持文件拖拽");
+            let _ = self
+                .event_tx
+                .send(ICaptureEvent::FileDragUnsupported(handle));
             return;
         }
         if self.state == State::WaitingForAck {
@@ -2356,14 +2367,20 @@ mod command_ctrl_tests {
     };
 
     fn capture_task(active_client: Option<CaptureHandle>) -> CaptureTask {
+        capture_task_with_events(active_client).0
+    }
+
+    fn capture_task_with_events(
+        active_client: Option<CaptureHandle>,
+    ) -> (CaptureTask, Receiver<ICaptureEvent>) {
         let cert = webrtc_dtls::crypto::Certificate::generate_self_signed([
             "roamkey-disconnect-test".to_owned(),
         ])
         .expect("test certificate");
         let conn = RoamKeyConnection::new(cert, Default::default(), Default::default());
-        let (event_tx, _event_rx) = channel();
+        let (event_tx, event_rx) = channel();
         let (_request_tx, request_rx) = channel();
-        CaptureTask {
+        let task = CaptureTask {
             active_client,
             active_session: active_client.map(|_| 11),
             backend: None,
@@ -2392,7 +2409,8 @@ mod command_ctrl_tests {
             peer_pressed_keys: Default::default(),
             #[cfg(target_os = "macos")]
             user_activity: Default::default(),
-        }
+        };
+        (task, event_rx)
     }
 
     fn key(key: scancode::Linux, state: u8) -> Event {
@@ -2401,6 +2419,34 @@ mod command_ctrl_tests {
             key: key as u32,
             state,
         })
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn dropping_files_on_a_peer_without_file_transfer_is_reported() {
+        use futures::FutureExt;
+        let (mut task, mut events) = capture_task_with_events(Some(7));
+        task.state = State::Sending;
+        task.active_handover_serial = Some(29);
+        let files = input_capture::file_drag::Files::Local(vec!["/example".into()]);
+
+        // Hello without the file capability: reported, nothing queued.
+        task.peer_capabilities.insert((7, 11), 0);
+        task.deliver_drop(7, files.clone());
+        assert!(task.pending_drop.is_none());
+        assert!(matches!(
+            events.recv().now_or_never(),
+            Some(Some(ICaptureEvent::FileDragUnsupported(7)))
+        ));
+
+        // A capable peer gets the drop instead of a report.
+        task.peer_capabilities
+            .insert((7, 11), roamkey_proto::CAP_FILE_DRAG_V1);
+        task.deliver_drop(7, files);
+        assert!(matches!(
+            events.recv().now_or_never(),
+            Some(Some(ICaptureEvent::FileDrop { .. }))
+        ));
     }
 
     #[cfg(target_os = "macos")]

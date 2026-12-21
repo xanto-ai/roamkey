@@ -2,14 +2,17 @@
 //!
 //! On macOS 13+, the Accessibility grant transitively confers the
 //! listen-only event-tap privilege that Input Monitoring gates and the
-//! synthesize-event privilege that Post Event gates, and the bundle
-//! typically isn't even listed in those separate panes. So the single
-//! user-facing action for any missing-capture or missing-emulation
-//! scenario is "re-toggle Accessibility" — we don't route elsewhere.
+//! synthesize-event privilege that Post Event gates. The permissions
+//! guide (`permissions_window`) still lists Accessibility and Input
+//! Monitoring separately so the user can see and fix each one; the
+//! state it shows comes from [`PermissionStatus`], and the "when do we
+//! restart" rule is the pure [`relaunch_decision`].
 
 use std::ffi::{c_uchar, c_void};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Once;
+use std::time::Duration;
 
 use gtk::glib;
 
@@ -48,6 +51,7 @@ extern "C" {
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
+    fn CGPreflightListenEventAccess() -> c_uchar;
     fn CGRequestListenEventAccess() -> c_uchar;
     fn CGRequestPostEventAccess() -> c_uchar;
 
@@ -69,6 +73,138 @@ pub fn accessibility_granted() -> bool {
     let raw = unsafe { AXIsProcessTrusted() };
     log::debug!("AXIsProcessTrusted() = {raw}");
     raw != 0
+}
+
+/// Input Monitoring (listen-event access) as reported by
+/// `CGPreflightListenEventAccess`. Unlike `CGRequestListenEventAccess`
+/// this never prompts or registers the app.
+pub fn input_monitoring_granted() -> bool {
+    let raw = unsafe { CGPreflightListenEventAccess() };
+    log::debug!("CGPreflightListenEventAccess() = {raw}");
+    raw != 0
+}
+
+/// One system permission the permissions guide walks the user through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    Accessibility,
+    InputMonitoring,
+}
+
+impl Permission {
+    /// Open the System Settings pane where this permission is switched on.
+    pub fn open_settings(self) {
+        match self {
+            Permission::Accessibility => open_accessibility_settings(),
+            Permission::InputMonitoring => open_input_monitoring_settings(),
+        }
+    }
+}
+
+/// Granted / not granted for every permission the guide shows. Plain
+/// data so the guide window can be rendered from fake states.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PermissionStatus {
+    pub accessibility: bool,
+    pub input_monitoring: bool,
+}
+
+impl PermissionStatus {
+    /// Read the real state from the system.
+    pub fn current() -> Self {
+        Self {
+            accessibility: accessibility_granted(),
+            input_monitoring: input_monitoring_granted(),
+        }
+    }
+
+    pub fn is_granted(self, permission: Permission) -> bool {
+        match permission {
+            Permission::Accessibility => self.accessibility,
+            Permission::InputMonitoring => self.input_monitoring,
+        }
+    }
+
+    pub fn all_granted(self) -> bool {
+        self.missing().is_empty()
+    }
+
+    /// Missing permissions, in the order the guide lists them.
+    pub fn missing(self) -> Vec<Permission> {
+        [Permission::Accessibility, Permission::InputMonitoring]
+            .into_iter()
+            .filter(|p| !self.is_granted(*p))
+            .collect()
+    }
+}
+
+/// What the permissions guide should do after a status check.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RelaunchDecision {
+    /// Everything was already granted when this process started, so
+    /// its capture/emulation backends were created with permission.
+    NotNeeded,
+    /// Still missing something (never granted, or revoked while
+    /// running); the guide keeps showing these items.
+    Wait { missing: Vec<Permission> },
+    /// Something was missing at startup and everything is granted now:
+    /// restart once so the backends come up with the new grants.
+    RelaunchNow,
+}
+
+/// Decide whether to keep waiting, restart now, or do nothing.
+///
+/// Keyed on the state *at launch*, not on "granted but capture still
+/// off": the restarted process starts with everything granted, so it
+/// lands on [`RelaunchDecision::NotNeeded`] and can never loop. (The old
+/// relaunch prompt documented the same trap: a status-based trigger
+/// fires during the startup window before the daemon reports healthy.)
+pub fn relaunch_decision(at_launch: PermissionStatus, now: PermissionStatus) -> RelaunchDecision {
+    if !now.all_granted() {
+        RelaunchDecision::Wait {
+            missing: now.missing(),
+        }
+    } else if at_launch.all_granted() {
+        RelaunchDecision::NotNeeded
+    } else {
+        RelaunchDecision::RelaunchNow
+    }
+}
+
+/// Whether to open the permissions guide when the GUI starts.
+///
+/// Only Accessibility counts: on macOS 13+ it also covers listening to
+/// and posting events, so RoamKey works with it alone. Whether
+/// `CGPreflightListenEventAccess` turns true along with it has not been
+/// verified, so a false Input Monitoring preflight on its own must not
+/// pop the guide on every launch. This also keeps the process restarted
+/// from the guide (Accessibility granted at launch) from opening it again.
+pub fn should_show_guide_at_launch(at_launch: PermissionStatus) -> bool {
+    !at_launch.accessibility
+}
+
+/// How long Input Monitoring may stay "not allowed" after Accessibility
+/// was granted before the guide offers a manual restart.
+pub const MANUAL_RESTART_AFTER: Duration = Duration::from_secs(10);
+
+/// Whether the guide should offer a "Restart RoamKey" button.
+///
+/// Offered when Accessibility was missing at launch and is granted now,
+/// but Input Monitoring still reads "not allowed" `since_accessibility_granted`
+/// later (at least [`MANUAL_RESTART_AFTER`]). Accessibility alone makes
+/// RoamKey work, so the user must not be stuck waiting on a preflight
+/// value that may never change. With both granted the guide restarts by
+/// itself instead; with Accessibility already granted at launch there is
+/// nothing to restart for.
+pub fn offer_manual_restart(
+    at_launch: PermissionStatus,
+    now: PermissionStatus,
+    since_accessibility_granted: Duration,
+) -> bool {
+    !at_launch.accessibility
+        && now.accessibility
+        && !now.input_monitoring
+        && since_accessibility_granted >= MANUAL_RESTART_AFTER
 }
 
 pub enum AccessibilityChange {
@@ -118,31 +254,58 @@ pub fn open_accessibility_settings() {
     open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
 }
 
+pub fn open_input_monitoring_settings() {
+    open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent");
+}
+
+/// The `.app` bundle containing `exe`, which must live at
+/// `<bundle>.app/Contents/MacOS/<exe>`. `None` for a development build
+/// (e.g. `target/debug/roamkey`), which Launch Services cannot reopen.
+fn bundle_root(exe: &Path) -> Option<&Path> {
+    let macos = exe.parent()?;
+    let contents = macos.parent()?;
+    let bundle = contents.parent()?;
+    let is_bundle = macos.file_name()? == "MacOS"
+        && contents.file_name()? == "Contents"
+        && bundle.extension()? == "app";
+    is_bundle.then_some(bundle)
+}
+
+/// Whether [`relaunch_bundle`] can work, i.e. we run from an `.app` bundle.
+pub fn can_relaunch() -> bool {
+    std::env::current_exe()
+        .ok()
+        .is_some_and(|exe| bundle_root(&exe).is_some())
+}
+
 /// Spawn a fresh instance of the current `.app` bundle via Launch Services
 /// after a 1-second delay, so the new instance starts *after* the current
 /// process has exited — otherwise Launch Services reactivates the existing
 /// process instead of launching a fresh one, and the stale IPC socket
 /// would block the new daemon subprocess. The caller is responsible for
 /// quitting the current process (e.g. `Application::quit()`) after this.
-pub fn relaunch_bundle() {
-    // Resolve the .app bundle path from the current executable: it lives
-    // at <bundle>/Contents/MacOS/roamkey, so three parents up is the
-    // bundle root we hand to `open`.
+///
+/// Returns `false` (and spawns nothing) when not running from an `.app`
+/// bundle — see [`can_relaunch`].
+pub fn relaunch_bundle() -> bool {
     let Ok(exe) = std::env::current_exe() else {
-        return;
+        return false;
     };
-    let Some(bundle) = exe
-        .parent()
-        .and_then(std::path::Path::parent)
-        .and_then(std::path::Path::parent)
-    else {
-        return;
+    let Some(bundle) = bundle_root(&exe) else {
+        log::warn!("not running from an .app bundle — cannot relaunch automatically");
+        return false;
     };
 
     // Trailing `&` backgrounds the sleep+open so our shell call returns
     // immediately; the spawned shell is adopted by launchd once we exit.
     let cmd = format!("(sleep 1 && open {bundle:?}) &");
-    let _ = Command::new("sh").arg("-c").arg(cmd).spawn();
+    match Command::new("sh").arg("-c").arg(cmd).spawn() {
+        Ok(_) => true,
+        Err(e) => {
+            log::warn!("failed to schedule relaunch: {e}");
+            false
+        }
+    }
 }
 
 /// Make sure the app appears in System Settings → Privacy → Input Monitoring.
@@ -195,115 +358,6 @@ fn open_url(url: &str) {
     }
 }
 
-/// Build the AppleScript that draws the relaunch alert. Uses
-/// `display dialog` (not `display alert`) because only `display dialog`
-/// accepts `with icon`, which lets us show the RoamKey app icon instead
-/// of the generic `osascript` icon. "Later" is also the cancel button, so
-/// Escape dismisses it as "Later".
-///
-/// `icon_icns` is the absolute path to the bundle's `icon.icns`; when
-/// `None` (e.g. running outside an `.app` bundle) the `with icon` clause is
-/// omitted and macOS falls back to its default.
-fn relaunch_alert_script(icon_icns: Option<&str>) -> String {
-    let mut script = String::from(concat!(
-        "activate\n",
-        "display dialog \"Accessibility access has been granted. RoamKey ",
-        "needs to quit and reopen for keyboard and mouse capture to take ",
-        "effect.\" ",
-        "with title \"Relaunch Required\" ",
-        "buttons {\"Later\", \"Quit & Reopen\"} ",
-        "default button \"Quit & Reopen\" cancel button \"Later\"",
-    ));
-    if let Some(path) = icon_icns {
-        script.push_str(" with icon POSIX file \"");
-        script.push_str(path);
-        script.push('"');
-    }
-    script
-}
-
-/// Absolute path to the running `.app` bundle's `icon.icns`, for use in the
-/// relaunch alert's `with icon` clause. Resolved from the current
-/// executable (`<bundle>/Contents/MacOS/roamkey` → three parents up is
-/// the bundle root), matching [`relaunch_bundle`]. Returns `None` when not
-/// running from a bundle, the icon is missing, or the path contains a
-/// character that would need escaping inside the AppleScript string literal
-/// (`"` / `\`) — a real bundle path never does, so falling back to the
-/// default icon is safe.
-fn relaunch_alert_icon_path() -> Option<String> {
-    let exe = std::env::current_exe().ok()?;
-    let bundle = exe
-        .parent()
-        .and_then(std::path::Path::parent)
-        .and_then(std::path::Path::parent)?;
-    let icon = bundle.join("Contents/Resources/icon.icns");
-    if !icon.is_file() {
-        return None;
-    }
-    let path = icon.to_str()?;
-    if path.contains('"') || path.contains('\\') {
-        return None;
-    }
-    Some(path.to_owned())
-}
-
-/// Show a native macOS alert telling the user that a relaunch is required
-/// for a just-granted Accessibility permission to take effect.
-///
-/// macOS fires this kind of "quit and reopen" alert *itself* for Screen
-/// Recording / Camera / Microphone grants, but not for Accessibility.
-///
-/// The alert is rendered by a short-lived `osascript` subprocess rather
-/// than an in-process `NSAlert`. GTK4's macOS backend owns the
-/// `NSApplication` and the event pump in a way that breaks AppKit's modal
-/// machinery: an in-process `NSAlert` — `runModal` *or* the asynchronous
-/// `beginSheetModalForWindow:` sheet — auto-dismisses with the default
-/// response without ever waiting for the user (`runModal` needs
-/// `[NSApp run]`, which GTK never calls; the sheet gets torn down by
-/// GTK's own window handling shortly after it attaches). A separate
-/// process has its own clean AppKit run loop, so the alert behaves
-/// correctly there.
-///
-/// The subprocess is run asynchronously via `gio::Subprocess` so the GTK
-/// main loop keeps running. `on_choice` is invoked on the GTK main thread
-/// with `true` for "Quit & Reopen", and `false` for "Later" / Escape / any
-/// failure to show the alert.
-pub fn show_relaunch_required_alert<F>(on_choice: F)
-where
-    F: Fn(bool) + 'static,
-{
-    use gtk::gio;
-
-    let script = relaunch_alert_script(relaunch_alert_icon_path().as_deref());
-    let proc = match gio::Subprocess::newv(
-        &[
-            std::ffi::OsStr::new("osascript"),
-            std::ffi::OsStr::new("-e"),
-            std::ffi::OsStr::new(&script),
-        ],
-        // STDERR_SILENCE swallows the "User canceled. (-128)" osascript
-        // prints whenever the cancel button ("Later") or Escape is used.
-        gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE,
-    ) {
-        Ok(p) => p,
-        Err(e) => {
-            log::warn!("failed to spawn osascript for relaunch alert: {e}");
-            return;
-        }
-    };
-
-    proc.communicate_utf8_async(None, gio::Cancellable::NONE, move |result| {
-        // "Quit & Reopen" → osascript prints `button returned:Quit & Reopen`.
-        // "Later" / Escape → osascript exits via the cancel path with no
-        // such line. Anything else (spawn/IO failure) is treated as "Later".
-        let relaunch = matches!(
-            &result,
-            Ok((Some(stdout), _)) if stdout.contains("Quit & Reopen")
-        );
-        on_choice(relaunch);
-    });
-}
-
 /// One-shot, at GUI startup: if a permission is missing, fire the system
 /// prompt. This is where the familiar first-launch "RoamKey.app would
 /// like to control this computer" alert comes from. Subsequent clicks on
@@ -327,8 +381,8 @@ fn fire_initial_prompts_inner() {
         // dialog on top of the one we fire explicitly (Post Event is part of
         // the Accessibility category on modern macOS, and CGEventTap attempts
         // can bail on Accessibility before they reach the Input Monitoring
-        // check). Once the user grants Accessibility and relaunches, this
-        // branch is skipped and we register the other grants cleanly below.
+        // check). Once the user grants Accessibility, the permissions guide
+        // calls `register_after_accessibility_granted` in this process.
         log::info!("firing first-launch Accessibility prompt");
         unsafe {
             let key = kAXTrustedCheckOptionPrompt;
@@ -346,20 +400,221 @@ fn fire_initial_prompts_inner() {
         }
         return;
     }
-    // Accessibility is granted. Attempt Input Monitoring registration
-    // unconditionally — even if preflight returns true — so the bundle gets
-    // listed in System Settings under its own identity (otherwise launches
-    // from a parent process that already has Input Monitoring, e.g. Terminal,
-    // inherit the grant but the bundle is never listed for the user to
-    // toggle persistently).
-    log::info!("ensuring RoamKey is listed under Input Monitoring");
-    unsafe {
-        ensure_listed_in_input_monitoring();
+    register_after_accessibility_granted();
+}
+
+/// Once Accessibility is granted, make sure RoamKey is listed under
+/// Input Monitoring and Post Event. Runs at most once per process: at
+/// startup when Accessibility is already granted, or from the
+/// permissions guide the moment the user grants it.
+pub fn register_after_accessibility_granted() {
+    static REGISTERED: Once = Once::new();
+    REGISTERED.call_once(|| {
+        // Attempt Input Monitoring registration unconditionally — even if
+        // preflight returns true — so the bundle gets listed in System
+        // Settings under its own identity (otherwise launches from a parent
+        // process that already has Input Monitoring, e.g. Terminal, inherit
+        // the grant but the bundle is never listed for the user to toggle
+        // persistently).
+        log::info!("ensuring RoamKey is listed under Input Monitoring");
+        unsafe {
+            ensure_listed_in_input_monitoring();
+        }
+        // Same for Post Event: now that Accessibility is present, this call
+        // is safe — it won't surface the generic Accessibility prompt.
+        log::info!("ensuring RoamKey is listed under Accessibility > Post Event");
+        unsafe {
+            CGRequestPostEventAccess();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NONE: PermissionStatus = PermissionStatus {
+        accessibility: false,
+        input_monitoring: false,
+    };
+    const ACCESSIBILITY_ONLY: PermissionStatus = PermissionStatus {
+        accessibility: true,
+        input_monitoring: false,
+    };
+    const INPUT_MONITORING_ONLY: PermissionStatus = PermissionStatus {
+        accessibility: false,
+        input_monitoring: true,
+    };
+    const ALL: PermissionStatus = PermissionStatus {
+        accessibility: true,
+        input_monitoring: true,
+    };
+
+    #[test]
+    fn all_granted_at_launch_needs_no_guide_and_no_relaunch() {
+        assert!(ALL.all_granted());
+        assert_eq!(relaunch_decision(ALL, ALL), RelaunchDecision::NotNeeded);
     }
-    // Same for Post Event: now that Accessibility is present, this call is
-    // safe — it won't surface the generic Accessibility prompt.
-    log::info!("ensuring RoamKey is listed under Accessibility > Post Event");
-    unsafe {
-        CGRequestPostEventAccess();
+
+    #[test]
+    fn missing_at_launch_then_all_granted_relaunches() {
+        for at_launch in [NONE, ACCESSIBILITY_ONLY, INPUT_MONITORING_ONLY] {
+            assert_eq!(
+                relaunch_decision(at_launch, ALL),
+                RelaunchDecision::RelaunchNow,
+                "{at_launch:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn partial_grant_keeps_waiting_and_names_what_is_missing() {
+        assert_eq!(
+            relaunch_decision(NONE, NONE),
+            RelaunchDecision::Wait {
+                missing: vec![Permission::Accessibility, Permission::InputMonitoring]
+            }
+        );
+        assert_eq!(
+            relaunch_decision(NONE, ACCESSIBILITY_ONLY),
+            RelaunchDecision::Wait {
+                missing: vec![Permission::InputMonitoring]
+            }
+        );
+        assert_eq!(
+            relaunch_decision(NONE, INPUT_MONITORING_ONLY),
+            RelaunchDecision::Wait {
+                missing: vec![Permission::Accessibility]
+            }
+        );
+    }
+
+    #[test]
+    fn relaunched_process_never_relaunches_again() {
+        // First process: missing at launch, everything granted later.
+        assert_eq!(relaunch_decision(NONE, ALL), RelaunchDecision::RelaunchNow);
+        // The relaunched process starts with everything granted; however
+        // often it checks, it must not ask for another relaunch.
+        for _ in 0..3 {
+            assert_eq!(relaunch_decision(ALL, ALL), RelaunchDecision::NotNeeded);
+        }
+    }
+
+    #[test]
+    fn revoked_while_running_names_the_missing_item() {
+        assert_eq!(
+            relaunch_decision(ALL, ACCESSIBILITY_ONLY),
+            RelaunchDecision::Wait {
+                missing: vec![Permission::InputMonitoring]
+            }
+        );
+        assert_eq!(
+            relaunch_decision(ALL, INPUT_MONITORING_ONLY),
+            RelaunchDecision::Wait {
+                missing: vec![Permission::Accessibility]
+            }
+        );
+    }
+
+    #[test]
+    fn guide_at_launch_depends_on_accessibility_only() {
+        assert!(should_show_guide_at_launch(NONE));
+        assert!(should_show_guide_at_launch(INPUT_MONITORING_ONLY));
+        // Accessibility alone is enough to work: no guide on every launch.
+        assert!(!should_show_guide_at_launch(ACCESSIBILITY_ONLY));
+        assert!(!should_show_guide_at_launch(ALL));
+    }
+
+    #[test]
+    fn manual_restart_not_offered_before_the_wait_is_over() {
+        assert!(!offer_manual_restart(
+            NONE,
+            ACCESSIBILITY_ONLY,
+            Duration::ZERO
+        ));
+        assert!(!offer_manual_restart(
+            NONE,
+            ACCESSIBILITY_ONLY,
+            MANUAL_RESTART_AFTER - Duration::from_millis(1)
+        ));
+    }
+
+    #[test]
+    fn manual_restart_offered_once_the_wait_is_over() {
+        assert!(offer_manual_restart(
+            NONE,
+            ACCESSIBILITY_ONLY,
+            MANUAL_RESTART_AFTER
+        ));
+        assert!(offer_manual_restart(
+            INPUT_MONITORING_ONLY,
+            ACCESSIBILITY_ONLY,
+            Duration::from_secs(60)
+        ));
+    }
+
+    #[test]
+    fn manual_restart_not_needed_when_input_monitoring_turns_on() {
+        let later = Duration::from_secs(60);
+        assert!(!offer_manual_restart(NONE, ALL, later));
+        // Both granted: the automatic restart takes over.
+        assert_eq!(relaunch_decision(NONE, ALL), RelaunchDecision::RelaunchNow);
+    }
+
+    #[test]
+    fn manual_restart_not_offered_without_accessibility() {
+        let later = Duration::from_secs(60);
+        assert!(!offer_manual_restart(NONE, NONE, later));
+        assert!(!offer_manual_restart(NONE, INPUT_MONITORING_ONLY, later));
+    }
+
+    #[test]
+    fn manual_restart_not_offered_when_accessibility_was_there_at_launch() {
+        let later = Duration::from_secs(60);
+        assert!(!offer_manual_restart(
+            ACCESSIBILITY_ONLY,
+            ACCESSIBILITY_ONLY,
+            later
+        ));
+        assert!(!offer_manual_restart(ALL, ACCESSIBILITY_ONLY, later));
+    }
+
+    #[test]
+    fn process_restarted_by_hand_does_not_loop() {
+        // First process: Accessibility missing, granted later; Input
+        // Monitoring never reads true, so the user restarts by hand.
+        assert!(should_show_guide_at_launch(NONE));
+        assert!(offer_manual_restart(
+            NONE,
+            ACCESSIBILITY_ONLY,
+            MANUAL_RESTART_AFTER
+        ));
+        // The new process starts with Accessibility granted: no guide, so
+        // neither the manual offer nor an automatic restart can fire.
+        assert!(!should_show_guide_at_launch(ACCESSIBILITY_ONLY));
+        assert!(!offer_manual_restart(
+            ACCESSIBILITY_ONLY,
+            ACCESSIBILITY_ONLY,
+            Duration::from_secs(60)
+        ));
+    }
+
+    #[test]
+    fn bundle_root_requires_an_app_bundle_layout() {
+        assert_eq!(
+            bundle_root(Path::new(
+                "/Applications/RoamKey.app/Contents/MacOS/roamkey"
+            )),
+            Some(Path::new("/Applications/RoamKey.app"))
+        );
+        assert_eq!(
+            bundle_root(Path::new("/Volumes/Data/mousehop/target/debug/roamkey")),
+            None
+        );
+        assert_eq!(bundle_root(Path::new("/roamkey")), None);
+        assert_eq!(
+            bundle_root(Path::new("/tmp/RoamKey/Contents/MacOS/roamkey")),
+            None
+        );
     }
 }

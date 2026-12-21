@@ -25,6 +25,44 @@ pub(crate) fn crossing_modifier_from_index(index: u32) -> CrossingModifier {
     }
 }
 
+/// Peer file-transfer support as stored in the `file-transfer-support`
+/// property of `ClientObject` / `KeyObject`: 0 = unknown, 1 = supported,
+/// 2 = unsupported. (GObject properties can't hold `Option<bool>`.)
+pub(crate) const FILE_SUPPORT_UNKNOWN: u32 = 0;
+pub(crate) const FILE_SUPPORT_YES: u32 = 1;
+pub(crate) const FILE_SUPPORT_NO: u32 = 2;
+
+pub(crate) fn file_support_to_u32(supported: Option<bool>) -> u32 {
+    match supported {
+        None => FILE_SUPPORT_UNKNOWN,
+        Some(true) => FILE_SUPPORT_YES,
+        Some(false) => FILE_SUPPORT_NO,
+    }
+}
+
+/// Why the two file switches are (not) usable. Local-side lack of
+/// support takes precedence over the peer's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FileGate {
+    Available,
+    PeerUnsupported,
+    LocalUnsupported,
+}
+
+pub(crate) const FILE_PEER_UNSUPPORTED_TEXT: &str = "This peer doesn't support file transfer yet";
+pub(crate) const FILE_LOCAL_UNSUPPORTED_TEXT: &str =
+    "This device doesn't support file transfer yet";
+
+pub(crate) fn file_gate(local_supported: bool, peer_support: u32) -> FileGate {
+    if !local_supported {
+        FileGate::LocalUnsupported
+    } else if peer_support == FILE_SUPPORT_NO {
+        FileGate::PeerUnsupported
+    } else {
+        FileGate::Available
+    }
+}
+
 glib::wrapper! {
     pub struct ClientObject(ObjectSubclass<imp::ClientObject>);
 }
@@ -49,6 +87,12 @@ impl ClientObject {
             .property("peer-commit", peer_commit_to_string(state.peer_commit))
             .property("clipboard-send", client.clipboard_send)
             .property("clipboard-receive", client.clipboard_receive)
+            .property("file-send", client.file_send)
+            .property("file-receive", client.file_receive)
+            .property(
+                "file-transfer-support",
+                file_support_to_u32(state.file_transfer_supported),
+            )
             .property("command-as-ctrl", client.command_as_ctrl)
             .property(
                 "require-crossing-modifier",
@@ -283,6 +327,10 @@ pub struct ClientData {
     pub peer_commit: Option<String>,
     pub clipboard_send: bool,
     pub clipboard_receive: bool,
+    pub file_send: bool,
+    pub file_receive: bool,
+    /// See [`FILE_SUPPORT_UNKNOWN`] and friends.
+    pub file_transfer_support: u32,
     pub command_as_ctrl: bool,
     pub require_crossing_modifier: bool,
     pub crossing_modifier: u32,

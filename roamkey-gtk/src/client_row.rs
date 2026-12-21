@@ -171,6 +171,32 @@ impl ClientRow {
             .sync_create()
             .build();
 
+        // bind file-send / file-receive to switch state
+        let file_send_state_binding = client_object
+            .bind_property("file-send", &self.imp().file_send_switch.get(), "state")
+            .sync_create()
+            .build();
+        let file_send_active_binding = client_object
+            .bind_property("file-send", &self.imp().file_send_switch.get(), "active")
+            .sync_create()
+            .build();
+        let file_receive_state_binding = client_object
+            .bind_property(
+                "file-receive",
+                &self.imp().file_receive_switch.get(),
+                "state",
+            )
+            .sync_create()
+            .build();
+        let file_receive_active_binding = client_object
+            .bind_property(
+                "file-receive",
+                &self.imp().file_receive_switch.get(),
+                "active",
+            )
+            .sync_create()
+            .build();
+
         // bind command-as-ctrl to switch state
         let command_as_ctrl_state_binding = client_object
             .bind_property(
@@ -233,6 +259,10 @@ impl ClientRow {
         bindings.push(clipboard_send_active_binding);
         bindings.push(clipboard_receive_state_binding);
         bindings.push(clipboard_receive_active_binding);
+        bindings.push(file_send_state_binding);
+        bindings.push(file_send_active_binding);
+        bindings.push(file_receive_state_binding);
+        bindings.push(file_receive_active_binding);
         bindings.push(command_as_ctrl_state_binding);
         bindings.push(command_as_ctrl_active_binding);
         bindings.push(require_crossing_modifier_state_binding);
@@ -245,6 +275,7 @@ impl ClientRow {
         // changes are pushed by `Window::update_client_state` calling
         // `refresh_version_status` after writing the new property.
         self.refresh_version_status();
+        self.refresh_file_gate();
 
         // Seed the address-selector dropdown from the object's cached
         // candidate list + lock. Live updates arrive via
@@ -289,6 +320,31 @@ impl ClientRow {
 
     pub fn set_clipboard_receive(&self, value: bool) {
         self.imp().set_clipboard_receive(value);
+    }
+
+    pub fn set_file_send(&self, value: bool) {
+        self.imp().set_file_send(value);
+    }
+
+    pub fn set_file_receive(&self, value: bool) {
+        self.imp().set_file_receive(value);
+    }
+
+    /// Re-evaluate the file-switch note / sensitivity from the object's
+    /// `file-transfer-support` and the window's local-support flag.
+    pub fn refresh_file_gate(&self) {
+        let support = self
+            .imp()
+            .client_object
+            .borrow()
+            .as_ref()
+            .map(|co| co.file_transfer_support())
+            .unwrap_or_default();
+        self.imp()
+            .refresh_file_gate(crate::client_object::file_gate(
+                crate::window::local_file_transfer_supported(),
+                support,
+            ));
     }
 
     pub fn set_command_as_ctrl(&self, value: bool) {

@@ -10,6 +10,7 @@ use slab::Slab;
 use roamkey_ipc::{
     ClientConfig, ClientHandle, ClientState, ConnectionMode, CrossingModifier, IfaceKind, Position,
 };
+use roamkey_proto::ClipboardPayload;
 
 use crate::config::ConfigClient;
 
@@ -43,6 +44,8 @@ impl ClientManager {
             network_locks: config_client.network_locks,
             clipboard_send: config_client.clipboard_send,
             clipboard_receive: config_client.clipboard_receive,
+            file_send: config_client.file_send,
+            file_receive: config_client.file_receive,
             command_as_ctrl: config_client.command_as_ctrl,
             require_crossing_modifier: config_client.require_crossing_modifier,
             crossing_modifier: config_client.crossing_modifier,
@@ -61,6 +64,15 @@ impl ClientManager {
     /// add a new client to this manager
     pub fn add_client(&self) -> ClientHandle {
         self.clients.borrow_mut().insert(Default::default()) as ClientHandle
+    }
+
+    /// Add a connection the user creates now. Unlike [`Self::add_client`]
+    /// (all-default, used for entries restored from the config file), it
+    /// starts with clipboard and file sharing on (F01).
+    pub fn add_new_connection(&self) -> ClientHandle {
+        let handle = self.add_client();
+        self.set_config(handle, ClientConfig::new_connection());
+        handle
     }
 
     /// set the config of the given client
@@ -390,20 +402,69 @@ impl ClientManager {
         }
     }
 
-    /// Whether clipboard text sent back by `handle` may be applied
-    /// locally. `false` for unknown handles.
-    pub(crate) fn clipboard_send_enabled(&self, handle: ClientHandle) -> bool {
-        self.clients
-            .borrow()
-            .get(handle as usize)
-            .is_some_and(|(c, _)| c.clipboard_send)
-    }
-
     pub(crate) fn clipboard_receive_enabled(&self, handle: ClientHandle) -> bool {
         self.clients
             .borrow()
             .get(handle as usize)
             .is_some_and(|(c, _)| c.clipboard_receive)
+    }
+
+    /// Update the per-pair file-send gate for the given client. Returns
+    /// `true` when the value changed.
+    pub fn set_file_send(&self, handle: ClientHandle, enabled: bool) -> bool {
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((c, _)) if c.file_send != enabled => {
+                c.file_send = enabled;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Update the per-pair gate for files the given client offers over
+    /// our outgoing connection. Returns `true` when the value changed.
+    pub fn set_file_receive(&self, handle: ClientHandle, enabled: bool) -> bool {
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((c, _)) if c.file_receive != enabled => {
+                c.file_receive = enabled;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether files may be sent to `handle`. `false` for unknown handles.
+    pub fn file_send_enabled(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.file_send)
+    }
+
+    /// Whether files offered by `handle` may be received. `false` for
+    /// unknown handles.
+    pub fn file_receive_enabled(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.file_receive)
+    }
+
+    /// Record whether the peer behind `handle` supports file transfer
+    /// (`None` = unknown / not connected). Returns `true` when the value
+    /// changed.
+    pub fn set_file_transfer_supported(
+        &self,
+        handle: ClientHandle,
+        supported: Option<bool>,
+    ) -> bool {
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((_, s)) if s.file_transfer_supported != supported => {
+                s.file_transfer_supported = supported;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Update the macOS Command-to-Control alias for an outgoing
@@ -672,15 +733,18 @@ impl ClientManager {
             .collect()
     }
 
-    /// Snapshot of every client whose `clipboard_send` is true and
-    /// whose state is `active`. Used by Service to fan-out a local
-    /// clipboard change without holding the manager's borrow across
-    /// async sends.
-    pub(crate) fn clipboard_send_targets(&self) -> Vec<ClientHandle> {
+    /// Active clients that may receive `content`: text follows each
+    /// client's `clipboard_send`, file offers and pulls follow its
+    /// `file_send`.
+    pub fn send_targets_for(&self, content: &ClipboardPayload) -> Vec<ClientHandle> {
+        let allowed = |c: &ClientConfig| match content {
+            ClipboardPayload::Text(_) => c.clipboard_send,
+            ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => c.file_send,
+        };
         self.clients
             .borrow()
             .iter()
-            .filter(|(_, (c, s))| c.clipboard_send && s.active)
+            .filter(|(_, (c, s))| s.active && allowed(c))
             .map(|(k, _)| k as ClientHandle)
             .collect()
     }
@@ -709,6 +773,8 @@ mod tests {
             network_locks: HashMap::new(),
             clipboard_send: false,
             clipboard_receive: false,
+            file_send: false,
+            file_receive: false,
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
@@ -811,6 +877,126 @@ mod tests {
             !targets.iter().any(|(h, _, _)| *h == empty),
             "a client with no candidate ips must not be a probe target"
         );
+    }
+
+    fn add_client(
+        cm: &ClientManager,
+        clipboard_send: bool,
+        file_send: bool,
+        active: bool,
+    ) -> ClientHandle {
+        cm.add_with_config(ConfigClient {
+            ips: HashSet::new(),
+            hostname: None,
+            port: 4252,
+            pos: Default::default(),
+            active,
+            enter_hook: None,
+            mode: ConnectionMode::Auto,
+            network_locks: HashMap::new(),
+            clipboard_send,
+            clipboard_receive: false,
+            file_send,
+            file_receive: false,
+            command_as_ctrl: false,
+            require_crossing_modifier: false,
+            crossing_modifier: CrossingModifier::default(),
+        })
+    }
+
+    fn sorted(mut handles: Vec<ClientHandle>) -> Vec<ClientHandle> {
+        handles.sort();
+        handles
+    }
+
+    #[test]
+    fn send_targets_follow_the_gate_of_the_content_type() {
+        let cm = ClientManager::default();
+        let text_only = add_client(&cm, true, false, true);
+        let files_only = add_client(&cm, false, true, true);
+        let both = add_client(&cm, true, true, true);
+        let _neither = add_client(&cm, false, false, true);
+        let _inactive = add_client(&cm, true, true, false);
+
+        let text = ClipboardPayload::Text("hello".into());
+        assert_eq!(
+            sorted(cm.send_targets_for(&text)),
+            vec![text_only, both],
+            "text goes only to clients with clipboard_send"
+        );
+        let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
+            id: 1,
+            total_bytes: 3,
+            file_count: 1,
+            names: vec!["a.txt".into()],
+        });
+        assert_eq!(
+            sorted(cm.send_targets_for(&offer)),
+            vec![files_only, both],
+            "files go only to clients with file_send"
+        );
+        let pull = ClipboardPayload::FilePull {
+            offer_id: 1,
+            token: 2,
+        };
+        assert_eq!(sorted(cm.send_targets_for(&pull)), vec![files_only, both]);
+    }
+
+    #[test]
+    fn new_connections_start_with_all_sharing_on() {
+        let cm = ClientManager::default();
+        let restored = add_client(&cm, false, false, true);
+        let created = cm.add_new_connection();
+        let (config, _) = cm.get_state(created).unwrap();
+        assert_eq!(config, ClientConfig::new_connection());
+        // Restored entries keep their own values.
+        let (config, _) = cm.get_state(restored).unwrap();
+        assert!(!config.clipboard_send && !config.file_send);
+    }
+
+    #[test]
+    fn file_gates_are_independent_of_clipboard_gates() {
+        let cm = ClientManager::default();
+        let h = add_client(&cm, true, true, true);
+        let (config, _) = cm.get_state(h).unwrap();
+        assert!(config.file_send && !config.file_receive);
+
+        // Turning files off leaves the clipboard gate alone, and back.
+        assert!(cm.set_file_send(h, false));
+        assert!(!cm.set_file_send(h, false), "no change reported twice");
+        assert!(!cm.file_send_enabled(h));
+        assert!(cm.get_state(h).unwrap().0.clipboard_send);
+        assert!(cm.set_clipboard_send(h, false));
+        assert!(cm.set_file_send(h, true));
+        assert!(cm.file_send_enabled(h));
+        assert!(!cm.get_state(h).unwrap().0.clipboard_send);
+
+        assert!(cm.set_file_receive(h, true));
+        assert!(!cm.set_file_receive(h, true));
+        assert!(cm.file_receive_enabled(h));
+        assert!(!cm.clipboard_receive_enabled(h));
+        assert!(cm.set_file_receive(h, false));
+        assert!(!cm.file_receive_enabled(h));
+
+        // Unknown handles are never enabled and never "change".
+        assert!(!cm.file_send_enabled(999));
+        assert!(!cm.file_receive_enabled(999));
+        assert!(!cm.set_file_send(999, true));
+    }
+
+    #[test]
+    fn file_transfer_support_is_tracked_per_client() {
+        let cm = ClientManager::default();
+        let h = add_client(&cm, false, false, true);
+        assert_eq!(cm.get_state(h).unwrap().1.file_transfer_supported, None);
+        assert!(cm.set_file_transfer_supported(h, Some(false)));
+        assert!(!cm.set_file_transfer_supported(h, Some(false)));
+        assert_eq!(
+            cm.get_state(h).unwrap().1.file_transfer_supported,
+            Some(false)
+        );
+        assert!(cm.set_file_transfer_supported(h, None));
+        assert!(!cm.set_file_transfer_supported(999, Some(true)));
     }
 
     #[test]

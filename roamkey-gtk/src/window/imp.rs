@@ -57,6 +57,8 @@ pub struct Window {
     #[template_child]
     pub release_threshold_value: TemplateChild<Label>,
     #[template_child]
+    pub launch_at_login_switch: TemplateChild<Switch>,
+    #[template_child]
     pub mdns_discovery_row: TemplateChild<ActionRow>,
     #[template_child]
     pub mdns_discovery_switch: TemplateChild<Switch>,
@@ -93,6 +95,8 @@ pub struct Window {
     /// value-changed signal, so we can block it when programmatically
     /// updating the slider in response to a Sync event.
     pub release_threshold_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Same pattern for the launch-at-login switch.
+    pub launch_at_login_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Same pattern for the mDNS-discovery switch.
     pub mdns_discovery_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Long-lived clipboard-privacy modal. Kept alive (rather than
@@ -215,9 +219,14 @@ impl Window {
                 // subprocess bailed before AX was in place and needs a
                 // fresh process. Quit + relaunch via Launch Services.
                 log::info!("capture row clicked in relaunch-required state");
-                macos_privacy::relaunch_bundle();
-                if let Some(app) = self.obj().application() {
-                    app.quit();
+                if macos_privacy::relaunch_bundle() {
+                    if let Some(app) = self.obj().application() {
+                        app.quit();
+                    }
+                } else {
+                    // Not running from an .app bundle (development
+                    // build): nothing was scheduled, so don't quit.
+                    self.obj().show_toast("Quit RoamKey and open it again.");
                 }
                 return;
             }
@@ -362,6 +371,19 @@ impl ObjectImpl for Window {
             }
         ));
         self.release_threshold_scale.add_controller(scroll_forward);
+
+        // Launch-at-login switch — identical pattern.
+        let launch_handler = self.launch_at_login_switch.connect_state_set(clone!(
+            #[weak(rename_to = window)]
+            obj,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                window.request_launch_at_login(state);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.launch_at_login_handler.replace(Some(launch_handler));
 
         // mDNS-discovery switch — identical pattern.
         let mdns_switch = self.mdns_discovery_switch.clone();

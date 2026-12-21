@@ -23,6 +23,17 @@ use crate::{
 
 use super::{client_object::ClientObject, client_row::ClientRow};
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether this computer can transfer files (`FrontendEvent::LocalFileTransfer`).
+/// Process-wide because every row's file switches depend on it, including
+/// rows created after the event arrived. Assumed supported until told otherwise.
+static LOCAL_FILE_TRANSFER_SUPPORTED: AtomicBool = AtomicBool::new(true);
+
+pub(crate) fn local_file_transfer_supported() -> bool {
+    LOCAL_FILE_TRANSFER_SUPPORTED.load(Ordering::Relaxed)
+}
+
 #[cfg(target_os = "macos")]
 fn set_button_content_label(button: &gtk::Button, label: &str) {
     // The Reenable/Grant/Relaunch button wraps its icon+label in an
@@ -176,6 +187,40 @@ impl Window {
                                             key_obj.get_fingerprint(),
                                             clipboard_receive,
                                         ),
+                                    );
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
+                        "request-file-send-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: KeyRow, file_send: bool| {
+                                if let Some(key_obj) = window.authorized_by_idx(row.index() as u32)
+                                {
+                                    window.request_incoming_peer_file_send(
+                                        key_obj.get_fingerprint(),
+                                        file_send,
+                                    );
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
+                        "request-file-receive-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: KeyRow, file_receive: bool| {
+                                if let Some(key_obj) = window.authorized_by_idx(row.index() as u32)
+                                {
+                                    window.request_incoming_peer_file_receive(
+                                        key_obj.get_fingerprint(),
+                                        file_receive,
                                     );
                                 }
                             }
@@ -337,6 +382,33 @@ impl Window {
                                         client.handle(),
                                         clipboard_receive,
                                     ));
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
+                        "request-file-send-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: ClientRow, file_send: bool| {
+                                if let Some(client) = window.client_by_idx(row.index() as u32) {
+                                    window.request_client_file_send(client.handle(), file_send);
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
+                        "request-file-receive-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: ClientRow, file_receive: bool| {
+                                if let Some(client) = window.client_by_idx(row.index() as u32) {
+                                    window
+                                        .request_client_file_receive(client.handle(), file_receive);
                                 }
                             }
                         ),
@@ -534,6 +606,8 @@ impl Window {
         row.set_position(client.pos);
         row.set_clipboard_send(client.clipboard_send);
         row.set_clipboard_receive(client.clipboard_receive);
+        row.set_file_send(client.file_send);
+        row.set_file_receive(client.file_receive);
         row.set_command_as_ctrl(client.command_as_ctrl);
         row.set_crossing_modifier(client.require_crossing_modifier, client.crossing_modifier);
         if let Some(client_object) = self.client_object_for_handle(handle) {
@@ -580,6 +654,89 @@ impl Window {
         );
         row.refresh_version_status();
         row.refresh_addresses(&client_object);
+
+        /* peer file-transfer support (S03) */
+        client_object.set_file_transfer_support(crate::client_object::file_support_to_u32(
+            state.file_transfer_supported,
+        ));
+        row.refresh_file_gate();
+    }
+
+    /// `FrontendEvent::LocalFileTransfer`: remember whether this computer
+    /// can transfer files and refresh the note / sensitivity of every
+    /// row's file switches.
+    pub(super) fn set_local_file_transfer(&self, supported: bool) {
+        LOCAL_FILE_TRANSFER_SUPPORTED.store(supported, Ordering::Relaxed);
+        for idx in 0..self.clients().n_items() {
+            if let Some(row) = self.row_by_idx(idx as i32) {
+                row.refresh_file_gate();
+            }
+        }
+        for idx in 0..self.authorized().n_items() {
+            let key_obj = self.authorized_by_idx(idx);
+            let row = self
+                .imp()
+                .authorized_list
+                .row_at_index(idx as i32)
+                .and_then(|r| r.downcast::<KeyRow>().ok());
+            if let (Some(key_obj), Some(row)) = (key_obj, row) {
+                row.refresh_file_gate(&key_obj);
+            }
+        }
+    }
+
+    /// `FrontendEvent::IncomingPeerFileTransfer`: record whether the peer
+    /// with `fingerprint` supports file transfer (`None` = unknown). The
+    /// row follows through the object's property notification.
+    pub(super) fn set_incoming_peer_file_transfer(
+        &self,
+        fingerprint: &str,
+        supported: Option<bool>,
+    ) {
+        let authorized = self.authorized();
+        for idx in 0..authorized.n_items() {
+            let Some(key_obj) = self.authorized_by_idx(idx) else {
+                continue;
+            };
+            if key_obj.get_fingerprint() == fingerprint {
+                key_obj.set_file_transfer_support(crate::client_object::file_support_to_u32(
+                    supported,
+                ));
+                return;
+            }
+        }
+        log::debug!("file transfer support for unknown incoming peer {fingerprint}");
+    }
+
+    /// `FrontendEvent::FileTransferNotice`: tell the user why files
+    /// didn't go through (X07 / X08).
+    pub(super) fn show_file_transfer_notice(&self, notice: roamkey_ipc::FileTransferNotice) {
+        self.show_toast_markup(&file_transfer_notice_markup(&notice));
+    }
+
+    pub(super) fn request_client_file_send(&self, handle: ClientHandle, value: bool) {
+        self.request(FrontendRequest::SetClientFileSend(handle, value));
+    }
+
+    pub(super) fn request_client_file_receive(&self, handle: ClientHandle, value: bool) {
+        self.request(FrontendRequest::SetClientFileReceive(handle, value));
+    }
+
+    pub(super) fn request_incoming_peer_file_send(&self, fingerprint: String, value: bool) {
+        self.request(FrontendRequest::SetIncomingPeerFileSend(fingerprint, value));
+    }
+
+    pub(super) fn request_incoming_peer_file_receive(&self, fingerprint: String, value: bool) {
+        self.request(FrontendRequest::SetIncomingPeerFileReceive(
+            fingerprint,
+            value,
+        ));
+    }
+
+    /// Send `SetLaunchAtLogin`; called by the "Launch at login" switch in the
+    /// General group of `window.ui`.
+    pub(super) fn request_launch_at_login(&self, enabled: bool) {
+        self.request(FrontendRequest::SetLaunchAtLogin(enabled));
     }
 
     fn client_object_for_handle(&self, handle: ClientHandle) -> Option<ClientObject> {
@@ -805,8 +962,16 @@ impl Window {
         self.request(FrontendRequest::Sync);
     }
 
+    /// Show plain text. `adw::Toast` titles are parsed as Pango markup, so
+    /// the text is escaped first and always displays literally.
     pub(super) fn show_toast(&self, msg: &str) {
-        let toast = adw::Toast::new(msg);
+        self.show_toast_markup(glib::markup_escape_text(msg).as_str());
+    }
+
+    /// Show text that is already valid Pango markup (callers must escape
+    /// any peer-controlled parts).
+    pub(super) fn show_toast_markup(&self, markup: &str) {
+        let toast = adw::Toast::new(markup);
         self.add_toast(toast);
     }
 
@@ -823,6 +988,22 @@ impl Window {
     pub(super) fn set_emulation(&self, active: bool) {
         self.imp().emulation_active.replace(active);
         self.update_capture_emulation_status();
+    }
+
+    /// `FrontendEvent::LaunchAtLogin`: show the daemon's value in the switch
+    /// without sending `SetLaunchAtLogin` back.
+    pub(super) fn set_launch_at_login(&self, enabled: bool) {
+        let imp = self.imp();
+        let switch = &imp.launch_at_login_switch;
+        let handler = imp.launch_at_login_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(enabled);
+        switch.set_state(enabled);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
     }
 
     pub(super) fn set_mdns_discovery(&self, enabled: bool) {
@@ -918,42 +1099,6 @@ impl Window {
         }
     }
 
-    /// Modal "Relaunch Required" alert, shown once when Accessibility is
-    /// granted while the app is already running.
-    ///
-    /// Called only from the Accessibility grant-*transition* watcher — NOT
-    /// from the general capture/emulation status update. The transition is
-    /// the one unambiguous "relaunch needed" signal: AX was missing when
-    /// the backends were created, and the user has now granted it. Triggering
-    /// off "AX granted && capture/emulation off" instead
-    /// would also fire during the brief startup window before the daemon
-    /// reports healthy status, re-prompting on every relaunch — an
-    /// infinite loop. The relaunched process starts with AX already
-    /// granted, so no transition occurs and the alert does not re-fire.
-    ///
-    /// "Quit & Reopen" reuses the same relaunch path as the inline row's
-    /// Relaunch button. The alert is a native macOS panel drawn by a
-    /// short-lived `osascript` subprocess (see
-    /// `macos_privacy::show_relaunch_required_alert` for why an in-process
-    /// `NSAlert` can't be used under GTK4). We defer the call onto a GTK
-    /// idle callback so it doesn't run in the middle of a widget update /
-    /// signal emission; the subprocess is non-blocking and its completion
-    /// closure runs later on the main thread when the user picks a button.
-    #[cfg(target_os = "macos")]
-    pub(crate) fn show_relaunch_required_dialog(&self) {
-        let app = self.application();
-        glib::idle_add_local_once(move || {
-            crate::macos_privacy::show_relaunch_required_alert(move |relaunch| {
-                if relaunch {
-                    crate::macos_privacy::relaunch_bundle();
-                    if let Some(app) = &app {
-                        app.quit();
-                    }
-                }
-            });
-        });
-    }
-
     pub(super) fn set_authorized_keys(
         &self,
         mut fingerprints: HashMap<String, roamkey_ipc::IncomingPeerConfig>,
@@ -985,6 +1130,8 @@ impl Window {
                 key_obj.set_last_hostname(peer.last_hostname.unwrap_or_default());
                 key_obj.set_clipboard_receive(peer.clipboard_receive);
                 key_obj.set_clipboard_send(peer.clipboard_send);
+                key_obj.set_file_send(peer.file_send);
+                key_obj.set_file_receive(peer.file_receive);
             } else {
                 authorized.remove(idx);
             }
@@ -1083,6 +1230,62 @@ impl Window {
         } else if let Some(window) = imp.lock_recovery_window.borrow().as_ref() {
             window.set_state(addr, state);
             window.present();
+        }
+    }
+}
+
+/// Toast text (Pango markup) for a file transfer notice. Peer-controlled
+/// names are escaped so they display literally. Window independent.
+fn file_transfer_notice_markup(notice: &roamkey_ipc::FileTransferNotice) -> String {
+    use roamkey_ipc::FileTransferNotice;
+    match notice {
+        FileTransferNotice::PeerUnsupported { peer } => format!(
+            "\u{201c}{}\u{201d} doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working.",
+            glib::markup_escape_text(peer)
+        ),
+        FileTransferNotice::LocalUnsupported { source } => format!(
+            "{} copied files, but this device doesn't support file transfer yet.",
+            glib::markup_escape_text(source)
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_transfer_notice_markup;
+    use roamkey_ipc::FileTransferNotice;
+
+    fn peer(name: &str) -> String {
+        file_transfer_notice_markup(&FileTransferNotice::PeerUnsupported { peer: name.into() })
+    }
+
+    fn local(name: &str) -> String {
+        file_transfer_notice_markup(&FileTransferNotice::LocalUnsupported {
+            source: name.into(),
+        })
+    }
+
+    #[test]
+    fn notice_escapes_peer_names() {
+        let cases = [
+            ("R&D-PC", "R&amp;D-PC"),
+            ("<b>x</b>", "&lt;b&gt;x&lt;/b&gt;"),
+            (
+                "<a href=\"http://example.invalid\">x</a>",
+                "&lt;a href=&quot;http://example.invalid&quot;&gt;x&lt;/a&gt;",
+            ),
+            ("Office-Mac", "Office-Mac"),
+            ("Bob's \"Mac\"", "Bob&apos;s &quot;Mac&quot;"),
+        ];
+        for (raw, escaped) in cases {
+            let p = peer(raw);
+            assert!(
+                p.starts_with(&format!("\u{201c}{escaped}\u{201d} doesn't")),
+                "{p}"
+            );
+            let l = local(raw);
+            assert!(l.starts_with(&format!("{escaped} copied files,")), "{l}");
+            assert!(!p.contains("<b>") && !p.contains("<a ") && !l.contains("<a "));
         }
     }
 }

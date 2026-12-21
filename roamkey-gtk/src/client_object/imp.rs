@@ -22,6 +22,16 @@ pub struct ClientObject {
     #[property(name = "peer-commit", get, set, type = Option<String>, member = peer_commit)]
     #[property(name = "clipboard-send", get, set, type = bool, member = clipboard_send)]
     #[property(name = "clipboard-receive", get, set, type = bool, member = clipboard_receive)]
+    #[property(name = "file-send", get, set, type = bool, member = file_send)]
+    #[property(name = "file-receive", get, set, type = bool, member = file_receive)]
+    #[property(
+        name = "file-transfer-support",
+        get,
+        set,
+        type = u32,
+        member = file_transfer_support,
+        maximum = 2
+    )]
     #[property(name = "command-as-ctrl", get, set, type = bool, member = command_as_ctrl)]
     #[property(
         name = "require-crossing-modifier",

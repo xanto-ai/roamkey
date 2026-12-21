@@ -1,3 +1,4 @@
+pub mod autostart;
 mod capture;
 pub mod capture_test;
 pub mod client;
@@ -22,6 +23,7 @@ pub mod macos_tcc_probe;
 #[cfg(target_os = "macos")]
 pub mod macos_tcc_watch;
 mod network;
+mod notify;
 pub mod panic_log;
 pub mod service;
 #[cfg(windows)]

@@ -192,6 +192,18 @@
                             </child>
                           </object>
                         </child>
+                        <child>
+                          <object class="AdwActionRow" id="launch_at_login_row">
+                            <property name="title" translatable="yes">Launch at login</property>
+                            <property name="subtitle" translatable="yes">Start RoamKey in the background when you sign in</property>
+                            <property name="activatable">false</property>
+                            <child type="suffix">
+                              <object class="GtkSwitch" id="launch_at_login_switch">
+                                <property name="valign">center</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
                       </object>
                     </child>
                     <child>

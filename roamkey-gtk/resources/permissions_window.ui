@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <requires lib="libadwaita" version="1.0"/>
+  <template class="PermissionsWindow" parent="AdwWindow">
+    <property name="resizable">False</property>
+    <property name="default-width">560</property>
+    <property name="title" translatable="yes">Set Up RoamKey</property>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <style>
+              <class name="flat"/>
+            </style>
+          </object>
+        </child>
+        <property name="content">
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">18</property>
+            <property name="margin-start">24</property>
+            <property name="margin-end">24</property>
+            <property name="margin-top">6</property>
+            <property name="margin-bottom">24</property>
+            <child>
+              <object class="GtkImage">
+                <property name="icon-name">com.roamkey.RoamKey</property>
+                <property name="pixel-size">64</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="headline">
+                <property name="wrap">True</property>
+                <property name="justify">center</property>
+                <style>
+                  <class name="title-2"/>
+                </style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="summary">
+                <property name="wrap">True</property>
+                <property name="justify">center</property>
+                <property name="max-width-chars">60</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkListBox">
+                <property name="selection-mode">none</property>
+                <style>
+                  <class name="boxed-list"/>
+                </style>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Accessibility</property>
+                    <property name="subtitle" translatable="yes">Lets RoamKey move the pointer and type on this Mac while you control it from another computer.</property>
+                    <property name="activatable">False</property>
+                    <child type="prefix">
+                      <object class="GtkImage" id="accessibility_icon"/>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkLabel" id="accessibility_status"/>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkButton" id="accessibility_button">
+                        <property name="label" translatable="yes">Open Settings</property>
+                        <property name="valign">center</property>
+                        <signal name="clicked" handler="handle_open_accessibility" swapped="true"/>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Input Monitoring</property>
+                    <property name="subtitle" translatable="yes">Lets RoamKey follow this Mac's keyboard and mouse so they can move over to your other computers.</property>
+                    <property name="activatable">False</property>
+                    <child type="prefix">
+                      <object class="GtkImage" id="input_monitoring_icon"/>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkLabel" id="input_monitoring_status"/>
+                    </child>
+                    <child type="suffix">
+                      <object class="GtkButton" id="input_monitoring_button">
+                        <property name="label" translatable="yes">Open Settings</property>
+                        <property name="valign">center</property>
+                        <signal name="clicked" handler="handle_open_input_monitoring" swapped="true"/>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="restart_box">
+                <property name="orientation">vertical</property>
+                <property name="spacing">12</property>
+                <property name="visible">False</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">Accessibility is on, which is all RoamKey needs to work. Restart RoamKey to start using it; you can turn on Input Monitoring later.</property>
+                    <property name="wrap">True</property>
+                    <property name="justify">center</property>
+                    <property name="max-width-chars">60</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="restart_button">
+                    <property name="label" translatable="yes">Restart RoamKey</property>
+                    <property name="halign">center</property>
+                    <signal name="clicked" handler="handle_restart" swapped="true"/>
+                    <style>
+                      <class name="pill"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel" id="footer">
+                <property name="wrap">True</property>
+                <property name="justify">center</property>
+                <style>
+                  <class name="dim-label"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>

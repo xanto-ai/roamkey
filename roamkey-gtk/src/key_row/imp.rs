@@ -25,6 +25,14 @@ pub struct KeyRow {
     #[template_child]
     pub clipboard_send_switch: TemplateChild<Switch>,
     #[template_child]
+    pub file_send_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub file_send_switch: TemplateChild<Switch>,
+    #[template_child]
+    pub file_receive_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub file_receive_switch: TemplateChild<Switch>,
+    #[template_child]
     pub settings_summary: TemplateChild<Label>,
     #[template_child]
     pub fingerprint_row: TemplateChild<ActionRow>,
@@ -39,6 +47,10 @@ pub struct KeyRow {
     pub sensitivity_handler: RefCell<Option<glib::SignalHandlerId>>,
     pub clipboard_receive_handler: RefCell<Option<glib::SignalHandlerId>>,
     pub clipboard_send_handler: RefCell<Option<glib::SignalHandlerId>>,
+    pub file_send_handler: RefCell<Option<glib::SignalHandlerId>>,
+    pub file_receive_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Subtitles of the two file rows as written in the .ui file.
+    pub file_normal_subtitles: RefCell<Option<(String, String)>>,
     /// Property-notify handlers we connect on the bound KeyObject
     /// so per-row widget state tracks in-place mutations from
     /// `Window::set_authorized_keys`. Disconnected in `unbind` to
@@ -127,6 +139,33 @@ impl ObjectImpl for KeyRow {
         ));
         self.clipboard_send_handler
             .replace(Some(clipboard_send_handler));
+
+        let file_send_handler = self.file_send_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-file-send-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.file_send_handler.replace(Some(file_send_handler));
+
+        let file_receive_handler = self.file_receive_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-file-receive-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.file_receive_handler
+            .replace(Some(file_receive_handler));
     }
 
     fn signals() -> &'static [glib::subclass::Signal] {
@@ -144,6 +183,12 @@ impl ObjectImpl for KeyRow {
                     .param_types([bool::static_type()])
                     .build(),
                 Signal::builder("request-clipboard-send-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-file-send-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-file-receive-change")
                     .param_types([bool::static_type()])
                     .build(),
             ]

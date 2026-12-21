@@ -8,6 +8,7 @@
     <file compressed="true" preprocess="xml-stripblanks">key_row.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">clipboard_privacy_window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">lock_recovery_window.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks">permissions_window.ui</file>
   </gresource>
   <gresource prefix="/com/roamkey/RoamKey/icons">
     <file compressed="true" preprocess="xml-stripblanks">com.roamkey.RoamKey.svg</file>
