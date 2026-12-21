@@ -37,8 +37,7 @@ pub type Millis = u64;
 /// deciding anything about it.
 pub const OBSERVATION_MS: Millis = 3_000;
 
-/// How many distinct hosts a computer that belongs to nobody remembers
-/// per run (see [`JoinContext::hosts_seen`]); beyond that it simply
+/// How many distinct hosts a computer remembers per run (see [`JoinContext::hosts_seen`]); beyond that it simply
 /// counts as having seen several.
 pub const MAX_REMEMBERED_HOSTS: usize = 32;
 
@@ -72,9 +71,10 @@ pub struct JoinContext<'a> {
     pub legacy_trusted: &'a BTreeSet<String>,
     /// Hosts the user declined during this run.
     pub declined: &'a BTreeSet<String>,
-    /// How many different hosts this computer has seen during this run
-    /// while belonging to nobody, including those in `hosts` (saturating
-    /// at [`MAX_REMEMBERED_HOSTS`]). Advertisements are unauthenticated:
+    /// How many different hosts this computer has seen during this run,
+    /// in whatever state it was in at the time (it may have been a host
+    /// itself, or trusted a legacy entry), including those in `hosts`
+    /// (saturating at [`MAX_REMEMBERED_HOSTS`]). Advertisements are unauthenticated:
     /// a forged withdrawal or role change can make a host vanish from
     /// `hosts`, so once two have been seen no host is joined without
     /// asking, even if only one is left.

@@ -55,6 +55,24 @@ struct AcceptedConnection {
 
 type AuthorizedKeys = Arc<RwLock<HashMap<String, IncomingPeerConfig>>>;
 
+/// Whether a peer with `fingerprint` is allowed in by `keys` right now.
+/// The one answer to that question: the handshake, the re-check after
+/// accept and the revocation of established sessions all use it, so a
+/// key that would not let a peer in does not keep its sessions open
+/// either.
+///
+/// `fingerprint` may be spelled any way (a removed configuration key, a
+/// group fingerprint); it is compared in its normalized form, which is
+/// exactly what [`crypto::generate_fingerprint`] produces for a
+/// presented certificate. Only an entry spelled that way authorizes:
+/// the configuration keeps keys as written, and an entry in another
+/// spelling (upper-case hex, surrounding spaces) has never been accepted
+/// by the handshake or by the file channel, which looks keys up the same
+/// way. An invalid fingerprint is never authorized.
+pub(crate) fn is_authorized(keys: &HashMap<String, IncomingPeerConfig>, fingerprint: &str) -> bool {
+    normalize_fingerprint(fingerprint).is_some_and(|fp| keys.contains_key(&fp))
+}
+
 /// Comparable form of a fingerprint: normalized when valid, otherwise a
 /// trimmed lower-case copy (which no valid fingerprint equals).
 fn fingerprint_key(raw: &str) -> String {
@@ -236,11 +254,7 @@ impl RoamKeyListener {
                         .iter()
                         .map(|c| crypto::generate_fingerprint(c))
                         .collect::<Vec<_>>();
-                    if authorized
-                        .read()
-                        .expect("lock")
-                        .contains_key(&fingerprints[0])
-                    {
+                    if is_authorized(&authorized.read().expect("lock"), &fingerprints[0]) {
                         Ok(())
                     } else {
                         let fingerprint = fingerprints.into_iter().next().expect("fingerprint");
@@ -592,7 +606,7 @@ fn spawn_accept_task(
                         // The handshake checked the authorized list; check
                         // again so a peer removed (and its sessions closed)
                         // while it was handshaking cannot slip in.
-                        if !authorized.read().expect("lock").contains_key(&fingerprint) {
+                        if !is_authorized(&authorized.read().expect("lock"), &fingerprint) {
                             log::warn!(
                                 "refusing {addr}: peer {fingerprint} is no longer authorized"
                             );
@@ -838,9 +852,12 @@ fn spawn_supervisor_task(
                 }
                 p = request_port_change_rx.recv() => {
                     let new_port = p.expect("channel closed");
+                    // Enumerate before tearing down: it can take seconds on
+                    // some Windows machines, and the old listeners keep
+                    // accepting on the old port until the new ones bind.
+                    let addrs = listenable_addrs().await.unwrap_or_default();
                     listeners.clear(); // Drop aborts each accept task
                     let mut bound = 0usize;
-                    let addrs = listenable_addrs().await.unwrap_or_default();
                     for ip in &addrs {
                         match try_bind_listener(*ip, new_port, &cfg).await {
                             Ok(l) => {
@@ -1098,6 +1115,81 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    /// A port change must not leave the machine unreachable while the
+    /// interfaces are enumerated (seconds on some Windows machines): the
+    /// address list comes first, the old listeners are dropped after.
+    /// The supervisor binds real sockets, so the order is checked on the
+    /// source of its port-change arm.
+    #[test]
+    fn port_change_enumerates_before_dropping_listeners() {
+        let source = include_str!("listen.rs");
+        let code = source.split(concat!("#[cfg(", "test)]")).next().unwrap();
+        let arm = code
+            .split(concat!("p = request_port_change_rx", ".recv() =>"))
+            .nth(1)
+            .expect("port-change arm");
+        let enumerate = arm
+            .find(concat!("listenable_addrs()", ".await"))
+            .expect("enumerates");
+        let clear = arm.find(concat!("listeners", ".clear()")).expect("clears");
+        let bind = arm.find(concat!("try_bind_", "listener(")).expect("binds");
+        assert!(enumerate < clear, "listeners dropped before enumerating");
+        assert!(clear < bind, "old listeners must be gone before rebinding");
+    }
+
+    fn keys(entries: &[&str]) -> HashMap<String, IncomingPeerConfig> {
+        entries
+            .iter()
+            .map(|k| {
+                (
+                    (*k).to_owned(),
+                    IncomingPeerConfig::new_authorized("sample-peer".into()),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn only_the_presented_spelling_authorizes() {
+        let presented = FP_A; // what generate_fingerprint yields: lower-case
+        let upper = FP_A.to_uppercase();
+        assert_eq!(normalize_fingerprint(presented).as_deref(), Some(presented));
+
+        // The lower-case entry lets the peer in, whatever spelling asks.
+        let lower_only = keys(&[FP_A]);
+        assert!(is_authorized(&lower_only, presented));
+        assert!(is_authorized(&lower_only, &upper));
+        assert!(is_authorized(&lower_only, &format!(" {FP_A} ")));
+        // An upper-case entry never did in the handshake, and still does not.
+        let upper_only = keys(&[&upper]);
+        assert!(!is_authorized(&upper_only, presented));
+        assert!(!is_authorized(&upper_only, &upper));
+        // Other peers and malformed values are never authorized.
+        assert!(!is_authorized(&lower_only, FP_B));
+        assert!(!is_authorized(
+            &keys(&["not-a-fingerprint"]),
+            "not-a-fingerprint"
+        ));
+        assert!(!is_authorized(&lower_only, ""));
+    }
+
+    #[test]
+    fn removing_the_lower_case_twin_revokes_the_peer() {
+        let upper = FP_A.to_uppercase();
+        let mut both = keys(&[FP_A, &upper]);
+        assert!(is_authorized(&both, FP_A));
+        // Removing the upper-case twin changes nothing.
+        let mut without_upper = both.clone();
+        without_upper.remove(&upper);
+        assert!(is_authorized(&without_upper, FP_A));
+        // Removing the lower-case one leaves only an entry the handshake
+        // never accepts, so the peer counts as no longer authorized and its
+        // sessions are closed rather than kept.
+        both.remove(FP_A);
+        assert!(!is_authorized(&both, FP_A));
+        assert!(!is_authorized(&both, &upper));
     }
 
     #[tokio::test]

@@ -314,10 +314,13 @@ pub struct GroupState {
     user_removed: BTreeSet<String>,
     incoming: BTreeMap<String, u32>,
     declined: BTreeSet<String>,
-    /// Distinct hosts seen during this run while belonging to nobody, at
-    /// most [`MAX_REMEMBERED_HOSTS`]; `hosts_seen_full` once more turned
-    /// up. Never forgotten during the run, so a forged withdrawal cannot
-    /// make "two hosts" look like "one host" (see [`crate::roles`]).
+    /// Distinct other computers seen advertising the host role during
+    /// this run, in any state of this computer (host, member, legacy
+    /// trusted, nobody's), at most [`MAX_REMEMBERED_HOSTS`];
+    /// `hosts_seen_full` once more turned up. Never forgotten during the
+    /// run, so a forged withdrawal cannot make "two hosts" look like "one
+    /// host" (see [`crate::roles`]). Only consulted while belonging to
+    /// nobody.
     hosts_seen: BTreeSet<String>,
     hosts_seen_full: bool,
     /// Disputed fingerprints already warned about (one warning each per
@@ -439,6 +442,8 @@ impl GroupState {
             Input::Authorized(entries) => self.set_authorized(entries),
             Input::LocalIdentity(local) => {
                 self.me = untrusted_key(&local.fingerprint);
+                // This computer's own advertisement never counts.
+                self.hosts_seen.remove(&self.me);
                 self.local = local;
             }
         }
@@ -496,6 +501,9 @@ impl GroupState {
         } else if self.disputed_warned.remove(&fp) {
             log::info!("advertisements for {fp} agree again");
         }
+        if advert.role == Role::Host {
+            self.remember_host(&fp);
+        }
         let now = self.now;
         match self.peers.get_mut(&fp) {
             Some(peer) => {
@@ -525,6 +533,22 @@ impl GroupState {
                     },
                 );
             }
+        }
+    }
+
+    /// Remember another computer advertising the host role, whatever this
+    /// computer's own state: the memory must already hold every host by
+    /// the time this computer comes to belong to nobody (stepping down as
+    /// host, its last legacy authorization removed), or a forged
+    /// withdrawal made earlier could leave only one host in it.
+    fn remember_host(&mut self, fp: &str) {
+        if self.hosts_seen.contains(fp) {
+            return;
+        }
+        if self.hosts_seen.len() < MAX_REMEMBERED_HOSTS {
+            self.hosts_seen.insert(fp.to_owned());
+        } else {
+            self.hosts_seen_full = true;
         }
     }
 
@@ -791,18 +815,6 @@ impl GroupState {
         } else {
             BTreeSet::new()
         };
-        if self.settings.owner.is_none() && legacy.is_empty() {
-            for host in &hosts {
-                if self.hosts_seen.contains(&host.fingerprint) {
-                    continue;
-                }
-                if self.hosts_seen.len() < MAX_REMEMBERED_HOSTS {
-                    self.hosts_seen.insert(host.fingerprint.clone());
-                } else {
-                    self.hosts_seen_full = true;
-                }
-            }
-        }
         let hosts_seen = if self.hosts_seen_full {
             MAX_REMEMBERED_HOSTS + 1
         } else {
@@ -1995,12 +2007,95 @@ mod tests {
     }
 
     #[test]
-    fn hosts_seen_while_owned_do_not_count_later() {
-        // Hosts are only remembered while belonging to nobody.
+    fn hosts_seen_while_owned_are_remembered_too() {
+        // Remembered in every state, so they still count once this
+        // computer comes to belong to nobody.
         let mut b = joined_member();
         b.see(advert(9, Role::Host, None));
         b.advance(OBSERVATION_MS);
-        assert_eq!(b.state.hosts_seen, BTreeSet::from([fp(1)]));
+        assert_eq!(b.state.hosts_seen, BTreeSet::from([fp(1), fp(9)]));
+        // Its own advertisement never counts, nor a computer that is not
+        // advertising the host role.
+        b.see(advert(2, Role::Host, None));
+        b.see(advert(5, Role::Standby, None));
+        assert_eq!(b.state.hosts_seen, BTreeSet::from([fp(1), fp(9)]));
+    }
+
+    #[test]
+    fn host_that_saw_two_hosts_asks_after_stepping_down() {
+        // Computer 2 is a host while hosts 1 and 3 are around.
+        let mut b = Harness::host(2);
+        b.see(advert(1, Role::Host, None));
+        b.see(advert(3, Role::Host, None));
+        b.advance(60_000);
+        // Possibly a forged goodbye for host 1, long before stepping down.
+        b.remove(1);
+        b.advance(60_000);
+        b.request(Request::ExitHost);
+        b.advance(60_000);
+        assert!(authorizes(&b.log).is_empty());
+        assert_eq!(b.state.role(), Role::Standby);
+        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+    }
+
+    #[test]
+    fn host_that_saw_one_other_host_joins_it_after_stepping_down() {
+        // Two hosts, 1 and 2; computer 2 steps down. Apart from itself it
+        // only ever saw host 1, so it joins host 1 as before.
+        let mut b = Harness::host(2);
+        b.see(advert(2, Role::Host, None)); // its own advertisement
+        b.see(advert(1, Role::Host, None));
+        b.advance(60_000);
+        b.request(Request::ExitHost);
+        b.advance(OBSERVATION_MS);
+        assert_eq!(authorizes(&b.log), vec![fp(1)]);
+        assert_eq!(b.state.role(), Role::Member);
+        assert_eq!(b.state.settings().owner, Some(fp(1)));
+    }
+
+    #[test]
+    fn last_legacy_authorization_removed_after_two_hosts_asks() {
+        let legacy = vec![AuthorizedEntry {
+            fingerprint: fp(9),
+            name: "sample-old".into(),
+        }];
+        let settings = GroupSettings {
+            role: Role::Member,
+            ..GroupSettings::default()
+        };
+        let mut b = Harness::with(2, settings, legacy, Vec::new());
+        b.see(advert(1, Role::Host, None));
+        b.see(advert(3, Role::Host, None));
+        b.advance(60_000);
+        // Possibly a forged goodbye for host 1; then the user removes the
+        // last legacy authorization in the settings.
+        b.remove(1);
+        b.advance(60_000);
+        b.authorized.clear();
+        b.run(Input::Authorized(Vec::new()));
+        b.advance(60_000);
+        assert!(authorizes(&b.log).is_empty());
+        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+    }
+
+    #[test]
+    fn last_legacy_authorization_removed_after_one_host_joins_it() {
+        let legacy = vec![AuthorizedEntry {
+            fingerprint: fp(9),
+            name: "sample-old".into(),
+        }];
+        let settings = GroupSettings {
+            role: Role::Member,
+            ..GroupSettings::default()
+        };
+        let mut b = Harness::with(2, settings, legacy, Vec::new());
+        b.see(advert(3, Role::Host, None));
+        b.advance(60_000);
+        assert!(authorizes(&b.log).is_empty());
+        b.authorized.clear();
+        b.run(Input::Authorized(Vec::new()));
+        b.advance(1);
+        assert_eq!(authorizes(&b.log), vec![fp(3)]);
     }
 
     #[test]
