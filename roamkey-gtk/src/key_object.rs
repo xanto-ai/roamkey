@@ -19,6 +19,8 @@ impl KeyObject {
             .property("last-hostname", peer.last_hostname.unwrap_or_default())
             .property("clipboard-receive", peer.clipboard_receive)
             .property("clipboard-send", peer.clipboard_send)
+            .property("file-send", peer.file_send)
+            .property("file-receive", peer.file_receive)
             .build()
     }
 

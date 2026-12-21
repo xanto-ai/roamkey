@@ -36,7 +36,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use roamkey_ipc::ClientHandle;
-use roamkey_proto::FileOffer;
+use roamkey_proto::{CAP_FILE_DRAG_V1, FileOffer, PROTOCOL_CAPABILITIES};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -47,6 +47,8 @@ use webrtc_dtls::crypto::Certificate;
 
 use self::archive::Progress;
 use self::tls::AuthorizedPeers;
+// Also reached by `drag` through `use super::*`.
+use crate::notify::notify;
 
 const STREAM_MAGIC: &[u8; 8] = b"MHXFER01";
 const REQ_FETCH: u8 = 1;
@@ -110,6 +112,32 @@ pub(crate) enum TransferEvent {
 
 type BoxedRead = Box<dyn AsyncRead + Send + Unpin>;
 
+/// Whether a peer announcing `capabilities` in its Hello takes part in
+/// file transfer (drag-and-drop and file paste).
+pub(crate) fn peer_supports_file_transfer(capabilities: u32) -> bool {
+    capabilities & CAP_FILE_DRAG_V1 != 0
+}
+
+/// Whether this build can receive files (drop them, put them on the
+/// pasteboard). Derived from the advertised capabilities so a platform
+/// gains support by advertising the bit.
+pub(crate) fn local_file_transfer_supported() -> bool {
+    peer_supports_file_transfer(PROTOCOL_CAPABILITIES)
+}
+
+/// What [`FileTransfer::offer_remote`] did with a peer's offer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RemoteOffer {
+    /// Our own offer came back around a loop.
+    Ignored,
+    /// The next paste downloads it.
+    Armed,
+    /// This device cannot paste files: only remembered as relayable so
+    /// another peer can still pull it through us. `first` is true the
+    /// first time this offer was seen (tell the user once per offer).
+    Unsupported { first: bool },
+}
+
 #[derive(Default)]
 struct Offers {
     local: HashMap<u64, Arc<Vec<PathBuf>>>,
@@ -118,6 +146,25 @@ struct Offers {
 }
 
 impl Offers {
+    /// Record a remote offer as relayable through this device.
+    fn register_remote(
+        &mut self,
+        offer_id: u64,
+        upstream: Upstream,
+        paste_supported: bool,
+    ) -> RemoteOffer {
+        if self.local.contains_key(&offer_id) {
+            return RemoteOffer::Ignored;
+        }
+        let first = self.relayed.insert(offer_id, upstream).is_none();
+        self.remember(offer_id);
+        if paste_supported {
+            RemoteOffer::Armed
+        } else {
+            RemoteOffer::Unsupported { first }
+        }
+    }
+
     fn remember(&mut self, id: u64) {
         self.order.retain(|&o| o != id);
         self.order.push_back(id);
@@ -301,20 +348,30 @@ impl FileTransfer {
         generation == self.local_generation
     }
 
-    /// A peer offered files: remember where to pull them from and make
-    /// the next ⌘V on this device download them.
-    pub(crate) fn offer_remote(&mut self, offer: FileOffer, upstream: Upstream) {
-        let mut offers = self.ctx.offers.lock().expect("lock");
-        if offers.local.contains_key(&offer.id) {
-            // Our own offer came back around a loop.
-            return;
+    /// A peer offered files: remember where to pull them from and, where
+    /// this device can paste files, make the next ⌘V download them.
+    /// Elsewhere the offer is only kept for relaying and the paste key is
+    /// left alone.
+    pub(crate) fn offer_remote(&mut self, offer: FileOffer, upstream: Upstream) -> RemoteOffer {
+        let outcome = self.ctx.offers.lock().expect("lock").register_remote(
+            offer.id,
+            upstream.clone(),
+            local_file_transfer_supported(),
+        );
+        match outcome {
+            RemoteOffer::Armed => {
+                log::info!("clipboard now holds remote {offer}; next ⌘V downloads it");
+                self.armed = Some((offer, upstream));
+                input_capture::paste_hook::set_armed(true);
+            }
+            RemoteOffer::Unsupported { .. } => {
+                // A previously armed offer is superseded by this copy.
+                self.disarm();
+                log::info!("peer copied {offer}; file paste is not supported on this device");
+            }
+            RemoteOffer::Ignored => {}
         }
-        offers.relayed.insert(offer.id, upstream.clone());
-        offers.remember(offer.id);
-        drop(offers);
-        log::info!("clipboard now holds remote {offer}; next ⌘V downloads it");
-        self.armed = Some((offer, upstream));
-        input_capture::paste_hook::set_armed(true);
+        outcome
     }
 
     /// The clipboard changed to something else (local copy or remote text).
@@ -480,27 +537,6 @@ fn human_bytes(bytes: u64) -> String {
     } else {
         format!("{value:.1} {}", UNITS[unit])
     }
-}
-
-/// Best-effort user notification for long or failed transfers.
-fn notify(message: &str) {
-    #[cfg(target_os = "macos")]
-    {
-        let script = format!(
-            "display notification \"{}\" with title \"RoamKey\"",
-            message.replace('\\', "\\\\").replace('"', "\\\"")
-        );
-        if let Err(e) = std::process::Command::new("osascript")
-            .args(["-e", &script])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-        {
-            log::debug!("notification failed: {e}");
-        }
-    }
-    #[cfg(not(target_os = "macos"))]
-    log::info!("{message}");
 }
 
 /// Root of staged downloads.
@@ -706,7 +742,7 @@ async fn check_status<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<()> {
         )),
         STATUS_DENIED => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "peer does not send its clipboard to this device",
+            "peer does not send files to this device",
         )),
         other => Err(io::Error::other(format!("unexpected status {other}"))),
     }
@@ -742,7 +778,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
                 .read()
                 .unwrap()
                 .get(&fingerprint)
-                .is_some_and(|peer| peer.clipboard_send);
+                .is_some_and(|peer| peer.file_send);
             let source = allowed
                 .then(|| ctx.drags.lock().unwrap().take(id, &fingerprint))
                 .flatten();
@@ -755,14 +791,13 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
             drag::serve(&ctx, source, &mut stream).await
         }
         REQ_FETCH => {
-            // Same gate as reverse clipboard sync: only peers we send our
-            // clipboard to may fetch our files.
+            // Only peers we send files to may fetch our files.
             let allowed = ctx
                 .authorized
                 .read()
                 .expect("lock")
                 .get(&fingerprint)
-                .is_some_and(|p| p.clipboard_send);
+                .is_some_and(|p| p.file_send);
             let known = {
                 let offers = ctx.offers.lock().expect("lock");
                 offers.local.contains_key(&id) || offers.relayed.contains_key(&id)
@@ -824,13 +859,25 @@ mod tests {
         crate::crypto::certificate_fingerprint(cert)
     }
 
-    /// Peers authorized on a node, with their `clipboard_send` flag.
+    /// Peers authorized on a node, with their `file_send` flag. The
+    /// clipboard gates stay off: files must not depend on them.
     fn authorized(peers: &[(&Certificate, bool)]) -> AuthorizedPeers {
+        authorized_with(
+            &peers
+                .iter()
+                .map(|(c, send)| (*c, false, *send))
+                .collect::<Vec<_>>(),
+        )
+    }
+
+    /// Peers with explicit `(clipboard_send, file_send)` flags.
+    fn authorized_with(peers: &[(&Certificate, bool, bool)]) -> AuthorizedPeers {
         let map = peers
             .iter()
-            .map(|(c, send)| {
+            .map(|(c, clipboard_send, file_send)| {
                 let config = IncomingPeerConfig {
-                    clipboard_send: *send,
+                    clipboard_send: *clipboard_send,
+                    file_send: *file_send,
                     ..Default::default()
                 };
                 (fp(c), config)
@@ -907,7 +954,96 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fetch_requires_clipboard_send_and_a_pinned_server() {
+    async fn fetch_follows_file_send_not_clipboard_send() {
+        let (a, b) = (cert(), cert());
+        let upstream = |addr| Upstream::Client {
+            addr,
+            fingerprint: fp(&a),
+        };
+
+        // Files off, clipboard on: the fetch is refused.
+        let (ctx_a, _rx_a, addr_a) = node(&a, authorized_with(&[(&b, true, false)])).await;
+        let (ctx_b, _rx_b, _) = node(&b, authorized(&[])).await;
+        let (id, src) = share(&ctx_a, b"files off");
+        let err = open_upstream(&ctx_b, &upstream(addr_a), id)
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        let _ = std::fs::remove_dir_all(src);
+
+        // Clipboard off, files on: the fetch succeeds.
+        let (ctx_a, _rx_a, addr_a) = node(&a, authorized_with(&[(&b, false, true)])).await;
+        let (id, src) = share(&ctx_a, b"files on");
+        let stream = open_upstream(&ctx_b, &upstream(addr_a), id).await.unwrap();
+        assert_eq!(receive(stream).await.unwrap(), b"files on");
+        let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[test]
+    fn unsupported_device_keeps_offer_for_relay_without_arming_paste() {
+        use input_event::{Event, KeyboardEvent};
+        use paste_filter::{PasteFilter, PasteKey};
+
+        let upstream = Upstream::Incoming {
+            addr: "192.0.2.1:4252".parse().unwrap(),
+        };
+        let mut offers = Offers::default();
+        let outcome = offers.register_remote(7, upstream.clone(), false);
+        assert_eq!(outcome, RemoteOffer::Unsupported { first: true });
+        // Still relayable for a peer that pulls through this device.
+        assert!(offers.relayed.contains_key(&7));
+        // The same offer arriving over another route is not new.
+        assert_eq!(
+            offers.register_remote(7, upstream.clone(), false),
+            RemoteOffer::Unsupported { first: false }
+        );
+        assert_eq!(
+            offers.register_remote(8, upstream.clone(), false),
+            RemoteOffer::Unsupported { first: true }
+        );
+        // Supported devices arm the paste.
+        assert_eq!(
+            offers.register_remote(9, upstream.clone(), true),
+            RemoteOffer::Armed
+        );
+        // Our own offer coming back is ignored.
+        offers.local.insert(10, Arc::new(vec![]));
+        assert_eq!(
+            offers.register_remote(10, upstream, false),
+            RemoteOffer::Ignored
+        );
+
+        // Not armed ⇒ a forwarded ⌘V passes through to the focused app.
+        let key = |key, state| {
+            Event::Keyboard(KeyboardEvent::Key {
+                time: 0,
+                key,
+                state,
+            })
+        };
+        let mut filter = PasteFilter::default();
+        assert_eq!(filter.classify(&key(125, 1), false), PasteKey::Pass);
+        assert_eq!(filter.classify(&key(47, 1), false), PasteKey::Pass);
+        assert_eq!(filter.classify(&key(47, 0), false), PasteKey::Pass);
+    }
+
+    #[test]
+    fn file_transfer_support_follows_the_drag_capability() {
+        assert!(!peer_supports_file_transfer(0));
+        assert!(peer_supports_file_transfer(CAP_FILE_DRAG_V1));
+        assert!(!peer_supports_file_transfer(
+            roamkey_proto::CAP_ATOMIC_HANDOVER | roamkey_proto::CAP_TRANSACTIONAL_HANDOVER
+        ));
+        assert_eq!(
+            local_file_transfer_supported(),
+            cfg!(target_os = "macos"),
+            "only macOS advertises file transfer today"
+        );
+    }
+
+    #[tokio::test]
+    async fn fetch_requires_file_send_and_a_pinned_server() {
         let (a, b, impostor) = (cert(), cert(), cert());
         let (ctx_a, _rx_a, addr_a) = node(&a, authorized(&[(&b, false)])).await;
         let (ctx_b, _rx_b, _) = node(&b, authorized(&[])).await;
@@ -1142,7 +1278,7 @@ mod tests {
             .unwrap()
             .get_mut(&fp(&receiver))
             .unwrap()
-            .clipboard_send = true;
+            .file_send = true;
         assert!(run().await.is_err());
         assert_eq!(std::fs::read_dir(dest.path()).unwrap().count(), 0);
     }

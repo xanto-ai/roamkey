@@ -47,8 +47,8 @@ RoamKey 自身回放的鼠标移动仍可触发跨屏返回。
 
 #### macOS 跨机拖放文件
 
-参与拖放的 Mac 都要运行支持文件拖拽的版本。沿用每条连接的剪贴板发送和接收权限。
-要双向拖放，每台机器都要允许向对应设备发送、从对应设备接收。文件通过与键鼠服务同端口号的 TCP 连接传输。
+参与拖放的 Mac 都要运行支持文件拖拽的版本。权限看每条连接的文件发送和文件接收开关（`file_send`、`file_receive`），与文字剪贴板开关无关。
+要双向拖放，每台机器都要允许向对应设备发送文件、从对应设备接收文件。文件通过与键鼠服务同端口号的 TCP 连接传输。
 
 1. 在 Finder 或桌面选中一个或多个本地文件、文件夹，按住鼠标左键，拖过配置好的屏幕边缘。
 2. 跨屏后，光标旁会显示访达列表样式的小图标和圆角文件名标签。多选时会显示堆叠图标和总数。
@@ -116,6 +116,174 @@ sequenceDiagram
     Alice->>+Bob: Request Connection (secret)
     Bob-->>-Alice: Ack (Keyboard Layout)
 ```
+
+## Frontend and daemon messages
+
+The GUI and the daemon talk over the local IPC socket using the types in
+`roamkey-ipc/src/lib.rs`. The sharing, file-transfer and login settings use these
+messages.
+
+Requests (`FrontendRequest`), frontend to daemon:
+
+| Request | Effect |
+|---|---|
+| `SetClientFileSend(handle, bool)` | `file_send` of an outgoing client |
+| `SetClientFileReceive(handle, bool)` | `file_receive` of an outgoing client |
+| `SetIncomingPeerFileSend(fingerprint, bool)` | `file_send` of an authorized incoming peer |
+| `SetIncomingPeerFileReceive(fingerprint, bool)` | `file_receive` of an authorized incoming peer |
+| `SetLaunchAtLogin(bool)` | Setting `launch_at_login`; the daemon updates the login item and answers with `LaunchAtLogin` |
+
+Each change takes effect at once, is written to `config.toml`, and is echoed back
+as the client's state or the authorized-peers table. The text switches keep
+their own requests (`SetClientClipboardSend` and friends).
+
+Events (`FrontendEvent`), daemon to frontend:
+
+| Event | Meaning |
+|---|---|
+| `LaunchAtLogin(bool)` | Whether RoamKey is registered to start at login. Sent on sync and after `SetLaunchAtLogin` |
+| `LocalFileTransfer(bool)` | Whether this device supports file transfer. Sent on sync |
+| `IncomingPeerFileTransfer { fingerprint, supported }` | Whether an incoming peer supports file transfer. `Some` after its handshake, `None` once when it disconnects |
+| `FileTransferNotice(FileTransferNotice)` | `PeerUnsupported { peer }`: files were dragged towards a peer without file transfer. `LocalUnsupported { source }`: a peer copied files that this device cannot take, sent once per offer |
+
+For outgoing clients the same answer travels in `ClientState::file_transfer_supported`
+(`Option<bool>`, `None` until the handshake). Support is decided by the daemon from
+the peer's capability bits (`CAP_FILE_DRAG_V1`, see `file_transfer::peer_supports_file_transfer`);
+a platform gains file transfer by advertising that bit in
+`roamkey_proto::PROTOCOL_CAPABILITIES`, which currently happens on macOS only.
+The frontend never looks at capability bits. A `PeerUnsupported` notice also
+produces a system notification on macOS (`roamkey/src/notify.rs`).
+
+`ClientConfig::new_connection()` and `IncomingPeerConfig::new_authorized(description)`
+build the initial value of a new connection or authorization with all four sharing
+switches on. The `Default` implementations stay all-off, because older stored
+formats deserialize through them. Authorizing a fingerprint that already exists only
+updates its description.
+
+## Sharing permissions
+
+Text and files are checked against different switches, and each direction is
+checked on its own side:
+
+| Content | Outgoing (we send) | Incoming (we accept) |
+|---|---|---|
+| Clipboard text | `clipboard_send` | `clipboard_receive` |
+| File offers, file pulls, file drags | `file_send` | `file_receive` |
+
+Both switches exist per outgoing client (`ClientConfig`) and per authorized incoming
+peer (`IncomingPeerConfig`). For an incoming peer, `*_send` governs what is sent back
+over its inbound connection and `*_receive` what is accepted from it. The checks are
+in `roamkey/src/emulation.rs` (`incoming_may_send`, `incoming_may_receive`, which
+pick the key from the `ClipboardPayload` variant) and `roamkey/src/service.rs`
+(`handle_clipboard_received` for frames from outgoing clients, `handle_file_pull`,
+the drop handling), plus `RoamKeyConnection::may_send_drag` / `may_receive_drag` for
+drags. A pull for files we offered is allowed only while `file_send` is on.
+
+`config.toml` serialization: the file keys are always written; a stored entry without
+them takes the clipboard value of the same entry once on load (`TomlClient` to
+`ClientConfig` in `roamkey/src/config.rs`, and the `Deserialize` implementation of
+`IncomingPeerConfig`). Top-level `launch_at_login` (absent means true, only `false`
+is written) and `firewall_prompted` (absent means false, only `true` is written)
+live in the same file.
+
+## macOS permissions guide
+
+The "Set Up RoamKey" window (`roamkey-gtk/src/permissions_window.rs`, UI in
+`roamkey-gtk/resources/permissions_window.ui`) is a separate window, not part of the
+main window. It is compiled on macOS only.
+
+The logic is split so that the window can be rendered from fake data:
+
+- `macos_privacy::PermissionStatus { accessibility, input_monitoring }` is plain data.
+  `PermissionStatus::current()` reads the real state (`AXIsProcessTrusted`,
+  `CGPreflightListenEventAccess`); `missing()` lists what is not granted, in display
+  order. `Permission::open_settings()` opens the matching System Settings pane.
+- `macos_privacy::relaunch_decision(at_launch, now)` is a pure function returning
+  `RelaunchDecision::{NotNeeded, Wait { missing }, RelaunchNow}`. It is keyed on the
+  state at launch: a process that started with everything granted never restarts, so
+  the restarted process cannot loop.
+- `macos_privacy::should_show_guide_at_launch(at_launch)` opens the guide only when
+  Accessibility is missing; a false Input Monitoring preflight alone does not.
+- `macos_privacy::offer_manual_restart(at_launch, now, since_accessibility_granted)`
+  turns on the "Restart RoamKey" button when Accessibility was missing at launch, is
+  granted now, Input Monitoring still reads not granted, and at least
+  `MANUAL_RESTART_AFTER` (10 s) have passed.
+- `PermissionsWindow::show_state(status, GuidePhase)` only renders. `GuidePhase` is
+  `Waiting`, `Relaunching` or `ReopenManually` (the build is not inside an `.app`
+  bundle, see `can_relaunch()`).
+
+`permissions_window::show_guide` re-checks every second, registers Input Monitoring in
+the same process once Accessibility is on (`register_after_accessibility_granted`),
+and restarts via `relaunch_bundle()` when `relaunch_decision` says `RelaunchNow`.
+Nothing is persisted: every launch re-checks. `watch_accessibility_state` still quits
+the process when Accessibility is revoked while running.
+
+## Launch at login and hidden start
+
+`roamkey/src/autostart.rs` registers the login item: a LaunchAgent plist on macOS, the
+`HKCU\...\Run` value `RoamKey` via `reg.exe` on Windows, and
+`autostart/com.roamkey.RoamKey.desktop` on Linux. All three launch with `--hidden`.
+Paths are derived from `HOME` / `XDG_CONFIG_HOME`, so an instance with its own `HOME`
+never touches the real login items. `is_dev_build` skips registration for programs
+below a `target` directory and, on macOS, outside an `.app` bundle. The service calls
+`autostart::sync(config.launch_at_login())` at each start and after
+`SetLaunchAtLogin`.
+
+`--hidden` is a global argument. The GUI passes it to `roamkey_gtk::RunOptions`; the
+daemon child receives the same arguments and ignores it. `ROAMKEY_HIDDEN` has the same
+effect. `show_main_window_at_startup(hidden, has_tray)` still shows the window when
+there is no tray icon (Windows tray creation failed).
+
+On Windows, `ensure_firewall_rule` in `roamkey/src/main.rs` runs before the daemon is
+started: unless `firewall_prompted` is set, it checks the rule with
+`netsh advfirewall firewall show rule name=RoamKey verbose`, and if the program is not
+allowed for both TCP and UDP it runs `roamkey firewall` elevated through PowerShell
+`Start-Process -Verb RunAs`, then records `firewall_prompted = true`. The rule commands
+and output parsing in `roamkey/src/firewall.rs` are pure functions tested on every OS.
+
+## Importing the Mousehop configuration
+
+`config::import_legacy_config(new_dir, legacy_dir)` runs from `Config::new()` when
+`--config` is not given. It copies `config.toml` and `mousehop.pem` (as `roamkey.pem`)
+from the `mousehop` directory next to RoamKey's own when RoamKey has no configuration yet
+(no `roamkey.pem`, and `config.toml` missing or blank). The source is only read; on
+failure the files written so far are removed so the next start retries.
+
+## Development tools
+
+**Isolated daemon instances.** `scripts/dev-instance.sh` runs background instances that
+each have their own `HOME`, config, log and pid file, with the dummy capture and
+emulation backends, so they cannot disturb an installed RoamKey (it refuses port 4252).
+
+```sh
+export ROAMKEY_DEV_BASE="$(mktemp -d /tmp/rk.XXXXXX)"   # keep it short
+cargo build -p roamkey
+scripts/dev-instance.sh start a 4301
+scripts/dev-instance.sh status
+scripts/dev-instance.sh events a 2                      # print events for 2 s
+scripts/dev-instance.sh ipc a '<one-line JSON request>' 2
+scripts/dev-instance.sh path a config                   # home | config | socket | log | pid
+scripts/dev-instance.sh stop a
+```
+
+`ROAMKEY_DEV_BASE` must be a short path: the IPC socket lives under the instance `HOME`
+and the total path is limited to about 104 characters (the default macOS `mktemp -d`
+directory is too long). `ROAMKEY_BIN` selects the binary (default `target/debug/roamkey`).
+With `ROAMKEY_DEV_DEFAULT_CONFIG=1` no `--config` is passed, so the program looks in the
+instance's default location, which is how the Mousehop import is exercised.
+
+**UI snapshots.** `roamkey-gtk/examples/ui_snapshot.rs` renders a screen with fake data
+to a PNG without showing a window and without touching the daemon, the IPC socket, the
+single-instance lock or the config:
+
+```sh
+cargo run -p roamkey-gtk --example ui_snapshot -- list
+cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N]
+```
+
+`--dark` selects the dark style, `--scale` sets the pixel density (default 2). To add a
+screen, write a function returning the `gtk::Window` and add one line to `SCREENS`;
+widgets that are private to the crate are reached through `roamkey_gtk::dev_snapshot`.
 
 ## Problems
 The general Idea is to have a bidirectional connection by default, meaning

@@ -92,7 +92,8 @@ fn main() {
 }
 
 fn run() -> Result<(), RoamKeyError> {
-    let config = config::Config::new()?;
+    #[allow(unused_mut)] // mutated only by the Windows firewall prompt
+    let mut config = config::Config::new()?;
     match config.command() {
         Some(command) => match command {
             Command::TestEmulation(args) => run_async(emulation_test::run(config, args))?,
@@ -126,9 +127,13 @@ fn run() -> Result<(), RoamKeyError> {
         None => {
             //  otherwise start the service as a child process and
             //  run a frontend
+            #[cfg(feature = "gtk")]
+            let options = roamkey_gtk::RunOptions {
+                hidden: config.hidden(),
+            };
             #[cfg(all(feature = "gtk", unix))]
             {
-                run_gui_with_daemon_supervision()?;
+                run_gui_with_daemon_supervision(options)?;
             }
             #[cfg(all(feature = "gtk", not(unix)))]
             {
@@ -136,8 +141,10 @@ fn run() -> Result<(), RoamKeyError> {
                 // daemon supervisor (the screensaver-panic crash this
                 // guards against is macOS-specific). Keep the original
                 // spawn → run → kill lifecycle.
+                #[cfg(windows)]
+                ensure_firewall_rule(&mut config);
                 let mut service = start_service()?;
-                let res = roamkey_gtk::run(gui_build_info());
+                let res = roamkey_gtk::run_with_options(gui_build_info(), options);
                 let _ = service.kill();
                 let _ = service.wait();
                 res?;
@@ -207,7 +214,7 @@ fn gui_build_info() -> roamkey_gtk::BuildInfo {
 /// The supervisor polls `try_wait` rather than blocking on `wait` so
 /// the quit path can take the lock to terminate the current child.
 #[cfg(all(unix, feature = "gtk"))]
-fn run_gui_with_daemon_supervision() -> Result<(), RoamKeyError> {
+fn run_gui_with_daemon_supervision(options: roamkey_gtk::RunOptions) -> Result<(), RoamKeyError> {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -279,7 +286,7 @@ fn run_gui_with_daemon_supervision() -> Result<(), RoamKeyError> {
             .ok()
     };
 
-    let res = roamkey_gtk::run(gui_build_info());
+    let res = roamkey_gtk::run_with_options(gui_build_info(), options);
 
     // GUI exited (user quit). Stop the supervisor and tear down the
     // current daemon child with the same bounded SIGINT → SIGKILL
@@ -316,6 +323,59 @@ fn run_gui_with_daemon_supervision() -> Result<(), RoamKeyError> {
 
     res?;
     Ok(())
+}
+
+/// Windows GUI start, before the daemon: if RoamKey's firewall rule does
+/// not allow this program yet and the user was never asked, ask once for
+/// elevation to run `roamkey firewall`. The question is recorded whatever
+/// the outcome (allowed, declined, failed) so it never repeats; the user
+/// can still run `roamkey firewall` later. Never fails startup.
+#[cfg(all(windows, feature = "gtk"))]
+fn ensure_firewall_rule(config: &mut Config) {
+    use roamkey::firewall::windows;
+
+    if config.firewall_prompted() {
+        return;
+    }
+    // Recording the answer rewrites the whole config file; if the file
+    // exists but could not be parsed, that would wipe the user's content.
+    if config.config_file_unreadable() {
+        log::warn!(
+            "firewall check skipped: {:?} exists but could not be parsed; \
+             it will be asked again after the file is fixed",
+            config.config_path()
+        );
+        return;
+    }
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => {
+            log::warn!("firewall check skipped: cannot determine the program path: {e}");
+            return;
+        }
+    };
+    match windows::is_allowed(&exe) {
+        Ok(true) => {
+            log::debug!("firewall rule already allows {}", exe.display());
+            return;
+        }
+        Ok(false) => {}
+        Err(e) => log::warn!("could not check the firewall rule: {e}"),
+    }
+    log::info!(
+        "asking for elevation to allow {} through Windows Firewall",
+        exe.display()
+    );
+    match windows::request_elevation(&exe) {
+        Ok(true) => log::info!("firewall rule added"),
+        // Includes the user declining the UAC prompt.
+        Ok(false) => log::info!("firewall rule not added (declined or failed)"),
+        Err(e) => log::warn!("could not start the elevation prompt: {e}"),
+    }
+    config.set_firewall_prompted(true);
+    if let Err(e) = run_async(config.write_back()) {
+        log::warn!("could not record the firewall prompt: {e}");
+    }
 }
 
 async fn run_service(config: Config) -> Result<(), ServiceError> {

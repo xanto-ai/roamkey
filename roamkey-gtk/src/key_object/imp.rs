@@ -36,6 +36,19 @@ pub struct KeyObject {
     /// [`roamkey_ipc::IncomingPeerConfig::clipboard_send`].
     #[property(name = "clipboard-send", get, set, type = bool)]
     pub clipboard_send: Cell<bool>,
+    /// Whether this device's files may be sent to this peer. Mirrors
+    /// [`roamkey_ipc::IncomingPeerConfig::file_send`].
+    #[property(name = "file-send", get, set, type = bool)]
+    pub file_send: Cell<bool>,
+    /// Whether files from this peer may be received. Mirrors
+    /// [`roamkey_ipc::IncomingPeerConfig::file_receive`].
+    #[property(name = "file-receive", get, set, type = bool)]
+    pub file_receive: Cell<bool>,
+    /// Peer file-transfer support: 0 = unknown, 1 = supported,
+    /// 2 = unsupported (see `client_object::FILE_SUPPORT_*`). Driven by
+    /// `FrontendEvent::IncomingPeerFileTransfer`, not by config.
+    #[property(name = "file-transfer-support", get, set, type = u32, maximum = 2)]
+    pub file_transfer_support: Cell<u32>,
 }
 
 impl Default for KeyObject {
@@ -49,6 +62,9 @@ impl Default for KeyObject {
             last_hostname: RefCell::new(String::new()),
             clipboard_receive: Cell::new(false),
             clipboard_send: Cell::new(false),
+            file_send: Cell::new(false),
+            file_receive: Cell::new(false),
+            file_transfer_support: Cell::new(0),
         }
     }
 }

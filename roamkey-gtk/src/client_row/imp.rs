@@ -21,6 +21,14 @@ pub struct ClientRow {
     #[template_child]
     pub clipboard_receive_switch: TemplateChild<gtk::Switch>,
     #[template_child]
+    pub file_send_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub file_send_switch: TemplateChild<gtk::Switch>,
+    #[template_child]
+    pub file_receive_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub file_receive_switch: TemplateChild<gtk::Switch>,
+    #[template_child]
     pub command_as_ctrl_row: TemplateChild<ActionRow>,
     #[template_child]
     pub command_as_ctrl_switch: TemplateChild<gtk::Switch>,
@@ -52,6 +60,11 @@ pub struct ClientRow {
     set_state_handler: RefCell<Option<SignalHandlerId>>,
     pub clipboard_send_handler: RefCell<Option<SignalHandlerId>>,
     pub clipboard_receive_handler: RefCell<Option<SignalHandlerId>>,
+    pub file_send_handler: RefCell<Option<SignalHandlerId>>,
+    pub file_receive_handler: RefCell<Option<SignalHandlerId>>,
+    /// Subtitles of the two file rows as written in the .ui file,
+    /// restored when the "not supported" notes go away.
+    file_normal_subtitles: RefCell<Option<(String, String)>>,
     pub command_as_ctrl_handler: RefCell<Option<SignalHandlerId>>,
     pub require_crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
     pub crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
@@ -161,6 +174,30 @@ impl ObjectImpl for ClientRow {
             }
         ));
         self.clipboard_receive_handler.replace(Some(handler));
+        let handler = self.file_send_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-file-send-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.file_send_handler.replace(Some(handler));
+        let handler = self.file_receive_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-file-receive-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.file_receive_handler.replace(Some(handler));
         let handler = self.command_as_ctrl_switch.connect_state_set(clone!(
             #[weak(rename_to = row)]
             self,
@@ -253,6 +290,12 @@ impl ObjectImpl for ClientRow {
                     .param_types([bool::static_type()])
                     .build(),
                 Signal::builder("request-clipboard-receive-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-file-send-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-file-receive-change")
                     .param_types([bool::static_type()])
                     .build(),
                 Signal::builder("request-command-as-ctrl-change")
@@ -397,6 +440,73 @@ impl ClientRow {
             .expect("client object")
             .set_clipboard_receive(value);
         self.clipboard_receive_switch.unblock_signal(handler);
+    }
+
+    /// Push a server-originated `file-send` value into the switch
+    /// without retriggering the user-change signal.
+    pub(super) fn set_file_send(&self, value: bool) {
+        let handler = self.file_send_handler.borrow();
+        let handler = handler.as_ref().expect("signal handler");
+        self.file_send_switch.block_signal(handler);
+        self.client_object
+            .borrow_mut()
+            .as_mut()
+            .expect("client object")
+            .set_file_send(value);
+        self.file_send_switch.unblock_signal(handler);
+    }
+
+    /// Push a server-originated `file-receive` value into the switch
+    /// without retriggering the user-change signal.
+    pub(super) fn set_file_receive(&self, value: bool) {
+        let handler = self.file_receive_handler.borrow();
+        let handler = handler.as_ref().expect("signal handler");
+        self.file_receive_switch.block_signal(handler);
+        self.client_object
+            .borrow_mut()
+            .as_mut()
+            .expect("client object")
+            .set_file_receive(value);
+        self.file_receive_switch.unblock_signal(handler);
+    }
+
+    /// Show the note and disable the two file switches when this
+    /// computer or the peer can't transfer files; restore the normal
+    /// text otherwise. Never touches the switches' stored values.
+    pub(super) fn refresh_file_gate(&self, gate: crate::client_object::FileGate) {
+        use crate::client_object::{
+            FILE_LOCAL_UNSUPPORTED_TEXT, FILE_PEER_UNSUPPORTED_TEXT, FileGate,
+        };
+        let mut normal = self.file_normal_subtitles.borrow_mut();
+        let (send_normal, receive_normal) = normal.get_or_insert_with(|| {
+            (
+                self.file_send_row
+                    .subtitle()
+                    .unwrap_or_default()
+                    .to_string(),
+                self.file_receive_row
+                    .subtitle()
+                    .unwrap_or_default()
+                    .to_string(),
+            )
+        });
+        let (send_text, receive_text, usable) = match gate {
+            FileGate::Available => (send_normal.as_str(), receive_normal.as_str(), true),
+            FileGate::PeerUnsupported => (
+                FILE_PEER_UNSUPPORTED_TEXT,
+                FILE_PEER_UNSUPPORTED_TEXT,
+                false,
+            ),
+            FileGate::LocalUnsupported => (
+                FILE_LOCAL_UNSUPPORTED_TEXT,
+                FILE_LOCAL_UNSUPPORTED_TEXT,
+                false,
+            ),
+        };
+        self.file_send_row.set_subtitle(send_text);
+        self.file_receive_row.set_subtitle(receive_text);
+        self.file_send_switch.set_sensitive(usable);
+        self.file_receive_switch.set_sensitive(usable);
     }
 
     /// Push a server-originated `command-as-ctrl` value into the

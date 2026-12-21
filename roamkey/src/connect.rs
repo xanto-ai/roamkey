@@ -396,12 +396,12 @@ impl RoamKeyConnection {
 
     #[cfg(target_os = "macos")]
     pub(crate) fn may_send_drag(&self, handle: ClientHandle) -> bool {
-        self.client_manager.clipboard_send_enabled(handle)
+        self.client_manager.file_send_enabled(handle)
     }
 
     #[cfg(target_os = "macos")]
     pub(crate) fn may_receive_drag(&self, handle: ClientHandle) -> bool {
-        self.client_manager.clipboard_receive_enabled(handle)
+        self.client_manager.file_receive_enabled(handle)
     }
 
     /// Cheap send-only handle that shares all the dialer state with
@@ -840,6 +840,8 @@ async fn connect_to_handle(
         // completed Hello/Pong validation.
         client_manager.set_alive(handle, false);
         client_manager.set_active_addr(handle, Some(addr));
+        // Known again only once this session's Hello arrives.
+        client_manager.set_file_transfer_supported(handle, None);
         let replaced = conns_guard.insert(
             addr,
             ConnectionSlot {
@@ -864,6 +866,7 @@ async fn connect_to_handle(
                 client_manager.set_alive(replaced.handle, false);
                 client_manager.set_active_addr(replaced.handle, None);
                 client_manager.set_peer_commit(replaced.handle, None);
+                client_manager.set_file_transfer_supported(replaced.handle, None);
                 sessions.remove_if_current(replaced.handle, replaced.session);
                 let _ = tx.send(RoamKeyConnectionEvent::Disconnected {
                     handle: replaced.handle,
@@ -1133,7 +1136,7 @@ async fn receive_loop(
                     break;
                 }
                 hello_ok.set(true);
-                client_manager.set_peer_commit(handle, Some(commit));
+                record_peer_hello(&client_manager, handle, commit, capabilities);
                 // Forward to capture.rs so Service can
                 // broadcast — without this the GUI's
                 // version-status indicator only updates when
@@ -1211,6 +1214,23 @@ async fn connection_is_current(
             .is_some_and(|slot| slot.handle == handle && slot.session == session)
 }
 
+/// Record what an outgoing peer's Hello tells us: its build commit and
+/// whether it takes part in file transfer (S03).
+fn record_peer_hello(
+    client_manager: &ClientManager,
+    handle: ClientHandle,
+    commit: [u8; 8],
+    capabilities: u32,
+) {
+    client_manager.set_peer_commit(handle, Some(commit));
+    client_manager.set_file_transfer_supported(
+        handle,
+        Some(crate::file_transfer::peer_supports_file_transfer(
+            capabilities,
+        )),
+    );
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn disconnect(
     client_manager: &ClientManager,
@@ -1252,6 +1272,7 @@ async fn disconnect(
             client_manager.set_alive(handle, false);
             client_manager.set_active_addr(handle, None);
             client_manager.set_peer_commit(handle, None);
+            client_manager.set_file_transfer_supported(handle, None);
         }
         sessions.remove_if_current(handle, session);
         let _ = tx.send(RoamKeyConnectionEvent::Disconnected { handle, session });
@@ -1358,7 +1379,12 @@ mod tests {
         let addr: SocketAddr = "127.0.0.1:4242".parse().expect("test address");
         client_manager.set_active_addr(handle, Some(addr));
         client_manager.set_alive(handle, true);
-        client_manager.set_peer_commit(handle, Some(*b"deadbeef"));
+        record_peer_hello(
+            &client_manager,
+            handle,
+            *b"deadbeef",
+            roamkey_proto::CAP_FILE_DRAG_V1,
+        );
         let conns = connection_map();
         let sessions = SessionTracker::default();
         let session = sessions.allocate(handle);
@@ -1398,6 +1424,62 @@ mod tests {
                 .peer_commit,
             None
         );
+        assert_eq!(
+            client_manager
+                .get_state(handle)
+                .expect("client state")
+                .1
+                .file_transfer_supported,
+            None,
+            "file transfer support is unknown again after disconnect"
+        );
+    }
+
+    #[test]
+    fn hello_records_whether_the_peer_supports_file_transfer() {
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        let supported =
+            |cm: &ClientManager| cm.get_state(handle).unwrap().1.file_transfer_supported;
+        assert_eq!(supported(&client_manager), None);
+        record_peer_hello(&client_manager, handle, *b"deadbeef", 0);
+        assert_eq!(supported(&client_manager), Some(false));
+        record_peer_hello(
+            &client_manager,
+            handle,
+            *b"deadbeef",
+            roamkey_proto::CAP_TRANSACTIONAL_HANDOVER | roamkey_proto::CAP_FILE_DRAG_V1,
+        );
+        assert_eq!(supported(&client_manager), Some(true));
+        assert_eq!(
+            client_manager.get_state(handle).unwrap().1.peer_commit,
+            Some(*b"deadbeef")
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn drag_permissions_follow_the_file_gates() {
+        let cert = webrtc_dtls::crypto::Certificate::generate_self_signed([
+            "roamkey-drag-gate-test".to_owned(),
+        ])
+        .expect("test certificate");
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        let conn = RoamKeyConnection::new(cert, client_manager.clone(), Default::default());
+        // Clipboard on, files off: no drag either way.
+        client_manager.set_clipboard_send(handle, true);
+        client_manager.set_clipboard_receive(handle, true);
+        assert!(!conn.may_send_drag(handle));
+        assert!(!conn.may_receive_drag(handle));
+        // Files on, clipboard off: drags follow the file gates per direction.
+        client_manager.set_clipboard_send(handle, false);
+        client_manager.set_clipboard_receive(handle, false);
+        client_manager.set_file_send(handle, true);
+        assert!(conn.may_send_drag(handle));
+        assert!(!conn.may_receive_drag(handle));
+        client_manager.set_file_receive(handle, true);
+        assert!(conn.may_receive_drag(handle));
     }
 
     #[tokio::test]

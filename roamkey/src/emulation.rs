@@ -35,19 +35,43 @@ fn to_pp(peer: &IncomingPeerConfig) -> ReceivePostProcessing {
     }
 }
 
-/// Incoming peers that should receive this device's clipboard over their
-/// inbound session: authorized peers whose `clipboard_send` is set, minus
-/// any address in `exclude_ips` (the frame's source, and peers already
-/// reached through an outgoing connection). Sorted for deterministic order.
+/// Whether `content` may be sent to an authorized incoming peer: text
+/// follows its `clipboard_send`, file offers and pulls its `file_send`.
+pub(crate) fn incoming_may_send(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
+    match content {
+        ClipboardPayload::Text(_) => peer.clipboard_send,
+        ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_send,
+    }
+}
+
+/// Whether `content` from an authorized incoming peer may be accepted:
+/// text follows its `clipboard_receive`, files its `file_receive`.
+pub(crate) fn incoming_may_receive(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
+    match content {
+        ClipboardPayload::Text(_) => peer.clipboard_receive,
+        ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_receive,
+    }
+}
+
+/// Incoming peers that should receive `content` over their inbound
+/// session: authorized peers whose gate for that content type is set (see
+/// [`incoming_may_send`]), minus any address in `exclude_ips` (the frame's
+/// source, and peers already reached through an outgoing connection).
+/// Sorted for deterministic order.
 fn reverse_clipboard_targets(
     addr_to_fingerprint: &HashMap<SocketAddr, String>,
     incoming_peers: &HashMap<String, IncomingPeerConfig>,
     exclude_ips: &HashSet<IpAddr>,
+    content: &ClipboardPayload,
 ) -> Vec<SocketAddr> {
     let mut targets: Vec<SocketAddr> = addr_to_fingerprint
         .iter()
         .filter(|(addr, _)| !exclude_ips.contains(&addr.ip()))
-        .filter(|(_, fp)| incoming_peers.get(*fp).is_some_and(|p| p.clipboard_send))
+        .filter(|(_, fp)| {
+            incoming_peers
+                .get(*fp)
+                .is_some_and(|p| incoming_may_send(p, content))
+        })
         .map(|(addr, _)| *addr)
         .collect();
     targets.sort();
@@ -248,6 +272,10 @@ pub(crate) enum EmulationEvent {
     Disconnected {
         addr: SocketAddr,
         session: ListenerSession,
+        /// Certificate fingerprint of the session when its transport
+        /// actually closed. `None` for an unresponsive session that stays
+        /// authenticated (it may resume) or an unknown peer.
+        fingerprint: Option<String>,
     },
     /// the port of the listener has changed
     PortChanged(Result<u16, ListenerCreationError>),
@@ -267,6 +295,10 @@ pub(crate) enum EmulationEvent {
     PeerHello {
         addr: SocketAddr,
         commit: [u8; 8],
+        /// Certificate fingerprint of the session, if known.
+        fingerprint: Option<String>,
+        /// Capability bits from the Hello.
+        capabilities: u32,
     },
     /// Authenticated peer reported a confirmed lock/unlock transition. The
     /// receiver uses this only for recovery guidance; no input or password is
@@ -940,7 +972,7 @@ impl ListenTask {
                                         .is_none_or(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 == 0)
                                     || self.addr_to_fingerprint.get(&addr)
                                         .and_then(|fp| self.incoming_peers.get(fp))
-                                        .is_none_or(|peer| !peer.clipboard_receive)
+                                        .is_none_or(|peer| !peer.file_receive)
                                 {
                                     continue;
                                 }
@@ -1011,11 +1043,10 @@ impl ListenTask {
                                 let receive_ok = self.addr_to_fingerprint
                                     .get(&addr)
                                     .and_then(|fp| self.incoming_peers.get(fp))
-                                    .map(|peer| peer.clipboard_receive)
-                                    .unwrap_or(false);
+                                    .is_some_and(|peer| incoming_may_receive(peer, &content));
                                 if !receive_ok {
                                     log::debug!(
-                                        "dropping clipboard frame from {addr}: clipboard_receive disabled or unauthorized peer"
+                                        "dropping clipboard frame from {addr}: receive gate for this content disabled or unauthorized peer"
                                     );
                                 } else {
                                     // Service writes the local clipboard
@@ -1097,7 +1128,8 @@ impl ListenTask {
                             } => {
                                 peer_capabilities.insert((addr, session), capabilities);
                                 self.listener.reply(addr, session, ProtoEvent::hello(local_commit())).await;
-                                self.event_tx.send(EmulationEvent::PeerHello { addr, commit }).expect("channel closed");
+                                let fingerprint = self.addr_to_fingerprint.get(&addr).cloned();
+                                self.event_tx.send(EmulationEvent::PeerHello { addr, commit, fingerprint, capabilities }).expect("channel closed");
                             }
                             // Capturing peer told us where on its own
                             // screen the user's cursor was, as a
@@ -1185,7 +1217,7 @@ impl ListenTask {
                         }
                         self.locked_hosts.remove(&addr);
                         self.latest_host_input_states.remove(&addr);
-                        self.addr_to_fingerprint.remove(&addr);
+                        let fingerprint = self.addr_to_fingerprint.remove(&addr);
                         completed_handovers.remove(&(addr, session));
                         legacy_enter_ready.remove(&(addr, session));
                         input_owner_sessions.remove(&(addr, session));
@@ -1198,6 +1230,7 @@ impl ListenTask {
                         self.event_tx.send(EmulationEvent::Disconnected {
                             addr,
                             session,
+                            fingerprint,
                         }).expect("channel closed");
                     }
                     Some(ListenEvent::Rejected { fingerprint }) => {
@@ -1299,6 +1332,7 @@ impl ListenTask {
                             &self.addr_to_fingerprint,
                             &self.incoming_peers,
                             &exclude_ips,
+                            &content,
                         );
                         let event = ProtoEvent::Clipboard { from_fingerprint, content };
                         // Check the wire size once rather than having
@@ -1381,7 +1415,11 @@ impl ListenTask {
                         legacy_enter_ready.remove(&(addr, session));
                         input_owner_sessions.remove(&(addr, session));
                         self.event_tx
-                            .send(EmulationEvent::Disconnected { addr, session })
+                            .send(EmulationEvent::Disconnected {
+                                addr,
+                                session,
+                                fingerprint: None,
+                            })
                             .expect("channel closed");
                     }
                 }
@@ -2019,7 +2057,12 @@ mod reverse_clipboard_tests {
         ]);
 
         assert_eq!(
-            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &HashSet::new()),
+            reverse_clipboard_targets(
+                &addr_to_fingerprint,
+                &incoming_peers,
+                &HashSet::new(),
+                &text()
+            ),
             vec![hub]
         );
     }
@@ -2038,9 +2081,83 @@ mod reverse_clipboard_tests {
         // different port than the address the frame arrived from.
         let exclude = HashSet::from(["192.0.2.8".parse::<IpAddr>().expect("ip")]);
         assert_eq!(
-            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &exclude),
+            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &exclude, &text()),
             vec![b]
         );
+    }
+
+    fn text() -> ClipboardPayload {
+        ClipboardPayload::Text("hello".into())
+    }
+
+    fn offer() -> ClipboardPayload {
+        ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
+            id: 1,
+            total_bytes: 1,
+            file_count: 1,
+            names: vec!["a".into()],
+        })
+    }
+
+    fn gates(clipboard: bool, files: bool) -> IncomingPeerConfig {
+        IncomingPeerConfig {
+            clipboard_send: clipboard,
+            clipboard_receive: clipboard,
+            file_send: files,
+            file_receive: files,
+            ..IncomingPeerConfig::default()
+        }
+    }
+
+    #[test]
+    fn reverse_targets_follow_the_gate_of_the_content_type() {
+        let text_only: SocketAddr = "192.0.2.8:50000".parse().expect("address");
+        let files_only: SocketAddr = "192.0.2.9:50001".parse().expect("address");
+        let addr_to_fingerprint = HashMap::from([
+            (text_only, "fp-text".to_owned()),
+            (files_only, "fp-files".to_owned()),
+        ]);
+        let incoming_peers = HashMap::from([
+            ("fp-text".to_owned(), gates(true, false)),
+            ("fp-files".to_owned(), gates(false, true)),
+        ]);
+        let none = HashSet::new();
+        assert_eq!(
+            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &text()),
+            vec![text_only]
+        );
+        assert_eq!(
+            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &offer()),
+            vec![files_only]
+        );
+    }
+
+    #[test]
+    fn each_direction_and_content_type_has_its_own_gate() {
+        let pull = ClipboardPayload::FilePull {
+            offer_id: 1,
+            token: 2,
+        };
+        // Clipboard off, files on: files still flow both ways, text does not.
+        let files_only = gates(false, true);
+        assert!(!incoming_may_send(&files_only, &text()));
+        assert!(!incoming_may_receive(&files_only, &text()));
+        assert!(incoming_may_send(&files_only, &offer()));
+        assert!(incoming_may_receive(&files_only, &offer()));
+        assert!(incoming_may_send(&files_only, &pull));
+        // Files off, clipboard on: text still flows both ways, files do not.
+        let text_only = gates(true, false);
+        assert!(incoming_may_send(&text_only, &text()));
+        assert!(incoming_may_receive(&text_only, &text()));
+        assert!(!incoming_may_send(&text_only, &offer()));
+        assert!(!incoming_may_receive(&text_only, &offer()));
+        // Send and receive are separate: send-only files.
+        let send_only = IncomingPeerConfig {
+            file_send: true,
+            ..IncomingPeerConfig::default()
+        };
+        assert!(incoming_may_send(&send_only, &offer()));
+        assert!(!incoming_may_receive(&send_only, &offer()));
     }
 }
 

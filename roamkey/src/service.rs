@@ -1,4 +1,7 @@
-use crate::file_transfer::{FileTransfer, TransferEvent, Upstream};
+use crate::file_transfer::{
+    FileTransfer, RemoteOffer, TransferEvent, Upstream, local_file_transfer_supported,
+    peer_supports_file_transfer,
+};
 use crate::{
     capture::{Capture, CaptureType, ICaptureEvent},
     client::ClientManager,
@@ -20,9 +23,9 @@ use input_event::{ClipboardEvent, Event as InputEvent};
 use local_channel::mpsc::{Receiver, channel};
 use log;
 use roamkey_ipc::{
-    AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FrontendEvent, FrontendRequest,
-    HostKind, IncomingPeerConfig, IpcError, IpcListenerCreationError, Position, RemoteHostState,
-    Status,
+    AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
+    FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
+    IpcListenerCreationError, Position, RemoteHostState, Status,
 };
 use roamkey_proto::{ClipboardPayload, ProtoEvent};
 use std::{
@@ -153,6 +156,9 @@ pub struct Service {
     /// substantially-faster candidate beat the active path, gating the
     /// `Fastest`-mode auto-upgrade so noise can't trigger a switch.
     fastest_streak: HashMap<ClientHandle, u8>,
+    /// File-transfer support of the incoming peers connected right now,
+    /// from their Hello. Replayed to the GUI on Sync.
+    incoming_file_transfer: IncomingFileSupport,
 }
 
 /// Consecutive probe observations a faster candidate must win before
@@ -196,6 +202,117 @@ fn clipboard_hash(content: &ClipboardPayload) -> u64 {
         }
     }
     hasher.finish()
+}
+
+/// File-transfer support of the currently connected incoming peers,
+/// keyed by certificate fingerprint (E03). Filled from each peer's Hello
+/// on the listen side, cleared when its session closes.
+#[derive(Debug, Default)]
+struct IncomingFileSupport(HashMap<String, bool>);
+
+impl IncomingFileSupport {
+    /// The peer's Hello arrived: remember and announce its support.
+    fn hello(&mut self, fingerprint: String, capabilities: u32) -> FrontendEvent {
+        let supported = peer_supports_file_transfer(capabilities);
+        self.0.insert(fingerprint.clone(), supported);
+        FrontendEvent::IncomingPeerFileTransfer {
+            fingerprint,
+            supported: Some(supported),
+        }
+    }
+
+    /// The peer's session closed: announce "unknown" once.
+    fn disconnected(&mut self, fingerprint: String) -> Option<FrontendEvent> {
+        self.0
+            .remove(&fingerprint)
+            .map(|_| FrontendEvent::IncomingPeerFileTransfer {
+                fingerprint,
+                supported: None,
+            })
+    }
+
+    /// Whether the connected incoming peer supports file transfer; `None`
+    /// while its Hello has not arrived (or it is not connected).
+    #[cfg(target_os = "macos")]
+    fn supported(&self, fingerprint: &str) -> Option<bool> {
+        self.0.get(fingerprint).copied()
+    }
+
+    /// One event per connected peer, for a GUI that (re)synchronizes.
+    /// Sorted by fingerprint for a stable order.
+    fn sync_events(&self) -> Vec<FrontendEvent> {
+        let mut peers: Vec<_> = self.0.iter().collect();
+        peers.sort();
+        peers
+            .into_iter()
+            .map(
+                |(fingerprint, supported)| FrontendEvent::IncomingPeerFileTransfer {
+                    fingerprint: fingerprint.clone(),
+                    supported: Some(*supported),
+                },
+            )
+            .collect()
+    }
+}
+
+/// What to do with files being dragged back across the edge to an incoming
+/// peer (the controlling machine) when capture begins for it.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReturningDrag {
+    /// Register the drag and hand it to the leave event.
+    Register,
+    /// The peer is known not to support file transfer: tell the user
+    /// (FR-005) instead of registering a drag nobody would fetch.
+    PeerUnsupported,
+    /// Nothing to do: no files, a handover, or file sending turned off.
+    Ignore,
+}
+
+/// Decide [`ReturningDrag`]. `peer_supports` is `None` while the peer's
+/// support is unknown; the drag is then registered as before and the
+/// emulation side drops it if the peer lacks the capability.
+#[cfg(target_os = "macos")]
+fn returning_drag_action(
+    has_files: bool,
+    handover: bool,
+    file_send: bool,
+    peer_supports: Option<bool>,
+) -> ReturningDrag {
+    if !has_files || handover || !file_send {
+        ReturningDrag::Ignore
+    } else if peer_supports == Some(false) {
+        ReturningDrag::PeerUnsupported
+    } else {
+        ReturningDrag::Register
+    }
+}
+
+/// C07: authorize `fingerprint`. A new entry starts with clipboard and
+/// file sharing on (F02); an existing entry keeps all its settings and
+/// only takes the new description.
+fn authorize_peer(
+    keys: &mut HashMap<String, IncomingPeerConfig>,
+    fingerprint: String,
+    description: String,
+) {
+    match keys.get_mut(&fingerprint) {
+        Some(existing) => existing.description = description,
+        None => {
+            keys.insert(fingerprint, IncomingPeerConfig::new_authorized(description));
+        }
+    }
+}
+
+/// E04 for a peer's file offer that this device cannot paste: once per
+/// offer.
+fn local_unsupported_notice(
+    outcome: RemoteOffer,
+    source: impl FnOnce() -> String,
+) -> Option<FrontendEvent> {
+    matches!(outcome, RemoteOffer::Unsupported { first: true }).then(|| {
+        FrontendEvent::FileTransferNotice(FileTransferNotice::LocalUnsupported { source: source() })
+    })
 }
 
 fn describe_payload(content: &ClipboardPayload) -> String {
@@ -270,6 +387,13 @@ impl Service {
         // events arrive.
         let listener =
             RoamKeyListener::new(config.port(), cert.clone(), authorized_keys.clone()).await?;
+        // Check the login item against the stored setting on every start.
+        // Done here, after both listeners exist (a second instance or a
+        // busy port fails above and leaves the item alone) and before the
+        // capture task is spawned, so this await cannot delay anything
+        // that is already running concurrently (see `run()`).
+        Self::apply_launch_at_login(config.launch_at_login()).await;
+
         let primary_cache: PrimaryCache = Default::default();
         let conn =
             RoamKeyConnection::new(cert.clone(), client_manager.clone(), primary_cache.clone());
@@ -375,11 +499,20 @@ impl Service {
             recent_forwarded: HashMap::new(),
             clipboard_suppression,
             fastest_streak: HashMap::new(),
+            incoming_file_transfer: IncomingFileSupport::default(),
         };
         Ok(service)
     }
 
     pub async fn run(&mut self) -> Result<(), ServiceError> {
+        // Invariant: there must be no `.await` between entering `run()` and
+        // entering the main loop below (the interval's first tick is the one
+        // exception: it completes immediately). The capture task spawned in `new()`
+        // is already polling its backend, so the edges must be registered
+        // (client activation) and the loop must be ready to handle what that
+        // triggers (e.g. filling a client's addresses from DNS / discovery
+        // before it is dialed). Startup work that must be awaited, like the
+        // login item check, belongs in `new()` before the capture task exists.
         let active = self.client_manager.active_clients();
         for handle in active.iter() {
             // small hack: `activate_client()` checks, if the client
@@ -625,6 +758,34 @@ impl Service {
                 let apps = frontmost_app::list_running_apps();
                 self.notify_frontend(FrontendEvent::RunningApps(apps));
             }
+            FrontendRequest::SetClientFileSend(handle, enabled) => {
+                if self.client_manager.set_file_send(handle, enabled) {
+                    self.broadcast_client(handle);
+                    self.save_config().await;
+                }
+            }
+            FrontendRequest::SetClientFileReceive(handle, enabled) => {
+                if self.client_manager.set_file_receive(handle, enabled) {
+                    self.broadcast_client(handle);
+                    self.save_config().await;
+                }
+            }
+            FrontendRequest::SetIncomingPeerFileSend(fp, enabled) => {
+                // The TLS file channel reads the same shared table, so a
+                // fetch is gated by the new value immediately.
+                self.update_incoming_peer(&fp, |peer| peer.file_send = enabled);
+                self.save_config().await;
+            }
+            FrontendRequest::SetIncomingPeerFileReceive(fp, enabled) => {
+                self.update_incoming_peer(&fp, |peer| peer.file_receive = enabled);
+                self.save_config().await;
+            }
+            FrontendRequest::SetLaunchAtLogin(enabled) => {
+                self.config.set_launch_at_login(enabled);
+                Self::apply_launch_at_login(enabled).await;
+                self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
+                self.save_config().await;
+            }
         }
     }
 
@@ -778,6 +939,76 @@ impl Service {
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
     }
 
+    /// Change one authorized peer's settings, push the table to the
+    /// receive pipeline and the GUI. Unknown fingerprints are left alone.
+    fn update_incoming_peer(
+        &mut self,
+        fingerprint: &str,
+        update: impl FnOnce(&mut IncomingPeerConfig),
+    ) {
+        if let Some(peer) = self
+            .authorized_keys
+            .write()
+            .expect("lock")
+            .get_mut(fingerprint)
+        {
+            update(peer);
+        }
+        let keys = self.authorized_keys.read().expect("lock").clone();
+        self.emulation.set_incoming_peers(keys.clone());
+        self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
+    }
+
+    /// Make the system login item match `enabled` (see
+    /// [`crate::autostart`]). Called once from [`Service::new`] with the
+    /// stored setting, which also corrects an item pointing at a moved app,
+    /// and after
+    /// `SetLaunchAtLogin`. Awaited so successive toggles apply in order;
+    /// failures are logged and leave the setting as chosen.
+    async fn apply_launch_at_login(enabled: bool) {
+        match tokio::task::spawn_blocking(move || crate::autostart::sync(enabled)).await {
+            Ok(Ok(change)) => log::info!("launch at login = {enabled}: {change:?}"),
+            Ok(Err(e)) => log::warn!("could not update the login item (enabled = {enabled}): {e}"),
+            Err(e) => log::warn!("login item update task failed: {e}"),
+        }
+    }
+
+    /// Human-readable name of a peer for notices: its authorization
+    /// description or hostname, an outgoing client's hostname, else the
+    /// address it talks to us from.
+    fn peer_display_name(&self, fingerprint: &str, addr: Option<SocketAddr>) -> String {
+        if let Some(peer) = self.authorized_keys.read().expect("lock").get(fingerprint) {
+            if !peer.description.trim().is_empty() {
+                return peer.description.clone();
+            }
+            if let Some(host) = peer.last_hostname.clone() {
+                return host;
+            }
+        }
+        let client_host = self
+            .client_manager
+            .registered_clients()
+            .into_iter()
+            .find(|h| self.client_manager.peer_fingerprint(*h).as_deref() == Some(fingerprint))
+            .and_then(|h| self.client_manager.get_hostname(h));
+        client_host
+            .or_else(|| addr.map(|a| a.ip().to_string()))
+            .unwrap_or_else(|| fingerprint[..fingerprint.len().min(8)].to_owned())
+    }
+
+    /// Name of an outgoing client for notices.
+    #[cfg(target_os = "macos")]
+    fn client_display_name(&self, handle: ClientHandle) -> String {
+        self.client_manager
+            .get_hostname(handle)
+            .or_else(|| {
+                self.client_manager
+                    .active_addr(handle)
+                    .map(|a| a.ip().to_string())
+            })
+            .unwrap_or_else(|| format!("client {handle}"))
+    }
+
     async fn save_config(&mut self) {
         let clients = self.client_manager.clients();
         let clients = clients
@@ -793,6 +1024,8 @@ impl Service {
                 network_locks: c.network_locks,
                 clipboard_send: c.clipboard_send,
                 clipboard_receive: c.clipboard_receive,
+                file_send: c.file_send,
+                file_receive: c.file_receive,
                 command_as_ctrl: c.command_as_ctrl,
                 require_crossing_modifier: c.require_crossing_modifier,
                 crossing_modifier: c.crossing_modifier,
@@ -863,7 +1096,11 @@ impl Service {
                     self.update_incoming(addr, session, pos, fingerprint);
                 }
             }
-            EmulationEvent::Disconnected { addr, session } => {
+            EmulationEvent::Disconnected {
+                addr,
+                session,
+                fingerprint,
+            } => {
                 if self
                     .incoming_session(addr)
                     .is_some_and(|current| current != session)
@@ -872,6 +1109,11 @@ impl Service {
                         "ignoring disconnect for stale inbound session {session} from {addr}"
                     );
                     return;
+                }
+                if let Some(event) =
+                    fingerprint.and_then(|fp| self.incoming_file_transfer.disconnected(fp))
+                {
+                    self.notify_frontend(event);
                 }
                 self.mark_remote_host_unavailable(addr);
                 if let Some(addr) = self.remove_incoming(addr, session) {
@@ -924,7 +1166,16 @@ impl Service {
                 }
                 self.notify_frontend(FrontendEvent::DeviceConnected { addr, fingerprint });
             }
-            EmulationEvent::PeerHello { addr, commit } => {
+            EmulationEvent::PeerHello {
+                addr,
+                commit,
+                fingerprint,
+                capabilities,
+            } => {
+                if let Some(fingerprint) = fingerprint {
+                    let event = self.incoming_file_transfer.hello(fingerprint, capabilities);
+                    self.notify_frontend(event);
+                }
                 // Map the peer's source addr back to its client handle
                 // and stamp the commit. Skip if we don't have an
                 // outgoing client configured for this peer (incoming-
@@ -973,7 +1224,7 @@ impl Service {
                             .read()
                             .unwrap()
                             .get(&peer.fingerprint)
-                            .is_some_and(|p| p.clipboard_receive)
+                            .is_some_and(|p| p.file_receive)
                     })
                 {
                     self.file_transfer.receive_drop(
@@ -1060,8 +1311,14 @@ impl Service {
                     .await;
             }
             ClipboardPayload::FileOffer(offer) => {
-                self.file_transfer
+                let outcome = self
+                    .file_transfer
                     .offer_remote(offer.clone(), Upstream::Incoming { addr: from_addr });
+                if let Some(notice) = local_unsupported_notice(outcome, || {
+                    self.peer_display_name(&from_fingerprint, Some(from_addr))
+                }) {
+                    self.notify_frontend(notice);
+                }
             }
             ClipboardPayload::FilePull { .. } => return,
         }
@@ -1100,9 +1357,16 @@ impl Service {
             self.handle_file_pull(handle, from_addr, offer_id, token);
             return;
         }
-        if !self.client_manager.clipboard_receive_enabled(handle) {
+        let receive_ok = match &content {
+            ClipboardPayload::Text(_) => self.client_manager.clipboard_receive_enabled(handle),
+            ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => {
+                self.client_manager.file_receive_enabled(handle)
+            }
+        };
+        if !receive_ok {
             log::debug!(
-                "dropping clipboard frame from client {handle}: clipboard_receive disabled"
+                "dropping clipboard frame ({}) from client {handle}: receive gate disabled",
+                describe_payload(&content)
             );
             return;
         }
@@ -1125,13 +1389,18 @@ impl Service {
                     );
                     return;
                 };
-                self.file_transfer.offer_remote(
+                let outcome = self.file_transfer.offer_remote(
                     offer.clone(),
                     Upstream::Client {
                         addr: from_addr,
                         fingerprint,
                     },
                 );
+                if let Some(notice) = local_unsupported_notice(outcome, || {
+                    self.peer_display_name(&from_fingerprint, Some(from_addr))
+                }) {
+                    self.notify_frontend(notice);
+                }
             }
             ClipboardPayload::FilePull { .. } => unreachable!("handled above"),
         }
@@ -1142,8 +1411,8 @@ impl Service {
     /// An outgoing client is pasting an offer we sent it and asks us to
     /// dial back and push the files.
     fn handle_file_pull(&self, handle: ClientHandle, addr: SocketAddr, offer_id: u64, token: u64) {
-        if !self.client_manager.clipboard_send_enabled(handle) {
-            log::debug!("ignoring file pull from client {handle}: clipboard_send disabled");
+        if !self.client_manager.file_send_enabled(handle) {
+            log::debug!("ignoring file pull from client {handle}: file_send disabled");
             return;
         }
         #[cfg(target_os = "macos")]
@@ -1269,7 +1538,7 @@ impl Service {
     ) -> usize {
         let candidates: Vec<(ClientHandle, Option<IpAddr>)> = self
             .client_manager
-            .clipboard_send_targets()
+            .send_targets_for(content)
             .into_iter()
             .map(|h| (h, self.client_manager.active_addr(h).map(|a| a.ip())))
             .collect();
@@ -1311,7 +1580,7 @@ impl Service {
                 offer_id,
             } => {
                 if self.conn.current_session(handle) != Some(session)
-                    || !self.client_manager.clipboard_receive_enabled(handle)
+                    || !self.client_manager.file_receive_enabled(handle)
                 {
                     return;
                 }
@@ -1337,7 +1606,7 @@ impl Service {
             return;
         };
         if self.conn.current_session(handle) != Some(session)
-            || !self.client_manager.clipboard_send_enabled(handle)
+            || !self.client_manager.file_send_enabled(handle)
         {
             log::warn!("目标设备未连接或未允许发送文件");
             return;
@@ -1363,33 +1632,61 @@ impl Service {
         match event {
             #[cfg(target_os = "macos")]
             ICaptureEvent::FileDrop { .. } => unreachable!(),
+            #[cfg(target_os = "macos")]
+            ICaptureEvent::FileDragUnsupported(handle) => {
+                let peer = self.client_display_name(handle);
+                crate::notify::notify(&crate::notify::peer_unsupported_message(&peer));
+                self.notify_frontend(FrontendEvent::FileTransferNotice(
+                    FileTransferNotice::PeerUnsupported { peer },
+                ));
+            }
             ICaptureEvent::CaptureBegin {
                 handle,
                 handover,
                 #[cfg(target_os = "macos")]
                 returning_files,
             } => {
+                // Set when files are dragged back to an incoming peer known
+                // not to support file transfer; reported after the leave
+                // event, once `incoming` no longer borrows `self`.
+                #[cfg(target_os = "macos")]
+                let mut unsupported_peer = None;
                 // we entered the capture zone for an incoming connection
                 // => notify it that its capture should be released
                 if let Some(incoming) = self.incoming_conn_info.get(&handle) {
                     #[cfg(target_os = "macos")]
-                    let drag = returning_files
-                        .filter(|_| {
-                            !handover
-                                && self
-                                    .authorized_keys
-                                    .read()
-                                    .unwrap()
-                                    .get(&incoming.fingerprint)
-                                    .is_some_and(|p| p.clipboard_send)
-                        })
-                        .map(|selection| {
-                            let id = self.file_transfer.register_drag(
-                                incoming.fingerprint.clone(),
-                                crate::file_transfer::drag::Source::Local(selection.paths),
-                            );
-                            (id, selection.preview)
-                        });
+                    let drag = {
+                        let file_send = self
+                            .authorized_keys
+                            .read()
+                            .unwrap()
+                            .get(&incoming.fingerprint)
+                            .is_some_and(|p| p.file_send);
+                        let action = returning_drag_action(
+                            returning_files.is_some(),
+                            handover,
+                            file_send,
+                            self.incoming_file_transfer.supported(&incoming.fingerprint),
+                        );
+                        match (action, returning_files) {
+                            (ReturningDrag::Register, Some(selection)) => {
+                                let id = self.file_transfer.register_drag(
+                                    incoming.fingerprint.clone(),
+                                    crate::file_transfer::drag::Source::Local(selection.paths),
+                                );
+                                Some((id, selection.preview))
+                            }
+                            (ReturningDrag::PeerUnsupported, _) => {
+                                unsupported_peer =
+                                    Some(self.peer_display_name(
+                                        &incoming.fingerprint,
+                                        Some(incoming.addr),
+                                    ));
+                                None
+                            }
+                            _ => None,
+                        }
+                    };
                     #[cfg(not(target_os = "macos"))]
                     let drag = None;
                     self.emulation.send_leave_event(
@@ -1398,6 +1695,13 @@ impl Service {
                         handover,
                         drag,
                     );
+                }
+                #[cfg(target_os = "macos")]
+                if let Some(peer) = unsupported_peer {
+                    crate::notify::notify(&crate::notify::peer_unsupported_message(&peer));
+                    self.notify_frontend(FrontendEvent::FileTransferNotice(
+                        FileTransferNotice::PeerUnsupported { peer },
+                    ));
                 }
             }
             ICaptureEvent::CaptureDisabled => {
@@ -1580,6 +1884,14 @@ impl Service {
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
         let host_list = self.config.clipboard_suppression().host().clone();
         self.notify_frontend(FrontendEvent::SuppressedAppsUpdated(host_list));
+        self.notify_frontend(FrontendEvent::LaunchAtLogin(self.config.launch_at_login()));
+        self.notify_frontend(FrontendEvent::LocalFileTransfer(
+            local_file_transfer_supported(),
+        ));
+        // After AuthorizedUpdated, so the GUI already has the rows.
+        for event in self.incoming_file_transfer.sync_events() {
+            self.notify_frontend(event);
+        }
         let recovery_events: Vec<_> = self
             .remote_host_states
             .iter()
@@ -1688,17 +2000,10 @@ impl Service {
     }
 
     fn add_authorized_key(&mut self, desc: String, fp: String) {
-        // New authorizations land with default post-processing; the
-        // user can tune natural-scroll / sensitivity from the
-        // expanded row in the Incoming Connections list.
-        let entry = IncomingPeerConfig {
-            description: desc,
-            ..IncomingPeerConfig::default()
-        };
-        self.authorized_keys
-            .write()
-            .expect("lock")
-            .insert(fp, entry);
+        // New authorizations land with sharing on and default
+        // post-processing; the user can tune both from the expanded row
+        // in the Incoming Connections list.
+        authorize_peer(&mut self.authorized_keys.write().expect("lock"), fp, desc);
         let keys = self.authorized_keys.read().expect("lock").clone();
         self.emulation.set_incoming_peers(keys.clone());
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
@@ -1717,7 +2022,7 @@ impl Service {
     }
 
     fn add_client(&mut self) {
-        let handle = self.client_manager.add_client();
+        let handle = self.client_manager.add_new_connection();
         log::info!("added client {handle}");
         let (c, s) = self.client_manager.get_state(handle).unwrap();
         self.notify_frontend(FrontendEvent::Created(handle, c, s));
@@ -1894,6 +2199,155 @@ async fn recv_discovery(rx: &mut Receiver<DiscoveryEvent>) -> DiscoveryEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn authorize_peer_turns_sharing_on_only_for_new_entries() {
+        let mut keys = HashMap::new();
+        authorize_peer(&mut keys, "fp-new".into(), "laptop".into());
+        assert_eq!(
+            keys["fp-new"],
+            IncomingPeerConfig::new_authorized("laptop".into())
+        );
+
+        // An existing authorization keeps its (here: all-off) settings.
+        let existing = IncomingPeerConfig {
+            description: "old".into(),
+            natural_scroll: true,
+            ..IncomingPeerConfig::default()
+        };
+        keys.insert("fp-old".into(), existing.clone());
+        authorize_peer(&mut keys, "fp-old".into(), "renamed".into());
+        assert_eq!(
+            keys["fp-old"],
+            IncomingPeerConfig {
+                description: "renamed".into(),
+                ..existing
+            }
+        );
+    }
+
+    #[test]
+    fn unsupported_offer_is_reported_once_per_offer() {
+        let notice = |outcome| local_unsupported_notice(outcome, || "mac".to_owned());
+        assert!(matches!(
+            notice(RemoteOffer::Unsupported { first: true }),
+            Some(FrontendEvent::FileTransferNotice(
+                FileTransferNotice::LocalUnsupported { source }
+            )) if source == "mac"
+        ));
+        assert!(notice(RemoteOffer::Unsupported { first: false }).is_none());
+        assert!(notice(RemoteOffer::Armed).is_none());
+        assert!(notice(RemoteOffer::Ignored).is_none());
+    }
+
+    #[test]
+    fn incoming_file_support_is_announced_and_replayed_on_sync() {
+        let mut support = IncomingFileSupport::default();
+        assert!(support.sync_events().is_empty());
+        assert!(matches!(
+            support.hello("fp-mac".into(), roamkey_proto::CAP_FILE_DRAG_V1),
+            FrontendEvent::IncomingPeerFileTransfer { fingerprint, supported: Some(true) }
+                if fingerprint == "fp-mac"
+        ));
+        support.hello("fp-win".into(), 0);
+        // A GUI opened later learns about every connected peer.
+        let replay: Vec<_> = support
+            .sync_events()
+            .into_iter()
+            .map(|e| match e {
+                FrontendEvent::IncomingPeerFileTransfer {
+                    fingerprint,
+                    supported,
+                } => (fingerprint, supported),
+                other => panic!("unexpected {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            replay,
+            vec![
+                ("fp-mac".to_owned(), Some(true)),
+                ("fp-win".to_owned(), Some(false))
+            ]
+        );
+        // Disconnect: "unknown" once, then no longer replayed.
+        assert!(matches!(
+            support.disconnected("fp-win".into()),
+            Some(FrontendEvent::IncomingPeerFileTransfer {
+                supported: None,
+                ..
+            })
+        ));
+        assert!(support.disconnected("fp-win".into()).is_none());
+        assert_eq!(support.sync_events().len(), 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn returning_drag_action_covers_every_combination() {
+        use ReturningDrag::*;
+        for has_files in [false, true] {
+            for handover in [false, true] {
+                for file_send in [false, true] {
+                    for support in [None, Some(false), Some(true)] {
+                        let expected = if !has_files || handover || !file_send {
+                            Ignore
+                        } else if support == Some(false) {
+                            PeerUnsupported
+                        } else {
+                            Register
+                        };
+                        assert_eq!(
+                            returning_drag_action(has_files, handover, file_send, support),
+                            expected,
+                            "files={has_files} handover={handover} \
+                             file_send={file_send} support={support:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn returning_drag_to_unsupported_peer_is_reported_not_registered() {
+        use ReturningDrag::*;
+        // Known unsupported: tell the user instead of a silent failure.
+        assert_eq!(
+            returning_drag_action(true, false, true, Some(false)),
+            PeerUnsupported
+        );
+        // Unknown support keeps the old behavior; emulation filters.
+        assert_eq!(returning_drag_action(true, false, true, None), Register);
+        assert_eq!(
+            returning_drag_action(true, false, true, Some(true)),
+            Register
+        );
+        // The user turned file sending off: no notice.
+        assert_eq!(
+            returning_drag_action(true, false, false, Some(false)),
+            Ignore
+        );
+        // Handover and empty drags never notify.
+        assert_eq!(returning_drag_action(true, true, true, Some(false)), Ignore);
+        assert_eq!(
+            returning_drag_action(false, false, true, Some(false)),
+            Ignore
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn incoming_file_support_lookup_distinguishes_unknown() {
+        let mut support = IncomingFileSupport::default();
+        assert_eq!(support.supported("fp-win"), None);
+        support.hello("fp-win".into(), 0);
+        support.hello("fp-mac".into(), roamkey_proto::CAP_FILE_DRAG_V1);
+        assert_eq!(support.supported("fp-win"), Some(false));
+        assert_eq!(support.supported("fp-mac"), Some(true));
+        support.disconnected("fp-win".into());
+        assert_eq!(support.supported("fp-win"), None);
+    }
 
     #[test]
     fn clipboard_hash_is_deterministic_within_run() {

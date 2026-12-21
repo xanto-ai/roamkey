@@ -93,7 +93,7 @@ It can be used as a remote control for any device supported by RoamKey.
 - Open the `.dmg` and drag `RoamKey.app` into `Applications`
 - Launch the app — release builds are signed with a Developer ID and notarized by Apple, so it opens with no Gatekeeper prompt
 - Use the menu bar item to open the settings window or quit RoamKey. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
-- Grant accessibility permissions in System Settings
+- Grant the system permissions RoamKey needs. When Accessibility is not allowed yet, a **Set Up RoamKey** window opens: it lists Accessibility and Input Monitoring with their current status and an **Open Settings** button for each that jumps to the matching System Settings pane. The window refreshes by itself, and once everything is allowed RoamKey restarts on its own. A copy that is not running from an `.app` bundle (a development build) asks you to quit and reopen it instead. If Accessibility is on but Input Monitoring still reads "not allowed" after about ten seconds, the window offers a **Restart RoamKey** button; Accessibility alone is enough for RoamKey to work. Closing the window early is fine: the next launch checks again and shows it again while Accessibility is still missing.
 - While this Mac is controlling a peer, RoamKey automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
 - If the Mac nevertheless locks after a controlled peer sleeps or disconnects, RoamKey releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and RoamKey never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
 
@@ -117,8 +117,14 @@ default. Drag the RoamKey icon out of the flyout and onto the taskbar to keep
 it visible, or find it under Settings → Personalization → Taskbar → Other system
 tray icons.
 
-**Start with Windows.** Press <kbd>Win</kbd>+<kbd>R</kbd>, run `shell:startup`,
-and drop a shortcut to `roamkey.exe` into the folder that opens.
+**Start with Windows.** RoamKey registers itself to start when you sign in (see
+[Launch at Login](#launch-at-login)); there is nothing to set up by hand.
+
+**Windows Firewall.** When RoamKey starts and the firewall has no rule for this
+program yet, it asks once for administrator confirmation and adds an inbound
+rule that allows `roamkey.exe` for TCP and UDP. If you decline, RoamKey does not
+ask again; run `roamkey firewall` from an elevated prompt to add the rule later
+(`roamkey firewall --remove` deletes it, `--dry-run` prints the commands).
 
 **Command line.** `roamkey.exe` is a GUI application, so it prints to the
 terminal only when you give it something to do — `roamkey.exe cli list`,
@@ -340,7 +346,7 @@ It is of the form "aa:bb:cc:..."
 
 Authorized devices can be persisted using the configuration file (see [Configuration](#configuration)).
 
-If the device still can not be entered, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP.
+If the device still can not be entered, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP. On Windows RoamKey adds the firewall rule itself (see Windows Firewall); on Linux, `roamkey firewall` adds one for the detected firewall.
 </details>
 
 <details>
@@ -386,6 +392,64 @@ The background service writes `roamkey.log` and the GUI writes `roamkey-gui.log`
 - `ROAMKEY_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`roamkey::capture`, `roamkey::emulation`, `roamkey_input_capture`).
 - `ROAMKEY_LOG_FILE=0` turns the file off and logs to stderr only.
 
+## Launch at Login
+
+RoamKey starts in the background when you sign in, so a machine that is only
+controlled is ready after a reboot without anyone opening the app. It starts
+with `--hidden`: no main window, only the menu bar or tray icon. On macOS the
+**Set Up RoamKey** window still appears if a system permission is
+missing.
+
+It is on by default. Turn it off with **Launch at login** in the settings
+window's General section, or with `launch_at_login = false` in `config.toml`.
+On every start the background service compares the login item with the setting
+and the current program path, and corrects the item if the app was moved.
+
+The Flatpak build does not register itself to start at login, because the
+sandbox hides its config directory and program path from the desktop; use your
+desktop environment's own autostart settings if you want it. If you edit
+`launch_at_login` to `false` in `config.toml` by hand, the login item is only
+removed the next time RoamKey starts (the switch in the settings window takes
+effect immediately). On Windows, when the program path contains non-ASCII
+characters (for example a Chinese user name), RoamKey cannot reliably read the
+output of `reg` and `netsh`, so it rewrites the login item on every start and
+the one-time firewall prompt may appear again even though the rule exists;
+everything keeps working.
+
+| OS | Where the login item lives |
+|---|---|
+| macOS | LaunchAgent `~/Library/LaunchAgents/com.roamkey.RoamKey.plist`, which opens the `.app` bundle with `/usr/bin/open -g -a <bundle> --args --hidden` |
+| Windows | Value `RoamKey` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, running `"<path>\roamkey.exe" --hidden` |
+| Linux | `$XDG_CONFIG_HOME/autostart/com.roamkey.RoamKey.desktop` (default `~/.config/autostart/`), running `roamkey --hidden` |
+
+A copy run from a source checkout (a program path below a `target` directory,
+or on macOS anywhere outside an `.app` bundle) is never registered.
+
+`--hidden` works on any launch (`roamkey --hidden`), and the environment
+variable `ROAMKEY_HIDDEN` still has the same effect. On Windows, if the tray
+icon cannot be created the main window is shown anyway, so the app stays
+reachable. The background service ignores the flag.
+
+## Upgrading from Mousehop
+
+RoamKey keeps its settings in `$XDG_CONFIG_HOME/roamkey/` (`%LOCALAPPDATA%\RoamKey\`
+on Windows), where the previous release, Mousehop, used the `mousehop` directory.
+On start, if RoamKey has no configuration of its own yet — there is no
+`roamkey.pem`, and `config.toml` is missing or empty — and the Mousehop
+directory exists, RoamKey copies Mousehop's `config.toml` and its certificate
+(renamed to `roamkey.pem`) over. The Mousehop directory is left untouched. If
+the copy fails, the partial files are removed and the import is tried again on
+the next start. Nothing is imported when you pass `--config`, or when RoamKey
+already has a certificate or a non-empty `config.toml`.
+
+Because the certificate is carried over, the fingerprint stays the same, and
+connections and authorizations keep the settings they had (see
+[Sharing defaults](#sharing-defaults)).
+
+> [!Important]
+> RoamKey and Mousehop use different protocol identifiers and **cannot connect
+> to each other**. Replace RoamKey on all of your computers together.
+
 ## Systemd Service
 
 In order to start roamkey with a graphical session automatically,
@@ -428,8 +492,17 @@ release_bind = [ "KeyA", "KeyS", "KeyD", "KeyF" ]
 # optional port (defaults to 4252)
 port = 4252
 
+# start RoamKey when you sign in (defaults to true; only false is written)
+launch_at_login = true
+
+# Windows: set once the one-time firewall prompt has been shown
+# (defaults to false; only true is written)
+# firewall_prompted = true
+
 # list of authorized tls certificate fingerprints that
 # are accepted for incoming traffic
+# (the short form below gives a description only; all four sharing
+# switches are then off, see "Sharing defaults")
 [authorized_fingerprints]
 "bc:05:ab:7a:a4:de:88:8c:2f:92:ac:bc:b8:49:b8:24:0d:44:b3:e6:a4:ef:d7:0b:6c:69:6d:77:53:0b:14:80" = "iridium"
 
@@ -461,9 +534,45 @@ command_as_ctrl = true
 # optional: cross this edge only while either Control key is held
 require_crossing_modifier = true
 crossing_modifier = "control"
+# sharing switches, see "Sharing defaults" and "Clipboard Sync"
+clipboard_send = true
+clipboard_receive = true
+file_send = true
+file_receive = true
 ```
 
 Where `left` can be either `left`, `right`, `top` or `bottom`.
+
+### Sharing defaults
+
+Every connection has four sharing switches. Clipboard text and files are
+separate: each direction has its own switch, per computer.
+
+| Key | Where | Meaning |
+|---|---|---|
+| `clipboard_send` | `[[clients]]` | text you copy here goes to this computer |
+| `clipboard_receive` | `[[clients]]` | text copied on this computer is applied here |
+| `file_send` | `[[clients]]` | files you copy or drag here can go to this computer |
+| `file_receive` | `[[clients]]` | files copied or dragged on this computer can arrive here |
+
+The same four keys exist on each `[authorized_fingerprints."<fingerprint>"]`
+entry, where `*_send` means "to this peer over its incoming connection" and
+`*_receive` means "from this peer". See [Clipboard Sync](#clipboard-sync).
+
+- **New connections.** A connection you add, and a computer you authorize, starts
+  with all four switches on. The settings window shows them as **Share
+  Clipboard With This Peer**, **Accept Clipboard From This Peer**, **Send
+  files** and **Receive files**. Authorizing a computer that is already
+  authorized only updates its name; its switches keep their values.
+- **Existing entries.** An entry keeps the values it has in `config.toml`.
+- **Hand-written files.** A missing clipboard key counts as off. A missing
+  file key follows the clipboard key of the same entry (`file_send` follows
+  `clipboard_send`, `file_receive` follows `clipboard_receive`). The first time
+  RoamKey saves the file it writes both file keys out explicitly, true or
+  false, so the file keys are independent from then on. The short
+  `"<fingerprint>" = "name"` form of `authorized_fingerprints` has every switch off.
+
+Turning a switch off takes effect at once and is kept across restarts.
 
 ### macOS Command as Control
 
@@ -523,20 +632,20 @@ runtime state and are not persisted.
 
 ## Clipboard Sync
 
-Optional bi-directional clipboard text sync between paired peers. Disabled by default; enable per pair from the GUI or by editing `config.toml`.
+Bi-directional clipboard sync between paired peers: text everywhere, and files and folders on macOS (see [Copying files](#copying-files-macos)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
 
 ### Per-pair gates
 
-Each direction is independently gated. Both ends must opt in for clipboard text to flow that way:
+Each direction is independently gated. Both ends must allow it for clipboard text to flow that way:
 
 - **Outgoing**: `clipboard_send` on each `[[clients]]` entry — when true, copies on this device propagate to that peer.
 - **Incoming**: `clipboard_receive` on each `[authorized_fingerprints]` entry — when true, clipboard text from that peer is applied to this device's clipboard.
 
-Defaults are `false`. Existing pairs see no behavior change on upgrade.
+Files have their own pair of switches, `file_send` and `file_receive`, in the same two places. Text is judged by the `clipboard_*` keys and files by the `file_*` keys, so turning files off leaves text sync running, and the other way round. Both ends are checked in each direction. A missing key in `config.toml` counts as off for the clipboard keys and follows the clipboard key for the file keys; see [Sharing defaults](#sharing-defaults) for the defaults of new connections.
 
 ### Clipboard from a controlled device (no reverse client needed)
 
-A device that is only *controlled* (it has no `[[clients]]` entry for the controller) can still share its clipboard: copies travel back over the controller's existing incoming connection. This keeps a one-controller layout (e.g. a center machine driving left and right machines) instead of configuring every device as a client of every other one. Both ends opt in:
+A device that is only *controlled* (it has no `[[clients]]` entry for the controller) can still share its clipboard: copies travel back over the controller's existing incoming connection. This keeps a one-controller layout (e.g. a center machine driving left and right machines) instead of configuring every device as a client of every other one. Both ends allow it:
 
 - **Controlled device**: `clipboard_send = true` on the controller's `[authorized_fingerprints]` entry (GUI: **Send Clipboard Back To This Peer**).
 - **Controller**: `clipboard_receive = true` on that device's `[[clients]]` entry (GUI: **Accept Clipboard From This Peer**).
@@ -547,6 +656,8 @@ A device that is only *controlled* (it has no `[[clients]]` entry for the contro
 description = "center"
 clipboard_receive = true   # controller → this device
 clipboard_send = true      # this device → controller
+file_receive = true        # files: controller → this device
+file_send = true           # files: this device → controller
 
 # on the controller
 [[clients]]
@@ -554,13 +665,15 @@ hostname = "right-mac.local"
 position = "right"
 clipboard_send = true      # controller → device
 clipboard_receive = true   # device → controller
+file_send = true           # files: controller → device
+file_receive = true        # files: device → controller
 ```
 
 The controller applies the text and forwards it to its other clipboard peers, so all devices converge. Copies on the controlled device are only sent while the controller is connected; a copy made while disconnected is not queued.
 
 ### Copying files (macOS)
 
-Files and folders copied in Finder (one or many, any size) can be pasted on another device. It uses the same `clipboard_send` / `clipboard_receive` switches as text, and routes the same way, including through a controller that relays between two controlled devices.
+Files and folders copied in Finder (one or many, any size) can be pasted on another device. File copying and dragging a file across the screen edge are governed by the per-pair **Send files** (`file_send`) and **Receive files** (`file_receive`) switches, which are independent of the clipboard text switches. Files route the same way as text, including through a controller that relays between two controlled devices.
 
 Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** on the receiving device:
 
@@ -578,11 +691,12 @@ Details:
 - **Size and performance**: files are streamed in chunks, so their size doesn't affect memory use. Transfers run on their own threads, so input stays responsive during a large copy.
 - **Received files**: they stay in the cache until the next download or a restart, so pasting the same files again works without downloading them twice.
 - **Availability**: the source device must still be connected and still hold the copied files when you paste.
-- **Platforms**: macOS only for now. Other platforms ignore file offers.
+- **Platforms**: only macOS supports file transfer at the moment. A peer announces this when it connects. Other platforms do not take part in file offers or drags; keyboard, mouse and text clipboard work as usual.
+- **Peers without file transfer**: the settings window greys out **Send files** and **Receive files** for such a peer and says "This peer doesn't support file transfer yet" (or "This device doesn't support file transfer yet" when this computer is the one that cannot). Dragging files towards a peer that cannot take them shows a macOS notification, and a file copy announced by a peer to a computer that cannot take files shows a note in the settings window. The switch values are not changed.
 
 ### Limitations
 
-- **Text and files only** (files on macOS only). No images, RTF/HTML, or multi-format pasteboard.
+- **Text and files only** (files on macOS only; see Platforms above). No images, RTF/HTML, or multi-format pasteboard.
 - **4 KiB max text payload** (originator fingerprint + content + length prefixes, conservative against typical UDP MTU). Larger copies are dropped at the sender with a debug log; the local clipboard is unaffected.
 - **UTF-8 only**. Invalid byte sequences are rejected.
 - Polling-based change detection (no native pasteboard event API exists on macOS), so very rapid recopies within a single poll tick may be coalesced.
