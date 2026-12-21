@@ -48,3 +48,20 @@
 - 这些都是单元测试，只说明规则本身按约定工作，不代表任何验收场景已经通过。
 - 只有编译保证、没有测试的：macOS 事件回调里"只报告"的那条分支（不开始抓取、队列满时丢弃、把事件留给系统）。没有用合成事件去驱动它，因为一旦走错到普通抓取的路径，会真的移动并隐藏正在使用的光标。系统是否真的把光标留在屏幕边内，留到真机实测。
 - 实现与接口约定的出入已回写到 `contracts/interfaces.md`（1.3、5.7、9.1 各节末尾的"实现后回写"）与 `data-model.md` 第 4 节：旧配置迁移函数多一个主控端参数并分两遍处理；接缝只报右和下；采集层缺省方法的写法；`set_report_only` 是异步函数；本轮只有 macOS 实现了"只报告"，dummy 与 Windows 在后面的轮次实现。
+
+### 第 2a 轮的第一部分之后（2026-12-21）
+
+范围：路由表与换目标的判定（`roamkey/src/route.rs`）、被控端出口边界的规划（`roamkey/src/exit_edges.rs`）、测试用的虚拟桌面（`input-event/src/dummy_desktop.rs` 与两个 dummy 后端、`scripts/dev-instance.sh`）。前两个是纯函数，还没有调用方；虚拟桌面只在设置了 `ROAMKEY_DUMMY_SCREEN` 时启用。第 2a 轮其余四个工作包（主控端换目标的接线、被控端出口的接线、变长帧分派、组状态）排在 002 的"允许 / 忽略"修订之后做，因为它们与那次修订改同一批文件。
+
+| 命令 | 结果 | 与上一轮相比 |
+| --- | --- | --- |
+| `cargo fmt --all -- --check` | 退出码 0 | 相同 |
+| `cargo clippy --workspace --all-targets --all-features --message-format=short` | 退出码 0；代码告警 0 条 | 相同 |
+| `cargo build --workspace` | 退出码 0 | 相同 |
+| `cargo test --workspace` | 退出码 0；通过 686 项、失败 0 项、忽略 1 项（`roamkey` 349、`roamkey-gtk` 56、`input-capture` 80、`input-emulation` 29、`input-event` 23、`roamkey-ipc` 93、`roamkey-proto` 56） | 多 47 项 |
+| Windows 三项检查 | 退出码都是 0；代码告警只有既有的 `roamkey/src/main.rs:183:4` 一条 | 相同 |
+
+- 新增的 47 项测试：路由 17 项、出口边界 6 项、虚拟桌面 13 项、dummy 回放端 4 项、dummy 采集端 7 项。
+- 质量门之后有一处小修：dummy 采集端原先不管有没有开虚拟桌面都声称"支持只报告"，改为开了虚拟桌面才算支持（没开时它发不出碰边报告）。小修之后只重跑了相关部分：格式检查退出码 0；`input-capture` 81 项通过（多 1 项）、`input-emulation` 29 项、`input-event` 23 项、`roamkey` 349 项，都没有失败；clippy 代码告警 0 条。Windows 三项检查没有在小修之后重跑（小修只动 dummy 后端的一个函数和测试）。
+- **对 002 的回归**：dummy 后端是 002 本机验证的基础，所以用这一轮的程序重跑了 002 的两套本机验证——十步流程 86 项通过、0 项失败，边界情形 27 项通过、0 项失败，没有残留进程（这次重跑在小修之前；小修不影响没开虚拟桌面时的行为，002 的验证不开虚拟桌面）。
+- 实现与接口约定的出入已回写到 `contracts/interfaces.md` 第 8 节与 9.4 节末尾。其中一条改了约定：`ROAMKEY_DUMMY_SCREEN` 不设置时整个虚拟桌面功能关闭，而不是起草时写的"默认 1920x1080"。

@@ -3,6 +3,7 @@ use std::fmt::{self, Display};
 use serde::{Deserialize, Serialize};
 
 pub mod display;
+pub mod dummy_desktop;
 pub mod error;
 pub mod scancode;
 

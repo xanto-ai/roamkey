@@ -469,7 +469,7 @@ cell = [2, 0]                        # 只在没有指纹的旧手动连接上�
 | --- | --- | --- |
 | L05 | `ROAMKEY_WALLPAPER_FILE` | 仅供测试：把这张图当作本机壁纸（同一台电脑上的多份实例各用一张）；改动这个文件会被当作"换了壁纸" |
 | L06 | `ROAMKEY_NO_WALLPAPER` | 仅供测试：当作取不到壁纸，广播里不带 `wp` |
-| L07 | `ROAMKEY_DUMMY_SCREEN` | 仅供测试：dummy 后端的虚拟桌面。格式 `宽x高`，多块屏用分号隔开并带原点，例如 `1920x1080` 或 `1920x1080@0,0;1280x800@1920,0`。不设置时为 `1920x1080` |
+| L07 | `ROAMKEY_DUMMY_SCREEN` | 仅供测试：dummy 后端的虚拟桌面。格式 `宽x高`，多块屏用分号隔开并带原点，例如 `1920x1080` 或 `1920x1080@0,0;1280x800@1920,0`。**不设置时整个虚拟桌面功能关闭**，dummy 后端的行为与 002 完全相同（起草时写的"不设置时为 `1920x1080`"已作废，见本节末尾的回写） |
 | L08 | `ROAMKEY_DUMMY_LOG_CURSOR` | 仅供测试：设为 `1` 时 dummy 回放端在每次移动后额外记一行 `cursor` |
 
 都只在显式设置时起作用。L05 设置了时 L06 不起作用。`scripts/dev-instance.sh` 把这四个变量原样传给实例。
@@ -493,6 +493,22 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | `capture_release` | `x`、`y`（可空） | 采集端，释放时的落点 |
 
 - 采集端与回放端在同一个进程里写同一个文件，每行一次追加写入，行不会交错。
+
+**实现后回写（T016–T020）**：
+
+- L07 的写法：单屏可以省略原点（`1920x1080` 或 `1920x1080@-100,5`）；多屏每块都要带原点；原点可以是负数；屏幕之间不能重叠；两侧空格忽略。写错时记一条警告并当作没设置，不会悄悄换一种行为。L08 只有同时设置了 L07 才起作用。
+- 没有设置 L07 时：`display_layout` 仍为空、不支持按比例落到边上、不订阅碰边队列、不写任何新记录。002 的本机验证脚本不设 L07，所以不受影响。
+- 设置了 L07 但没有给采集脚本（L02）的实例，采集端保持安静（原来没有脚本时会播放演示动作；虚拟桌面下只回放的实例不该自己乱动）。
+- 脚本指令：`begin <side> <fraction>` 的比例必须在 0–1 之间，事件里的归一坐标是 左 `(0, f)`、右 `(1, f)`、上 `(f, 0)`、下 `(f, 1)`。`waitfile <path>` 每 20 毫秒查一次，路径只能是一个词；文件出现后脚本的时钟从那一刻重新算，后面的 `wait 300` 从文件出现时开始计。
+- 日志记录的确切写法（都在 L03 指向的同一个文件里）：
+  - `{"t_ms":N,"handle":null,"kind":"warp","x":X,"y":Y}`：虚拟桌面的绝对坐标。
+  - `{"t_ms":N,"handle":H,"kind":"edge","side":"right","fraction":0.3}`：比例按整个桌面的外接矩形、由夹住之后的坐标算出。
+  - `{"t_ms":N,"handle":H,"kind":"cursor","x":..,"y":..}`
+  - `{"t_ms":N,"handle":null,"kind":"capture_release","x":..,"y":..}`：没有落点时两个都是 `null`；只在后端真的释放时写，脚本里的 `release` 指令不写这一条。
+  - 一次移动里的先后是 `motion`、`edge`、`cursor`。虚拟光标贴在边上继续往外推时，每次移动都会再记一条 `edge` 并再进一次队列。
+  - 采集端与回放端的 `t_ms` 用同一个起点。
+- 碰边时：那条边已经 `create` 过的，"只报告"的发 `EdgeReport`，否则发带比例的 `Begin`；没有 `create` 过的边直接丢弃，光标留在边内。`destroy` 会清掉那条边的模式。
+- 虚拟桌面与碰边队列在 `input-event/src/dummy_desktop.rs`：`parse_screen_spec`、`configured_layout`、`apply_motion`、`EdgeQueue`（进程内全局一份，测试用私有的）。
 
 ## 9. 后台内部：新增的请求与事件
 
@@ -564,6 +580,31 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | `roamkey/src/exit_edges.rs` | `plan_barriers(spec) -> Vec<(Side, BarrierKind)>`、`diff_barriers`、`accept_exit_edges`、`fraction_for(side, (nx, ny))`、`EdgeReportLimiter` |
 | `roamkey/src/wallpaper.rs` | 各系统取壁纸、受保护目录的判断、来源签名、Linux 设置文本的解析（第 9.6 节） |
 | `input-event/src/dummy_desktop.rs` | 虚拟桌面：解析 L07、`apply_motion(layout, cursor, dx, dy) -> (新坐标, 碰到的边与比例)`、进程内的碰边队列 |
+
+**实现后回写（T011、T014）**。两个模块都是 `pub(crate)` 的同步纯函数，本轮没有调用方。
+
+`route.rs`：
+
+- `RouteTable::from_cells(cells)` 只收 `(连接编号, Cell)`；主控端固定在 `(0, 0)`，不传。`rev` 不放在表里，由采集任务自己计数（data-model E08）。同一格或同一编号出现两次时先到先得，后面的丢弃并记警告。另有 `cell_of(编号)`。
+- `neighbor(from: Node, side, routable)` 沿直线一格一格走：遇到主控端或可路由的电脑就返回；遇到不可路由的继续往前；遇到空格返回空。
+- `reachable_from_host(routable)` **不包含**"与主控端直接相邻的旧版本对端"（它们从主控端自己的边界进入）；界面上的"可达"要由调用方补上这一类。
+- `ExitSpec { report_mask, host_side }`，`reports(side)`，与线上格式互转用 `to_wire`、`from_wire`。`exit_spec(table, target, routable)` 返回 `Option<ExitSpec>`：目标不在表里时为空，调用方按"进入的那条边作 `host_side`、掩码为 0"兜底。
+- `decide_exit(table, from, side, fraction: Option<f32>, ctx: &ExitContext) -> ExitDecision`。`ExitContext` 里除了 `buttons` 都是按连接编号判断的闭包：`routable`、`cooling`、`supports_file_drag`、`modifier_ok`。`buttons` 是三种状态的 `HeldButtons`（没按、普通按着、主控端发起的文件拖拽），用来落实前提 4。修饰键按"下一台"的连接设置判断（前提 5）。
+- `ExitDecision`：`ReturnHost { host_edge, fraction }`（回主控端不看任何前提）、`Retarget { to, entry, fraction }`（比例为空时取 0.5）、`Ignore(原因)`。原因有：来源不在表里、没有邻居、冷却中、按着键、对方不支持文件拖拽、没按修饰键。前提 2 没有单独的原因：`neighbor` 本身就越过不可路由的电脑，表现为"去更远那台"或"没有邻居"。
+- `decide_exit` **不检查会话与 `serial`**：H7、H8 要求的"会话、`serial` 与当前一致"和 H10 的"等待确认时忽略"都由调用方在调用前判断。
+- `HopCtx::new(prev, prev_session, to, side, fraction, now)`；`hop_timeout(hop, now, failed) -> HopTimeout`，三种结果：继续等、退回上一台（带要冷却的电脑与截止时间、上一台及其会话、重新进入的边与比例、下一段等待的上下文）、放回主控端。超时 600 毫秒，冷却 5 秒。退回时调用方要分配新的 `serial`。
+- 方向统一用 `roamkey_ipc::Position`（`Cell::step` 用它，也能做哈希键）；`roamkey_proto::Position` 只在线上格式转换时出现。
+
+`exit_edges.rs`：
+
+- `plan_barriers(spec) -> Vec<(Position, BarrierKind)>`，`BarrierKind` 是 `Return`（朝主控端的回程边界）或 `ReportOnly`。
+- `diff_barriers(current, wanted, cursor_here) -> BarrierDiff { destroy, create }`。多出的 `cursor_here` 落实 data-model 3.4：光标还在本机时保留朝主控端的回程边界；保留期间同一侧想要的"只报告"边界不建，光标离开后调用方要再比较一次。
+- `accept_exit_edges(stored: Option<(serial, rev)>, serial, rev) -> bool` 只判断新旧（含回绕）。会话双方是否都有 `CAP_GRID_V1` 由 T015 检查；重复的那份照样要回确认。
+- `fraction_for(side, (nx, ny)) -> Option<f32>`：夹到 0–1；坐标不是有限值时为空（协议拒收这样的比例）。
+- `EdgeReportLimiter`：`new`、`allow(serial, side, now)`、`clear`。每侧只记最近一个 `serial`，换了 `serial` 就不受上一次的限制；间隔 150 毫秒。
+- `serial_is_newer` 在这里有一份私有的副本（原来那份在 `emulation.rs` 里也是私有的），T015 合并成一份。
+
+给 T013 的提醒：主控端本机各条边上该不该有边界，也要用 `neighbor(Node::Host, side, 谓词)` 来算，否则"主控端、B、C 排成一排而 B 离线"时主控端那条边上不会有通往 C 的边界，越过离线电脑（托管推导 T2）就落空。这里的谓词用"在线"，不是"可路由"：旧版本的对端只要与主控端直接相邻就可以进入。
 
 ### 9.5 组状态（`roamkey/src/group.rs`）的输入与动作
 
