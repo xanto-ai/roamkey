@@ -25,7 +25,12 @@ pub mod clipboard;
 #[cfg(all(unix, not(target_os = "macos")))]
 pub mod desktop_entries;
 pub mod error;
+#[cfg(target_os = "macos")]
+pub mod file_drag;
 pub mod frontmost_app;
+pub mod paste_hook;
+#[cfg(target_os = "macos")]
+pub mod pasteboard_files;
 
 #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
 mod libei;
@@ -72,6 +77,8 @@ pub enum CaptureEvent {
     Begin {
         cursor: Option<(i32, i32)>,
         normalized_cursor: Option<(f32, f32)>,
+        #[cfg(target_os = "macos")]
+        returning_files: Option<file_drag::Selection>,
     },
     /// input event coming from capture handle
     Input(Event),
@@ -80,6 +87,11 @@ pub enum CaptureEvent {
     /// at the host-adjacent edge of the guest and kept pushing). The
     /// capture loop should treat this like a release-bind chord.
     AutoRelease,
+    #[cfg(target_os = "macos")]
+    FileDrop {
+        files: file_drag::Files,
+        local_point: Option<(f64, f64)>,
+    },
     /// The host locked or unlocked. This is a host-wide lifecycle event, so a
     /// backend may route it through every registered capture position; the
     /// higher-level capture task is responsible for de-duplicating it.
@@ -95,6 +107,8 @@ impl Display for CaptureEvent {
                 ..
             } => write!(f, "begin capture @ ({x}, {y})"),
             CaptureEvent::Input(e) => write!(f, "{e}"),
+            #[cfg(target_os = "macos")]
+            CaptureEvent::FileDrop { .. } => write!(f, "文件落下"),
             CaptureEvent::AutoRelease => write!(f, "auto-release"),
             CaptureEvent::HostInputState(state) => write!(f, "host input {state:?}"),
         }
@@ -910,6 +924,7 @@ impl InputCapture {
             CaptureEvent::Begin {
                 cursor,
                 normalized_cursor,
+                ..
             } => {
                 // Receiver geometry and sensitivity belong to the previous
                 // connection epoch. Current peers republish all three before
@@ -1448,6 +1463,8 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((-1000, 500)),
                 normalized_cursor: Some(normalized),
+                #[cfg(target_os = "macos")]
+                returning_files: None,
             },
         );
 
@@ -1585,6 +1602,8 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
+                #[cfg(target_os = "macos")]
+                returning_files: None,
             },
         );
         capture.set_peer_bounds(Position::Right, 2000, 1000);
@@ -1607,6 +1626,8 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
+                #[cfg(target_os = "macos")]
+                returning_files: None,
             },
         );
         capture.set_peer_bounds(Position::Right, 2560, 1440);
@@ -1629,6 +1650,8 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
+                #[cfg(target_os = "macos")]
+                returning_files: None,
             },
         );
         capture.set_peer_bounds(Position::Right, 2000, 1000);
@@ -1672,6 +1695,8 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
+                #[cfg(target_os = "macos")]
+                returning_files: None,
             },
         );
         // The restarted sender begins its generation counter again. Its clock

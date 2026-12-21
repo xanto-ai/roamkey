@@ -142,6 +142,30 @@ pub struct InputEmulation {
     clipboard: Option<ClipboardEmulation>,
 }
 
+/// Backends tried, in order, when none is configured. Deliberately excludes
+/// [`Backend::Dummy`]: it accepts and discards every event while reporting
+/// emulation as available, so falling back to it (e.g. on macOS before
+/// Accessibility is granted) lets a sender hand the pointer to a device that
+/// silently swallows it. With no real backend, creation fails instead and the
+/// device reports emulation as disabled, which makes senders refuse to cross.
+/// Dummy remains available when selected explicitly.
+fn auto_backends() -> Vec<Backend> {
+    vec![
+        #[cfg(all(unix, feature = "wlroots", not(target_os = "macos")))]
+        Backend::Wlroots,
+        #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
+        Backend::Libei,
+        #[cfg(all(unix, feature = "remote_desktop_portal", not(target_os = "macos")))]
+        Backend::Xdp,
+        #[cfg(all(unix, feature = "x11", not(target_os = "macos")))]
+        Backend::X11,
+        #[cfg(windows)]
+        Backend::Windows,
+        #[cfg(target_os = "macos")]
+        Backend::MacOs,
+    ]
+}
+
 impl InputEmulation {
     async fn with_backend(backend: Backend) -> Result<InputEmulation, EmulationCreationError> {
         let emulation: Box<dyn Emulation> = match backend {
@@ -184,21 +208,7 @@ impl InputEmulation {
             return b;
         }
 
-        for backend in [
-            #[cfg(all(unix, feature = "wlroots", not(target_os = "macos")))]
-            Backend::Wlroots,
-            #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
-            Backend::Libei,
-            #[cfg(all(unix, feature = "remote_desktop_portal", not(target_os = "macos")))]
-            Backend::Xdp,
-            #[cfg(all(unix, feature = "x11", not(target_os = "macos")))]
-            Backend::X11,
-            #[cfg(windows)]
-            Backend::Windows,
-            #[cfg(target_os = "macos")]
-            Backend::MacOs,
-            Backend::Dummy,
-        ] {
+        for backend in auto_backends() {
             match Self::with_backend(backend).await {
                 Ok(b) => {
                     log::info!("using emulation backend: {backend}");
@@ -491,6 +501,25 @@ trait Emulation: Send {
     /// connection still works.
     async fn warp_cursor(&mut self, _x: i32, _y: i32) -> Result<(), EmulationError> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod backend_selection_tests {
+    use super::{Backend, auto_backends};
+
+    #[test]
+    fn automatic_selection_never_falls_back_to_dummy() {
+        // A dummy fallback would make a device without a working backend
+        // (e.g. macOS without Accessibility) advertise emulation as active
+        // and silently swallow the pointer.
+        assert!(!auto_backends().contains(&Backend::Dummy));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_tries_only_the_native_backend() {
+        assert_eq!(auto_backends(), vec![Backend::MacOs]);
     }
 }
 

@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
+    net::SocketAddr,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -30,6 +31,12 @@ pub(crate) struct Capture {
     event_rx: Receiver<ICaptureEvent>,
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) enum DropTarget {
+    Local(f64, f64),
+    Peer(CaptureHandle, ConnectionSession, u32),
+}
+
 pub(crate) enum ICaptureEvent {
     /// A capture barrier was entered. `handover` is true when a Default
     /// capture shares the edge, so the EnterOnly return will be followed by
@@ -38,6 +45,13 @@ pub(crate) enum ICaptureEvent {
     CaptureBegin {
         handle: CaptureHandle,
         handover: bool,
+        #[cfg(target_os = "macos")]
+        returning_files: Option<input_capture::file_drag::Selection>,
+    },
+    #[cfg(target_os = "macos")]
+    FileDrop {
+        files: input_capture::file_drag::Files,
+        target: DropTarget,
     },
     /// capture disabled
     CaptureDisabled,
@@ -63,6 +77,15 @@ pub(crate) enum ICaptureEvent {
     /// fires later but reliably, so it carries the broadcast as a
     /// belt-and-suspenders fallback.
     PeerCommitUpdated(CaptureHandle),
+    /// An outgoing client sent a clipboard frame back over our
+    /// connection (the reverse direction of clipboard sync). Service
+    /// applies it only when that client's `clipboard_receive` is set.
+    ClientClipboard {
+        handle: CaptureHandle,
+        addr: SocketAddr,
+        from_fingerprint: String,
+        content: mousehop_proto::ClipboardPayload,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,6 +157,8 @@ impl Capture {
             command_ctrl_mapper: Default::default(),
             pending_input: Default::default(),
             pending_handover: None,
+            #[cfg(target_os = "macos")]
+            pending_drop: None,
             pending_cross: None,
             pending_leaves: Default::default(),
             active_handover_serial: None,
@@ -594,6 +619,8 @@ struct CaptureTask {
     pending_input: PendingInput,
     /// Exact Enter transaction being retried until the matching Ack arrives.
     pending_handover: Option<PendingHandover>,
+    #[cfg(target_os = "macos")]
+    pending_drop: Option<input_capture::file_drag::Files>,
     /// A backend has grabbed an edge, but its authoritative held-modifier
     /// snapshot has not arrived yet. No peer Enter is sent until the selected
     /// modifier is confirmed.
@@ -928,6 +955,10 @@ impl CaptureTask {
             self.clear_failed_session(handle, session);
             capture.release().await?;
         }
+        #[cfg(target_os = "macos")]
+        if let Some(files) = self.pending_drop.take() {
+            self.deliver_drop(handle, files);
+        }
         Ok(true)
     }
 
@@ -1069,6 +1100,8 @@ impl CaptureTask {
         user_activity_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut lock_recovery_tick = tokio::time::interval(Duration::from_secs(2));
         lock_recovery_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        #[cfg(target_os = "macos")]
+        let mut preview = crate::file_transfer::drag::Preview::default();
         let mut handover_retry_tick = tokio::time::interval(Duration::from_millis(100));
         handover_retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
@@ -1079,6 +1112,23 @@ impl CaptureTask {
                     let _ = self.retry_lock_recovery().await;
                 },
                 _ = handover_retry_tick.tick() => {
+                    #[cfg(target_os = "macos")]
+                    if let Some(image) = input_capture::file_drag::preview() {
+                        match (self.active_client, self.active_session, self.active_handover_serial) {
+                            (None, _, _) => preview.show(&image),
+                            (Some(handle), Some(session), Some(serial)) if self.state == State::Sending
+                                && self.conn.may_send_drag(handle) => {
+                                preview.hide();
+                                let caps = self.peer_capabilities.get(&(handle, session)).copied().unwrap_or(0);
+                                if let Some(event) = crate::file_transfer::drag::hover_event(serial, caps, image) {
+                                    let _ = self.conn.send_on_session(event, handle, session).await;
+                                }
+                            }
+                            _ => preview.hide(),
+                        }
+                    } else {
+                        preview.hide();
+                    }
                     if self.state == State::WaitingForAck
                         && self.pending_handover.is_some()
                         && !self.retry_pending_handover().await
@@ -1094,11 +1144,37 @@ impl CaptureTask {
                     self.retry_pending_leaves().await;
                 },
                 event = capture.next() => match event {
-                    Some(event) => self.handle_capture_event(capture, event?).await?,
+                    Some(event) => {
+                        let event = event?;
+                        #[cfg(target_os = "macos")]
+                        if matches!(event.1, CaptureEvent::FileDrop { .. } | CaptureEvent::Begin { .. }
+                            | CaptureEvent::AutoRelease | CaptureEvent::HostInputState(_)) {
+                            preview.hide();
+                        }
+                        self.handle_capture_event(capture, event).await?;
+                    },
                     None => return Ok(()),
                 },
                 connection_event = self.conn.recv() => {
                     let (handle, session, event) = match connection_event {
+                        MousehopConnectionEvent::Received {
+                            handle,
+                            addr,
+                            event: ProtoEvent::Clipboard { from_fingerprint, content },
+                            ..
+                        } => {
+                            // Clipboard is independent of who owns input, so
+                            // hand it up before the active-client filter.
+                            self.event_tx
+                                .send(ICaptureEvent::ClientClipboard {
+                                    handle,
+                                    addr,
+                                    from_fingerprint,
+                                    content,
+                                })
+                                .expect("channel closed");
+                            continue;
+                        }
                         MousehopConnectionEvent::Received { handle, session, event, .. } => {
                             (handle, session, event)
                         }
@@ -1130,6 +1206,8 @@ impl CaptureTask {
                                 &event,
                                 ProtoEvent::Hello { .. }
                                     | ProtoEvent::HostInputStateAck { .. }
+                                    | ProtoEvent::FileReturn { .. }
+                                    | ProtoEvent::FilePreview { return_offer: Some(_), .. }
                                     | ProtoEvent::HandoverLeave { .. }
                                     | ProtoEvent::HandoverLeaveAck { .. }
                             )
@@ -1254,6 +1332,34 @@ impl CaptureTask {
                             log::debug!(
                                 "ignoring unscoped Leave({mode}) during transactional handover"
                             );
+                        }
+                        ProtoEvent::FileReturn { serial, .. } | ProtoEvent::FilePreview { serial, return_offer: Some(_), .. } => {
+                            #[cfg(target_os="macos")]
+                            if self.active_client == Some(handle)
+                                && self.active_session == Some(session)
+                                && self.active_handover_serial == Some(serial)
+                                && self.peer_capabilities.get(&(handle, session))
+                                    .is_some_and(|c| c & mousehop_proto::CAP_FILE_DRAG_V1 != 0)
+                            {
+                                let caps = self.peer_capabilities[&(handle, session)];
+                                let returned = match event {
+                                    ProtoEvent::FileReturn { offer_id, .. } => Some((offer_id, None)),
+                                    ProtoEvent::FilePreview { return_offer: Some(id), preview, .. }
+                                        if caps & mousehop_proto::CAP_DRAG_PREVIEW_V1 != 0 => {
+                                            Some((id.get(), Some(preview)))
+                                        }
+                                    _ => None,
+                                };
+                                if let Some((offer_id, image)) = returned.filter(|_| self.conn.may_receive_drag(handle)) {
+                                    input_capture::file_drag::arm_return(
+                                        self.get_pos(handle), handle, session, offer_id, image,
+                                    );
+                                }
+                                self.release_capture(capture).await?;
+                            }
+                            let _ = self.conn.send_on_session(
+                                ProtoEvent::HandoverLeaveAck { serial }, handle, session,
+                            ).await;
                         }
                         ProtoEvent::HandoverLeave { serial, mode } => {
                             let owns_capture = self.active_client == Some(handle)
@@ -1457,6 +1563,33 @@ impl CaptureTask {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
+    fn deliver_drop(&mut self, handle: CaptureHandle, files: input_capture::file_drag::Files) {
+        if self.active_client != Some(handle) {
+            return;
+        }
+        let (Some(session), Some(serial)) = (self.active_session, self.active_handover_serial)
+        else {
+            return;
+        };
+        if self
+            .peer_capabilities
+            .get(&(handle, session))
+            .is_none_or(|c| c & mousehop_proto::CAP_FILE_DRAG_V1 == 0)
+        {
+            log::warn!("对端不支持文件拖拽");
+            return;
+        }
+        if self.state == State::WaitingForAck {
+            self.pending_drop = Some(files);
+            return;
+        }
+        let _ = self.event_tx.send(ICaptureEvent::FileDrop {
+            files,
+            target: DropTarget::Peer(handle, session, serial),
+        });
+    }
+
     async fn handle_capture_event(
         &mut self,
         capture: &mut InputCapture,
@@ -1473,6 +1606,27 @@ impl CaptureTask {
         ) {
             self.pending_cross = None;
             return self.handle_accepted_capture_event(capture, event).await;
+        }
+
+        // 回放鼠标从受控机拖回控制端。即使同一屏幕边缘还注册了出站连接，
+        // 也只能沿原入站交接返回，不能再开启一次反向交接。
+        #[cfg(target_os = "macos")]
+        if let CaptureEvent::Begin {
+            returning_files: Some(paths),
+            ..
+        } = capture_event
+        {
+            self.pending_cross = None;
+            if self.get_type(*handle) == CaptureType::EnterOnly
+                && self.host_input_state == HostInputState::Unlocked
+            {
+                let _ = self.event_tx.send(ICaptureEvent::CaptureBegin {
+                    handle: *handle,
+                    handover: false,
+                    returning_files: Some(paths.clone()),
+                });
+            }
+            return capture.release().await;
         }
 
         if let Some(pending) = self.pending_cross.take() {
@@ -1554,7 +1708,24 @@ impl CaptureTask {
             return Ok(());
         }
 
+        #[cfg(target_os = "macos")]
+        if let CaptureEvent::FileDrop { files, local_point } = event {
+            if let Some(point) = local_point {
+                if matches!(&files, input_capture::file_drag::Files::Peer { handle: source, .. } if *source == handle)
+                {
+                    let _ = self.event_tx.send(ICaptureEvent::FileDrop {
+                        files,
+                        target: DropTarget::Local(point.0, point.1),
+                    });
+                }
+            } else {
+                self.deliver_drop(handle, files);
+            }
+            return Ok(());
+        }
         if capture.keys_pressed(&self.release_bind.borrow()) {
+            #[cfg(target_os = "macos")]
+            input_capture::file_drag::cancel();
             log::info!("releasing capture: release-bind pressed");
             return self.release_capture(capture).await;
         }
@@ -1564,6 +1735,8 @@ impl CaptureTask {
         // Drive the same teardown path as the release-bind chord so
         // the peer gets a Leave + key-up flush.
         if matches!(event, CaptureEvent::AutoRelease) {
+            #[cfg(target_os = "macos")]
+            input_capture::file_drag::cancel();
             log::info!("releasing capture: backend auto-release");
             return self.release_capture(capture).await;
         }
@@ -1571,7 +1744,12 @@ impl CaptureTask {
         if matches!(event, CaptureEvent::Begin { .. }) {
             let handover = self.is_default_capture_at(self.get_pos(handle));
             self.event_tx
-                .send(ICaptureEvent::CaptureBegin { handle, handover })
+                .send(ICaptureEvent::CaptureBegin {
+                    handle,
+                    handover,
+                    #[cfg(target_os = "macos")]
+                    returning_files: None,
+                })
                 .expect("channel closed");
         }
 
@@ -1656,6 +1834,10 @@ impl CaptureTask {
             }
             self.start_user_activity();
             self.state = State::WaitingForAck;
+            #[cfg(target_os = "macos")]
+            {
+                self.pending_drop = None;
+            }
             self.pending_input.clear();
             self.pending_handover = None;
             if !self.peer_pressed_keys.is_empty() {
@@ -1773,6 +1955,8 @@ impl CaptureTask {
                     (self.scoped_input(mapped), Some(mapper_before))
                 }
             },
+            #[cfg(target_os = "macos")]
+            CaptureEvent::FileDrop { .. } => unreachable!(),
             CaptureEvent::AutoRelease => unreachable!("handled in early return above"),
             CaptureEvent::HostInputState(_) => {
                 unreachable!("handled in early return above")
@@ -1858,6 +2042,8 @@ impl CaptureTask {
 
         match state {
             HostInputState::Locked => {
+                #[cfg(target_os = "macos")]
+                input_capture::file_drag::cancel();
                 // Prefer the peer being controlled at the instant of lock. An
                 // active handle can survive a send failure while that peer is
                 // asleep, which is exactly the recovery case this state must
@@ -1926,11 +2112,17 @@ impl CaptureTask {
             return false;
         }
 
+        #[cfg(target_os = "macos")]
+        input_capture::file_drag::cancel();
         self.stop_user_activity();
         self.active_client = None;
         self.active_session = None;
         self.active_handover_serial = None;
         self.modeling_disabled_for = None;
+        #[cfg(target_os = "macos")]
+        {
+            self.pending_drop = None;
+        }
         self.pending_input.clear();
         self.pending_handover = None;
         self.pending_cross = None;
@@ -1981,6 +2173,10 @@ impl CaptureTask {
 
     async fn notify_peer_of_leave(&mut self) {
         self.stop_user_activity();
+        #[cfg(target_os = "macos")]
+        {
+            self.pending_drop = None;
+        }
         self.pending_input.clear();
         self.pending_handover = None;
         self.pending_cross = None;
@@ -2185,6 +2381,8 @@ mod command_ctrl_tests {
             command_ctrl_mapper: Default::default(),
             pending_input: Default::default(),
             pending_handover: None,
+            #[cfg(target_os = "macos")]
+            pending_drop: None,
             pending_cross: None,
             pending_leaves: Default::default(),
             active_handover_serial: None,
@@ -2203,6 +2401,26 @@ mod command_ctrl_tests {
             key: key as u32,
             state,
         })
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn file_release_waits_for_exact_peer_and_clears_on_disconnect() {
+        let mut task = capture_task(Some(7));
+        task.active_handover_serial = Some(29);
+        let files = input_capture::file_drag::Files::Local(vec!["/example".into()]);
+        task.deliver_drop(7, files.clone());
+        assert!(task.pending_drop.is_none());
+        task.peer_capabilities
+            .insert((7, 11), mousehop_proto::CAP_FILE_DRAG_V1);
+        task.deliver_drop(9, files.clone());
+        assert!(task.pending_drop.is_none());
+        task.deliver_drop(7, files.clone());
+        assert_eq!(task.pending_drop, Some(files));
+        assert!(!task.clear_failed_session(7, 10));
+        assert!(task.pending_drop.is_some());
+        assert!(task.clear_failed_session(7, 11));
+        assert!(task.pending_drop.is_none());
     }
 
     #[test]

@@ -72,6 +72,11 @@ impl ClipboardEmulation {
                 .await
                 .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?
             }
+            // File lists are staged and written by the daemon's file
+            // transfer module, which owns the pasteboard file-URL format.
+            ClipboardEvent::Files(_) => Err(ClipboardError::Set(
+                "file lists are not written through ClipboardEmulation".into(),
+            )),
         }
     }
 

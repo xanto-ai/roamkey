@@ -71,7 +71,7 @@ pub enum EmulationCreationError {
     #[cfg(windows)]
     #[error("windows: `{0}`")]
     Windows(#[from] WindowsEmulationCreationError),
-    #[error("capture error")]
+    #[error("no input emulation backend available")]
     NoAvailableBackend,
 }
 

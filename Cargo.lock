@@ -2242,6 +2242,7 @@ dependencies = [
 name = "mousehop"
 version = "0.17.1"
 dependencies = [
+ "cc",
  "clap 4.6.0",
  "core-graphics",
  "env_logger",
@@ -2269,8 +2270,10 @@ dependencies = [
  "sha2",
  "shadow-rs",
  "slab",
+ "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "toml 0.8.23",
  "toml_edit 0.22.27",
@@ -3378,6 +3381,7 @@ version = "0.23.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "758025cb5fccfd3bc2fd74708fd4682be41d99e5dff73c377c0646c6012c73a4"
 dependencies = [
+ "log",
  "once_cell",
  "ring",
  "rustls-pki-types",
@@ -3876,6 +3880,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "tokio-rustls"
+version = "0.26.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
+dependencies = [
+ "rustls",
+ "tokio",
 ]
 
 [[package]]

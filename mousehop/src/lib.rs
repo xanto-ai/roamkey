@@ -10,6 +10,8 @@ mod discovery;
 mod dns;
 mod emulation;
 pub mod emulation_test;
+pub mod file_log;
+mod file_transfer;
 pub mod firewall;
 mod latency;
 mod listen;
@@ -24,3 +26,6 @@ pub mod panic_log;
 pub mod service;
 #[cfg(windows)]
 pub mod windows_console;
+
+#[cfg(target_os = "macos")]
+pub use file_transfer::drag::native_drop;

@@ -316,6 +316,7 @@ impl MousehopListener {
     ) {
         log::trace!("reply {event} >=>=>=>=>=> {addr} session {session}");
         let bytes_owned = match &event {
+            ProtoEvent::FilePreview { .. } => mousehop_proto::encode_drag_preview(&event),
             ProtoEvent::Clipboard { .. } => encode_clipboard_event(&event),
             ProtoEvent::DisplayLayout { .. } => encode_display_layout_event(&event),
             _ => Ok(Vec::new()),
@@ -929,8 +930,11 @@ async fn hello_watchdog(addr: SocketAddr, conn: ArcConn, hello_ok: Rc<Cell<bool>
 fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     use mousehop_proto::EventType;
     let tag = *bytes.first()?;
-    if tag == EventType::Clipboard as u8 {
+    if EventType::try_from(tag).is_ok_and(EventType::is_clipboard) {
         return decode_clipboard_event(bytes).ok();
+    }
+    if tag == EventType::FilePreview as u8 {
+        return mousehop_proto::decode_drag_preview(bytes).ok();
     }
     if tag == EventType::DisplayLayout as u8 {
         return decode_display_layout_event(bytes).ok();

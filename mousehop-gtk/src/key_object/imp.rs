@@ -31,6 +31,11 @@ pub struct KeyObject {
     /// [`mousehop_ipc::IncomingPeerConfig::clipboard_receive`].
     #[property(name = "clipboard-receive", get, set, type = bool)]
     pub clipboard_receive: Cell<bool>,
+    /// Whether this device's clipboard changes are sent back to this
+    /// peer over its incoming connection. Mirrors
+    /// [`mousehop_ipc::IncomingPeerConfig::clipboard_send`].
+    #[property(name = "clipboard-send", get, set, type = bool)]
+    pub clipboard_send: Cell<bool>,
 }
 
 impl Default for KeyObject {
@@ -43,6 +48,7 @@ impl Default for KeyObject {
             last_addr: RefCell::new(String::new()),
             last_hostname: RefCell::new(String::new()),
             clipboard_receive: Cell::new(false),
+            clipboard_send: Cell::new(false),
         }
     }
 }

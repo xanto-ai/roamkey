@@ -336,7 +336,7 @@ It is of the form "aa:bb:cc:..."
 
 Authorized devices can be persisted using the configuration file (see [Configuration](#configuration)).
 
-If the device still can not be entered, make sure you have UDP port `4252` (or the one selected) opened up in your firewall.
+If the device still can not be entered, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP.
 </details>
 
 <details>
@@ -366,6 +366,21 @@ To do so, use the `daemon` subcommand:
 mousehop daemon
 ```
 </details>
+
+## Logs
+
+Mousehop always writes its log to a file as well as to stderr, so there is a record to inspect even when the app was started from the Dock, Finder, a login item or the Start menu (where stderr is discarded):
+
+| OS | Directory |
+|---|---|
+| macOS | `~/Library/Logs/Mousehop/` |
+| Linux | `$XDG_STATE_HOME/mousehop/` (default `~/.local/state/mousehop/`) |
+| Windows | `%LOCALAPPDATA%\Mousehop\logs\` |
+
+The background service writes `mousehop.log` and the GUI writes `mousehop-gui.log`. Each file rotates at 20 MiB, keeping three older generations (`mousehop.log.1` is the newest), so the logs never use more than about 160 MiB in total. Crashes still go to `panic.log` in the same directory.
+
+- `MOUSEHOP_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`mousehop::capture`, `mousehop::emulation`, `mousehop_input_capture`).
+- `MOUSEHOP_LOG_FILE=0` turns the file off and logs to stderr only.
 
 ## Systemd Service
 
@@ -515,10 +530,56 @@ Each direction is independently gated. Both ends must opt in for clipboard text 
 
 Defaults are `false`. Existing pairs see no behavior change on upgrade.
 
+### Clipboard from a controlled device (no reverse client needed)
+
+A device that is only *controlled* (it has no `[[clients]]` entry for the controller) can still share its clipboard: copies travel back over the controller's existing incoming connection. This keeps a one-controller layout (e.g. a center machine driving left and right machines) instead of configuring every device as a client of every other one. Both ends opt in:
+
+- **Controlled device**: `clipboard_send = true` on the controller's `[authorized_fingerprints]` entry (GUI: **Send Clipboard Back To This Peer**).
+- **Controller**: `clipboard_receive = true` on that device's `[[clients]]` entry (GUI: **Accept Clipboard From This Peer**).
+
+```toml
+# on the controlled device
+[authorized_fingerprints."<controller fingerprint>"]
+description = "center"
+clipboard_receive = true   # controller → this device
+clipboard_send = true      # this device → controller
+
+# on the controller
+[[clients]]
+hostname = "right-mac.local"
+position = "right"
+clipboard_send = true      # controller → device
+clipboard_receive = true   # device → controller
+```
+
+The controller applies the text and forwards it to its other clipboard peers, so all devices converge. Copies on the controlled device are only sent while the controller is connected; a copy made while disconnected is not queued.
+
+### Copying files (macOS)
+
+Files and folders copied in Finder (one or many, any size) can be pasted on another device. It uses the same `clipboard_send` / `clipboard_receive` switches as text, and routes the same way, including through a controller that relays between two controlled devices.
+
+Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** on the receiving device:
+
+1. Mousehop holds back the ⌘V and downloads the files into `~/Library/Caches/Mousehop/received/`.
+2. It puts them on the pasteboard as regular file URLs, then sends the ⌘V on to the app, so Finder (or any app that accepts pasted files) copies them to the destination.
+3. If the download takes longer than 15 seconds, it doesn't paste automatically. Instead it shows a notification; press ⌘V again to paste.
+
+A download over 50 MB shows a notification when it starts. Failures also show a notification and are written to the log.
+
+Details:
+
+- **Shortcut**: only plain ⌘V is held back. ⌘⇧V and Edit → Paste in a menu behave as usual.
+- **Transport**: files go over TLS on **TCP**, on the same port number as the UDP input traffic (`4252` by default). The device that dials the input connection also opens the TCP connection, so no extra pairing is needed. The connection is authenticated with the same certificates; the server certificate must match the one seen on the live input session.
+- **Relaying**: a device in the middle streams the files straight through without writing them to its disk.
+- **Size and performance**: files are streamed in chunks, so their size doesn't affect memory use. Transfers run on their own threads, so input stays responsive during a large copy.
+- **Received files**: they stay in the cache until the next download or a restart, so pasting the same files again works without downloading them twice.
+- **Availability**: the source device must still be connected and still hold the copied files when you paste.
+- **Platforms**: macOS only for now. Other platforms ignore file offers.
+
 ### Limitations
 
-- **Text only**. No images, files, RTF/HTML, or multi-format pasteboard.
-- **4 KiB max payload** (originator fingerprint + content + length prefixes, conservative against typical UDP MTU). Larger copies are dropped at the sender with a debug log; the local clipboard is unaffected.
+- **Text and files only** (files on macOS only). No images, RTF/HTML, or multi-format pasteboard.
+- **4 KiB max text payload** (originator fingerprint + content + length prefixes, conservative against typical UDP MTU). Larger copies are dropped at the sender with a debug log; the local clipboard is unaffected.
 - **UTF-8 only**. Invalid byte sequences are rejected.
 - Polling-based change detection (no native pasteboard event API exists on macOS), so very rapid recopies within a single poll tick may be coalesced.
 
@@ -561,6 +622,7 @@ The wire frame carries the originator's TLS certificate fingerprint. The Service
 - [ ] Latency measurement and visualization
 - [ ] Bandwidth usage measurement and visualization
 - [x] Clipboard support (text, per-pair, with app-source suppression)
+- [x] Clipboard file copy/paste (macOS, lazy transfer on paste)
 
 
 ## Detailed OS Support

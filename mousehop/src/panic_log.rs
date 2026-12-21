@@ -62,30 +62,39 @@ pub fn install(role: &'static str) {
     }));
 }
 
-#[cfg(target_os = "macos")]
 fn log_file_path() -> Option<PathBuf> {
+    Some(log_dir()?.join("panic.log"))
+}
+
+/// Platform directory for Mousehop's logfiles (`panic.log`, and the
+/// rotating logs written by [`crate::file_log`]).
+#[cfg(target_os = "macos")]
+pub fn log_dir() -> Option<PathBuf> {
     let mut p = PathBuf::from(std::env::var_os("HOME")?);
-    p.push("Library/Logs/Mousehop/panic.log");
+    p.push("Library/Logs/Mousehop");
     Some(p)
 }
 
+/// Platform directory for Mousehop's logfiles (`panic.log`, and the
+/// rotating logs written by [`crate::file_log`]).
 #[cfg(all(unix, not(target_os = "macos")))]
-fn log_file_path() -> Option<PathBuf> {
+pub fn log_dir() -> Option<PathBuf> {
     if let Some(state) = std::env::var_os("XDG_STATE_HOME") {
         let mut p = PathBuf::from(state);
-        p.push("mousehop/panic.log");
+        p.push("mousehop");
         return Some(p);
     }
     let mut p = PathBuf::from(std::env::var_os("HOME")?);
-    p.push(".local/state/mousehop/panic.log");
+    p.push(".local/state/mousehop");
     Some(p)
 }
 
+/// Platform directory for Mousehop's logfiles (`panic.log`, and the
+/// rotating logs written by [`crate::file_log`]).
 #[cfg(windows)]
-fn log_file_path() -> Option<PathBuf> {
+pub fn log_dir() -> Option<PathBuf> {
     let mut p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     p.push("Mousehop");
     p.push("logs");
-    p.push("panic.log");
     Some(p)
 }

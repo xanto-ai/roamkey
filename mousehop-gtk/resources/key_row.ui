@@ -93,6 +93,19 @@
 				</child>
 			</object>
 		</child>
+		<!-- clipboard send toggle (reverse direction) -->
+		<child>
+			<object class="AdwActionRow">
+				<property name="title" translatable="yes">Send Clipboard Back To This Peer</property>
+				<property name="subtitle" translatable="yes">When you copy text on this device, send it to this peer over its incoming connection. The peer must accept clipboard from this device.</property>
+				<property name="activatable">false</property>
+				<child type="suffix">
+					<object class="GtkSwitch" id="clipboard_send_switch">
+						<property name="valign">center</property>
+					</object>
+				</child>
+			</object>
+		</child>
 		<!-- revoke authorization (mirrors ClientRow's delete row at
 		     the bottom of its expansion body — destructive action,
 		     hidden behind the expander to avoid fat-finger reaches) -->
