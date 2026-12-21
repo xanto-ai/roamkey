@@ -47,18 +47,24 @@ Focus lies on performance, ease of use and a maintainable implementation that ca
 2. On the computer that has the keyboard and mouse attached, click
    **Make This the Host**. The window grows and starts "Looking for nearby
    computers…".
-3. The other computers appear in that window one by one and connect by
-   themselves. You do not type an address, and a computer that has never
-   joined a host has nothing to confirm. (Computers that already belong to
-   another host, or that ask first, see
+3. The other computers show up in that window one by one, in a **New
+   computers found** section. A computer that has never joined a host has
+   nothing to confirm on its own side, but the host does not connect to it yet:
+   each one has an **Allow** and an **Ignore** button, and its status reads
+   "Waiting for you to allow it". You do not type an address. (Computers that
+   already belong to another host, or that ask first, see
    [Who may control a computer](#who-may-control-a-computer).)
-4. Move the pointer over the screen edge on the side where a computer's tile
+4. Click **Allow** on each computer you recognize. The host connects to it, puts
+   its tile on a free side, and remembers it, so it connects by itself from then
+   on and you are not asked again. **Ignore** leaves it unconnected and
+   removes the prompt; see [Allowing a new computer](#allowing-a-new-computer).
+5. Move the pointer over the screen edge on the side where a computer's tile
    sits; the keyboard and mouse now control that computer.
 
 Closing the window does not disconnect anything: RoamKey keeps running in the
 menu bar or tray. A computer that opens RoamKey
-later, while the host window is showing, appears by itself; press **Discover**
-if one was missed.
+later, while the host window is showing, appears by itself (waiting for your
+**Allow**); press **Discover** if one was missed.
 
 If automatic discovery cannot find a computer (for example on a guest Wi-Fi that
 blocks devices from seeing each other), add it by hand, see
@@ -71,7 +77,7 @@ Every computer is in exactly one of three states.
 | Role | What you see | What it means |
 |---|---|---|
 | Standby | The home screen with **Make This the Host** | Nothing is shared. The computer can be found by a host. |
-| Host | A larger window with one tile per computer, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. |
+| Host | A larger window with one tile per computer, a **New computers found** section for computers waiting for your **Allow**, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been allowed yet is not connected. |
 | Controlled | "Connected to the host", the host's name and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. |
 
 **Stop Being the Host** returns the host to the home screen and the computers it
@@ -109,11 +115,67 @@ it becomes a host again. A computer that is itself a host never joins another
 host; if two computers are made hosts at about the same time, both stay hosts
 and the others ask you to choose.
 
+### Allowing a new computer
+
+A computer that has never been allowed on this host and announces "I belong to
+you" is listed in the **New computers found** section of the host window instead
+of being connected. The section explains: "Once allowed, it receives your
+keyboard and mouse input and shares the clipboard and files with this computer.
+Only allow computers you recognize." Each row shows the computer's name and
+address, with two buttons:
+
+- **Allow** connects to it right away, puts it on a free side, and remembers it.
+  The record is the connection itself in the host's configuration, so when that
+  computer restarts, changes address, or you stop being the host and become one
+  again, it reconnects without asking. Clipboard and files are shared according
+  to the usual switches (see [Sharing defaults](#sharing-defaults)) from the
+  moment it connects; you do not have to move the pointer onto it first.
+  Anything you copied before pressing **Allow** is not sent afterwards; copy
+  again.
+- **Ignore** does not connect and removes the prompt. A computer you ignored
+  stays quiet, even if it goes offline and comes back or changes address, until
+  you press **Discover** or make this computer the host again. The choice is
+  kept only while RoamKey runs, so after a restart the prompt comes back.
+
+Until you press **Allow**, the host does not connect to that computer, gives it
+no side, and sends it no keyboard or mouse input, no clipboard text and no file
+notices; it also ignores any clipboard change that computer tries to make. The
+prompt stays until you act: it does not time out, and it goes away when the
+computer leaves the network (about ten seconds after its announcements stop) and
+returns if it is still waiting. A host window
+that is not showing does not pop up or send a notification; the prompt is there
+when you open it. Stopping being the host clears all prompts.
+
+This protects against computers the host has never trusted. It does not take
+back trust this computer gave earlier: a computer that this one once joined as
+*its* host stays in this computer's list of authorized computers (Settings,
+Incoming Connections) until you disconnect from it or join another host. Making
+this computer the host does not remove it, so that older host can still connect
+in without an **Allow**. Remove it from that list if it should no longer be able
+to.
+
+Several computers can be waiting at once, and each is allowed or ignored on its
+own. To take back an **Allow**, delete the computer in Settings (Outgoing
+Connections); it asks again after the next **Discover** or the next time this
+computer becomes the host. There is no command-line equivalent of **Allow** and
+**Ignore**.
+
+On the computer being allowed, which has already joined this host, the window
+reads "Waiting for the host to connect", and under it "If “<host name>” shows a
+prompt, click Allow there". The same text also shows when the host simply has
+not dialed yet or has no free side, so it does not always mean a prompt is
+waiting.
+
+Computers this host connected to before this version, and computers you added by
+IP address, are not asked about. See [Security of automatic
+joining](#security-of-automatic-joining).
+
 ### Where a computer is placed
 
-The host puts newly found computers on its right, then left, then bottom, then
-top, taking the first side that is free. Computers you added by hand count as
-occupying their side.
+The host puts computers on its right, then left, then bottom, then top, taking
+the first side that is free at the moment you allow them, so they land in the
+order you press **Allow**. Computers you added by hand count as occupying their
+side.
 
 - To change a side, open the menu on the computer's tile and choose **Move to
   Left**, **Move to Right**, **Move to Top** or **Move to Bottom**. If another
@@ -121,8 +183,9 @@ occupying their side.
 - When all four sides are taken, further computers show "Found, waiting to be
   arranged" and "All four sides of this computer are taken". They have already
   joined, and say "Connected to the host", but the host does not control them
-  until a side is free. A computer without a side cannot push another one off
-  its side.
+  until a side is free. A computer you allowed while all four sides were taken
+  connects once a side frees up; if RoamKey restarts before that, it asks again.
+  A computer without a side cannot push another one off its side.
 - Arranging by dragging and placing more than four computers are not available
   yet and will come in a later version.
 
@@ -131,9 +194,19 @@ occupying their side.
 **Discover** searches again and shows "Looking for nearby computers…". It ends
 after 15 seconds, or earlier when new computers were found and nothing new has
 appeared for 4 seconds, and then reports "Found N computers" or "No new
-computers nearby". Computers already in the window keep their position and
-connection. A computer you deleted in Settings is not re-created by itself; it
-comes back the next time you press **Discover** or make the computer a host.
+computers nearby". ("No new computers nearby" is not shown while computers are
+still waiting for your **Allow**, so it never sits next to their prompts.) When
+the new computers are waiting for your **Allow**, the
+result says "Found N new computers waiting for you to allow them", or, when only
+some of them wait, "Found N new computers, M waiting for you to allow them".
+Once you have allowed or ignored them all, that line changes to "Found N
+computers". If you press a button and nothing happens within five seconds, the
+buttons become clickable again so you can repeat the choice.
+Computers already in the window keep their position and connection. A computer
+you deleted in Settings is not re-created by itself; it comes back the next time
+you press **Discover** or make the computer a host, and it has to be allowed
+again. Pressing **Discover** also brings back the prompts for computers you
+ignored.
 
 If nothing is found, RoamKey shows "No other computers found" with three things
 to check:
@@ -185,6 +258,12 @@ There are currently no mitigations in place for timing side-channel attacks.
 
 ### Security of automatic joining
 
+- The host no longer connects to a new computer by itself. A computer that
+  announces "I belong to you" is only listed under **New computers found** until
+  you press **Allow**. Before that the host does not connect to it, gives it no
+  side, sends it no keyboard or mouse input, clipboard text or file notices, and
+  does not let it change the host's clipboard. This is the main protection
+  against a device that merely claims to belong to the host.
 - A computer that joined a host automatically is protected exactly like one you
   authorized by hand: the same DTLS encryption for keyboard and mouse and the
   same TLS for files. Joining only decides which fingerprint is written to the
@@ -215,34 +294,50 @@ There are currently no mitigations in place for timing side-channel attacks.
   offline, switched off or unreachable on the host. It cannot take control of
   anything that way, because the host still checks the certificate fingerprint
   when it connects.
-- A computer the host added by itself gets no clipboard text or files until you
-  have moved the pointer onto it once. Until then the host sends it no clipboard
-  text and no file notices, and ignores any clipboard text, file notices and file
-  requests it sends. After the first move onto it (with the connection up and its
-  version handshake done), both
-  directions work according to the usual switches, and the host sends it once the
-  clipboard text it last recorded. This is remembered in the host's
-  configuration (`entered = true`). It does not apply to computers you added by
-  IP address, to connections left over from an earlier version, or to an older
-  connection that the host took over when the computer announced itself. Keyboard
-  and mouse forwarding, and dragging files between Macs, are not affected. The
-  host enforces this; the controlled computer does not check it.
+- **Allow** means consent to sharing. A computer you press **Allow** on is
+  connected at once and shares clipboard text and files according to the usual
+  switches (see [Sharing defaults](#sharing-defaults)) from the first moment; the
+  host does not wait for the pointer to enter it. This is remembered in the
+  host's configuration (`entered = true`). Keyboard and mouse forwarding, and
+  dragging files between Macs, are not affected.
+- Connections the host created automatically in an earlier version are treated
+  as already allowed and do not ask. They keep the older rule: such a computer
+  gets no clipboard text or files until you have moved the pointer onto it once
+  (with the connection up and its version handshake done). The first move onto
+  it opens both directions and the host sends it once the clipboard text it last
+  recorded. Computers you added by IP address, or older connections the host took
+  over when the computer announced itself, are not held back. The host enforces
+  this; the controlled computer does not check it.
+- **Ignore** is remembered only while RoamKey runs. After a restart the prompt
+  comes back, and **Discover** or becoming the host again brings it back too.
+  The host window gives no notification when it is not showing, so a waiting
+  prompt can go unnoticed.
 - Removing a computer from the authorized list, in Settings (Incoming
   Connections) or by editing the configuration file, closes that computer's
   open connection to this one and stops its running file transfers right away.
 
 > [!Warning]
-> **Known risk.** Joining and connecting are automatic, so they rely on
-> announcements that any device on the local network can send. RoamKey limits
-> what such a device can do, but it does not remove the risk.
+> **Known risk.** Joining is automatic on the controlled side and discovery
+> relies on announcements that any device on the local network can send. RoamKey
+> limits what such a device can do, but it does not remove the risk.
 >
-> - **On a host.** A host trusts an announcement that says "I belong to you".
->   An untrusted device can send one and appear as a tile in the host window.
->   Until you move the pointer to it, it gets no clipboard text or files from you
->   and cannot send you any. Once you move the pointer onto it, it receives your
->   keyboard and mouse input and, from then on, clipboard and files according to
->   the sharing switches (see [Sharing defaults](#sharing-defaults)). Moving the
->   pointer there by accident counts.
+> - **On a host.** A host still believes an announcement that says "I belong to
+>   you", so an untrusted device can appear in the **New computers found**
+>   section. Until you press **Allow** it gets nothing: no connection, no side,
+>   no keyboard and mouse input, no clipboard text or files, and it cannot change
+>   your clipboard. (A computer this one joined as its host earlier is a separate
+>   case; see [Allowing a new computer](#allowing-a-new-computer).) The remaining
+>   risk is that you press **Allow** on an
+>   impostor. The name and address in the prompt can be forged: an impostor can
+>   use the same name as one of your computers. The certificate fingerprint
+>   cannot be forged, but the prompt does not show it. After **Allow** it is
+>   treated like any controlled computer: it receives your keyboard and mouse
+>   input and shares clipboard and files at once, and it can leave your pointer
+>   stuck on it until you press the release key combination or push back. Only
+>   allow computers you recognize. Connections added by IP address in an earlier
+>   version, and an earlier manual connection that discovery takes over ("claims"
+>   the first time the computer announces itself), do not go through this prompt,
+>   and neither do connections the host created before this version.
 > - **On a computer that belongs to no host.** A computer that has never joined a
 >   host joins the only host it sees after it starts. If an attacker's host
 >   appears first, or the real host is kept from appearing, that computer joins
@@ -250,15 +345,19 @@ There are currently no mitigations in place for timing side-channel attacks.
 >   protects only when you notice the question. Turn on **Ask before joining a
 >   host** (Settings, Incoming Connections) on that computer to close this gap.
 > - **On an untrusted network** (guest Wi-Fi, public networks). The checks above
->   reduce the damage; they do not make these networks safe. Use RoamKey only on a
->   network you trust. Where you cannot, turn on **Ask before joining a host**,
->   do not move the pointer to a computer you do not recognise, and delete it in
->   Settings (Outgoing Connections) if one appears.
+>   reduce the damage; they do not make these networks safe. Announcements are
+>   not authenticated, so a device can still interfere with discovery, for
+>   example by making a computer look offline or by flooding the **New computers
+>   found** section with prompts; this is denial of service, not control. Use
+>   RoamKey only on a network you trust. Where you cannot, turn on **Ask before
+>   joining a host**, press **Ignore** on computers you do not recognize, and
+>   delete one in Settings (Outgoing Connections) if it was allowed by mistake.
 >
-> Deleting is not permanent. The host forgets that you deleted a computer when
-> you press **Discover**, when you make this computer the host again, and when
-> RoamKey restarts. If that device is still announcing that it belongs to you,
-> the host then creates its tile again.
+> Deleting is not permanent, and it withdraws the **Allow**. The host forgets
+> that you deleted a computer when you press **Discover**, when you make this
+> computer the host again, and when RoamKey restarts. If that device is still
+> announcing that it belongs to you, it appears again under **New computers
+> found** and has to be allowed again.
 
 ## OS Support
 
@@ -554,7 +653,8 @@ the gtk frontend (see conditional compilation).
 By default the gtk frontend will open when running `roamkey`. See
 [Getting Started](#getting-started) for the steps: open RoamKey on every
 computer, press **Make This the Host** on the one with the keyboard and mouse,
-and the other computers appear and connect by themselves.
+and the other computers appear in the **New computers found** section; press
+**Allow** on each one you recognize to connect it.
 
 If discovery cannot find a computer, add it by IP address in **Settings** (see
 [Adding a computer by IP address](#adding-a-computer-by-ip-address)).
@@ -768,7 +868,7 @@ hostname = "thorium"
 # over mDNS, so a hostname alone discovers them all
 # optional port
 port = 4252
-# optional base policy: "auto" (default) or "fastest"
+# optional base policy: "fastest" (default) or "auto"
 mode = "fastest"
 # macOS sender only: make Command act as Control for this peer
 command_as_ctrl = true
@@ -781,10 +881,11 @@ clipboard_receive = true
 file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
-# when true: the pointer has entered this computer once, so clipboard and
-# file sharing with it is open. While it is absent on such a connection,
-# nothing is shared. Connections you add by hand have no such key and are
-# never held back.
+# when true: clipboard and file sharing with this computer is open. Set when
+# you press Allow, or, on a connection created before Allow existed, once the
+# pointer has entered this computer. While it is absent on such an older
+# connection, nothing is shared. Connections you add by hand have no such key
+# and are never held back.
 # entered = true
 ```
 
@@ -859,19 +960,23 @@ default is off, so existing clients retain automatic edge crossing.
 
 A peer with more than one address — e.g. a laptop wired *and* on Wi-Fi
 at the same time — advertises **every interface's** address over mDNS,
-so roamkey discovers them all without you pinning anything. By default
-it races them and uses whichever connects first, which can flap onto a
-slow Wi-Fi path. The GUI's **Connection Address** dropdown lists every
+so roamkey discovers them all without you pinning anything. Simply
+racing them and using whichever connects first can land on a slow Wi-Fi
+path. The GUI's **Connection Address** dropdown lists every
 candidate as `<ip> — Wired/Wi-Fi · <latency>` (the interface kind is
 advertised by the peer; latency is a lightweight background probe), and
 offers:
 
-- **Auto** (default): race all candidates, biased toward the
-  mDNS-advertised primary interface.
-- **Fastest**: prefer the lowest-latency reachable candidate and stay
-  on it (sticky). It only switches when the active path dies or another
-  is *sustainedly and substantially* faster, so it never flaps. Fully
-  portable — works on any network with no configuration.
+- **Auto**: race all candidates, biased toward the mDNS-advertised
+  primary interface. Never switches by itself.
+- **Fastest** (default): prefer the lowest-latency reachable candidate
+  and stay on it (sticky). It only switches when the active path dies or
+  another is *sustainedly and substantially* faster. Switching means
+  reconnecting, and a reconnect throws the pointer back to this
+  computer, so it holds off for an hour after the pointer last entered
+  that peer (until the connection is replaced anyway) and switches at
+  most once every five minutes per peer. Fully portable — works on any
+  network with no configuration.
 - **A specific address**: pin the connection to that IP **on the
   current network only**. The pin is sticky (no silent failover) and is
   scoped by a network fingerprint (the default-gateway MAC), so a pin

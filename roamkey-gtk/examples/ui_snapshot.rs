@@ -162,6 +162,42 @@ const SCREENS: &[Screen] = &[
         build: host_waiting_arrangement,
     },
     Screen {
+        name: "host-approval-one",
+        about: "Host screen: one computer waiting to be allowed (New computers found section)",
+        size: (900, 580),
+        build: host_approval_one,
+    },
+    Screen {
+        name: "host-approval-two",
+        about: "Host screen: one connected computer, two waiting to be allowed",
+        size: (900, 580),
+        build: host_approval_two,
+    },
+    Screen {
+        name: "host-approval-same-name",
+        about: "Host screen: one connected computer, two waiting to be allowed with the same name",
+        size: (900, 580),
+        build: host_approval_same_name,
+    },
+    Screen {
+        name: "host-found-awaiting",
+        about: "Host screen: round found 2 new computers, both waiting to be allowed",
+        size: (900, 580),
+        build: host_found_awaiting,
+    },
+    Screen {
+        name: "host-found-some-awaiting",
+        about: "Host screen: round found 2 new computers, 1 waiting to be allowed",
+        size: (900, 580),
+        build: host_found_some_awaiting,
+    },
+    Screen {
+        name: "member-waiting-for-host",
+        about: "Member screen: the host is online but has not connected (waiting, allow hint)",
+        size: (400, 500),
+        build: member_waiting_for_host,
+    },
+    Screen {
         name: "host-offline-device",
         about: "Host screen: one computer offline, one disconnected, one connecting",
         size: (900, 580),
@@ -573,6 +609,12 @@ fn four_devices() -> Vec<GroupTile> {
 /// Host window with `devices`; `round` is `None` while discovering, or
 /// the number of new computers of the finished round.
 fn host_window(devices: Vec<GroupTile>, round: Option<u32>) -> MainWindow {
+    host_window_with(devices, round.map(|n| (n, 0)))
+}
+
+/// Like [`host_window`], with the number of new computers that are still
+/// waiting for the user to allow them.
+fn host_window_with(devices: Vec<GroupTile>, round: Option<(u32, u32)>) -> MainWindow {
     let window = main_window_in(Role::Host, None, test_net(10));
     window.handle_event(&FrontendEvent::NearbyHosts {
         hosts: Vec::new(),
@@ -580,8 +622,11 @@ fn host_window(devices: Vec<GroupTile>, round: Option<u32>) -> MainWindow {
     });
     window.handle_event(&FrontendEvent::DiscoveryStarted);
     window.handle_event(&FrontendEvent::Devices(devices));
-    if let Some(new_devices) = round {
-        window.handle_event(&FrontendEvent::DiscoveryFinished { new_devices });
+    if let Some((new_devices, awaiting_approval)) = round {
+        window.handle_event(&FrontendEvent::DiscoveryFinished {
+            new_devices,
+            awaiting_approval,
+        });
     }
     window.freeze_discovery_animation(0.3);
     window
@@ -626,6 +671,89 @@ fn host_waiting_arrangement() -> gtk::Window {
         DeviceStatus::WaitingConfirm,
     ));
     host_window(devices, Some(2)).upcast()
+}
+
+fn waiting_approval(fp: &str, name: &str, os: DeviceOs, last: u8) -> GroupTile {
+    device(
+        None,
+        fp,
+        name,
+        os,
+        last,
+        None,
+        DeviceStatus::WaitingApproval,
+    )
+}
+
+fn host_approval_one() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.truncate(2);
+    devices.push(waiting_approval(
+        FP_5,
+        "sample-studio-display-pc",
+        DeviceOs::Windows,
+        63,
+    ));
+    host_window_with(devices, Some((1, 1))).upcast()
+}
+
+/// One computer already connected, two waiting for the user.
+fn two_waiting_devices() -> Vec<GroupTile> {
+    let mut devices = four_devices();
+    devices.truncate(1);
+    devices.push(waiting_approval(
+        FP_5,
+        "sample-studio-display-pc",
+        DeviceOs::Windows,
+        63,
+    ));
+    devices.push(waiting_approval(
+        FP_6,
+        "sample-reception-imac",
+        DeviceOs::Macos,
+        77,
+    ));
+    devices
+}
+
+fn host_approval_two() -> gtk::Window {
+    host_window_with(two_waiting_devices(), Some((0, 0))).upcast()
+}
+
+/// One computer connected, two waiting that share the same computer name
+/// (the list tells them apart by appending the address suffix).
+fn host_approval_same_name() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.truncate(1);
+    devices.push(waiting_approval(
+        FP_5,
+        "sample-meeting-room",
+        DeviceOs::Windows,
+        63,
+    ));
+    devices.push(waiting_approval(
+        FP_6,
+        "sample-meeting-room",
+        DeviceOs::Macos,
+        77,
+    ));
+    host_window_with(devices, Some((0, 0))).upcast()
+}
+
+fn host_found_awaiting() -> gtk::Window {
+    let mut devices = two_waiting_devices();
+    devices.remove(0);
+    host_window_with(devices, Some((2, 2))).upcast()
+}
+
+fn host_found_some_awaiting() -> gtk::Window {
+    let mut devices = two_waiting_devices();
+    devices.pop();
+    host_window_with(devices, Some((2, 1))).upcast()
+}
+
+fn member_waiting_for_host() -> gtk::Window {
+    main_window_in(Role::Member, Some(owner(OwnerStatus::Online)), test_net(10)).upcast()
 }
 
 fn host_offline_device() -> gtk::Window {

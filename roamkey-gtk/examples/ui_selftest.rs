@@ -387,6 +387,7 @@ mod selftest {
 
         let mut report = Report { pass: 0, fail: 0 };
         main_window_checks(&mut report, &mut daemon, &settings);
+        approval_checks(&mut report, &mut daemon, &settings);
         settings_checks(&mut report, &mut daemon, &settings);
         page_checks(&mut report, &settings);
         Ok(report)
@@ -603,6 +604,217 @@ mod selftest {
                 )
             })
         });
+    }
+
+    /// "New computers found": Allow sends Q14, Ignore sends Q15, and the
+    /// rows stay until the daemon sends a new list.
+    fn approval_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+        let waiting = |fingerprint: &str, name: &str, last: u8| GroupTile {
+            key: fingerprint.into(),
+            handle: None,
+            fingerprint: Some(fingerprint.into()),
+            name: name.into(),
+            os: Some(DeviceOs::Macos),
+            address: net(last),
+            side: None,
+            status: DeviceStatus::WaitingApproval,
+        };
+        let connected = tile(1, FP_PC, "sample-office-pc", Position::Right);
+        let devices = vec![
+            connected.clone(),
+            waiting(FP_STRANGER, "sample-new-imac", 61),
+            waiting(FP_MAC, "sample-new-mini", 62),
+        ];
+        let host = main_in(
+            settings,
+            Role::Host,
+            None,
+            vec![
+                FrontendEvent::NearbyHosts {
+                    hosts: Vec::new(),
+                    prompt: JoinPrompt::None,
+                },
+                FrontendEvent::Devices(devices),
+            ],
+        );
+        report.check("approval: two rows, each with Allow and Ignore", {
+            let (allow, ignore) = (
+                buttons_labelled(&host, "Allow"),
+                buttons_labelled(&host, "Ignore"),
+            );
+            expect("two of each", allow.len() == 2 && ignore.len() == 2, || {
+                format!("{} Allow, {} Ignore", allow.len(), ignore.len())
+            })
+            .and_then(|()| {
+                expect(
+                    "Allow is the suggested action",
+                    allow.iter().all(|b| b.has_css_class("suggested-action"))
+                        && ignore.iter().all(|b| !b.has_css_class("suggested-action")),
+                    || "css classes".into(),
+                )
+            })
+        });
+        report.check("approval: waiting computers have no tile in the grid", {
+            expect(
+                "no named tile",
+                tile_named(&host, "sample-new-imac").is_err()
+                    && tile_named(&host, "sample-new-mini").is_err()
+                    && tile_named(&host, "sample-office-pc").is_ok(),
+                || "a waiting computer is drawn as a tile".into(),
+            )
+        });
+        report.check("approval: first row's Allow sends AllowDevice", {
+            let allow = buttons_labelled(&host, "Allow");
+            allow
+                .first()
+                .ok_or_else(|| "no Allow button".to_string())
+                .and_then(|b| {
+                    daemon.requests(
+                        || b.emit_clicked(),
+                        Some(FrontendRequest::AllowDevice(FP_STRANGER.into())),
+                    )
+                })
+        });
+        report.check("approval: second row's Ignore sends IgnoreDevice", {
+            let ignore = buttons_labelled(&host, "Ignore");
+            ignore
+                .get(1)
+                .ok_or_else(|| "no second Ignore button".to_string())
+                .and_then(|b| {
+                    daemon.requests(
+                        || b.emit_clicked(),
+                        Some(FrontendRequest::IgnoreDevice(FP_MAC.into())),
+                    )
+                })
+        });
+        report.check("approval: both rows stay until the next device list", {
+            let (allow, ignore) = (
+                buttons_labelled(&host, "Allow"),
+                buttons_labelled(&host, "Ignore"),
+            );
+            expect(
+                "rows and greyed buttons",
+                allow.len() == 2
+                    && ignore.len() == 2
+                    && allow.iter().chain(&ignore).all(|b| !b.is_sensitive()),
+                || format!("{} Allow, {} Ignore", allow.len(), ignore.len()),
+            )
+        });
+        let none_new_shown = |window: &MainWindow| {
+            descendants(window).iter().any(|w| {
+                w.property::<bool>("visible")
+                    && label_text(w).is_some_and(|t| t == "No new computers nearby")
+            })
+        };
+        report.check("approval: no \"nothing new\" line next to waiting rows", {
+            dev_snapshot::dispatch_event(
+                &host,
+                settings,
+                FrontendEvent::DiscoveryFinished {
+                    new_devices: 0,
+                    awaiting_approval: 0,
+                },
+            );
+            expect("line hidden", !none_new_shown(&host), || {
+                "still shown".into()
+            })
+        });
+        report.check("approval: the line comes back once nobody is waiting", {
+            dev_snapshot::dispatch_event(
+                &host,
+                settings,
+                FrontendEvent::Devices(vec![connected.clone()]),
+            );
+            expect("line shown", none_new_shown(&host), || {
+                "still hidden".into()
+            })
+        });
+        // The previous list dropped the rows, so the click marks are gone.
+        let both = vec![
+            connected.clone(),
+            waiting(FP_STRANGER, "sample-new-imac", 61),
+            waiting(FP_MAC, "sample-new-mini", 62),
+        ];
+        let count = |window: &MainWindow| buttons_labelled(window, "Allow").len();
+        report.check(
+            "approval: a list with both computers brings both rows back",
+            {
+                dev_snapshot::dispatch_event(&host, settings, FrontendEvent::Devices(both.clone()));
+                let allow = buttons_labelled(&host, "Allow");
+                expect(
+                    "two clickable rows",
+                    allow.len() == 2 && allow.iter().all(|b| b.is_sensitive()),
+                    || format!("{} Allow", allow.len()),
+                )
+            },
+        );
+        report.check("approval: a clicked row greys out", {
+            let allow = buttons_labelled(&host, "Allow");
+            allow
+                .first()
+                .ok_or_else(|| "no Allow button".to_string())
+                .and_then(|b| {
+                    daemon.requests(
+                        || b.emit_clicked(),
+                        Some(FrontendRequest::AllowDevice(FP_STRANGER.into())),
+                    )
+                })
+                .and_then(|()| {
+                    let (allow, ignore) = (
+                        buttons_labelled(&host, "Allow"),
+                        buttons_labelled(&host, "Ignore"),
+                    );
+                    expect(
+                        "first row grey, second still clickable",
+                        !allow[0].is_sensitive()
+                            && !ignore[0].is_sensitive()
+                            && allow[1].is_sensitive(),
+                        || "sensitivity".into(),
+                    )
+                })
+        });
+        // The 5 s recovery is not waited for here; its rule is the pure
+        // function `approval_clickable`, covered by unit tests.
+        report.check(
+            "approval: a list that still waits for it keeps the row grey",
+            {
+                dev_snapshot::dispatch_event(&host, settings, FrontendEvent::Devices(both.clone()));
+                let allow = buttons_labelled(&host, "Allow");
+                expect(
+                    "two rows, first grey",
+                    allow.len() == 2 && !allow[0].is_sensitive() && allow[1].is_sensitive(),
+                    || format!("{} Allow", count(&host)),
+                )
+            },
+        );
+        report.check("approval: a list without the computer removes its row", {
+            dev_snapshot::dispatch_event(
+                &host,
+                settings,
+                FrontendEvent::Devices(vec![
+                    connected.clone(),
+                    waiting(FP_MAC, "sample-new-mini", 62),
+                ]),
+            );
+            expect("one row left", count(&host) == 1, || {
+                format!("{} Allow", count(&host))
+            })
+        });
+        report.check(
+            "approval: a list without any waiting computer removes all rows",
+            {
+                dev_snapshot::dispatch_event(
+                    &host,
+                    settings,
+                    FrontendEvent::Devices(vec![connected.clone()]),
+                );
+                expect(
+                    "rows gone",
+                    count(&host) == 0 && buttons_labelled(&host, "Ignore").is_empty(),
+                    || "rows still there".into(),
+                )
+            },
+        );
     }
 
     // ---- Settings window ----

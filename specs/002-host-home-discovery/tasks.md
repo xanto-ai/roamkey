@@ -196,13 +196,13 @@ description: "极简首屏与主控端自动发现 的任务清单"
 
 ### 准备
 
-- [ ] T073 把修订开工时的基线（所在提交、clippy 告警数、`cargo test --workspace` 通过数、能做的 Windows 编译检查结果）追加到 `specs/002-host-home-discovery/acceptance.md` 的新一节"修订：允许与忽略"
+- [x] T073 把修订开工时的基线（所在提交、clippy 告警数、`cargo test --workspace` 通过数、能做的 Windows 编译检查结果）追加到 `specs/002-host-home-discovery/acceptance.md` 的新一节"修订：允许与忽略"
 
 ### 后台（包 1，Opus，一个执行者按顺序做）
 
-- [ ] T074 [US7] 修改 `roamkey-ipc/src/group.rs`：`DeviceStatus` 新增 `WaitingApproval`，文档注释写"归属于本机、用户还没有允许；这类项的 `handle`、`side` 为空"。单元测试：`WaitingApproval` 的序列化往返
-- [ ] T075 [US7] 修改 `roamkey-ipc/src/lib.rs`：`FrontendRequest` 新增 `AllowDevice(String)`（Q14）、`IgnoreDevice(String)`（Q15），注释写明参数是证书指纹、只对等待允许的电脑生效；`FrontendEvent::DiscoveryFinished` 新增 `#[serde(default)] awaiting_approval: u32`；`ClientConfig::entered` 的注释改为"鼠标进入过，或是用户在主控端点了'允许'之后建立的连接"。单元测试：Q14、Q15 的序列化往返（并入现有约 1385 行的那组）；不带 `awaiting_approval` 的旧 JSON 读成 0；带上时往返不变。完成后先交给主 Agent 合并，以便包 2 开工（`plan.md` 的"先后与并行"）
-- [ ] T076 [US7] 修改 `roamkey/src/group.rs`（research R19.4 第 1–8 条；data-model E07）：
+- [x] T074 [US7] 修改 `roamkey-ipc/src/group.rs`：`DeviceStatus` 新增 `WaitingApproval`，文档注释写"归属于本机、用户还没有允许；这类项的 `handle`、`side` 为空"。单元测试：`WaitingApproval` 的序列化往返
+- [x] T075 [US7] 修改 `roamkey-ipc/src/lib.rs`：`FrontendRequest` 新增 `AllowDevice(String)`（Q14）、`IgnoreDevice(String)`（Q15），注释写明参数是证书指纹、只对等待允许的电脑生效；`FrontendEvent::DiscoveryFinished` 新增 `#[serde(default)] awaiting_approval: u32`；`ClientConfig::entered` 的注释改为"鼠标进入过，或是用户在主控端点了'允许'之后建立的连接"。单元测试：Q14、Q15 的序列化往返（并入现有约 1385 行的那组）；不带 `awaiting_approval` 的旧 JSON 读成 0；带上时往返不变。完成后先交给主 Agent 合并，以便包 2 开工（`plan.md` 的"先后与并行"）
+- [x] T076 [US7] 修改 `roamkey/src/group.rs`（research R19.4 第 1–8 条；data-model E07）：
   - `Request` 新增 `AllowDevice(String)`、`IgnoreDevice(String)`，`from_frontend` 对应 Q14、Q15
   - 新增内存集合"已允许"（最多 32 个）；`user_removed`（约 314 行）改名（建议 `dismissed`），注释写明两种来源
   - 抽出一个"是否等待你允许"的判断，供 `reconcile_host`（约 884 行）与 `tiles`（约 1127 行）共用
@@ -215,16 +215,18 @@ description: "极简首屏与主控端自动发现 的任务清单"
   - 模块开头"Trust boundary"一段补上"`CreateClient` 只为用户允许过的电脑"
   - 单元测试（新写）：① 归属本机的新电脑为 `WaitingApproval`、没有 `CreateClient`、不占位（之后允许的另一台仍落在右侧）；② Q14 后在第一个空位 `CreateClient`，连接回传后"已允许"清掉、状态依次为连接中与已连接；③ Q15 后没有 `CreateClient`、从列表消失，下线再上线仍不出现，Q03 之后重新为 `WaitingApproval`，Q02 再 Q01 之后同样；④ 不处理：时钟走 10 分钟仍是 `WaitingApproval`、没有任何连接动作；⑤ 下线超过宽限后从列表消失，重新上线后再次为 `WaitingApproval`；⑥ 用已有自动连接构造的 `GroupState`：对方出现时直接启用、不出现 `WaitingApproval`，换地址只发 `UpdateClientAddress`；⑦ Q02 清空"已允许"：四侧满时允许的那台，退出再设为主控端后重新为 `WaitingApproval`；⑧ Q14、Q15 对不在场、不归属本机、已有连接、本机不是主控端的指纹都不产生动作；⑨ 四侧满时 Q14 得到 `WaitingArrangement`，腾出一侧后才 `CreateClient`；⑩ 有争议时 Q14 不 `CreateClient`、状态为连接中，争议结束后才 `CreateClient`；⑪ 在设置里删掉自动连接后，Q03 之后为 `WaitingApproval` 而不是重建（改写现有的 `deleted_managed_client_is_not_recreated_until_discover`）；⑫ 一轮发现结束时：两台新电脑都在等时为 (2, 2)，期间允许了一台时为 (2, 1)，新出现的待命无归属电脑（`WaitingConfirm`）计入 `new_devices`、不计入 `awaiting_approval`；⑬ "已允许"满 32 个后 Q14 不再生效；⑭ 两台同时等待时分别允许、忽略互不影响；⑮ 旧手动连接的认领候选不出现 `WaitingApproval`，仍按原样认领（现有测试 `legacy_manual_client_is_claimed_not_duplicated` 保持通过）
   - 改写现有测试：凡是"看到广播就期望 `CreateClient`"的（例如 `host_creates_clients_only_for_computers_it_owns`、`host_places_right_left_bottom_top_then_waits`、`manual_clients_count_as_taken_sides`、`address_change_updates_address_and_keeps_side`、`move_device_swaps_and_saves`、`exit_host_deactivates_managed_clients_and_keeps_sides`、`host_ignores_disputed_computer_until_the_dispute_ends`、发现计数的三条），在测试夹具里加一个 `allow(n)` 辅助函数，在看到广播之后先允许；断言本身不放宽
-- [ ] T077 [US7] 修改 `roamkey/src/client.rs`：`add_managed_connection`（约 798 行）新增参数 `entered: bool` 并写进 `ClientConfig`；现有测试里的调用（约 1322、1341、1345、1354、1395、1436 行）传 `false`，保持原意。单元测试：`entered = true` 新建的自动连接 `awaits_first_entry` 为假、`mark_entered` 返回假、出现在剪贴板与文件的发送对象里（`send_targets_for`）
-- [ ] T078 [US7] 修改 `roamkey/src/service.rs`：`handle_frontend_request`（约 941 行起）交给组状态的那一支（约 1157 行）加上 `FrontendRequest::AllowDevice(_)`、`FrontendRequest::IgnoreDevice(_)`；`run_group_action` 执行 `Action::CreateClient`（约 2477 行）时以 `entered = true` 调用 `add_managed_connection`；测试里的两处调用（约 3449、3510 行）传 `false`。单元测试：以 `entered = true` 新建的自动连接，`pass_entry_gate` 返回假（不会再补发剪贴板，托管推导 T18），而 `entered = false` 的仍按 T072 的规则打开门槛
+  - 核对（2026-12-21，逐条对照代码）：15 项新测试都在 `roamkey/src/group.rs`。与上面的描述不同的地方：等待允许的判断与 `tiles` 改用"正在广播，或撤回不到 10 秒"（T100）；`new_devices` 只数这一轮新出现、结束时仍在列表里的电脑（T102）；测试 ⑪ 改名为 `deleted_managed_client_waits_for_approval_after_discover`；"发现计数的三条"里只有 `later_round_counts_only_new_devices` 需要先允许，另外两条的计数不依赖允许，没有改
+- [x] T077 [US7] 修改 `roamkey/src/client.rs`：`add_managed_connection`（约 798 行）新增参数 `entered: bool` 并写进 `ClientConfig`；现有测试里的调用（约 1322、1341、1345、1354、1395、1436 行）传 `false`，保持原意。单元测试：`entered = true` 新建的自动连接 `awaits_first_entry` 为假、`mark_entered` 返回假、出现在剪贴板与文件的发送对象里（`send_targets_for`）
+- [x] T078 [US7] 修改 `roamkey/src/service.rs`：`handle_frontend_request`（约 941 行起）交给组状态的那一支（约 1157 行）加上 `FrontendRequest::AllowDevice(_)`、`FrontendRequest::IgnoreDevice(_)`；`run_group_action` 执行 `Action::CreateClient`（约 2477 行）时以 `entered = true` 调用 `add_managed_connection`；测试里的两处调用（约 3449、3510 行）传 `false`。单元测试：以 `entered = true` 新建的自动连接，`pass_entry_gate` 返回假（不会再补发剪贴板，托管推导 T18），而 `entered = false` 的仍按 T072 的规则打开门槛
+  - 与上面的描述不同：执行 `Action::CreateClient` 的那一步抽成了 `create_allowed_client`，另有测试 `create_client_action_makes_an_entered_connection`（T102）
 
 **Checkpoint（包 1）**：`cargo test -p roamkey-ipc -p roamkey` 通过；`cargo build -p roamkey -p roamkey-cli` 通过。界面包此时编译不过属于预期，由包 2 解决
 
 ### 界面（包 2，Sonnet，一个执行者按顺序做；依赖 T074、T075）
 
-- [ ] T079 [P] [US7] 修改 `roamkey-gtk/src/device_tile.rs`：`WaitingApproval` 的状态文字键 `device-status-waiting-approval`（`status_text_key`，约 50 行）；状态点（`status_css_class`，约 62 行）与是否淡显（`status_is_dimmed`，约 82 行）都与 `WaitingConfirm` 相同。单元测试：并入约 768 行那组，核对中文文字为"等待你允许"
-- [ ] T080 [US7] 修改 `roamkey-gtk/resources/main_window.ui` 与 `roamkey-gtk/src/main_window/imp.rs`：主控端画面在方块区与"等待排列"一栏（约 278 行的 `waiting_box`）之间新增"发现了新电脑"一栏：标题、说明（后果句）、放各行的竖向盒子；模板子控件登记到 `imp.rs`
-- [ ] T081 [US7] 修改 `roamkey-gtk/src/main_window.rs`（research R19.4 第 9 条）：
+- [x] T079 [P] [US7] 修改 `roamkey-gtk/src/device_tile.rs`：`WaitingApproval` 的状态文字键 `device-status-waiting-approval`（`status_text_key`，约 50 行）；状态点（`status_css_class`，约 62 行）与是否淡显（`status_is_dimmed`，约 82 行）都与 `WaitingConfirm` 相同。单元测试：并入约 768 行那组，核对中文文字为"等待你允许"
+- [x] T080 [US7] 修改 `roamkey-gtk/resources/main_window.ui` 与 `roamkey-gtk/src/main_window/imp.rs`：主控端画面在方块区与"等待排列"一栏（约 278 行的 `waiting_box`）之间新增"发现了新电脑"一栏：标题、说明（后果句）、放各行的竖向盒子；模板子控件登记到 `imp.rs`
+- [x] T081 [US7] 修改 `roamkey-gtk/src/main_window.rs`（research R19.4 第 9 条）：
   - `arrange`（约 108 行）与"等待排列"一栏都跳过 `WaitingApproval`；`refresh_devices` 另画"发现了新电脑"一栏：每台一行，`TileVariant::Swatch` 小方块、计算机名（与方块区一起做同名补尾号）、次要文字（`device_tile::subtitle`）、"忽略"、"允许"（`suggested-action`）；点按钮分别发 Q15、Q14，参数是这一行的指纹；界面不自行删掉这一行，等 V04
   - 没有等待的电脑时整栏隐藏
   - V06 改为读 `awaiting_approval`；`discovery_message`（约 154 行）新增两种结果，对应 `home-found-awaiting`、`home-found-some-awaiting`（托管推导 T25）
@@ -232,43 +234,75 @@ description: "极简首屏与主控端自动发现 的任务清单"
   - 窗口不可见时不调用 `present()`（托管推导 T22）
   - `connect_request` 的注释补上 `AllowDevice`、`IgnoreDevice`
   - 单元测试（纯函数部分）：`arrange` 不包含 `WaitingApproval` 的项；`discovery_message` 的五种结果加两种新结果；被控端提示行在三种状态下的选择
-- [ ] T082 [P] [US7] 修改 `roamkey-gtk/resources/style.css`、`roamkey-gtk/resources/i18n/en.ftl`、`roamkey-gtk/resources/i18n/zh-CN.ftl`：新一栏每一行的样式（参照现有 `host-choice`）；`contracts/interfaces.md` 第 7 节修订表里的全部文字，`controlled-connecting` 只改文字不改键名。现有"两种语言键集合一致"的测试保持通过
-- [ ] T083 [US7] 修改 `roamkey-gtk/examples/ui_snapshot.rs`：新增画面——主控端有一台等待允许；主控端有两台等待允许且已有一台已连接；发现结束"找到 2 台新电脑，等待你允许"；发现结束"找到 2 台新电脑，其中 1 台等待你允许"；被控端等待主控端连接。中英文各一张，主控端两台等待的那张另加暗色。约 584 行构造 V06 处补上新字段
-- [ ] T084 [US7] 修改 `roamkey-gtk/examples/ui_selftest.rs`：在两台等待允许的画面上分别点第一行的"允许"、第二行的"忽略"，核对发出的请求是 Q14、Q15 且指纹对应；点击之后在收到新的 V04 之前，两行都还在
+  - 核对（2026-12-21）："窗口不可见时不调用 `present()`"靠的是这次改动没有新增任何 `present()` 调用，没有专门的测试。另有两处实测后的补充（T103）：点过的行 5 秒后恢复可点；没有等待的行时结果文字改回"找到 N 台电脑"
+- [x] T082 [P] [US7] 修改 `roamkey-gtk/resources/style.css`、`roamkey-gtk/resources/i18n/en.ftl`、`roamkey-gtk/resources/i18n/zh-CN.ftl`：新一栏每一行的样式（参照现有 `host-choice`）；`contracts/interfaces.md` 第 7 节修订表里的全部文字，`controlled-connecting` 只改文字不改键名。现有"两种语言键集合一致"的测试保持通过
+- [x] T083 [US7] 修改 `roamkey-gtk/examples/ui_snapshot.rs`：新增画面——主控端有一台等待允许；主控端有两台等待允许且已有一台已连接；发现结束"找到 2 台新电脑，等待你允许"；发现结束"找到 2 台新电脑，其中 1 台等待你允许"；被控端等待主控端连接。中英文各一张，主控端两台等待的那张另加暗色。约 584 行构造 V06 处补上新字段
+- [x] T084 [US7] 修改 `roamkey-gtk/examples/ui_selftest.rs`：在两台等待允许的画面上分别点第一行的"允许"、第二行的"忽略"，核对发出的请求是 Q14、Q15 且指纹对应；点击之后在收到新的 V04 之前，两行都还在
 
 **Checkpoint（包 2）**：`cargo build --workspace` 与 `cargo test --workspace` 通过
 
 ### 文档（包 3，Sonnet）
 
-- [ ] T085 [P] [US7] 修改 `README.md`：
+- [x] T085 [P] [US7] 修改 `README.md`：
   - 使用步骤：点"Make This the Host"之后，新电脑出现在"New computers found"一栏，点"Allow"才连上；"Ignore"的含义与持续时间（到下次 Discover 或重新成为主控端为止，应用重启后会再问）
   - "Discover"一节：结果文字的两种新写法
   - "Where a computer is placed"：按被允许的先后落位
   - 被控端："Waiting for the host to connect"与"click Allow there"的含义
   - **Security of automatic joining 一节**按 `research.md` 的"已知风险"改写：主控端不再自动连接新电脑；点"Allow"之前对方拿不到任何东西（不连接、不占位置、收不到键鼠和剪贴板、改不了剪贴板）；剩下的风险是被同名的冒充者骗过，提示里有地址；允许即共享；在设置里删掉连接即撤销允许；本版之前已自动连接的电脑保持原来的"第一次移进去之后才共享"；窗口关着时不会弹出提醒；被控端一侧的风险不变
   - 写完后与包 2 的截图核对英文文字一致
-- [ ] T086 [P] [US7] 修改 `DOC.md`：发现、加入与信任的说明里加上"等待你允许"状态、Q14 与 Q15、"允许的记录就是自动连接"、`entered` 的新含义、忽略只在内存里
+  - 核对（2026-12-21）："被控端一侧的风险不变"是保留了那一条的原文，没有另写一句说明。实测后另补了三处：以前加入过的主控端仍在入站授权名单里（`research.md` 的 R20.3）、发现结果文字的回落、按钮 5 秒后恢复可点
+- [x] T086 [P] [US7] 修改 `DOC.md`：发现、加入与信任的说明里加上"等待你允许"状态、Q14 与 Q15、"允许的记录就是自动连接"、`entered` 的新含义、忽略只在内存里
 
 ### 验证（主 Agent；依赖包 1、包 2）
 
 验证办法见 `quickstart.md` 第 3 节的第 11–17 项与修订后的第 1、3、4、6、7 项。每一项写进 `acceptance.md` 的"修订：允许与忽略"一节。
 
 - [ ] T087 [US7] 验证 US7 场景 1、2、8：新电脑为"等待你允许"、不连接、不占位；允许后 5 秒内已连接、`entered = true`；第一次进入之前剪贴板已能送达；两台各自处理互不影响
-- [ ] T088 [US7] 验证 US7 场景 3、4、10：忽略后消失且下线再上线不再出现；点"发现"后重新出现且结果为"找到 1 台新电脑，等待你允许"；退出主控端后提示清空，再设为主控端后重新出现
-- [ ] T089 [US7] 验证 US7 场景 5：10 分钟不处理，提示一直在、没有连接；对方离开后消失、回来后再出现
-- [ ] T090 [US7] 验证 US7 场景 6、11：允许过的电脑在对方重启、换端口、主控端重启、退出再设为主控端之后都直接连上；修订前留下的配置启动后直接连上、`entered` 仍为假
-- [ ] T091 [US7] 验证 US7 场景 7 与 SC-007：没有被允许的"冒充者"实例收不到任何键鼠、剪贴板、文件通告；主控端四条边触边都不进入它；它不在主控端的配置与授权名单里；它主动连主控端被拒绝
-- [ ] T092 [US7] 验证 US7 场景 9：被控端在主控端允许之前显示"等待主控端连接"与提示行（事件与截图）
-- [ ] T093 [US7] 回归修订过的场景：US2 场景 1、2、3，US3 场景 1，US4 场景 1，US5 场景 1、3（各插入一次 Q14 后重跑），以及 SC-001、SC-003 的请求条数（2 条；2 条 / 窗口开着时 1 条；允许过的 0 条）
-- [ ] T094 [US7] 按 `quickstart.md` 第 4 节出新增画面的截图并逐张检查：后果句完整、按钮"允许"是主按钮、等待的电脑不在方块区、同名补尾号、中英文各一组
-- [ ] T095 质量门：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features`（相对 T073 的基线不新增告警）、`cargo build --workspace`、`cargo test --workspace`、能做的 Windows 编译检查；结果写入 `acceptance.md`
+  - 状态（2026-12-21）：没有完成，保持未勾。已实测：新电脑为"等待你允许"、不连接、不占位；允许后 0.2–0.5 秒已连接、配置里 `entered = true`；两台各自处理互不影响（`acceptance.md` 12.4）。**还差**："第一次进入之前剪贴板已能送达"——测试实例的剪贴板是隔离的，目前只有配置标记和单元测试 `allowed_managed_connection_shares_data_from_the_start` 作依据，真实的复制粘贴要等 T096 的真机实测
+- [x] T088 [US7] 验证 US7 场景 3、4、10：忽略后消失且下线再上线不再出现；点"发现"后重新出现且结果为"找到 1 台新电脑，等待你允许"；退出主控端后提示清空，再设为主控端后重新出现
+  - 结果：`acceptance.md` 12.4 的"允许与忽略"一步（忽略、下线再上线、重新发现、退出主控端后清空）
+- [x] T089 [US7] 验证 US7 场景 5：10 分钟不处理，提示一直在、没有连接；对方离开后消失、回来后再出现
+  - 结果：`acceptance.md` 12.4 的"10 分钟不处理"（41 次查看一直在等，没有自动允许）与"允许与忽略"一步的"离开与回来"
+- [x] T090 [US7] 验证 US7 场景 6、11：允许过的电脑在对方重启、换端口、主控端重启、退出再设为主控端之后都直接连上；修订前留下的配置启动后直接连上、`entered` 仍为假
+  - 结果：`acceptance.md` 12.4（对方重启、主控端重启、退出再设为主控端、修订前留下的自动连接）与 12.5（换端口、把配置改成修订前的样子）
+- [x] T091 [US7] 验证 US7 场景 7 与 SC-007：没有被允许的"冒充者"实例收不到任何键鼠、剪贴板、文件通告；主控端四条边触边都不进入它；它不在主控端的配置与授权名单里；它主动连主控端被拒绝
+  - 结果：`acceptance.md` 12.4 的"冒充者什么都拿不到""它主动来连也连不上"。剪贴板一项的依据是它从头到尾没有建立过任何通道，不是真的复制粘贴试出来的
+- [x] T092 [US7] 验证 US7 场景 9：被控端在主控端允许之前显示"等待主控端连接"与提示行（事件与截图）
+  - 结果：事件见 `acceptance.md` 12.4（被控端看到的主控端还不是"已连接"），画面见 12.7 的 `ui-member-waiting-for-host-*.png`
+- [x] T093 [US7] 回归修订过的场景：US2 场景 1、2、3，US3 场景 1，US4 场景 1，US5 场景 1、3（各插入一次 Q14 后重跑），以及 SC-001、SC-003 的请求条数（2 条；2 条 / 窗口开着时 1 条；允许过的 0 条）
+  - 结果：`acceptance.md` 12.4 的前十步（都在允许之后重跑）；请求条数：第一台 2 条，窗口开着时新增一台 1 条，允许过的电脑重启后 0 条
+- [x] T094 [US7] 按 `quickstart.md` 第 4 节出新增画面的截图并逐张检查：后果句完整、按钮"允许"是主按钮、等待的电脑不在方块区、同名补尾号、中英文各一组
+  - 结果：新增 13 张（含 T107 补的同名画面两张），逐张看过，结论在 `acceptance.md` 12.7
+- [x] T095 质量门：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features`（相对 T073 的基线不新增告警）、`cargo build --workspace`、`cargo test --workspace`、能做的 Windows 编译检查；结果写入 `acceptance.md`
+  - 结果：最后一次在 T109 合并之后，由主 Agent 运行：格式检查退出码 0、代码告警 0 条、测试 731 项通过 0 项失败、三种 Windows 编译检查只有既有的一条告警；`acceptance.md` 12.2
 - [ ] T096 [US7] 夜里 3:00 之后（或用户另行同意的时间）在三台 Mac 上：真实的提示样子与点按钮、允许后真实穿越、忽略、SC-001 的 30 秒计时；按 `quickstart.md` 第 5 节的前提与收尾。做不到的记"未测"并写原因
+
+### 实测与复核之后的补充（2026-12-21）
+
+来由与细则见 `research.md` 的 R20；结果见 `acceptance.md` 的 12.5–12.9、12.12。
+
+- [x] T100 [US7] 修改 `roamkey/src/group.rs`：等待允许的提示不因广播短暂撤回而消失——主控窗口里没有连接的行（等待你允许、等待对方确认）改按"正在广播，或撤回不到 10 秒"判断（`Peer::online`、`OFFLINE_GRACE_MS`）；10 秒内回来时不发出电脑列表事件。**建立连接的条件不放宽**：`reconcile_host` 仍要求对方正在广播；宽限期里点"允许"只记下"已允许"并显示"连接中…"，广播回来后才建连接。单元测试：`waiting_rows_survive_a_short_withdrawal_without_any_event`、`waiting_row_disappears_once_the_grace_is_over`、`short_withdrawal_during_a_round_counts_once`、`allowed_computer_back_after_the_grace_connects_without_asking`。来由：本机实测 7 次里有 4 次两条提示同时消失约半秒，更早一次消失后要点"发现"才回来
+- [x] T101 [US7] 修改 `roamkey/src/discovery.rs`、`roamkey/src/service.rs`：收到"不在了"之后自动再问一次网络——`RequeryAfterGone`（第一次撤回后 1.5 秒排一次，一阵子里的多次撤回合并成一次，两次自动查询至少隔 10 秒，发现关闭时不做）与 `Discovery::enabled`；`service.rs` 在定时处理里触发。单元测试在 `discovery.rs`（`requery_runs_once_shortly_after_a_burst_of_withdrawals` 等）。来由：发现用的库对长期运行的查询重发间隔越来越长，误报之后可能很久不回来
+- [x] T102 [US7] 修改 `roamkey/src/service.rs`、`roamkey/src/group.rs`：独立复核（T097）提出的四处。(a) 执行"新建连接"时传"已进入"的那一步抽成 `create_allowed_client` 并加测试 `create_client_action_makes_an_entered_connection`；(b) 补测试：大写或带空格的指纹（`allow_and_ignore_accept_any_case_and_surrounding_spaces`）、已允许未连上的电脑归属改走又改回（`allowed_computer_switching_owner_and_back_connects_without_asking`）；(c) 一条恒真的断言改成有意义的断言；(d) 一轮发现的 `new_devices` 只数这一轮新出现、结束时仍在列表里的电脑（`round_counts_only_computers_still_listed`，托管推导 T30）
+- [x] T103 [US7] 修改 `roamkey-gtk/src/main_window.rs`、`roamkey-gtk/src/main_window/imp.rs`、`roamkey-gtk/examples/ui_selftest.rs`：(a) "允许""忽略"两个按钮在点击处理里改用弱引用，不再每次刷新都泄漏；(b) 点过的行 5 秒后恢复可点（`APPROVAL_GREY_TIME`、纯函数 `approval_clickable`，托管推导 T29；测试 `clicked_row_is_clickable_again_after_the_grey_time`）；(c) 没有等待的行时，"……等待你允许"的结果文字改回"找到 N 台电脑"，有等待的行时不显示"附近没有新的电脑了"（`visible_discovery_message`，托管推导 T30；测试 `nothing_new_is_hidden_while_computers_wait_for_approval`、`awaiting_results_fall_back_to_plain_count_when_nobody_waits`）；(d) 界面自测里一条恒真的断言改掉，并补上变灰与结果文字的检查（界面自测共 37 项）
+- [x] T104 修改 `scripts/dev-instance.sh`：把 `ROAMKEY_LOG_LEVEL` 传给实例，帮助文字写明日志过滤读的是这个变量
+- [x] T105 文档跟进：`spec.md`（托管推导 T28–T31、修订记录"修订实测后的补充"）、`research.md`（R20）、`contracts/interfaces.md`（G08、Q14、V06 与第 7、8 节的补充）、`README.md`、`DOC.md`（宽限期、自动再查询、计数规则、按钮恢复可点、以前加入过的主控端仍在入站授权名单里）
+- [x] T106 [US7] 修复后重新验证并记入 `acceptance.md` 第 12 节：盯 25 秒的诊断 10 次加带日志的 6 次（提示消失 0 次）、本机 140 项、边界 30 项、"10 分钟不处理"5 项、界面自测 37 项、重出全部新截图、Windows 联测与三机联测用最终代码重跑
+  - 结果（`acceptance.md` 12.4–12.9）：诊断 10 次加 6 次，提示消失 0 次；本机 140 项在最终代码上通过；"10 分钟不处理"5 项、界面自测 37 项通过（这两项没有随 T108、T109 重跑）；Windows 联测最终 33 项通过；三机联测最终 3 次为 31、30、31 项通过。**有两处没有查明的偶发失败，如实记在验收记录里**：边界验证在最终代码上跑了 7 次，6 次 30 项通过，1 次 28 项通过（一台已停掉的待命电脑在列表里多留了至少 18 秒，没有复现）；三机联测第 2 次有 1 项失败（center 的角色通知超过脚本等的 1 秒）。另有一次 Windows 联测因主 Agent 用错了本机的程序文件而无效，已重跑
+- [x] T107 [US7] 修改 `roamkey-gtk/examples/ui_snapshot.rs`：新增画面 `host-approval-same-name`（两台等待允许的电脑同名），出中英文两张图。来由：T094 要逐张检查"同名补尾号"，原先没有对应的画面
+- [x] T108 修改 `roamkey/src/service.rs`、`DOC.md`：主控端收到对方新的地址表时，不再因为"当前会话的地址不在新地址表里"而主动断开，只在端口变了时断开（纯函数 `readdress_requires_reset`；单元测试 `readdress_without_session_does_not_reset`、`readdress_same_port_does_not_reset_even_if_ip_is_not_listed`、`readdress_different_port_resets`）。来由：修订后的三机联测有一次"从 center 触边后右侧收不到输入"；查明对方的广播重新发布时地址表会短暂不完整，会话建在不完整的地址表里没有的地址上时会被主动断开，而触边时没有可用会话，这次进入就被放弃（`research.md` 的 R20.4）。这段逻辑是 002 第一次提交时就有的，不是"允许 / 忽略"修订引入的
+  - 结果：3 项单元测试通过；最终 3 次三机联测到触边之后为止，更新地址表的动作共 18 条，连接没有因此断开（`acceptance.md` 12.9）
+- [x] T109 修改 `roamkey/src/service.rs`、`README.md`、`DOC.md`：默认的"最快"连接模式下"发现更快的网络接口就断开改连"（`maybe_upgrade_fastest`）加两条限制——鼠标在那台电脑上时不切换；同一台电脑两次切换至少隔 5 分钟（`FASTEST_SWITCH_COOLDOWN`）。后台记下采集最近一次进入的电脑、当时的会话与时刻（`CaptureTarget`），超过 1 小时（`CAPTURE_TARGET_MAX_AGE`）或会话换过即视为已离开。纯函数 `pointer_on_client`、`fastest_switch_allowed`；单元测试 `fastest_switch_blocked_while_pointer_on_client`、`fastest_switch_allowed_when_never_switched`、`fastest_switch_respects_cooldown`、`pointer_on_client_follows_entry_session_and_age`。`README.md` 同时更正一处原有的错误：默认模式是"最快"，不是"自动"。来由：T108 之后的三机联测日志拍到鼠标移过去的同一秒连接被这个功能断开、鼠标被放回主控端（`research.md` 的 R20.4）。这个功能早于本项目的改动；托管推导 T32，用户没有看过
+  - 结果：4 项单元测试通过；质量门通过。最终 3 次三机联测里延迟探测没有触发过切换，所以这两条限制没有在真实网络上被实际触发，联测只说明没有带来新问题（`acceptance.md` 12.9、12.11 第 6 条）
 
 ### 复核与收尾
 
-- [ ] T097 由未参与包 1、包 2 的子代理（Opus）只读复核：对照 `spec.md` 的 FR-026–FR-034、SC-007、User Story 7 与 `acceptance.md`，重点找"不经允许就新建连接、启用连接或共享数据"的路径（包括认领旧连接、有争议的指纹、四侧已满、退出再设为主控端、配置文件被外部改动）；结论写入 `acceptance.md`，问题逐条在 `research.md` 补记处理
-- [ ] T098 按代码核对 `contracts/interfaces.md` 第 0、2、3、7、8 节的名称与文字，有出入以代码为准改文档；`spec.md` 的 Status 改为"修订已实现"并写明未测项
-- [ ] T099 提交到当前分支，不推送、不打安装包
+- [x] T097 由未参与包 1、包 2 的子代理（Opus）只读复核：对照 `spec.md` 的 FR-026–FR-034、SC-007、User Story 7 与 `acceptance.md`，重点找"不经允许就新建连接、启用连接或共享数据"的路径（包括认领旧连接、有争议的指纹、四侧已满、退出再设为主控端、配置文件被外部改动）；结论写入 `acceptance.md`，问题逐条在 `research.md` 补记处理
+  - 结论：没有找到绕过"允许"的路径；提出 7 条已处理、2 条没有改，另记下一处原有行为。见 `research.md` 的 R20.2、R20.3 与 `acceptance.md` 12.12
+- [x] T098 按代码核对 `contracts/interfaces.md` 第 0、2、3、7、8 节的名称与文字，有出入以代码为准改文档；`spec.md` 的 Status 改为"修订已实现"并写明未测项
+  - 结果：由只读代理（Sonnet）按代码核对了五节，改了 6 处（`Input::Request` 的范围补上 Q14、Q15；`Advert` 补 `disputed`；`service.rs` 的行号；`user_removed` 已改名为 `dismissed`、"已允许"集合叫 `approved`、上限 `MAX_APPROVED`；常量说明；删掉一句已过时的"允许未使用"标记）。没有逐条对到的：第 2 节 Q01–Q13 的"结果"列（修订没有改它们）、第 7 节界面布局与显示逻辑（只核对了函数与常量存在，文字逐条对过）。发现但没有改的：Q14 的说明没有写"指纹有争议时显示连接中"这一种情况（`spec.md` 的 T20 已写）。`spec.md` 的 Status 已改为"修订已实现"并列出未测项
+- [x] T099 提交到当前分支，不推送、不打安装包
+  - 结果：随"允许 / 忽略"修订的实现一起提交（这一条所在的提交）；T087、T096 仍未完成，等夜里的真机实测
 
 ---
 

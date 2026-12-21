@@ -104,6 +104,9 @@ pub enum DeviceStatus {
     WaitingArrangement,
     /// A standby computer that has not joined (yet).
     WaitingConfirm,
+    /// Belongs to this host but the user has not allowed it yet. Tiles
+    /// in this state have neither a `handle` nor a `side`.
+    WaitingApproval,
 }
 
 /// One computer in the host's device list (G07, data-model E05).
@@ -327,6 +330,16 @@ mod tests {
         };
         let json = serde_json::to_string(&tile).unwrap();
         assert_eq!(serde_json::from_str::<DeviceTile>(&json).unwrap(), tile);
+
+        let waiting = DeviceTile {
+            handle: None,
+            side: None,
+            status: DeviceStatus::WaitingApproval,
+            ..tile
+        };
+        let json = serde_json::to_string(&waiting).unwrap();
+        assert!(json.contains("\"status\":\"WaitingApproval\""), "{json}");
+        assert_eq!(serde_json::from_str::<DeviceTile>(&json).unwrap(), waiting);
 
         for prompt in [
             JoinPrompt::None,

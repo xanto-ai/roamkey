@@ -11,6 +11,14 @@ home-found-count =
     { $n ->
        *[other] 找到 { $n } 台电脑
     }
+home-found-awaiting =
+    { $n ->
+       *[other] 找到 { $n } 台新电脑，等待你允许
+    }
+home-found-some-awaiting =
+    { $n ->
+       *[other] 找到 { $n } 台新电脑，其中 { $m } 台等待你允许
+    }
 home-none-new = 附近没有新的电脑了
 home-troubleshoot-title = 没有找到其他电脑
 home-troubleshoot-1 = 确认它们和这台电脑在同一个网络
@@ -19,6 +27,10 @@ home-troubleshoot-3 = 也可以按 IP 手动添加
 home-discover-button = 发现
 
 ## 主控端画面
+host-approval-title = 发现了新电脑
+host-approval-explain = 允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。
+host-approval-allow = 允许
+host-approval-ignore = 忽略
 host-connected-count = 已连接 { $n } 台
 host-stop = 退出主控端
 host-badge = 主控端
@@ -58,7 +70,9 @@ device-status-offline = 离线
 device-status-disconnected = 已断开
 device-status-waiting-arrangement = 等待排列
 device-status-waiting-confirm = 等待对方确认
-controlled-connecting = 正在连接主控端…
+controlled-connecting = 等待主控端连接
+controlled-approve-hint = 如果“{ $name }”上出现了提示，请点“允许”
+device-status-waiting-approval = 等待你允许
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux

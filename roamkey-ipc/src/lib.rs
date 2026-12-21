@@ -434,13 +434,16 @@ pub struct ClientConfig {
     /// user). Defaults to `false`.
     #[serde(default)]
     pub managed: bool,
-    /// The pointer has entered this computer at least once. Only
-    /// meaningful for [`Self::managed`] connections: until it is set, no
-    /// clipboard text or files flow over them in either direction (an
-    /// advertisement is unauthenticated, so a connection created from one
-    /// is trusted with data only after the user moved into it). Manual
-    /// connections ignore it. Defaults to `false` and is left out of the
-    /// JSON while false, so existing messages keep their form.
+    /// Sharing data with this computer is allowed: the pointer has
+    /// entered it at least once, or the connection was created after
+    /// the user clicked "Allow" on the host (so it starts out `true`).
+    /// Only meaningful for [`Self::managed`] connections: until it is
+    /// set, no clipboard text or files flow over them in either
+    /// direction (an advertisement is unauthenticated, so a connection
+    /// created from one before the allow step existed is trusted with
+    /// data only after the user moved into it). Manual connections
+    /// ignore it. Defaults to `false` and is left out of the JSON while
+    /// false, so existing messages keep their form.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub entered: bool,
 }
@@ -834,7 +837,15 @@ pub enum FrontendEvent {
     DiscoveryStarted,
     /// V06: a discovery round finished, with the number of computers
     /// that appeared during it.
-    DiscoveryFinished { new_devices: u32 },
+    DiscoveryFinished {
+        new_devices: u32,
+        /// How many of `new_devices` are still waiting for the user to
+        /// allow them ([`DeviceStatus::WaitingApproval`]) when the round
+        /// ends; never more than `new_devices`. Missing in messages from
+        /// older daemons, which read as 0.
+        #[serde(default)]
+        awaiting_approval: u32,
+    },
     /// V07: the "ask before joining a host" setting. Sent on Sync and
     /// after [`FrontendRequest::SetRequireJoinConfirm`].
     RequireJoinConfirm(bool),
@@ -1002,6 +1013,17 @@ pub enum FrontendRequest {
     /// Q08: move an outgoing client to another side of the host,
     /// swapping with the client already there.
     MoveDevice(ClientHandle, Position),
+    /// Q14: allow the computer with this certificate fingerprint to be
+    /// connected by this host. Only takes effect for a computer the
+    /// host currently lists as [`DeviceStatus::WaitingApproval`];
+    /// anything else is logged and ignored.
+    AllowDevice(String),
+    /// Q15: ignore the computer with this certificate fingerprint until
+    /// the next discovery round or "make this the host". Only takes
+    /// effect for a computer the host currently lists as
+    /// [`DeviceStatus::WaitingApproval`]; anything else is logged and
+    /// ignored.
+    IgnoreDevice(String),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -1390,6 +1412,8 @@ mod tests {
             FrontendRequest::DisconnectFromHost,
             FrontendRequest::SetRequireJoinConfirm(true),
             FrontendRequest::MoveDevice(7, Position::Top),
+            FrontendRequest::AllowDevice(fp.clone()),
+            FrontendRequest::IgnoreDevice(fp.clone()),
         ];
         for request in requests {
             let json = serde_json::to_string(&request).unwrap();
@@ -1445,7 +1469,14 @@ mod tests {
                 status: DeviceStatus::Connecting,
             }]),
             FrontendEvent::DiscoveryStarted,
-            FrontendEvent::DiscoveryFinished { new_devices: 2 },
+            FrontendEvent::DiscoveryFinished {
+                new_devices: 2,
+                awaiting_approval: 0,
+            },
+            FrontendEvent::DiscoveryFinished {
+                new_devices: 2,
+                awaiting_approval: 1,
+            },
             FrontendEvent::RequireJoinConfirm(false),
         ];
         for event in events {
@@ -1453,6 +1484,46 @@ mod tests {
             let decoded: FrontendEvent = serde_json::from_str(&json).unwrap();
             assert_eq!(format!("{decoded:?}"), format!("{event:?}"));
         }
+    }
+
+    #[test]
+    fn allow_and_ignore_requests_have_the_documented_json() {
+        let fp = "sample-fingerprint".to_string();
+        assert_eq!(
+            serde_json::to_string(&FrontendRequest::AllowDevice(fp.clone())).unwrap(),
+            r#"{"AllowDevice":"sample-fingerprint"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&FrontendRequest::IgnoreDevice(fp)).unwrap(),
+            r#"{"IgnoreDevice":"sample-fingerprint"}"#
+        );
+    }
+
+    #[test]
+    fn discovery_finished_without_awaiting_approval_reads_as_zero() {
+        // Written by a daemon from before the allow step existed.
+        let old = r#"{"DiscoveryFinished":{"new_devices":3}}"#;
+        match serde_json::from_str::<FrontendEvent>(old).unwrap() {
+            FrontendEvent::DiscoveryFinished {
+                new_devices,
+                awaiting_approval,
+            } => {
+                assert_eq!(new_devices, 3);
+                assert_eq!(awaiting_approval, 0);
+            }
+            other => panic!("unexpected event {other:?}"),
+        }
+        let new = FrontendEvent::DiscoveryFinished {
+            new_devices: 3,
+            awaiting_approval: 2,
+        };
+        let json = serde_json::to_string(&new).unwrap();
+        assert_eq!(
+            json,
+            r#"{"DiscoveryFinished":{"new_devices":3,"awaiting_approval":2}}"#
+        );
+        let decoded: FrontendEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(format!("{decoded:?}"), format!("{new:?}"));
     }
 
     #[test]

@@ -1028,7 +1028,8 @@ mod tests {
     fn grouping_events_stay_in_the_main_window() {
         assert!(!needs_settings_window(&FrontendEvent::DiscoveryStarted));
         assert!(!needs_settings_window(&FrontendEvent::DiscoveryFinished {
-            new_devices: 2
+            new_devices: 2,
+            awaiting_approval: 1,
         }));
         assert!(!needs_settings_window(&FrontendEvent::Devices(Vec::new())));
         assert!(!needs_settings_window(&FrontendEvent::Role {

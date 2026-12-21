@@ -37,6 +37,9 @@ usage() {
                     碰到边缘时通知同一进程里的采集端，日志里多出 warp、edge、capture_release 记录。
   ROAMKEY_DUMMY_LOG_CURSOR
                     可选，传给实例：设为 1 时回放端每次移动后额外记一行 cursor（需要同时设置 ROAMKEY_DUMMY_SCREEN）。
+  ROAMKEY_LOG_LEVEL
+                    可选，传给实例：日志过滤规则（程序读的是这个变量，不是 RUST_LOG），
+                    例如 info,roamkey::discovery=debug。不设置时用程序的默认规则。
   ROAMKEY_WALLPAPER_FILE
                     可选，传给实例：把这张图当作本机壁纸（仅供测试）。
   ROAMKEY_NO_WALLPAPER
@@ -184,7 +187,8 @@ cmd_start() {
     local extra_env=()
     local v
     for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
-        ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR; do
+        ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
+        ROAMKEY_LOG_LEVEL; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done
     # 默认隔离系统剪贴板；只有明确要求才放开

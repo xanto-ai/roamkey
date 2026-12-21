@@ -31,7 +31,7 @@
 | G05 | `HostInfo` | `fingerprint`、`name`、`address`（可空）、`os`（可空） |
 | G06 | `JoinPrompt` | `None`、`Choose`（请选择一台）、`Confirm { fingerprint }`（是否改为加入它）、`Reconnect { fingerprint }`（是否重新连接） |
 | G07 | `DeviceTile` | 见数据模型 E05 |
-| G08 | `DeviceStatus` | `Connected`、`Connecting`、`Offline`、`Disconnected`、`WaitingArrangement`、`WaitingConfirm`、`WaitingApproval`（2026-12-21 修订新增：归属于本机、用户还没有允许；这类项的 `handle`、`side` 都为空） |
+| G08 | `DeviceStatus` | `Connected`、`Connecting`、`Offline`、`Disconnected`、`WaitingArrangement`、`WaitingConfirm`、`WaitingApproval`（2026-12-21 修订新增：归属于本机、用户还没有允许；这类项的 `handle`、`side` 都为空）。没有连接的项（`WaitingApproval`、`WaitingConfirm`）在对方广播撤回后的 10 秒内保持不变，期间不重发 V04；超过 10 秒才从列表里去掉（托管推导 T28） |
 | G09 | `next_free_side(已占用的各侧) -> 可空的一侧` | 按右、左、下、上取第一个空位 |
 | G10 | `move_to_side(各台当前的一侧, 要移动的那台, 目标一侧) -> 新的各侧` | 目标空着就移过去，有电脑就对调 |
 
@@ -47,7 +47,7 @@
 | Q06 | `DisconnectFromHost` | 断开 | 移除授权，关闭连接，`suspended` 为真，角色变为待命，保存；回 V02、V03 |
 | Q07 | `SetRequireJoinConfirm(布尔)` | 加入前需要我确认 | 保存；回 V07 |
 | Q08 | `MoveDevice(连接编号, 一侧)` | 移到另一侧 | 按 G10 调整，保存；回 V04 以及各连接的状态更新 |
-| Q14 | `AllowDevice(指纹)` | 允许这台电脑（2026-12-21 修订新增） | 只对 V04 里状态为 `WaitingApproval` 的指纹生效：记入"已允许"，随后新建自动连接（`entered` 为真）、落位、启用、保存；回 V04（先变为"连接中…"，连上后"已连接"）。四侧已满时为"等待排列" |
+| Q14 | `AllowDevice(指纹)` | 允许这台电脑（2026-12-21 修订新增） | 只对 V04 里状态为 `WaitingApproval` 的指纹生效：记入"已允许"，随后新建自动连接（`entered` 为真）、落位、启用、保存；回 V04（先变为"连接中…"，连上后"已连接"）。四侧已满时为"等待排列"。对方的广播刚撤回、还在 10 秒宽限期内时也可以允许：记入"已允许"，这一项变为"连接中…"（`side` 为空），广播回来后才新建连接；一直不回来则这一项消失、"已允许"保留（T28） |
 | Q15 | `IgnoreDevice(指纹)` | 忽略这台电脑（2026-12-21 修订新增） | 只对状态为 `WaitingApproval` 的指纹生效：记入忽略集合，不连接；回 V04（它从列表里消失）。下次 Q01 或 Q03 时清空 |
 
 - 不属于当前角色的请求（例如被控端收到 `Discover`）：忽略并记一条日志，不改变状态。
@@ -64,7 +64,7 @@
 | V03 | `NearbyHosts { hosts: HostInfo 列表, prompt: JoinPrompt }` | 同步时；附近的主控端或待决定事项变化时。主控端一侧始终为空 |
 | V04 | `Devices(DeviceTile 列表)` | 同步时；列表或任何一项的状态变化时。非主控端一侧始终为空 |
 | V05 | `DiscoveryStarted` | 一轮发现开始 |
-| V06 | `DiscoveryFinished { new_devices: 数量, awaiting_approval: 数量 }` | 一轮发现结束。`awaiting_approval`（2026-12-21 修订新增，`#[serde(default)]`）：`new_devices` 里此刻仍是 `WaitingApproval` 的个数，不会大于 `new_devices` |
+| V06 | `DiscoveryFinished { new_devices: 数量, awaiting_approval: 数量 }` | 一轮发现结束。`awaiting_approval`（2026-12-21 修订新增，`#[serde(default)]`）：`new_devices` 里此刻仍是 `WaitingApproval` 的个数，不会大于 `new_devices`。`new_devices` 只数这一轮新出现、并且结束时仍在 V04 列表里的电脑，按指纹去重；中途被忽略或已经离开的不算（2026-12-21 实测后修订，托管推导 T30） |
 | V07 | `RequireJoinConfirm(布尔)` | 同步时；设置变化时 |
 
 - 同步（界面连上后台时）必须把 V01、V02、V03、V04、V07 全部发一遍，界面不依赖历史事件。
@@ -189,6 +189,8 @@ release                           # 后端自己结束这次采集
 | 被控端：上一行下面的说明 | 如果“{name}”上出现了提示，请点“允许” | If “{name}” shows a prompt, click Allow there | `controlled-approve-hint` |
 
 - 英文的单复数按 Fluent 的 `[one]`、`*[other]` 写，与现有的 `home-found-count` 一致。
+- （2026-12-21 实测后补充）"发现结果：都在等允许 / 部分在等允许"这两句只在还有等待的行时显示；等待的电脑都被允许或忽略之后，界面改用 `home-found-count`（"找到 {n} 台电脑"），`n` 不变（T30）。有等待的行时，不显示"附近没有新的电脑了"与排查提示。
+- （同上）点了"允许"或"忽略"的那一行，两个按钮变灰；5 秒内这一行没有随 V04 变化时恢复可点（`main_window.rs` 的 `APPROVAL_GREY_TIME`、`approval_clickable`，T29）。界面不新增文字。
 - 每一行的次要文字沿用方块的写法（`device_tile::subtitle`：系统 · 地址），不另设键。
 
 - 计算机名相同时，名称后补“（地址最后一段）”，例如“办公室的电脑（.23）”。
@@ -200,7 +202,6 @@ release                           # 后端自己结束这次采集
 - 语言按系统语言列表的第一项选：简体中文用中文稿，其余（包括繁体中文）用英文稿。
 - 测试里固定语言：`i18n::set_language_for_tests("zh-CN")`（对整个进程生效）；并行测试用 `i18n::translate_in(Language::ZhCn, key, Some(&args))`。
 - 同名电脑的后缀：`tr!("host-name-disambiguated", name = …, suffix = ".23")`，后缀由调用方给出带点的文本。
-- 模块头部暂时带着"允许未使用"的标记，有了调用方之后去掉。
 
 ## 8. 后台内部：状态逻辑的输入与动作（第 1 轮完成后补记，以 `roamkey/src/group.rs`、`roamkey/src/roles.rs` 为准）
 
@@ -218,7 +219,7 @@ release                           # 后端自己结束这次采集
 | 输入 | 含义 |
 | --- | --- |
 | `Tick` | 时钟 |
-| `Request(Request)` | Q01–Q08；用 `Request::from_frontend(&FrontendRequest)` 转换，不是这八条的返回空 |
+| `Request(Request)` | Q01–Q08、Q14、Q15；用 `Request::from_frontend(&FrontendRequest)` 转换，不是这十条的返回空 |
 | `AdvertSeen(Advert)` | 解析好的一条广播（只有带 `v=1` 的才交给它） |
 | `AdvertRemoved { fingerprint }` | 库报告的下线 |
 | `Clients(Vec<KnownClient>)` | 全量的出站连接 |
@@ -227,7 +228,7 @@ release                           # 后端自己结束这次采集
 | `Authorized(Vec<AuthorizedEntry>)` | 全量的授权名单 |
 | `LocalIdentity(LocalIdentity)` | 本机名称或地址变化 |
 
-- `Advert`：`fingerprint`、`name`、`hostname`（可空，取自 SRV 记录的目标主机名）、`os`（可空）、`role`、`owner`（可空）、`join`（`Auto` / `Ask` / `Off`）、`addresses`（主地址排第一）、`port`。
+- `Advert`：`fingerprint`、`name`、`hostname`（可空，取自 SRV 记录的目标主机名）、`os`（可空）、`role`、`owner`（可空）、`join`（`Auto` / `Ask` / `Off`）、`addresses`（主地址排第一）、`port`、`disputed`（布尔：网络上有几条广播都声称这个指纹且互相矛盾）。
 - `KnownClient`：`handle`、`fingerprint`（配置里记的，可空）、`peer_fingerprint`（对方连上时实际出示的，可空）、`managed`、`hostname`、`addresses`、`port`、`side`、`active`、`connected`。
 - `GroupSettings`：`role`、`owner`、`owner_name`、`require_join_confirm`、`suspended`（数据模型 E01）。
 
@@ -254,9 +255,12 @@ release                           # 后端自己结束这次采集
 **2026-12-21 修订（主控端的"允许"与"忽略"）对本节的改动**
 
 - `Request` 新增 `AllowDevice(String)`、`IgnoreDevice(String)`，`Request::from_frontend` 对应 Q14、Q15。`Input::Request` 的说明改为"Q01–Q08、Q14、Q15"。
-- `service.rs` 的 `handle_frontend_request` 里交给组状态的那一支（约 1157 行，逐个列举的 `request @ (…)`）加上 `FrontendRequest::AllowDevice(_)`、`FrontendRequest::IgnoreDevice(_)`。
+- `service.rs` 的 `handle_frontend_request` 里交给组状态的那一支（约 1263 行，逐个列举的 `request @ (…)`）加上 `FrontendRequest::AllowDevice(_)`、`FrontendRequest::IgnoreDevice(_)`。
 - `Action::CreateClient` 的字段不变；它的前提改为"只为已允许的电脑"（S02）。`service.rs` 执行它时调用 `add_managed_connection(…, entered: true)`。
 - `ClientManager::add_managed_connection(fingerprint, hostname, addresses, port, pos, entered)`：新增最后一个参数，写进 `ClientConfig::entered`。现有测试里需要"未进入的自动连接"的地方传 `false`。
-- `GroupState` 新增内存集合"已允许"（最多 32 个）；`user_removed` 改名（建议 `dismissed`），注释写明两种来源（用户删掉的自动连接、用户点了忽略）。规则见 data-model E07 与 research R19.4。
+- `GroupState` 新增内存集合"已允许"（最多 32 个）；`user_removed` 改名为 `dismissed`；新增的“已允许”集合叫 `approved`（上限常量 `MAX_APPROVED = 32`），注释写明两种来源（用户删掉的自动连接、用户点了忽略）。规则见 data-model E07 与 research R19.4。
 - `DiscoveryFinished` 由 `update_round` 给出时带上 `awaiting_approval`。
-- 没有新增的 `Input`、`Action`，也没有新的计时常量。
+- （2026-12-21 实测后补充，research R20）`tiles` 里没有连接的项与 `awaits_approval` 按 `Peer::online(now)`（正在广播，或撤回不到 `OFFLINE_GRACE_MS`）判断；`reconcile_host` 新建连接仍要求 `peer.present`，不放宽。已允许、广播已撤回、还在宽限期内的项显示为 `Connecting`、`side` 为空。
+- （同上）执行 `Action::CreateClient` 经由 `service.rs` 的 `create_allowed_client`，它固定以 `entered = true` 调用 `add_managed_connection`。
+- （同上）`discovery.rs` 新增 `RequeryAfterGone`（`gone(now)`、`poll(now) -> bool`、`cancel()`；`REQUERY_DELAY_MS = 1_500`、`REQUERY_MIN_GAP_MS = 10_000`）与 `Discovery::enabled()`。`service.rs` 在收到 `DiscoveryEvent::Gone` 且发现功能开着时调用 `gone`，在组状态的定时处理里 `poll`，为真时调用 `Discovery::rediscover()`；关闭发现功能时 `cancel`。这次查询不是 Q03：不开始新的一轮、不清空 `dismissed`、不发 V05（托管推导 T31）。
+- 没有新增的 `Input`、`Action`；组状态新增的常量只有 `MAX_APPROVED`（32），再查询的两个计时常量在 `discovery.rs`（见上一条）。

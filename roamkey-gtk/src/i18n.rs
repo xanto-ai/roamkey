@@ -345,9 +345,22 @@ mod tests {
         ),
         (
             "controlled-connecting",
-            "Connecting to the host…",
-            "正在连接主控端…",
+            "Waiting for the host to connect",
+            "等待主控端连接",
         ),
+        (
+            "device-status-waiting-approval",
+            "Waiting for you to allow it",
+            "等待你允许",
+        ),
+        ("host-approval-title", "New computers found", "发现了新电脑"),
+        (
+            "host-approval-explain",
+            "Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.",
+            "允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。",
+        ),
+        ("host-approval-allow", "Allow", "允许"),
+        ("host-approval-ignore", "Ignore", "忽略"),
         ("os-macos", "macOS", "macOS"),
         ("os-windows", "Windows", "Windows"),
         ("os-linux", "Linux", "Linux"),
@@ -369,6 +382,9 @@ mod tests {
             .chain(
                 [
                     "home-found-count",
+                    "home-found-awaiting",
+                    "home-found-some-awaiting",
+                    "controlled-approve-hint",
                     "host-connected-count",
                     "host-name-disambiguated",
                     "stranger-host-prompt",
@@ -388,6 +404,46 @@ mod tests {
         assert_eq!(f(0), "Found 0 computers");
         let zh = t_with(Language::ZhCn, "home-found-count", |a| a.set("n", 3));
         assert_eq!(zh, "找到 3 台电脑");
+    }
+
+    #[test]
+    fn awaiting_messages_pluralize_and_substitute() {
+        let one = |n: i32| t_with(Language::En, "home-found-awaiting", |a| a.set("n", n));
+        assert_eq!(one(1), "Found 1 new computer waiting for you to allow it");
+        assert_eq!(
+            one(2),
+            "Found 2 new computers waiting for you to allow them"
+        );
+        let some = |m: i32| {
+            t_with(Language::En, "home-found-some-awaiting", |a| {
+                a.set("n", 2);
+                a.set("m", m)
+            })
+        };
+        assert_eq!(
+            some(1),
+            "Found 2 new computers, 1 waiting for you to allow it"
+        );
+        assert_eq!(
+            some(2),
+            "Found 2 new computers, 2 waiting for you to allow them"
+        );
+        assert_eq!(
+            t_with(Language::ZhCn, "home-found-awaiting", |a| a.set("n", 2)),
+            "找到 2 台新电脑，等待你允许"
+        );
+        assert_eq!(
+            t_with(Language::ZhCn, "home-found-some-awaiting", |a| {
+                a.set("n", 2);
+                a.set("m", 1)
+            }),
+            "找到 2 台新电脑，其中 1 台等待你允许"
+        );
+        assert_eq!(
+            t_with(Language::ZhCn, "controlled-approve-hint", |a| a
+                .set("name", "sample-host")),
+            "如果“sample-host”上出现了提示，请点“允许”"
+        );
     }
 
     #[test]

@@ -55,6 +55,7 @@ pub fn status_text_key(status: DeviceStatus) -> &'static str {
         DeviceStatus::Disconnected => "device-status-disconnected",
         DeviceStatus::WaitingArrangement => "device-status-waiting-arrangement",
         DeviceStatus::WaitingConfirm => "device-status-waiting-confirm",
+        DeviceStatus::WaitingApproval => "device-status-waiting-approval",
     }
 }
 
@@ -65,7 +66,9 @@ pub fn status_css_class(status: DeviceStatus) -> &'static str {
         DeviceStatus::Connecting => "status-busy",
         DeviceStatus::Offline => "status-off",
         DeviceStatus::Disconnected => "status-alert",
-        DeviceStatus::WaitingArrangement | DeviceStatus::WaitingConfirm => "status-wait",
+        DeviceStatus::WaitingArrangement
+        | DeviceStatus::WaitingConfirm
+        | DeviceStatus::WaitingApproval => "status-wait",
     }
 }
 
@@ -82,7 +85,10 @@ pub const STATUS_CSS_CLASSES: [&str; 5] = [
 pub fn status_is_dimmed(status: DeviceStatus) -> bool {
     matches!(
         status,
-        DeviceStatus::Offline | DeviceStatus::Disconnected | DeviceStatus::WaitingConfirm
+        DeviceStatus::Offline
+            | DeviceStatus::Disconnected
+            | DeviceStatus::WaitingConfirm
+            | DeviceStatus::WaitingApproval
     )
 }
 
@@ -766,6 +772,7 @@ mod tests {
             Disconnected,
             WaitingArrangement,
             WaitingConfirm,
+            WaitingApproval,
         ] {
             let key = status_text_key(status);
             for lang in [Language::En, Language::ZhCn] {
@@ -780,6 +787,18 @@ mod tests {
         assert_eq!(
             translate_in(Language::ZhCn, status_text_key(WaitingConfirm), None),
             "等待对方确认"
+        );
+        assert_eq!(
+            translate_in(Language::ZhCn, status_text_key(WaitingApproval), None),
+            "等待你允许"
+        );
+        assert_eq!(
+            status_css_class(WaitingApproval),
+            status_css_class(WaitingConfirm)
+        );
+        assert_eq!(
+            status_is_dimmed(WaitingApproval),
+            status_is_dimmed(WaitingConfirm)
         );
         assert!(!status_is_dimmed(Connected));
         assert!(status_is_dimmed(Offline));

@@ -167,6 +167,14 @@ button.main-action {
   padding: 4px 0;
 }
 
+.approval-row {
+  padding: 6px 0;
+}
+
+.approval-box {
+  margin: 0 18px;
+}
+
 .decision-card.troubleshoot {
   padding: 14px 18px 8px 18px;
 }

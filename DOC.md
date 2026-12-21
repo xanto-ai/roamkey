@@ -179,7 +179,7 @@ pick the key from the `ClipboardPayload` variant) and `roamkey/src/service.rs`
 the drop handling), plus `RoamKeyConnection::may_send_drag` / `may_receive_drag` for
 drags. A pull for files we offered is allowed only while `file_send` is on.
 
-On top of these switches, a connection that discovery created (`managed`) carries no clipboard text or file traffic in either direction until the pointer has entered it once (`ClientConfig::entered`). See [Data gate](#data-gate-for-automatic-connections).
+On top of these switches, a connection that discovery created (`managed`) carries no clipboard text or file traffic in either direction until `ClientConfig::entered` is true. A connection created by the user's **Allow** starts with `entered = true`; an older discovery connection gets it once the pointer has entered it. See [Data gate](#data-gate-for-automatic-connections).
 
 `config.toml` serialization: the file keys are always written; a stored entry without
 them takes the clipboard value of the same entry once on load (`TomlClient` to
@@ -237,7 +237,7 @@ bottom in `roles::decide_join`:
 |---|---|---|
 | is a host | any | nothing; a host never joins a host |
 | has pressed Disconnect (`suspended`) | any | nothing; if its own host is present, offer "Reconnect" |
-| belongs to a host | that host | nothing to decide: the authorization already exists and the host connects |
+| belongs to a host | that host | nothing to decide: the authorization already exists; the host connects once the user has allowed this computer on the host (see [How a host connects](#how-a-host-connects)) |
 | belongs to a host, but the authorization was removed | that host | offer "Reconnect" (an authorization the user deleted is not silently restored) |
 | belongs to a host | someone else | ask whether to join it instead |
 | belongs to none | exactly one, and no other host seen this run | join it (ask first when `require_join_confirm` is on) |
@@ -295,7 +295,100 @@ normalized form so a re-cased key is not a removal).
 ### How a host connects
 
 A host builds an automatic connection only for a computer whose announcement says
-`owner` equals the host's own fingerprint and whose role is not `host`:
+`owner` equals the host's own fingerprint and whose role is not `host`, **and**
+that the user has allowed. The record of an allowance is the connection itself:
+a `[[clients]]` entry carrying that computer's fingerprint (`managed = true`);
+there is no separate list.
+
+A computer that says `owner` is the host's fingerprint but has no such connection
+is not dialed. It appears in the host's device list with the status
+`DeviceStatus::WaitingApproval` ("Waiting for you to allow it"), with no handle
+and no side, and the GTK frontend shows it in the **New computers found**
+section with **Allow** and **Ignore** buttons. Nothing is sent to it: no
+connection, no input events, no clipboard text, no file notices, and anything it
+sends toward this computer's clipboard is not accepted, because there is no
+session for it.
+
+Two frontend requests act on it, both keyed by the normalized fingerprint:
+
+- `AllowDevice(fingerprint)` (Q14). Only for a fingerprint currently in
+  `WaitingApproval`. It creates the automatic connection with `entered = true`
+  (`ClientManager::add_managed_connection` takes an `entered` argument), picks the
+  first free side, enables it, saves the configuration, and the tile goes
+  Connecting, then Connected. With all four sides taken the computer shows
+  "waiting to be arranged"; the allowance is then only in memory, so a restart
+  before a side frees up asks again. While the claims for that fingerprint are
+  disputed (see [Offline](#offline)) it can be allowed, but no connection is made
+  until the dispute ends.
+- `IgnoreDevice(fingerprint)` (Q15). Only for a fingerprint currently in
+  `WaitingApproval`. It adds the fingerprint to `Group::dismissed`, the in-memory
+  set that also holds computers whose connection the user deleted; the entry
+  leaves the device list. The set is cleared by **Discover** and by becoming a
+  host, and by a restart. It is not written to the configuration.
+
+A waiting entry survives a short withdrawal of the computer's announcement. The
+rows without a connection (`WaitingApproval`, `WaitingConfirm`) and
+`awaits_approval` use `Peer::online`: advertising, or withdrawn less than
+`OFFLINE_GRACE_MS` (10 s) ago, the same grace a connected computer already had.
+Within that time the entry is unchanged and no new device list is sent; after it
+the entry is dropped. An `AllowDevice` during the grace is recorded and the entry
+shows Connecting without a side, but the connection is only created once the
+computer advertises again: `reconcile_host` still requires `peer.present`, so the
+grace never widens what the host dials. This exists because the mDNS library
+checks the local interfaces every five seconds and, when the addresses of one
+change, reports every service learned through it as removed and resolves them
+again about a second later (occasionally not at all until a new query).
+
+For the same reason the daemon asks the network again by itself after a
+withdrawal: `discovery::RequeryAfterGone` schedules one `Discovery::rediscover()`
+1.5 s after the first `Gone` of a burst (run from the 500 ms group tick, so
+1.5–2 s in practice), never closer than 10 s to the previous automatic one, and
+not while discovery is off. It is not a **Discover** round: the ignore set is
+kept, no round starts, and nothing is shown. Controlled computers do the same.
+
+When a computer is resolved again its address list is incomplete for a second or
+two (the preferred IPv4 address first, the IPv6 addresses later), and the host
+gets an `UpdateClientAddress` for each step. Such an update only replaces the
+candidates the dialer tries next time. It does not close an established
+session: that session was verified by fingerprint when it was dialled and may
+run over an address the incomplete list lacks. Only a changed port closes it at
+once, because then the peer restarted or moved its listener
+(`readdress_requires_reset` in `service.rs`). A peer that really moved to
+another address is noticed by the connection's ping timeout within a few
+seconds and redialled from the new list.
+
+The other place that closes a healthy session on purpose is the `Fastest`
+connection mode (the default): every ~5 s the service probes each candidate
+address, and a candidate that beats the active path three times in a row makes
+`maybe_upgrade_fastest` reset the connection so the redial picks it. A reset
+releases capture, which throws the pointer back to this computer, so two guards
+apply (`pointer_on_client` and `fastest_switch_allowed` in `service.rs`):
+
+- No switch while the pointer is taken to be on that client. The service only
+  learns of an entry (`ClientEntered`), not of a plain release, so "on that
+  client" means: capture last entered this client, on the session that is still
+  current, less than `CAPTURE_TARGET_MAX_AGE` (1 h) ago. A closed or replaced
+  session, a disabled capture backend, a pointer handover from another peer,
+  re-enabling capture and deactivating or deleting the client all end it early.
+- At most one switch per client every `FASTEST_SWITCH_COOLDOWN` (5 min), so two
+  paths that keep overtaking each other cannot make the connection flap.
+
+While either guard holds, the streak is cleared; a switch then needs three fresh
+wins. A switch that lands in the few tens of milliseconds before
+`ClientEntered` is handled still drops that entry.
+
+A request for a fingerprint that is not waiting (the computer left more than the
+grace ago, already has a connection, no longer names this host, or this computer
+is not a host) does nothing except write a log line. Becoming not-a-host clears every waiting entry.
+There is no command-line equivalent.
+
+Because the allowance is the connection, deleting the connection in Settings
+withdraws it; the computer is waiting again after the next **Discover** or the
+next time this computer becomes a host. A computer whose certificate fingerprint
+changes is a new computer and is asked about again. The host window not being
+visible changes nothing: no window is raised and no notification is sent.
+
+What follows describes a computer that has been allowed:
 
 - The connection takes its address and port from the announcement and follows
   them when they change. A computer is recognised by fingerprint, so a new
@@ -318,7 +411,9 @@ A host builds an automatic connection only for a computer whose announcement say
   not a host switches its automatic connections off.
 - A connection the user deleted is not re-created by the host until
   **Discover** is pressed or the computer becomes a host again
-  (`Group::user_removed`, kept in memory, so a restart clears it too).
+  (`Group::dismissed`, kept in memory, so a restart clears it too). After that
+  it waits for the user's **Allow** again, because deleting the connection
+  withdrew the allowance.
 - Announcements are reduced per fingerprint by `discovery::ClaimBook` (see
   [Offline](#offline)). When the claims for one fingerprint disagree, the
   advertisement carries `Advert.disputed = true`. `reconcile_host` skips such a
@@ -327,6 +422,21 @@ A host builds an automatic connection only for a computer whose announcement say
   connection stays as it is. `Group` logs the start and the end of a dispute once
   (`disputed_warned`).
 
+A computer that already belongs to the host but is not connected yet has no new
+state. Its title changes from "Connecting to the host…" to "Waiting for the host
+to connect" (key `controlled-connecting`), with a line under it, "If “<host>”
+shows a prompt, click Allow there". It cannot tell whether the host has not dialed
+yet, is waiting for the user's **Allow**, or has no free side, so the line applies
+to all three.
+
+The host side still believes unauthenticated announcements, so a device can still
+appear as a prompt, and an announcement flood can fill the section (denial of
+service, not control). The prompt shows the name and address, which can be
+forged, and not the certificate fingerprint. The one-sided join of a controlled
+computer that sees a single host is unchanged. Connections added by IP address and
+the claiming of an older manual connection (which takes place when that peer
+connects and presents the same fingerprint) do not go through **Allow**.
+
 #### Data gate for automatic connections
 
 A connection with `managed = true` and `entered = false`
@@ -334,12 +444,22 @@ A connection with `managed = true` and `entered = false`
 word of an unauthenticated announcement. The host enforces it; the controlled
 computer does not know about it.
 
+The meaning of `entered` changed with **Allow**. A connection created by the
+user's **Allow** is written with `entered = true` from the start, so the gate
+does not apply to it: clipboard and files are shared under the usual switches as
+soon as it connects, and `Service::on_client_entry` has nothing to open.
+Clipboard text copied before the allowance is not sent at that point; it goes out
+on the next copy. The gate remains for `managed = true, entered = false`
+connections, which are those that an earlier version created automatically and
+that were never entered; they are treated as already allowed and keep the
+"first entry" rule below.
+
 - Sending: `ClientManager::send_targets_for` leaves out such clients for clipboard
   text, file offers and file pulls. `withheld_targets_for` lists them, for
   logging.
 - Receiving: `Service::handle_client_clipboard` drops every clipboard frame from
   such a client (text, file offer, file pull) before the usual receive switches.
-- Opening: when capture begins for a client whose session is up,
+- Opening (older connections only): when capture begins for a client whose session is up,
   `Service::on_client_entry` calls `mark_entered`, saves the configuration,
   broadcasts the client and sends it `last_clipboard` alone
   (`send_current_clipboard`, under the usual send switches). Entering with no
@@ -381,6 +501,21 @@ A round re-sends the mDNS query and ends after 15 seconds
 not in the list when the round started. A host that was already a host at start-up
 does not begin a round by itself.
 
+A round starts by clearing the host's ignore set, so ignored computers are
+prompted again. When it finishes, `FrontendEvent::DiscoveryFinished` carries
+`new_devices` and `awaiting_approval` (the latter `#[serde(default)]`).
+`new_devices` counts the computers that first appeared in this round and are
+still listed when it ends; one that was ignored or left meanwhile is not counted. If
+`awaiting_approval` equals `new_devices` the result reads "Found N new computers
+waiting for you to allow them"; if it is smaller but non-zero, "Found N new
+computers, M waiting for you to allow them"; if it is zero, the usual "Found N
+computers" or "No new computers nearby". The frontend shows the two "waiting"
+texts only while a row is still waiting and falls back to "Found N computers"
+afterwards; it hides "No new computers nearby" while rows are waiting
+(`visible_discovery_message`). A clicked row greys its two buttons and makes them
+clickable again after five seconds if the daemon's list still has the row
+(`approval_clickable`), so a request the daemon dropped can be repeated.
+
 ## Roles and joining configuration keys
 
 The following keys are in `config.toml`. They are read and written by RoamKey;
@@ -395,7 +530,7 @@ stop RoamKey before editing them by hand.
 | `suspended` | top level | The user pressed **Disconnect**; nothing joins automatically until the user acts on this computer | `false` | Only `true` is written. Cleared by **Join**/**Reconnect** and by making the computer a host |
 | `fingerprint` | `[[clients]]` | Certificate fingerprint the peer must present. Required for an automatic connection | none (manual connections are not verified) | When the connection is created automatically, or when an old connection is claimed |
 | `managed` | `[[clients]]` | The connection was created by discovery | `false` | Only `true` is written |
-| `entered` | `[[clients]]` | `bool`. The pointer has entered this computer at least once, so clipboard text and files are shared with it. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
+| `entered` | `[[clients]]` | `bool`. Clipboard text and files are shared with this computer. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Written as `true` when the connection is created by the user's **Allow**; on a connection from an earlier version, set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
 
 A fingerprint in the configuration that is not in the accepted form is kept, but
 can never match anything: it still counts as "belongs to a host", so it can only

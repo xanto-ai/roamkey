@@ -692,6 +692,66 @@ impl ClaimBook {
     }
 }
 
+// ===== re-query after a withdrawal =====================================
+
+/// How long after a withdrawal ([`DiscoveryEvent::Gone`]) the network is
+/// asked again. Long enough to gather the burst of withdrawals one
+/// library cache flush produces, well inside the group's offline grace.
+pub(crate) const REQUERY_DELAY_MS: u64 = 1_500;
+/// Automatic re-queries are at least this far apart, so a stream of
+/// (possibly forged) goodbyes cannot make this computer query non-stop.
+pub(crate) const REQUERY_MIN_GAP_MS: u64 = 10_000;
+
+/// Decides when to ask the network again after a withdrawal.
+///
+/// `mdns-sd` drops every cached instance that was only heard on an
+/// interface it considers gone (it re-checks interfaces every 5 s) and
+/// reports each as `ServiceRemoved`, even though the computers are still
+/// there. A long-running browse only re-sends its query rarely (its
+/// retransmission delay doubles up to an hour), so such an instance may
+/// never be resolved again. A fresh browse ([`Discovery::rediscover`])
+/// queries at once and then after 1, 2, 4, … s, and replays the cache.
+///
+/// Pure: the caller passes the time and runs the query.
+#[derive(Debug, Default)]
+pub(crate) struct RequeryAfterGone {
+    /// When the pending re-query is due (first withdrawal + delay).
+    due: Option<u64>,
+    /// When the last automatic re-query ran.
+    last: Option<u64>,
+}
+
+impl RequeryAfterGone {
+    /// A withdrawal arrived at `now`. Later ones before the query runs
+    /// share it.
+    pub(crate) fn gone(&mut self, now: u64) {
+        if self.due.is_none() {
+            self.due = Some(now.saturating_add(REQUERY_DELAY_MS));
+        }
+    }
+
+    /// Whether to re-query now; if so, the query counts as made.
+    pub(crate) fn poll(&mut self, now: u64) -> bool {
+        let Some(due) = self.due else {
+            return false;
+        };
+        let earliest = self
+            .last
+            .map_or(due, |last| due.max(last.saturating_add(REQUERY_MIN_GAP_MS)));
+        if now < earliest {
+            return false;
+        }
+        self.due = None;
+        self.last = Some(now);
+        true
+    }
+
+    /// Drop a pending re-query (discovery switched off).
+    pub(crate) fn cancel(&mut self) {
+        self.due = None;
+    }
+}
+
 // ===== the running subsystem ===========================================
 
 /// State shared by the browse task and [`Discovery`], so a re-query
@@ -951,6 +1011,12 @@ impl Discovery {
                 old.abort();
             }
         }
+    }
+
+    /// Whether the mDNS daemon is running (discovery switched on and
+    /// started successfully).
+    pub(crate) fn enabled(&self) -> bool {
+        self.daemon.is_some()
     }
 
     /// Re-register with a new port (config changed).
@@ -1604,6 +1670,58 @@ mod tests {
         ] {
             assert!(!code.contains(forbidden), "discovery.rs calls {forbidden}");
         }
+    }
+
+    #[test]
+    fn requery_runs_once_shortly_after_a_burst_of_withdrawals() {
+        let mut r = RequeryAfterGone::default();
+        assert!(!r.poll(0), "nothing withdrawn, nothing to ask");
+        r.gone(1_000);
+        r.gone(1_100);
+        r.gone(1_400);
+        assert!(!r.poll(1_000 + REQUERY_DELAY_MS - 1));
+        assert!(r.poll(1_000 + REQUERY_DELAY_MS));
+        // Once per burst.
+        assert!(!r.poll(1_000 + REQUERY_DELAY_MS));
+        assert!(!r.poll(60_000));
+    }
+
+    #[test]
+    fn requeries_are_at_least_the_minimum_gap_apart() {
+        let mut r = RequeryAfterGone::default();
+        r.gone(0);
+        assert!(r.poll(REQUERY_DELAY_MS));
+        let first = REQUERY_DELAY_MS;
+        // Goodbyes keep coming: no query before the gap is over.
+        let mut queries = Vec::new();
+        for now in (first + 100..first + 3 * REQUERY_MIN_GAP_MS).step_by(100) {
+            r.gone(now);
+            if r.poll(now) {
+                queries.push(now);
+            }
+        }
+        assert_eq!(
+            queries,
+            vec![first + REQUERY_MIN_GAP_MS, first + 2 * REQUERY_MIN_GAP_MS]
+        );
+        let last = first + 2 * REQUERY_MIN_GAP_MS;
+        let later = last + 5 * REQUERY_MIN_GAP_MS;
+        // The one still pending from the loop runs late, then a fresh
+        // withdrawal a gap later waits only the delay.
+        assert!(r.poll(later));
+        let later = later + REQUERY_MIN_GAP_MS;
+        r.gone(later);
+        assert!(!r.poll(later + REQUERY_DELAY_MS - 1));
+        assert!(r.poll(later + REQUERY_DELAY_MS));
+    }
+
+    #[test]
+    fn cancelled_requery_does_not_run() {
+        let mut r = RequeryAfterGone::default();
+        r.gone(0);
+        r.cancel();
+        assert!(!r.poll(REQUERY_DELAY_MS));
+        assert!(!r.poll(10 * REQUERY_MIN_GAP_MS));
     }
 
     #[test]
