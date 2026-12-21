@@ -1155,6 +1155,10 @@ mod tests {
             address: ip("192.0.2.10"),
             side,
             status,
+            cell: None,
+            wallpaper: None,
+            reachable: false,
+            group: false,
         }
     }
 

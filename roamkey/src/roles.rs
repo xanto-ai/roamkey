@@ -25,8 +25,15 @@
 //! The only verdict that grants control without asking is
 //! [`Verdict::AutoJoin`]; every rule that could be in doubt resolves to
 //! asking or to doing nothing.
+//!
+//! Feature 003 adds two rules on top, kept apart from the automatic join
+//! above and never reading [`JoinContext::hosts_seen`] (contracts section
+//! 6): following a new host after a hand-over ([`follow_transfer`], S08;
+//! [`follow_offline`], S09), which may also grant control without asking
+//! ([`Follow::Join`]), and leaving out a host that removed this computer
+//! in its current discovery round (S10, applied by [`decide_join`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use roamkey_ipc::{JoinPrompt, Role};
 
@@ -81,6 +88,36 @@ pub struct JoinContext<'a> {
     pub hosts_seen: usize,
     pub hosts: &'a [HostSighting],
     pub now: Millis,
+    /// What `owner` currently advertises when it is on the network (any
+    /// role), for S09.
+    pub owner_advert: Option<OwnerAdvert<'a>>,
+    /// Fingerprints in the arrangement saved on this computer (normalized).
+    pub arrangement_members: &'a BTreeSet<String>,
+    /// Discovery round (`r`) each host in `hosts` advertises; a host
+    /// missing here advertises none and counts as round 0.
+    pub host_rounds: &'a BTreeMap<String, u32>,
+    /// Hosts that removed this computer, with their round at the time
+    /// (data-model E04).
+    pub declined_rounds: &'a BTreeMap<String, u32>,
+}
+
+/// Role and owner advertised by the host this computer belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OwnerAdvert<'a> {
+    pub role: Role,
+    pub owner: Option<&'a str>,
+}
+
+/// Whether to follow the host this computer belongs to over to a new
+/// host (S08, S09).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Follow {
+    /// The rule does not apply; the 002 rules decide.
+    No,
+    /// Belong to this host from now on, without asking.
+    Join { fingerprint: String },
+    /// "Ask before joining a host" is on: ask about this host.
+    Ask { fingerprint: String },
 }
 
 /// What to do about the hosts in view.
@@ -114,11 +151,80 @@ impl JoinDecision {
     }
 }
 
+/// S10: `host` removed this computer and has not started a discovery
+/// round since, so it is no candidate at all (neither joined nor asked
+/// about).
+pub fn removed_this_round(ctx: &JoinContext<'_>, host: &str) -> bool {
+    ctx.declined_rounds
+        .get(host)
+        .is_some_and(|round| *round == ctx.host_rounds.get(host).copied().unwrap_or(0))
+}
+
+/// S08: the owner `from` told this computer (over its own session) that
+/// `new_host` is the host now. Followed when `from` is the owner, the new
+/// host is in the saved arrangement and the user has not disconnected;
+/// asked about instead when "ask before joining" is on.
+pub fn follow_transfer(ctx: &JoinContext<'_>, from: &str, new_host: &str) -> Follow {
+    if ctx.owner != Some(from) {
+        return Follow::No;
+    }
+    follow_to(ctx, new_host)
+}
+
+/// S09: back after missing the hand-over, the owner advertises "member of
+/// B" while B advertises the host role. Followed under the same conditions
+/// as [`follow_transfer`].
+pub fn follow_offline(ctx: &JoinContext<'_>) -> Follow {
+    let Some(OwnerAdvert {
+        role: Role::Member,
+        owner: Some(new_host),
+    }) = ctx.owner_advert
+    else {
+        return Follow::No;
+    };
+    if !ctx.hosts.iter().any(|h| h.fingerprint == new_host) {
+        return Follow::No;
+    }
+    follow_to(ctx, new_host)
+}
+
+fn follow_to(ctx: &JoinContext<'_>, new_host: &str) -> Follow {
+    let Some(owner) = ctx.owner else {
+        return Follow::No;
+    };
+    if ctx.role == Role::Host
+        || ctx.suspended
+        || new_host == owner
+        || !ctx.arrangement_members.contains(new_host)
+        || removed_this_round(ctx, new_host)
+    {
+        return Follow::No;
+    }
+    let fingerprint = new_host.to_owned();
+    if ctx.require_confirm {
+        Follow::Ask { fingerprint }
+    } else {
+        Follow::Join { fingerprint }
+    }
+}
+
 /// Apply the rule table in the module docs.
 pub fn decide_join(ctx: &JoinContext<'_>) -> JoinDecision {
     if ctx.role == Role::Host {
         return JoinDecision::idle();
     }
+    // S10: a host that removed this computer in its current round is not
+    // considered at all.
+    let candidates: Vec<HostSighting> = ctx
+        .hosts
+        .iter()
+        .filter(|h| !removed_this_round(ctx, &h.fingerprint))
+        .cloned()
+        .collect();
+    let ctx = &JoinContext {
+        hosts: &candidates,
+        ..ctx.clone()
+    };
     let present = |fp: &str| ctx.hosts.iter().any(|h| h.fingerprint == fp);
 
     if ctx.suspended {
@@ -274,6 +380,10 @@ mod tests {
         hosts_seen: usize,
         hosts: Vec<HostSighting>,
         now: Millis,
+        owner_advert: Option<(Role, Option<&'static str>)>,
+        members: BTreeSet<String>,
+        rounds: BTreeMap<String, u32>,
+        declined_rounds: BTreeMap<String, u32>,
     }
 
     impl Default for Case {
@@ -289,13 +399,17 @@ mod tests {
                 hosts_seen: 0,
                 hosts: Vec::new(),
                 now: LATER,
+                owner_advert: None,
+                members: BTreeSet::new(),
+                rounds: BTreeMap::new(),
+                declined_rounds: BTreeMap::new(),
             }
         }
     }
 
     impl Case {
-        fn decide(&self) -> JoinDecision {
-            decide_join(&JoinContext {
+        fn with_ctx<T>(&self, f: impl FnOnce(&JoinContext<'_>) -> T) -> T {
+            f(&JoinContext {
                 role: self.role,
                 suspended: self.suspended,
                 require_confirm: self.require_confirm,
@@ -306,7 +420,25 @@ mod tests {
                 hosts_seen: self.hosts_seen,
                 hosts: &self.hosts,
                 now: self.now,
+                owner_advert: self
+                    .owner_advert
+                    .map(|(role, owner)| OwnerAdvert { role, owner }),
+                arrangement_members: &self.members,
+                host_rounds: &self.rounds,
+                declined_rounds: &self.declined_rounds,
             })
+        }
+
+        fn decide(&self) -> JoinDecision {
+            self.with_ctx(decide_join)
+        }
+
+        fn transfer(&self, from: &str, new_host: &str) -> Follow {
+            self.with_ctx(|ctx| follow_transfer(ctx, from, new_host))
+        }
+
+        fn offline(&self) -> Follow {
+            self.with_ctx(follow_offline)
         }
     }
 
@@ -706,5 +838,215 @@ mod tests {
                 assert_eq!(d, JoinDecision::idle());
             }
         }
+    }
+
+    // --- 003: following a new host (S08, S09) ------------------------
+
+    /// Member of A whose saved arrangement holds A and B; A advertises
+    /// "member of B" and B advertises the host role.
+    fn handed_over() -> Case {
+        Case {
+            role: Role::Member,
+            owner: Some(A),
+            owner_advert: Some((Role::Member, Some(B))),
+            members: BTreeSet::from([A.to_string(), B.to_string()]),
+            hosts: vec![seen(B, LATER)],
+            ..Case::default()
+        }
+    }
+
+    fn joins(fingerprint: &str) -> Follow {
+        Follow::Join {
+            fingerprint: fingerprint.into(),
+        }
+    }
+
+    #[test]
+    fn transfer_from_the_owner_to_a_member_of_the_arrangement_is_followed() {
+        assert_eq!(handed_over().transfer(A, B), joins(B));
+        // Also while it still shows as standby (the owner stepped down).
+        let c = Case {
+            role: Role::Standby,
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), joins(B));
+    }
+
+    #[test]
+    fn transfer_is_not_followed_when_any_condition_is_missing() {
+        // Not from the owner.
+        assert_eq!(handed_over().transfer(X, B), Follow::No);
+        // The new host is not in the saved arrangement.
+        let c = Case {
+            members: BTreeSet::from([A.to_string()]),
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), Follow::No);
+        // The user disconnected.
+        let c = Case {
+            suspended: true,
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), Follow::No);
+        // Belongs to nobody.
+        let c = Case {
+            owner: None,
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), Follow::No);
+        // A host never follows.
+        let c = Case {
+            role: Role::Host,
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), Follow::No);
+        // "To the owner itself" is no hand-over.
+        assert_eq!(handed_over().transfer(A, A), Follow::No);
+    }
+
+    #[test]
+    fn offline_member_follows_when_both_adverts_agree() {
+        assert_eq!(handed_over().offline(), joins(B));
+    }
+
+    #[test]
+    fn offline_member_does_not_follow_when_any_condition_is_missing() {
+        let cases = [
+            // The owner is not on the network.
+            Case {
+                owner_advert: None,
+                ..handed_over()
+            },
+            // The owner still advertises the host role.
+            Case {
+                owner_advert: Some((Role::Host, None)),
+                ..handed_over()
+            },
+            // The owner belongs to somebody else than the host in view.
+            Case {
+                owner_advert: Some((Role::Member, Some(X))),
+                ..handed_over()
+            },
+            // The owner advertises "standby of B".
+            Case {
+                owner_advert: Some((Role::Standby, Some(B))),
+                ..handed_over()
+            },
+            // B is not advertising the host role.
+            Case {
+                hosts: Vec::new(),
+                ..handed_over()
+            },
+            // B is not in the saved arrangement.
+            Case {
+                members: BTreeSet::from([A.to_string()]),
+                ..handed_over()
+            },
+            // The user disconnected.
+            Case {
+                suspended: true,
+                ..handed_over()
+            },
+            // Belongs to nobody.
+            Case {
+                owner: None,
+                ..handed_over()
+            },
+        ];
+        for (i, c) in cases.iter().enumerate() {
+            assert_eq!(c.offline(), Follow::No, "case {i}");
+        }
+    }
+
+    #[test]
+    fn following_asks_when_confirmation_is_on() {
+        let c = Case {
+            require_confirm: true,
+            ..handed_over()
+        };
+        let ask = Follow::Ask {
+            fingerprint: B.into(),
+        };
+        assert_eq!(c.transfer(A, B), ask);
+        assert_eq!(c.offline(), ask);
+    }
+
+    #[test]
+    fn following_ignores_the_hosts_seen_memory() {
+        // Unlike the automatic join, several hosts seen this run do not
+        // turn following into a question.
+        for hosts_seen in [2, MAX_REMEMBERED_HOSTS + 1] {
+            let c = Case {
+                hosts_seen,
+                hosts: vec![seen(B, LATER), seen(X, 0)],
+                ..handed_over()
+            };
+            assert_eq!(c.transfer(A, B), joins(B));
+            assert_eq!(c.offline(), joins(B));
+        }
+    }
+
+    // --- 003: removed by a host (S10) ---------------------------------
+
+    #[test]
+    fn host_that_removed_this_computer_is_no_candidate_in_the_same_round() {
+        let c = Case {
+            hosts: vec![seen(A, 0)],
+            rounds: BTreeMap::from([(A.to_string(), 7)]),
+            declined_rounds: BTreeMap::from([(A.to_string(), 7)]),
+            ..Case::default()
+        };
+        assert_eq!(c.decide(), JoinDecision::idle());
+        // Not asked about either, with confirmation on or several hosts.
+        let c2 = Case {
+            require_confirm: true,
+            ..c
+        };
+        assert_eq!(c2.decide(), JoinDecision::idle());
+        let c3 = Case {
+            hosts: vec![seen(A, 0), seen(X, 0)],
+            ..c2
+        };
+        assert_eq!(
+            c3.decide().verdict,
+            Verdict::Prompt(JoinPrompt::Confirm {
+                fingerprint: X.into()
+            })
+        );
+    }
+
+    #[test]
+    fn host_that_removed_this_computer_is_a_candidate_once_its_round_changes() {
+        let c = Case {
+            hosts: vec![seen(A, 0)],
+            rounds: BTreeMap::from([(A.to_string(), 8)]),
+            declined_rounds: BTreeMap::from([(A.to_string(), 7)]),
+            ..Case::default()
+        };
+        assert!(is_auto_join(&c.decide()));
+        // A missing round counts as 0.
+        let c = Case {
+            hosts: vec![seen(A, 0)],
+            declined_rounds: BTreeMap::from([(A.to_string(), 0)]),
+            ..Case::default()
+        };
+        assert_eq!(c.decide(), JoinDecision::idle());
+        let c = Case {
+            hosts: vec![seen(A, 0)],
+            declined_rounds: BTreeMap::from([(A.to_string(), 3)]),
+            ..Case::default()
+        };
+        assert!(is_auto_join(&c.decide()));
+    }
+
+    #[test]
+    fn removed_host_is_not_followed_in_the_same_round() {
+        let c = Case {
+            rounds: BTreeMap::from([(B.to_string(), 2)]),
+            declined_rounds: BTreeMap::from([(B.to_string(), 2)]),
+            ..handed_over()
+        };
+        assert_eq!(c.transfer(A, B), Follow::No);
+        assert_eq!(c.offline(), Follow::No);
     }
 }

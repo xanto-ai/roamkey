@@ -440,7 +440,8 @@ enum Observed {
     /// addresses to a manual connection.
     Legacy,
     /// A valid version-1 advertisement.
-    V1(Advert),
+    /// Boxed: the wallpaper thumbnail makes it much larger than the rest.
+    V1(Box<Advert>),
     /// Version 1 but unusable; the reason is for the log.
     Invalid(String),
 }
@@ -546,7 +547,7 @@ fn classify(obs: &ObservedService, own_fp: Option<&str>) -> Observed {
         .txt
         .get(TXT_PRIMARY_KEY)
         .and_then(|s| s.parse::<IpAddr>().ok());
-    Observed::V1(Advert {
+    Observed::V1(Box::new(Advert {
         fingerprint,
         name,
         hostname,
@@ -557,7 +558,10 @@ fn classify(obs: &ObservedService, own_fp: Option<&str>) -> Observed {
         addresses: order_addresses(primary, &obs.addresses),
         port: obs.port,
         disputed: false,
-    })
+        // `wp` and `r` are parsed with T033.
+        wallpaper: None,
+        round: None,
+    }))
 }
 
 // ===== who claims which fingerprint (pure) =============================
@@ -1151,7 +1155,7 @@ fn start_browse(daemon: &ServiceDaemon, ctx: BrowseCtx) -> Option<JoinHandle<()>
                             let events = ctx
                                 .claims
                                 .borrow_mut()
-                                .resolved(resolved.get_fullname(), advert);
+                                .resolved(resolved.get_fullname(), *advert);
                             for event in events {
                                 let _ = ctx.event_tx.send(event);
                             }
@@ -1196,6 +1200,7 @@ mod tests {
                 role: Role::Host,
                 owner: None,
                 join: JoinMode::Auto,
+                round: None,
             },
         }
     }
@@ -1266,6 +1271,7 @@ mod tests {
                 role: Role::Member,
                 owner: Some(fp(9)),
                 join: JoinMode::Ask,
+                round: None,
             },
             ..published("Sample Desk")
         };
@@ -1743,6 +1749,8 @@ mod tests {
             addresses: vec![ip("192.0.2.10")],
             port: 4331,
             disputed: false,
+            wallpaper: None,
+            round: None,
         }
     }
 
@@ -1955,6 +1963,7 @@ mod tests {
                 address: Some(ip("192.0.2.2")),
                 fingerprint: fp(2),
                 os: DeviceOs::Macos,
+                wallpaper: None,
             };
             let state = crate::group::GroupState::new(
                 local,

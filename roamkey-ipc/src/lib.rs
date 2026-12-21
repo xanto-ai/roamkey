@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 
 pub use input_event::{CrossingModifier, scancode};
 
+use arrangement::Cell;
+
 pub mod arrangement;
 mod connect;
 mod connect_async;
@@ -27,7 +29,7 @@ pub mod thumb;
 
 pub use group::{
     DeviceOs, DeviceStatus, DeviceTile, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo,
-    OwnerStatus, Role,
+    OwnerStatus, Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
 };
 
 pub use connect::{FrontendEventReader, FrontendRequestWriter, connect, connect_once};
@@ -849,6 +851,15 @@ pub enum FrontendEvent {
     /// V07: the "ask before joining a host" setting. Sent on Sync and
     /// after [`FrontendRequest::SetRequireJoinConfirm`].
     RequireJoinConfirm(bool),
+    /// V08: the host asked this computer to identify itself: show `name`
+    /// on this screen for `secs` seconds. One-off; not repeated on Sync.
+    Identify { name: String, secs: u8 },
+    /// V09: whether this member can take over as host. Sent on Sync (on a
+    /// member) and whenever it changes.
+    TakeOver(TakeOverStatus),
+    /// V10: [`FrontendRequest::ArrangeStep`] found no place in that
+    /// direction for `key`. One-off; not repeated on Sync.
+    ArrangeRejected { key: String },
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -1024,6 +1035,21 @@ pub enum FrontendRequest {
     /// [`DeviceStatus::WaitingApproval`]; anything else is logged and
     /// ignored.
     IgnoreDevice(String),
+    /// Q09: the user dropped the tile `key` (the host's own included) on
+    /// `cell` of the arrangement. The daemon re-checks the cell against
+    /// the drop candidates and replies with V04.
+    ArrangeDrop { key: String, cell: Cell },
+    /// Q10: move the tile `key` one step towards `dir` (arrow keys or the
+    /// tile menu). Replies with V04, or V10 when there is no place.
+    ArrangeStep { key: String, dir: Position },
+    /// Q11: remove the computer `key` from the arrangement; it goes back
+    /// to its home screen until the next discovery round.
+    RemoveDevice { key: String },
+    /// Q12: ask the computer `key` to show its name on its screen.
+    IdentifyDevice { key: String },
+    /// Q13: on a member, make this computer the host instead of the one
+    /// it belongs to. Progress is reported with V09.
+    TakeOverHost,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -1414,6 +1440,17 @@ mod tests {
             FrontendRequest::MoveDevice(7, Position::Top),
             FrontendRequest::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp.clone()),
+            FrontendRequest::ArrangeDrop {
+                key: fp.clone(),
+                cell: Cell::new(-1, 2),
+            },
+            FrontendRequest::ArrangeStep {
+                key: "legacy:3".into(),
+                dir: Position::Bottom,
+            },
+            FrontendRequest::RemoveDevice { key: fp.clone() },
+            FrontendRequest::IdentifyDevice { key: fp.clone() },
+            FrontendRequest::TakeOverHost,
         ];
         for request in requests {
             let json = serde_json::to_string(&request).unwrap();
@@ -1427,12 +1464,14 @@ mod tests {
                 address,
                 fingerprint: fp.clone(),
                 os: DeviceOs::Linux,
+                wallpaper: None,
             }),
             FrontendEvent::LocalIdentity(LocalIdentity {
                 name: "sample-desk".into(),
                 address: None,
                 fingerprint: fp.clone(),
                 os: DeviceOs::Macos,
+                wallpaper: Some(thumb::Thumb::new([9; 120])),
             }),
             FrontendEvent::Role {
                 role: Role::Standby,
@@ -1467,6 +1506,10 @@ mod tests {
                 address,
                 side: Some(Position::Left),
                 status: DeviceStatus::Connecting,
+                cell: Some(Cell::new(-1, 0)),
+                wallpaper: None,
+                reachable: true,
+                group: false,
             }]),
             FrontendEvent::DiscoveryStarted,
             FrontendEvent::DiscoveryFinished {
@@ -1478,6 +1521,14 @@ mod tests {
                 awaiting_approval: 1,
             },
             FrontendEvent::RequireJoinConfirm(false),
+            FrontendEvent::Identify {
+                name: "sample-desk".into(),
+                secs: 4,
+            },
+            FrontendEvent::TakeOver(TakeOverStatus::Available),
+            FrontendEvent::TakeOver(TakeOverStatus::Unavailable(TakeOverBlock::HostTooOld)),
+            FrontendEvent::TakeOver(TakeOverStatus::Failed(TakeOverFailure::Denied)),
+            FrontendEvent::ArrangeRejected { key: fp.clone() },
         ];
         for event in events {
             let json = serde_json::to_string(&event).unwrap();
@@ -1496,6 +1547,35 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&FrontendRequest::IgnoreDevice(fp)).unwrap(),
             r#"{"IgnoreDevice":"sample-fingerprint"}"#
+        );
+    }
+
+    #[test]
+    fn arrangement_requests_and_events_have_the_documented_json() {
+        let request = FrontendRequest::ArrangeDrop {
+            key: "sample-key".into(),
+            cell: Cell::new(2, -1),
+        };
+        assert_eq!(
+            serde_json::to_string(&request).unwrap(),
+            r#"{"ArrangeDrop":{"key":"sample-key","cell":{"x":2,"y":-1}}}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&FrontendRequest::TakeOverHost).unwrap(),
+            r#""TakeOverHost""#
+        );
+        let event = FrontendEvent::TakeOver(TakeOverStatus::Unavailable(TakeOverBlock::Busy));
+        assert_eq!(
+            serde_json::to_string(&event).unwrap(),
+            r#"{"TakeOver":{"Unavailable":"Busy"}}"#
+        );
+        let event = FrontendEvent::Identify {
+            name: "sample-desk".into(),
+            secs: 4,
+        };
+        assert_eq!(
+            serde_json::to_string(&event).unwrap(),
+            r#"{"Identify":{"name":"sample-desk","secs":4}}"#
         );
     }
 

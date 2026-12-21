@@ -1,21 +1,24 @@
-//! Host and member state logic (research R05, R07–R10).
+//! Host and member state logic (002 research R05, R07–R10; 003 research
+//! R05–R07, R15).
 //!
 //! [`GroupState`] is a pure state machine: it never touches the
 //! network, files, the OS or the clock. The daemon feeds it [`Input`]s
 //! — LAN advertisements, the current outgoing clients, incoming
-//! sessions, the authorized list, user requests (Q01–Q08, Q14, Q15) and periodic
-//! ticks, each with the current monotonic time in milliseconds — and
-//! carries out the [`Action`]s it returns, in order, without further
-//! checks.
+//! sessions, the authorized list, the peers' capabilities and group
+//! frames, user requests (Q01–Q15, `UpdatePosition`) and periodic ticks,
+//! each with the current monotonic time in milliseconds — and carries out
+//! the [`Action`]s it returns, in order, without further checks.
 //!
 //! Driving it:
 //!
-//! 1. Build it with [`GroupState::new`] from the loaded configuration,
-//!    then call [`GroupState::handle`] with [`Input::Tick`] once and
-//!    execute the result (it publishes the initial advertisement).
+//! 1. Build it with [`GroupState::new`] (or [`GroupState::with_store`])
+//!    from the loaded configuration, then call [`GroupState::handle`]
+//!    with [`Input::Tick`] once and execute the result (it publishes the
+//!    initial advertisement).
 //! 2. Call [`GroupState::handle`] for every input as it happens, and
 //!    with [`Input::Tick`] every [`TICK_INTERVAL_MS`] (timers: the join
-//!    observation window, the discovery round, the offline grace).
+//!    observation window, the discovery round, the offline grace, the
+//!    resends and time-outs of group frames).
 //! 3. After executing actions that change the outgoing clients or the
 //!    authorized list, report the new state back
 //!    ([`Input::Clients`], [`Input::Authorized`]); the same applies to
@@ -23,26 +26,41 @@
 //! 4. On frontend sync call [`GroupState::sync`].
 //!
 //! Trust boundary: [`Action::Authorize`] is only produced for a host
-//! the user chose (Q04) or one picked by the automatic-join rule in
-//! [`crate::roles`] (S01), and [`Action::CreateClient`] only for a
-//! computer whose advertisement names this computer as its owner and
-//! that the user allowed on this host (Q14) during this run (S02). A
-//! computer that already has a connection in the configuration counts as
-//! allowed: that connection is the record of the decision, so it is only
-//! re-activated and re-addressed, never created again. Every other
-//! computer naming this one as its owner is only listed as
-//! [`DeviceStatus::WaitingApproval`]: no connection, no side, no data.
+//! the user chose (Q04), one picked by the automatic-join rule in
+//! [`crate::roles`] (S01), or the new host the current one handed over to
+//! (S08, S09, or this computer's own hand-over); and
+//! [`Action::CreateClient`] only for a computer whose advertisement names
+//! this computer as its owner and that counts as allowed (S02, S12): the
+//! user allowed it on this host (Q14) during this run, or it was in the
+//! arrangement this computer received when it took over as host
+//! (`handover_approved`). A computer that already has a connection in the
+//! configuration counts as allowed too: that connection is the record of
+//! the decision, so it is only re-activated and re-addressed, never
+//! created again. Every other computer naming this one as its owner is
+//! only listed as [`DeviceStatus::WaitingApproval`]: no connection, no
+//! cell, no data.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 
 use roamkey_ipc::{
     ClientHandle, DeviceOs, DeviceStatus, DeviceTile, FrontendEvent, FrontendRequest, HostInfo,
-    JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position, Role,
-    group::{move_to_side, next_free_side, normalize_fingerprint},
+    JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position, Role, TakeOverBlock,
+    TakeOverFailure, TakeOverStatus,
+    arrangement::{Arrangement, Cell},
+    group::{fingerprint_bytes, fingerprint_text, normalize_fingerprint},
+    thumb::Thumb,
+};
+use roamkey_proto::{
+    GROUP_NAME_MAX, GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, GroupOs, ProtoEvent,
+    TakeoverDenyReason, split_group_layout,
 };
 
-use crate::roles::{HostSighting, JoinContext, MAX_REMEMBERED_HOSTS, Millis, Verdict, decide_join};
+use crate::roles::{
+    Follow, HostSighting, JoinContext, MAX_REMEMBERED_HOSTS, Millis, OwnerAdvert, Verdict,
+    decide_join, follow_offline, follow_transfer,
+};
+use crate::route::RouteTable;
 
 /// How often the caller should send [`Input::Tick`].
 pub const TICK_INTERVAL_MS: Millis = 500;
@@ -53,12 +71,35 @@ pub const DISCOVERY_QUIET_MS: Millis = 4_000;
 /// A computer whose advertisement was withdrawn is shown offline only
 /// after this long without an advertisement or a connection (R10).
 pub const OFFLINE_GRACE_MS: Millis = 10_000;
-/// How long a requested [`Action::CreateClient`] reserves its side
-/// while waiting for the client to show up in [`Input::Clients`].
+/// How long a requested [`Action::CreateClient`] is not repeated while
+/// waiting for the client to show up in [`Input::Clients`].
 pub const PENDING_CREATE_MS: Millis = 5_000;
 /// At most this many computers are remembered as allowed but not yet
 /// connected; further "allow" requests are ignored (data-model E07).
 pub const MAX_APPROVED: usize = 32;
+/// Resend interval of unacknowledged group frames (contracts 5.5).
+pub const GROUP_RESEND_MS: Millis = 500;
+/// A take-over request without an answer fails after this long.
+pub const TAKEOVER_REQUEST_MS: Millis = 3_000;
+/// The old host withdraws a grant that is neither acknowledged nor
+/// followed by the new host advertising the host role after this long.
+pub const HANDOVER_CONFIRM_MS: Millis = 5_000;
+/// The old host stops waiting for members' `OwnerTransferAck` after this
+/// long and becomes a member of the new host.
+pub const OWNER_TRANSFER_MS: Millis = 5_000;
+/// `Dismiss` is resent for at most this long; the connection is deleted
+/// once it is acknowledged or this has passed.
+pub const DISMISS_MS: Millis = 5_000;
+/// Seconds the identify window stays up (sender side, contracts 5.4).
+pub const IDENTIFY_SECS: u8 = 4;
+/// "The host is handing over to another computer" is shown this long
+/// after a `TakeoverDeny { Busy }`.
+pub const TAKEOVER_BUSY_MS: Millis = 5_000;
+/// A request id from the same peer counts as a repeat for this long.
+const SEEN_OPS_MS: Millis = 10_000;
+/// Prefix of the run-time key of a connection without a fingerprint
+/// (data-model E02).
+const LEGACY_PREFIX: &str = "legacy:";
 
 /// Value of the `join` key in the LAN advertisement.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
@@ -86,6 +127,46 @@ pub struct GroupSettings {
     pub suspended: bool,
 }
 
+/// Name and OS last seen for a computer of the arrangement (data-model
+/// E02), for display while it is offline.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct MemberInfo {
+    pub name: String,
+    pub os: Option<DeviceOs>,
+}
+
+/// The arrangement as saved (data-model E01, E02).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct StoredArrangement {
+    pub epoch: u32,
+    pub seq: u32,
+    /// Normalized fingerprint → cell, the host at the origin. Connections
+    /// without a fingerprint are not part of it (data-model E03).
+    pub cells: Arrangement,
+    /// Name and OS per fingerprint in `cells`.
+    pub info: BTreeMap<String, MemberInfo>,
+}
+
+/// The persisted part of the feature 003 state ([`Action::StoreArrangement`];
+/// configuration keys in contracts section 7). All fingerprints normalized.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct GroupStore {
+    /// `None`: no arrangement saved.
+    pub arrangement: Option<StoredArrangement>,
+    /// Host: removed (Q11), ignored (Q15) or deleted in the settings;
+    /// not listed until the next discovery round (data-model E04).
+    pub dismissed: BTreeSet<String>,
+    /// Host: discovery round, advertised as `r`.
+    pub discover_round: u32,
+    /// Member: host → its round when it removed this computer (S10).
+    pub declined_rounds: BTreeMap<String, u32>,
+    /// Old host: the hand-over in progress (data-model E05).
+    pub handover_to: Option<String>,
+    /// New host: members inherited with the hand-over that count as
+    /// allowed until their connection exists (S12).
+    pub handover_approved: BTreeSet<String>,
+}
+
 /// A parsed version-1 LAN advertisement of another computer
 /// (data-model E04). Values are untrusted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,6 +189,10 @@ pub struct Advert {
     /// claims the host role, if any). A host makes no connection changes
     /// based on a disputed fingerprint; see [`crate::discovery`].
     pub disputed: bool,
+    /// Wallpaper colour blocks (`wp`), when advertised and valid.
+    pub wallpaper: Option<Thumb>,
+    /// Discovery round (`r`) of a host, when advertised.
+    pub round: Option<u32>,
 }
 
 /// What this computer should put in its own advertisement, on top of
@@ -117,6 +202,8 @@ pub struct AdvertContent {
     pub role: Role,
     pub owner: Option<String>,
     pub join: JoinMode,
+    /// Discovery round (`r`); only a host advertises one.
+    pub round: Option<u32>,
 }
 
 /// One entry of the authorized list.
@@ -144,9 +231,12 @@ pub struct KnownClient {
     pub active: bool,
     /// A session with the peer is established.
     pub connected: bool,
+    /// Cell saved in the client's own entry: only for a connection
+    /// without a fingerprint (data-model E03).
+    pub cell: Option<Cell>,
 }
 
-/// User requests handled here (Q01–Q08, Q14, Q15).
+/// User requests handled here (Q01–Q15, `UpdatePosition`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     BecomeHost,
@@ -156,11 +246,36 @@ pub enum Request {
     DeclineHost(String),
     DisconnectFromHost,
     SetRequireJoinConfirm(bool),
+    /// Q08 (until the frontend uses Q09/Q10): drop the client on the cell
+    /// on that side of the host, swapping with whoever is there.
     MoveDevice(ClientHandle, Position),
     /// Q14: allow a computer that is waiting for approval.
     AllowDevice(String),
     /// Q15: ignore a computer that is waiting for approval.
     IgnoreDevice(String),
+    /// Q09: drop `key` on `cell`.
+    ArrangeDrop {
+        key: String,
+        cell: Cell,
+    },
+    /// Q10: move `key` one step towards `dir`.
+    ArrangeStep {
+        key: String,
+        dir: Position,
+    },
+    /// Q11: remove `key` from the group.
+    RemoveDevice {
+        key: String,
+    },
+    /// Q12: ask `key` to identify itself.
+    IdentifyDevice {
+        key: String,
+    },
+    /// Q13: take over as host.
+    TakeOverHost,
+    /// The settings window's and the CLI's position of a client: like
+    /// Q08 (research T12).
+    UpdatePosition(ClientHandle, Position),
 }
 
 impl Request {
@@ -177,9 +292,30 @@ impl Request {
             FrontendRequest::MoveDevice(handle, side) => Self::MoveDevice(*handle, *side),
             FrontendRequest::AllowDevice(fp) => Self::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp) => Self::IgnoreDevice(fp.clone()),
+            FrontendRequest::ArrangeDrop { key, cell } => Self::ArrangeDrop {
+                key: key.clone(),
+                cell: *cell,
+            },
+            FrontendRequest::ArrangeStep { key, dir } => Self::ArrangeStep {
+                key: key.clone(),
+                dir: *dir,
+            },
+            FrontendRequest::RemoveDevice { key } => Self::RemoveDevice { key: key.clone() },
+            FrontendRequest::IdentifyDevice { key } => Self::IdentifyDevice { key: key.clone() },
+            FrontendRequest::TakeOverHost => Self::TakeOverHost,
+            FrontendRequest::UpdatePosition(handle, side) => Self::UpdatePosition(*handle, *side),
             _ => return None,
         })
     }
+}
+
+/// The kind of session a group frame arrived on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupVia {
+    /// A session this computer dialed (it is the host of the peer).
+    Dial,
+    /// A session the peer dialed (the peer is this computer's host).
+    Listen,
 }
 
 /// Everything the state machine reacts to.
@@ -211,8 +347,27 @@ pub enum Input {
     },
     /// Full current authorized list.
     Authorized(Vec<AuthorizedEntry>),
-    /// This computer's name or address changed.
+    /// This computer's name or address changed. Its `wallpaper` is
+    /// ignored: [`Input::Wallpaper`] owns that field.
     LocalIdentity(LocalIdentity),
+    /// A session with `fingerprint` (incoming or outgoing) finished its
+    /// `Hello`: `grid` when it announced `CAP_GRID_V1` together with both
+    /// hand-over capabilities, `group` for `CAP_GROUP_V1`.
+    PeerCaps {
+        fingerprint: String,
+        grid: bool,
+        group: bool,
+    },
+    /// A `GroupControl`, or a complete `GroupLayout` (all parts merged
+    /// into one with `part = 0`, `parts = 1`), from `from`. The caller
+    /// filters by S06 and S07 first; they are checked again here.
+    GroupFrame {
+        from: String,
+        via: GroupVia,
+        msg: ProtoEvent,
+    },
+    /// This computer's wallpaper colour blocks changed.
+    Wallpaper(Option<Thumb>),
 }
 
 /// What the caller must do, in the order given.
@@ -226,16 +381,17 @@ pub enum Action {
     /// Add `fingerprint` to the authorized list as
     /// `IncomingPeerConfig::new_authorized(name)`.
     Authorize { fingerprint: String, name: String },
-    /// Create and activate an outgoing client:
+    /// Create and enable an outgoing client:
     /// `ClientConfig::new_connection()` with `fingerprint`,
-    /// `managed = true`, `pos = side`, these addresses and port.
+    /// `managed = true`, `entered = true`, these addresses and port, on
+    /// `cell` of the arrangement.
     CreateClient {
         fingerprint: String,
         name: String,
         hostname: Option<String>,
         addresses: Vec<IpAddr>,
         port: u16,
-        side: Position,
+        cell: Cell,
     },
     /// Record `fingerprint` on an existing (legacy, manual) client so
     /// it is verified when dialing; nothing else about it changes.
@@ -251,11 +407,21 @@ pub enum Action {
     },
     /// Activate or deactivate a client.
     SetClientActive { handle: ClientHandle, active: bool },
-    /// Move a client to another side (like `UpdatePosition`).
-    SetClientSide {
-        handle: ClientHandle,
-        side: Position,
-    },
+    /// Delete a managed client (removal, Q11). The connection is the
+    /// record of the approval, so this withdraws it as well.
+    DeleteClient { handle: ClientHandle },
+    /// The host's arrangement changed (keys: fingerprints, or `legacy:<n>`
+    /// for a connection without one; the host at the origin): rebuild the
+    /// routes and the host's own barriers, and push it to the members.
+    ArrangementChanged(Arrangement),
+    /// Copy these values into the configuration.
+    StoreArrangement(GroupStore),
+    /// Send this group frame (`GroupControl` or one `GroupLayout` part)
+    /// over the session with `to`. Resends come as further actions.
+    SendGroup { to: String, msg: ProtoEvent },
+    /// Show `name` on this screen for `secs` seconds (V08, or a system
+    /// notification without a frontend).
+    ShowIdentify { name: String, secs: u8 },
     /// Copy these values into the configuration.
     StoreSettings(GroupSettings),
     /// Write the configuration file.
@@ -275,6 +441,38 @@ impl PartialEq for Action {
     fn eq(&self, other: &Self) -> bool {
         format!("{self:?}") == format!("{other:?}")
     }
+}
+
+/// Transitional (until the frontend and the daemon use cells, tasks T043,
+/// T044, T054): the side of the host `cell` touches, if any. It fills
+/// [`DeviceTile::side`] and decides which managed clients may be enabled,
+/// because an enabled client still always gets a barrier on its side.
+pub fn host_side(cell: Cell) -> Option<Position> {
+    [
+        Position::Right,
+        Position::Left,
+        Position::Bottom,
+        Position::Top,
+    ]
+    .into_iter()
+    .find(|side| Cell::ORIGIN.step(*side) == cell)
+}
+
+/// The side written into a client's configuration for `cell` (research
+/// R14.9 item 9): the side it touches, otherwise the one its larger
+/// coordinate points to (ties go to left or right).
+pub fn legacy_side(cell: Cell) -> Position {
+    host_side(cell).unwrap_or(if cell.x.abs() >= cell.y.abs() {
+        if cell.x >= 0 {
+            Position::Right
+        } else {
+            Position::Left
+        }
+    } else if cell.y >= 0 {
+        Position::Bottom
+    } else {
+        Position::Top
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -297,18 +495,72 @@ impl Peer {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Pending {
-    side: Position,
-    since: Millis,
-}
-
 #[derive(Debug, Clone)]
 struct Round {
     started: Millis,
     known: BTreeSet<String>,
     new: BTreeSet<String>,
     last_new: Millis,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Caps {
+    grid: bool,
+    group: bool,
+}
+
+/// Arrangement push to one member (data-model E10).
+#[derive(Debug, Clone, Copy, Default)]
+struct Push {
+    sent: Option<(u32, u32)>,
+    acked: Option<(u32, u32)>,
+    next: Millis,
+}
+
+/// A group control frame resent until acknowledged or `deadline`.
+#[derive(Debug, Clone)]
+struct Outgoing {
+    to: String,
+    id: u64,
+    op: GroupOp,
+    deadline: Millis,
+    next: Millis,
+}
+
+/// The old host's side of a hand-over (data-model 3.1, A1–A3).
+#[derive(Debug, Clone, Default)]
+enum Handover {
+    #[default]
+    Idle,
+    /// A1: granted to `to`; `since` is `None` after a restart until the
+    /// first settle.
+    Granting {
+        to: String,
+        id: u64,
+        since: Option<Millis>,
+        acked: bool,
+    },
+    /// A2: telling the other members.
+    Notifying {
+        to: String,
+        since: Millis,
+        waiting: BTreeSet<String>,
+    },
+}
+
+/// The requesting member's side of a hand-over (B0, B1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Takeover {
+    #[default]
+    Idle,
+    Requesting {
+        id: u64,
+        since: Millis,
+    },
+    Failed(TakeOverFailure),
+    Busy {
+        until: Millis,
+    },
 }
 
 /// See the module documentation.
@@ -322,13 +574,14 @@ pub struct GroupState {
     authorized: BTreeMap<String, String>,
     peers: BTreeMap<String, Peer>,
     clients: Vec<KnownClient>,
-    pending: BTreeMap<String, Pending>,
+    /// Fingerprint → when its `CreateClient` was sent.
+    pending: BTreeMap<String, Millis>,
     mismatched: BTreeSet<ClientHandle>,
     /// Computers not to list or connect until the next discovery round
-    /// or "make this the host" (Q03, Q01), from two sources: the user
-    /// deleted their managed client (which also withdraws the approval,
-    /// so they wait for approval again afterwards), or the user ignored
-    /// them while they waited for approval (Q15). Memory only.
+    /// or "make this the host" (Q03, Q01), from three sources: the user
+    /// removed them (Q11), deleted their managed client (both also
+    /// withdraw the approval, so they wait for approval again afterwards),
+    /// or ignored them while they waited for approval (Q15). Persisted.
     dismissed: BTreeSet<String>,
     /// Computers the user allowed (Q14) whose connection does not exist
     /// yet, at most [`MAX_APPROVED`]. Left as soon as the connection shows
@@ -361,15 +614,62 @@ pub struct GroupState {
     sent_hosts: Option<(Vec<HostInfo>, JoinPrompt)>,
     sent_devices: Option<Vec<DeviceTile>>,
     sent_confirm: Option<bool>,
+
+    // ----- feature 003 -----
+    /// On a host: every computer of the group, keys as in
+    /// [`Action::ArrangementChanged`], this computer at the origin. On a
+    /// member: the arrangement its host pushed (the host at the origin).
+    arrangement: Arrangement,
+    epoch: u32,
+    seq: u32,
+    info: BTreeMap<String, MemberInfo>,
+    discover_round: u32,
+    declined_rounds: BTreeMap<String, u32>,
+    handover_to: Option<String>,
+    /// Third source of "allowed" (S12), see [`GroupStore::handover_approved`].
+    handover_approved: BTreeSet<String>,
+    stored_group: GroupStore,
+    sent_arrangement: Option<Arrangement>,
+    /// Clients whose side was changed outside the arrangement (settings
+    /// window, CLI) since the last report: applied like Q08 (T12).
+    side_moves: Vec<(String, Position)>,
+    caps: BTreeMap<String, Caps>,
+    push: BTreeMap<String, Push>,
+    outbox: Vec<Outgoing>,
+    /// `(peer, id, op)` of requests already carried out → when.
+    seen_ops: BTreeMap<(String, u64, u8), Millis>,
+    next_id: u64,
+    /// Removed computers whose connection is kept until they acknowledge
+    /// `Dismiss` (fingerprint → handle, deadline).
+    removing: BTreeMap<String, (ClientHandle, Millis)>,
+    handover: Handover,
+    takeover: Takeover,
+    /// New host (B2): the old host whose authorization is kept until it
+    /// advertises "member of this computer".
+    handover_from: Option<String>,
+    /// S08 with "ask before joining" on: the new host to ask about.
+    follow_ask: Option<String>,
+    sent_takeover: Option<TakeOverStatus>,
 }
 
 impl GroupState {
     /// `settings` is the configuration as loaded (with the role already
     /// inferred for legacy files, research R02); it is only written back
-    /// once something changes.
+    /// once something changes. No feature 003 state is loaded.
     pub fn new(
         local: LocalIdentity,
         settings: GroupSettings,
+        authorized: Vec<AuthorizedEntry>,
+        clients: Vec<KnownClient>,
+    ) -> Self {
+        Self::with_store(local, settings, GroupStore::default(), authorized, clients)
+    }
+
+    /// Like [`GroupState::new`], with the saved feature 003 state.
+    pub fn with_store(
+        local: LocalIdentity,
+        settings: GroupSettings,
+        store: GroupStore,
         authorized: Vec<AuthorizedEntry>,
         clients: Vec<KnownClient>,
     ) -> Self {
@@ -377,6 +677,18 @@ impl GroupState {
         let settings = GroupSettings {
             owner: settings.owner.as_deref().and_then(non_empty_key),
             ..settings
+        };
+        let stored_arrangement = store.arrangement.clone().unwrap_or_default();
+        let handover = match (&store.handover_to, settings.role) {
+            // Restarted in the middle of a hand-over (data-model E05):
+            // continue once the new host is seen as host, else withdraw.
+            (Some(to), Role::Host) => Handover::Granting {
+                to: to.clone(),
+                id: 0,
+                since: None,
+                acked: false,
+            },
+            _ => Handover::Idle,
         };
         let mut state = Self {
             local,
@@ -388,7 +700,7 @@ impl GroupState {
             clients: Vec::new(),
             pending: BTreeMap::new(),
             mismatched: BTreeSet::new(),
-            dismissed: BTreeSet::new(),
+            dismissed: store.dismissed.clone(),
             approved: BTreeSet::new(),
             incoming: BTreeMap::new(),
             declined: BTreeSet::new(),
@@ -406,6 +718,28 @@ impl GroupState {
             sent_hosts: None,
             sent_devices: None,
             sent_confirm: None,
+            arrangement: stored_arrangement.cells,
+            epoch: stored_arrangement.epoch,
+            seq: stored_arrangement.seq,
+            info: stored_arrangement.info,
+            discover_round: store.discover_round,
+            declined_rounds: store.declined_rounds.clone(),
+            handover_to: store.handover_to.clone(),
+            handover_approved: store.handover_approved.clone(),
+            stored_group: store,
+            sent_arrangement: None,
+            side_moves: Vec::new(),
+            caps: BTreeMap::new(),
+            push: BTreeMap::new(),
+            outbox: Vec::new(),
+            seen_ops: BTreeMap::new(),
+            next_id: 1,
+            removing: BTreeMap::new(),
+            handover,
+            takeover: Takeover::Idle,
+            handover_from: None,
+            follow_ask: None,
+            sent_takeover: None,
         };
         state.set_authorized(authorized);
         state.set_clients(clients);
@@ -469,15 +803,30 @@ impl GroupState {
                 self.me = untrusted_key(&local.fingerprint);
                 // This computer's own advertisement never counts.
                 self.hosts_seen.remove(&self.me);
-                self.local = local;
+                let wallpaper = self.local.wallpaper.take();
+                self.local = LocalIdentity { wallpaper, ..local };
             }
+            Input::PeerCaps {
+                fingerprint,
+                grid,
+                group,
+            } => {
+                if let Some(fp) = normalize_fingerprint(&fingerprint) {
+                    self.caps.insert(fp.clone(), Caps { grid, group });
+                    // A member that just finished its Hello gets the
+                    // arrangement again (data-model E10).
+                    self.push.remove(&fp);
+                }
+            }
+            Input::GroupFrame { from, via, msg } => self.group_frame(&from, via, msg, &mut out),
+            Input::Wallpaper(thumb) => self.local.wallpaper = thumb,
         }
         self.settle(&mut out);
         out
     }
 
     /// Every frontend event, for a frontend that just connected
-    /// (V01–V04, V07, plus V05 while a round runs).
+    /// (V01–V04, V07, V09 on a member, plus V05 while a round runs).
     pub fn sync(&mut self) -> Vec<Action> {
         let mut out = vec![
             notify(FrontendEvent::LocalIdentity(self.local.clone())),
@@ -491,11 +840,16 @@ impl GroupState {
         if self.round.is_some() {
             out.push(notify(FrontendEvent::DiscoveryStarted));
         }
+        let takeover = self.takeover_status();
+        if self.settings.role == Role::Member {
+            out.push(notify(FrontendEvent::TakeOver(takeover)));
+        }
         self.sent_identity = Some(self.local.clone());
         self.sent_role = Some(self.role_value());
         self.sent_hosts = Some(self.hosts_value());
         self.sent_devices = Some(self.tiles());
         self.sent_confirm = Some(self.settings.require_join_confirm);
+        self.sent_takeover = Some(takeover);
         out
     }
 
@@ -584,6 +938,8 @@ impl GroupState {
             .filter(|c| c.managed)
             .filter_map(|c| c.fingerprint.clone())
             .collect();
+        let previous_sides: BTreeMap<ClientHandle, Position> =
+            self.clients.iter().map(|c| (c.handle, c.side)).collect();
         self.clients = clients
             .into_iter()
             .map(|c| KnownClient {
@@ -608,6 +964,19 @@ impl GroupState {
                 .flatten()
             {
                 self.approved.remove(fp);
+                self.handover_approved.remove(fp);
+            }
+            // A side changed outside the arrangement (settings window,
+            // CLI): applied like Q08 (T12). A change the arrangement asked
+            // for already matches the side next to the host.
+            let key = client_key(client);
+            let wanted = self.arrangement.get(&key).and_then(host_side);
+            if previous_sides
+                .get(&client.handle)
+                .is_some_and(|old| *old != client.side)
+                && wanted != Some(client.side)
+            {
+                self.side_moves.push((key, client.side));
             }
         }
         let current: BTreeSet<&String> = self
@@ -626,6 +995,7 @@ impl GroupState {
         }
         let handles: BTreeSet<ClientHandle> = self.clients.iter().map(|c| c.handle).collect();
         self.mismatched.retain(|h| handles.contains(h));
+        self.removing.retain(|_, (h, _)| handles.contains(h));
     }
 
     fn set_authorized(&mut self, entries: Vec<AuthorizedEntry>) {
@@ -647,7 +1017,6 @@ impl GroupState {
                 // Counted before the dismissed ones reappear, so they count
                 // as new in this round.
                 self.start_round(out);
-                self.dismissed.clear();
             }
             Request::ExitHost if role == Role::Host => {
                 for client in self.clients.iter_mut().filter(|c| c.managed && c.active) {
@@ -663,10 +1032,7 @@ impl GroupState {
                 self.settings.role = Role::Standby;
                 self.dirty = true;
             }
-            Request::Discover if role == Role::Host => {
-                self.start_round(out);
-                self.dismissed.clear();
-            }
+            Request::Discover if role == Role::Host => self.start_round(out),
             Request::JoinHost(raw) if role != Role::Host => {
                 let host = normalize_fingerprint(&raw).and_then(|fp| {
                     self.peers
@@ -681,6 +1047,9 @@ impl GroupState {
             }
             Request::DeclineHost(raw) => {
                 if let Some(fp) = normalize_fingerprint(&raw) {
+                    if self.follow_ask.as_ref() == Some(&fp) {
+                        self.follow_ask = None;
+                    }
                     self.declined.insert(fp);
                 }
             }
@@ -691,8 +1060,16 @@ impl GroupState {
                     self.dirty = true;
                 }
             }
-            Request::MoveDevice(handle, side) if role == Role::Host => {
-                self.move_device(handle, side, out)
+            Request::MoveDevice(handle, side) | Request::UpdatePosition(handle, side)
+                if role == Role::Host =>
+            {
+                match self.clients.iter().find(|c| c.handle == handle) {
+                    Some(client) => {
+                        let key = client_key(client);
+                        self.drop_on(&key, Cell::ORIGIN.step(side));
+                    }
+                    None => log::info!("ignoring move of unknown client {handle}"),
+                }
             }
             Request::AllowDevice(raw) => match self.waiting_for_approval(&raw) {
                 Some(_) if self.approved.len() >= MAX_APPROVED => {
@@ -700,6 +1077,9 @@ impl GroupState {
                 }
                 Some(fp) => {
                     log::info!("allowed {}", self.peer_name(&fp));
+                    // Placed right away, in the order allowed (FR-014).
+                    let placed = self.arrangement.insert(&self.me, &fp);
+                    self.set_arrangement(placed);
                     self.approved.insert(fp);
                 }
                 None => log::info!("ignoring allow: that computer is not waiting for approval"),
@@ -711,6 +1091,32 @@ impl GroupState {
                 }
                 None => log::info!("not ignoring: that computer is not waiting for approval"),
             },
+            Request::ArrangeDrop { key, cell } if role == Role::Host => {
+                if self.arranged_key(&key) {
+                    self.drop_on(&key, cell);
+                }
+                // Replied with V04 even when nothing moved (the frontend
+                // drops its preview on it).
+                self.sent_devices = None;
+            }
+            Request::ArrangeStep { key, dir } if role == Role::Host => {
+                if self.arranged_key(&key) {
+                    match self.arrangement.apply_step(&self.me, &key, dir) {
+                        Some(moved) => self.set_arrangement(moved),
+                        None => {
+                            log::info!("no place for {key} towards {dir}");
+                            out.push(notify(FrontendEvent::ArrangeRejected { key }));
+                        }
+                    }
+                }
+                self.sent_devices = None;
+            }
+            Request::RemoveDevice { key } if role == Role::Host => {
+                self.remove_device(&key, out);
+                self.sent_devices = None;
+            }
+            Request::IdentifyDevice { key } if role == Role::Host => self.identify(&key, out),
+            Request::TakeOverHost if role == Role::Member => self.request_takeover(out),
             request => log::info!("ignoring {request:?}: not applicable as {role:?}"),
         }
     }
@@ -732,12 +1138,16 @@ impl GroupState {
             new: BTreeSet::new(),
             last_new: self.now,
         });
+        // A new round (E04): the dismissed computers may show up again,
+        // and a computer removed in the previous round sees the change.
+        self.dismissed.clear();
+        self.discover_round = self.discover_round.wrapping_add(1);
         out.push(Action::RestartDiscoveryQuery);
         out.push(notify(FrontendEvent::DiscoveryStarted));
     }
 
     /// Belong to `fp` from now on (S01: only called for a host the user
-    /// chose, or one the join rule picked).
+    /// chose, one the join rule picked, or the new host of a hand-over).
     fn join(&mut self, fp: String, name: String, out: &mut Vec<Action>) {
         if let Some(old) = self.settings.owner.clone().filter(|old| *old != fp) {
             // Switching hosts: the previous one loses access first.
@@ -749,6 +1159,10 @@ impl GroupState {
         });
         self.authorized.insert(fp.clone(), name.clone());
         self.declined.remove(&fp);
+        self.declined_rounds.remove(&fp);
+        if self.follow_ask.as_ref() == Some(&fp) {
+            self.follow_ask = None;
+        }
         self.settings.owner = Some(fp);
         self.settings.owner_name = Some(name);
         self.settings.suspended = false;
@@ -781,42 +1195,914 @@ impl GroupState {
         self.dirty = true;
     }
 
-    fn move_device(&mut self, handle: ClientHandle, side: Position, out: &mut Vec<Action>) {
-        if !self.clients.iter().any(|c| c.handle == handle) {
-            log::info!("ignoring move of unknown client {handle}");
-            return;
+    // ----- arrangement (host) -----------------------------------------
+
+    /// Whether `key` may be arranged by a request: part of the
+    /// arrangement. A computer waiting for approval is not (1.3.1).
+    fn arranged_key(&self, key: &str) -> bool {
+        let ok = self.arrangement.contains(key);
+        if !ok {
+            log::info!("ignoring arrangement request for {key}: not part of the arrangement");
         }
-        if self.pending.values().any(|p| p.side == side) {
-            log::info!("ignoring move to {side}: a computer is being placed there");
-            return;
+        ok
+    }
+
+    /// Drop `key` on `cell` (Q08, Q09, `UpdatePosition`); a cell that is
+    /// not a drop candidate is replaced by `pick_target` with its centre.
+    fn drop_on(&mut self, key: &str, cell: Cell) {
+        let (moved, _) = self.arrangement.apply_drop(&self.me, key, cell);
+        self.set_arrangement(moved);
+    }
+
+    /// Take `arrangement` as the host's new arrangement; a change counts
+    /// as a new version (`seq` + 1).
+    fn set_arrangement(&mut self, arrangement: Arrangement) {
+        if arrangement != self.arrangement {
+            self.arrangement = arrangement;
+            self.seq = self.seq.wrapping_add(1);
         }
-        let sides: Vec<(ClientHandle, Option<Position>)> = self
-            .clients
-            .iter()
-            .map(|c| (c.handle, Some(c.side)))
+    }
+
+    /// Bring the host's arrangement in line with the clients and the
+    /// approvals: every client and every allowed computer has a cell,
+    /// nothing else does (data-model E01, contracts 1.3.1).
+    fn sync_arrangement(&mut self) {
+        let me = self.me.clone();
+        let sides: Vec<(String, Position)> = self
+            .live_clients()
+            .map(|c| (client_key(c), c.side))
             .collect();
-        for (h, new_side) in move_to_side(&sides, &handle, side) {
-            let Some(new_side) = new_side else { continue };
-            let client = self
-                .clients
-                .iter_mut()
-                .find(|c| c.handle == h)
-                .filter(|c| c.side != new_side);
-            if let Some(client) = client {
-                client.side = new_side;
-                out.push(Action::SetClientSide {
-                    handle: h,
-                    side: new_side,
-                });
-                self.dirty = true;
+        let mut arr = self.arrangement.clone();
+        if arr.contains(&me) {
+            arr.normalize(&me);
+        } else {
+            // First time as host (or the saved one is a member's view
+            // without this computer): from the clients' sides (data-model
+            // section 4).
+            arr = Arrangement::from_legacy_sides(&me, &sides);
+        }
+        // A legacy client that was claimed keeps its cell under its
+        // fingerprint.
+        for client in self.live_clients() {
+            if let Some(fp) = &client.fingerprint {
+                let old = legacy_key(client.handle);
+                if let (Some(cell), false) = (arr.get(&old), arr.contains(fp)) {
+                    arr = arr
+                        .iter()
+                        .map(|(k, c)| {
+                            if k == old {
+                                (fp.clone(), cell)
+                            } else {
+                                (k.to_owned(), c)
+                            }
+                        })
+                        .collect();
+                }
             }
         }
+        // Only allowed computers have a cell.
+        let keys: Vec<String> = arr.iter().map(|(k, _)| k.to_owned()).collect();
+        for key in keys {
+            if key != me && !self.allowed_key(&key) {
+                arr = arr.remove(&me, &key).unwrap_or(arr);
+            }
+        }
+        // Every client has one: a returning one goes back to its cell.
+        let missing: Vec<(String, Cell)> = self
+            .live_clients()
+            .map(|c| {
+                let cell = c.cell.unwrap_or_else(|| Cell::ORIGIN.step(c.side));
+                (client_key(c), cell)
+            })
+            .chain(
+                self.approved
+                    .iter()
+                    .chain(&self.handover_approved)
+                    .map(|fp| (fp.clone(), Cell::ORIGIN)),
+            )
+            .filter(|(k, _)| !arr.contains(k))
+            .collect();
+        for (key, cell) in missing {
+            arr = if cell == Cell::ORIGIN {
+                arr.insert(&me, &key)
+            } else {
+                arr.insert_at(&me, &key, cell)
+            };
+        }
+        if !arr.is_valid(&me) {
+            // A saved arrangement that only held together through a
+            // connection without fingerprint, or a damaged one.
+            arr.heal(&me);
+            arr.normalize(&me);
+            if !arr.is_valid(&me) {
+                log::warn!("arrangement was invalid; rebuilt from the clients' sides");
+                arr = Arrangement::from_legacy_sides(&me, &sides);
+            }
+        }
+        // Applied after the others so a swap sees the current cells.
+        for (key, side) in std::mem::take(&mut self.side_moves) {
+            if arr.contains(&key) {
+                log::info!("{key} was moved to {side} outside the arrangement");
+                arr = arr.apply_drop(&me, &key, Cell::ORIGIN.step(side)).0;
+            }
+        }
+        self.set_arrangement(arr);
+        self.info.insert(
+            me,
+            MemberInfo {
+                name: self.local.name.clone(),
+                os: Some(self.local.os),
+            },
+        );
+        let names: Vec<(String, MemberInfo)> = self
+            .arrangement
+            .iter()
+            .filter_map(|(k, _)| {
+                self.peers.get(k).map(|p| {
+                    (
+                        k.to_owned(),
+                        MemberInfo {
+                            name: p.advert.name.clone(),
+                            os: p.advert.os,
+                        },
+                    )
+                })
+            })
+            .collect();
+        self.info.extend(names);
+        let arrangement = &self.arrangement;
+        self.info.retain(|k, _| arrangement.contains(k));
+    }
+
+    /// A key that may have a cell on the host: its own, a client's, or an
+    /// allowed computer's (the three sources of "allowed", S02, S12).
+    fn allowed_key(&self, key: &str) -> bool {
+        self.live_clients().any(|c| client_key(c) == key)
+            || self.approved.contains(key)
+            || self.handover_approved.contains(key)
+    }
+
+    /// Clients that are not being removed.
+    fn live_clients(&self) -> impl Iterator<Item = &KnownClient> {
+        self.clients
+            .iter()
+            .filter(|c| !self.removing.values().any(|(h, _)| *h == c.handle))
+    }
+
+    /// The side of the host `key` touches (transitional, see [`host_side`]).
+    fn side_of(&self, key: &str) -> Option<Position> {
+        self.arrangement.get(key).and_then(host_side)
+    }
+
+    fn remove_device(&mut self, key: &str, out: &mut Vec<Action>) {
+        if key == self.me {
+            log::info!("ignoring removal of this computer itself");
+            return;
+        }
+        if is_legacy_key(key) || !self.arrangement.contains(key) {
+            // Connections without a fingerprint are only deleted in the
+            // settings (data-model 3.3).
+            log::info!("ignoring removal of {key}: not a removable member");
+            return;
+        }
+        log::info!("removing {}", self.peer_name(key));
+        let fp = key.to_owned();
+        let removed = self
+            .arrangement
+            .remove(&self.me, &fp)
+            .unwrap_or_else(|_| self.arrangement.clone());
+        self.set_arrangement(removed);
+        self.dismissed.insert(fp.clone());
+        self.approved.remove(&fp);
+        self.handover_approved.remove(&fp);
+        self.pending.remove(&fp);
+        self.push.remove(&fp);
+        let client = self
+            .clients
+            .iter()
+            .find(|c| c.fingerprint.as_ref() == Some(&fp))
+            .map(|c| (c.handle, c.connected));
+        let reachable = self.caps.get(&fp).is_some_and(|c| c.group);
+        match client {
+            // Tell it first; the connection carries the resends and is
+            // deleted once it answered (or gave up).
+            Some((handle, true)) if reachable => {
+                let id = self.new_id();
+                let round = self.discover_round;
+                self.send_with_retry(&fp, id, GroupOp::Dismiss { round }, DISMISS_MS, out);
+                self.removing
+                    .insert(fp, (handle, self.now.saturating_add(DISMISS_MS)));
+            }
+            Some((handle, _)) => self.delete_client(handle, out),
+            None => {}
+        }
+    }
+
+    fn delete_client(&mut self, handle: ClientHandle, out: &mut Vec<Action>) {
+        out.push(Action::DeleteClient { handle });
+        // Gone from now on, even before the next report.
+        self.clients.retain(|c| c.handle != handle);
+        self.removing.retain(|_, (h, _)| *h != handle);
+    }
+
+    fn identify(&mut self, key: &str, out: &mut Vec<Action>) {
+        let reachable = self.arrangement.contains(key)
+            && self.connected_member(key)
+            && self.caps.get(key).is_some_and(|c| c.group);
+        if !reachable {
+            log::info!("ignoring identify for {key}: not an online member with group support");
+            return;
+        }
+        let id = self.new_id();
+        out.push(send_group(
+            key,
+            id,
+            GroupOp::Identify {
+                secs: IDENTIFY_SECS,
+            },
+        ));
+    }
+
+    /// `key` is a member with an established outgoing session.
+    fn connected_member(&self, key: &str) -> bool {
+        self.live_clients()
+            .any(|c| c.connected && c.fingerprint.as_deref() == Some(key))
+    }
+
+    // ----- group frames -------------------------------------------------
+
+    fn group_frame(&mut self, from: &str, via: GroupVia, msg: ProtoEvent, out: &mut Vec<Action>) {
+        let Some(from) = normalize_fingerprint(from) else {
+            log::warn!("dropping a group frame from an invalid fingerprint");
+            return;
+        };
+        match (via, msg) {
+            (GroupVia::Listen, ProtoEvent::GroupLayout(layout)) => {
+                self.layout_received(&from, layout, out)
+            }
+            (GroupVia::Listen, ProtoEvent::GroupControl(control)) => {
+                self.control_from_host(&from, control, out)
+            }
+            (GroupVia::Dial, ProtoEvent::GroupControl(control)) => {
+                self.control_from_member(&from, control, out)
+            }
+            (via, msg) => {
+                let kind = match msg {
+                    ProtoEvent::GroupLayout(_) => "an arrangement",
+                    ProtoEvent::GroupControl(_) => "a group notice",
+                    _ => "a non-group event",
+                };
+                log::warn!("dropping {kind} from {from} on a {via:?} session (S06, S07)");
+            }
+        }
+    }
+
+    /// A request already carried out (same peer, id and operation within
+    /// [`SEEN_OPS_MS`]) is only acknowledged again.
+    fn first_time(&mut self, from: &str, id: u64, op: &GroupOp) -> bool {
+        let key = (from.to_owned(), id, op_kind(op));
+        let first = !self.seen_ops.contains_key(&key);
+        self.seen_ops.insert(key, self.now);
+        first
+    }
+
+    /// S06: on a member, frames from the host it belongs to.
+    fn control_from_host(&mut self, from: &str, control: GroupControl, out: &mut Vec<Action>) {
+        let GroupControl { id, op } = control;
+        if self.settings.role == Role::Host {
+            // B after taking over: the grant may arrive again.
+            if matches!(op, GroupOp::TakeoverGrant { .. })
+                && self.handover_from.as_deref() == Some(from)
+            {
+                out.push(send_group(from, id, GroupOp::TakeoverGrantAck));
+            } else {
+                log::info!("ignoring {op} from {from}: this computer is the host");
+            }
+            return;
+        }
+        if self.settings.owner.as_deref() != Some(from) {
+            log::warn!("ignoring {op} from {from}: not the host this computer belongs to (S06)");
+            return;
+        }
+        match op {
+            GroupOp::Identify { secs } => {
+                if self.first_time(from, id, &op) {
+                    out.push(Action::ShowIdentify {
+                        name: self.local.name.clone(),
+                        secs,
+                    });
+                }
+            }
+            GroupOp::TakeoverGrant { epoch } => self.takeover_granted(from, id, epoch, out),
+            GroupOp::TakeoverDeny { reason } => self.takeover_denied(id, reason),
+            GroupOp::OwnerTransfer { new_fp, name } => {
+                self.owner_transfer(from, id, &new_fp, &name, out)
+            }
+            GroupOp::Dismiss { round } => self.dismissed_by_host(from, id, round, out),
+            other => log::info!("ignoring {other} from the host"),
+        }
+    }
+
+    /// S07: on a host, frames from computers in the arrangement.
+    fn control_from_member(&mut self, from: &str, control: GroupControl, out: &mut Vec<Action>) {
+        let GroupControl { id, op } = control;
+        if self.settings.role != Role::Host {
+            log::info!("ignoring {op} from {from}: this computer is not the host");
+            if op == GroupOp::TakeoverRequest {
+                let reason = TakeoverDenyReason::NotHost;
+                out.push(send_group(from, id, GroupOp::TakeoverDeny { reason }));
+            }
+            return;
+        }
+        if !self.arrangement.contains(from) && !self.removing.contains_key(from) {
+            log::warn!("ignoring {op} from {from}: not part of the arrangement (S07)");
+            return;
+        }
+        match op {
+            GroupOp::LayoutAck { epoch, seq } => {
+                if let Some(push) = self.push.get_mut(from) {
+                    push.acked = Some((epoch, seq));
+                }
+            }
+            GroupOp::TakeoverRequest => self.takeover_requested(from, id, out),
+            GroupOp::TakeoverGrantAck => {
+                if let Handover::Granting {
+                    to,
+                    id: granted,
+                    acked,
+                    ..
+                } = &mut self.handover
+                {
+                    if to == from && *granted == id {
+                        *acked = true;
+                    }
+                }
+                self.acknowledged(from, id);
+            }
+            GroupOp::OwnerTransferAck => {
+                if let Handover::Notifying { waiting, .. } = &mut self.handover {
+                    waiting.remove(from);
+                }
+                self.acknowledged(from, id);
+            }
+            GroupOp::DismissAck => {
+                self.acknowledged(from, id);
+                if let Some((handle, _)) = self.removing.get(from).copied() {
+                    self.delete_client(handle, out);
+                }
+            }
+            other => log::info!("ignoring {other} from {from}"),
+        }
+    }
+
+    /// A member: a new version of the arrangement from the host.
+    fn layout_received(&mut self, from: &str, layout: GroupLayoutPart, out: &mut Vec<Action>) {
+        if self.settings.role == Role::Host || self.settings.owner.as_deref() != Some(from) {
+            log::warn!(
+                "ignoring an arrangement from {from}: not the host this computer belongs to (S06)"
+            );
+            return;
+        }
+        if fingerprint_bytes(from) != Some(layout.host_fp) {
+            log::warn!("ignoring an arrangement from {from}: it names another host");
+            return;
+        }
+        let mut cells = BTreeMap::new();
+        let mut info = BTreeMap::new();
+        for entry in &layout.entries {
+            let key = fingerprint_text(&entry.fp);
+            let cell = Cell::new(i32::from(entry.x), i32::from(entry.y));
+            if cells.insert(key.clone(), cell).is_some() {
+                log::warn!("ignoring an arrangement from {from}: {key} appears twice");
+                return;
+            }
+            info.insert(
+                key,
+                MemberInfo {
+                    name: entry.name.clone(),
+                    os: device_os(entry.os),
+                },
+            );
+        }
+        let arrangement: Arrangement = cells.into_iter().collect();
+        if !arrangement.is_valid(from) {
+            log::warn!(
+                "ignoring an arrangement from {from}: overlapping, split or host not at the origin"
+            );
+            return;
+        }
+        let version = (layout.epoch, layout.seq);
+        let current = (!self.arrangement.is_empty()).then_some((self.epoch, self.seq));
+        if current.is_some_and(|current| version < current) {
+            log::info!("ignoring an older arrangement {version:?} from {from}");
+            return;
+        }
+        if current != Some(version) {
+            log::info!("arrangement {version:?} from {from}");
+            self.arrangement = arrangement;
+            (self.epoch, self.seq) = version;
+            self.info = info;
+        }
+        out.push(send_group(
+            from,
+            0,
+            GroupOp::LayoutAck {
+                epoch: version.0,
+                seq: version.1,
+            },
+        ));
+    }
+
+    /// C (data-model 3.1 step 6): acknowledge first, then follow.
+    fn owner_transfer(
+        &mut self,
+        from: &str,
+        id: u64,
+        new_fp: &[u8; 32],
+        name: &str,
+        out: &mut Vec<Action>,
+    ) {
+        // Before anything else: following closes the session with the old
+        // host, after which the acknowledgement could not be sent.
+        out.push(send_group(from, id, GroupOp::OwnerTransferAck));
+        let op = GroupOp::OwnerTransfer {
+            new_fp: *new_fp,
+            name: name.to_owned(),
+        };
+        if !self.first_time(from, id, &op) {
+            return;
+        }
+        let new_host = fingerprint_text(new_fp);
+        if new_host == self.me {
+            log::info!("hand-over to this computer arrives as a grant, not as a transfer");
+            return;
+        }
+        let verdict = self.with_join_context(|ctx| follow_transfer(ctx, from, &new_host));
+        match verdict {
+            Follow::Join { fingerprint } => {
+                let name = display_name(name, &fingerprint);
+                log::info!("the host handed over to {name}; following");
+                self.join(fingerprint, name, out);
+            }
+            Follow::Ask { fingerprint } => {
+                log::info!("the host handed over; asking whether to follow");
+                self.follow_ask = Some(fingerprint);
+            }
+            Follow::No => log::info!("the host handed over; not following (S08)"),
+        }
+    }
+
+    /// Removed by the host (data-model 3.3): acknowledge, then leave.
+    fn dismissed_by_host(&mut self, from: &str, id: u64, round: u32, out: &mut Vec<Action>) {
+        out.push(send_group(from, id, GroupOp::DismissAck));
+        if !self.first_time(from, id, &GroupOp::Dismiss { round }) {
+            return;
+        }
+        log::info!("removed by the host; back to the home screen");
+        self.declined_rounds.insert(from.to_owned(), round);
+        self.revoke(from.to_owned(), out);
+        self.settings.owner = None;
+        self.settings.owner_name = None;
+        self.settings.role = Role::Standby;
+        self.settings.suspended = false;
+        self.prompt = JoinPrompt::None;
+        self.arrangement = Arrangement::default();
+        self.info.clear();
+        (self.epoch, self.seq) = (0, 0);
+        self.dirty = true;
+    }
+
+    // ----- hand-over: the member asking (B) ---------------------------
+
+    fn request_takeover(&mut self, out: &mut Vec<Action>) {
+        let status = self.takeover_status();
+        if !matches!(
+            status,
+            TakeOverStatus::Available | TakeOverStatus::Failed(_)
+        ) {
+            log::info!("not taking over: {status:?}");
+            return;
+        }
+        let Some(owner) = self.settings.owner.clone() else {
+            return;
+        };
+        log::info!("asking {} to hand over", self.peer_name(&owner));
+        let id = self.new_id();
+        self.takeover = Takeover::Requesting {
+            id,
+            since: self.now,
+        };
+        self.send_with_retry(
+            &owner,
+            id,
+            GroupOp::TakeoverRequest,
+            TAKEOVER_REQUEST_MS,
+            out,
+        );
+    }
+
+    /// B1 → B2 (data-model 3.1 step 1): save, acknowledge, advertise as
+    /// host. Neither `revoke`, `disconnect` nor `join`: their
+    /// `CloseIncoming` would cut the old host's session, so its resends and
+    /// acknowledgements could not arrive (step 2).
+    fn takeover_granted(&mut self, from: &str, id: u64, epoch: u32, out: &mut Vec<Action>) {
+        match self.takeover {
+            Takeover::Requesting { id: asked, .. } if asked == id => {}
+            _ => {
+                log::info!("ignoring a grant that answers no request of this computer");
+                return;
+            }
+        }
+        log::info!(
+            "{} handed over; this computer is the host now",
+            self.peer_name(from)
+        );
+        self.acknowledged(from, id);
+        let me = self.me.clone();
+        let mut arr = self.arrangement.clone();
+        if !arr.contains(&me) || !arr.is_valid(from) {
+            arr = Arrangement::new(from).insert(from, &me);
+        }
+        arr.normalize(&me);
+        self.handover_approved = arr
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .filter(|k| *k != me && !is_legacy_key(k))
+            .collect();
+        self.arrangement = arr;
+        (self.epoch, self.seq) = (epoch, 0);
+        self.settings.role = Role::Host;
+        self.settings.suspended = false;
+        self.prompt = JoinPrompt::None;
+        self.takeover = Takeover::Idle;
+        self.handover_from = Some(from.to_owned());
+        self.dirty = true;
+        self.flush_store(out);
+        out.push(send_group(from, id, GroupOp::TakeoverGrantAck));
+        // The host advertisement follows in `flush`.
+    }
+
+    fn takeover_denied(&mut self, id: u64, reason: TakeoverDenyReason) {
+        let Takeover::Requesting { id: asked, .. } = self.takeover else {
+            return;
+        };
+        if asked != id {
+            return;
+        }
+        log::info!("the host declined the take-over: {reason:?}");
+        self.outbox.retain(|o| o.id != id);
+        self.takeover = match reason {
+            TakeoverDenyReason::Busy => Takeover::Busy {
+                until: self.now.saturating_add(TAKEOVER_BUSY_MS),
+            },
+            _ => Takeover::Failed(TakeOverFailure::Denied),
+        };
+    }
+
+    /// V09 on a member.
+    fn takeover_status(&self) -> TakeOverStatus {
+        match self.takeover {
+            Takeover::Requesting { .. } => return TakeOverStatus::InProgress,
+            Takeover::Busy { until } if self.now < until => {
+                return TakeOverStatus::Unavailable(TakeOverBlock::Busy);
+            }
+            _ => {}
+        }
+        let owner = match (&self.settings.owner, self.settings.role) {
+            (Some(owner), Role::Member) => owner,
+            _ => return TakeOverStatus::Unavailable(TakeOverBlock::NotMember),
+        };
+        if !self.incoming.contains_key(owner) {
+            // S11: the host must be online and connected.
+            return TakeOverStatus::Unavailable(TakeOverBlock::HostOffline);
+        }
+        if !self.caps.get(owner).is_some_and(|c| c.group) {
+            return TakeOverStatus::Unavailable(TakeOverBlock::HostTooOld);
+        }
+        match self.takeover {
+            Takeover::Failed(failure) => TakeOverStatus::Failed(failure),
+            _ => TakeOverStatus::Available,
+        }
+    }
+
+    // ----- hand-over: the old host (A) ----------------------------------
+
+    fn takeover_requested(&mut self, from: &str, id: u64, out: &mut Vec<Action>) {
+        let busy = match &self.handover {
+            Handover::Idle => false,
+            Handover::Granting { to, .. } | Handover::Notifying { to, .. } => to != from,
+        };
+        let reason = if !self.connected_member(from) {
+            Some(TakeoverDenyReason::NotMember)
+        } else if busy {
+            Some(TakeoverDenyReason::Busy)
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            log::info!("declining take-over by {from}: {reason:?}");
+            out.push(send_group(from, id, GroupOp::TakeoverDeny { reason }));
+            return;
+        }
+        if let Handover::Granting {
+            to, id: granted, ..
+        } = &mut self.handover
+        {
+            // Asked again while granting: answer this request too.
+            debug_assert_eq!(to.as_str(), from);
+            *granted = id;
+        } else if matches!(self.handover, Handover::Notifying { .. }) {
+            // Already handed over; the new host acknowledges again.
+        } else {
+            log::info!("handing over to {}", self.peer_name(from));
+            // A1: saved before answering (data-model E05).
+            self.epoch = self.epoch.wrapping_add(1);
+            self.seq = 0;
+            self.handover_to = Some(from.to_owned());
+            self.handover = Handover::Granting {
+                to: from.to_owned(),
+                id,
+                since: Some(self.now),
+                acked: false,
+            };
+            self.dirty = true;
+            self.flush_store(out);
+        }
+        let epoch = self.epoch;
+        self.outbox
+            .retain(|o| !matches!(o.op, GroupOp::TakeoverGrant { .. }));
+        self.send_with_retry(
+            from,
+            id,
+            GroupOp::TakeoverGrant { epoch },
+            HANDOVER_CONFIRM_MS,
+            out,
+        );
+    }
+
+    /// A1 → A2 → A3, and withdrawing a grant (data-model 3.1 steps 3–4).
+    fn progress_handover(&mut self, out: &mut Vec<Action>) {
+        let now = self.now;
+        if let Handover::Granting { since, .. } = &mut self.handover {
+            since.get_or_insert(now);
+        }
+        match self.handover.clone() {
+            Handover::Idle => {}
+            Handover::Granting {
+                to, since, acked, ..
+            } => {
+                // Seeing the new host advertise as host counts as its
+                // acknowledgement (research R14.9 item 2).
+                let hosting = self
+                    .peers
+                    .get(&to)
+                    .is_some_and(|p| p.present && p.advert.role == Role::Host);
+                if acked || hosting {
+                    self.notify_members(to, out);
+                } else if now >= since.unwrap_or(now).saturating_add(HANDOVER_CONFIRM_MS) {
+                    log::info!("hand-over to {to} not confirmed; staying the host");
+                    self.outbox
+                        .retain(|o| !matches!(o.op, GroupOp::TakeoverGrant { .. }));
+                    self.handover = Handover::Idle;
+                    self.handover_to = None;
+                    self.dirty = true;
+                }
+            }
+            Handover::Notifying { to, since, waiting } => {
+                if waiting.is_empty() || now >= since.saturating_add(OWNER_TRANSFER_MS) {
+                    self.finish_handover(to, out);
+                }
+            }
+        }
+    }
+
+    /// A2: tell every other online member; the automatic connections stay
+    /// enabled meanwhile, or the notices could not be sent (step 3).
+    fn notify_members(&mut self, to: String, out: &mut Vec<Action>) {
+        self.outbox
+            .retain(|o| !matches!(o.op, GroupOp::TakeoverGrant { .. }));
+        let Some(new_fp) = fingerprint_bytes(&to) else {
+            return;
+        };
+        let name = truncate_name(&self.peer_name(&to));
+        let members: Vec<String> = self
+            .arrangement
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .filter(|k| *k != to && *k != self.me)
+            .filter(|k| self.connected_member(k) && self.caps.get(k).is_some_and(|c| c.group))
+            .collect();
+        for member in &members {
+            let id = self.new_id();
+            let op = GroupOp::OwnerTransfer {
+                new_fp,
+                name: name.clone(),
+            };
+            self.send_with_retry(member, id, op, OWNER_TRANSFER_MS, out);
+        }
+        self.handover = Handover::Notifying {
+            to: to.clone(),
+            since: self.now,
+            waiting: members.into_iter().collect(),
+        };
+        if matches!(&self.handover, Handover::Notifying { waiting, .. } if waiting.is_empty()) {
+            self.finish_handover(to, out);
+        }
+    }
+
+    /// A3 (step 4): belong to the new host. The automatic connections are
+    /// disabled by the next settle, as when stepping down.
+    fn finish_handover(&mut self, to: String, out: &mut Vec<Action>) {
+        log::info!("handed over to {to}; this computer is a member now");
+        self.outbox
+            .retain(|o| !matches!(o.op, GroupOp::OwnerTransfer { .. }));
+        let mut arr = self.arrangement.clone();
+        for key in arr
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .filter(|k| is_legacy_key(k))
+            .collect::<Vec<_>>()
+        {
+            arr = arr.remove(&self.me, &key).unwrap_or(arr);
+        }
+        arr.normalize(&to);
+        self.arrangement = arr;
+        self.handover = Handover::Idle;
+        self.handover_to = None;
+        self.round = None;
+        let name = self.peer_name(&to);
+        self.join(to, name, out);
+    }
+
+    /// B2 → B3 (step 5): once the old host advertises "member of this
+    /// computer", only its authorization goes; no `CloseIncoming`.
+    fn finish_takeover(&mut self, out: &mut Vec<Action>) {
+        let Some(old) = self.handover_from.clone() else {
+            return;
+        };
+        let done = self.peers.get(&old).is_some_and(|p| {
+            p.present
+                && p.advert.role == Role::Member
+                && p.advert.owner.as_deref() == Some(self.me.as_str())
+        });
+        if done {
+            log::info!("{} is a member now", self.peer_name(&old));
+            out.push(Action::Unauthorize {
+                fingerprint: old.clone(),
+            });
+            self.authorized.remove(&old);
+            self.handover_from = None;
+            if self.settings.owner.as_ref() == Some(&old) {
+                self.settings.owner = None;
+                self.settings.owner_name = None;
+            }
+            self.dirty = true;
+        }
+    }
+
+    // ----- sending ------------------------------------------------------
+
+    fn new_id(&mut self) -> u64 {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1).max(1);
+        id
+    }
+
+    fn send_with_retry(
+        &mut self,
+        to: &str,
+        id: u64,
+        op: GroupOp,
+        for_ms: Millis,
+        out: &mut Vec<Action>,
+    ) {
+        out.push(send_group(to, id, op.clone()));
+        self.outbox.push(Outgoing {
+            to: to.to_owned(),
+            id,
+            op,
+            deadline: self.now.saturating_add(for_ms),
+            next: self.now.saturating_add(GROUP_RESEND_MS),
+        });
+    }
+
+    fn acknowledged(&mut self, from: &str, id: u64) {
+        self.outbox.retain(|o| !(o.to == from && o.id == id));
+    }
+
+    fn resend(&mut self, out: &mut Vec<Action>) {
+        let now = self.now;
+        self.outbox.retain(|o| now < o.deadline);
+        for o in &mut self.outbox {
+            if now >= o.next {
+                o.next = now.saturating_add(GROUP_RESEND_MS);
+                out.push(send_group(&o.to, o.id, o.op.clone()));
+            }
+        }
+        self.seen_ops
+            .retain(|_, at| now < at.saturating_add(SEEN_OPS_MS));
+        let expired: Vec<ClientHandle> = self
+            .removing
+            .values()
+            .filter(|(_, deadline)| now >= *deadline)
+            .map(|(h, _)| *h)
+            .collect();
+        for handle in expired {
+            self.delete_client(handle, out);
+        }
+    }
+
+    /// Push the arrangement to every connected member with group support
+    /// until it acknowledges this version (data-model E10).
+    fn push_layouts(&mut self, out: &mut Vec<Action>) {
+        if self.settings.role != Role::Host || !matches!(self.handover, Handover::Idle) {
+            return;
+        }
+        let targets: BTreeSet<String> = self
+            .arrangement
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .filter(|k| self.connected_member(k) && self.caps.get(k).is_some_and(|c| c.group))
+            .collect();
+        self.push.retain(|k, _| targets.contains(k));
+        let version = (self.epoch, self.seq);
+        let now = self.now;
+        let due: Vec<String> = targets
+            .into_iter()
+            .filter(|k| {
+                let push = self.push.get(k).copied().unwrap_or_default();
+                push.acked != Some(version) && (push.sent != Some(version) || now >= push.next)
+            })
+            .collect();
+        if due.is_empty() {
+            return;
+        }
+        let Some(parts) = self.layout_parts() else {
+            return;
+        };
+        for key in due {
+            for part in &parts {
+                out.push(Action::SendGroup {
+                    to: key.clone(),
+                    msg: part.clone(),
+                });
+            }
+            let push = self.push.entry(key).or_default();
+            push.sent = Some(version);
+            push.next = now.saturating_add(GROUP_RESEND_MS);
+        }
+    }
+
+    /// The arrangement as pushed: computers with a fingerprint only (the
+    /// rest healed around the host), split into parts.
+    fn layout_parts(&self) -> Option<Vec<ProtoEvent>> {
+        let mut arr = self.arrangement.clone();
+        for key in arr
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .filter(|k| is_legacy_key(k))
+            .collect::<Vec<_>>()
+        {
+            arr = arr.remove(&self.me, &key).unwrap_or(arr);
+        }
+        let host_fp = fingerprint_bytes(&self.me)?;
+        let mut entries = Vec::new();
+        for (key, cell) in arr.iter() {
+            let fp = fingerprint_bytes(key)?;
+            let (Ok(x), Ok(y)) = (i16::try_from(cell.x), i16::try_from(cell.y)) else {
+                log::warn!("not pushing the arrangement: {key} is beyond the wire's range");
+                return None;
+            };
+            let info = self.info.get(key);
+            let name = if key == self.me {
+                self.local.name.clone()
+            } else {
+                info.map(|i| i.name.clone())
+                    .unwrap_or_else(|| self.peer_name(key))
+            };
+            let os = if key == self.me {
+                Some(self.local.os)
+            } else {
+                info.and_then(|i| i.os)
+            };
+            entries.push(GroupLayoutEntry {
+                fp,
+                x,
+                y,
+                os: group_os(os),
+                name: truncate_name(&name),
+            });
+        }
+        Some(split_group_layout(self.epoch, self.seq, host_fp, entries))
     }
 
     // ----- derived state ----------------------------------------------
 
     fn settle(&mut self, out: &mut Vec<Action>) {
+        self.resend(out);
+        self.progress_handover(out);
         if self.settings.role == Role::Host {
+            self.finish_takeover(out);
             self.reconcile_host(out);
         } else {
             // Only a host dials managed clients (S02).
@@ -828,18 +2114,33 @@ impl GroupState {
                 });
                 self.dirty = true;
             }
+            for (handle, _) in std::mem::take(&mut self.removing).into_values() {
+                self.delete_client(handle, out);
+            }
             self.pending.clear();
             self.approved.clear();
+            self.push.clear();
+            self.side_moves.clear();
             self.round = None;
+            self.forget_old_rounds();
             // A join changes what the rules see; evaluate once more so
             // the prompt and role reflect the new owner.
             if self.evaluate_member(out) {
                 self.evaluate_member(out);
             }
         }
+        if let Takeover::Requesting { id, since } = self.takeover {
+            if self.settings.role != Role::Member {
+                self.takeover = Takeover::Idle;
+            } else if self.now >= since.saturating_add(TAKEOVER_REQUEST_MS) {
+                log::info!("the host did not answer the take-over request");
+                self.outbox.retain(|o| o.id != id);
+                self.takeover = Takeover::Failed(TakeOverFailure::NoAnswer);
+            }
+        }
         let now = self.now;
         self.pending
-            .retain(|_, p| now < p.since.saturating_add(PENDING_CREATE_MS));
+            .retain(|_, since| now < since.saturating_add(PENDING_CREATE_MS));
         let with_client: BTreeSet<String> = self
             .clients
             .iter()
@@ -848,13 +2149,30 @@ impl GroupState {
             .collect();
         self.peers
             .retain(|fp, p| p.online(now) || with_client.contains(fp));
+        self.push_layouts(out);
         let tiles = self.tiles();
         self.update_round(&tiles, out);
         self.flush(tiles, out);
     }
 
-    /// Returns whether this computer joined a host.
-    fn evaluate_member(&mut self, out: &mut Vec<Action>) -> bool {
+    /// S10: a host that removed this computer and has started a new
+    /// discovery round since is a candidate again.
+    fn forget_old_rounds(&mut self) {
+        let peers = &self.peers;
+        let before = self.declined_rounds.len();
+        self.declined_rounds.retain(|fp, round| {
+            peers
+                .get(fp)
+                .filter(|p| p.present && p.advert.role == Role::Host)
+                .is_none_or(|p| p.advert.round.unwrap_or(0) == *round)
+        });
+        if self.declined_rounds.len() != before {
+            self.dirty = true;
+        }
+    }
+
+    /// Run `f` on the context the join rules look at.
+    fn with_join_context<T>(&self, f: impl FnOnce(&JoinContext<'_>) -> T) -> T {
         let hosts: Vec<HostSighting> = self
             .peers
             .iter()
@@ -866,34 +2184,72 @@ impl GroupState {
                 })
             })
             .collect();
+        let host_rounds: BTreeMap<String, u32> = self
+            .peers
+            .iter()
+            .filter(|(_, p)| p.present && p.advert.role == Role::Host)
+            .filter_map(|(fp, p)| p.advert.round.map(|r| (fp.clone(), r)))
+            .collect();
         let legacy: BTreeSet<String> = if self.settings.owner.is_none() {
             self.authorized.keys().cloned().collect()
         } else {
             BTreeSet::new()
         };
+        let members: BTreeSet<String> =
+            self.arrangement.iter().map(|(k, _)| k.to_owned()).collect();
         let hosts_seen = if self.hosts_seen_full {
             MAX_REMEMBERED_HOSTS + 1
         } else {
             self.hosts_seen.len()
         };
-        let owner = self.settings.owner.clone();
-        let decision = decide_join(&JoinContext {
+        let owner = self.settings.owner.as_deref();
+        let owner_advert = owner
+            .and_then(|o| self.peers.get(o))
+            .filter(|p| p.present)
+            .map(|p| OwnerAdvert {
+                role: p.advert.role,
+                owner: p.advert.owner.as_deref(),
+            });
+        f(&JoinContext {
             role: self.settings.role,
             suspended: self.settings.suspended,
             require_confirm: self.settings.require_join_confirm,
-            owner: owner.as_deref(),
-            owner_authorized: owner
-                .as_ref()
-                .is_some_and(|o| self.authorized.contains_key(o)),
+            owner,
+            owner_authorized: owner.is_some_and(|o| self.authorized.contains_key(o)),
             legacy_trusted: &legacy,
             declined: &self.declined,
             hosts_seen,
             hosts: &hosts,
             now: self.now,
-        });
-        self.prompt = match decision.verdict {
-            Verdict::Prompt(prompt) => prompt,
-            Verdict::AutoJoin { fingerprint } => {
+            owner_advert,
+            arrangement_members: &members,
+            host_rounds: &host_rounds,
+            declined_rounds: &self.declined_rounds,
+        })
+    }
+
+    /// Returns whether this computer joined a host.
+    fn evaluate_member(&mut self, out: &mut Vec<Action>) -> bool {
+        // S09 first, apart from the automatic join.
+        let ask = match self.with_join_context(follow_offline) {
+            Follow::Join { fingerprint } => {
+                let name = self.peer_name(&fingerprint);
+                log::info!(
+                    "the host handed over to {name} while this computer was away; following"
+                );
+                self.join(fingerprint, name, out);
+                return true;
+            }
+            Follow::Ask { fingerprint } => Some(fingerprint),
+            Follow::No => self.follow_ask.clone(),
+        };
+        let decision = self.with_join_context(decide_join);
+        self.prompt = match (ask, decision.verdict) {
+            // S08/S09 with confirmation on take precedence over other
+            // questions.
+            (Some(fingerprint), _) => JoinPrompt::Confirm { fingerprint },
+            (None, Verdict::Prompt(prompt)) => prompt,
+            (None, Verdict::AutoJoin { fingerprint }) => {
                 let name = self
                     .peers
                     .get(&fingerprint)
@@ -903,7 +2259,7 @@ impl GroupState {
                 self.join(fingerprint, name, out);
                 return true;
             }
-            Verdict::Idle | Verdict::Wait { .. } => JoinPrompt::None,
+            (None, Verdict::Idle | Verdict::Wait { .. }) => JoinPrompt::None,
         };
         match decision.owner_host {
             Some(fp) => {
@@ -939,6 +2295,8 @@ impl GroupState {
 
     fn reconcile_host(&mut self, out: &mut Vec<Action>) {
         self.prompt = JoinPrompt::None;
+        self.follow_ask = None;
+        self.sync_arrangement();
         let me = self.me.clone();
         let mut owned: Vec<(usize, Millis, String)> = self
             .peers
@@ -952,9 +2310,18 @@ impl GroupState {
         owned.sort();
 
         for (_, _, fp) in owned {
+            if self.removing.contains_key(&fp) {
+                // Keeps its session until it acknowledged `Dismiss`.
+                continue;
+            }
             let peer = self.peers[&fp].clone();
             let advert = &peer.advert;
             if let Some(idx) = self.client_index(&fp) {
+                // Transitional: a managed client is only enabled while it
+                // touches the host, because enabling still means a barrier
+                // on its side (until T043/T044 separate the two).
+                let key = client_key(&self.clients[idx]);
+                let touches_host = self.side_of(&key).is_some();
                 let client = &mut self.clients[idx];
                 if client.fingerprint.is_none() {
                     client.fingerprint = Some(fp.clone());
@@ -978,7 +2345,7 @@ impl GroupState {
                         });
                         self.dirty = true;
                     }
-                    let active = advert.join != JoinMode::Off;
+                    let active = advert.join != JoinMode::Off && touches_host;
                     if client.active != active {
                         client.active = active;
                         out.push(Action::SetClientActive {
@@ -990,9 +2357,10 @@ impl GroupState {
                 }
                 continue;
             }
-            // S02: a new connection only for a computer the user allowed;
-            // the others wait for approval (see `awaits_approval`).
-            if !self.approved.contains(&fp)
+            // S02, S12: a new connection only for a computer that is
+            // allowed; the others wait for approval (see `awaits_approval`).
+            let allowed = self.approved.contains(&fp) || self.handover_approved.contains(&fp);
+            if !allowed
                 || !peer.present
                 || advert.join == JoinMode::Off
                 || self.pending.contains_key(&fp)
@@ -1001,38 +2369,37 @@ impl GroupState {
             {
                 continue;
             }
-            let occupied = self
-                .clients
-                .iter()
-                .map(|c| c.side)
-                .chain(self.pending.values().map(|p| p.side));
-            let Some(side) = next_free_side(occupied) else {
-                // Shown as waiting to be arranged (FR-021).
+            if !self.arrangement.contains(&fp) {
+                let placed = self.arrangement.insert(&me, &fp);
+                self.set_arrangement(placed);
+            }
+            let Some(cell) = self.arrangement.get(&fp) else {
                 continue;
             };
-            self.pending.insert(
-                fp.clone(),
-                Pending {
-                    side,
-                    since: self.now,
-                },
-            );
+            self.pending.insert(fp.clone(), self.now);
             out.push(Action::CreateClient {
                 fingerprint: fp,
                 name: advert.name.clone(),
                 hostname: advert.hostname.clone(),
                 addresses: advert.addresses.clone(),
                 port: advert.port,
-                side,
+                cell,
             });
             self.dirty = true;
         }
 
         // Stop dialing managed clients that no longer belong here (S02).
+        // The computer being handed over to keeps its session until the
+        // hand-over completes (data-model 3.1 step 3).
+        let handing_to = match &self.handover {
+            Handover::Granting { to, .. } | Handover::Notifying { to, .. } => Some(to.clone()),
+            Handover::Idle => None,
+        };
         for client in self.clients.iter_mut().filter(|c| c.managed && c.active) {
             let foreign = client
                 .fingerprint
                 .as_ref()
+                .filter(|fp| handing_to.as_ref() != Some(*fp))
                 .and_then(|fp| self.peers.get(fp))
                 .is_some_and(|p| {
                     p.present
@@ -1085,15 +2452,68 @@ impl GroupState {
         }
     }
 
-    fn flush(&mut self, tiles: Vec<DeviceTile>, out: &mut Vec<Action>) {
+    /// The persisted part of the feature 003 state as it is now.
+    fn store_value(&self) -> GroupStore {
+        // Connections without a fingerprint keep their cell in their own
+        // entry instead (E03); the saved arrangement may be split until
+        // they are placed again.
+        let cells: Arrangement = self
+            .arrangement
+            .iter()
+            .filter(|(k, _)| !is_legacy_key(k))
+            .map(|(k, c)| (k.to_owned(), c))
+            .collect();
+        let arrangement = (!cells.is_empty()).then(|| StoredArrangement {
+            epoch: self.epoch,
+            seq: self.seq,
+            info: self
+                .info
+                .iter()
+                .filter(|(k, _)| cells.contains(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            cells,
+        });
+        GroupStore {
+            arrangement,
+            dismissed: self.dismissed.clone(),
+            discover_round: self.discover_round,
+            declined_rounds: self.declined_rounds.clone(),
+            handover_to: self.handover_to.clone(),
+            handover_approved: self.handover_approved.clone(),
+        }
+    }
+
+    /// Emit what changed in the persisted state right away (when an
+    /// action must follow the write, data-model 3.1).
+    fn flush_store(&mut self, out: &mut Vec<Action>) {
         if self.settings != self.stored {
             self.stored = self.settings.clone();
             out.push(Action::StoreSettings(self.settings.clone()));
             self.dirty = true;
         }
+        let store = self.store_value();
+        if store != self.stored_group {
+            self.stored_group = store.clone();
+            out.push(Action::StoreArrangement(store));
+            self.dirty = true;
+        }
         if std::mem::take(&mut self.dirty) {
             out.push(Action::SaveConfig);
         }
+    }
+
+    fn flush(&mut self, tiles: Vec<DeviceTile>, out: &mut Vec<Action>) {
+        if self.settings.role == Role::Host
+            && self.sent_arrangement.as_ref() != Some(&self.arrangement)
+        {
+            self.sent_arrangement = Some(self.arrangement.clone());
+            out.push(Action::ArrangementChanged(self.arrangement.clone()));
+        }
+        if self.settings.role != Role::Host {
+            self.sent_arrangement = None;
+        }
+        self.flush_store(out);
         let advert = self.advert_content();
         if self.sent_advert.as_ref() != Some(&advert) {
             self.sent_advert = Some(advert.clone());
@@ -1122,6 +2542,11 @@ impl GroupState {
             self.sent_confirm = Some(confirm);
             out.push(notify(FrontendEvent::RequireJoinConfirm(confirm)));
         }
+        let takeover = self.takeover_status();
+        if self.sent_takeover != Some(takeover) {
+            self.sent_takeover = Some(takeover);
+            out.push(notify(FrontendEvent::TakeOver(takeover)));
+        }
     }
 
     // ----- views ------------------------------------------------------
@@ -1143,6 +2568,7 @@ impl GroupState {
             role: self.settings.role,
             owner,
             join,
+            round: (self.settings.role == Role::Host).then_some(self.discover_round),
         }
     }
 
@@ -1197,22 +2623,62 @@ impl GroupState {
         notify(FrontendEvent::NearbyHosts { hosts, prompt })
     }
 
-    /// The host's device list (empty unless this computer is the host),
-    /// in the order the devices first appeared.
+    /// Keys of the arrangement the cursor can get to from the host right
+    /// now (E06 `reachable`): straight lines over offline computers
+    /// (`route.rs`), plus any connected computer next to the host (an old
+    /// version is entered through the host's own barrier).
+    fn reachable_keys(&self) -> BTreeSet<String> {
+        let keys: Vec<(&str, Cell)> = self
+            .arrangement
+            .iter()
+            .filter(|(k, _)| *k != self.me)
+            .collect();
+        let connected = |key: &str| {
+            self.live_clients()
+                .any(|c| c.connected && client_key(c) == key)
+        };
+        let table = RouteTable::from_cells(
+            keys.iter()
+                .enumerate()
+                .map(|(i, (_, cell))| (i as u64, *cell)),
+        );
+        let routable = |i: u64| {
+            keys.get(i as usize)
+                .is_some_and(|(k, _)| connected(k) && self.caps.get(*k).is_some_and(|c| c.grid))
+        };
+        let mut out: BTreeSet<String> = table
+            .reachable_from_host(&routable)
+            .into_iter()
+            .filter_map(|i| keys.get(i as usize).map(|(k, _)| (*k).to_owned()))
+            .collect();
+        out.extend(
+            keys.iter()
+                .filter(|(k, c)| host_side(*c).is_some() && connected(k))
+                .map(|(k, _)| (*k).to_owned()),
+        );
+        out
+    }
+
+    /// The host's device list (empty unless this computer is the host):
+    /// computers with a cell in `(y, x)` order, then the others in the
+    /// order they first appeared (E06).
     fn tiles(&mut self) -> Vec<DeviceTile> {
         if self.settings.role != Role::Host {
             return Vec::new();
         }
         let now = self.now;
         let me = self.me.clone();
+        let reachable = self.reachable_keys();
         let mut tiles = Vec::new();
-        for client in &self.clients {
+        for client in self.live_clients() {
+            let key = client_key(client);
             let fp = client
                 .fingerprint
                 .clone()
                 .or_else(|| client.peer_fingerprint.clone());
             let peer = fp.as_ref().and_then(|fp| self.peers.get(fp));
             let online = peer.filter(|p| p.online(now));
+            let side = self.side_of(&key);
             let status = if self.mismatched.contains(&client.handle) {
                 DeviceStatus::Offline
             } else if client.connected {
@@ -1224,7 +2690,11 @@ impl GroupState {
                 if client.managed && foreign {
                     DeviceStatus::Disconnected
                 } else if !client.active {
-                    if client.managed {
+                    if client.managed && side.is_none() {
+                        // Transitional: placed, but the 002 frontend can
+                        // only use the four sides of the host.
+                        DeviceStatus::WaitingArrangement
+                    } else if client.managed {
                         DeviceStatus::Disconnected
                     } else {
                         DeviceStatus::Offline
@@ -1237,23 +2707,28 @@ impl GroupState {
             };
             let name = peer
                 .map(|p| p.advert.name.clone())
+                .or_else(|| self.info.get(&key).map(|i| i.name.clone()))
                 .or_else(|| client.hostname.clone())
                 .or_else(|| client.addresses.first().map(IpAddr::to_string))
                 .unwrap_or_else(|| format!("#{}", client.handle));
             tiles.push(DeviceTile {
-                key: client
-                    .fingerprint
-                    .clone()
-                    .unwrap_or_else(|| handle_key(client.handle)),
                 handle: Some(client.handle),
-                fingerprint: fp,
+                fingerprint: fp.clone(),
                 name,
                 os: peer.and_then(|p| p.advert.os),
                 address: peer
                     .and_then(|p| p.advert.addresses.first().copied())
                     .or_else(|| client.addresses.first().copied()),
-                side: Some(client.side),
+                side,
                 status,
+                cell: self.arrangement.get(&key),
+                wallpaper: peer.and_then(|p| p.advert.wallpaper.clone()),
+                reachable: !client.connected || reachable.contains(&key),
+                group: fp
+                    .as_ref()
+                    .and_then(|fp| self.caps.get(fp))
+                    .is_some_and(|c| c.group),
+                key,
             });
         }
         // Rows without a connection outlive a withdrawal by the offline
@@ -1268,32 +2743,33 @@ impl GroupState {
                 continue;
             }
             let advert = &peer.advert;
-            let (side, status) = if advert.owner.as_ref() == Some(&me) {
+            let status = if advert.owner.as_ref() == Some(&me) {
                 if advert.join == JoinMode::Off || self.dismissed.contains(fp) {
                     continue;
                 }
                 if self.awaits_approval(fp, peer) {
-                    (None, DeviceStatus::WaitingApproval)
+                    DeviceStatus::WaitingApproval
                 } else {
-                    match self.pending.get(fp) {
-                        Some(p) => (Some(p.side), DeviceStatus::Connecting),
-                        // Allowed, but disputed: no connection until that
-                        // ends (T20). Or withdrawn within the grace: the
-                        // connection is made once it advertises again.
-                        None if advert.disputed || !peer.present => {
-                            (None, DeviceStatus::Connecting)
-                        }
-                        // Allowed, but every side is taken (T19).
-                        None => (None, DeviceStatus::WaitingArrangement),
-                    }
+                    // Allowed: being connected; or disputed (T20), or
+                    // withdrawn within the grace, until that ends.
+                    DeviceStatus::Connecting
                 }
             } else if advert.owner.is_none()
                 && advert.role == Role::Standby
                 && advert.join != JoinMode::Off
+                && !self.arrangement.contains(fp)
             {
-                (None, DeviceStatus::WaitingConfirm)
+                DeviceStatus::WaitingConfirm
+            } else if self.arrangement.contains(fp) {
+                // Inherited with a hand-over, not following yet.
+                DeviceStatus::Disconnected
             } else {
                 continue;
+            };
+            // Neither waiting kind has a cell (1.3.1).
+            let cell = match status {
+                DeviceStatus::WaitingApproval | DeviceStatus::WaitingConfirm => None,
+                _ => self.arrangement.get(fp),
             };
             tiles.push(DeviceTile {
                 key: fp.clone(),
@@ -1302,8 +2778,36 @@ impl GroupState {
                 name: advert.name.clone(),
                 os: advert.os,
                 address: advert.addresses.first().copied(),
-                side,
+                side: cell.and_then(host_side),
                 status,
+                cell,
+                wallpaper: advert.wallpaper.clone(),
+                reachable: cell.is_some(),
+                group: false,
+            });
+        }
+        // Allowed computers of the arrangement that are not around.
+        let listed: BTreeSet<String> = tiles.iter().map(|t| t.key.clone()).collect();
+        for (key, cell) in self.arrangement.iter() {
+            if key == me || listed.contains(key) || is_legacy_key(key) {
+                continue;
+            }
+            let info = self.info.get(key);
+            tiles.push(DeviceTile {
+                key: key.to_owned(),
+                handle: None,
+                fingerprint: Some(key.to_owned()),
+                name: info
+                    .map(|i| i.name.clone())
+                    .unwrap_or_else(|| display_name("", key)),
+                os: info.and_then(|i| i.os),
+                address: None,
+                side: host_side(cell),
+                status: DeviceStatus::Offline,
+                cell: Some(cell),
+                wallpaper: None,
+                reachable: true,
+                group: false,
             });
         }
         // Stable order: first appearance. A claimed legacy client keeps
@@ -1312,13 +2816,19 @@ impl GroupState {
             if self.order.contains(&tile.key) {
                 continue;
             }
-            let old = tile.handle.map(handle_key);
+            let old = tile.handle.map(legacy_key);
             match old.and_then(|old| self.order.iter().position(|k| *k == old)) {
                 Some(idx) => self.order[idx] = tile.key.clone(),
                 None => self.order.push(tile.key.clone()),
             }
         }
-        tiles.sort_by_key(|t| self.order_index(&t.key));
+        tiles.sort_by_key(|t| {
+            (
+                t.cell.is_none(),
+                t.cell.map(|c| (c.y, c.x)),
+                self.order_index(&t.key),
+            )
+        });
         tiles
     }
 
@@ -1369,6 +2879,9 @@ impl GroupState {
                 return name.clone();
             }
         }
+        if let Some(info) = self.info.get(fp).filter(|i| !i.name.trim().is_empty()) {
+            return info.name.clone();
+        }
         match self.authorized.get(fp) {
             Some(name) if !name.trim().is_empty() => name.clone(),
             _ => display_name("", fp),
@@ -1384,10 +2897,12 @@ impl GroupState {
     /// Whether `fp` (normalized, with advertisement `peer`) is a computer
     /// the host lists as waiting for the user to allow it (research R19.4
     /// item 1): this computer is the host; the peer is advertising (or was
-    /// withdrawn less than [`OFFLINE_GRACE_MS`] ago), is not a host, names this computer as its owner and has not switched
-    /// joining off; no client exists for it, it is not the candidate for
-    /// claiming a legacy manual client, and the user has neither ignored
-    /// nor allowed it. Disputed computers are included.
+    /// withdrawn less than [`OFFLINE_GRACE_MS`] ago), is not a host, names
+    /// this computer as its owner and has not switched joining off; no
+    /// client exists for it, it is not the candidate for claiming a legacy
+    /// manual client, the user has neither ignored nor allowed it, and it
+    /// was not inherited with a hand-over (S12). Disputed computers are
+    /// included.
     fn awaits_approval(&self, fp: &str, peer: &Peer) -> bool {
         let advert = &peer.advert;
         self.settings.role == Role::Host
@@ -1399,6 +2914,7 @@ impl GroupState {
             && self.legacy_candidate(advert).is_none()
             && !self.dismissed.contains(fp)
             && !self.approved.contains(fp)
+            && !self.handover_approved.contains(fp)
     }
 
     /// The normalized fingerprint in a Q14/Q15 request, if it names a
@@ -1441,8 +2957,71 @@ fn notify(event: FrontendEvent) -> Action {
     Action::Notify(Box::new(event))
 }
 
-fn handle_key(handle: ClientHandle) -> String {
-    format!("handle:{handle}")
+fn send_group(to: &str, id: u64, op: GroupOp) -> Action {
+    Action::SendGroup {
+        to: to.to_owned(),
+        msg: ProtoEvent::GroupControl(GroupControl { id, op }),
+    }
+}
+
+/// Discriminant of `op` for recognizing repeated requests.
+fn op_kind(op: &GroupOp) -> u8 {
+    match op {
+        GroupOp::Identify { .. } => 1,
+        GroupOp::LayoutAck { .. } => 2,
+        GroupOp::TakeoverRequest => 3,
+        GroupOp::TakeoverGrant { .. } => 4,
+        GroupOp::TakeoverGrantAck => 5,
+        GroupOp::TakeoverDeny { .. } => 6,
+        GroupOp::OwnerTransfer { .. } => 7,
+        GroupOp::OwnerTransferAck => 8,
+        GroupOp::Dismiss { .. } => 9,
+        GroupOp::DismissAck => 10,
+    }
+}
+
+fn group_os(os: Option<DeviceOs>) -> GroupOs {
+    match os {
+        Some(DeviceOs::Macos) => GroupOs::Macos,
+        Some(DeviceOs::Windows) => GroupOs::Windows,
+        Some(DeviceOs::Linux) => GroupOs::Linux,
+        None => GroupOs::Unknown,
+    }
+}
+
+fn device_os(os: GroupOs) -> Option<DeviceOs> {
+    match os {
+        GroupOs::Macos => Some(DeviceOs::Macos),
+        GroupOs::Windows => Some(DeviceOs::Windows),
+        GroupOs::Linux => Some(DeviceOs::Linux),
+        GroupOs::Unknown => None,
+    }
+}
+
+/// At most [`GROUP_NAME_MAX`] bytes, cut at a character boundary.
+fn truncate_name(name: &str) -> String {
+    let mut end = name.len().min(GROUP_NAME_MAX);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name[..end].to_owned()
+}
+
+fn legacy_key(handle: ClientHandle) -> String {
+    format!("{LEGACY_PREFIX}{handle}")
+}
+
+fn is_legacy_key(key: &str) -> bool {
+    key.starts_with(LEGACY_PREFIX)
+}
+
+/// The run-time key of a client (data-model E02): its fingerprint, or
+/// `legacy:<handle>` without one.
+fn client_key(client: &KnownClient) -> String {
+    client
+        .fingerprint
+        .clone()
+        .unwrap_or_else(|| legacy_key(client.handle))
 }
 
 /// Key for a fingerprint from local configuration: the normalized form
@@ -1480,6 +3059,7 @@ mod tests {
     use super::*;
     use crate::roles::{MAX_REMEMBERED_HOSTS, OBSERVATION_MS};
     use Position::*;
+    use roamkey_ipc::group::fingerprint_bytes;
 
     fn fp(n: u8) -> String {
         vec![format!("{n:02x}"); 32].join(":")
@@ -1495,6 +3075,7 @@ mod tests {
             address: Some(ip(n)),
             fingerprint: fp(n),
             os: DeviceOs::Macos,
+            wallpaper: None,
         }
     }
 
@@ -1510,6 +3091,8 @@ mod tests {
             addresses: vec![ip(n)],
             port: 4300 + u16::from(n),
             disputed: false,
+            wallpaper: None,
+            round: None,
         }
     }
 
@@ -1536,8 +3119,23 @@ mod tests {
             authorized: Vec<AuthorizedEntry>,
             clients: Vec<KnownClient>,
         ) -> Self {
-            let state =
-                GroupState::new(identity(me), settings, authorized.clone(), clients.clone());
+            Self::with_store(me, settings, GroupStore::default(), authorized, clients)
+        }
+
+        fn with_store(
+            me: u8,
+            settings: GroupSettings,
+            store: GroupStore,
+            authorized: Vec<AuthorizedEntry>,
+            clients: Vec<KnownClient>,
+        ) -> Self {
+            let state = GroupState::with_store(
+                identity(me),
+                settings,
+                store,
+                authorized.clone(),
+                clients.clone(),
+            );
             let next_handle = clients.iter().map(|c| c.handle + 1).max().unwrap_or(0);
             let mut h = Self {
                 state,
@@ -1595,12 +3193,13 @@ mod tests {
                         self.authorized.retain(|e| e.fingerprint != fingerprint);
                         auth = true;
                     }
+                    // Like the transitional wiring in `service.rs`.
                     Action::CreateClient {
                         fingerprint,
                         hostname,
                         addresses,
                         port,
-                        side,
+                        cell,
                         ..
                     } => {
                         self.clients.push(KnownClient {
@@ -1611,9 +3210,10 @@ mod tests {
                             hostname,
                             addresses,
                             port,
-                            side,
-                            active: true,
+                            side: legacy_side(cell),
+                            active: host_side(cell).is_some(),
                             connected: false,
+                            cell: None,
                         });
                         self.next_handle += 1;
                         clients = true;
@@ -1643,8 +3243,19 @@ mod tests {
                         }
                         clients = true;
                     }
-                    Action::SetClientSide { handle, side } => {
-                        self.client(handle).side = side;
+                    Action::ArrangementChanged(arrangement) => {
+                        for c in &mut self.clients {
+                            let key = client_key(c);
+                            if let Some(side) = arrangement.get(&key).and_then(host_side) {
+                                if c.side != side {
+                                    c.side = side;
+                                    clients = true;
+                                }
+                            }
+                        }
+                    }
+                    Action::DeleteClient { handle } => {
+                        self.clients.retain(|c| c.handle != handle);
                         clients = true;
                     }
                     Action::StoreSettings(s) => self.stored = Some(s),
@@ -1728,6 +3339,28 @@ mod tests {
                 .map(|c| c.side)
         }
 
+        /// Cell of computer `n` in the host's arrangement.
+        fn cell_of(&self, n: u8) -> Option<Cell> {
+            self.state.arrangement.get(&fp(n))
+        }
+
+        /// Computer `n` delivers a group control frame.
+        fn control(&mut self, n: u8, via: GroupVia, id: u64, op: GroupOp) -> Vec<Action> {
+            self.run(Input::GroupFrame {
+                from: fp(n),
+                via,
+                msg: ProtoEvent::GroupControl(GroupControl { id, op }),
+            })
+        }
+
+        fn caps(&mut self, n: u8, group: bool) -> Vec<Action> {
+            self.run(Input::PeerCaps {
+                fingerprint: fp(n),
+                grid: group,
+                group,
+            })
+        }
+
         fn tile(&mut self, n: u8) -> Option<DeviceTile> {
             let fp = fp(n);
             self.state
@@ -1809,7 +3442,8 @@ mod tests {
             Action::UpdateAdvert(AdvertContent {
                 role: Role::Standby,
                 owner: None,
-                join: JoinMode::Auto
+                join: JoinMode::Auto,
+                round: None,
             })
         )));
         assert!(!h.log.contains(&Action::SaveConfig));
@@ -1834,6 +3468,7 @@ mod tests {
             role: Role::Member,
             owner: Some(fp(1)),
             join: JoinMode::Auto,
+            round: None,
         })));
         assert!(events(&actions).iter().any(|e| matches!(
             e,
@@ -1959,6 +3594,7 @@ mod tests {
             role: Role::Standby,
             owner: Some(fp(1)),
             join: JoinMode::Off,
+            round: None,
         })));
 
         // The host keeps advertising, others appear: nothing is granted.
@@ -2359,30 +3995,60 @@ mod tests {
         assert_eq!(creates(&actions), vec![fp(2)]);
         assert!(actions.iter().any(|act| matches!(
             act,
-            Action::CreateClient { side: Right, port: 4302, addresses, .. } if *addresses == vec![ip(2)]
+            Action::CreateClient { cell, port: 4302, addresses, .. }
+                if *addresses == vec![ip(2)] && *cell == Cell::new(1, 0)
         )));
         a.connect_client(2, true);
         assert_eq!(a.tile(2).unwrap().status, DeviceStatus::Connected);
     }
 
     #[test]
-    fn host_places_right_left_bottom_top_then_waits() {
+    fn host_places_by_ring_and_places_the_fifth_and_later_too() {
         let mut a = Harness::host(1);
-        for n in 2..=6 {
+        for n in 2..=10 {
             a.see_and_allow(advert(n, Role::Member, Some(1)));
         }
-        assert_eq!(creates(&a.log).len(), 4);
+        // Every allowed computer gets a cell and a connection (no more
+        // "waiting to be arranged" for lack of a side, G08).
+        assert_eq!(creates(&a.log).len(), 9);
+        let cells: Vec<Option<Cell>> = (2..=10).map(|n| a.cell_of(n)).collect();
+        let expected = [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+            (2, 0),
+        ]
+        .map(|(x, y)| Some(Cell::new(x, y)));
+        assert_eq!(cells, expected);
         assert_eq!(
             [a.side_of(2), a.side_of(3), a.side_of(4), a.side_of(5)],
             [Some(Right), Some(Left), Some(Bottom), Some(Top)]
         );
         let fifth = a.tile(6).unwrap();
-        assert_eq!(fifth.status, DeviceStatus::WaitingArrangement);
+        assert_eq!(fifth.cell, Some(Cell::new(1, 1)));
+        assert!(fifth.handle.is_some());
+        // Transitional: the 002 frontend only shows the four sides, and an
+        // enabled client still gets a barrier on its side, so a computer
+        // that does not touch the host stays disabled for now.
         assert_eq!(fifth.side, None);
-        assert_eq!(fifth.handle, None);
-        // Order of appearance is kept.
+        assert_eq!(fifth.status, DeviceStatus::WaitingArrangement);
+        assert!(
+            !a.clients
+                .iter()
+                .find(|c| c.fingerprint == Some(fp(6)))
+                .unwrap()
+                .active
+        );
+        assert!(a.state.approved.is_empty());
+        // Ordered by cell: (y, x).
         let keys: Vec<String> = a.state.tiles().into_iter().map(|t| t.key).collect();
-        assert_eq!(keys, (2..=6).map(fp).collect::<Vec<_>>());
+        let by_cell: Vec<String> = [9, 5, 7, 3, 2, 10, 8, 4, 6].map(fp).to_vec();
+        assert_eq!(keys[..by_cell.len()].to_vec(), by_cell[..9].to_vec());
     }
 
     #[test]
@@ -2398,6 +4064,7 @@ mod tests {
             side: Right,
             active: true,
             connected: false,
+            cell: None,
         };
         let mut a = Harness::with(
             1,
@@ -2444,12 +4111,13 @@ mod tests {
         a.request(Request::MoveDevice(h2, Top));
         assert_eq!(a.side_of(2), Some(Top));
         assert_eq!(a.side_of(3), Some(Right));
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, -1)));
         // Unknown handle: nothing.
         let actions = a.request(Request::MoveDevice(99, Bottom));
         assert!(
             !actions
                 .iter()
-                .any(|a| matches!(a, Action::SetClientSide { .. }))
+                .any(|a| matches!(a, Action::ArrangementChanged(_)))
         );
     }
 
@@ -2557,7 +4225,7 @@ mod tests {
                         | Action::ClaimClient { .. }
                         | Action::UpdateClientAddress { .. }
                         | Action::SetClientActive { .. }
-                        | Action::SetClientSide { .. }
+                        | Action::DeleteClient { .. }
                 )
             })
             .cloned()
@@ -2581,7 +4249,8 @@ mod tests {
         assert!(a.clients.is_empty());
         let tile = a.tile(2).unwrap();
         assert_eq!(tile.status, DeviceStatus::WaitingApproval);
-        assert_eq!((tile.handle, tile.side), (None, None));
+        assert_eq!((tile.handle, tile.side, tile.cell), (None, None, None));
+        assert!(!tile.reachable && !tile.group);
         assert_eq!(tile.name, "sample-2");
         assert_eq!(tile.address, Some(ip(2)));
         // Another one allowed later still lands on the right.
@@ -2589,9 +4258,12 @@ mod tests {
         let actions = a.allow(3);
         assert!(actions.iter().any(|act| matches!(
             act,
-            Action::CreateClient { fingerprint, side: Right, .. } if *fingerprint == fp(3)
+            Action::CreateClient { fingerprint, cell, .. }
+                if *fingerprint == fp(3) && *cell == Cell::new(1, 0)
         )));
         assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.tile(2).unwrap().cell, None);
+        assert!(!a.state.arrangement.contains(&fp(2)));
     }
 
     #[test]
@@ -2612,6 +4284,7 @@ mod tests {
         assert_eq!(shown.len(), 1);
         assert_eq!(shown[0].status, DeviceStatus::Connecting);
         assert_eq!(shown[0].side, Some(Right));
+        assert_eq!(shown[0].cell, Some(Cell::new(1, 0)));
         a.connect_client(2, true);
         assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
         // Allowing again changes nothing.
@@ -2691,6 +4364,7 @@ mod tests {
             side: Left,
             active: false,
             connected: false,
+            cell: None,
         };
         let mut a = Harness::with(
             1,
@@ -2733,17 +4407,21 @@ mod tests {
         for n in 2..=5 {
             a.see_and_allow(advert(n, Role::Member, Some(1)));
         }
-        a.see_and_allow(advert(6, Role::Member, Some(1)));
-        assert_eq!(a.status_of(6), Some(DeviceStatus::WaitingArrangement));
+        // Disputed, so the approval is held without a connection.
+        a.see(disputed(advert(6, Role::Member, Some(1))));
+        a.allow(6);
+        assert_eq!(a.status_of(6), Some(DeviceStatus::Connecting));
         assert_eq!(a.state.approved, BTreeSet::from([fp(6)]));
         a.request(Request::ExitHost);
         assert!(a.state.approved.is_empty());
         assert!(a.state.tiles().is_empty());
         a.request(Request::BecomeHost);
         assert_eq!(a.status_of(6), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.cell_of(6), None, "its cell went with the approval");
         // The four with connections are back without asking.
         for n in 2..=5 {
             assert_ne!(a.status_of(n), Some(DeviceStatus::WaitingApproval));
+            assert!(a.cell_of(n).is_some());
         }
         assert_eq!(creates(&a.log).len(), 4);
     }
@@ -2822,7 +4500,10 @@ mod tests {
     fn allowed_computer_switching_owner_and_back_connects_without_asking() {
         let mut a = allowed_without_connection();
         a.see(advert(2, Role::Member, Some(9)));
-        assert_eq!(a.tile(2), None);
+        // Allowed, so it keeps its cell; shown as not belonging here.
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::Disconnected);
+        assert_eq!(tile.cell, Some(Cell::new(1, 0)));
         assert!(a.clients.is_empty());
         let actions = a.see(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&actions), vec![fp(2)]);
@@ -2834,7 +4515,10 @@ mod tests {
         let mut a = allowed_without_connection();
         a.remove(2);
         a.advance(OFFLINE_GRACE_MS);
-        assert_eq!(a.tile(2), None);
+        // Allowed, so it keeps its cell while away.
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::Offline);
+        assert_eq!(tile.cell, Some(Cell::new(1, 0)));
         assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
         let actions = a.see(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&actions), vec![fp(2)]);
@@ -2909,7 +4593,9 @@ mod tests {
         assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
         let tile = a.tile(2).unwrap();
         assert_eq!(tile.status, DeviceStatus::Connecting);
-        assert_eq!((tile.handle, tile.side), (None, None));
+        // Placed when allowed, before any connection exists.
+        assert_eq!(tile.handle, None);
+        assert_eq!(tile.cell, Some(Cell::new(1, 0)));
         // Still withdrawn: no connection.
         assert!(connection_changes(&a.advance(5_000)).is_empty());
         assert!(a.clients.is_empty());
@@ -2972,26 +4658,31 @@ mod tests {
     }
 
     #[test]
-    fn allowed_with_every_side_taken_waits_for_a_free_side() {
+    fn allowed_with_every_side_taken_is_placed_all_the_same() {
         let mut a = Harness::host(1);
         for n in 2..=5 {
             a.see_and_allow(advert(n, Role::Member, Some(1)));
         }
         a.see(advert(6, Role::Member, Some(1)));
         let actions = a.allow(6);
-        assert!(creates(&actions).is_empty());
-        let tile = a.tile(6).unwrap();
-        assert_eq!(tile.status, DeviceStatus::WaitingArrangement);
-        assert_eq!((tile.handle, tile.side), (None, None));
-        // A side frees up: it is connected without asking again.
-        a.clients.retain(|c| c.fingerprint != Some(fp(2)));
-        let clients = a.clients.clone();
-        let actions = a.run(Input::Clients(clients));
         assert!(actions.iter().any(|act| matches!(
             act,
-            Action::CreateClient { fingerprint, side: Right, .. } if *fingerprint == fp(6)
+            Action::CreateClient { fingerprint, cell, .. }
+                if *fingerprint == fp(6) && *cell == Cell::new(1, 1)
         )));
+        let tile = a.tile(6).unwrap();
+        assert_eq!(tile.cell, Some(Cell::new(1, 1)));
+        assert!(tile.handle.is_some());
         assert!(a.state.approved.is_empty());
+        // A side frees up: the arrangement heals around the host, nothing
+        // is asked again and nothing is created twice.
+        let before = a.log.len();
+        a.clients.retain(|c| c.fingerprint != Some(fp(2)));
+        let clients = a.clients.clone();
+        a.run(Input::Clients(clients));
+        assert_eq!(a.cell_of(2), None);
+        assert_eq!(creates(&a.log).len(), 5);
+        assert!(!ever_waiting_for_approval(&a.log[before..], 6));
     }
 
     #[test]
@@ -3004,7 +4695,8 @@ mod tests {
         a.advance(10_000);
         let tile = a.tile(2).unwrap();
         assert_eq!(tile.status, DeviceStatus::Connecting);
-        assert_eq!((tile.handle, tile.side), (None, None));
+        assert_eq!(tile.handle, None);
+        assert_eq!((tile.cell, tile.side), (Some(Cell::new(1, 0)), Some(Right)));
         assert!(creates(&a.log).is_empty());
         let actions = a.see(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&actions), vec![fp(2)]);
@@ -3080,6 +4772,7 @@ mod tests {
             side: Left,
             active: true,
             connected: false,
+            cell: None,
         };
         let mut a = Harness::with(
             1,
@@ -3133,6 +4826,7 @@ mod tests {
             side: Left,
             active: true,
             connected: true,
+            cell: None,
         };
         let mut a = Harness::with(
             1,
@@ -3157,6 +4851,7 @@ mod tests {
             role: Role::Host,
             owner: None,
             join: JoinMode::Auto,
+            round: Some(1),
         })));
         assert!(!b.state.settings().suspended);
     }
@@ -3256,6 +4951,7 @@ mod tests {
             role: Role::Standby,
             owner: None,
             join: JoinMode::Ask,
+            round: None,
         })));
     }
 
@@ -3277,6 +4973,1327 @@ mod tests {
             Request::from_frontend(&FrontendRequest::IgnoreDevice("x".into())),
             Some(Request::IgnoreDevice("x".into()))
         );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::ArrangeDrop {
+                key: "x".into(),
+                cell: Cell::new(1, 2)
+            }),
+            Some(Request::ArrangeDrop {
+                key: "x".into(),
+                cell: Cell::new(1, 2)
+            })
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::ArrangeStep {
+                key: "x".into(),
+                dir: Top
+            }),
+            Some(Request::ArrangeStep {
+                key: "x".into(),
+                dir: Top
+            })
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::RemoveDevice { key: "x".into() }),
+            Some(Request::RemoveDevice { key: "x".into() })
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::IdentifyDevice { key: "x".into() }),
+            Some(Request::IdentifyDevice { key: "x".into() })
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::TakeOverHost),
+            Some(Request::TakeOverHost)
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::UpdatePosition(3, Left)),
+            Some(Request::UpdatePosition(3, Left))
+        );
         assert_eq!(Request::from_frontend(&FrontendRequest::Sync), None);
+    }
+
+    // ===== feature 003: arrangement, removal, hand-over ================
+
+    fn host_advert(n: u8, round: u32) -> Advert {
+        Advert {
+            round: Some(round),
+            ..advert(n, Role::Host, None)
+        }
+    }
+
+    fn host_settings() -> GroupSettings {
+        GroupSettings {
+            role: Role::Host,
+            ..GroupSettings::default()
+        }
+    }
+
+    /// Group control frames in `actions` addressed to computer `n`.
+    fn controls_to(actions: &[Action], n: u8) -> Vec<GroupControl> {
+        actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::SendGroup {
+                    to,
+                    msg: ProtoEvent::GroupControl(c),
+                } if *to == fp(n) => Some(c.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Arrangement parts in `actions` addressed to computer `n`.
+    fn layouts_to(actions: &[Action], n: u8) -> Vec<GroupLayoutPart> {
+        actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::SendGroup {
+                    to,
+                    msg: ProtoEvent::GroupLayout(p),
+                } if *to == fp(n) => Some(p.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn position(actions: &[Action], pred: impl Fn(&Action) -> bool) -> Option<usize> {
+        actions.iter().position(pred)
+    }
+
+    fn last_store(actions: &[Action]) -> Option<GroupStore> {
+        actions.iter().rev().find_map(|a| match a {
+            Action::StoreArrangement(s) => Some(s.clone()),
+            _ => None,
+        })
+    }
+
+    fn cuts_sessions(actions: &[Action]) -> bool {
+        actions
+            .iter()
+            .any(|a| matches!(a, Action::Unauthorize { .. } | Action::CloseIncoming { .. }))
+    }
+
+    fn arrangement(cells: &[(u8, i32, i32)]) -> Arrangement {
+        cells
+            .iter()
+            .map(|(n, x, y)| (fp(*n), Cell::new(*x, *y)))
+            .collect()
+    }
+
+    /// Host 1 with these members allowed, connected and with group
+    /// support.
+    fn host_with_members(members: &[u8]) -> Harness {
+        let mut a = Harness::host(1);
+        for &n in members {
+            a.see_and_allow(advert(n, Role::Member, Some(1)));
+            a.connect_client(n, true);
+            a.caps(n, true);
+        }
+        a
+    }
+
+    /// Hand the latest arrangement `a` pushed to `m` (computer `n`) and its
+    /// acknowledgement back.
+    fn deliver_layout(a: &mut Harness, m: &mut Harness, n: u8) {
+        let part = layouts_to(&a.log, n).pop().expect("arrangement pushed");
+        let replies = m.run(Input::GroupFrame {
+            from: fp(1),
+            via: GroupVia::Listen,
+            msg: ProtoEvent::GroupLayout(part),
+        });
+        for c in controls_to(&replies, 1) {
+            a.control(n, GroupVia::Dial, c.id, c.op);
+        }
+    }
+
+    /// Member `n` of host 1, connected, holding the host's arrangement.
+    fn member_of(a: &mut Harness, n: u8) -> Harness {
+        let mut m = Harness::standby(n);
+        m.see(advert(1, Role::Host, None));
+        m.advance(OBSERVATION_MS);
+        assert_eq!(m.state.role(), Role::Member);
+        m.run(Input::IncomingConnected { fingerprint: fp(1) });
+        m.caps(1, true);
+        deliver_layout(a, &mut m, n);
+        m
+    }
+
+    /// Host 1 (A) with members 2 (B) and 3 (C), all holding the
+    /// arrangement 3 – 1 – 2.
+    fn group_of_three() -> (Harness, Harness, Harness) {
+        let mut a = host_with_members(&[2, 3]);
+        let b = member_of(&mut a, 2);
+        let c = member_of(&mut a, 3);
+        assert_eq!(
+            b.state.arrangement,
+            arrangement(&[(1, 0, 0), (2, 1, 0), (3, -1, 0)])
+        );
+        (a, b, c)
+    }
+
+    /// B asks, A grants: the grant frame and A's actions.
+    fn grant(a: &mut Harness, b: &mut Harness) -> (GroupControl, Vec<Action>) {
+        let asked = b.request(Request::TakeOverHost);
+        let request = controls_to(&asked, 1).pop().expect("request sent");
+        assert_eq!(request.op, GroupOp::TakeoverRequest);
+        let granted = a.control(2, GroupVia::Dial, request.id, request.op);
+        let grant = controls_to(&granted, 2).pop().expect("grant sent");
+        (grant, granted)
+    }
+
+    // ----- placing on cells --------------------------------------------
+
+    #[test]
+    fn waiting_computer_has_no_cell_until_allowed_then_is_placed_and_saved() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(10_000);
+        assert!(!a.state.arrangement.contains(&fp(2)));
+        assert_eq!(a.tile(2).unwrap().cell, None);
+        let seq = a.state.seq;
+        let actions = a.allow(2);
+        assert_eq!(a.state.seq, seq + 1);
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)));
+        let stored = last_store(&actions).expect("saved");
+        let saved = stored.arrangement.expect("arrangement saved");
+        assert_eq!(saved.cells.get(&fp(2)), Some(Cell::new(1, 0)));
+        assert_eq!(saved.seq, a.state.seq);
+        assert!(actions.contains(&Action::SaveConfig));
+        assert!(
+            actions
+                .iter()
+                .any(|act| matches!(act, Action::ArrangementChanged(arr) if arr.contains(&fp(2))))
+        );
+    }
+
+    #[test]
+    fn computers_are_placed_in_the_order_they_are_allowed() {
+        let mut a = Harness::host(1);
+        for n in 2..=4 {
+            a.see(advert(n, Role::Member, Some(1)));
+        }
+        for n in [4, 2, 3] {
+            a.allow(n);
+        }
+        assert_eq!(a.cell_of(4), Some(Cell::new(1, 0)));
+        assert_eq!(a.cell_of(2), Some(Cell::new(-1, 0)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(0, 1)));
+    }
+
+    #[test]
+    fn returning_computers_go_back_to_their_cells() {
+        // Saved: 2 below the host, 3 on its right. The configuration of 2
+        // still names another side; a client 4 that is not in the saved
+        // arrangement goes to the cell of its side.
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 2,
+                seq: 5,
+                cells: arrangement(&[(1, 0, 0), (2, 0, 1), (3, 1, 0)]),
+                info: BTreeMap::new(),
+            }),
+            ..GroupStore::default()
+        };
+        let client = |handle: ClientHandle, n: u8, side: Position| KnownClient {
+            handle,
+            fingerprint: Some(fp(n)),
+            peer_fingerprint: None,
+            managed: true,
+            hostname: None,
+            addresses: vec![ip(n)],
+            port: 4300 + u16::from(n),
+            side,
+            active: false,
+            connected: false,
+            cell: None,
+        };
+        let clients = vec![client(0, 2, Left), client(1, 3, Right), client(2, 4, Top)];
+        let mut a = Harness::with_store(1, host_settings(), store, Vec::new(), clients);
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, 1)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(1, 0)));
+        assert_eq!(a.cell_of(4), Some(Cell::new(0, -1)));
+        assert_eq!(a.side_of(2), Some(Bottom), "the side follows the cell");
+        // Away: keeps its cell, shown offline.
+        let tile = a.tile(3).unwrap();
+        assert_eq!(
+            (tile.status, tile.cell),
+            (DeviceStatus::Offline, Some(Cell::new(1, 0)))
+        );
+        // Back after a while: same cell, nothing created.
+        a.see(advert(3, Role::Member, Some(1)));
+        a.remove(3);
+        a.advance(OFFLINE_GRACE_MS + 1_000);
+        a.see(advert(3, Role::Member, Some(1)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(1, 0)));
+        assert!(creates(&a.log).is_empty());
+        assert!(!ever_waiting_for_approval(&a.log, 3));
+    }
+
+    #[test]
+    fn side_changed_in_the_settings_drops_on_that_cell() {
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
+        // The settings window moved 2 to the left, where 3 is (T12).
+        a.client(0).side = Left;
+        let clients = a.clients.clone();
+        a.run(Input::Clients(clients));
+        assert_eq!(a.cell_of(2), Some(Cell::new(-1, 0)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(1, 0)));
+        assert_eq!((a.side_of(2), a.side_of(3)), (Some(Left), Some(Right)));
+        // The same through the request.
+        let h3 = a.clients[1].handle;
+        a.request(Request::UpdatePosition(h3, Bottom));
+        assert_eq!(a.cell_of(3), Some(Cell::new(0, 1)));
+        assert_eq!(a.side_of(3), Some(Bottom));
+    }
+
+    #[test]
+    fn arrange_requests_move_cells_and_report_when_there_is_no_room() {
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        // Only the host and 2 (on its right): up, right, up (contracts
+        // 1.3.2).
+        let key = fp(2);
+        a.request(Request::ArrangeStep {
+            key: key.clone(),
+            dir: Top,
+        });
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, -1)));
+        a.request(Request::ArrangeStep {
+            key: key.clone(),
+            dir: Right,
+        });
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)));
+        a.request(Request::ArrangeStep {
+            key: key.clone(),
+            dir: Top,
+        });
+        let seq = a.state.seq;
+        let actions = a.request(Request::ArrangeStep {
+            key: key.clone(),
+            dir: Top,
+        });
+        assert!(
+            events(&actions)
+                .iter()
+                .any(|e| matches!(e, FrontendEvent::ArrangeRejected { key: k } if *k == key))
+        );
+        assert_eq!(a.state.seq, seq);
+        // Dropping: on an empty cell, far away (snaps), on the host itself.
+        a.request(Request::ArrangeDrop {
+            key: key.clone(),
+            cell: Cell::new(0, 1),
+        });
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, 1)));
+        a.request(Request::ArrangeDrop {
+            key: key.clone(),
+            cell: Cell::new(9, 9),
+        });
+        assert!(a.state.arrangement.is_valid(&fp(1)));
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, 1)), "snapped back");
+        a.request(Request::ArrangeDrop {
+            key: fp(1),
+            cell: Cell::new(0, 1),
+        });
+        assert_eq!(a.cell_of(1), Some(Cell::ORIGIN));
+        assert_eq!(a.cell_of(2), Some(Cell::new(0, -1)));
+        // A computer waiting for approval is not on the grid: ignored,
+        // but the list is sent again for the frontend's preview.
+        a.see(advert(4, Role::Member, Some(1)));
+        let seq = a.state.seq;
+        let actions = a.request(Request::ArrangeDrop {
+            key: fp(4),
+            cell: Cell::new(1, 0),
+        });
+        assert_eq!(a.state.seq, seq);
+        assert!(!a.state.arrangement.contains(&fp(4)));
+        assert!(!device_lists(&actions).is_empty());
+        for request in [
+            Request::ArrangeStep {
+                key: fp(4),
+                dir: Left,
+            },
+            Request::RemoveDevice { key: fp(4) },
+            Request::IdentifyDevice { key: fp(4) },
+        ] {
+            let actions = a.request(request);
+            assert!(connection_changes(&actions).is_empty());
+            assert!(controls_to(&actions, 4).is_empty());
+        }
+        assert_eq!(a.status_of(4), Some(DeviceStatus::WaitingApproval));
+    }
+
+    // ----- removing, ignoring, persistence -----------------------------
+
+    #[test]
+    fn removal_dismisses_deletes_after_the_ack_and_discover_asks_again() {
+        let mut a = host_with_members(&[2, 3]);
+        let round = a.state.discover_round;
+        let handle = a.clients[0].handle;
+        let actions = a.request(Request::RemoveDevice { key: fp(2) });
+        let dismiss = controls_to(&actions, 2).pop().expect("told");
+        assert_eq!(dismiss.op, GroupOp::Dismiss { round });
+        assert!(!a.state.arrangement.contains(&fp(2)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(-1, 0)));
+        assert!(last_store(&actions).unwrap().dismissed.contains(&fp(2)));
+        assert_eq!(a.tile(2), None);
+        // The connection carries the resends until the answer.
+        assert!(connection_changes(&actions).is_empty());
+        let resent = a.advance(GROUP_RESEND_MS);
+        assert_eq!(controls_to(&resent, 2), vec![dismiss.clone()]);
+        let actions = a.control(2, GroupVia::Dial, dismiss.id, GroupOp::DismissAck);
+        assert_eq!(
+            connection_changes(&actions),
+            vec![Action::DeleteClient { handle }]
+        );
+        assert!(controls_to(&a.advance(GROUP_RESEND_MS), 2).is_empty());
+        // It goes on advertising us as its owner: not listed, not created.
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(10_000);
+        assert_eq!(a.tile(2), None);
+        assert_eq!(creates(&a.log).len(), 2);
+        // Next round: it waits for approval again (no automatic re-add).
+        let actions = a.request(Request::Discover);
+        assert_eq!(a.state.discover_round, round + 1);
+        let stored = last_store(&actions).unwrap();
+        assert!(stored.dismissed.is_empty());
+        assert_eq!(stored.discover_round, round + 1);
+        assert!(actions.iter().any(|act| matches!(
+            act,
+            Action::UpdateAdvert(AdvertContent { round: Some(r), .. }) if *r == round + 1
+        )));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert!(creates(&actions).is_empty());
+        let actions = a.allow(2);
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)), "auto placed anew");
+    }
+
+    #[test]
+    fn removal_without_an_answer_deletes_after_five_seconds_or_at_once() {
+        // Connected with group support but silent: resent, then deleted.
+        let mut a = host_with_members(&[2]);
+        let actions = a.request(Request::RemoveDevice { key: fp(2) });
+        assert_eq!(controls_to(&actions, 2).len(), 1);
+        let mut sent = 1;
+        for _ in 0..(DISMISS_MS / GROUP_RESEND_MS - 1) {
+            let actions = a.advance(GROUP_RESEND_MS);
+            sent += controls_to(&actions, 2).len();
+            assert!(connection_changes(&actions).is_empty());
+        }
+        let actions = a.advance(GROUP_RESEND_MS);
+        assert!(matches!(
+            connection_changes(&actions)[..],
+            [Action::DeleteClient { .. }]
+        ));
+        assert_eq!(sent, (DISMISS_MS / GROUP_RESEND_MS) as usize);
+        // Not connected: deleted at once, nothing sent.
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        let actions = a.request(Request::RemoveDevice { key: fp(2) });
+        assert!(controls_to(&actions, 2).is_empty());
+        assert!(matches!(
+            connection_changes(&actions)[..],
+            [Action::DeleteClient { .. }]
+        ));
+        assert!(a.state.dismissed.contains(&fp(2)));
+    }
+
+    #[test]
+    fn removal_of_the_host_or_a_manual_connection_is_ignored() {
+        let manual = KnownClient {
+            handle: 7,
+            fingerprint: None,
+            peer_fingerprint: None,
+            managed: false,
+            hostname: Some("sample-manual".into()),
+            addresses: vec![ip(50)],
+            port: 4252,
+            side: Right,
+            active: true,
+            connected: false,
+            cell: None,
+        };
+        let mut a = Harness::with(1, host_settings(), Vec::new(), vec![manual]);
+        assert_eq!(a.state.arrangement.get("legacy:7"), Some(Cell::new(1, 0)));
+        for key in [fp(1), "legacy:7".to_string(), fp(9)] {
+            let actions = a.request(Request::RemoveDevice { key });
+            assert!(connection_changes(&actions).is_empty());
+        }
+        assert!(a.state.arrangement.contains("legacy:7"));
+        assert!(a.state.dismissed.is_empty());
+    }
+
+    #[test]
+    fn ignore_is_saved_sends_nothing_and_survives_a_restart() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        let actions = a.ignore(2);
+        let stored = last_store(&actions).expect("saved");
+        assert_eq!(stored.dismissed, BTreeSet::from([fp(2)]));
+        assert!(actions.contains(&Action::SaveConfig));
+        assert!(controls_to(&actions, 2).is_empty());
+        assert!(connection_changes(&actions).is_empty());
+        // Restarted with what was saved: still not asked about.
+        let mut b = Harness::with_store(1, host_settings(), stored.clone(), Vec::new(), Vec::new());
+        b.see(advert(2, Role::Member, Some(1)));
+        b.advance(10_000);
+        assert_eq!(b.tile(2), None);
+        assert!(b.log.iter().any(|act| matches!(
+            act,
+            Action::UpdateAdvert(AdvertContent { round: Some(r), .. }) if *r == stored.discover_round
+        )));
+        // ...until the next round.
+        b.request(Request::Discover);
+        assert_eq!(b.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(b.state.discover_round, stored.discover_round + 1);
+    }
+
+    #[test]
+    fn managed_client_deleted_in_the_settings_is_saved_as_dismissed() {
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.clients.clear();
+        let actions = a.run(Input::Clients(Vec::new()));
+        assert!(last_store(&actions).unwrap().dismissed.contains(&fp(2)));
+        assert!(!a.state.arrangement.contains(&fp(2)));
+    }
+
+    #[test]
+    fn member_removed_by_its_host_goes_home_until_the_next_round() {
+        let mut b = joined_member();
+        b.see(host_advert(1, 3));
+        b.run(Input::IncomingConnected { fingerprint: fp(1) });
+        let actions = b.control(1, GroupVia::Listen, 5, GroupOp::Dismiss { round: 3 });
+        let ack = position(&actions, |a| matches!(a, Action::SendGroup { .. })).unwrap();
+        let close = position(&actions, |a| {
+            *a == Action::CloseIncoming { fingerprint: fp(1) }
+        })
+        .expect("session closed");
+        assert!(ack < close, "acknowledged before the session goes");
+        assert!(actions.contains(&Action::Unauthorize { fingerprint: fp(1) }));
+        assert_eq!(controls_to(&actions, 1)[0].op, GroupOp::DismissAck);
+        assert_eq!(b.state.role(), Role::Standby);
+        assert_eq!(b.state.settings().owner, None);
+        let stored = last_store(&actions).unwrap();
+        assert_eq!(stored.declined_rounds, BTreeMap::from([(fp(1), 3)]));
+        // Repeated (the session is gone, it is no longer the owner): nothing.
+        let again = b.control(1, GroupVia::Listen, 5, GroupOp::Dismiss { round: 3 });
+        assert!(again.is_empty());
+        // Same round: no join, no question (S10).
+        b.see(host_advert(1, 3));
+        b.advance(60_000);
+        assert_eq!(authorizes(&b.log), vec![fp(1)], "only the first join");
+        assert_eq!(prompt_of(&b), JoinPrompt::None);
+        // The host started a round: a candidate again.
+        b.see(host_advert(1, 4));
+        b.advance(OBSERVATION_MS);
+        assert_eq!(authorizes(&b.log), vec![fp(1), fp(1)]);
+        assert!(b.state.declined_rounds.is_empty());
+    }
+
+    #[test]
+    fn group_frames_from_anyone_but_the_owner_or_a_member_are_dropped() {
+        // Member side (S06): only the owner, only over its own session.
+        let mut b = joined_member();
+        for (from, via) in [(9, GroupVia::Listen), (1, GroupVia::Dial)] {
+            let actions = b.control(from, via, 1, GroupOp::Dismiss { round: 1 });
+            assert!(actions.is_empty(), "{actions:?}");
+        }
+        assert_eq!(b.state.role(), Role::Member);
+        // Host side (S07): only computers of the arrangement.
+        let mut a = host_with_members(&[2]);
+        a.see(advert(4, Role::Member, Some(1)));
+        for from in [4, 9] {
+            let actions = a.control(from, GroupVia::Dial, 1, GroupOp::TakeoverRequest);
+            assert!(controls_to(&actions, from).is_empty());
+        }
+        let layout = layouts_to(&a.log, 2).pop().unwrap();
+        let actions = a.run(Input::GroupFrame {
+            from: fp(2),
+            via: GroupVia::Dial,
+            msg: ProtoEvent::GroupLayout(layout),
+        });
+        assert!(actions.is_empty(), "{actions:?}");
+    }
+
+    // ----- pushing the arrangement --------------------------------------
+
+    #[test]
+    fn arrangement_is_pushed_until_the_matching_ack() {
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.connect_client(2, true);
+        let actions = a.caps(2, true);
+        let parts = layouts_to(&actions, 2);
+        assert_eq!(parts.len(), 1);
+        let part = &parts[0];
+        assert_eq!((part.epoch, part.seq), (0, a.state.seq));
+        assert_eq!((part.part, part.parts), (0, 1));
+        assert_eq!(part.host_fp, fingerprint_bytes(&fp(1)).unwrap());
+        let entries: Vec<(String, i16, i16, &str)> = part
+            .entries
+            .iter()
+            .map(|e| (fingerprint_text(&e.fp), e.x, e.y, e.name.as_str()))
+            .collect();
+        assert_eq!(
+            entries,
+            vec![(fp(1), 0, 0, "sample-1"), (fp(2), 1, 0, "sample-2")]
+        );
+        assert!(layouts_to(&a.advance(GROUP_RESEND_MS - 1), 2).is_empty());
+        assert_eq!(layouts_to(&a.advance(1), 2).len(), 1);
+        // An acknowledgement of another version does not stop it.
+        let seq = a.state.seq;
+        a.control(
+            2,
+            GroupVia::Dial,
+            0,
+            GroupOp::LayoutAck {
+                epoch: 0,
+                seq: seq - 1,
+            },
+        );
+        assert_eq!(layouts_to(&a.advance(GROUP_RESEND_MS), 2).len(), 1);
+        a.control(2, GroupVia::Dial, 0, GroupOp::LayoutAck { epoch: 0, seq });
+        assert!(layouts_to(&a.advance(5_000), 2).is_empty());
+        // A change is pushed at once; nothing to a member not connected.
+        let actions = a.see_and_allow(advert(3, Role::Member, Some(1)));
+        let parts = layouts_to(&actions, 2);
+        assert_eq!(parts.last().unwrap().seq, a.state.seq);
+        assert!(layouts_to(&a.log, 3).is_empty());
+        // Reconnecting starts over.
+        a.control(
+            2,
+            GroupVia::Dial,
+            0,
+            GroupOp::LayoutAck {
+                epoch: 0,
+                seq: a.state.seq,
+            },
+        );
+        assert_eq!(layouts_to(&a.caps(2, true), 2).len(), 1);
+        // Old versions get nothing.
+        a.connect_client(3, true);
+        assert!(layouts_to(&a.caps(3, false), 3).is_empty());
+    }
+
+    #[test]
+    fn member_keeps_newer_arrangements_and_acknowledges() {
+        let mut a = host_with_members(&[2]);
+        let mut b = member_of(&mut a, 2);
+        let stored = last_store(&b.log).expect("saved").arrangement.unwrap();
+        assert_eq!(stored.cells, arrangement(&[(1, 0, 0), (2, 1, 0)]));
+        assert_eq!(stored.info[&fp(1)].name, "sample-1");
+        let version = (stored.epoch, stored.seq);
+        let entry = |n: u8, x: i16, y: i16| GroupLayoutEntry {
+            fp: fingerprint_bytes(&fp(n)).unwrap(),
+            x,
+            y,
+            os: GroupOs::Linux,
+            name: format!("sample-{n}"),
+        };
+        let part = |seq: u32, from: u8, entries: Vec<GroupLayoutEntry>| GroupLayoutPart {
+            epoch: version.0,
+            seq,
+            part: 0,
+            parts: 1,
+            host_fp: fingerprint_bytes(&fp(from)).unwrap(),
+            entries,
+        };
+        let deliver = |b: &mut Harness, from: u8, p: GroupLayoutPart| {
+            b.run(Input::GroupFrame {
+                from: fp(from),
+                via: GroupVia::Listen,
+                msg: ProtoEvent::GroupLayout(p),
+            })
+        };
+        // Same version: acknowledged again, unchanged.
+        let actions = deliver(
+            &mut b,
+            1,
+            part(version.1, 1, vec![entry(1, 0, 0), entry(2, 0, 1)]),
+        );
+        assert_eq!(
+            controls_to(&actions, 1),
+            vec![GroupControl {
+                id: 0,
+                op: GroupOp::LayoutAck {
+                    epoch: version.0,
+                    seq: version.1
+                }
+            }]
+        );
+        assert_eq!(b.state.arrangement.get(&fp(2)), Some(Cell::new(1, 0)));
+        // Older: neither taken nor acknowledged.
+        let actions = deliver(
+            &mut b,
+            1,
+            part(version.1 - 1, 1, vec![entry(1, 0, 0), entry(2, 0, 1)]),
+        );
+        assert!(actions.is_empty());
+        // Broken ones: host not at the origin, split, duplicate, another
+        // host's fingerprint, another sender.
+        for (from, p) in [
+            (
+                1,
+                part(version.1 + 1, 1, vec![entry(1, 1, 0), entry(2, 0, 0)]),
+            ),
+            (
+                1,
+                part(version.1 + 1, 1, vec![entry(1, 0, 0), entry(2, 2, 0)]),
+            ),
+            (
+                1,
+                part(version.1 + 1, 1, vec![entry(1, 0, 0), entry(1, 1, 0)]),
+            ),
+            (
+                1,
+                part(version.1 + 1, 9, vec![entry(9, 0, 0), entry(2, 1, 0)]),
+            ),
+            (
+                9,
+                part(version.1 + 1, 9, vec![entry(9, 0, 0), entry(2, 1, 0)]),
+            ),
+        ] {
+            let actions = deliver(&mut b, from, p);
+            assert!(actions.is_empty(), "{actions:?}");
+        }
+        // Newer: taken, saved, acknowledged.
+        let actions = deliver(
+            &mut b,
+            1,
+            part(version.1 + 1, 1, vec![entry(1, 0, 0), entry(2, 0, 1)]),
+        );
+        assert_eq!(b.state.arrangement.get(&fp(2)), Some(Cell::new(0, 1)));
+        assert_eq!(
+            last_store(&actions).unwrap().arrangement.unwrap().seq,
+            version.1 + 1
+        );
+        assert_eq!(controls_to(&actions, 1).len(), 1);
+    }
+
+    // ----- identify ------------------------------------------------------
+
+    #[test]
+    fn identify_reaches_the_members_screen() {
+        let mut a = host_with_members(&[2]);
+        let actions = a.request(Request::IdentifyDevice { key: fp(2) });
+        let sent = controls_to(&actions, 2);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(
+            sent[0].op,
+            GroupOp::Identify {
+                secs: IDENTIFY_SECS
+            }
+        );
+        assert!(a.tile(2).unwrap().group);
+        let mut b = member_of(&mut a, 2);
+        let actions = b.control(1, GroupVia::Listen, sent[0].id, sent[0].op.clone());
+        assert_eq!(
+            actions,
+            vec![Action::ShowIdentify {
+                name: "sample-2".into(),
+                secs: IDENTIFY_SECS
+            }]
+        );
+        // From another computer: nothing.
+        assert!(
+            b.control(9, GroupVia::Listen, 3, GroupOp::Identify { secs: 4 })
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn old_versions_get_no_identify_and_cannot_take_over() {
+        // Host side: the member's Hello has no group support.
+        let mut a = Harness::host(1);
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.connect_client(2, true);
+        a.caps(2, false);
+        assert!(!a.tile(2).unwrap().group);
+        assert!(controls_to(&a.request(Request::IdentifyDevice { key: fp(2) }), 2).is_empty());
+        // Offline (no session): not either.
+        a.see_and_allow(advert(3, Role::Member, Some(1)));
+        a.caps(3, true);
+        assert!(controls_to(&a.request(Request::IdentifyDevice { key: fp(3) }), 3).is_empty());
+        // Member side: the host is too old to hand over.
+        let mut b = joined_member();
+        b.run(Input::IncomingConnected { fingerprint: fp(1) });
+        b.caps(1, false);
+        assert_eq!(
+            b.state.takeover_status(),
+            TakeOverStatus::Unavailable(TakeOverBlock::HostTooOld)
+        );
+        assert!(controls_to(&b.request(Request::TakeOverHost), 1).is_empty());
+    }
+
+    // ----- hand-over -------------------------------------------------------
+
+    #[test]
+    fn take_over_status_follows_the_host_and_the_answers() {
+        let mut b = joined_member();
+        let status = |b: &Harness| b.state.takeover_status();
+        assert_eq!(
+            status(&b),
+            TakeOverStatus::Unavailable(TakeOverBlock::HostOffline)
+        );
+        b.run(Input::IncomingConnected { fingerprint: fp(1) });
+        b.caps(1, true);
+        assert_eq!(status(&b), TakeOverStatus::Available);
+        // No answer within three seconds.
+        let actions = b.request(Request::TakeOverHost);
+        assert!(events(&actions).contains_take_over(TakeOverStatus::InProgress));
+        assert_eq!(
+            controls_to(&b.advance(GROUP_RESEND_MS), 1).len(),
+            1,
+            "resent"
+        );
+        b.advance(TAKEOVER_REQUEST_MS - GROUP_RESEND_MS - 1);
+        assert_eq!(status(&b), TakeOverStatus::InProgress);
+        let actions = b.advance(1);
+        assert!(
+            events(&actions).contains_take_over(TakeOverStatus::Failed(TakeOverFailure::NoAnswer))
+        );
+        assert!(
+            controls_to(&b.advance(GROUP_RESEND_MS), 1).is_empty(),
+            "no more resends"
+        );
+        // Declined because busy, then for another reason.
+        let request = controls_to(&b.request(Request::TakeOverHost), 1)
+            .pop()
+            .unwrap();
+        b.control(
+            1,
+            GroupVia::Listen,
+            request.id,
+            GroupOp::TakeoverDeny {
+                reason: TakeoverDenyReason::Busy,
+            },
+        );
+        assert_eq!(status(&b), TakeOverStatus::Unavailable(TakeOverBlock::Busy));
+        b.advance(TAKEOVER_BUSY_MS);
+        assert_eq!(status(&b), TakeOverStatus::Available);
+        let request = controls_to(&b.request(Request::TakeOverHost), 1)
+            .pop()
+            .unwrap();
+        b.control(
+            1,
+            GroupVia::Listen,
+            request.id,
+            GroupOp::TakeoverDeny {
+                reason: TakeoverDenyReason::NotMember,
+            },
+        );
+        assert_eq!(status(&b), TakeOverStatus::Failed(TakeOverFailure::Denied));
+        // The host goes away: not possible (S11).
+        b.run(Input::IncomingDisconnected { fingerprint: fp(1) });
+        assert_eq!(
+            status(&b),
+            TakeOverStatus::Unavailable(TakeOverBlock::HostOffline)
+        );
+        // Sync carries V09 on a member only.
+        assert!(events(&b.state.sync()).contains_take_over(status(&b)));
+        let mut a = Harness::host(1);
+        assert!(
+            !events(&a.state.sync())
+                .iter()
+                .any(|e| matches!(e, FrontendEvent::TakeOver(_)))
+        );
+    }
+
+    trait TakeOverEvents {
+        fn contains_take_over(&self, status: TakeOverStatus) -> bool;
+    }
+
+    impl TakeOverEvents for Vec<FrontendEvent> {
+        fn contains_take_over(&self, status: TakeOverStatus) -> bool {
+            self.iter()
+                .any(|e| matches!(e, FrontendEvent::TakeOver(s) if *s == status))
+        }
+    }
+
+    #[test]
+    fn host_declines_a_take_over_it_cannot_grant() {
+        let mut a = host_with_members(&[2, 3]);
+        // Not connected any more.
+        a.connect_client(3, false);
+        let actions = a.control(3, GroupVia::Dial, 7, GroupOp::TakeoverRequest);
+        assert_eq!(
+            controls_to(&actions, 3)[0].op,
+            GroupOp::TakeoverDeny {
+                reason: TakeoverDenyReason::NotMember
+            }
+        );
+        // Busy with another hand-over.
+        a.connect_client(3, true);
+        a.control(2, GroupVia::Dial, 8, GroupOp::TakeoverRequest);
+        let actions = a.control(3, GroupVia::Dial, 9, GroupOp::TakeoverRequest);
+        assert_eq!(
+            controls_to(&actions, 3)[0].op,
+            GroupOp::TakeoverDeny {
+                reason: TakeoverDenyReason::Busy
+            }
+        );
+    }
+
+    #[test]
+    fn hand_over_from_a_to_b_with_c_following() {
+        let (mut a, mut b, mut c) = group_of_three();
+        // Step 1–2 on A: saved before answering, epoch + 1.
+        let (grant, granted) = grant(&mut a, &mut b);
+        let saved = position(
+            &granted,
+            |x| matches!(x, Action::StoreArrangement(s) if s.handover_to == Some(fp(2))),
+        )
+        .expect("hand-over saved");
+        let sent = position(&granted, |x| matches!(x, Action::SendGroup { .. })).unwrap();
+        assert!(saved < sent);
+        assert_eq!(grant.op, GroupOp::TakeoverGrant { epoch: 1 });
+        assert_eq!(b.state.takeover_status(), TakeOverStatus::InProgress);
+
+        // Step 1 on B: saved, acknowledged, then advertised as host.
+        let before = b.log.len();
+        let took = b.control(1, GroupVia::Listen, grant.id, grant.op.clone());
+        let store = position(&took, |x| {
+            matches!(x, Action::StoreArrangement(s)
+                if s.handover_approved == BTreeSet::from([fp(1), fp(3)]))
+        })
+        .expect("members saved as allowed");
+        let settings = position(
+            &took,
+            |x| matches!(x, Action::StoreSettings(s) if s.role == Role::Host),
+        )
+        .expect("role saved");
+        let ack = position(&took, |x| matches!(x, Action::SendGroup { .. })).unwrap();
+        let advertised = position(
+            &took,
+            |x| matches!(x, Action::UpdateAdvert(c) if c.role == Role::Host),
+        )
+        .expect("advertised as host");
+        assert!(store < ack && settings < ack && ack < advertised);
+        assert_eq!(controls_to(&took, 1)[0].op, GroupOp::TakeoverGrantAck);
+        assert_eq!(b.state.role(), Role::Host);
+        assert_eq!(
+            b.state.arrangement,
+            arrangement(&[(2, 0, 0), (1, -1, 0), (3, -2, 0)])
+        );
+        assert_eq!((b.state.epoch, b.state.seq), (1, 0));
+        // A repeated grant is acknowledged again.
+        let again = b.control(1, GroupVia::Listen, grant.id, grant.op.clone());
+        assert_eq!(controls_to(&again, 1)[0].op, GroupOp::TakeoverGrantAck);
+
+        // Step 3 on A: the acknowledgement makes it tell C; it stays the
+        // host with its connections meanwhile.
+        let ack = controls_to(&took, 1).pop().unwrap();
+        let told = a.control(2, GroupVia::Dial, ack.id, ack.op);
+        a.see(advert(2, Role::Host, None));
+        let transfer = controls_to(&told, 3).pop().expect("C told");
+        assert_eq!(
+            transfer.op,
+            GroupOp::OwnerTransfer {
+                new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+                name: "sample-2".into()
+            }
+        );
+        assert!(controls_to(&told, 2).is_empty());
+        assert_eq!(a.state.role(), Role::Host);
+        assert!(a.clients.iter().all(|c| c.active));
+
+        // Step 6 on C: acknowledged, then switched.
+        let followed = c.control(1, GroupVia::Listen, transfer.id, transfer.op.clone());
+        let acked = position(&followed, |x| matches!(x, Action::SendGroup { .. })).unwrap();
+        let closed = position(&followed, |x| {
+            *x == Action::CloseIncoming { fingerprint: fp(1) }
+        })
+        .unwrap();
+        assert!(acked < closed);
+        assert_eq!(authorizes(&followed), vec![fp(2)]);
+        assert_eq!(c.state.settings().owner, Some(fp(2)));
+
+        // Step 4 on A: everyone answered, a member of B now.
+        let c_ack = controls_to(&followed, 1).pop().unwrap();
+        let done = a.control(3, GroupVia::Dial, c_ack.id, c_ack.op);
+        assert_eq!(authorizes(&done), vec![fp(2)]);
+        assert_eq!(a.state.role(), Role::Member);
+        assert_eq!(a.state.settings().owner, Some(fp(2)));
+        assert!(a.clients.iter().all(|c| !c.active));
+        assert_eq!(last_store(&done).unwrap().handover_to, None);
+        assert_eq!(a.state.arrangement.get(&fp(2)), Some(Cell::ORIGIN));
+
+        // Step 5 on B: only A's authorization goes, once A is a member.
+        b.see(advert(3, Role::Member, Some(2)));
+        assert!(!cuts_sessions(&b.log[before..]));
+        let fin = b.see(advert(1, Role::Member, Some(2)));
+        let cut: Vec<&Action> = fin
+            .iter()
+            .filter(|x| matches!(x, Action::Unauthorize { .. } | Action::CloseIncoming { .. }))
+            .collect();
+        assert_eq!(cut, vec![&Action::Unauthorize { fingerprint: fp(1) }]);
+
+        // Step 7 on B: both connected in their cells, without asking.
+        let created: Vec<(String, Cell)> = b
+            .log
+            .iter()
+            .filter_map(|x| match x {
+                Action::CreateClient {
+                    fingerprint, cell, ..
+                } => Some((fingerprint.clone(), *cell)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            created,
+            vec![(fp(3), Cell::new(-2, 0)), (fp(1), Cell::new(-1, 0))]
+        );
+        assert!(!ever_waiting_for_approval(&b.log, 1));
+        assert!(!ever_waiting_for_approval(&b.log, 3));
+        // Their connections are the record from now on.
+        assert!(b.state.handover_approved.is_empty());
+        assert!(last_store(&b.log).unwrap().handover_approved.is_empty());
+        // Anyone new still waits for approval.
+        b.see(advert(4, Role::Member, Some(2)));
+        assert_eq!(b.status_of(4), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn new_host_cuts_no_session_before_the_old_host_is_a_member() {
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        let before = b.log.len();
+        b.control(1, GroupVia::Listen, grant.id, grant.op);
+        // A still advertises the host role, comes and goes, connects.
+        b.see(advert(1, Role::Host, None));
+        b.run(Input::IncomingConnected { fingerprint: fp(1) });
+        b.remove(1);
+        b.advance(60_000);
+        b.see(advert(1, Role::Host, None));
+        b.advance(60_000);
+        assert!(!cuts_sessions(&b.log[before..]), "{:?}", &b.log[before..]);
+        assert!(b.is_authorized(1));
+        // A member of somebody else is no reason either.
+        b.see(advert(1, Role::Member, Some(9)));
+        assert!(!cuts_sessions(&b.log[before..]));
+        let fin = b.see(advert(1, Role::Member, Some(2)));
+        assert!(fin.contains(&Action::Unauthorize { fingerprint: fp(1) }));
+        assert!(
+            !fin.iter()
+                .any(|x| matches!(x, Action::CloseIncoming { .. }))
+        );
+        assert!(!b.is_authorized(1));
+    }
+
+    #[test]
+    fn member_acknowledges_owner_transfer_before_closing_the_old_session() {
+        let (_, _, mut c) = group_of_three();
+        let op = GroupOp::OwnerTransfer {
+            new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+            name: "sample-2".into(),
+        };
+        let actions = c.control(1, GroupVia::Listen, 42, op.clone());
+        let acked = position(&actions, |x| {
+            matches!(
+                x,
+                Action::SendGroup {
+                    msg: ProtoEvent::GroupControl(GroupControl {
+                        id: 42,
+                        op: GroupOp::OwnerTransferAck
+                    }),
+                    ..
+                }
+            )
+        })
+        .unwrap();
+        let closed = position(&actions, |x| {
+            *x == Action::CloseIncoming { fingerprint: fp(1) }
+        })
+        .unwrap();
+        let unauth = position(&actions, |x| {
+            *x == Action::Unauthorize { fingerprint: fp(1) }
+        })
+        .unwrap();
+        assert!(acked < closed && acked < unauth);
+        // Repeated (the old host is no longer the owner): carried out once.
+        let again = c.control(1, GroupVia::Listen, 42, op);
+        assert!(authorizes(&again).is_empty());
+        assert_eq!(authorizes(&c.log), vec![fp(1), fp(2)]);
+    }
+
+    #[test]
+    fn owner_transfer_is_not_followed_without_its_conditions() {
+        let op = |n: u8| GroupOp::OwnerTransfer {
+            new_fp: fingerprint_bytes(&fp(n)).unwrap(),
+            name: format!("sample-{n}"),
+        };
+        // To a computer outside the saved arrangement.
+        let (_, _, mut c) = group_of_three();
+        let actions = c.control(1, GroupVia::Listen, 1, op(9));
+        assert_eq!(controls_to(&actions, 1)[0].op, GroupOp::OwnerTransferAck);
+        assert!(authorizes(&actions).is_empty());
+        assert_eq!(c.state.settings().owner, Some(fp(1)));
+        // From another computer: not even acknowledged.
+        let actions = c.control(2, GroupVia::Listen, 2, op(2));
+        assert!(actions.is_empty());
+        // Disconnected by the user: no owner, nothing applies.
+        c.request(Request::DisconnectFromHost);
+        let actions = c.control(1, GroupVia::Listen, 3, op(2));
+        assert!(authorizes(&actions).is_empty());
+    }
+
+    #[test]
+    fn following_asks_when_confirmation_is_on() {
+        let (_, _, mut c) = group_of_three();
+        c.request(Request::SetRequireJoinConfirm(true));
+        let actions = c.control(
+            1,
+            GroupVia::Listen,
+            1,
+            GroupOp::OwnerTransfer {
+                new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+                name: "sample-2".into(),
+            },
+        );
+        assert_eq!(controls_to(&actions, 1)[0].op, GroupOp::OwnerTransferAck);
+        assert!(authorizes(&actions).is_empty());
+        assert_eq!(prompt_of(&c), JoinPrompt::Confirm { fingerprint: fp(2) });
+        c.see(advert(2, Role::Host, None));
+        c.advance(10_000);
+        assert_eq!(prompt_of(&c), JoinPrompt::Confirm { fingerprint: fp(2) });
+        c.see(advert(1, Role::Member, Some(2)));
+        let actions = c.request(Request::JoinHost(fp(2)));
+        assert_eq!(authorizes(&actions), vec![fp(2)]);
+        assert_eq!(prompt_of(&c), JoinPrompt::None);
+    }
+
+    /// Member 4 of host 1 that missed the hand-over to 2.
+    fn away_during_handover(confirm: bool, members: &[(u8, i32, i32)]) -> Harness {
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 0,
+                seq: 3,
+                cells: arrangement(members),
+                info: BTreeMap::new(),
+            }),
+            ..GroupStore::default()
+        };
+        let settings = GroupSettings {
+            role: Role::Member,
+            owner: Some(fp(1)),
+            owner_name: Some("sample-1".into()),
+            require_join_confirm: confirm,
+            suspended: false,
+        };
+        let authorized = vec![AuthorizedEntry {
+            fingerprint: fp(1),
+            name: "sample-1".into(),
+        }];
+        Harness::with_store(4, settings, store, authorized, Vec::new())
+    }
+
+    #[test]
+    fn member_back_after_the_handover_follows_the_new_host() {
+        let members = [(1, 0, 0), (2, 1, 0), (4, -1, 0)];
+        let mut d = away_during_handover(false, &members);
+        // It saw several hosts this run: following does not care (S09).
+        d.see(advert(8, Role::Host, None));
+        d.see(advert(9, Role::Host, None));
+        d.remove(8);
+        d.remove(9);
+        d.see(advert(1, Role::Member, Some(2)));
+        let actions = d.see(advert(2, Role::Host, None));
+        assert_eq!(authorizes(&actions), vec![fp(2)]);
+        assert!(actions.contains(&Action::Unauthorize { fingerprint: fp(1) }));
+        assert_eq!(d.state.settings().owner, Some(fp(2)));
+        assert_eq!(d.state.role(), Role::Member);
+        // With confirmation on: asked instead.
+        let mut d = away_during_handover(true, &members);
+        d.see(advert(1, Role::Member, Some(2)));
+        d.see(advert(2, Role::Host, None));
+        assert!(authorizes(&d.log).is_empty());
+        assert_eq!(prompt_of(&d), JoinPrompt::Confirm { fingerprint: fp(2) });
+        // The new host is not in its arrangement: the 002 rules (asked
+        // about only after the observation window).
+        let mut d = away_during_handover(false, &[(1, 0, 0), (4, -1, 0)]);
+        d.see(advert(1, Role::Member, Some(2)));
+        d.see(advert(2, Role::Host, None));
+        assert!(authorizes(&d.log).is_empty());
+        d.advance(OBSERVATION_MS);
+        assert!(authorizes(&d.log).is_empty());
+        assert_eq!(prompt_of(&d), JoinPrompt::Confirm { fingerprint: fp(2) });
+    }
+
+    #[test]
+    fn old_host_counts_the_new_host_advertising_as_its_acknowledgement() {
+        let (mut a, mut b, _) = group_of_three();
+        let (_, _) = grant(&mut a, &mut b);
+        // Every acknowledgement lost; B is seen advertising as host.
+        let actions = a.see(advert(2, Role::Host, None));
+        assert_eq!(controls_to(&actions, 3).len(), 1, "C told");
+        assert!(
+            controls_to(&a.advance(GROUP_RESEND_MS), 2).is_empty(),
+            "grant no longer resent"
+        );
+        // C never answers: a member of B after five seconds.
+        a.advance(OWNER_TRANSFER_MS - GROUP_RESEND_MS - 1);
+        assert_eq!(a.state.role(), Role::Host);
+        let actions = a.advance(1);
+        assert_eq!(authorizes(&actions), vec![fp(2)]);
+        assert_eq!(a.state.role(), Role::Member);
+    }
+
+    #[test]
+    fn old_host_withdraws_an_unconfirmed_grant_after_five_seconds() {
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        let mut resent = 0;
+        for _ in 0..(HANDOVER_CONFIRM_MS / GROUP_RESEND_MS - 1) {
+            let actions = a.advance(GROUP_RESEND_MS);
+            resent += controls_to(&actions, 2)
+                .iter()
+                .filter(|c| c.op == grant.op)
+                .count();
+            assert_eq!(a.state.handover_to, Some(fp(2)));
+        }
+        assert!(resent >= 8);
+        let actions = a.advance(GROUP_RESEND_MS);
+        assert_eq!(a.state.handover_to, None);
+        assert_eq!(last_store(&actions).unwrap().handover_to, None);
+        assert_eq!(a.state.role(), Role::Host);
+        assert!(authorizes(&a.log).is_empty());
+        // Back to pushing the arrangement, in the new epoch.
+        let parts = layouts_to(&a.advance(GROUP_RESEND_MS), 3);
+        assert_eq!(parts.last().map(|p| (p.epoch, p.seq)), Some((1, 0)));
+    }
+
+    #[test]
+    fn old_host_restarted_mid_handover_continues_or_withdraws() {
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 1,
+                seq: 0,
+                cells: arrangement(&[(1, 0, 0), (2, 1, 0)]),
+                info: BTreeMap::new(),
+            }),
+            handover_to: Some(fp(2)),
+            ..GroupStore::default()
+        };
+        // B is advertising as host: carry on and become its member.
+        let mut a = Harness::with_store(1, host_settings(), store.clone(), Vec::new(), Vec::new());
+        assert_eq!(a.state.role(), Role::Host);
+        let actions = a.see(advert(2, Role::Host, None));
+        assert_eq!(authorizes(&actions), vec![fp(2)]);
+        assert_eq!(a.state.role(), Role::Member);
+        assert_eq!(last_store(&actions).unwrap().handover_to, None);
+        // B is not around: withdrawn, still the host.
+        let mut a = Harness::with_store(1, host_settings(), store, Vec::new(), Vec::new());
+        a.advance(HANDOVER_CONFIRM_MS - 1);
+        assert_eq!(a.state.handover_to, Some(fp(2)));
+        let actions = a.advance(1);
+        assert_eq!(last_store(&actions).unwrap().handover_to, None);
+        assert_eq!(a.state.role(), Role::Host);
+        assert!(authorizes(&a.log).is_empty());
+    }
+
+    #[test]
+    fn new_host_restarted_still_connects_inherited_members_without_asking() {
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 1,
+                seq: 0,
+                cells: arrangement(&[(2, 0, 0), (1, -1, 0), (3, 1, 0)]),
+                info: BTreeMap::new(),
+            }),
+            handover_approved: BTreeSet::from([fp(1), fp(3)]),
+            ..GroupStore::default()
+        };
+        let mut b = Harness::with_store(2, host_settings(), store, Vec::new(), Vec::new());
+        // Away members keep their cells meanwhile.
+        assert_eq!(b.tile(3).unwrap().cell, Some(Cell::new(1, 0)));
+        let actions = b.see(advert(3, Role::Member, Some(2)));
+        assert!(actions.iter().any(|x| matches!(
+            x,
+            Action::CreateClient { fingerprint, cell, .. }
+                if *fingerprint == fp(3) && *cell == Cell::new(1, 0)
+        )));
+        assert!(!ever_waiting_for_approval(&b.log, 3));
+        assert_eq!(b.state.handover_approved, BTreeSet::from([fp(1)]));
+        assert_eq!(
+            last_store(&actions).unwrap().handover_approved,
+            BTreeSet::from([fp(1)])
+        );
+        // Removing one also drops it from the list.
+        b.request(Request::RemoveDevice { key: fp(1) });
+        assert!(b.state.handover_approved.is_empty());
+        b.see(advert(1, Role::Member, Some(2)));
+        assert_eq!(b.tile(1), None);
+        assert_eq!(creates(&b.log), vec![fp(3)]);
+    }
+
+    #[test]
+    fn wallpaper_shows_in_the_identity_and_on_the_tiles() {
+        let mut b = Harness::standby(2);
+        let thumb = Thumb::new([7; 120]);
+        let actions = b.run(Input::Wallpaper(Some(thumb.clone())));
+        assert!(events(&actions).iter().any(|e| matches!(
+            e,
+            FrontendEvent::LocalIdentity(id) if id.wallpaper.as_ref() == Some(&thumb)
+        )));
+        // A new name or address does not drop it.
+        let renamed = LocalIdentity {
+            name: "sample-renamed".into(),
+            ..identity(2)
+        };
+        let actions = b.run(Input::LocalIdentity(renamed));
+        assert!(events(&actions).iter().any(|e| matches!(
+            e,
+            FrontendEvent::LocalIdentity(id)
+                if id.name == "sample-renamed" && id.wallpaper.as_ref() == Some(&thumb)
+        )));
+        // The host shows the members' wallpaper.
+        let mut a = Harness::host(1);
+        a.see(Advert {
+            wallpaper: Some(thumb.clone()),
+            ..advert(3, Role::Member, Some(1))
+        });
+        assert_eq!(a.tile(3).unwrap().wallpaper, Some(thumb));
+    }
+
+    #[test]
+    fn reachable_is_false_only_around_an_offline_computer() {
+        // Host 1; 2 at (1,0); 3 at (1,1) below 2. With 2 offline, 3 can only
+        // be reached around a corner.
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 0,
+                seq: 1,
+                cells: arrangement(&[(1, 0, 0), (2, 1, 0), (3, 1, 1)]),
+                info: BTreeMap::new(),
+            }),
+            ..GroupStore::default()
+        };
+        let client = |handle: ClientHandle, n: u8, side: Position| KnownClient {
+            handle,
+            fingerprint: Some(fp(n)),
+            peer_fingerprint: None,
+            managed: true,
+            hostname: None,
+            addresses: vec![ip(n)],
+            port: 4300 + u16::from(n),
+            side,
+            active: true,
+            connected: false,
+            cell: None,
+        };
+        let clients = vec![client(0, 2, Right), client(1, 3, Right)];
+        let mut a = Harness::with_store(1, host_settings(), store, Vec::new(), clients);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        a.connect_client(3, true);
+        a.caps(3, true);
+        assert!(!a.tile(3).unwrap().reachable);
+        assert!(a.tile(2).unwrap().reachable, "offline counts as reachable");
+        a.connect_client(2, true);
+        a.caps(2, true);
+        assert!(a.tile(3).unwrap().reachable);
     }
 }

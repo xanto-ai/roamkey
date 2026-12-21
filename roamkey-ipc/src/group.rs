@@ -9,7 +9,7 @@ use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientHandle, Position};
+use crate::{ClientHandle, Position, arrangement::Cell, thumb::Thumb};
 
 /// What this computer currently is (G01).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -44,6 +44,11 @@ pub struct LocalIdentity {
     /// Certificate fingerprint of this computer.
     pub fingerprint: String,
     pub os: DeviceOs,
+    /// Colour blocks of this computer's desktop wallpaper (feature 003,
+    /// G03); the host draws its own tile with them. `None` when the
+    /// wallpaper cannot be read.
+    #[serde(default)]
+    pub wallpaper: Option<Thumb>,
 }
 
 /// Connection state of the host a member belongs to.
@@ -121,8 +126,62 @@ pub struct DeviceTile {
     pub os: Option<DeviceOs>,
     pub address: Option<IpAddr>,
     /// `None` while waiting to be arranged (or not part of the group).
+    ///
+    /// Transitional (feature 003, until the frontend uses `cell`): the
+    /// side of the host the computer is directly next to, `None` when
+    /// its cell does not touch the host.
     pub side: Option<Position>,
     pub status: DeviceStatus,
+    /// Cell on the arrangement grid (feature 003, G07). Always `None` for
+    /// [`DeviceStatus::WaitingConfirm`] and [`DeviceStatus::WaitingApproval`]
+    /// entries: those are not part of the arrangement.
+    #[serde(default)]
+    pub cell: Option<Cell>,
+    /// Colour blocks of the computer's wallpaper, from its advertisement;
+    /// `None` when it publishes none (the tile then uses its own gradient).
+    #[serde(default)]
+    pub wallpaper: Option<Thumb>,
+    /// `false` while the computer is online but the cursor cannot get to
+    /// it (only around a corner past an offline computer).
+    #[serde(default)]
+    pub reachable: bool,
+    /// The computer's session announced group support (`CAP_GROUP_V1`):
+    /// its tile offers "Identify".
+    #[serde(default)]
+    pub group: bool,
+}
+
+/// Whether "make this the host instead" is possible on a member (G15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TakeOverStatus {
+    Available,
+    Unavailable(TakeOverBlock),
+    /// A request was sent and no answer has arrived yet.
+    InProgress,
+    /// The last attempt failed.
+    Failed(TakeOverFailure),
+}
+
+/// Why taking over is not possible right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TakeOverBlock {
+    /// This computer is not a member.
+    NotMember,
+    /// The host it belongs to is not online and connected.
+    HostOffline,
+    /// The host runs a version without group support.
+    HostTooOld,
+    /// The host is handing over to another computer.
+    Busy,
+}
+
+/// How a take-over attempt failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TakeOverFailure {
+    /// The host did not answer in time.
+    NoAnswer,
+    /// The host declined.
+    Denied,
 }
 
 /// Order in which discovered computers are placed around the host.
@@ -210,6 +269,28 @@ pub fn normalize_fingerprint(raw: &str) -> Option<String> {
         out.push(lo.to_ascii_lowercase());
     }
     (groups == FINGERPRINT_BYTES).then_some(out)
+}
+
+/// The 32 raw bytes of a fingerprint in any form
+/// [`normalize_fingerprint`] accepts (the wire format of `GroupLayout`
+/// and `OwnerTransfer`, contracts 5.7).
+pub fn fingerprint_bytes(text: &str) -> Option<[u8; FINGERPRINT_BYTES]> {
+    let canonical = normalize_fingerprint(text)?;
+    let mut out = [0u8; FINGERPRINT_BYTES];
+    for (byte, pair) in out.iter_mut().zip(canonical.split(':')) {
+        *byte = u8::from_str_radix(pair, 16).ok()?;
+    }
+    Some(out)
+}
+
+/// Canonical text of a fingerprint received as raw bytes: the format
+/// [`normalize_fingerprint`] produces.
+pub fn fingerprint_text(bytes: &[u8; FINGERPRINT_BYTES]) -> String {
+    bytes
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(":")
 }
 
 #[cfg(test)]
@@ -327,6 +408,10 @@ mod tests {
             address: Some("192.0.2.20".parse().unwrap()),
             side: Some(Right),
             status: DeviceStatus::WaitingArrangement,
+            cell: Some(Cell::new(1, 0)),
+            wallpaper: None,
+            reachable: true,
+            group: true,
         };
         let json = serde_json::to_string(&tile).unwrap();
         assert_eq!(serde_json::from_str::<DeviceTile>(&json).unwrap(), tile);
@@ -335,6 +420,9 @@ mod tests {
             handle: None,
             side: None,
             status: DeviceStatus::WaitingApproval,
+            cell: None,
+            reachable: false,
+            group: false,
             ..tile
         };
         let json = serde_json::to_string(&waiting).unwrap();
@@ -359,5 +447,126 @@ mod tests {
             serde_json::to_string(&DeviceOs::Windows).unwrap(),
             "\"windows\""
         );
+    }
+
+    fn sample_thumb() -> Thumb {
+        let mut rgb = [0u8; 120];
+        for (i, b) in rgb.iter_mut().enumerate() {
+            *b = (i * 7 % 256) as u8;
+        }
+        Thumb::new(rgb)
+    }
+
+    #[test]
+    fn tile_with_cell_and_wallpaper_round_trips_json() {
+        let tile = DeviceTile {
+            key: SAMPLE_FP.into(),
+            handle: Some(4),
+            fingerprint: Some(SAMPLE_FP.into()),
+            name: "sample-mini".into(),
+            os: Some(DeviceOs::Linux),
+            address: None,
+            side: None,
+            status: DeviceStatus::Connected,
+            cell: Some(Cell::new(-2, 3)),
+            wallpaper: Some(sample_thumb()),
+            reachable: false,
+            group: true,
+        };
+        let json = serde_json::to_string(&tile).unwrap();
+        assert_eq!(serde_json::from_str::<DeviceTile>(&json).unwrap(), tile);
+    }
+
+    #[test]
+    fn local_identity_with_wallpaper_round_trips_json() {
+        let identity = LocalIdentity {
+            name: "sample-desk".into(),
+            address: Some("192.0.2.7".parse().unwrap()),
+            fingerprint: SAMPLE_FP.into(),
+            os: DeviceOs::Macos,
+            wallpaper: Some(sample_thumb()),
+        };
+        let json = serde_json::to_string(&identity).unwrap();
+        assert_eq!(
+            serde_json::from_str::<LocalIdentity>(&json).unwrap(),
+            identity
+        );
+        let without = LocalIdentity {
+            wallpaper: None,
+            ..identity
+        };
+        let json = serde_json::to_string(&without).unwrap();
+        assert_eq!(
+            serde_json::from_str::<LocalIdentity>(&json).unwrap(),
+            without
+        );
+    }
+
+    #[test]
+    fn messages_without_the_new_fields_still_decode() {
+        // Written by a daemon from before feature 003.
+        let identity = r#"{"name":"sample-desk","address":null,"fingerprint":"x","os":"linux"}"#;
+        let identity: LocalIdentity = serde_json::from_str(identity).unwrap();
+        assert_eq!(identity.wallpaper, None);
+        let tile = r#"{"key":"k","handle":null,"fingerprint":null,"name":"n","os":null,
+            "address":null,"side":"left","status":"Connected"}"#;
+        let tile: DeviceTile = serde_json::from_str(tile).unwrap();
+        assert_eq!(
+            (tile.cell, tile.wallpaper, tile.reachable, tile.group),
+            (None, None, false, false)
+        );
+    }
+
+    #[test]
+    fn take_over_status_round_trips_json() {
+        for status in [
+            TakeOverStatus::Available,
+            TakeOverStatus::InProgress,
+            TakeOverStatus::Unavailable(TakeOverBlock::NotMember),
+            TakeOverStatus::Unavailable(TakeOverBlock::HostOffline),
+            TakeOverStatus::Unavailable(TakeOverBlock::HostTooOld),
+            TakeOverStatus::Unavailable(TakeOverBlock::Busy),
+            TakeOverStatus::Failed(TakeOverFailure::NoAnswer),
+            TakeOverStatus::Failed(TakeOverFailure::Denied),
+        ] {
+            let json = serde_json::to_string(&status).unwrap();
+            assert_eq!(
+                serde_json::from_str::<TakeOverStatus>(&json).unwrap(),
+                status
+            );
+        }
+    }
+
+    #[test]
+    fn fingerprint_bytes_and_text_round_trip() {
+        let bytes = fingerprint_bytes(SAMPLE_FP).expect("valid");
+        assert_eq!(bytes[0], 0xa7);
+        assert_eq!(bytes[31], 0xc5);
+        assert_eq!(fingerprint_text(&bytes), SAMPLE_FP);
+        // Any accepted spelling gives the same bytes.
+        let upper = format!(" {} ", SAMPLE_FP.to_ascii_uppercase());
+        assert_eq!(fingerprint_bytes(&upper), Some(bytes));
+        for raw in [[0u8; 32], [0xff; 32], core::array::from_fn(|i| i as u8)] {
+            let text = fingerprint_text(&raw);
+            assert_eq!(normalize_fingerprint(&text).as_deref(), Some(text.as_str()));
+            assert_eq!(fingerprint_bytes(&text), Some(raw));
+        }
+    }
+
+    #[test]
+    fn fingerprint_bytes_rejects_malformed_text() {
+        let short = &SAMPLE_FP[..SAMPLE_FP.len() - 3];
+        let long = format!("{SAMPLE_FP}:00");
+        for bad in [
+            "",
+            "sample-fingerprint",
+            short,
+            long.as_str(),
+            &SAMPLE_FP.replace(':', ""),
+            &SAMPLE_FP.replacen("a7", "zz", 1),
+            &SAMPLE_FP.replacen("a7", "é7", 1),
+        ] {
+            assert_eq!(fingerprint_bytes(bad), None, "accepted {bad:?}");
+        }
     }
 }
