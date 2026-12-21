@@ -245,6 +245,7 @@ mod selftest {
             address: net(10),
             fingerprint: FP_LOCAL.into(),
             os: DeviceOs::Macos,
+            wallpaper: None,
         })
     }
 
@@ -276,6 +277,10 @@ mod selftest {
             address: net(30 + handle as u8),
             side: Some(side),
             status: DeviceStatus::Connected,
+            cell: None,
+            wallpaper: None,
+            reachable: false,
+            group: false,
         }
     }
 
@@ -618,6 +623,10 @@ mod selftest {
             address: net(last),
             side: None,
             status: DeviceStatus::WaitingApproval,
+            cell: None,
+            wallpaper: None,
+            reachable: false,
+            group: false,
         };
         let connected = tile(1, FP_PC, "sample-office-pc", Position::Right);
         let devices = vec![

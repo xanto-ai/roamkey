@@ -661,7 +661,7 @@ fn main_window_of(app: &Application) -> Option<MainWindow> {
 }
 
 /// Whether the settings window also has to see `event`. The main window
-/// owns the grouping events V01–V06; V07 (`RequireJoinConfirm`) is shown by
+/// owns the grouping events V01–V06 and V08–V10; V07 (`RequireJoinConfirm`) is shown by
 /// both windows, and everything else is settings-only.
 fn needs_settings_window(event: &FrontendEvent) -> bool {
     !matches!(
@@ -672,6 +672,9 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::Devices(_)
             | FrontendEvent::DiscoveryStarted
             | FrontendEvent::DiscoveryFinished { .. }
+            | FrontendEvent::Identify { .. }
+            | FrontendEvent::TakeOver(_)
+            | FrontendEvent::ArrangeRejected { .. }
     )
 }
 
@@ -759,7 +762,10 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::NearbyHosts { .. }
         | FrontendEvent::Devices(_)
         | FrontendEvent::DiscoveryStarted
-        | FrontendEvent::DiscoveryFinished { .. } => {}
+        | FrontendEvent::DiscoveryFinished { .. }
+        | FrontendEvent::Identify { .. }
+        | FrontendEvent::TakeOver(_)
+        | FrontendEvent::ArrangeRejected { .. } => {}
     }
 }
 
@@ -1020,7 +1026,7 @@ fn show_permissions_guide(
 
 #[cfg(test)]
 mod tests {
-    use roamkey_ipc::{FrontendEvent, JoinPrompt, Role};
+    use roamkey_ipc::{FrontendEvent, JoinPrompt, Role, TakeOverStatus};
 
     use super::{needs_settings_window, show_main_window_at_startup};
 
@@ -1039,6 +1045,20 @@ mod tests {
         assert!(!needs_settings_window(&FrontendEvent::NearbyHosts {
             hosts: Vec::new(),
             prompt: JoinPrompt::default(),
+        }));
+    }
+
+    #[test]
+    fn arrangement_events_stay_in_the_main_window() {
+        assert!(!needs_settings_window(&FrontendEvent::Identify {
+            name: "sample-device".into(),
+            secs: 3,
+        }));
+        assert!(!needs_settings_window(&FrontendEvent::TakeOver(
+            TakeOverStatus::Available
+        )));
+        assert!(!needs_settings_window(&FrontendEvent::ArrangeRejected {
+            key: "sample-key".into(),
         }));
     }
 

@@ -474,6 +474,7 @@ fn local_identity(address: Option<IpAddr>) -> LocalIdentity {
         address,
         fingerprint: FP_LOCAL.into(),
         os: DeviceOs::Macos,
+        wallpaper: None,
     }
 }
 
@@ -561,6 +562,10 @@ fn device(
         address: test_net(last),
         side,
         status,
+        cell: None,
+        wallpaper: None,
+        reachable: false,
+        group: false,
     }
 }
 

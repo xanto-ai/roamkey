@@ -12,8 +12,8 @@ use crate::{
     dns::{DnsEvent, DnsResolver},
     emulation::{Emulation, EmulationEvent},
     group::{
-        Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, Input, KnownClient,
-        Request as GroupRequest, TICK_INTERVAL_MS,
+        self, Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, Input,
+        KnownClient, Request as GroupRequest, TICK_INTERVAL_MS,
     },
     identity::{self, LocalState},
     latency::{LatencyProber, ProbeResult},
@@ -33,7 +33,7 @@ use roamkey_ipc::{
     AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
     FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
     IpcListenerCreationError, LocalIdentity, Position, RemoteHostState, Role, Status,
-    group::normalize_fingerprint,
+    arrangement::Arrangement, group::normalize_fingerprint,
 };
 use roamkey_proto::{ClipboardPayload, ProtoEvent};
 use std::{
@@ -241,11 +241,15 @@ fn action_effects(action: &Action) -> ActionEffects {
         Action::Unauthorize { .. }
         | Action::Authorize { .. }
         | Action::ClaimClient { .. }
-        | Action::SetClientSide { .. } => (true, false),
+        | Action::ArrangementChanged(_)
+        | Action::DeleteClient { .. } => (true, false),
         Action::SetClientActive { active, .. } => (true, *active),
         Action::CreateClient { .. } | Action::UpdateClientAddress { .. } => (true, true),
         Action::CloseIncoming { .. }
         | Action::StoreSettings(_)
+        | Action::StoreArrangement(_)
+        | Action::SendGroup { .. }
+        | Action::ShowIdentify { .. }
         | Action::SaveConfig
         | Action::UpdateAdvert(_)
         | Action::RestartDiscoveryQuery
@@ -917,6 +921,7 @@ impl Service {
                 address: None,
                 fingerprint: fingerprint.clone(),
                 os: identity::local_os(),
+                wallpaper: None,
             },
             network: None,
             network_id: None,
@@ -1257,7 +1262,7 @@ impl Service {
                 self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
                 self.save_config().await;
             }
-            // Host/member requests (Q01–Q08, Q14, Q15) go to the group logic.
+            // Host/member requests (Q01–Q15) go to the group logic.
             request @ (FrontendRequest::BecomeHost
             | FrontendRequest::ExitHost
             | FrontendRequest::Discover
@@ -1267,7 +1272,12 @@ impl Service {
             | FrontendRequest::SetRequireJoinConfirm(_)
             | FrontendRequest::MoveDevice(_, _)
             | FrontendRequest::AllowDevice(_)
-            | FrontendRequest::IgnoreDevice(_)) => {
+            | FrontendRequest::IgnoreDevice(_)
+            | FrontendRequest::ArrangeDrop { .. }
+            | FrontendRequest::ArrangeStep { .. }
+            | FrontendRequest::RemoveDevice { .. }
+            | FrontendRequest::IdentifyDevice { .. }
+            | FrontendRequest::TakeOverHost) => {
                 if let Some(request) = GroupRequest::from_frontend(&request) {
                     self.group_input(Input::Request(request)).await;
                 }
@@ -2657,8 +2667,12 @@ impl Service {
                 hostname,
                 addresses,
                 port,
-                side,
+                cell,
             } => {
+                // Transitional until T044 (research R14.9 item 9): the
+                // connection keeps a side, and only one touching the host
+                // is enabled, since enabling still builds a barrier there.
+                let side = group::legacy_side(cell);
                 let Some(handle) = create_allowed_client(
                     &self.client_manager,
                     &fingerprint,
@@ -2670,10 +2684,14 @@ impl Service {
                     log::warn!("could not add a connection for {name} ({fingerprint})");
                     return;
                 };
-                log::info!("added client {handle} for {name} ({side})");
+                log::info!("added client {handle} for {name} ({side}, cell {cell:?})");
                 let (c, s) = self.client_manager.get_state(handle).expect("just added");
                 self.notify_frontend(FrontendEvent::Created(handle, c, s));
-                self.activate_client(handle);
+                if group::host_side(cell).is_some() {
+                    self.activate_client(handle);
+                } else {
+                    log::info!("client {handle} is not next to the host; left disabled for now");
+                }
             }
             Action::ClaimClient {
                 handle,
@@ -2702,7 +2720,21 @@ impl Service {
                 }
             }
             Action::SetClientActive { handle, active } => self.set_client_active(handle, active),
-            Action::SetClientSide { handle, side } => self.update_pos(handle, side),
+            Action::DeleteClient { handle } => {
+                log::info!("deleting client {handle} (removed from the group)");
+                self.remove_client(handle).await;
+            }
+            Action::ArrangementChanged(arrangement) => self.apply_arrangement_sides(&arrangement),
+            Action::StoreArrangement(store) => {
+                // Persisted by T031/T044; nothing reads it yet.
+                log::debug!("group arrangement to store (not wired yet): {store:?}");
+            }
+            Action::SendGroup { to, msg } => {
+                log::debug!("group frame for {to} not sent (not wired yet): {msg:?}");
+            }
+            Action::ShowIdentify { name, secs } => {
+                log::info!("asked to identify as {name} for {secs} s (not wired yet)");
+            }
             Action::StoreSettings(settings) => self.stage_config(settings),
             Action::SaveConfig => self.save_config().await,
             Action::UpdateAdvert(content) => {
@@ -3083,6 +3115,39 @@ impl Service {
         self.broadcast_client(handle);
     }
 
+    /// Transitional until T044 (research R14.9 item 9): what
+    /// `ArrangementChanged` means for a daemon that still places clients
+    /// on sides. A client whose cell touches the host moves to that side
+    /// (like the former `SetClientSide`); a disabled one only records the
+    /// side, so the group logic stays in charge of enabling it.
+    fn apply_arrangement_sides(&mut self, arrangement: &Arrangement) {
+        let clients = self.client_manager.known_clients();
+        for (key, cell) in arrangement.iter() {
+            let Some(side) = group::host_side(cell) else {
+                continue;
+            };
+            let client = clients.iter().find(|c| match key.strip_prefix("legacy:") {
+                Some(handle) => handle.parse() == Ok(c.handle),
+                None => {
+                    c.fingerprint
+                        .as_deref()
+                        .and_then(normalize_fingerprint)
+                        .as_deref()
+                        == Some(key)
+                }
+            });
+            let Some(client) = client.filter(|c| c.side != side) else {
+                continue;
+            };
+            if client.active {
+                self.update_pos(client.handle, side);
+            } else {
+                self.client_manager.set_pos(client.handle, side);
+                self.broadcast_client(client.handle);
+            }
+        }
+    }
+
     fn update_enter_hook(&mut self, handle: ClientHandle, enter_hook: Option<String>) {
         self.client_manager.set_enter_hook(handle, enter_hook);
         self.broadcast_client(handle);
@@ -3212,6 +3277,7 @@ mod tests {
             side: Position::Right,
             active: true,
             connected: false,
+            cell: None,
         }
     }
 
@@ -3248,12 +3314,12 @@ mod tests {
             report
         );
         assert_eq!(
-            effects(Action::SetClientSide {
-                handle: 1,
-                side: Position::Left
-            }),
+            effects(Action::ArrangementChanged(
+                roamkey_ipc::arrangement::Arrangement::new(&fp)
+            )),
             report
         );
+        assert_eq!(effects(Action::DeleteClient { handle: 1 }), report);
         assert_eq!(
             effects(Action::SetClientActive {
                 handle: 1,
@@ -3284,11 +3350,20 @@ mod tests {
                 hostname: None,
                 addresses: vec![ip(5)],
                 port: 4342,
-                side: Position::Right,
+                cell: roamkey_ipc::arrangement::Cell::new(1, 0),
             }),
             dial
         );
         for quiet in [
+            Action::StoreArrangement(Default::default()),
+            Action::SendGroup {
+                to: fp.clone(),
+                msg: ProtoEvent::Ping,
+            },
+            Action::ShowIdentify {
+                name: "sample-b".into(),
+                secs: 4,
+            },
             Action::CloseIncoming { fingerprint: fp },
             Action::SaveConfig,
             Action::RestartDiscoveryQuery,
@@ -3395,6 +3470,7 @@ mod tests {
             role: Role::Standby,
             owner: None,
             join: crate::group::JoinMode::Auto,
+            round: None,
         };
         let mut actions = vec![
             Action::UpdateAdvert(content.clone()),

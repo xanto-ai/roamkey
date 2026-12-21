@@ -40,6 +40,7 @@ pub fn local_identity(fingerprint: String) -> LocalIdentity {
         address: lan_primary_address(),
         fingerprint,
         os: local_os(),
+        wallpaper: None,
     }
 }
 
@@ -53,6 +54,7 @@ pub(crate) fn local_identity_and_network(fingerprint: String) -> (LocalIdentity,
         address: pick_lan_primary(&network.addresses, &network.kinds),
         fingerprint,
         os: local_os(),
+        wallpaper: None,
     };
     (identity, network)
 }

@@ -904,6 +904,8 @@ impl ClientManager {
                     side: c.pos,
                     active: s.active,
                     connected: s.active_addr.is_some() && s.peer_commit.is_some(),
+                    // Real value with T043.
+                    cell: None,
                 }
             })
             .collect()
