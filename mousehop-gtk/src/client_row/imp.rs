@@ -19,6 +19,8 @@ pub struct ClientRow {
     #[template_child]
     pub clipboard_send_switch: TemplateChild<gtk::Switch>,
     #[template_child]
+    pub clipboard_receive_switch: TemplateChild<gtk::Switch>,
+    #[template_child]
     pub command_as_ctrl_row: TemplateChild<ActionRow>,
     #[template_child]
     pub command_as_ctrl_switch: TemplateChild<gtk::Switch>,
@@ -49,6 +51,7 @@ pub struct ClientRow {
     position_change_handler: RefCell<Option<SignalHandlerId>>,
     set_state_handler: RefCell<Option<SignalHandlerId>>,
     pub clipboard_send_handler: RefCell<Option<SignalHandlerId>>,
+    pub clipboard_receive_handler: RefCell<Option<SignalHandlerId>>,
     pub command_as_ctrl_handler: RefCell<Option<SignalHandlerId>>,
     pub require_crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
     pub crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
@@ -146,6 +149,18 @@ impl ObjectImpl for ClientRow {
             }
         ));
         self.clipboard_send_handler.replace(Some(handler));
+        let handler = self.clipboard_receive_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-clipboard-receive-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.clipboard_receive_handler.replace(Some(handler));
         let handler = self.command_as_ctrl_switch.connect_state_set(clone!(
             #[weak(rename_to = row)]
             self,
@@ -235,6 +250,9 @@ impl ObjectImpl for ClientRow {
                     .param_types([u32::static_type()])
                     .build(),
                 Signal::builder("request-clipboard-send-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-clipboard-receive-change")
                     .param_types([bool::static_type()])
                     .build(),
                 Signal::builder("request-command-as-ctrl-change")
@@ -365,6 +383,20 @@ impl ClientRow {
             .expect("client object")
             .set_clipboard_send(value);
         self.clipboard_send_switch.unblock_signal(handler);
+    }
+
+    /// Push a server-originated `clipboard-receive` value into the
+    /// switch without retriggering the user-change signal.
+    pub(super) fn set_clipboard_receive(&self, value: bool) {
+        let handler = self.clipboard_receive_handler.borrow();
+        let handler = handler.as_ref().expect("signal handler");
+        self.clipboard_receive_switch.block_signal(handler);
+        self.client_object
+            .borrow_mut()
+            .as_mut()
+            .expect("client object")
+            .set_clipboard_receive(value);
+        self.clipboard_receive_switch.unblock_signal(handler);
     }
 
     /// Push a server-originated `command-as-ctrl` value into the

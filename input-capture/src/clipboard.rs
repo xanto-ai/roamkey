@@ -2,6 +2,7 @@ use arboard::Clipboard;
 use input_event::{ClipboardEvent, Event};
 use mousehop_ipc::AppIdent;
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::{self, Receiver, Sender};
@@ -24,6 +25,9 @@ pub struct ClipboardMonitor {
     _event_tx: Sender<CaptureEvent>,
     last_content: Arc<Mutex<Option<String>>>,
     last_change: Arc<Mutex<Option<Instant>>>,
+    /// File list last emitted or written by us; `None` while the
+    /// pasteboard holds no files.
+    last_files: Arc<Mutex<Option<Vec<PathBuf>>>>,
     enabled: Arc<Mutex<bool>>,
 }
 
@@ -47,10 +51,12 @@ impl ClipboardMonitor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let last_content: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let last_change: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+        let last_files: Arc<Mutex<Option<Vec<PathBuf>>>> = Arc::new(Mutex::new(None));
         let enabled = Arc::new(Mutex::new(true));
 
         let last_content_clone = last_content.clone();
         let last_change_clone = last_change.clone();
+        let last_files_clone = last_files.clone();
         let enabled_clone = enabled.clone();
         let event_tx_clone = event_tx.clone();
         let suppression_clone = suppression.clone();
@@ -97,6 +103,7 @@ impl ClipboardMonitor {
                 // Read clipboard in blocking task
                 let last_content_clone2 = last_content_clone.clone();
                 let last_change_clone2 = last_change_clone.clone();
+                let last_files_clone2 = last_files_clone.clone();
                 let event_tx_clone2 = event_tx_clone.clone();
                 let suppression_clone2 = suppression_clone.clone();
 
@@ -109,6 +116,41 @@ impl ClipboardMonitor {
                             return;
                         }
                     };
+
+                    // A file copy (Finder) also carries the names as
+                    // text; offer the files instead of that text.
+                    #[cfg(target_os = "macos")]
+                    if let Some(paths) =
+                        crate::pasteboard_files::read_file_urls().map(canonical_paths)
+                    {
+                        let mut last_files = last_files_clone2.lock().unwrap();
+                        if last_files.as_ref() == Some(&paths) {
+                            return;
+                        }
+                        *last_files = Some(paths.clone());
+                        // Keep the text path from sending those names later.
+                        if let Ok(text) = clipboard.get_text() {
+                            *last_content_clone2.lock().unwrap() = Some(text);
+                        }
+                        if is_concealed_clipboard() {
+                            log::debug!(
+                                "clipboard file change suppressed (concealed pasteboard type)"
+                            );
+                        } else if let Some(app) = is_suppressed(&suppression_clone2) {
+                            log::debug!(
+                                "clipboard file change suppressed (frontmost app `{}`)",
+                                app.label()
+                            );
+                        } else {
+                            log::info!("Clipboard changed: {} file(s)", paths.len());
+                            let event =
+                                CaptureEvent::Input(Event::Clipboard(ClipboardEvent::Files(paths)));
+                            let _ = event_tx_clone2.blocking_send(event);
+                        }
+                        return;
+                    }
+                    // Re-copying the same files after other content must emit again.
+                    *last_files_clone2.lock().unwrap() = None;
 
                     // Get current clipboard text
                     let current_text = match clipboard.get_text() {
@@ -210,6 +252,7 @@ impl ClipboardMonitor {
             _event_tx: event_tx,
             last_content,
             last_change,
+            last_files,
             enabled,
         })
     }
@@ -235,12 +278,27 @@ impl ClipboardMonitor {
 
     /// Update the last known clipboard content (called when we set the clipboard)
     /// This prevents detecting our own clipboard changes as external changes
+    /// Record files we are about to put on the pasteboard so the next poll
+    /// doesn't offer them back to peers.
+    pub fn update_last_files(&self, paths: Vec<PathBuf>) {
+        *self.last_files.lock().unwrap() = Some(canonical_paths(paths));
+    }
+
     pub fn update_last_content(&self, content: String) {
         let mut last_content = self.last_content.lock().unwrap();
         let mut last_change = self.last_change.lock().unwrap();
         *last_content = Some(content);
         *last_change = Some(Instant::now());
     }
+}
+
+/// Resolve symlinks (e.g. `/var` → `/private/var`) so file lists we
+/// wrote compare equal to what the pasteboard hands back.
+fn canonical_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths
+        .into_iter()
+        .map(|p| p.canonicalize().unwrap_or(p))
+        .collect()
 }
 
 /// macOS password managers stamp `org.nspasteboard.ConcealedType`

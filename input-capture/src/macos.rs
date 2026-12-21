@@ -2,6 +2,7 @@ use super::{
     Capture, CaptureError, CaptureEvent, HostInputState, Position,
     error::MacosCaptureCreationError, normalize_cursor_in_layout,
 };
+use crate::file_drag;
 use async_trait::async_trait;
 use bitflags::bitflags;
 use core_foundation::{
@@ -482,6 +483,9 @@ impl InputCaptureState {
                 self.active_clients.insert(p);
             }
             ProducerEvent::Destroy(p) => {
+                if self.current_pos == Some(p) {
+                    file_drag::cancel();
+                }
                 self.active_clients.remove(&p);
                 self.crossing_modifiers.remove(&p);
                 if self.current_pos == Some(p) {
@@ -592,6 +596,31 @@ impl InputCaptureState {
         };
         Ok(outcome)
     }
+}
+
+/// Decides whether a host-input transition is published now, and to which
+/// edges. `last` is the state the capture service is known to have received,
+/// so it only advances when at least one active edge exists to carry the
+/// event: the wrapper routes by position and silently drops events for an
+/// edge with no handles. Committing a transition with no recipients (e.g.
+/// the peer was destroyed while the screen was locked, then the user
+/// unlocked) would leave the service stuck `Locked` after the peer is
+/// re-created, discarding every crossing. Leaving `last` unchanged lets the
+/// periodic poll redeliver the state once a client exists again.
+fn host_input_transition(
+    last: &mut HostInputState,
+    next: HostInputState,
+    active_clients: &HashSet<Position>,
+) -> Option<(HostInputState, Vec<Position>)> {
+    if next == *last {
+        return None;
+    }
+    if active_clients.is_empty() {
+        log::trace!("deferring host input {next:?}: no active clients to deliver it to");
+        return None;
+    }
+    *last = next;
+    Some((next, active_clients.iter().copied().collect()))
 }
 
 async fn publish_host_input_state(
@@ -1031,7 +1060,10 @@ fn event_tap_callback(
         // forwarded pointer delta or snap the hidden cursor to the
         // edge again. The shared tag is the contract between the
         // daemon and this tap.
-        if is_mousehop_keep_awake_event(cg_ev) {
+        if is_mousehop_keep_awake_event(cg_ev)
+            || cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA)
+                == file_drag::CANCEL_TAG
+        {
             return CallbackResult::Keep;
         }
 
@@ -1058,6 +1090,7 @@ fn event_tap_callback(
                 _ => unreachable!("non-disabled event entered disabled-tap handling"),
             };
             log::warn!("CGEventTap disabled by {reason} — releasing capture state");
+            file_drag::cancel();
             let producer_event = state.begin_event_tap_recovery();
             let interrupted_pos = match &producer_event {
                 ProducerEvent::EventTapDisabled {
@@ -1096,6 +1129,7 @@ fn event_tap_callback(
 
         // 在转换和触边检测之前放行原始事件，接管后指针触边也不会重新跨屏。
         if is_external_input(cg_ev) {
+            file_drag::cancel();
             if let Some(pos) = state.current_pos.take() {
                 state.retry_show_cursor_if_unowned("外部输入接管");
                 drop(state);
@@ -1104,6 +1138,49 @@ fn event_tap_callback(
                 let _ = event_tx.blocking_send((pos, CaptureEvent::AutoRelease));
             }
             return CallbackResult::Keep;
+        }
+
+        match event_type {
+            CGEventType::LeftMouseDown => file_drag::down(
+                state.current_pos,
+                cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID)
+                    == i64::from(std::process::id()),
+            ),
+            CGEventType::LeftMouseUp => match file_drag::up() {
+                file_drag::Release::Pass => {}
+                file_drag::Release::Swallow => {
+                    cg_ev.set_type(CGEventType::Null);
+                    return CallbackResult::Drop;
+                }
+                file_drag::Release::Drop(edge, files) => {
+                    let pos = state.current_pos.unwrap_or(edge);
+                    // 返回控制机时直接取松手事件的坐标，异步传输期间鼠标可能已经移开。
+                    let local_point = state.current_pos.is_none().then(|| {
+                        let point = cg_ev.location();
+                        (point.x, point.y)
+                    });
+                    drop(state);
+                    let _ = event_tx
+                        .blocking_send((pos, CaptureEvent::FileDrop { files, local_point }));
+                    cg_ev.set_type(CGEventType::Null);
+                    return CallbackResult::Drop;
+                }
+            },
+            CGEventType::KeyDown
+                if cg_ev.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) == 53 =>
+            {
+                file_drag::cancel()
+            }
+            _ => {}
+        }
+
+        // Lazy clipboard file transfer: while a peer's file offer is
+        // pending, a local ⌘V downloads the files before pasting. Only
+        // when input is local; a captured ⌘V is forwarded to the peer,
+        // which runs its own hook.
+        if state.current_pos.is_none() && paste_hook_swallows(event_type, cg_ev) {
+            cg_ev.set_type(CGEventType::Null);
+            return CallbackResult::Drop;
         }
 
         if let Some(current_pos) = state.current_pos {
@@ -1122,8 +1199,10 @@ fn event_tap_callback(
             ) {
                 state.reset_cursor().unwrap_or_else(|e| log::warn!("{e}"));
             }
-        } else if matches!(event_type, CGEventType::MouseMoved)
-            && state.tap_recovery_pending.is_none()
+        } else if matches!(
+            event_type,
+            CGEventType::MouseMoved | CGEventType::LeftMouseDragged
+        ) && state.tap_recovery_pending.is_none()
         {
             // Did we cross a barrier?
             if let Some(new_pos) = state.crossed(cg_ev) {
@@ -1145,6 +1224,14 @@ fn event_tap_callback(
                 } else if is_screen_locked() {
                     log::info!("host screen locked; suppressing cross to {new_pos:?}");
                 } else {
+                    let drag = if matches!(event_type, CGEventType::LeftMouseDragged) {
+                        let Some(drag) = file_drag::crossing() else {
+                            return CallbackResult::Keep;
+                        };
+                        Some(drag)
+                    } else {
+                        None
+                    };
                     capture_position = Some(new_pos);
                     // Snapshot the cursor's screen-space position at the
                     // instant of crossing — before start_capture's
@@ -1164,11 +1251,16 @@ fn event_tap_callback(
                     // the currently-held per-side modifier device bits on it.
                     // Emit this snapshot immediately after Begin so modifiers
                     // held before crossing are represented on the peer too.
+                    let returning_files = drag.and_then(|drag| file_drag::crossed(new_pos, drag));
+                    let returning = returning_files.is_some();
                     res_events.push(CaptureEvent::Begin {
                         cursor,
                         normalized_cursor,
+                        returning_files,
                     });
-                    res_events.extend(modifier_snapshot(cg_ev.get_flags()));
+                    if !returning {
+                        res_events.extend(modifier_snapshot(cg_ev.get_flags()));
+                    }
                 }
             }
         }
@@ -1283,6 +1375,47 @@ fn create_event_tap<'a>(
     }
 
     Ok((tap, tap_mach_port))
+}
+
+/// Set while the key-up of a swallowed ⌘V is still outstanding, so the
+/// app never sees an unpaired V release.
+static PASTE_KEY_UP_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the tap should drop this event because it is (the release of)
+/// a ⌘V intercepted by [`crate::paste_hook`].
+fn paste_hook_swallows(event_type: CGEventType, event: &CGEvent) -> bool {
+    use std::sync::atomic::Ordering;
+    const KVK_ANSI_V: i64 = 9;
+    if !matches!(event_type, CGEventType::KeyDown | CGEventType::KeyUp)
+        || event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE) != KVK_ANSI_V
+        || event.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA)
+            == crate::paste_hook::PASTE_REPLAY_EVENT_TAG
+    {
+        return false;
+    }
+    if matches!(event_type, CGEventType::KeyUp) {
+        return PASTE_KEY_UP_PENDING.swap(false, Ordering::SeqCst);
+    }
+    let flags = event.get_flags();
+    let plain_command = flags.contains(CGEventFlags::CGEventFlagCommand)
+        && !flags.intersects(
+            CGEventFlags::CGEventFlagControl
+                | CGEventFlags::CGEventFlagAlternate
+                | CGEventFlags::CGEventFlagShift,
+        );
+    if !plain_command || !crate::paste_hook::is_armed() {
+        return false;
+    }
+    // Swallow repeats too, but only report the first press.
+    if event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) == 0
+        && !crate::paste_hook::trigger()
+    {
+        return false;
+    }
+    PASTE_KEY_UP_PENDING.store(true, Ordering::SeqCst);
+    log::info!("intercepted ⌘V for pending clipboard file offer");
+    true
 }
 
 fn is_mousehop_keep_awake_event(event: &CGEvent) -> bool {
@@ -1668,16 +1801,13 @@ impl MacOSInputCapture {
                                 ProducerOutcome::default()
                             }
                         };
-                        let transition = match outcome.host_input_state {
-                            Some(next) if next != last_host_input_state => {
-                                last_host_input_state = next;
-                                Some((
-                                    next,
-                                    capture_state.active_clients.iter().copied().collect(),
-                                ))
-                            }
-                            _ => None,
-                        };
+                        let transition = outcome.host_input_state.and_then(|next| {
+                            host_input_transition(
+                                &mut last_host_input_state,
+                                next,
+                                &capture_state.active_clients,
+                            )
+                        });
                         let auto_release = outcome.auto_release;
                         drop(capture_state);
                         if let Some(pos) = auto_release {
@@ -1728,10 +1858,11 @@ impl MacOSInputCapture {
                         } else {
                             HostInputState::Unlocked
                         };
-                        let transition = (observed != last_host_input_state).then(|| {
-                            last_host_input_state = observed;
-                            (observed, state.active_clients.iter().copied().collect())
-                        });
+                        let transition = host_input_transition(
+                            &mut last_host_input_state,
+                            observed,
+                            &state.active_clients,
+                        );
                         drop(state);
                         if let Some((next, positions)) = transition {
                             publish_host_input_state(&lifecycle_event_tx, positions, next).await;
@@ -1826,6 +1957,50 @@ mod permission_tests {
 #[cfg(test)]
 mod event_tap_tests {
     use super::*;
+
+    #[test]
+    fn host_input_transition_publishes_changes_to_every_active_edge() {
+        let mut last = HostInputState::Unlocked;
+        let clients = HashSet::from([Position::Left]);
+
+        assert_eq!(
+            host_input_transition(&mut last, HostInputState::Locked, &clients),
+            Some((HostInputState::Locked, vec![Position::Left]))
+        );
+        assert_eq!(last, HostInputState::Locked);
+        // Repeated observations of the same state are not republished.
+        assert_eq!(
+            host_input_transition(&mut last, HostInputState::Locked, &clients),
+            None
+        );
+    }
+
+    #[test]
+    fn unlock_with_no_active_clients_is_redelivered_after_recreate() {
+        // Locked while the peer was connected.
+        let mut last = HostInputState::Unlocked;
+        let mut clients = HashSet::from([Position::Left]);
+        assert!(host_input_transition(&mut last, HostInputState::Locked, &clients).is_some());
+
+        // Peer stops responding while locked; its edge is destroyed.
+        clients.clear();
+
+        // The user unlocks: nothing can carry the event, so it must not be
+        // recorded as delivered.
+        assert_eq!(
+            host_input_transition(&mut last, HostInputState::Unlocked, &clients),
+            None
+        );
+        assert_eq!(last, HostInputState::Locked);
+
+        // The peer reconnects; the next poll must deliver the unlock.
+        clients.insert(Position::Left);
+        assert_eq!(
+            host_input_transition(&mut last, HostInputState::Unlocked, &clients),
+            Some((HostInputState::Unlocked, vec![Position::Left]))
+        );
+        assert_eq!(last, HostInputState::Unlocked);
+    }
 
     fn external_pid() -> i64 {
         i64::from(std::process::id()) + 1
@@ -2472,6 +2647,7 @@ fn request_input_monitoring_permission() -> bool {
 
 impl Drop for MacOSInputCapture {
     fn drop(&mut self) {
+        file_drag::cancel();
         self.run_loop.stop();
     }
 }
@@ -2520,6 +2696,7 @@ impl Capture for MacOSInputCapture {
     }
 
     async fn terminate(&mut self) -> Result<(), CaptureError> {
+        file_drag::cancel();
         Ok(())
     }
 

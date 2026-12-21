@@ -110,6 +110,15 @@ pub(crate) enum MousehopConnectionEvent {
     },
 }
 
+/// Events that don't drive the receiver's input emulation, so they are
+/// still delivered to a peer whose latest Pong reported emulation disabled.
+fn sendable_without_emulation(event: &ProtoEvent) -> bool {
+    matches!(
+        event,
+        ProtoEvent::HostInputState { .. } | ProtoEvent::Clipboard { .. }
+    )
+}
+
 /// Before a DTLS peer proves it speaks Mousehop, only its protocol `Hello`
 /// may affect connection or input state. The caller still validates the
 /// hello's magic and rejects a foreign value.
@@ -385,6 +394,16 @@ impl MousehopConnection {
         self.sessions.current(handle)
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn may_send_drag(&self, handle: ClientHandle) -> bool {
+        self.client_manager.clipboard_send_enabled(handle)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn may_receive_drag(&self, handle: ClientHandle) -> bool {
+        self.client_manager.clipboard_receive_enabled(handle)
+    }
+
     /// Cheap send-only handle that shares all the dialer state with
     /// `self`. The clone's `recv_rx` is a dead stub — only the
     /// original [`MousehopConnection`] (held by Capture) drains the
@@ -417,12 +436,21 @@ impl MousehopConnection {
         // emulation. It must still reach a peer whose latest Pong reported
         // emulation unavailable (including the reconnect window before the
         // first Pong), otherwise the recovery dialog can never explain why
-        // forwarding stopped.
-        let send_when_emulation_inactive = matches!(&event, ProtoEvent::HostInputState { .. });
+        // forwarding stopped. Clipboard text likewise needs no input
+        // emulation on the receiver (it may lack Accessibility and still
+        // sync its clipboard).
+        let send_when_emulation_inactive = sendable_without_emulation(&event);
         // Clipboard and display-topology frames are variable-length and can't
         // ride the fixed-size codec; route them through dedicated helpers. For
         // all other events the existing 21-byte path is faster.
         let bytes_owned: Option<Vec<u8>> = match &event {
+            ProtoEvent::FilePreview { .. } => match mousehop_proto::encode_drag_preview(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("无法编码文件拖影，{e}");
+                    return Ok(());
+                }
+            },
             ProtoEvent::Clipboard { .. } => match encode_clipboard_event(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
@@ -534,9 +562,16 @@ impl MousehopConnection {
         session: ConnectionSession,
     ) -> Result<(), MousehopConnectionError> {
         let event_display = format!("{event}");
-        let send_when_emulation_inactive = matches!(&event, ProtoEvent::HostInputState { .. });
+        let send_when_emulation_inactive = sendable_without_emulation(&event);
         let session_cleanup = is_session_cleanup_event(&event);
         let bytes_owned: Option<Vec<u8>> = match &event {
+            ProtoEvent::FilePreview { .. } => match mousehop_proto::encode_drag_preview(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("无法编码文件拖影，{e}");
+                    return Ok(());
+                }
+            },
             ProtoEvent::Clipboard { .. } => match encode_clipboard_event(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
@@ -789,6 +824,16 @@ async fn connect_to_handle(
             return Err(MousehopConnectionError::NotConnected);
         }
         log::info!("client ({handle}) connected @ {addr}");
+        // Remember the peer's certificate so the TLS file channel can pin it.
+        if let Some(dtls_conn) = conn.as_any().downcast_ref::<DTLSConn>() {
+            let certs = dtls_conn.connection_state().await.peer_certificates;
+            client_manager.set_peer_fingerprint(
+                handle,
+                certs
+                    .first()
+                    .map(|c| crate::crypto::generate_fingerprint(c)),
+            );
+        }
         // `alive` belongs to the authenticated protocol session, not merely
         // this client handle. A reconnect can otherwise inherit `true` from
         // the previous connection and send input before the new peer has
@@ -1139,8 +1184,11 @@ async fn receive_loop(
 fn decode_proto_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     use mousehop_proto::EventType;
     let tag = *bytes.first()?;
-    if tag == EventType::Clipboard as u8 {
+    if EventType::try_from(tag).is_ok_and(EventType::is_clipboard) {
         return decode_clipboard_event(bytes).ok();
+    }
+    if tag == EventType::FilePreview as u8 {
+        return mousehop_proto::decode_drag_preview(bytes).ok();
     }
     if tag == EventType::DisplayLayout as u8 {
         return decode_display_layout_event(bytes).ok();
@@ -1224,6 +1272,32 @@ fn clear_session_ping_state(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clipboard_and_lock_state_bypass_the_emulation_gate_but_input_does_not() {
+        use super::sendable_without_emulation;
+        use input_event::{Event, PointerEvent};
+        assert!(sendable_without_emulation(&ProtoEvent::Clipboard {
+            from_fingerprint: "fp".into(),
+            content: "text".into(),
+        }));
+        assert!(sendable_without_emulation(&ProtoEvent::HostInputState {
+            state: mousehop_proto::HostInputState::Unlocked,
+            generation: 1,
+        }));
+        // Anything that drives the cursor must still be refused, or a sender
+        // could cross into a device that cannot inject input.
+        assert!(!sendable_without_emulation(&ProtoEvent::Input(
+            Event::Pointer(PointerEvent::Motion {
+                time: 0,
+                dx: 1.0,
+                dy: 0.0
+            })
+        )));
+        assert!(!sendable_without_emulation(&ProtoEvent::Enter(
+            mousehop_proto::Position::Left
+        )));
+    }
+
     use super::*;
     use input_event::{Event, KeyboardEvent, PointerEvent, display::DisplayLayout};
 

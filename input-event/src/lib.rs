@@ -6,6 +6,24 @@ pub mod display;
 pub mod error;
 pub mod scancode;
 
+/// 拖影只携带首项的显示名和类型，不持有可读取源文件的路径。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DragPreview {
+    pub name: String,
+    pub folder: bool,
+    pub count: u32,
+}
+
+impl DragPreview {
+    pub fn valid(&self) -> bool {
+        self.count > 0
+            && !matches!(self.name.as_str(), "" | "." | "..")
+            && self.name.len() <= 1024
+            && !self.name.contains('/')
+            && !self.name.contains(char::is_control)
+    }
+}
+
 #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
 mod libei;
 
@@ -75,6 +93,9 @@ pub enum KeyboardEvent {
 pub enum ClipboardEvent {
     /// text content from clipboard
     Text(String),
+    /// Local file-system entries copied to the clipboard (e.g. a Finder
+    /// copy). Local-only: the service turns them into a wire file offer.
+    Files(Vec<std::path::PathBuf>),
 }
 
 #[derive(PartialEq, Debug, Clone)]
@@ -166,6 +187,7 @@ impl Display for ClipboardEvent {
                 };
                 write!(f, "clipboard(text: {preview})")
             }
+            ClipboardEvent::Files(paths) => write!(f, "clipboard(files: {})", paths.len()),
         }
     }
 }

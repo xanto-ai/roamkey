@@ -146,6 +146,23 @@ impl Window {
                         ),
                     );
                     row.connect_closure(
+                        "request-clipboard-send-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: KeyRow, clipboard_send: bool| {
+                                if let Some(key_obj) = window.authorized_by_idx(row.index() as u32)
+                                {
+                                    window.request(FrontendRequest::SetIncomingPeerClipboardSend(
+                                        key_obj.get_fingerprint(),
+                                        clipboard_send,
+                                    ));
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
                         "request-clipboard-receive-change",
                         false,
                         closure_local!(
@@ -303,6 +320,22 @@ impl Window {
                                     window.request(FrontendRequest::SetClientClipboardSend(
                                         client.handle(),
                                         clipboard_send,
+                                    ));
+                                }
+                            }
+                        ),
+                    );
+                    row.connect_closure(
+                        "request-clipboard-receive-change",
+                        false,
+                        closure_local!(
+                            #[strong]
+                            window,
+                            move |row: ClientRow, clipboard_receive: bool| {
+                                if let Some(client) = window.client_by_idx(row.index() as u32) {
+                                    window.request(FrontendRequest::SetClientClipboardReceive(
+                                        client.handle(),
+                                        clipboard_receive,
                                     ));
                                 }
                             }
@@ -500,6 +533,7 @@ impl Window {
         row.set_port(client.port);
         row.set_position(client.pos);
         row.set_clipboard_send(client.clipboard_send);
+        row.set_clipboard_receive(client.clipboard_receive);
         row.set_command_as_ctrl(client.command_as_ctrl);
         row.set_crossing_modifier(client.require_crossing_modifier, client.crossing_modifier);
         if let Some(client_object) = self.client_object_for_handle(handle) {
@@ -950,6 +984,7 @@ impl Window {
                 key_obj.set_last_addr(peer.last_addr.unwrap_or_default());
                 key_obj.set_last_hostname(peer.last_hostname.unwrap_or_default());
                 key_obj.set_clipboard_receive(peer.clipboard_receive);
+                key_obj.set_clipboard_send(peer.clipboard_send);
             } else {
                 authorized.remove(idx);
             }

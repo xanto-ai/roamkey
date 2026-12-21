@@ -379,6 +379,15 @@ pub struct ClientConfig {
     /// is a meaningfully different trust scope than mouse/keyboard.
     #[serde(default)]
     pub clipboard_send: bool,
+    /// Whether clipboard text this client sends back over our outgoing
+    /// connection should be applied to the local clipboard (and fanned
+    /// out to our other peers). Receive-side gate for the reverse
+    /// direction; the client's `IncomingPeerConfig::clipboard_send` is
+    /// the matching send-side gate. Lets a controlled device share its
+    /// clipboard without also configuring this device as a client.
+    /// Defaults to `false`.
+    #[serde(default)]
+    pub clipboard_receive: bool,
     /// On a macOS sender, translate this outgoing peer's Command keys
     /// into the corresponding Control keys. This is a one-way alias,
     /// not a swap: physical Control remains Control. Defaults to
@@ -408,6 +417,7 @@ impl Default for ClientConfig {
             mode: ConnectionMode::default(),
             network_locks: HashMap::new(),
             clipboard_send: false,
+            clipboard_receive: false,
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
@@ -459,6 +469,11 @@ pub struct IncomingPeerConfig {
     /// send side. Both must be true for clipboard text to flow.
     /// Defaults to `false`.
     pub clipboard_receive: bool,
+    /// Whether changes to this device's clipboard should be sent back
+    /// to this peer over its incoming connection. Send-side gate for the
+    /// reverse direction; the peer's `ClientConfig::clipboard_receive`
+    /// is the matching receive-side gate. Defaults to `false`.
+    pub clipboard_send: bool,
 }
 
 impl Default for IncomingPeerConfig {
@@ -470,6 +485,7 @@ impl Default for IncomingPeerConfig {
             last_addr: None,
             last_hostname: None,
             clipboard_receive: false,
+            clipboard_send: false,
         }
     }
 }
@@ -494,6 +510,8 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 last_hostname: Option<String>,
                 #[serde(default)]
                 clipboard_receive: bool,
+                #[serde(default)]
+                clipboard_send: bool,
             },
         }
         fn default_sensitivity() -> f64 {
@@ -511,6 +529,7 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 last_addr,
                 last_hostname,
                 clipboard_receive,
+                clipboard_send,
             } => Self {
                 description,
                 natural_scroll,
@@ -518,6 +537,7 @@ impl<'de> Deserialize<'de> for IncomingPeerConfig {
                 last_addr,
                 last_hostname,
                 clipboard_receive,
+                clipboard_send,
             },
         })
     }
@@ -742,6 +762,10 @@ pub enum FrontendRequest {
     /// Toggle whether clipboard changes on this device propagate to
     /// the given outgoing client. Per-pair send-side gate.
     SetClientClipboardSend(ClientHandle, bool),
+    /// Toggle whether clipboard text sent back by the given outgoing
+    /// client is applied locally. Per-pair receive-side gate for the
+    /// reverse direction.
+    SetClientClipboardReceive(ClientHandle, bool),
     /// On a macOS sender, toggle the one-way Command-to-Control alias
     /// for the given outgoing client.
     SetClientCommandAsCtrl(ClientHandle, bool),
@@ -765,6 +789,11 @@ pub enum FrontendRequest {
     /// is applied to this device's clipboard. Per-pair receive-side
     /// gate, keyed on the peer's TLS certificate fingerprint.
     SetIncomingPeerClipboardReceive(String, bool),
+    /// Toggle whether this device's clipboard changes are sent back to
+    /// the given authorized peer over its incoming connection. Per-pair
+    /// send-side gate for the reverse direction, keyed on the peer's
+    /// TLS certificate fingerprint.
+    SetIncomingPeerClipboardSend(String, bool),
     /// Add a host-OS app identifier to the clipboard suppression
     /// list — that app's clipboard contents will never be
     /// broadcast to peers. The kind is implicit from the OS the
@@ -939,6 +968,7 @@ mod tests {
             last_addr: Some("10.0.0.1".into()),
             last_hostname: Some("foo.local".into()),
             clipboard_receive: true,
+            clipboard_send: true,
         };
         let s = serde_json::to_string(&original).unwrap();
         let decoded: IncomingPeerConfig = serde_json::from_str(&s).unwrap();
@@ -962,6 +992,7 @@ mod tests {
         assert!(peer.natural_scroll);
         assert_eq!(peer.mouse_sensitivity, 1.5);
         assert!(!peer.clipboard_receive);
+        assert!(!peer.clipboard_send);
     }
 
     #[test]
@@ -978,6 +1009,7 @@ mod tests {
         }"#;
         let cfg: ClientConfig = serde_json::from_str(json).unwrap();
         assert!(!cfg.clipboard_send);
+        assert!(!cfg.clipboard_receive);
         assert!(!cfg.command_as_ctrl);
         assert!(!cfg.require_crossing_modifier);
         assert_eq!(cfg.crossing_modifier, CrossingModifier::Control);

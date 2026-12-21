@@ -74,6 +74,8 @@ impl Stream for DummyInputCapture {
                 CaptureEvent::Begin {
                     cursor: None,
                     normalized_cursor: None,
+                    #[cfg(target_os = "macos")]
+                    returning_files: None,
                 }
             }
             Some(start) => {

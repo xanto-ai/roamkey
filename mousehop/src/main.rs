@@ -5,7 +5,6 @@
 // `mousehop::windows_console`.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use env_logger::Env;
 use input_capture::InputCaptureError;
 use input_emulation::InputEmulationError;
 use mousehop::{
@@ -48,15 +47,26 @@ enum MousehopError {
 }
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mousehop-native-drop"))
+    {
+        process::exit(mousehop::native_drop());
+    }
     // Windows only, and before anything can log or print: a
     // GUI-subsystem process starts with no standard handles, so hand
     // the console back to invocations that have something to say.
     #[cfg(windows)]
     mousehop::windows_console::attach_parent();
 
-    // init logging
-    let env = Env::default().filter_or("MOUSEHOP_LOG_LEVEL", "info");
-    env_logger::init_from_env(env);
+    let is_daemon = std::env::args().skip(1).any(|a| a == "daemon");
+
+    // init logging: stderr plus a rotating file, so the daemon and GUI
+    // leave a trace even when launched with stderr discarded.
+    mousehop::file_log::init(if is_daemon {
+        "mousehop.log"
+    } else {
+        "mousehop-gui.log"
+    });
 
     // Route panics to a durable logfile before anything else can run.
     // The daemon child's stderr is /dev/null under LaunchServices, so
@@ -65,11 +75,7 @@ fn main() {
     // see — which is exactly why the screensaver-lockup crash went
     // undiagnosed. Tag each record by role so a shared log file stays
     // attributable.
-    let role = if std::env::args().skip(1).any(|a| a == "daemon") {
-        "daemon"
-    } else {
-        "gui"
-    };
+    let role = if is_daemon { "daemon" } else { "gui" };
     mousehop::panic_log::install(role);
 
     // On a Linux `cargo install` (no AUR / Flatpak / distro package)

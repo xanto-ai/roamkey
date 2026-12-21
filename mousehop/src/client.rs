@@ -16,6 +16,10 @@ use crate::config::ConfigClient;
 #[derive(Clone, Default)]
 pub struct ClientManager {
     clients: Rc<RefCell<Slab<(ClientConfig, ClientState)>>>,
+    /// Certificate fingerprint presented by each client on its latest
+    /// DTLS session. Daemon-internal (not part of the IPC state); used to
+    /// pin the TLS file channel to the same peer.
+    peer_fingerprints: Rc<RefCell<HashMap<ClientHandle, String>>>,
 }
 
 impl ClientManager {
@@ -38,6 +42,7 @@ impl ClientManager {
             mode: config_client.mode,
             network_locks: config_client.network_locks,
             clipboard_send: config_client.clipboard_send,
+            clipboard_receive: config_client.clipboard_receive,
             command_as_ctrl: config_client.command_as_ctrl,
             require_crossing_modifier: config_client.require_crossing_modifier,
             crossing_modifier: config_client.crossing_modifier,
@@ -162,6 +167,7 @@ impl ClientManager {
     /// remove a client from the list
     pub fn remove_client(&self, client: ClientHandle) -> Option<(ClientConfig, ClientState)> {
         // remove id from occupied ids
+        self.peer_fingerprints.borrow_mut().remove(&client);
         self.clients.borrow_mut().try_remove(client as usize)
     }
 
@@ -311,6 +317,18 @@ impl ClientManager {
         }
     }
 
+    pub(crate) fn set_peer_fingerprint(&self, handle: ClientHandle, fingerprint: Option<String>) {
+        let mut map = self.peer_fingerprints.borrow_mut();
+        match fingerprint {
+            Some(fp) => map.insert(handle, fp),
+            None => map.remove(&handle),
+        };
+    }
+
+    pub(crate) fn peer_fingerprint(&self, handle: ClientHandle) -> Option<String> {
+        self.peer_fingerprints.borrow().get(&handle).cloned()
+    }
+
     pub(crate) fn set_peer_commit(&self, handle: ClientHandle, commit: Option<[u8; 8]>) {
         if let Some((_, s)) = self.clients.borrow_mut().get_mut(handle as usize) {
             s.peer_commit = commit;
@@ -357,6 +375,35 @@ impl ClientManager {
             }
             _ => false,
         }
+    }
+
+    /// Update the per-pair gate for clipboard text the given client
+    /// sends back over our outgoing connection. Returns `true` when the
+    /// value changed.
+    pub(crate) fn set_clipboard_receive(&self, handle: ClientHandle, enabled: bool) -> bool {
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((c, _)) if c.clipboard_receive != enabled => {
+                c.clipboard_receive = enabled;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether clipboard text sent back by `handle` may be applied
+    /// locally. `false` for unknown handles.
+    pub(crate) fn clipboard_send_enabled(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.clipboard_send)
+    }
+
+    pub(crate) fn clipboard_receive_enabled(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.clipboard_receive)
     }
 
     /// Update the macOS Command-to-Control alias for an outgoing
@@ -661,6 +708,7 @@ mod tests {
             mode: ConnectionMode::Auto,
             network_locks: HashMap::new(),
             clipboard_send: false,
+            clipboard_receive: false,
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),

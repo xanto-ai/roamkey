@@ -16,6 +16,7 @@ include = [
 ]
 
 [build-dependencies]
+cc = "1"
 shadow-rs = "1.2.0"
 
 [dependencies]
@@ -35,12 +36,14 @@ log = "0.4.20"
 env_logger = "0.11.3"
 serde_json = "1.0.107"
 tokio = { version = "1.32.0", features = [
+    "fs",
     "io-util",
     "io-std",
     "macros",
     "net",
     "process",
     "rt",
+    "rt-multi-thread",
     "sync",
     "signal",
 ] }
@@ -55,6 +58,11 @@ webrtc-util = "0.11.0"
 rustls = { version = "0.23.12", default-features = false, features = [
     "std",
     "ring",
+] }
+tokio-rustls = { version = "0.26", default-features = false, features = [
+    "logging",
+    "ring",
+    "tls12",
 ] }
 rcgen = "0.13.1"
 sha2 = "0.10.8"
@@ -80,6 +88,7 @@ windows = { version = "0.61.2", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+tempfile = "3"
 core-graphics = { version = "0.25.0", features = ["highsierra"] }
 
 [features]

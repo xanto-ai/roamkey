@@ -48,10 +48,11 @@ impl KeyRow {
         self.refresh_natural_scroll_widget(key_object.natural_scroll());
         self.refresh_sensitivity_widget(key_object.mouse_sensitivity());
         self.refresh_clipboard_receive_widget(key_object.clipboard_receive());
+        self.refresh_clipboard_send_widget(key_object.clipboard_send());
         self.refresh_summary(
             key_object.natural_scroll(),
             key_object.mouse_sensitivity(),
-            key_object.clipboard_receive(),
+            key_object.clipboard_receive() || key_object.clipboard_send(),
         );
         self.refresh_identity_subtitle(&key_object.last_hostname(), &key_object.last_addr());
 
@@ -83,7 +84,7 @@ impl KeyRow {
                 row.refresh_summary(
                     obj.natural_scroll(),
                     obj.mouse_sensitivity(),
-                    obj.clipboard_receive(),
+                    obj.clipboard_receive() || obj.clipboard_send(),
                 );
             }
         ));
@@ -97,7 +98,7 @@ impl KeyRow {
                 row.refresh_summary(
                     obj.natural_scroll(),
                     obj.mouse_sensitivity(),
-                    obj.clipboard_receive(),
+                    obj.clipboard_receive() || obj.clipboard_send(),
                 );
             }
         ));
@@ -111,7 +112,21 @@ impl KeyRow {
                 row.refresh_summary(
                     obj.natural_scroll(),
                     obj.mouse_sensitivity(),
-                    obj.clipboard_receive(),
+                    obj.clipboard_receive() || obj.clipboard_send(),
+                );
+            }
+        ));
+        handlers.push((key_object.clone(), h));
+
+        let h = key_object.connect_clipboard_send_notify(clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |obj| {
+                row.refresh_clipboard_send_widget(obj.clipboard_send());
+                row.refresh_summary(
+                    obj.natural_scroll(),
+                    obj.mouse_sensitivity(),
+                    obj.clipboard_receive() || obj.clipboard_send(),
                 );
             }
         ));
@@ -176,6 +191,20 @@ impl KeyRow {
         let imp = self.imp();
         let switch = &imp.clipboard_receive_switch;
         let handler = imp.clipboard_receive_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(value);
+        switch.set_state(value);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
+    }
+
+    fn refresh_clipboard_send_widget(&self, value: bool) {
+        let imp = self.imp();
+        let switch = &imp.clipboard_send_switch;
+        let handler = imp.clipboard_send_handler.borrow();
         if let Some(id) = handler.as_ref() {
             switch.block_signal(id);
         }

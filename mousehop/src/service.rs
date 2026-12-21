@@ -1,3 +1,4 @@
+use crate::file_transfer::{FileTransfer, TransferEvent, Upstream};
 use crate::{
     capture::{Capture, CaptureType, ICaptureEvent},
     client::ClientManager,
@@ -14,6 +15,7 @@ use crate::{
 use futures::StreamExt;
 use input_capture::clipboard::{ClipboardMonitor, SuppressionList};
 use input_capture::frontmost_app;
+use input_emulation::clipboard::ClipboardEmulation;
 use input_event::{ClipboardEvent, Event as InputEvent};
 use local_channel::mpsc::{Receiver, channel};
 use log;
@@ -22,7 +24,7 @@ use mousehop_ipc::{
     HostKind, IncomingPeerConfig, IpcError, IpcListenerCreationError, Position, RemoteHostState,
     Status,
 };
-use mousehop_proto::ProtoEvent;
+use mousehop_proto::{ClipboardPayload, ProtoEvent};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
@@ -130,6 +132,10 @@ pub struct Service {
     /// loop and fans the resulting events out to peers whose
     /// `clipboard_send` is true.
     clipboard_monitor: Option<ClipboardMonitor>,
+    /// Writes clipboard text received from peers, in either direction.
+    /// Independent of input emulation, so a device without Accessibility
+    /// still syncs its clipboard. `None` when the clipboard is unavailable.
+    clipboard_sink: Option<ClipboardEmulation>,
     /// Recent forwards keyed on `(originator_fingerprint, hash)`.
     /// Used to break N-peer rebroadcast cycles: when this device
     /// receives a forwarded clipboard frame and would re-fan to
@@ -141,6 +147,8 @@ pub struct Service {
     /// `HashSet` take effect on the next clipboard poll without
     /// rebuilding the monitor.
     clipboard_suppression: SuppressionList,
+    /// Lazy clipboard file transfer (offers, TLS file channel, paste hook).
+    file_transfer: FileTransfer,
     /// Per-client count of consecutive probe observations where a
     /// substantially-faster candidate beat the active path, gating the
     /// `Fastest`-mode auto-upgrade so noise can't trigger a switch.
@@ -155,10 +163,47 @@ const FASTEST_UPGRADE_STREAK: u8 = 3;
 
 const RECENT_FORWARD_TTL: Duration = Duration::from_secs(1);
 
-fn clipboard_hash(content: &str) -> u64 {
+/// Pick the outgoing clients a clipboard frame goes to, and the IPs the
+/// reverse (incoming-session) fan-out must skip. `candidates` are the
+/// `clipboard_send` clients with their current address. The source peer is
+/// skipped by handle and by IP; every chosen client's IP is excluded from
+/// the reverse fan-out so a peer linked both ways gets one copy.
+fn select_clipboard_targets(
+    candidates: &[(ClientHandle, Option<IpAddr>)],
+    source_handle: Option<ClientHandle>,
+    source_ip: Option<IpAddr>,
+) -> (Vec<ClientHandle>, HashSet<IpAddr>) {
+    let mut exclude_ips: HashSet<IpAddr> = source_ip.into_iter().collect();
+    let mut targets = Vec::new();
+    for &(handle, ip) in candidates {
+        if Some(handle) == source_handle || (ip.is_some() && ip == source_ip) {
+            continue;
+        }
+        exclude_ips.extend(ip);
+        targets.push(handle);
+    }
+    (targets, exclude_ips)
+}
+
+fn clipboard_hash(content: &ClipboardPayload) -> u64 {
     let mut hasher = DefaultHasher::new();
-    content.hash(&mut hasher);
+    match content {
+        ClipboardPayload::Text(text) => text.hash(&mut hasher),
+        // Offer ids are unique per copy.
+        ClipboardPayload::FileOffer(offer) => ("files", offer.id).hash(&mut hasher),
+        ClipboardPayload::FilePull { offer_id, token } => {
+            ("pull", offer_id, token).hash(&mut hasher)
+        }
+    }
     hasher.finish()
+}
+
+fn describe_payload(content: &ClipboardPayload) -> String {
+    match content {
+        ClipboardPayload::Text(text) => format!("{} bytes", text.len()),
+        ClipboardPayload::FileOffer(offer) => offer.to_string(),
+        ClipboardPayload::FilePull { offer_id, .. } => format!("pull {offer_id:016x}"),
+    }
 }
 
 #[derive(Debug)]
@@ -292,7 +337,16 @@ impl Service {
                     None
                 }
             };
+        let clipboard_sink = match ClipboardEmulation::new() {
+            Ok(sink) => Some(sink),
+            Err(e) => {
+                log::warn!("clipboard sink unavailable: {e}; reverse clipboard sync disabled");
+                None
+            }
+        };
+        let file_transfer = FileTransfer::new(cert.clone(), authorized_keys.clone(), port);
         let service = Self {
+            file_transfer,
             config,
             capture,
             emulation,
@@ -317,6 +371,7 @@ impl Service {
             current_network,
             conn: conn_for_service,
             clipboard_monitor,
+            clipboard_sink,
             recent_forwarded: HashMap::new(),
             clipboard_suppression,
             fastest_streak: HashMap::new(),
@@ -355,7 +410,14 @@ impl Service {
                 request = self.frontend_listener.next() => self.handle_frontend_request(request).await,
                 _ = self.frontend_event_pending.notified() => self.handle_frontend_pending().await,
                 event = self.emulation.event() => self.handle_emulation_event(event).await,
-                event = self.capture.event() => self.handle_capture_event(event),
+                event = self.capture.event() => match event {
+                    ICaptureEvent::ClientClipboard { handle, addr, from_fingerprint, content } => {
+                        self.handle_client_clipboard(handle, addr, from_fingerprint, content).await
+                    }
+                    #[cfg(target_os="macos")]
+                    ICaptureEvent::FileDrop{files,target}=>self.drop_files(files,target).await,
+                    event => self.handle_capture_event(event),
+                },
                 event = self.resolver.event() => self.handle_resolver_event(event),
                 result = self.latency.event() => self.handle_probe_result(result).await,
                 event = recv_discovery(&mut self.discovery_event_rx) => {
@@ -366,6 +428,7 @@ impl Service {
                 event = recv_clipboard(&mut self.clipboard_monitor) => {
                     self.handle_local_clipboard_event(event).await;
                 }
+                event = self.file_transfer.event() => self.handle_transfer_event(event).await,
                 result = shutdown_signal() => break result?,
             }
         }
@@ -474,6 +537,12 @@ impl Service {
                     self.save_config().await;
                 }
             }
+            FrontendRequest::SetClientClipboardReceive(handle, enabled) => {
+                if self.client_manager.set_clipboard_receive(handle, enabled) {
+                    self.broadcast_client(handle);
+                    self.save_config().await;
+                }
+            }
             FrontendRequest::SetClientCommandAsCtrl(handle, enabled) => {
                 if self.client_manager.set_command_as_ctrl(handle, enabled) {
                     self.capture.set_command_as_ctrl(handle, enabled);
@@ -538,6 +607,10 @@ impl Service {
             }
             FrontendRequest::SetIncomingPeerClipboardReceive(fp, enabled) => {
                 self.set_incoming_peer_clipboard_receive(fp, enabled);
+                self.save_config().await;
+            }
+            FrontendRequest::SetIncomingPeerClipboardSend(fp, enabled) => {
+                self.set_incoming_peer_clipboard_send(fp, enabled);
                 self.save_config().await;
             }
             FrontendRequest::AddSuppressedApp(value) => {
@@ -689,6 +762,22 @@ impl Service {
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
     }
 
+    fn set_incoming_peer_clipboard_send(&mut self, fingerprint: String, clipboard_send: bool) {
+        if let Some(peer) = self
+            .authorized_keys
+            .write()
+            .expect("lock")
+            .get_mut(&fingerprint)
+        {
+            peer.clipboard_send = clipboard_send;
+        }
+        let keys = self.authorized_keys.read().expect("lock").clone();
+        // The listen task owns the incoming sessions and selects reverse
+        // clipboard targets from this table.
+        self.emulation.set_incoming_peers(keys.clone());
+        self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
+    }
+
     async fn save_config(&mut self) {
         let clients = self.client_manager.clients();
         let clients = clients
@@ -703,6 +792,7 @@ impl Service {
                 mode: c.mode,
                 network_locks: c.network_locks,
                 clipboard_send: c.clipboard_send,
+                clipboard_receive: c.clipboard_receive,
                 command_as_ctrl: c.command_as_ctrl,
                 require_crossing_modifier: c.require_crossing_modifier,
                 crossing_modifier: c.crossing_modifier,
@@ -791,6 +881,7 @@ impl Service {
             EmulationEvent::PortChanged(port) => match port {
                 Ok(port) => {
                     self.port = port;
+                    self.file_transfer.set_port(port);
                     self.discovery.set_port(port);
                     self.notify_frontend(FrontendEvent::PortChanged(port, None));
                 }
@@ -867,6 +958,32 @@ impl Service {
                     });
                 }
             }
+            #[cfg(target_os = "macos")]
+            EmulationEvent::FileDrop {
+                addr,
+                session,
+                offer_id,
+            } => {
+                if let Some(peer) = self
+                    .incoming_conn_info
+                    .values()
+                    .find(|p| p.addr == addr && p.session == session)
+                    .filter(|peer| {
+                        self.authorized_keys
+                            .read()
+                            .unwrap()
+                            .get(&peer.fingerprint)
+                            .is_some_and(|p| p.clipboard_receive)
+                    })
+                {
+                    self.file_transfer.receive_drop(
+                        offer_id,
+                        Upstream::Incoming { addr },
+                        Some(peer.fingerprint.clone()),
+                        None,
+                    );
+                }
+            }
             EmulationEvent::ClipboardReceived {
                 addr,
                 from_fingerprint,
@@ -880,112 +997,296 @@ impl Service {
 
     /// Local clipboard change picked up by the polling
     /// [`ClipboardMonitor`]. Stamp the originator fingerprint on the
-    /// wire frame and fan out to every active outgoing client whose
-    /// `clipboard_send` is true. Records `(self_fp, hash)` in
-    /// `recent_forwarded` so a later forwarded copy of the same
-    /// content (re-arriving via another peer in an N-peer ring)
-    /// won't be redundantly re-broadcast.
+    /// wire frame and fan out to every opted-in peer in both
+    /// directions (see [`Self::fan_out_clipboard`]). Records
+    /// `(self_fp, hash)` in `recent_forwarded` so a later forwarded
+    /// copy of the same content (re-arriving via another peer in an
+    /// N-peer topology) won't be redundantly re-broadcast. Copied files
+    /// are announced as an offer; their bytes move only on paste.
     async fn handle_local_clipboard_event(&mut self, event: Option<input_capture::CaptureEvent>) {
-        let Some(event) = event else {
+        let Some(input_capture::CaptureEvent::Input(InputEvent::Clipboard(event))) = event else {
             return;
         };
-        let input_capture::CaptureEvent::Input(InputEvent::Clipboard(ClipboardEvent::Text(
-            content,
-        ))) = event
-        else {
-            return;
-        };
-        let targets = self.client_manager.clipboard_send_targets();
-        if targets.is_empty() {
-            log::trace!(
-                "clipboard captured locally ({} bytes) but no peer has clipboard_send=true; skipping fan-out",
-                content.len()
-            );
-            return;
-        }
-        let from_fingerprint = self.public_key_fingerprint.clone();
-        let hash = clipboard_hash(&content);
-        self.prune_recent_forwarded();
-        self.recent_forwarded
-            .insert((from_fingerprint.clone(), hash), Instant::now());
-        log::info!(
-            "broadcasting local clipboard ({} bytes) to {} peer(s)",
-            content.len(),
-            targets.len()
-        );
-        for handle in targets {
-            let event = ProtoEvent::Clipboard {
-                from_fingerprint: from_fingerprint.clone(),
-                content: content.clone(),
-            };
-            if let Err(e) = self.conn.send(event, handle).await {
-                log::debug!("clipboard send to client {handle} failed: {e}");
+        let content = match event {
+            ClipboardEvent::Text(text) => {
+                self.file_transfer.local_copy();
+                ClipboardPayload::Text(text)
             }
+            ClipboardEvent::Files(paths) => {
+                // Announced once summarized; see `TransferEvent::LocalOffer`.
+                self.file_transfer.offer_local(paths);
+                return;
+            }
+        };
+        self.broadcast_local_clipboard(content).await;
+    }
+
+    /// Fan a clipboard payload that originated on this device out to peers.
+    async fn broadcast_local_clipboard(&mut self, content: ClipboardPayload) {
+        let from_fingerprint = self.public_key_fingerprint.clone();
+        self.prune_recent_forwarded();
+        self.recent_forwarded.insert(
+            (from_fingerprint.clone(), clipboard_hash(&content)),
+            Instant::now(),
+        );
+        let sent = self
+            .fan_out_clipboard(&from_fingerprint, &content, None, None)
+            .await;
+        if sent > 0 {
+            log::info!(
+                "broadcasting local clipboard ({}) to {sent} outgoing peer(s)",
+                describe_payload(&content)
+            );
         }
     }
 
-    /// Forwarded clipboard frame just landed via the listen side
-    /// (the local clipboard has already been updated by
-    /// `emulation::ListenTask`). Refresh the
-    /// [`ClipboardMonitor`]'s last-known content so the next 500ms
-    /// poll doesn't see this as a fresh local change and bounce it
-    /// back, then forward to other peers honoring the recent-
-    /// forwarded gate.
+    /// Clipboard frame from an authorized incoming peer (its receive gate
+    /// already passed in the listen task). Apply it locally and forward to
+    /// other peers honoring the recent-forwarded gate.
     async fn handle_clipboard_received(
         &mut self,
         from_addr: SocketAddr,
         from_fingerprint: String,
-        content: String,
+        content: ClipboardPayload,
     ) {
-        if let Some(monitor) = self.clipboard_monitor.as_ref() {
-            monitor.update_last_content(content.clone());
+        if from_fingerprint == self.public_key_fingerprint {
+            log::debug!("dropping clipboard frame from {from_addr}: originated here");
+            return;
         }
-        let hash = clipboard_hash(&content);
+        match &content {
+            ClipboardPayload::Text(text) => {
+                self.file_transfer.disarm();
+                self.apply_clipboard(text, &format!("incoming peer {from_addr}"))
+                    .await;
+            }
+            ClipboardPayload::FileOffer(offer) => {
+                self.file_transfer
+                    .offer_remote(offer.clone(), Upstream::Incoming { addr: from_addr });
+            }
+            ClipboardPayload::FilePull { .. } => return,
+        }
+        self.forward_clipboard(&from_fingerprint, &content, None, from_addr.ip())
+            .await;
+    }
+
+    /// Write peer-supplied text to the local clipboard. The monitor's
+    /// last-known content is refreshed first so its next poll can't see
+    /// the write as a fresh local change and bounce it back.
+    async fn apply_clipboard(&self, content: &str, source: &str) {
+        if let Some(monitor) = self.clipboard_monitor.as_ref() {
+            monitor.update_last_content(content.to_owned());
+        }
+        match self.clipboard_sink.as_ref() {
+            Some(sink) => match sink.set(ClipboardEvent::Text(content.to_owned())).await {
+                Ok(()) => log::info!("applied clipboard ({} bytes) from {source}", content.len()),
+                Err(e) => log::warn!("failed to set clipboard from {source}: {e}"),
+            },
+            None => log::warn!("clipboard unavailable; ignoring frame from {source}"),
+        }
+    }
+
+    /// An outgoing client sent a clipboard frame back over our connection
+    /// (reverse direction). Apply it locally when that client's
+    /// `clipboard_receive` is set, then forward to our other peers. A
+    /// file pull asks us to push an offer we sent it.
+    async fn handle_client_clipboard(
+        &mut self,
+        handle: ClientHandle,
+        from_addr: SocketAddr,
+        from_fingerprint: String,
+        content: ClipboardPayload,
+    ) {
+        if let ClipboardPayload::FilePull { offer_id, token } = content {
+            self.handle_file_pull(handle, from_addr, offer_id, token);
+            return;
+        }
+        if !self.client_manager.clipboard_receive_enabled(handle) {
+            log::debug!(
+                "dropping clipboard frame from client {handle}: clipboard_receive disabled"
+            );
+            return;
+        }
+        if from_fingerprint == self.public_key_fingerprint {
+            // Our own copy echoed back through a peer; already applied
+            // and distributed here.
+            log::debug!("dropping clipboard frame from client {handle}: originated here");
+            return;
+        }
+        match &content {
+            ClipboardPayload::Text(text) => {
+                self.file_transfer.disarm();
+                self.apply_clipboard(text, &format!("client {handle}"))
+                    .await;
+            }
+            ClipboardPayload::FileOffer(offer) => {
+                let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
+                    log::warn!(
+                        "ignoring file offer from client {handle}: peer certificate unknown"
+                    );
+                    return;
+                };
+                self.file_transfer.offer_remote(
+                    offer.clone(),
+                    Upstream::Client {
+                        addr: from_addr,
+                        fingerprint,
+                    },
+                );
+            }
+            ClipboardPayload::FilePull { .. } => unreachable!("handled above"),
+        }
+        self.forward_clipboard(&from_fingerprint, &content, Some(handle), from_addr.ip())
+            .await;
+    }
+
+    /// An outgoing client is pasting an offer we sent it and asks us to
+    /// dial back and push the files.
+    fn handle_file_pull(&self, handle: ClientHandle, addr: SocketAddr, offer_id: u64, token: u64) {
+        if !self.client_manager.clipboard_send_enabled(handle) {
+            log::debug!("ignoring file pull from client {handle}: clipboard_send disabled");
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(fp) = self.client_manager.peer_fingerprint(handle) {
+            if self.file_transfer.push_drag(addr, &fp, offer_id, token) {
+                return;
+            }
+        }
+        if !self.file_transfer.knows(offer_id) {
+            log::info!("ignoring file pull from client {handle}: unknown offer {offer_id:016x}");
+            return;
+        }
+        let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
+            log::warn!("ignoring file pull from client {handle}: peer certificate unknown");
+            return;
+        };
+        log::info!("client {handle} pulls offer {offer_id:016x}");
+        self.file_transfer
+            .push_to_client(handle, addr, fingerprint, offer_id, token);
+    }
+
+    async fn handle_transfer_event(&mut self, event: TransferEvent) {
+        match event {
+            TransferEvent::PasteRequested => self.file_transfer.start_download(),
+            TransferEvent::Failed { offer_id } => self.file_transfer.finished(offer_id),
+            TransferEvent::LocalOffer { generation, offer } => {
+                if self.file_transfer.is_current_local(generation) {
+                    log::info!("local clipboard holds {offer}");
+                    self.broadcast_local_clipboard(ClipboardPayload::FileOffer(offer))
+                        .await;
+                } else {
+                    log::debug!("dropping stale local {offer}: clipboard changed since");
+                }
+            }
+            TransferEvent::SendPull {
+                addr,
+                offer_id,
+                token,
+            } => self.emulation.send_to_peer(
+                addr,
+                ProtoEvent::Clipboard {
+                    from_fingerprint: self.public_key_fingerprint.clone(),
+                    content: ClipboardPayload::FilePull { offer_id, token },
+                },
+            ),
+            TransferEvent::Staged {
+                offer_id,
+                paths,
+                paste,
+            } => {
+                self.file_transfer.finished(offer_id);
+                #[cfg(target_os = "macos")]
+                {
+                    if let Some(monitor) = self.clipboard_monitor.as_ref() {
+                        monitor.update_last_files(paths.clone());
+                    }
+                    if let Err(e) = input_capture::pasteboard_files::write_file_urls(&paths) {
+                        log::warn!("failed to put received files on the pasteboard: {e}");
+                        return;
+                    }
+                    if paste {
+                        if let Err(e) = input_capture::pasteboard_files::post_paste_shortcut() {
+                            log::warn!("failed to replay ⌘V: {e}");
+                        }
+                    }
+                }
+                #[cfg(not(target_os = "macos"))]
+                log::info!(
+                    "received offer {offer_id:016x} into {paths:?} (paste={paste}); \
+                     pasteboard file lists are macOS-only"
+                );
+            }
+        }
+    }
+
+    /// Re-fan a clipboard frame received from a peer, unless the same
+    /// `(originator, content)` was already forwarded within
+    /// `RECENT_FORWARD_TTL`.
+    async fn forward_clipboard(
+        &mut self,
+        from_fingerprint: &str,
+        content: &ClipboardPayload,
+        source_handle: Option<ClientHandle>,
+        source_ip: IpAddr,
+    ) {
         self.prune_recent_forwarded();
-        let key = (from_fingerprint.clone(), hash);
+        let key = (from_fingerprint.to_owned(), clipboard_hash(content));
         if self.recent_forwarded.contains_key(&key) {
             log::debug!(
-                "skipping clipboard re-fan-out: already forwarded ({}, {} bytes) within {}ms",
+                "skipping clipboard re-fan-out: already forwarded ({}, {}) within {}ms",
                 &from_fingerprint[..from_fingerprint.len().min(8)],
-                content.len(),
+                describe_payload(content),
                 RECENT_FORWARD_TTL.as_millis()
             );
             return;
         }
-        let targets = self.client_manager.clipboard_send_targets();
-        let forward_targets: Vec<ClientHandle> = targets
-            .into_iter()
-            .filter(|h| {
-                // Skip the client we just received from. Identified
-                // by IP rather than full SocketAddr so a peer's
-                // ephemeral source port (which differs between its
-                // outgoing and our cached active_addr) doesn't
-                // accidentally include them.
-                self.client_manager
-                    .active_addr(*h)
-                    .map(|a| a.ip() != from_addr.ip())
-                    .unwrap_or(true)
-            })
-            .collect();
-        if forward_targets.is_empty() {
-            return;
-        }
         self.recent_forwarded.insert(key, Instant::now());
-        log::info!(
-            "forwarding clipboard ({} bytes, originator {}) to {} peer(s)",
-            content.len(),
-            &from_fingerprint[..from_fingerprint.len().min(8)],
-            forward_targets.len()
-        );
-        for handle in forward_targets {
+        let sent = self
+            .fan_out_clipboard(from_fingerprint, content, source_handle, Some(source_ip))
+            .await;
+        if sent > 0 {
+            log::info!(
+                "forwarding clipboard ({}, originator {}) to {sent} outgoing peer(s)",
+                describe_payload(content),
+                &from_fingerprint[..from_fingerprint.len().min(8)],
+            );
+        }
+    }
+
+    /// Send a clipboard frame to every peer that opted in, in both
+    /// directions: outgoing clients with `clipboard_send`, then incoming
+    /// peers with `clipboard_send` over their inbound session. The source
+    /// peer is skipped by handle and by IP (a peer's outgoing and incoming
+    /// sessions use different ports), and incoming peers already reached
+    /// over an outgoing connection are not sent a second copy. Returns the
+    /// number of outgoing clients sent to.
+    async fn fan_out_clipboard(
+        &mut self,
+        from_fingerprint: &str,
+        content: &ClipboardPayload,
+        source_handle: Option<ClientHandle>,
+        source_ip: Option<IpAddr>,
+    ) -> usize {
+        let candidates: Vec<(ClientHandle, Option<IpAddr>)> = self
+            .client_manager
+            .clipboard_send_targets()
+            .into_iter()
+            .map(|h| (h, self.client_manager.active_addr(h).map(|a| a.ip())))
+            .collect();
+        let (targets, exclude_ips) =
+            select_clipboard_targets(&candidates, source_handle, source_ip);
+        for handle in &targets {
             let event = ProtoEvent::Clipboard {
-                from_fingerprint: from_fingerprint.clone(),
+                from_fingerprint: from_fingerprint.to_owned(),
                 content: content.clone(),
             };
-            if let Err(e) = self.conn.send(event, handle).await {
-                log::debug!("clipboard forward to client {handle} failed: {e}");
+            if let Err(e) = self.conn.send(event, *handle).await {
+                log::debug!("clipboard send to client {handle} failed: {e}");
             }
         }
+        self.emulation
+            .send_clipboard(from_fingerprint.to_owned(), content.clone(), exclude_ips);
+        targets.len()
     }
 
     fn prune_recent_forwarded(&mut self) {
@@ -993,14 +1294,110 @@ impl Service {
             .retain(|_, ts| ts.elapsed() < RECENT_FORWARD_TTL);
     }
 
+    #[cfg(target_os = "macos")]
+    async fn drop_files(
+        &self,
+        files: input_capture::file_drag::Files,
+        target: crate::capture::DropTarget,
+    ) {
+        use crate::capture::DropTarget;
+        use crate::file_transfer::drag::Source;
+        use input_capture::file_drag::Files;
+        let source = match files {
+            Files::Local(paths) => Source::Local(paths),
+            Files::Peer {
+                handle,
+                session,
+                offer_id,
+            } => {
+                if self.conn.current_session(handle) != Some(session)
+                    || !self.client_manager.clipboard_receive_enabled(handle)
+                {
+                    return;
+                }
+                let (Some(addr), Some(fingerprint)) = (
+                    self.client_manager.active_addr(handle),
+                    self.client_manager.peer_fingerprint(handle),
+                ) else {
+                    return;
+                };
+                let upstream = Upstream::Client { addr, fingerprint };
+                if let DropTarget::Local(x, y) = target {
+                    self.file_transfer
+                        .receive_drop(offer_id, upstream, None, Some((x, y)));
+                    return;
+                }
+                if matches!(target, DropTarget::Peer(other, _, _) if other == handle) {
+                    return;
+                }
+                Source::Relay { offer_id, upstream }
+            }
+        };
+        let DropTarget::Peer(handle, session, serial) = target else {
+            return;
+        };
+        if self.conn.current_session(handle) != Some(session)
+            || !self.client_manager.clipboard_send_enabled(handle)
+        {
+            log::warn!("目标设备未连接或未允许发送文件");
+            return;
+        }
+        let Some(fp) = self.client_manager.peer_fingerprint(handle) else {
+            return;
+        };
+        let offer_id = self.file_transfer.register_drag(fp, source);
+        // 低频控制消息重复发送，接收端按连接、交接和文件标识去重。
+        for _ in 0..3 {
+            if let Err(e) = self
+                .conn
+                .send_on_session(ProtoEvent::FileDrop { serial, offer_id }, handle, session)
+                .await
+            {
+                log::warn!("发送文件落点失败，{e}");
+                break;
+            }
+        }
+    }
+
     fn handle_capture_event(&mut self, event: ICaptureEvent) {
         match event {
-            ICaptureEvent::CaptureBegin { handle, handover } => {
+            #[cfg(target_os = "macos")]
+            ICaptureEvent::FileDrop { .. } => unreachable!(),
+            ICaptureEvent::CaptureBegin {
+                handle,
+                handover,
+                #[cfg(target_os = "macos")]
+                returning_files,
+            } => {
                 // we entered the capture zone for an incoming connection
                 // => notify it that its capture should be released
                 if let Some(incoming) = self.incoming_conn_info.get(&handle) {
-                    self.emulation
-                        .send_leave_event(incoming.addr, incoming.session, handover);
+                    #[cfg(target_os = "macos")]
+                    let drag = returning_files
+                        .filter(|_| {
+                            !handover
+                                && self
+                                    .authorized_keys
+                                    .read()
+                                    .unwrap()
+                                    .get(&incoming.fingerprint)
+                                    .is_some_and(|p| p.clipboard_send)
+                        })
+                        .map(|selection| {
+                            let id = self.file_transfer.register_drag(
+                                incoming.fingerprint.clone(),
+                                crate::file_transfer::drag::Source::Local(selection.paths),
+                            );
+                            (id, selection.preview)
+                        });
+                    #[cfg(not(target_os = "macos"))]
+                    let drag = None;
+                    self.emulation.send_leave_event(
+                        incoming.addr,
+                        incoming.session,
+                        handover,
+                        drag,
+                    );
                 }
             }
             ICaptureEvent::CaptureDisabled => {
@@ -1018,6 +1415,9 @@ impl Service {
             ICaptureEvent::PeerCommitUpdated(handle) => {
                 self.broadcast_client(handle);
             }
+            // Needs async clipboard I/O; dispatched by the main loop to
+            // `handle_client_clipboard` before reaching here.
+            ICaptureEvent::ClientClipboard { .. } => {}
         }
     }
 
@@ -1497,15 +1897,48 @@ mod tests {
 
     #[test]
     fn clipboard_hash_is_deterministic_within_run() {
-        let h1 = clipboard_hash("hello, world");
-        let h2 = clipboard_hash("hello, world");
+        let h1 = clipboard_hash(&"hello, world".into());
+        let h2 = clipboard_hash(&"hello, world".into());
         assert_eq!(h1, h2);
     }
 
     #[test]
     fn clipboard_hash_distinguishes_different_inputs() {
-        assert_ne!(clipboard_hash("foo"), clipboard_hash("bar"));
-        assert_ne!(clipboard_hash(""), clipboard_hash("\0"));
+        assert_ne!(clipboard_hash(&"foo".into()), clipboard_hash(&"bar".into()));
+        assert_ne!(clipboard_hash(&"".into()), clipboard_hash(&"\0".into()));
+    }
+
+    fn ip(last: u8) -> IpAddr {
+        IpAddr::from([192, 0, 2, last])
+    }
+
+    #[test]
+    fn local_copy_goes_to_every_outgoing_target_and_excludes_them_from_reverse() {
+        let candidates = [(0, Some(ip(7))), (1, Some(ip(28))), (2, None)];
+        let (targets, exclude) = select_clipboard_targets(&candidates, None, None);
+        assert_eq!(targets, vec![0, 1, 2]);
+        // A peer we already reach over an outgoing connection must not
+        // also get a reverse copy; an unconnected client has no IP yet.
+        assert_eq!(exclude, HashSet::from([ip(7), ip(28)]));
+    }
+
+    #[test]
+    fn frame_from_a_client_is_not_sent_back_to_it() {
+        // Hub received the clipboard from client 0 (192.0.2.7).
+        let candidates = [(0, Some(ip(7))), (1, Some(ip(28)))];
+        let (targets, exclude) = select_clipboard_targets(&candidates, Some(0), Some(ip(7)));
+        assert_eq!(targets, vec![1]);
+        assert_eq!(exclude, HashSet::from([ip(7), ip(28)]));
+    }
+
+    #[test]
+    fn frame_from_an_incoming_peer_skips_its_outgoing_client_by_ip() {
+        // Same machine linked both ways: its outgoing client entry shares
+        // the IP of the incoming session the frame arrived on.
+        let candidates = [(0, Some(ip(7))), (1, Some(ip(28)))];
+        let (targets, exclude) = select_clipboard_targets(&candidates, None, Some(ip(7)));
+        assert_eq!(targets, vec![1]);
+        assert!(exclude.contains(&ip(7)));
     }
 
     #[test]

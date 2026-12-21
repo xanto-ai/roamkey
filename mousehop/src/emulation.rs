@@ -1,23 +1,24 @@
 use crate::config::local_commit;
+use crate::file_transfer::paste_filter::{PasteFilter, PasteKey};
 use crate::listen::{ListenEvent, ListenerCreationError, ListenerSession, MousehopListener};
 use futures::StreamExt;
 use input_emulation::{
     EdgeWarpOutcome, EmulationHandle, InputEmulation, InputEmulationError, ReceivePostProcessing,
 };
 use input_event::{
-    ClipboardEvent, Event,
+    Event,
     display::{DisplayEdge, DisplayLayout},
 };
 use local_channel::mpsc::{Receiver, Sender, channel};
 use mousehop_ipc::IncomingPeerConfig;
 use mousehop_proto::{
-    CAP_TRANSACTIONAL_HANDOVER, HandoverWarpStatus, HostInputState, LEAVE_HANDOVER,
-    LEAVE_RELEASE_ONLY, Position, ProtoEvent,
+    CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload, HandoverWarpStatus, HostInputState,
+    LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
 };
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     rc::Rc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -32,6 +33,25 @@ fn to_pp(peer: &IncomingPeerConfig) -> ReceivePostProcessing {
         natural_scroll: peer.natural_scroll,
         mouse_sensitivity: peer.mouse_sensitivity,
     }
+}
+
+/// Incoming peers that should receive this device's clipboard over their
+/// inbound session: authorized peers whose `clipboard_send` is set, minus
+/// any address in `exclude_ips` (the frame's source, and peers already
+/// reached through an outgoing connection). Sorted for deterministic order.
+fn reverse_clipboard_targets(
+    addr_to_fingerprint: &HashMap<SocketAddr, String>,
+    incoming_peers: &HashMap<String, IncomingPeerConfig>,
+    exclude_ips: &HashSet<IpAddr>,
+) -> Vec<SocketAddr> {
+    let mut targets: Vec<SocketAddr> = addr_to_fingerprint
+        .iter()
+        .filter(|(addr, _)| !exclude_ips.contains(&addr.ip()))
+        .filter(|(_, fp)| incoming_peers.get(*fp).is_some_and(|p| p.clipboard_send))
+        .map(|(addr, _)| *addr)
+        .collect();
+    targets.sort();
+    targets
 }
 
 fn update_locked_host(
@@ -256,13 +276,17 @@ pub(crate) enum EmulationEvent {
         fingerprint: String,
         state: HostInputState,
     },
+    #[cfg(target_os = "macos")]
+    FileDrop {
+        addr: SocketAddr,
+        session: ListenerSession,
+        offer_id: u64,
+    },
     /// Authorized peer at `addr` delivered a clipboard frame whose
-    /// receive-side gate evaluated true. The local clipboard has
-    /// already been updated by [`ListenTask`]; Service consumes
-    /// this event to refresh the `ClipboardMonitor`'s
-    /// last-known-content (so the next poll doesn't re-emit it as a
-    /// fresh local change) and to fan the payload out to other
-    /// authorized peers whose `clipboard_send` is true.
+    /// receive-side gate evaluated true. Service writes it to the local
+    /// clipboard, refreshes the `ClipboardMonitor`'s last-known-content
+    /// (so the next poll doesn't re-emit it as a fresh local change) and
+    /// fans the payload out to other peers that opted in.
     /// `from_fingerprint` is the *originator*'s certificate
     /// fingerprint stamped on the wire — distinct from the
     /// fingerprint of the peer at `addr` when the message has
@@ -270,7 +294,7 @@ pub(crate) enum EmulationEvent {
     ClipboardReceived {
         addr: SocketAddr,
         from_fingerprint: String,
-        content: String,
+        content: ClipboardPayload,
     },
 }
 
@@ -280,6 +304,7 @@ enum EmulationRequest {
         addr: SocketAddr,
         session: ListenerSession,
         handover: bool,
+        drag: Option<(u64, Option<input_event::DragPreview>)>,
     },
     ChangePort(u16),
     /// Replace the per-fingerprint receive-side post-processing
@@ -287,6 +312,19 @@ enum EmulationRequest {
     /// change, and whenever the user adjusts a peer's natural-scroll
     /// or sensitivity from the GUI.
     SetIncomingPeers(HashMap<String, IncomingPeerConfig>),
+    /// Send a clipboard frame back to every connected incoming peer whose
+    /// `clipboard_send` is set, skipping `exclude_ips`.
+    SendClipboard {
+        from_fingerprint: String,
+        content: ClipboardPayload,
+        exclude_ips: HashSet<IpAddr>,
+    },
+    /// Send one clipboard control frame (a file pull) to the incoming
+    /// peer at `addr` over its current session.
+    SendToPeer {
+        addr: SocketAddr,
+        event: ProtoEvent,
+    },
     Terminate,
 }
 
@@ -307,6 +345,7 @@ impl Emulation {
             incoming_peers: HashMap::new(),
             locked_hosts: HashSet::new(),
             latest_host_input_states: HashMap::new(),
+            paste_filters: HashMap::new(),
         };
         let task = spawn_local(emulation_task.run());
         Self {
@@ -321,12 +360,14 @@ impl Emulation {
         addr: SocketAddr,
         session: ListenerSession,
         handover: bool,
+        drag: Option<(u64, Option<input_event::DragPreview>)>,
     ) {
         self.request_tx
             .send(EmulationRequest::Release {
                 addr,
                 session,
                 handover,
+                drag,
             })
             .expect("channel closed");
     }
@@ -350,6 +391,31 @@ impl Emulation {
     pub(crate) fn set_incoming_peers(&self, peers: HashMap<String, IncomingPeerConfig>) {
         self.request_tx
             .send(EmulationRequest::SetIncomingPeers(peers))
+            .expect("channel closed")
+    }
+
+    /// Fan a clipboard frame out to incoming peers over their existing
+    /// inbound sessions (the reverse direction of clipboard sync).
+    /// Fire-and-forget; peers without a live session are skipped.
+    pub(crate) fn send_clipboard(
+        &self,
+        from_fingerprint: String,
+        content: ClipboardPayload,
+        exclude_ips: HashSet<IpAddr>,
+    ) {
+        self.request_tx
+            .send(EmulationRequest::SendClipboard {
+                from_fingerprint,
+                content,
+                exclude_ips,
+            })
+            .expect("channel closed")
+    }
+
+    /// Send `event` to the incoming peer at `addr`, if it has a session.
+    pub(crate) fn send_to_peer(&self, addr: SocketAddr, event: ProtoEvent) {
+        self.request_tx
+            .send(EmulationRequest::SendToPeer { addr, event })
             .expect("channel closed")
     }
 
@@ -390,9 +456,33 @@ struct ListenTask {
     /// A generation number prevents a delayed Locked retry from overriding a
     /// newer Unlocked transition after recovery has completed.
     latest_host_input_states: HashMap<SocketAddr, (u32, HostInputState)>,
+    /// Per-peer ⌘V detection for lazy clipboard file transfer.
+    paste_filters: HashMap<SocketAddr, PasteFilter>,
 }
 
 impl ListenTask {
+    /// Hand peer input to emulation, unless it is a ⌘V that should first
+    /// download a pending clipboard file offer.
+    fn consume_input(&mut self, event: Event, addr: SocketAddr) {
+        let armed = input_capture::paste_hook::is_armed();
+        match self
+            .paste_filters
+            .entry(addr)
+            .or_default()
+            .classify(&event, armed)
+        {
+            PasteKey::Pass => self.emulation_proxy.consume(event, addr),
+            PasteKey::Swallow => {}
+            PasteKey::Intercept => {
+                if input_capture::paste_hook::trigger() {
+                    log::info!("intercepted ⌘V from {addr} for pending clipboard file offer");
+                } else {
+                    self.emulation_proxy.consume(event, addr);
+                }
+            }
+        }
+    }
+
     fn post_processing_for_addr(&self, addr: SocketAddr) -> ReceivePostProcessing {
         self.addr_to_fingerprint
             .get(&addr)
@@ -500,7 +590,12 @@ impl ListenTask {
         let mut legacy_enter_ready: HashSet<(SocketAddr, ListenerSession)> = HashSet::new();
         let mut input_owner_sessions: HashMap<(SocketAddr, ListenerSession), u32> = HashMap::new();
         let mut peer_capabilities: HashMap<(SocketAddr, ListenerSession), u32> = HashMap::new();
-        let mut pending_leaves: HashMap<(SocketAddr, ListenerSession, u32), u32> = HashMap::new();
+        let mut pending_leaves: HashMap<(SocketAddr, ListenerSession, u32), ProtoEvent> =
+            HashMap::new();
+        #[cfg(target_os = "macos")]
+        let mut seen_drops = std::collections::VecDeque::new();
+        #[cfg(target_os = "macos")]
+        let mut preview = crate::file_transfer::drag::Preview::default();
         // Distinguish topology counters across daemon/peer restarts. A queued
         // datagram from an old same-address read loop can otherwise establish
         // a high generation after Begin and make the restarted sender's gen=1
@@ -534,6 +629,7 @@ impl ListenTask {
                                     // crossing inherit held keys in the existing
                                     // backend handle.
                                     self.emulation_proxy.remove(addr);
+                                    self.paste_filters.remove(&addr);
                                     let pp = self.post_processing_for_addr(addr);
                                     let layout = self.emulation_proxy.refresh_display_layout().await;
                                     let bounds = layout.as_ref().and_then(DisplayLayout::size);
@@ -665,6 +761,7 @@ impl ListenTask {
                                 // crossing into this newer transaction when its
                                 // Leave was lost.
                                 self.emulation_proxy.remove(addr);
+                                self.paste_filters.remove(&addr);
                                 let (layout, warp) = if let Some(cross_fraction) = cross_fraction {
                                     let edge = entry_edge(pos);
                                     match self
@@ -753,6 +850,7 @@ impl ListenTask {
                                     }) =>
                             {
                                 self.emulation_proxy.remove(addr);
+                                self.paste_filters.remove(&addr);
                                 legacy_enter_ready.remove(&(addr, session));
                                 input_owner_sessions.remove(&(addr, session));
                             }
@@ -791,7 +889,10 @@ impl ListenTask {
                                     HandoverDisposition::Reack | HandoverDisposition::DropStale => {}
                                 }
                                 if revoke {
+                                    #[cfg(target_os="macos")]
+                                    preview.hide();
                                     self.emulation_proxy.remove(addr);
+                                    self.paste_filters.remove(&addr);
                                     legacy_enter_ready.remove(&key);
                                     input_owner_sessions.remove(&key);
                                 }
@@ -826,7 +927,53 @@ impl ListenTask {
                                         "dropping input without active ownership from {addr} session {session}"
                                     );
                                 } else {
-                                    self.emulation_proxy.consume(event, addr);
+                                    self.consume_input(event, addr);
+                                }
+                            }
+                            #[cfg(target_os = "macos")]
+                            ProtoEvent::FileHover { serial } | ProtoEvent::FileDrop { serial, .. }
+                            | ProtoEvent::FilePreview { serial, return_offer: None, .. } => {
+                                if classify_transactional_input(
+                                    &self.locked_hosts, &input_owner_sessions, addr, session, serial,
+                                ) != TransactionalInputDisposition::Consume
+                                    || peer_capabilities.get(&(addr, session))
+                                        .is_none_or(|c| c & mousehop_proto::CAP_FILE_DRAG_V1 == 0)
+                                    || self.addr_to_fingerprint.get(&addr)
+                                        .and_then(|fp| self.incoming_peers.get(fp))
+                                        .is_none_or(|peer| !peer.clipboard_receive)
+                                {
+                                    continue;
+                                }
+                                // 松手可能早于最后一帧拖影到达，已结束的交接不能重显。
+                                let key = (addr, session, serial);
+                                if seen_drops.contains(&key) {
+                                    continue;
+                                }
+                                let offer_id = match event {
+                                    ProtoEvent::FilePreview { preview: image, .. } => {
+                                        if peer_capabilities.get(&(addr, session)).is_some_and(|c| c & mousehop_proto::CAP_DRAG_PREVIEW_V1 != 0) {
+                                            preview.show(&image);
+                                        }
+                                        continue;
+                                    }
+                                    ProtoEvent::FileHover { .. } => {
+                                        preview.show(&input_event::DragPreview { name: "文件".into(), folder: false, count: 1 });
+                                        continue;
+                                    }
+                                    ProtoEvent::FileDrop { offer_id, .. } => offer_id,
+                                    _ => unreachable!(),
+                                };
+                                preview.hide();
+                                if seen_drops.len() >= 64 {
+                                    seen_drops.pop_front();
+                                }
+                                seen_drops.push_back(key);
+                                // 等前面排队的移动处理完再读取落点。
+                                self.emulation_proxy.refresh_display_layout().await;
+                                if self.session_is_current(addr, session) {
+                                    let _ = self.event_tx.send(EmulationEvent::FileDrop {
+                                        addr, session, offer_id,
+                                    });
                                 }
                             }
                             ProtoEvent::HandoverInput { serial, event } => {
@@ -838,7 +985,7 @@ impl ListenTask {
                                     serial,
                                 ) == TransactionalInputDisposition::Consume
                                 {
-                                    self.emulation_proxy.consume(event, addr);
+                                    self.consume_input(event, addr);
                                 } else {
                                     log::debug!(
                                         "rejecting input for unowned handover {serial} from {addr} session {session}"
@@ -852,6 +999,14 @@ impl ListenTask {
                                         .await;
                                 }
                             }
+                            ProtoEvent::Clipboard {
+                                content: ClipboardPayload::FilePull { .. },
+                                ..
+                            } => {
+                                // Pulls only travel from the dialed side to
+                                // the dialer; this direction is invalid.
+                                log::debug!("ignoring file pull from incoming peer {addr}");
+                            }
                             ProtoEvent::Clipboard { from_fingerprint, content } => {
                                 let receive_ok = self.addr_to_fingerprint
                                     .get(&addr)
@@ -863,22 +1018,13 @@ impl ListenTask {
                                         "dropping clipboard frame from {addr}: clipboard_receive disabled or unauthorized peer"
                                     );
                                 } else {
-                                    // Inject locally via the same
-                                    // pipeline that handles input
-                                    // events. InputEmulation::consume
-                                    // short-circuits Clipboard events
-                                    // to its ClipboardEmulation sink.
-                                    self.emulation_proxy.consume(
-                                        Event::Clipboard(ClipboardEvent::Text(content.clone())),
-                                        addr,
-                                    );
-                                    // Hand off to Service so it can
-                                    // (a) suppress an immediate self-
-                                    // emit from the local
-                                    // ClipboardMonitor poll, and (b)
-                                    // forward to other peers honoring
-                                    // the (originator, content)
-                                    // recent-forwarded gate.
+                                    // Service writes the local clipboard
+                                    // (independently of input emulation,
+                                    // which may be unavailable without
+                                    // Accessibility), suppresses the
+                                    // monitor's self-echo, and forwards to
+                                    // other peers honoring the
+                                    // (originator, content) gate.
                                     self.event_tx.send(EmulationEvent::ClipboardReceived {
                                         addr,
                                         from_fingerprint,
@@ -905,6 +1051,7 @@ impl ListenTask {
                                             // sender's following Leave or key-up
                                             // datagrams are lost.
                                             self.emulation_proxy.remove(addr);
+                                            self.paste_filters.remove(&addr);
                                             input_owner_sessions.remove(&(addr, session));
                                         }
                                         self.event_tx
@@ -1010,6 +1157,7 @@ impl ListenTask {
                         // session before a same-address replacement can send
                         // input. This releases its pressed keys in the backend.
                         self.emulation_proxy.forget(addr);
+                        self.paste_filters.remove(&addr);
                         log::debug!("accepted inbound DTLS session {session} from {addr}");
                         // A new authenticated session starts in unknown/unlocked
                         // transport state. A still-locked sender immediately
@@ -1046,6 +1194,7 @@ impl ListenTask {
                             *candidate != addr || *generation != session
                         });
                         self.emulation_proxy.forget(addr);
+                        self.paste_filters.remove(&addr);
                         self.event_tx.send(EmulationEvent::Disconnected {
                             addr,
                             session,
@@ -1066,7 +1215,7 @@ impl ListenTask {
                     // reenable emulation
                     EmulationRequest::Reenable => self.emulation_proxy.reenable(),
                     // notify the other end that we hit a barrier (should release capture)
-                    EmulationRequest::Release { addr, session, handover } => {
+                    EmulationRequest::Release { addr, session, handover, drag } => {
                         // Leave(0) remains the legacy handover signal so a
                         // new sender stays safe with old receivers. Only a
                         // one-way EnterOnly edge opts into the new mode: no
@@ -1084,22 +1233,34 @@ impl ListenTask {
                             // cleanup depend on another lossy datagram and lets
                             // stale input race the new local capture.
                             let serial = input_owner_sessions.remove(&(addr, session));
+                            #[cfg(target_os="macos")]
+                            if serial.is_some() {preview.hide();}
                             legacy_enter_ready.remove(&(addr, session));
                             self.emulation_proxy.remove(addr);
+                            self.paste_filters.remove(&addr);
                             let transactional = peer_capabilities
                                 .get(&(addr, session))
                                 .is_some_and(|capabilities| {
                                     capabilities & CAP_TRANSACTIONAL_HANDOVER != 0
                                 });
                             if let Some(serial) = serial.filter(|_| transactional) {
-                                pending_leaves.insert((addr, session, serial), mode);
-                                self.listener
-                                    .reply(
-                                        addr,
-                                        session,
-                                        ProtoEvent::HandoverLeave { serial, mode },
-                                    )
-                                    .await;
+                                let drag = drag.filter(|_| !handover && peer_capabilities.get(&(addr, session))
+                                    .is_some_and(|c| c & mousehop_proto::CAP_FILE_DRAG_V1 != 0));
+                                let leave = match drag {
+                                    Some((offer_id, image)) => {
+                                        let supports_preview = peer_capabilities.get(&(addr, session))
+                                            .is_some_and(|c| c & mousehop_proto::CAP_DRAG_PREVIEW_V1 != 0);
+                                        match image.filter(|_| supports_preview) {
+                                            Some(preview) => ProtoEvent::FilePreview {
+                                                serial, return_offer: std::num::NonZeroU64::new(offer_id), preview,
+                                            },
+                                            None => ProtoEvent::FileReturn { serial, offer_id },
+                                        }
+                                    }
+                                    None => ProtoEvent::HandoverLeave { serial, mode },
+                                };
+                                pending_leaves.insert((addr, session, serial), leave.clone());
+                                self.listener.reply(addr, session, leave).await;
                             } else if !transactional {
                                 self.listener
                                     .reply(addr, session, ProtoEvent::Leave(mode))
@@ -1131,6 +1292,35 @@ impl ListenTask {
                                     mouse_sensitivity: pp.mouse_sensitivity,
                                 }).await;
                             }
+                        }
+                    }
+                    EmulationRequest::SendClipboard { from_fingerprint, content, exclude_ips } => {
+                        let targets = reverse_clipboard_targets(
+                            &self.addr_to_fingerprint,
+                            &self.incoming_peers,
+                            &exclude_ips,
+                        );
+                        let event = ProtoEvent::Clipboard { from_fingerprint, content };
+                        // Check the wire size once rather than having
+                        // every per-peer reply reject it.
+                        if !targets.is_empty() {
+                            if let Err(e) = encode_clipboard_event(&event) {
+                                log::warn!("not sending clipboard back to incoming peers: {e}");
+                                continue;
+                            }
+                        }
+                        for addr in targets {
+                            let Some(session) = self.listener.current_session(addr) else {
+                                continue;
+                            };
+                            log::info!("sending clipboard back to incoming peer {addr}");
+                            self.listener.reply(addr, session, event.clone()).await;
+                        }
+                    }
+                    EmulationRequest::SendToPeer { addr, event } => {
+                        match self.listener.current_session(addr) {
+                            Some(session) => self.listener.reply(addr, session, event).await,
+                            None => log::debug!("no session to {addr}; dropping {event}"),
                         }
                     }
                     EmulationRequest::Terminate => break,
@@ -1181,6 +1371,7 @@ impl ListenTask {
                         self.locked_hosts.remove(&addr);
                         self.latest_host_input_states.remove(&addr);
                         self.emulation_proxy.remove(addr);
+                        self.paste_filters.remove(&addr);
                         // A retry on this still-authenticated session must
                         // re-run release/warp and recreate the return barrier
                         // after the pseudo-disconnect. Re-Acking the prior
@@ -1195,19 +1386,21 @@ impl ListenTask {
                     }
                 }
                 _ = leave_retry_interval.tick() => {
+                    #[cfg(target_os = "macos")]
+                    preview.expire();
                     let retries: Vec<_> = pending_leaves
                         .iter()
-                        .map(|(&(addr, session, serial), &mode)| {
-                            (addr, session, serial, mode)
+                        .map(|(&(addr, session, serial), event)| {
+                            (addr, session, serial, event.clone())
                         })
                         .collect();
-                    for (addr, session, serial, mode) in retries {
+                    for (addr, session, serial, event) in retries {
                         if self.session_is_current(addr, session) {
                             self.listener
                                 .reply(
                                     addr,
                                     session,
-                                    ProtoEvent::HandoverLeave { serial, mode },
+                                    event,
                                 )
                                 .await;
                         } else {
@@ -1795,6 +1988,59 @@ impl<T> Drop for DropGuard<T> {
         self.tx
             .send(self.on_drop.take().expect("item"))
             .expect("channel closed");
+    }
+}
+
+#[cfg(test)]
+mod reverse_clipboard_tests {
+    use super::*;
+
+    fn peer(clipboard_send: bool) -> IncomingPeerConfig {
+        IncomingPeerConfig {
+            clipboard_send,
+            ..IncomingPeerConfig::default()
+        }
+    }
+
+    #[test]
+    fn selects_only_connected_peers_that_opted_in_to_send() {
+        let hub: SocketAddr = "192.0.2.8:50000".parse().expect("address");
+        let other: SocketAddr = "192.0.2.9:50001".parse().expect("address");
+        let unknown: SocketAddr = "192.0.2.10:50002".parse().expect("address");
+        let addr_to_fingerprint = HashMap::from([
+            (hub, "fp-hub".to_owned()),
+            (other, "fp-other".to_owned()),
+            // Connected but no longer in the authorized table.
+            (unknown, "fp-unknown".to_owned()),
+        ]);
+        let incoming_peers = HashMap::from([
+            ("fp-hub".to_owned(), peer(true)),
+            ("fp-other".to_owned(), peer(false)),
+        ]);
+
+        assert_eq!(
+            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &HashSet::new()),
+            vec![hub]
+        );
+    }
+
+    #[test]
+    fn skips_excluded_source_and_already_reached_ips() {
+        let a: SocketAddr = "192.0.2.8:50000".parse().expect("address");
+        let b: SocketAddr = "192.0.2.9:50001".parse().expect("address");
+        let addr_to_fingerprint = HashMap::from([(a, "fp-a".to_owned()), (b, "fp-b".to_owned())]);
+        let incoming_peers = HashMap::from([
+            ("fp-a".to_owned(), peer(true)),
+            ("fp-b".to_owned(), peer(true)),
+        ]);
+
+        // The exclusion is by IP: the source's inbound session uses a
+        // different port than the address the frame arrived from.
+        let exclude = HashSet::from(["192.0.2.8".parse::<IpAddr>().expect("ip")]);
+        assert_eq!(
+            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &exclude),
+            vec![b]
+        );
     }
 }
 

@@ -23,6 +23,8 @@ pub struct KeyRow {
     #[template_child]
     pub clipboard_receive_switch: TemplateChild<Switch>,
     #[template_child]
+    pub clipboard_send_switch: TemplateChild<Switch>,
+    #[template_child]
     pub settings_summary: TemplateChild<Label>,
     #[template_child]
     pub fingerprint_row: TemplateChild<ActionRow>,
@@ -36,6 +38,7 @@ pub struct KeyRow {
     pub natural_scroll_handler: RefCell<Option<glib::SignalHandlerId>>,
     pub sensitivity_handler: RefCell<Option<glib::SignalHandlerId>>,
     pub clipboard_receive_handler: RefCell<Option<glib::SignalHandlerId>>,
+    pub clipboard_send_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Property-notify handlers we connect on the bound KeyObject
     /// so per-row widget state tracks in-place mutations from
     /// `Window::set_authorized_keys`. Disconnected in `unbind` to
@@ -110,6 +113,20 @@ impl ObjectImpl for KeyRow {
         ));
         self.clipboard_receive_handler
             .replace(Some(clipboard_receive_handler));
+
+        let clipboard_send_handler = self.clipboard_send_switch.connect_state_set(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                row.obj()
+                    .emit_by_name::<()>("request-clipboard-send-change", &[&state]);
+                glib::Propagation::Proceed
+            }
+        ));
+        self.clipboard_send_handler
+            .replace(Some(clipboard_send_handler));
     }
 
     fn signals() -> &'static [glib::subclass::Signal] {
@@ -124,6 +141,9 @@ impl ObjectImpl for KeyRow {
                     .param_types([f64::static_type()])
                     .build(),
                 Signal::builder("request-clipboard-receive-change")
+                    .param_types([bool::static_type()])
+                    .build(),
+                Signal::builder("request-clipboard-send-change")
                     .param_types([bool::static_type()])
                     .build(),
             ]

@@ -153,6 +153,24 @@ impl ClientRow {
             .sync_create()
             .build();
 
+        // bind clipboard-receive to switch state
+        let clipboard_receive_state_binding = client_object
+            .bind_property(
+                "clipboard-receive",
+                &self.imp().clipboard_receive_switch.get(),
+                "state",
+            )
+            .sync_create()
+            .build();
+        let clipboard_receive_active_binding = client_object
+            .bind_property(
+                "clipboard-receive",
+                &self.imp().clipboard_receive_switch.get(),
+                "active",
+            )
+            .sync_create()
+            .build();
+
         // bind command-as-ctrl to switch state
         let command_as_ctrl_state_binding = client_object
             .bind_property(
@@ -213,6 +231,8 @@ impl ClientRow {
         bindings.push(ip_binding);
         bindings.push(clipboard_send_state_binding);
         bindings.push(clipboard_send_active_binding);
+        bindings.push(clipboard_receive_state_binding);
+        bindings.push(clipboard_receive_active_binding);
         bindings.push(command_as_ctrl_state_binding);
         bindings.push(command_as_ctrl_active_binding);
         bindings.push(require_crossing_modifier_state_binding);
@@ -265,6 +285,10 @@ impl ClientRow {
 
     pub fn set_clipboard_send(&self, value: bool) {
         self.imp().set_clipboard_send(value);
+    }
+
+    pub fn set_clipboard_receive(&self, value: bool) {
+        self.imp().set_clipboard_receive(value);
     }
 
     pub fn set_command_as_ctrl(&self, value: bool) {

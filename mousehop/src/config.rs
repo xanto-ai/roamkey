@@ -113,6 +113,10 @@ struct TomlClient {
     /// defaults to `false` so existing pairs don't start
     /// transmitting clipboard text on upgrade.
     clipboard_send: Option<bool>,
+    /// Per-pair gate for clipboard text this client sends back over
+    /// our outgoing connection. Absent in legacy configs; default-off.
+    #[serde(default)]
+    clipboard_receive: Option<bool>,
     /// macOS-only, per-outgoing-peer Command-to-Control alias.
     /// Absent in legacy configs and default-off.
     #[serde(default)]
@@ -346,6 +350,7 @@ pub struct ConfigClient {
     pub mode: ConnectionMode,
     pub network_locks: HashMap<String, IpAddr>,
     pub clipboard_send: bool,
+    pub clipboard_receive: bool,
     pub command_as_ctrl: bool,
     pub require_crossing_modifier: bool,
     pub crossing_modifier: CrossingModifier,
@@ -362,6 +367,7 @@ impl From<TomlClient> for ConfigClient {
         let mode = toml.mode.unwrap_or_default();
         let network_locks = toml.network_locks.unwrap_or_default();
         let clipboard_send = toml.clipboard_send.unwrap_or(false);
+        let clipboard_receive = toml.clipboard_receive.unwrap_or(false);
         let command_as_ctrl = toml.command_as_ctrl.unwrap_or(false);
         let require_crossing_modifier = toml.require_crossing_modifier.unwrap_or(false);
         let crossing_modifier = toml.crossing_modifier.unwrap_or_default();
@@ -375,6 +381,7 @@ impl From<TomlClient> for ConfigClient {
             mode,
             network_locks,
             clipboard_send,
+            clipboard_receive,
             command_as_ctrl,
             require_crossing_modifier,
             crossing_modifier,
@@ -405,6 +412,7 @@ impl From<ConfigClient> for TomlClient {
         } else {
             None
         };
+        let clipboard_receive = client.clipboard_receive.then_some(true);
         // Like clipboard sharing, the modifier alias is an explicit
         // opt-in. Keep default-false implicit in the persisted file.
         let command_as_ctrl = if client.command_as_ctrl {
@@ -436,6 +444,7 @@ impl From<ConfigClient> for TomlClient {
             mode,
             network_locks,
             clipboard_send,
+            clipboard_receive,
             command_as_ctrl,
             require_crossing_modifier,
             crossing_modifier,
@@ -795,6 +804,7 @@ mod connection_mode_tests {
             mode,
             network_locks: locks,
             clipboard_send: false,
+            clipboard_receive: false,
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
@@ -865,6 +875,7 @@ mod connection_mode_tests {
         assert_eq!(toml.mode, None);
         assert_eq!(toml.network_locks, None);
         assert_eq!(toml.command_as_ctrl, None);
+        assert_eq!(toml.clipboard_receive, None);
         assert_eq!(toml.require_crossing_modifier, None);
         assert_eq!(toml.crossing_modifier, None);
         // A non-default mode IS persisted.
@@ -886,8 +897,21 @@ mod connection_mode_tests {
         assert_eq!(cc.mode, ConnectionMode::default());
         assert!(cc.network_locks.is_empty());
         assert!(!cc.command_as_ctrl);
+        assert!(!cc.clipboard_receive);
         assert!(!cc.require_crossing_modifier);
         assert_eq!(cc.crossing_modifier, CrossingModifier::Control);
+    }
+
+    #[test]
+    fn clipboard_receive_true_roundtrips_through_toml() {
+        let mut client = client_with(ConnectionMode::default(), HashMap::new());
+        client.clipboard_receive = true;
+        let toml: TomlClient = client.into();
+        assert_eq!(toml.clipboard_receive, Some(true));
+
+        let back: ConfigClient = toml.into();
+        assert!(back.clipboard_receive);
+        assert!(!back.clipboard_send);
     }
 
     #[test]

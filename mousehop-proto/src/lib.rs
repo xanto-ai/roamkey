@@ -73,7 +73,16 @@ pub const CAP_ATOMIC_HANDOVER: u32 = 1 << 0;
 pub const CAP_TRANSACTIONAL_HANDOVER: u32 = 1 << 1;
 
 /// Capabilities implemented completely by this protocol build.
-pub const PROTOCOL_CAPABILITIES: u32 = CAP_ATOMIC_HANDOVER | CAP_TRANSACTIONAL_HANDOVER;
+pub const CAP_FILE_DRAG_V1: u32 = 1 << 2;
+pub const CAP_DRAG_PREVIEW_V1: u32 = 1 << 3;
+pub const PROTOCOL_CAPABILITIES: u32 = CAP_ATOMIC_HANDOVER
+    | CAP_TRANSACTIONAL_HANDOVER
+    | if cfg!(target_os = "macos") {
+        CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
+    } else {
+        0
+    };
+const FILE_DRAG_VERSION: u8 = 1;
 
 /// error type for protocol violations
 #[derive(Debug, Error)]
@@ -121,6 +130,8 @@ pub enum ProtocolError {
     /// atomic handover serial zero is reserved for the legacy Enter/Ack flow
     #[error("atomic handover serial must be non-zero")]
     InvalidHandoverSerial,
+    #[error("文件拖拽协议版本不受支持或文件标识无效")]
+    InvalidFileDrag,
     /// optional-value discriminator is neither zero nor one
     #[error("invalid optional-value flag: {0}")]
     InvalidOptionalFlag(u8),
@@ -253,12 +264,13 @@ pub enum ProtoEvent {
     /// intermediate peers preserve the originator field when they
     /// fan-out to other peers). The receiver uses it to short-circuit
     /// the N-peer forwarding loop along with a recent-content cache.
-    /// `content` is the clipboard text. Encoded with the variable-
+    /// `content` is the clipboard text, a file offer, or a file pull
+    /// request (see [`ClipboardPayload`]). Encoded with the variable-
     /// length [`encode_clipboard_event`] / [`decode_clipboard_event`]
     /// helpers; the fixed-buffer codec panics on this variant.
     Clipboard {
         from_fingerprint: String,
-        content: String,
+        content: ClipboardPayload,
     },
     /// Confirmed lock/unlock state of the capturing host. A locked sender has
     /// already released capture; an unlocked event is informational and does
@@ -319,11 +331,27 @@ pub enum ProtoEvent {
     /// watchdog released held keys). The sender must release an exactly
     /// matching active capture instead of continuing to send into a void.
     OwnershipLost { serial: u32 },
+    /// 在当前交接的接收端落下文件。只发送随机标识，不发送源机路径。
+    FileDrop { serial: u32, offer_id: u64 },
+    /// 带文件返回控制端，同时释放交接，沿用 HandoverLeaveAck。
+    FileReturn { serial: u32, offer_id: u64 },
+    /// 短期显示拖拽提示，不包含文件标识，也不允许下载。
+    FileHover { serial: u32 },
+    /// 携带拖影的经过或返回消息。只有返回消息带一次性文件标识。
+    FilePreview {
+        serial: u32,
+        return_offer: Option<std::num::NonZeroU64>,
+        preview: input_event::DragPreview,
+    },
 }
 
 impl Display for ProtoEvent {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
+            ProtoEvent::FilePreview { serial, .. } => write!(f, "文件拖影({serial})"),
+            ProtoEvent::FileHover { serial } => write!(f, "拖拽经过({serial})"),
+            ProtoEvent::FileDrop { serial, .. } => write!(f, "文件落点({serial})"),
+            ProtoEvent::FileReturn { serial, .. } => write!(f, "携带文件返回({serial})"),
             ProtoEvent::Enter(s) => write!(f, "Enter({s})"),
             ProtoEvent::Leave(s) => write!(f, "Leave({s})"),
             ProtoEvent::Ack(s) => write!(f, "Ack({s})"),
@@ -360,18 +388,25 @@ impl Display for ProtoEvent {
                 from_fingerprint,
                 content,
             } => {
-                let head: String = content.chars().take(40).collect();
-                let preview = if head.len() < content.len() {
-                    format!("{head}…")
-                } else {
-                    head
-                };
-                write!(
-                    f,
-                    "Clipboard(from={}…, {}b: {preview})",
-                    &from_fingerprint[..from_fingerprint.len().min(8)],
-                    content.len(),
-                )
+                let from = &from_fingerprint[..from_fingerprint.len().min(8)];
+                match content {
+                    ClipboardPayload::Text(content) => {
+                        let head: String = content.chars().take(40).collect();
+                        let preview = if head.len() < content.len() {
+                            format!("{head}…")
+                        } else {
+                            head
+                        };
+                        write!(f, "Clipboard(from={from}…, {}b: {preview})", content.len(),)
+                    }
+                    ClipboardPayload::FileOffer(offer) => {
+                        write!(f, "ClipboardFiles(from={from}…, {offer})")
+                    }
+                    ClipboardPayload::FilePull { offer_id, token } => write!(
+                        f,
+                        "ClipboardFilePull(from={from}…, offer={offer_id:016x}, token={token:016x})"
+                    ),
+                }
             }
             ProtoEvent::HostInputState { state, generation } => {
                 write!(f, "HostInputState({state:?}, generation={generation})")
@@ -462,6 +497,26 @@ pub enum EventType {
     HandoverLeaveAck,
     /// Receiver reports that a handover serial no longer owns input.
     OwnershipLost,
+    /// Variable-length clipboard file offer ([`ClipboardPayload::FileOffer`]).
+    /// Appended so legacy tags stay wire-stable; old peers skip it.
+    ClipboardFileOffer,
+    /// Variable-length file pull request ([`ClipboardPayload::FilePull`]).
+    ClipboardFilePull,
+    FileDrop,
+    FileReturn,
+    FileHover,
+    FilePreview,
+}
+
+impl EventType {
+    /// Tags decoded by [`decode_clipboard_event`] rather than the
+    /// fixed-buffer codec.
+    pub fn is_clipboard(self) -> bool {
+        matches!(
+            self,
+            EventType::Clipboard | EventType::ClipboardFileOffer | EventType::ClipboardFilePull
+        )
+    }
 }
 
 fn input_event_wire_len(event_type: EventType) -> Option<usize> {
@@ -557,6 +612,9 @@ impl ProtoEvent {
                 },
                 InputEvent::Clipboard(c) => match c {
                     ClipboardEvent::Text(_) => EventType::Clipboard,
+                    // Local paths never go on the wire; the service turns
+                    // them into a `ClipboardPayload::FileOffer` first.
+                    ClipboardEvent::Files(_) => EventType::ClipboardFileOffer,
                 },
             },
             ProtoEvent::Ping => EventType::Ping,
@@ -569,11 +627,15 @@ impl ProtoEvent {
             ProtoEvent::CursorPos { .. } => EventType::CursorPos,
             ProtoEvent::Hello { .. } => EventType::Hello,
             ProtoEvent::ReceiverSensitivity { .. } => EventType::ReceiverSensitivity,
-            ProtoEvent::Clipboard { .. } => EventType::Clipboard,
+            ProtoEvent::Clipboard { content, .. } => content.event_type(),
             ProtoEvent::HostInputState { .. } => EventType::HostInputState,
             ProtoEvent::HostInputStateAck { .. } => EventType::HostInputStateAck,
             ProtoEvent::DisplayLayout { .. } => EventType::DisplayLayout,
             ProtoEvent::HandoverEnter { .. } => EventType::HandoverEnter,
+            ProtoEvent::FilePreview { .. } => EventType::FilePreview,
+            ProtoEvent::FileHover { .. } => EventType::FileHover,
+            ProtoEvent::FileDrop { .. } => EventType::FileDrop,
+            ProtoEvent::FileReturn { .. } => EventType::FileReturn,
             ProtoEvent::HandoverInput { .. } => EventType::HandoverInput,
             ProtoEvent::HandoverAck { .. } => EventType::HandoverAck,
             ProtoEvent::HandoverLeave { .. } => EventType::HandoverLeave,
@@ -637,7 +699,9 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             // Clipboard frames are variable-length and never arrive
             // through the fixed-size buffer path; the connect/listen
             // layer routes them through `decode_clipboard_event`.
-            EventType::Clipboard => Err(ProtocolError::BufferTooSmall),
+            EventType::Clipboard | EventType::ClipboardFileOffer | EventType::ClipboardFilePull => {
+                Err(ProtocolError::BufferTooSmall)
+            }
             EventType::HostInputState => Ok(Self::HostInputState {
                 state: decode_u8(&mut buf)?.try_into()?,
                 generation: decode_u32(&mut buf)?,
@@ -648,7 +712,7 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             }),
             // DisplayLayout frames are variable-length and never arrive
             // through the fixed-size buffer path.
-            EventType::DisplayLayout => Err(ProtocolError::BufferTooSmall),
+            EventType::DisplayLayout | EventType::FilePreview => Err(ProtocolError::BufferTooSmall),
             EventType::HandoverEnter => {
                 let serial = decode_u32(&mut buf)?;
                 if serial == 0 {
@@ -681,6 +745,27 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
                 serial: decode_nonzero_handover_serial(&mut buf)?,
                 warp: decode_u8(&mut buf)?.try_into()?,
             }),
+            EventType::FileHover => {
+                if decode_u8(&mut buf)? != FILE_DRAG_VERSION {
+                    return Err(ProtocolError::InvalidFileDrag);
+                }
+                Ok(Self::FileHover {
+                    serial: decode_nonzero_handover_serial(&mut buf)?,
+                })
+            }
+            EventType::FileDrop | EventType::FileReturn => {
+                let version = decode_u8(&mut buf)?;
+                let serial = decode_nonzero_handover_serial(&mut buf)?;
+                let offer_id = decode_u64(&mut buf)?;
+                if version != FILE_DRAG_VERSION || offer_id == 0 {
+                    return Err(ProtocolError::InvalidFileDrag);
+                }
+                if event_type == EventType::FileDrop as u8 {
+                    Ok(Self::FileDrop { serial, offer_id })
+                } else {
+                    Ok(Self::FileReturn { serial, offer_id })
+                }
+            }
             EventType::HandoverLeave => Ok(Self::HandoverLeave {
                 serial: decode_nonzero_handover_serial(&mut buf)?,
                 mode: decode_u32(&mut buf)?,
@@ -736,11 +821,15 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
             )
         }
         EventType::HandoverAck => (bytes.len() == 6, "6 bytes"),
+        EventType::FileHover => (bytes.len() == 6, "6 字节"),
+        EventType::FileDrop | EventType::FileReturn => (bytes.len() == 14, "14 字节"),
         EventType::HandoverLeave => (bytes.len() == 9, "9 bytes"),
         EventType::HandoverLeaveAck | EventType::OwnershipLost => (bytes.len() == 5, "5 bytes"),
-        EventType::Clipboard | EventType::DisplayLayout => {
-            (false, "a dedicated variable-length frame")
-        }
+        EventType::Clipboard
+        | EventType::ClipboardFileOffer
+        | EventType::ClipboardFilePull
+        | EventType::FilePreview
+        | EventType::DisplayLayout => (false, "a dedicated variable-length frame"),
     };
     if !length_is_valid {
         return Err(ProtocolError::InvalidEventLength {
@@ -895,6 +984,17 @@ impl From<ProtoEvent> for ([u8; MAX_EVENT_SIZE], usize) {
                     encode_u32(buf, len, serial);
                     encode_u8(buf, len, warp as u8);
                 }
+                ProtoEvent::FilePreview { .. } => panic!("文件拖影需用变长编码"),
+                ProtoEvent::FileHover { serial } => {
+                    encode_u8(buf, len, FILE_DRAG_VERSION);
+                    encode_u32(buf, len, serial);
+                }
+                ProtoEvent::FileDrop { serial, offer_id }
+                | ProtoEvent::FileReturn { serial, offer_id } => {
+                    encode_u8(buf, len, FILE_DRAG_VERSION);
+                    encode_u32(buf, len, serial);
+                    encode_u64(buf, len, offer_id);
+                }
                 ProtoEvent::HandoverLeave { serial, mode } => {
                     encode_u32(buf, len, serial);
                     encode_u32(buf, len, mode);
@@ -922,6 +1022,7 @@ macro_rules! decode_impl {
 
 decode_impl!(u8);
 decode_impl!(u32);
+decode_impl!(u64);
 decode_impl!(i32);
 decode_impl!(f32);
 decode_impl!(f64);
@@ -952,9 +1053,63 @@ macro_rules! encode_impl {
 
 encode_impl!(u8);
 encode_impl!(u32);
+encode_impl!(u64);
 encode_impl!(i32);
 encode_impl!(f32);
 encode_impl!(f64);
+
+/// 独立版本的变长帧。文件名上限保证单个数据包小于 1200 字节。
+pub fn encode_drag_preview(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
+    let ProtoEvent::FilePreview {
+        serial,
+        return_offer,
+        preview,
+    } = event
+    else {
+        return Err(ProtocolError::InvalidFileDrag);
+    };
+    if *serial == 0 || !preview.valid() {
+        return Err(ProtocolError::InvalidFileDrag);
+    }
+    let mut buf = vec![EventType::FilePreview as u8, 1];
+    buf.extend_from_slice(&serial.to_be_bytes());
+    buf.extend_from_slice(&return_offer.map_or(0, |id| id.get()).to_be_bytes());
+    buf.extend_from_slice(&preview.count.to_be_bytes());
+    buf.push(u8::from(preview.folder));
+    buf.extend_from_slice(&(preview.name.len() as u16).to_be_bytes());
+    buf.extend_from_slice(preview.name.as_bytes());
+    Ok(buf)
+}
+
+pub fn decode_drag_preview(mut buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
+    if !(22..=1045).contains(&buf.len())
+        || decode_u8(&mut buf)? != EventType::FilePreview as u8
+        || decode_u8(&mut buf)? != 1
+    {
+        return Err(ProtocolError::InvalidFileDrag);
+    }
+    let serial = decode_nonzero_handover_serial(&mut buf)?;
+    let return_offer = std::num::NonZeroU64::new(decode_u64(&mut buf)?);
+    let count = decode_u32(&mut buf)?;
+    let folder = decode_u8(&mut buf)?;
+    let len = u16::from_be_bytes([decode_u8(&mut buf)?, decode_u8(&mut buf)?]);
+    if buf.len() != usize::from(len) || folder > 1 {
+        return Err(ProtocolError::InvalidFileDrag);
+    }
+    let preview = input_event::DragPreview {
+        name: String::from_utf8(buf.to_vec())?,
+        folder: folder == 1,
+        count,
+    };
+    if !preview.valid() {
+        return Err(ProtocolError::InvalidFileDrag);
+    }
+    Ok(ProtoEvent::FilePreview {
+        serial,
+        return_offer,
+        preview,
+    })
+}
 
 /// Encode a bounded full-display topology frame.
 ///
@@ -1068,38 +1223,160 @@ fn decode_layout_u32(data: &mut &[u8]) -> Result<u32, ProtocolError> {
     Ok(u32::from_be_bytes(bytes.try_into().expect("four bytes")))
 }
 
-/// Wire format for clipboard frames:
-/// `[event_type: u8][fp_len: u32 BE][fp: utf8][text_len: u32 BE][text: utf8]`
+/// Payload carried by a [`ProtoEvent::Clipboard`] frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClipboardPayload {
+    /// Clipboard text.
+    Text(String),
+    /// Files were copied on the originator. Only this metadata travels on
+    /// the DTLS channel; the bytes are pulled over the TLS file channel
+    /// when the user pastes.
+    FileOffer(FileOffer),
+    /// Point-to-point control frame: the sender asks the peer that dialed
+    /// it to open a TLS file connection back and push offer `offer_id`,
+    /// tagged with `token`. Never applied to a clipboard or re-fanned.
+    FilePull { offer_id: u64, token: u64 },
+}
+
+impl ClipboardPayload {
+    fn event_type(&self) -> EventType {
+        match self {
+            ClipboardPayload::Text(_) => EventType::Clipboard,
+            ClipboardPayload::FileOffer(_) => EventType::ClipboardFileOffer,
+            ClipboardPayload::FilePull { .. } => EventType::ClipboardFilePull,
+        }
+    }
+}
+
+impl From<String> for ClipboardPayload {
+    fn from(text: String) -> Self {
+        ClipboardPayload::Text(text)
+    }
+}
+
+impl From<&str> for ClipboardPayload {
+    fn from(text: &str) -> Self {
+        ClipboardPayload::Text(text.to_owned())
+    }
+}
+
+/// Metadata of a set of copied files. `id` is random per copy and names
+/// the offer for the whole relay chain; `names` are the top-level entry
+/// names for logs and notifications and may be truncated to fit the frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileOffer {
+    pub id: u64,
+    pub total_bytes: u64,
+    pub file_count: u64,
+    pub names: Vec<String>,
+}
+
+impl Display for FileOffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "offer {:016x}: {} file(s), {} bytes, {:?}",
+            self.id, self.file_count, self.total_bytes, self.names
+        )
+    }
+}
+
+/// Wire format for clipboard frames. Every variant starts with
+/// `[event_type: u8][fp_len: u32 BE][fp: utf8]`, followed by:
 ///
-/// Returns the encoded bytes ready for transmission. The total
-/// length is bounded by [`MAX_CLIPBOARD_SIZE`].
+/// - [`EventType::Clipboard`]: `[text_len: u32 BE][text: utf8]`
+/// - [`EventType::ClipboardFileOffer`]: `[id: u64][total_bytes: u64]
+///   [file_count: u64][name_count: u16]` then per name `[len: u16][utf8]`
+/// - [`EventType::ClipboardFilePull`]: `[offer_id: u64][token: u64]`
+///
+/// All integers are big-endian. The total length is bounded by
+/// [`MAX_CLIPBOARD_SIZE`]; offer names that don't fit are dropped.
 pub fn encode_clipboard_event(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
+    let text_payload;
     let (from_fingerprint, content) = match event {
         ProtoEvent::Clipboard {
             from_fingerprint,
             content,
-        } => (from_fingerprint.as_str(), content.as_str()),
+        } => (from_fingerprint.as_str(), content),
         ProtoEvent::Input(InputEvent::Clipboard(ClipboardEvent::Text(content))) => {
             // Convenience: capture-side callers carry only the text;
             // the originator fingerprint is empty until the service
-            // layer stamps it in. Phase 2 wires the stamp.
-            ("", content.as_str())
+            // layer stamps it in.
+            text_payload = ClipboardPayload::Text(content.clone());
+            ("", &text_payload)
         }
         _ => panic!("encode_clipboard_event called on non-clipboard event"),
     };
     let fp_bytes = from_fingerprint.as_bytes();
-    let text_bytes = content.as_bytes();
-    let total = 1 + 4 + fp_bytes.len() + 4 + text_bytes.len();
-    if total > MAX_CLIPBOARD_SIZE {
-        return Err(ProtocolError::ClipboardTooLarge(total));
-    }
-    let mut buf = Vec::with_capacity(total);
-    buf.push(EventType::Clipboard as u8);
+    let header = 1 + 4 + fp_bytes.len();
+    let mut buf = Vec::with_capacity(header + 64);
+    buf.push(content.event_type() as u8);
     buf.extend_from_slice(&(fp_bytes.len() as u32).to_be_bytes());
     buf.extend_from_slice(fp_bytes);
-    buf.extend_from_slice(&(text_bytes.len() as u32).to_be_bytes());
-    buf.extend_from_slice(text_bytes);
+    match content {
+        ClipboardPayload::Text(text) => {
+            let text_bytes = text.as_bytes();
+            let total = header + 4 + text_bytes.len();
+            if total > MAX_CLIPBOARD_SIZE {
+                return Err(ProtocolError::ClipboardTooLarge(total));
+            }
+            buf.extend_from_slice(&(text_bytes.len() as u32).to_be_bytes());
+            buf.extend_from_slice(text_bytes);
+        }
+        ClipboardPayload::FileOffer(offer) => {
+            buf.extend_from_slice(&offer.id.to_be_bytes());
+            buf.extend_from_slice(&offer.total_bytes.to_be_bytes());
+            buf.extend_from_slice(&offer.file_count.to_be_bytes());
+            let count_at = buf.len();
+            buf.extend_from_slice(&0u16.to_be_bytes());
+            if buf.len() > MAX_CLIPBOARD_SIZE {
+                return Err(ProtocolError::ClipboardTooLarge(buf.len()));
+            }
+            let mut count: u16 = 0;
+            for name in &offer.names {
+                let bytes = name.as_bytes();
+                if bytes.len() > u16::MAX as usize
+                    || buf.len() + 2 + bytes.len() > MAX_CLIPBOARD_SIZE
+                    || count == u16::MAX
+                {
+                    break;
+                }
+                buf.extend_from_slice(&(bytes.len() as u16).to_be_bytes());
+                buf.extend_from_slice(bytes);
+                count += 1;
+            }
+            buf[count_at..count_at + 2].copy_from_slice(&count.to_be_bytes());
+        }
+        ClipboardPayload::FilePull { offer_id, token } => {
+            buf.extend_from_slice(&offer_id.to_be_bytes());
+            buf.extend_from_slice(&token.to_be_bytes());
+            if buf.len() > MAX_CLIPBOARD_SIZE {
+                return Err(ProtocolError::ClipboardTooLarge(buf.len()));
+            }
+        }
+    }
     Ok(buf)
+}
+
+fn take<'a>(data: &mut &'a [u8], n: usize) -> Result<&'a [u8], ProtocolError> {
+    if data.len() < n {
+        return Err(ProtocolError::BufferTooSmall);
+    }
+    let (head, rest) = data.split_at(n);
+    *data = rest;
+    Ok(head)
+}
+
+fn take_u16(data: &mut &[u8]) -> Result<u16, ProtocolError> {
+    Ok(u16::from_be_bytes(take(data, 2)?.try_into().expect("2")))
+}
+
+fn take_u32(data: &mut &[u8]) -> Result<u32, ProtocolError> {
+    Ok(u32::from_be_bytes(take(data, 4)?.try_into().expect("4")))
+}
+
+fn take_u64(data: &mut &[u8]) -> Result<u64, ProtocolError> {
+    Ok(u64::from_be_bytes(take(data, 8)?.try_into().expect("8")))
 }
 
 /// Decode a clipboard frame produced by [`encode_clipboard_event`].
@@ -1107,43 +1384,43 @@ pub fn decode_clipboard_event(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
     if buf.len() > MAX_CLIPBOARD_SIZE {
         return Err(ProtocolError::ClipboardTooLarge(buf.len()));
     }
-    if buf.is_empty() {
-        return Err(ProtocolError::BufferTooSmall);
-    }
-    let tag = buf[0];
-    let event_type = EventType::try_from(tag)?;
-    if !matches!(event_type, EventType::Clipboard) {
+    let mut data = buf;
+    let event_type = EventType::try_from(take(&mut data, 1)?[0])?;
+    if !event_type.is_clipboard() {
         // Wrong-type tag in the clipboard channel — treat as a buffer
         // mismatch rather than silently producing some other variant.
         return Err(ProtocolError::BufferTooSmall);
     }
-    let mut cursor = 1usize;
-    if buf.len() < cursor + 4 {
-        return Err(ProtocolError::BufferTooSmall);
-    }
-    let fp_len = u32::from_be_bytes([
-        buf[cursor],
-        buf[cursor + 1],
-        buf[cursor + 2],
-        buf[cursor + 3],
-    ]) as usize;
-    cursor += 4;
-    if buf.len() < cursor + fp_len + 4 {
-        return Err(ProtocolError::BufferTooSmall);
-    }
-    let from_fingerprint = String::from_utf8(buf[cursor..cursor + fp_len].to_vec())?;
-    cursor += fp_len;
-    let text_len = u32::from_be_bytes([
-        buf[cursor],
-        buf[cursor + 1],
-        buf[cursor + 2],
-        buf[cursor + 3],
-    ]) as usize;
-    cursor += 4;
-    if buf.len() < cursor + text_len {
-        return Err(ProtocolError::BufferTooSmall);
-    }
-    let content = String::from_utf8(buf[cursor..cursor + text_len].to_vec())?;
+    let fp_len = take_u32(&mut data)? as usize;
+    let from_fingerprint = String::from_utf8(take(&mut data, fp_len)?.to_vec())?;
+    let content = match event_type {
+        EventType::Clipboard => {
+            let text_len = take_u32(&mut data)? as usize;
+            ClipboardPayload::Text(String::from_utf8(take(&mut data, text_len)?.to_vec())?)
+        }
+        EventType::ClipboardFileOffer => {
+            let id = take_u64(&mut data)?;
+            let total_bytes = take_u64(&mut data)?;
+            let file_count = take_u64(&mut data)?;
+            let count = take_u16(&mut data)?;
+            let mut names = Vec::with_capacity(count.min(256) as usize);
+            for _ in 0..count {
+                let len = take_u16(&mut data)? as usize;
+                names.push(String::from_utf8(take(&mut data, len)?.to_vec())?);
+            }
+            ClipboardPayload::FileOffer(FileOffer {
+                id,
+                total_bytes,
+                file_count,
+                names,
+            })
+        }
+        EventType::ClipboardFilePull => ClipboardPayload::FilePull {
+            offer_id: take_u64(&mut data)?,
+            token: take_u64(&mut data)?,
+        },
+        _ => unreachable!("is_clipboard checked above"),
+    };
     Ok(ProtoEvent::Clipboard {
         from_fingerprint,
         content,
@@ -1168,7 +1445,7 @@ mod tests {
                 content,
             } => {
                 assert_eq!(from_fingerprint, "abcd1234");
-                assert_eq!(content, "hello, world");
+                assert_eq!(content, ClipboardPayload::Text("hello, world".into()));
             }
             other => panic!("expected Clipboard, got {other}"),
         }
@@ -1178,7 +1455,7 @@ mod tests {
     fn clipboard_too_large_rejected() {
         let event = ProtoEvent::Clipboard {
             from_fingerprint: "fp".into(),
-            content: "x".repeat(MAX_CLIPBOARD_SIZE),
+            content: "x".repeat(MAX_CLIPBOARD_SIZE).into(),
         };
         assert!(matches!(
             encode_clipboard_event(&event),
@@ -1200,6 +1477,76 @@ mod tests {
         assert!(matches!(
             decode_clipboard_event(truncated),
             Err(ProtocolError::BufferTooSmall)
+        ));
+    }
+
+    #[test]
+    fn clipboard_file_offer_round_trip() {
+        let offer = FileOffer {
+            id: 0x0123_4567_89ab_cdef,
+            total_bytes: 50 * 1024 * 1024 * 1024,
+            file_count: 3,
+            names: vec!["报告.pdf".into(), "photos".into()],
+        };
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "fp".into(),
+            content: ClipboardPayload::FileOffer(offer.clone()),
+        };
+        let bytes = encode_clipboard_event(&event).expect("encode");
+        assert_eq!(bytes[0], EventType::ClipboardFileOffer as u8);
+        assert!(matches!(
+            decode_clipboard_event(&bytes).expect("decode"),
+            ProtoEvent::Clipboard { from_fingerprint, content: ClipboardPayload::FileOffer(o) }
+                if from_fingerprint == "fp" && o == offer
+        ));
+        assert!(decode_clipboard_event(&bytes[..bytes.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn clipboard_file_offer_drops_names_that_do_not_fit() {
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "fp".into(),
+            content: ClipboardPayload::FileOffer(FileOffer {
+                id: 1,
+                total_bytes: 2,
+                file_count: 1000,
+                names: (0..1000).map(|i| format!("file-{i:04}.bin")).collect(),
+            }),
+        };
+        let bytes = encode_clipboard_event(&event).expect("encode");
+        assert!(bytes.len() <= MAX_CLIPBOARD_SIZE);
+        let ProtoEvent::Clipboard {
+            content: ClipboardPayload::FileOffer(decoded),
+            ..
+        } = decode_clipboard_event(&bytes).expect("decode")
+        else {
+            panic!("expected a file offer");
+        };
+        assert_eq!(decoded.file_count, 1000);
+        assert!(!decoded.names.is_empty() && decoded.names.len() < 1000);
+        assert_eq!(decoded.names[0], "file-0000.bin");
+    }
+
+    #[test]
+    fn clipboard_file_pull_round_trip() {
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "fp".into(),
+            content: ClipboardPayload::FilePull {
+                offer_id: 7,
+                token: u64::MAX,
+            },
+        };
+        let bytes = encode_clipboard_event(&event).expect("encode");
+        assert_eq!(bytes[0], EventType::ClipboardFilePull as u8);
+        assert!(matches!(
+            decode_clipboard_event(&bytes).expect("decode"),
+            ProtoEvent::Clipboard {
+                content: ClipboardPayload::FilePull {
+                    offer_id: 7,
+                    token: u64::MAX
+                },
+                ..
+            }
         ));
     }
 
@@ -1635,5 +1982,115 @@ mod tests {
             decode_display_layout_event(&invalid_rect),
             Err(ProtocolError::InvalidDisplayRectangle(0))
         ));
+    }
+}
+
+#[cfg(test)]
+mod file_drag_tests {
+    use super::*;
+    #[test]
+    fn preview_round_trip_keeps_return_identity_and_rejects_invalid_names() {
+        for return_offer in [None, std::num::NonZeroU64::new(42)] {
+            let preview = input_event::DragPreview {
+                name: "图纸 版本二".into(),
+                folder: true,
+                count: 3,
+            };
+            let frame = ProtoEvent::FilePreview {
+                serial: 9,
+                return_offer,
+                preview: preview.clone(),
+            };
+            let bytes = encode_drag_preview(&frame).unwrap();
+            assert_eq!(bytes[0], 31);
+            assert!(decode_fixed_event(&bytes).is_err());
+            let ProtoEvent::FilePreview {
+                serial: 9,
+                return_offer: id,
+                preview: received,
+            } = decode_drag_preview(&bytes).unwrap()
+            else {
+                panic!("拖影往返失败")
+            };
+            assert_eq!(id, return_offer);
+            assert_eq!(received, preview);
+            for len in 0..bytes.len() {
+                assert!(decode_drag_preview(&bytes[..len]).is_err());
+            }
+            for (index, value) in [
+                (1, 2),
+                (5, 0),
+                (17, 0),
+                (18, 2),
+                (21, b'/'),
+                (21, 0),
+                (21, 255),
+            ] {
+                let mut bad = bytes.clone();
+                bad[index] = value;
+                assert!(decode_drag_preview(&bad).is_err());
+            }
+            let mut extra = bytes;
+            extra.push(0);
+            assert!(decode_drag_preview(&extra).is_err());
+        }
+    }
+
+    #[test]
+    fn drag_frames_are_scoped_and_versioned() {
+        assert_eq!(EventType::ClipboardFilePull as u8, 27);
+        let (buf, len): ([u8; MAX_EVENT_SIZE], usize) = ProtoEvent::FileHover { serial: 9 }.into();
+        assert_eq!((buf[0], len), (30, 6));
+        assert!(matches!(
+            decode_fixed_event(&buf[..len]),
+            Ok(ProtoEvent::FileHover { serial: 9 })
+        ));
+        assert!(decode_fixed_event(&buf[..len - 1]).is_err());
+        for (tag, frame) in [
+            (
+                28,
+                ProtoEvent::FileDrop {
+                    serial: 3,
+                    offer_id: u64::MAX,
+                },
+            ),
+            (
+                29,
+                ProtoEvent::FileReturn {
+                    serial: 3,
+                    offer_id: u64::MAX,
+                },
+            ),
+        ] {
+            let (mut bytes, len): ([u8; MAX_EVENT_SIZE], usize) = frame.into();
+            assert_eq!((bytes[0], len), (tag, 14));
+            assert!(matches!(
+                (tag, decode_fixed_event(&bytes[..len]).unwrap()),
+                (
+                    28,
+                    ProtoEvent::FileDrop {
+                        serial: 3,
+                        offer_id: u64::MAX
+                    }
+                ) | (
+                    29,
+                    ProtoEvent::FileReturn {
+                        serial: 3,
+                        offer_id: u64::MAX
+                    }
+                )
+            ));
+            for n in [len - 1, len + 1] {
+                assert!(decode_fixed_event(&bytes[..n]).is_err());
+            }
+            bytes[1] = 0;
+            assert!(decode_fixed_event(&bytes[..len]).is_err());
+            bytes[1] = FILE_DRAG_VERSION;
+            bytes[6..14].fill(0);
+            assert!(decode_fixed_event(&bytes[..len]).is_err());
+            bytes[13] = 1;
+            bytes[5] = 0;
+            assert!(decode_fixed_event(&bytes[..len]).is_err());
+        }
     }
 }

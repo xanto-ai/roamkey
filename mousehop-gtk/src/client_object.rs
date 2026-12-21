@@ -48,6 +48,7 @@ impl ClientObject {
             .property("resolving", state.resolving)
             .property("peer-commit", peer_commit_to_string(state.peer_commit))
             .property("clipboard-send", client.clipboard_send)
+            .property("clipboard-receive", client.clipboard_receive)
             .property("command-as-ctrl", client.command_as_ctrl)
             .property(
                 "require-crossing-modifier",
@@ -281,6 +282,7 @@ pub struct ClientData {
     pub ips: Vec<String>,
     pub peer_commit: Option<String>,
     pub clipboard_send: bool,
+    pub clipboard_receive: bool,
     pub command_as_ctrl: bool,
     pub require_crossing_modifier: bool,
     pub crossing_modifier: u32,
