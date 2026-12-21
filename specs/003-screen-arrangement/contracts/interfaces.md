@@ -5,6 +5,7 @@
 - 范围：共用类型、界面与后台之间的请求和事件、局域网广播、网络协议、信任规则、配置文件、测试用环境变量与 dummy 后端、后台内部各模块之间的请求与事件、界面文字。
 - 编号在 `specs/002-host-home-discovery/contracts/interfaces.md` 的基础上继续：G、Q、V、S、L 沿用，新增的从下一个号开始。名称在对应的实现任务完成后以代码为准，并回来更新本文。
 - 起草时标为"待主 Agent 确认"的地方已全部确认，依据见 research R14。
+- 2026-12-21 随 002 的"允许与忽略"修订（002 contracts 第 0 节，本文 research R15）：G07、G08、1.3.1、第 2、3、6、7、9.5、10 节相应补充；新增 S12。002 修订占用了 Q14（`AllowDevice`）、Q15（`IgnoreDevice`），003 不再用这两个号。
 
 ## 1. 共用类型
 
@@ -13,12 +14,12 @@
 | 编号 | 名称 | 改动 |
 | --- | --- | --- |
 | G03 | `LocalIdentity` | 新增 `wallpaper: Option<Thumb>`：本机的壁纸色块，主控端画自己的方块用 |
-| G07 | `DeviceTile` | 新增 `cell: Option<Cell>`、`wallpaper: Option<Thumb>`、`reachable: bool`、`group: bool`；删除 `side`（见下面的过渡规则）。含义见 data-model E06 |
-| G08 | `DeviceStatus` | 删除 `WaitingArrangement`（US3 场景 5） |
+| G07 | `DeviceTile` | 新增 `cell: Option<Cell>`、`wallpaper: Option<Thumb>`、`reachable: bool`、`group: bool`；删除 `side`（见下面的过渡规则）。含义见 data-model E06。状态为 `WaitingApproval` 的项 `cell` 为空，不在排列里（2026-12-21 补充） |
+| G08 | `DeviceStatus` | 删除 `WaitingArrangement`（US3 场景 5）。**保留** 002 修订新增的 `WaitingApproval`（等待你允许）与原有的 `WaitingConfirm`。002 修订的托管推导 T19（允许了但四周已满，显示"等待排列"）在 003 取消四侧限制后不再出现：允许之后总能 `insert` 到一个格子 |
 | G09 | `next_free_side` | 删除，由 G12 的 `auto_place` 取代 |
 | G10 | `move_to_side` | 删除，由 G12 的 `apply_drop`、`apply_step` 取代 |
 
-**过渡规则**：第 2a 轮对 `roamkey-ipc` 只做加法——新字段、新类型、新请求都加上，`side`、`WaitingArrangement`、`next_free_side`、`move_to_side`、Q08 暂时保留，后台继续给 `side` 填"与主控端相邻时的那一侧"，使 002 的界面在第 3 轮改完之前仍能使用。第 3 轮界面不再用它们之后再删除（`tasks.md` 的 T054–T056）。
+**过渡规则**：第 2a 轮对 `roamkey-ipc` 只做加法——新字段、新类型、新请求都加上，`side`、`WaitingArrangement`、`next_free_side`、`move_to_side`、Q08 暂时保留（`WaitingApproval`、Q14、Q15 是 002 修订的，一直保留，不在删除之列），后台继续给 `side` 填"与主控端相邻时的那一侧"，使 002 的界面在第 3 轮改完之前仍能使用。第 3 轮界面不再用它们之后再删除（`tasks.md` 的 T054–T056）。
 
 "只做加法"仍会让逐个列举的 match 和用字面量构造结构体的地方编译不过（新变体、新字段同样破坏它们）。这些地方由第 2a 轮各包合并之后的"2a 收口"任务（`tasks.md` 的 T027）补齐，清单见 `plan.md` 的增补 8。
 
@@ -68,6 +69,7 @@
 
 **1.3.1 自动落位**（托管推导 T9）：
 
+- 什么时候调用（2026-12-21 随 002 修订补充）：组状态只在用户允许一台电脑（Q14）之后才对它调用 `insert`；"等待你允许"的电脑（`WaitingApproval`）不在排列里，`cell` 为空。回来的已允许电脑（配置里有自动连接、排列里有原格子）仍用 `insert_at` 回原格子，不再询问。换主控端时继承来的成员（`handover_approved`，S12）本来就在新主控端写盘的那份排列里，保持原格子，不调用 `insert`。几台先后被允许时按 Q14 到达的先后依次 `insert`（spec 的 FR-014）。
 - 候选：空着、且上下左右紧挨至少一台已有电脑的格子。坐标相对主控端（主控端在 `(0, 0)`，每次改动后都归一）。
 - 取排序键最小的候选：`(max(|x|,|y|), min(|x|,|y|), |y|, -x, -y)`，按字典序从小到大。即：先按圈（圈号 = max(|x|, |y|)）由内到外；同一圈内坐标轴上的最先、四个角最后；再纵向偏移小的先；再右侧（x 大）先；再下方（y 大，y 向下为正）先。圈号不设上限。
 - 例（从只有主控端开始连续加入，供单元测试）：
@@ -121,6 +123,9 @@
 | Q12 | `IdentifyDevice { key }` | 识别 | 向那台电脑发 `Identify`；对方没有 `CAP_GROUP_V1` 或不在线时忽略并记日志 |
 | Q13 | `TakeOverHost` | 改由这台电脑做主控端 | data-model 3.1；过程中回 V09，成功后回 V02、V04 |
 
+- 编号：Q14 `AllowDevice(指纹)`、Q15 `IgnoreDevice(指纹)` 已被 002 修订占用（002 contracts 第 0、2 节），003 不再用这两个号，也不改它们的含义；003 自己的 Q09–Q13 不变。003 下一个新请求从 Q16 起。
+- 003 对 Q14、Q15 结果的影响（2026-12-21 补充）：Q14 生效后组状态对这台电脑调用 `insert` 自动落位（不再有 002 的"四侧已满时等待排列"），`seq` 加一并保存；Q15 生效后记入 `dismissed` 并写盘（data-model E04，托管推导 T16）。
+- Q09–Q12 的 `key` 指向一台"等待你允许"的电脑（它不在排列里）时：忽略并记一条日志，与 `key` 不存在时相同。
 - 不属于当前角色的请求：忽略并记一条日志，不改变状态（同 002）。
 - `ArrangeDrop` 的 `key` 可以是主控端自己（FR-009）。`cell` 是界面按 `pick_target` 算出的格子；后台复核：`cell` 在 `drop_candidates` 里就照用，不在时以该格的中心 `(x+0.5, y+0.5)` 为 `center` 调用 `pick_target`，用它的结果。
 - 设置窗口和命令行已有的 `UpdatePosition(连接编号, 一侧)`：解释为"落到主控端那一侧紧挨着的格子（有电脑就对调）"，与 Q09 走同一条路（托管推导 T12）。
@@ -136,6 +141,7 @@
 | V09 | `TakeOver(TakeOverStatus)` | 新增 | 同步时（只有被控端）；状态变化时 |
 | V10 | `ArrangeRejected { key }` | 新增 | Q10 找不到可以放的位置时；界面提示"这边没有可以放的位置" |
 
+- 002 修订的 V06 `DiscoveryFinished { new_devices, awaiting_approval }` 不变；V04 里照样带 `WaitingApproval` 的项（`cell` 为空），界面把它们放进画布下方的"发现了新电脑"一栏，不画在画布上（托管推导 T15）。003 下一个新事件从 V11 起。
 - 同步时必须补发 V09（被控端）。V08、V10 是一次性事件，不在同步时补发。
 - V08–V10 只给主窗口：界面进程的 `needs_settings_window` 把它们排除在设置窗口之外。
 - 界面以 V04 为准，不认自己的本地预览（R04）。
@@ -424,20 +430,24 @@ pub fn split_group_layout(
 | S09 | 当时离线的成员回来后跟随：原主控端正在广播"角色为成员、`owner` = 新主控端"，新主控端正以主控端身份广播，新主控端在本机保存的排列里，本机没有点过"断开"；其余同 S08。不满足时按 002 的规则处理 |
 | S10 | 被移除的电脑：`declined_rounds` 里记着这台主控端且它广播的 `r` 与记下的值相同时，不把它当候选（data-model E04） |
 | S11 | 原主控端不在线时不能接管（托管推导 T4）；两台各自点"设为主控端"仍按 002 处理 |
+| S12 | （2026-12-21 随 002 修订新增，托管推导 T14）换主控端时，新主控端把收到 `TakeoverGrant` 时写盘的那份排列里的成员（除自己）记进 `handover_approved`，视为已经允许：002 修订的 S02"只给用户允许过的电脑建自动连接"对它们成立，建连接时 `entered` 为真，不显示"等待你允许"。只对这份名单有效；之后新出现的电脑照常要允许；经"先断开、再设为主控端"成为主控端的不写名单（data-model E05） |
 
-- 安全性：广播可以伪造，但授权一个指纹只放行真正持有那份私钥的电脑。S09 最坏的情况是成员被诱导改认组内另一台真实的电脑，不会把控制权交给组外。
-- 与 002 新增的两条安全规则相容：
+- 安全性：广播可以伪造，但授权一个指纹只放行真正持有那份私钥的电脑。S09 最坏的情况是成员被诱导改认组内另一台真实的电脑，不会把控制权交给组外。S12 的名单来自新主控端自己写盘的那份排列，而那份排列是原主控端经已核对指纹的加密会话推来的（S06），里面只有原主控端上允许过的电脑（"等待你允许"的电脑不在排列里），所以不会把组外的电脑放进来。
+- 与 002 新增的三条安全规则相容：
   - 被控端的粘性记忆（本机没有归属期间，本次运行见过两台及以上自称主控端的电脑后不再自动加入，改为询问）：S08 是原主控端亲自通知的移交，不属于自动加入，不受这条限制；S09 发生时本机仍归属原主控端，不处在"没有归属期间"，同样不受限制。`roles.rs` 里 S08、S09 与"自动加入"分开判断，不读 `hosts_seen`。
-  - 主控端的数据门槛（自动建立的连接在第一次进入之前不互通剪贴板和文件，连接上持久化的 `entered` 标记，手动连接不受限）：不相邻电脑的剪贴板分发对象是"已启用、且通过门槛"的连接（`client.rs` 的 `send_targets_for`）；换目标进入某台时照样发 `ICaptureEvent::ClientEntered`，经由别的电脑进入同样打上 `entered`（托管推导 T13）。
+  - 主控端的数据门槛（自动建立的连接在第一次进入之前不互通剪贴板和文件，连接上持久化的 `entered` 标记，手动连接不受限）：不相邻电脑的剪贴板分发对象是"已启用、且通过门槛"的连接（`client.rs` 的 `send_targets_for`）；换目标进入某台时照样发 `ICaptureEvent::ClientEntered`，经由别的电脑进入同样打上 `entered`（托管推导 T13）。002 修订后，点"允许"建的连接与 S12 建的连接一开始 `entered` 就为真，没有门槛；T13 只对修订前留下的、`entered` 仍为假的自动连接起作用。
+  - 主控端的"允许"（2026-12-21 随 002 修订新增；002 contracts 的 S02 修订、FR-026）：主控端只给用户允许过的电脑建自动连接；没有允许过的电脑不进排列、不进路由表、不收 `GroupLayout` 与 `ExitEdges`、不是任何电脑的出口，也不在剪贴板分发对象里（没有出站连接）。003 新增的各条路径都不绕过这一条：新电脑落位（只在 Q14 之后 `insert`）；移除之后点"发现"（自动连接已删，要重新允许，FR-023）；换主控端（只有 S12 的名单视为已允许）；S07 只接受"在排列里"的电脑发来的 `GroupControl`，没允许过的电脑不在排列里。
+  - 被控端跟随主控端的规则（S08、S09、S10）不受这次修订影响：002 修订没有改被控端的加入规则（`roles.rs`）。被移除或被忽略的电脑若仍归属本机，在被控端上看到的是"等待主控端连接"（002 修订的 T21）。
 
 ## 7. 配置文件新增的键
 
 全部是可选键；取缺省值时不写出；旧版本会忽略。
 
 ```toml
-dismissed = ["aa:bb:…:ff"]          # 主控端：被移除、下次"发现"之前不自动加回；空时不写
+dismissed = ["aa:bb:…:ff"]          # 主控端：被移除或被忽略、下次"发现"之前不再出现；空时不写
 discover_round = 7                   # 主控端：发现轮次；0 时不写
 handover_to = "aa:bb:…:ff"           # 原主控端：移交进行中才有
+handover_approved = ["aa:bb:…:ff"]   # 新主控端：移交时继承、还没连上的成员，视为已允许（S12）；空时不写
 
 [declined_rounds]                    # 被控端：主控端指纹 = 被移除时的轮次；空时不写
 "aa:bb:…:ff" = 7
@@ -459,6 +469,7 @@ cell = [2, 0]                        # 只在没有指纹的旧手动连接上�
 ```
 
 - `position`（已有）继续读写，规则见 data-model 第 4 节。
+- `dismissed` 的三种来源（移除、忽略、在设置里删掉自动连接）写进同一个键，不区分来源（data-model E04）。002 修订的"已允许"集合不写进配置。
 - 写配置在阻塞线程池里做（现有的 `spawn_blocking`），不挡事件处理。
 
 ## 8. 测试用环境变量、dummy 脚本与日志
@@ -620,11 +631,13 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | 新增的动作 | 接线方要做的事 |
 | --- | --- |
 | `ArrangementChanged(Arrangement)` | 重建路由表交给采集任务；按差异增删主控端本机边界（只给相邻、在线的电脑建，不释放当前控制）；给各成员排上一次推送 |
-| `StoreArrangement(...)` | 把排列、`dismissed`、`discover_round`、`declined_rounds`、`handover_to` 放进配置 |
+| `StoreArrangement(...)` | 把排列、`dismissed`、`discover_round`、`declined_rounds`、`handover_to`、`handover_approved` 放进配置。`dismissed` 因 Q15（忽略）变化时同样发出 |
 | `SendGroup { to: 指纹, msg }` | 经对应会话发 `GroupControl`；重发由组状态在 `Tick` 里给出 |
 | `ShowIdentify { name, secs }` | 发 V08；没有界面时走系统通知 |
-| `DeleteClient { handle }` | 删除一条自动连接（移除时） |
+| `DeleteClient { handle }` | 删除一条自动连接（移除时）。这条连接就是"允许"的记录（002 的托管推导 T16），删除它同时等于撤销允许：之后这台电脑再出现，要重新允许 |
 
+- 002 修订已有的输入 `Request(AllowDevice / IgnoreDevice)`（Q14、Q15）保留，003 不改它们的判定，只改结果：Q14 之后 `insert` 落位（1.3.1），Q15 之后 `StoreArrangement`。
+- `CreateClient` 只为已允许的电脑发出（002 修订的 S02）："已允许"指配置里已有它的自动连接、002 修订的内存集合"已允许"里有它、或在 `handover_approved` 里（S12）。后两种新建的连接 `entered` 为真；接线方照 002 修订以 `entered = true` 调用 `add_managed_connection`。连接出现后把它从"已允许"集合与 `handover_approved` 里去掉（后者变化时发 `StoreArrangement`）。
 - `CreateClient` 的 `side` 改为 `cell`；`SetClientSide` 删除，由 `ArrangementChanged` 取代。这两处在第 2a 轮（T026）就改：它们是后台内部的类型，`service.rs` 里逐个列举 `Action` 的两处 match（`action_effects`、`run_group_action`）由 2a 收口（T027）补齐。
 - `Advert` 新增 `wallpaper: Option<Thumb>`、`round: Option<u32>`；`AdvertContent` 新增 `round: Option<u32>`。`discovery.rs` 里的字面量构造由 2a 收口先填 `None`，第 2b 轮 T033 填真实值。
 - `KnownClient` 新增 `cell: Option<Cell>`：旧手动连接写在自己条目里的格子（data-model E03）。`client.rs` 里的构造由 2a 收口先填 `None`，第 3 轮 T043 填真实值。
@@ -653,7 +666,7 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | 离线标记 | 离线 | Offline |
 | 放大后的按钮 | 适合窗口 | Fit to Window |
 | 移除确认标题 | 移除“{name}”？ | Remove “{name}”? |
-| 移除确认说明 | 它会回到首屏。下次点“发现”时可以再加进来。 | It goes back to its home screen. Click Discover to add it again later. |
+| 移除确认说明（2026-12-21 修订，原为"它会回到首屏。下次点'发现'时可以再加进来。"/"It goes back to its home screen. Click Discover to add it again later."） | 它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。 | It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back. |
 | 被控端：接管按钮 | 改由这台电脑做主控端 | Make This the Host Instead |
 | 接管进行中 | 正在接管… | Taking over… |
 | 接管失败：没有回应 | 接管失败：主控端没有回应 | Couldn't take over: the host didn't answer |
@@ -667,5 +680,6 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | 相对位置（无障碍用） | 右侧 / 左侧 / 下方 / 上方 / 右侧 {n} 格、下方 {m} 格 | to the right / to the left / below / above / {n} right and {m} down |
 
 - 删除 002 的这些键：`host-waiting-arrange`、`host-waiting-reason`、`host-move-left`、`host-move-right`、`host-move-top`、`host-move-bottom`、`device-status-waiting-arrangement`。
+- **保留** 002 修订新增的全部文字（"发现了新电脑"一栏的标题与后果句、"允许""忽略"、`device-status-waiting-approval`、发现结果的 `home-found-awaiting`、`home-found-some-awaiting`、被控端的 `controlled-approve-hint` 等，以 002 contracts 第 7 节修订表与实际代码为准）。删除上面那批键时逐个核对，不要连带删掉它们。
 - 主控端标记沿用 002 的 `host-badge`（主控端 / Host）。
 - 包住计算机名的引号沿用 002 的写法（中文弯引号）。

@@ -6,6 +6,8 @@
 
 **修订**：行号已于 2026-12-21 对照提交 `840d646` 复查。2026-12-21 按交叉核对（21 条）修订：第 1 轮改为等 002 提交后开始；第 1 轮采集抽象层包加 `capture.rs`；新增"2a 收口""3 收口"两条串行任务；文件清单加 `roamkey/src/identity.rs`、`roamkey-gtk/examples/ui_selftest.rs`；壁纸解码不开 WebP；Windows 电脑可以当主控端。决定与依据见 research R14。
 
+**修订（2026-12-21，跟随 002 的"允许与忽略"）**：用户答复「1b 2允许和忽略 都要支持 和mac最新蓝牙交互学习」修订了 `specs/002-host-home-discovery`：主控端上新电脑要用户点"允许"才连接。003 跟着改：被允许之后才落位；"忽略"并入持久的 `dismissed`；移除后点"发现"要重新允许；换主控端时排列成员视为已允许（新配置键 `handover_approved`）；"发现了新电脑"一栏放在画布下方并保留。决定与依据见 research R15；编排的变化见增补 13、14。
+
 ## Summary
 
 主控窗口变成一块画布：每台电脑是一个带着自己壁纸色调和名字的方块，按桌面上的实际摆放拖动，松手自动对齐到宫格，鼠标的穿越方向 1 秒内跟着变。电脑可以排成任意形状、不限台数，鼠标能一台接一台地穿过去再原路回来。排列属于整组电脑，换一台当主控端不用重排。
@@ -16,8 +18,9 @@
 - 多台串联：被控端只报告"光标碰到了哪条边、在边上的哪个位置"，由主控端查排列决定是回本机、转到下一台还是不动；键盘鼠标始终只来自主控端（R08）。
 - 排列和编组的通知经已加密的键鼠连接推给每台被控端；新增两个能力位，旧版本对端照旧按 002 的方式工作（R05）。
 - 换主控端由原主控端亲自答应并通知其余成员（R06）；移除用"发现轮次"防止被立刻加回（R07）。
+- 002 修订后主控端只连用户允许过的电脑：允许之后才落位；移除即撤销允许；换主控端时继承的排列成员视为已允许（R15）。
 - 壁纸缩成 8×5 共 40 个平均色块放进局域网广播（R10）；识别用各系统原生的不抢焦点的窗口（R11）。
-- 主控端画面的"中间一格加四侧"整体换成自绘画布（R12）。
+- 主控端画面的"中间一格加四侧"整体换成自绘画布（R12）；002 修订的"发现了新电脑"一栏保留在画布下方（R15）。
 
 决定与理由见 `research.md`，字段见 `data-model.md`，接口见 `contracts/interfaces.md`，验证步骤见 `quickstart.md`。
 
@@ -55,6 +58,7 @@
   - 已跟踪、有修改：`roamkey-ipc/src/lib.rs`、`input-capture/src/dummy.rs`、`input-emulation/src/dummy.rs`、`roamkey/src/client.rs`、`config.rs`、`connect.rs`、`discovery.rs`、`lib.rs`、`listen.rs`、`network.rs`、`service.rs`、`scripts/dev-instance.sh`、`roamkey-gtk/Cargo.toml`、`roamkey-gtk/src/lib.rs`、`roamkey-gtk/examples/ui_snapshot.rs`、`README.md`、`DOC.md`。
   - 未跟踪（002 新增）：`roamkey-ipc/src/group.rs`、`roamkey/src/group.rs`、`identity.rs`、`roles.rs`、`roamkey-gtk/src/device_tile.rs`、`main_window.rs`、`main_window/imp.rs`、`roamkey-gtk/resources/main_window.ui`、`style.css`、`resources/i18n/`、`roamkey-gtk/examples/ui_selftest.rs`。
   - 第 1 轮要改的 `roamkey-ipc/src/lib.rs` 就在其中：如果 002 在第 1 轮之后整文件提交，会把 `pub mod arrangement; pub mod thumb;` 一并带进去，而这两个新文件仍未跟踪，002 那次提交单独构建会失败。所以等 002 提交后由 T002 复查基线与本文件清单，再开第 1 轮。
+- **002 的"允许与忽略"修订正在由别的执行者实现**（2026-12-21 起，002 的 T074–T084）。它改的 `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs`、`roamkey/src/client.rs`、`roamkey/src/service.rs`、`roamkey-gtk/src/device_tile.rs`、`roamkey-gtk/src/main_window.rs`、`main_window/imp.rs`、`resources/main_window.ui`、`style.css`、两份 `.ftl`、`examples/ui_snapshot.rs`、`examples/ui_selftest.rs` 都在本范围内。本文与 `tasks.md` 里这些文件的行号是 002 修订之前的位置；凡是标着"以 002 修订后的代码为起点，开工前复查行号"的任务，开工前按 `grep` 重新核对（增补 13、14）。
 
 **Scale/Scope**: 48 个作者文件（新增 9、修改 39）；26 条验收场景；90 条任务
 
@@ -134,10 +138,10 @@ roamkey/
     ├── emulation.rs               改  ExitEdges 的接收与确认；EdgeExit 的发送；编组帧转交
     ├── connect.rs                 改  事件 35、36 的收发分派
     ├── listen.rs                  改  同上
-    ├── group.rs                   改  格子取代四侧；移除；换主控端；跟随；识别；推送
+    ├── group.rs                   改  格子取代四侧；允许后才落位；移除；换主控端（继承的已允许）；跟随；识别；推送
     ├── roles.rs                   改  跟随新主控端；被移除后的轮次规则
     ├── identity.rs                改  LocalIdentity 字面量补 wallpaper（2a 收口）
-    ├── config.rs                  改  [arrangement] 等新键；旧配置迁移
+    ├── config.rs                  改  [arrangement]、dismissed（含忽略）、handover_approved 等新键；旧配置迁移
     ├── discovery.rs               改  Advert 字面量补字段（2a 收口）；wp、r 键；体积预算；补宣告
     ├── network.rs                 改  按网卡分组返回地址
     ├── client.rs                  改  KnownClient、ConfigClient 字面量补字段（2a 收口、2b 配置包）；"启用"与"本机边界"分开；剪贴板分发覆盖不相邻的成员
@@ -147,14 +151,14 @@ roamkey/
 roamkey-gtk/
 ├── Cargo.toml                     改  macOS 的 objc2 系列
 ├── resources/style.css            改  画布、接缝、虚线框、拎起、离线的样式
-├── resources/main_window.ui       改  主控端画面换成画布容器；被控端加"改由这台电脑做主控端"
-├── resources/i18n/en.ftl          改  新文字；删 002 的四侧与等待排列文字
+├── resources/main_window.ui       改  主控端画面换成画布容器，画布下方保留"发现了新电脑"一栏；被控端加"改由这台电脑做主控端"
+├── resources/i18n/en.ftl          改  新文字；删 002 的四侧与等待排列文字（保留 002 修订的"允许""忽略"文字）
 ├── resources/i18n/zh-CN.ftl       改  同上
 ├── src/arrangement_canvas.rs      新  画布对外接口
 ├── src/arrangement_canvas/imp.rs  新  画布的绘制、拖动、缩放、键盘
 ├── src/identify_overlay.rs        新  识别窗口（macOS 原生面板、Windows 原生窗口、其他系统发通知）
 ├── src/device_tile.rs             改  壁纸背景、蒙层、渐变色改调 thumb.rs、新菜单
-├── src/main_window.rs             改  测试字面量补字段（2a 收口）；画布接线；被控端的接管；V08–V10；Q09–Q13
+├── src/main_window.rs             改  测试字面量补字段（2a 收口）；画布接线（保留"发现了新电脑"一栏与 Q14、Q15）；被控端的接管；V08–V10；Q09–Q13
 ├── src/main_window/imp.rs         改  模板子控件
 ├── src/lib.rs                     改  V08–V10 不给设置窗口（2a 收口）；声明新模块；分发 V08–V10；识别窗口
 ├── examples/ui_snapshot.rs        改  字面量补字段（2a 收口）；新画面；16 台重绘耗时的测量入口
@@ -184,16 +188,16 @@ DOC.md                             改  多台串联与编组的协议说明；�
 | 2a | 被控端出口（含编组帧转交） | `roamkey/src/exit_edges.rs`（新）、`roamkey/src/emulation.rs` | Opus | T014、T015 |
 | 2a | 测试用虚拟桌面 | `input-event/src/dummy_desktop.rs`（新）、`input-event/src/lib.rs`、`input-emulation/src/dummy.rs`、`input-capture/src/dummy.rs`、`scripts/dev-instance.sh` | Sonnet | T016–T020 |
 | 2a | 变长帧的收发分派 | `roamkey/src/connect.rs`、`roamkey/src/listen.rs` | Sonnet | T021、T022 |
-| 2a | 组状态（格子取代四侧、移除、换主控端、跟随） | `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/roles.rs`、`roamkey/src/group.rs` | Opus | T023–T026 |
-| 2a 收口（串行，上面五个包都合并之后） | 补齐编译不过的地方 | `roamkey/src/service.rs`、`roamkey/src/discovery.rs`、`roamkey/src/identity.rs`、`roamkey/src/client.rs`、`roamkey-gtk/src/lib.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs` | Sonnet | T027 |
+| 2a | 组状态（格子取代四侧、移除、换主控端、跟随；并入 002 修订的"已允许"与"忽略"）。**排在 002 修订合并之后**（增补 13） | `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/roles.rs`、`roamkey/src/group.rs`（除 `roles.rs` 外都以 002 修订后的代码为起点，开工前复查行号） | Opus | T023–T026 |
+| 2a 收口（串行，上面五个包都合并之后） | 补齐编译不过的地方 | `roamkey/src/service.rs`、`roamkey/src/discovery.rs`、`roamkey/src/identity.rs`、`roamkey/src/client.rs`、`roamkey-gtk/src/lib.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs`（`service.rs`、`client.rs`、`main_window.rs` 与两个示例以 002 修订后的代码为起点，开工前复查行号） | Sonnet | T027 |
 | 2b | Windows 的"只报告"边界与进入比例 | `input-capture/src/windows/event_thread.rs`、`input-capture/src/windows/display_util.rs`、`input-capture/src/windows.rs` | Sonnet | T028–T030 |
-| 2b | 配置 | `roamkey/src/config.rs`；`roamkey/src/client.rs`、`roamkey/src/service.rs`（只补 `ConfigClient` 字面量的 `cell`） | Sonnet | T031 |
+| 2b | 配置（含 `handover_approved`；`dismissed` 同时装"忽略"） | `roamkey/src/config.rs`；`roamkey/src/client.rs`、`roamkey/src/service.rs`（只补 `ConfigClient` 字面量的 `cell`；以 002 修订后的代码为起点，开工前复查行号） | Sonnet | T031 |
 | 2b | 广播（壁纸、发现轮次、体积预算） | `roamkey/src/network.rs`、`roamkey/src/discovery.rs` | Sonnet | T032、T033 |
 | 2b | 取壁纸 | `roamkey/Cargo.toml`、`roamkey/src/wallpaper.rs`（新）、`roamkey/src/lib.rs`（只声明 `wallpaper`） | Opus | T034–T036 |
-| 2b | 画布 | `roamkey-gtk/src/lib.rs`（只声明 `arrangement_canvas`、`identify_overlay` 两个模块）、`roamkey-gtk/src/arrangement_canvas.rs`（新）、`roamkey-gtk/src/arrangement_canvas/imp.rs`（新）、`roamkey-gtk/resources/style.css` | Opus | T037–T040 |
+| 2b | 画布（不画"等待你允许"的电脑） | `roamkey-gtk/src/lib.rs`（只声明 `arrangement_canvas`、`identify_overlay` 两个模块）、`roamkey-gtk/src/arrangement_canvas.rs`（新）、`roamkey-gtk/src/arrangement_canvas/imp.rs`（新）、`roamkey-gtk/resources/style.css`（以 002 修订后的代码为起点） | Opus | T037–T040 |
 | 2b | 识别窗口 | `roamkey-gtk/Cargo.toml`、`roamkey-gtk/src/identify_overlay.rs`（新） | Opus | T041、T042 |
-| 3 | 后台接线（路由表、出口推送、排列推送、接管、移除、识别、壁纸、不相邻电脑的剪贴板），最后改掉 `service.rs` 里提到 `MoveDevice` 的那一支 | `roamkey/src/client.rs`、`roamkey/src/service.rs` | Opus | T043、T044 |
-| 3 | 方块外观与界面接线（主控端画面换成画布、被控端的"改由这台电脑做主控端"、识别事件、文字、自测示例），以及删除过渡期保留的四侧类型 | `roamkey-gtk/src/device_tile.rs`、`roamkey-gtk/resources/main_window.ui`、`roamkey-gtk/src/main_window/imp.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/src/lib.rs`、两份 `.ftl`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs`、`roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs` | Opus | T045–T056 |
+| 3 | 后台接线（路由表、出口推送、排列推送、接管、移除、识别、壁纸、不相邻电脑的剪贴板），最后改掉 `service.rs` 里提到 `MoveDevice` 的那一支 | `roamkey/src/client.rs`、`roamkey/src/service.rs`（都以 002 修订后的代码为起点，开工前复查行号） | Opus | T043、T044 |
+| 3 | 方块外观与界面接线（主控端画面换成画布、画布下方保留 002 修订的"发现了新电脑"一栏及其"允许""忽略"、被控端的"改由这台电脑做主控端"、识别事件、文字、自测示例），以及删除过渡期保留的四侧类型（不删 `WaitingApproval`）。界面文件都以 002 修订后的代码为起点，开工前复查行号 | `roamkey-gtk/src/device_tile.rs`、`roamkey-gtk/resources/main_window.ui`、`roamkey-gtk/src/main_window/imp.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/src/lib.rs`、两份 `.ftl`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs`、`roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs` | Opus | T045–T056 |
 | 3 收口（串行，第 3 轮两个包都合并之后） | 删除中间轮次加的 `#[allow(dead_code)]` | 带 `003-R3` 标记的文件（预计 `roamkey/src/lib.rs`、`roamkey-gtk/src/lib.rs`、`roamkey/src/capture.rs`、`emulation.rs`、`config.rs`、`discovery.rs`） | Sonnet | T057 |
 | 4 | 文档 | `README.md`、`DOC.md` | Sonnet | T084、T085 |
 | 4 | 只读复核 | 全部改动与验收记录 | Opus（未参与实施） | T089 |
@@ -221,11 +225,14 @@ DOC.md                             改  多台串联与编组的协议说明；�
 10. **中间轮次的未使用代码**：第 2a、2b 轮新增、到第 3 轮才有人调用的代码会产生 `dead_code` 告警，违反"相对基线不新增告警"。约定：新模块（`route`、`exit_edges`、`wallpaper`、`arrangement_canvas`、`identify_overlay`）在 `mod` 声明上加 `#[allow(dead_code)]`；已有文件里新增的条目（例如 `capture.rs` 的 `CaptureRequest::SetRoutes`、`emulation.rs` 的 `report_edge`、`config.rs` 与 `discovery.rs` 的新入口）加在条目上。两种都在后面写注释 `// 003-R3`。第 3 收口（T057）按这个标记全部删掉，删后仍有告警的就是真没用上的代码，要删掉或接上。`roamkey-ipc`、`input-capture`、`input-event` 的新内容是 `pub` 的，不会告警。
 11. **第 2b 轮的配置包也改 `client.rs`、`service.rs`**：T031 给 `ConfigClient` 加 `cell` 后，`client.rs` 的测试（约 977、1103 行）与 `service.rs`（约 1393 行）里的 `ConfigClient` 字面量编译不过。第 2b 轮没有别的包动这两个文件，所以由配置包顺带补 `cell: None`；第 3 轮由 T043、T044 接上真实值。
 12. **`ui_selftest.rs` 的四侧自测（T053）**：`roamkey-gtk/examples/ui_selftest.rs` 用到了 `side` 和 `MoveDevice`（约 277、454、471 行），原表没有任务覆盖；`cargo test` 与 `clippy --all-targets` 会编译示例。第 3 轮界面包新增 T053 改写它（四侧菜单的自测改为 `ArrangeStep`）。
+13. **组状态包排在 002 修订合并之后（2026-12-21）**：002 的"允许与忽略"修订（002 的 T074–T078）改的 `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs` 正是第 2a 轮组状态包（T023–T026）的文件，改的是同一批函数（`reconcile_host`、`tiles`、`set_clients`、`update_round`、改名后的 `dismissed`）。两边同时改必然冲突，所以组状态包在 002 修订的后台包与界面包（002 的 T074–T084）都合并之后才开工，以修订后的代码为起点。第 2a 轮的其他四个包（主控端换目标、被控端出口、测试用虚拟桌面、变长帧的收发分派）不碰这些文件，可以先做；T027 照旧在第 2a 轮全部合并之后。002 修订的界面包在 003 第 3 轮之前早已合并，第 3 轮的界面包同样以它为起点。
+14. **以 002 修订后的代码为起点、开工前复查行号的文件（2026-12-21）**：002 修订改过的作者文件是 `roamkey-ipc/src/group.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/src/group.rs`、`roamkey/src/client.rs`、`roamkey/src/service.rs`、`roamkey-gtk/src/device_tile.rs`、`roamkey-gtk/src/main_window.rs`、`roamkey-gtk/src/main_window/imp.rs`、`roamkey-gtk/resources/main_window.ui`、`roamkey-gtk/resources/style.css`、`roamkey-gtk/resources/i18n/en.ftl`、`roamkey-gtk/resources/i18n/zh-CN.ftl`、`roamkey-gtk/examples/ui_snapshot.rs`、`roamkey-gtk/examples/ui_selftest.rs`（002 plan 的"增补：主控端的允许与忽略"）。增补 8、11 与 `tasks.md` 里这些文件的行号都是 002 修订之前的位置。涉及它们的任务（T023、T024、T026、T027、T031、T040、T043–T048、T050–T054、T056）都已标注"以 002 修订后的代码为起点，开工前复查行号"。002 修订不碰的文件（`roles.rs`、`capture.rs`、`emulation.rs`、`connect.rs`、`listen.rs`、`discovery.rs`、`config.rs`、`identity.rs`、`roamkey-gtk/src/lib.rs`）行号不受影响。
 
 **每轮的规则**：
 
 - 同一轮内的工作包文件互不重叠；两条收口任务各由一名执行者在本轮其他包都合并之后串行做。
 - 第 1 轮开始前 002 必须已经提交，并由 T002 复查基线与本文件清单。
+- 第 2a 轮的组状态包开工前，002 的"允许与忽略"修订必须已经合并（增补 13）；派发时提醒执行者按增补 14 复查行号。
 - 每轮合并后（含收口之后）由主 Agent 自己运行质量门（与 T001 相同的七条命令），不采信执行者自报的结果。第 2a、2b 轮新增的未使用代码按增补 10 处理，质量门照样要求相对基线不新增告警。
 
 ## 验证安排
@@ -260,8 +267,8 @@ Windows 指用户提供的那台 Windows 11 电脑，它是用户的打包机：
 | US4 场景 1（重启后排列一致） | 实例重启前后对比 V04 与配置文件 | 重启主控端应用；重启电脑不做（会打断用户），记为未测并说明等同于"重启后读配置" | 后台：Windows 作主控端，重启后台前后对比 V04 与配置文件 |
 | US4 场景 2（离线保留位置、不进入） | 停掉一份实例：V04 显示离线、格子不变；虚拟桌面推向它时不进入；"一排三台中间离线"时直线越过到 C | 退出一台 Mac 上的应用 | 后台：停掉 Windows 上的后台，核对 Mac 主控端的 V04 |
 | US4 场景 3（回来后回原位） | 重启那份实例，核对回到原格子、无需请求 | 重新打开应用 | 后台：重新启动 Windows 上的后台 |
-| US4 场景 4（移除、下次"发现"前不加回） | 三份实例：发 Q11，核对补位、被移除者回到待命且不自动加回；发 Q03 后它重新加入 | — | 后台：Windows 作主控端发 Q11、Q03，或作被移除的一台 |
-| US5 场景 1（接管后排列不变） | 三份实例：向 B 发 Q13，核对各方角色事件、排列相对位置不变、C 自动跟随；另测"当时离线的成员回来后跟随" | 在 B 的窗口上点按钮 | 后台：Windows 作 B（向它发 Q13 接管）、作 A（被接管）或作 C（自动跟随），核对角色事件与配置 |
+| US4 场景 4（移除、下次"发现"前不再出现） | 三份实例：发 Q11，核对补位、被移除者回到待命且不再出现；发 Q03 后它出现为"等待你允许"、没有格子，再发 Q14 后才加回并自动落位；另测 Q15 忽略后重启 A 仍不出现 | — | 后台：Windows 作主控端发 Q11、Q03、Q14，或作被移除的一台 |
+| US5 场景 1（接管后排列不变） | 三份实例：向 B 发 Q13，核对各方角色事件、排列相对位置不变、C 自动跟随、B 上 A 与 C 不出现"等待你允许"且连接 `entered` 为真；另测"当时离线的成员回来后跟随"（同样不需要允许）与"接管后新起的一台仍要允许" | 在 B 的窗口上点按钮 | 后台：Windows 作 B（向它发 Q13 接管）、作 A（被接管）或作 C（自动跟随），核对角色事件与配置 |
 | US5 场景 2（新主控端的鼠标进入其他电脑） | 虚拟桌面：从 B 的边缘进入 A、C | 用 B 的真实鼠标进入 A 和 C | 后台（dummy 加虚拟桌面）：Windows 作新主控端 B，脚本从它的边缘进入 A、C。夜里：从 B 用真实鼠标进入 Windows |
 | US5 场景 3（A 显示已连接到 B） | A 的 V02；被控端画面截图 | 看 A 的窗口 | 后台：Windows 作 A，核对 V02；窗口未测 |
 | US6 场景 1（识别） | 向主控端实例发 Q12，核对目标实例收到 V08；本机用开发示例显示一次原生识别窗口，确认不抢焦点（研究记录 U9） | 在另外两台 Mac 上看识别窗口、核对不抢焦点 | 后台：Windows 作主控端发 Q12，Mac 上显示；Windows 作被识别的一台时没有界面，退回系统通知，而后台在 Windows 上目前只记日志，记录实际表现。Windows 上的原生识别窗口未测 |
