@@ -573,12 +573,23 @@ fn classify(obs: &ObservedService, own_fp: Option<&str>) -> Observed {
 /// changed): it withdraws the old instance and registers the new one,
 /// and a receiver that sees the new one first must not mark it offline
 /// when the old one's withdrawal arrives.
+///
+/// The book holds at most [`MAX_CLAIMED_INSTANCES`] instances, so a
+/// flood of forged instances cannot grow it (and the per-event scan in
+/// [`ClaimBook::view`]) without bound. Beyond that, new instances are
+/// ignored; those already in the book keep being updated and withdrawn.
 #[derive(Debug, Default)]
 struct ClaimBook {
     /// Lower-cased instance fullname -> (arrival order, advertisement).
     instances: HashMap<String, (u64, Advert)>,
     seq: u64,
+    /// The "book is full" warning was logged since the book last had room.
+    full_warned: bool,
 }
+
+/// Most version-1 instances [`ClaimBook`] tracks at once. Far above any
+/// real network of RoamKey computers (each publishes one instance).
+const MAX_CLAIMED_INSTANCES: usize = 512;
 
 /// The fields two claims of one fingerprint must agree on.
 fn same_claim(a: &Advert, b: &Advert) -> bool {
@@ -592,11 +603,22 @@ fn same_claim(a: &Advert, b: &Advert) -> bool {
 impl ClaimBook {
     /// `fullname` (re)announced `advert`. Returns the events to emit.
     fn resolved(&mut self, fullname: &str, advert: Advert) -> Vec<DiscoveryEvent> {
+        let key = fullname.to_ascii_lowercase();
+        if self.instances.len() < MAX_CLAIMED_INSTANCES {
+            self.full_warned = false;
+        } else if !self.instances.contains_key(&key) {
+            if !self.full_warned {
+                self.full_warned = true;
+                log::warn!(
+                    "mdns: tracking {MAX_CLAIMED_INSTANCES} advertisements already; ignoring \
+                     new ones until some are withdrawn"
+                );
+            }
+            return Vec::new();
+        }
         self.seq += 1;
         let fingerprint = advert.fingerprint.clone();
-        let previous = self
-            .instances
-            .insert(fullname.to_ascii_lowercase(), (self.seq, advert));
+        let previous = self.instances.insert(key, (self.seq, advert));
         let mut out = Vec::new();
         if let Some((_, old)) = previous.filter(|(_, old)| old.fingerprint != fingerprint) {
             // The instance now claims another fingerprint: the one it
@@ -613,6 +635,24 @@ impl ClaimBook {
             Some((_, old)) => vec![self.state_of(old.fingerprint)],
             None => Vec::new(),
         }
+    }
+
+    /// Forget every instance (discovery turned off). Returns a `Gone` for
+    /// each fingerprint that was claimed, as if every instance had been
+    /// withdrawn: a restarted mDNS daemon never reports the withdrawal of
+    /// instances the old one knew, so without these the layers above
+    /// would keep them present until the next restart.
+    fn clear(&mut self) -> Vec<DiscoveryEvent> {
+        let fingerprints: std::collections::BTreeSet<String> = self
+            .instances
+            .drain()
+            .map(|(_, (_, advert))| advert.fingerprint)
+            .collect();
+        self.full_warned = false;
+        fingerprints
+            .into_iter()
+            .map(|fingerprint| DiscoveryEvent::Gone { fingerprint })
+            .collect()
     }
 
     /// The merged view of `fingerprint`, or `Gone` when nobody claims it.
@@ -931,6 +971,8 @@ impl Discovery {
             return;
         }
         if enabled {
+            // Normally already empty (cleared when turned off).
+            self.forget_claims();
             *self = Self::start(
                 self.port,
                 self.ctx.clone(),
@@ -953,9 +995,21 @@ impl Discovery {
         if let Some(task) = self.browse_task.take() {
             task.abort();
         }
+        // Nothing reports the withdrawal of what the old daemon knew (a
+        // new daemon starts empty): report it all gone now, like real
+        // withdrawals, so no stale claim or dispute survives a toggle.
+        self.forget_claims();
         // Don't clear primary_cache: the dialer may still benefit
         // from the last-known hints, and a re-enable would otherwise
         // lose them until each peer's next announcement.
+    }
+
+    /// Empty the claim book and report every fingerprint it held as gone.
+    fn forget_claims(&mut self) {
+        let events = self.ctx.claims.borrow_mut().clear();
+        for event in events {
+            let _ = self.ctx.event_tx.send(event);
+        }
     }
 }
 
@@ -1676,6 +1730,95 @@ mod tests {
         let after = single(book.removed(old)).expect("still online");
         assert_eq!(after.name, "sample-new");
         assert!(!after.disputed);
+    }
+
+    fn instance(n: usize) -> String {
+        format!("sample-{n}._roamkey._udp.local.")
+    }
+
+    fn gone_fingerprints(events: &[DiscoveryEvent]) -> Vec<String> {
+        events
+            .iter()
+            .map(|e| match e {
+                DiscoveryEvent::Gone { fingerprint } => fingerprint.clone(),
+                _ => panic!("only Gone expected"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn clearing_the_book_reports_every_fingerprint_gone_once() {
+        let mut book = ClaimBook::default();
+        book.resolved(REAL_A, claim(1, Role::Host));
+        book.resolved(FAKE, claim(1, Role::Standby)); // disputed
+        book.resolved(&instance(3), claim(3, Role::Member));
+        assert_eq!(gone_fingerprints(&book.clear()), vec![fp(1), fp(3)]);
+        assert!(book.instances.is_empty());
+        // Nothing stale is left: a late withdrawal says nothing, and the
+        // same claim arriving again is a fresh, undisputed one.
+        assert!(book.removed(FAKE).is_empty());
+        assert!(book.clear().is_empty());
+        assert!(
+            !single(book.resolved(REAL_A, claim(1, Role::Host)))
+                .unwrap()
+                .disputed
+        );
+    }
+
+    #[test]
+    fn turning_discovery_off_reports_known_computers_gone() {
+        let (tx, mut rx) = local_channel::mpsc::channel();
+        let mut discovery = Discovery::new(4252, PrimaryCache::default(), tx);
+        {
+            let mut book = discovery.ctx.claims.borrow_mut();
+            book.resolved(REAL_A, claim(1, Role::Host));
+            book.resolved(FAKE, claim(1, Role::Standby));
+            book.resolved(&instance(2), claim(2, Role::Member));
+        }
+        // The path `set_enabled(false)` takes (no daemon is started here).
+        discovery.shutdown();
+        assert!(discovery.ctx.claims.borrow().instances.is_empty());
+        let mut drain = || {
+            use futures::{FutureExt, StreamExt};
+            let mut events = Vec::new();
+            while let Some(Some(event)) = rx.next().now_or_never() {
+                events.push(event);
+            }
+            events
+        };
+        assert_eq!(gone_fingerprints(&drain()), vec![fp(1), fp(2)]);
+        // Shutting down again (e.g. on drop) reports nothing more.
+        discovery.shutdown();
+        assert!(drain().is_empty());
+    }
+
+    #[test]
+    fn claim_book_is_capped_and_keeps_serving_known_instances() {
+        let mut book = ClaimBook::default();
+        for n in 0..MAX_CLAIMED_INSTANCES {
+            book.resolved(&instance(n), claim((n % 200) as u8, Role::Standby));
+        }
+        assert_eq!(book.instances.len(), MAX_CLAIMED_INSTANCES);
+        assert!(!book.full_warned);
+        // New instances are ignored, with one warning.
+        let extra = instance(MAX_CLAIMED_INSTANCES);
+        assert!(book.resolved(&extra, claim(250, Role::Host)).is_empty());
+        assert!(book.full_warned);
+        assert!(
+            book.resolved(&instance(MAX_CLAIMED_INSTANCES + 1), claim(251, Role::Host))
+                .is_empty()
+        );
+        assert_eq!(book.instances.len(), MAX_CLAIMED_INSTANCES);
+        assert!(book.view(&fp(250)).is_none());
+        // Known instances still update and withdraw.
+        let updated = book.resolved(&instance(0).to_uppercase(), claim(0, Role::Host));
+        assert!(!updated.is_empty());
+        assert!(book.view(&fp(0)).is_some());
+        assert!(!book.removed(&instance(0)).is_empty());
+        // With room again, a new instance is taken.
+        assert!(!book.resolved(&extra, claim(250, Role::Host)).is_empty());
+        assert!(!book.full_warned);
+        assert_eq!(book.view(&fp(250)).map(|a| a.role), Some(Role::Host));
     }
 
     /// Feeds the claim book's events into a standby computer's group

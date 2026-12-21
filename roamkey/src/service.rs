@@ -17,7 +17,9 @@ use crate::{
     },
     identity::{self, LocalState},
     latency::{LatencyProber, ProbeResult},
-    listen::{IncomingCloser, ListenerCreationError, ListenerSession, RoamKeyListener},
+    listen::{
+        IncomingCloser, ListenerCreationError, ListenerSession, RoamKeyListener, is_authorized,
+    },
     network::NetworkSnapshot,
 };
 use futures::StreamExt;
@@ -288,8 +290,18 @@ fn authorized_key_for(
         .cloned()
 }
 
-/// Authorized fingerprints in `old` that `new` no longer contains
-/// (compared in normalized form, so a re-cased key is not a removal).
+/// Remove the authorization entry `key` (spelled as the settings list
+/// shows it). `true` if the peer it names is no longer let in, judged by
+/// [`is_authorized`] (the handshake's test) on what is left, so a
+/// remaining entry in a spelling the handshake never accepts does not
+/// keep the peer's established sessions open.
+fn remove_authorized_entry(keys: &mut HashMap<String, IncomingPeerConfig>, key: &str) -> bool {
+    keys.remove(key);
+    !is_authorized(keys, key)
+}
+
+/// Fingerprints (normalized) that `old` let in and `new` no longer does,
+/// judged by [`is_authorized`], the same test the handshake applies.
 /// Sorted for a stable order.
 fn revoked_fingerprints(
     old: &HashMap<String, IncomingPeerConfig>,
@@ -297,10 +309,11 @@ fn revoked_fingerprints(
 ) -> Vec<String> {
     let mut revoked: Vec<String> = old
         .keys()
-        .filter(|key| authorized_key_for(new, key).is_none())
-        .cloned()
+        .filter_map(|key| normalize_fingerprint(key))
+        .filter(|fp| is_authorized(old, fp) && !is_authorized(new, fp))
         .collect();
     revoked.sort();
+    revoked.dedup();
     revoked
 }
 
@@ -389,15 +402,18 @@ fn select_clipboard_targets(
     (targets, exclude_ips)
 }
 
-/// The outgoing client a capture event says the pointer is entering:
-/// a capture that began on a client's edge, or the capture switching to
-/// a client. Incoming peers' return edges are not clients (their handles
-/// are never in the client manager), so they yield nothing further on.
+/// The outgoing client a capture event says the pointer has really
+/// entered. Only `ClientEntered` counts: capture sends it after the
+/// client's session has passed the Hello negotiation and become the
+/// active session. `CaptureBegin` is sent before that check, and a
+/// session whose Hello never arrives releases the capture right after
+/// it without sending any input, so a peer that withholds its Hello
+/// must not open the first-entry gate with it. Incoming peers' return
+/// edges are not clients (their handles are never in the client
+/// manager), so they yield nothing further on.
 fn entered_client(event: &ICaptureEvent) -> Option<ClientHandle> {
     match event {
-        ICaptureEvent::CaptureBegin { handle, .. } | ICaptureEvent::ClientEntered(handle) => {
-            Some(*handle)
-        }
+        ICaptureEvent::ClientEntered(handle) => Some(*handle),
         _ => None,
     }
 }
@@ -973,13 +989,11 @@ impl Service {
             FrontendRequest::ResolveDns(handle) => self.resolve(handle),
             FrontendRequest::Sync => self.sync_frontend(),
             FrontendRequest::RemoveAuthorizedKey(key) => {
-                self.remove_authorized_key(key.clone());
+                let lost_access = self.remove_authorized_key(key.clone());
                 self.save_config().await;
                 // Like a disconnect: what the peer already has open ends
                 // now, not when it next drops on its own.
-                let still_allowed =
-                    authorized_key_for(&self.authorized_keys.read().expect("lock"), &key).is_some();
-                if !still_allowed {
+                if lost_access {
                     self.revoke_access(&key).await;
                 }
             }
@@ -2447,7 +2461,9 @@ impl Service {
                 let key =
                     authorized_key_for(&self.authorized_keys.read().expect("lock"), &fingerprint);
                 match key {
-                    Some(key) => self.remove_authorized_key(key),
+                    Some(key) => {
+                        self.remove_authorized_key(key);
+                    }
                     None => log::debug!("{fingerprint} is not authorized; nothing to remove"),
                 }
             }
@@ -2537,8 +2553,9 @@ impl Service {
         );
     }
 
-    /// The pointer is entering outgoing client `handle` (a capture began
-    /// for it while its session is up, or the capture switched to it).
+    /// The pointer has entered outgoing client `handle` (capture switched
+    /// to it after its session's Hello was negotiated; see
+    /// [`entered_client`]).
     /// The first time this happens for a managed client, sharing with it
     /// opens for good: record and save that, then send it what the
     /// clipboard holds now, so a copy made before the first move across
@@ -2752,11 +2769,15 @@ impl Service {
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
     }
 
-    fn remove_authorized_key(&mut self, fp: String) {
-        self.authorized_keys.write().expect("lock").remove(&fp);
+    /// Remove the entry `fp` (as written). `true` if the peer it named is
+    /// no longer let in at all, see [`remove_authorized_entry`].
+    fn remove_authorized_key(&mut self, fp: String) -> bool {
+        let lost_access =
+            remove_authorized_entry(&mut self.authorized_keys.write().expect("lock"), &fp);
         let keys = self.authorized_keys.read().expect("lock").clone();
         self.emulation.set_incoming_peers(keys.clone());
         self.notify_frontend(FrontendEvent::AuthorizedUpdated(keys));
+        lost_access
     }
 
     fn enumerate(&mut self) {
@@ -3451,18 +3472,65 @@ mod tests {
         }));
     }
 
-    #[test]
-    fn capture_begin_and_client_switch_count_as_entering() {
-        let begin = ICaptureEvent::CaptureBegin {
-            handle: 3,
+    fn capture_begin(handle: ClientHandle) -> ICaptureEvent {
+        ICaptureEvent::CaptureBegin {
+            handle,
             handover: false,
             #[cfg(target_os = "macos")]
             returning_files: None,
-        };
-        assert_eq!(entered_client(&begin), Some(3));
+        }
+    }
+
+    #[test]
+    fn only_client_entered_counts_as_entering() {
+        // Capture sends `CaptureBegin` before it checks the peer's Hello,
+        // so it is not an entry; `ClientEntered` comes after that check.
+        assert_eq!(entered_client(&capture_begin(3)), None);
         assert_eq!(entered_client(&ICaptureEvent::ClientEntered(4)), Some(4));
         assert_eq!(entered_client(&ICaptureEvent::CaptureEnabled), None);
         assert_eq!(entered_client(&ICaptureEvent::PeerCommitUpdated(3)), None);
+    }
+
+    /// Feed capture events through the same steps as the main loop:
+    /// `entered_client`, then the gate. `true` if any of them opened it.
+    fn gate_opened_by(cm: &ClientManager, events: &[ICaptureEvent]) -> bool {
+        let mut opened = false;
+        for event in events {
+            if let Some(handle) = entered_client(event) {
+                opened |= pass_entry_gate(cm, handle, || true);
+            }
+        }
+        opened
+    }
+
+    #[test]
+    fn capture_begin_without_client_entered_keeps_the_gate_closed() {
+        let cm = ClientManager::default();
+        let managed = cm
+            .add_managed_connection(&sample_fp(1), None, vec![ip(10)], 4335, Position::Right)
+            .unwrap();
+        cm.activate_client(managed);
+
+        // A peer whose session is up but which never sends its Hello: every
+        // crossing yields `CaptureBegin` and then an immediate release.
+        let begins = [
+            capture_begin(managed),
+            ICaptureEvent::CaptureEnabled,
+            capture_begin(managed),
+        ];
+        assert!(!gate_opened_by(&cm, &begins));
+        assert!(cm.awaits_first_entry(managed));
+        assert!(!cm.get_state(managed).unwrap().0.entered);
+        let text = ClipboardPayload::Text("hello".into());
+        assert!(!cm.send_targets_for(&text).contains(&managed));
+
+        // Once its Hello is negotiated the crossing yields `ClientEntered`.
+        let entered = [
+            capture_begin(managed),
+            ICaptureEvent::ClientEntered(managed),
+        ];
+        assert!(gate_opened_by(&cm, &entered));
+        assert!(cm.get_state(managed).unwrap().0.entered);
     }
 
     #[test]
@@ -3510,15 +3578,58 @@ mod tests {
     #[test]
     fn fingerprints_removed_from_the_file_are_revoked() {
         let entry = || IncomingPeerConfig::new_authorized("sample".into());
-        let (a, b, c) = (sample_fp(1), sample_fp(2), sample_fp(3));
+        // Letters, so the upper-case spelling differs.
+        let (a, b, c) = (sample_fp(0xab), sample_fp(0x02), sample_fp(0xcd));
         let old = HashMap::from([(a.clone(), entry()), (b.clone(), entry())]);
-        // b removed, a kept (re-cased), c added.
-        let new = HashMap::from([(a.to_uppercase(), entry()), (c, entry())]);
-        assert_eq!(revoked_fingerprints(&old, &new), vec![b]);
+        // b removed, a kept, c added.
+        let new = HashMap::from([(a.clone(), entry()), (c.clone(), entry())]);
+        assert_eq!(revoked_fingerprints(&old, &new), vec![b.clone()]);
         assert!(revoked_fingerprints(&old, &old).is_empty());
-        let mut both = revoked_fingerprints(&old, &HashMap::new());
-        both.sort();
-        assert_eq!(both, vec![a, sample_fp(2)]);
+        // Sorted.
+        assert_eq!(
+            revoked_fingerprints(&old, &HashMap::new()),
+            vec![b.clone(), a.clone()]
+        );
+        // Re-cased in the file: the handshake no longer lets a in, so its
+        // sessions do not stay either.
+        let recased = HashMap::from([(a.to_uppercase(), entry()), (b.clone(), entry())]);
+        assert_eq!(revoked_fingerprints(&old, &recased), vec![a.clone()]);
+        // An upper-case entry that never let anyone in revokes nothing.
+        let upper_only = HashMap::from([(c.to_uppercase(), entry())]);
+        assert!(revoked_fingerprints(&upper_only, &HashMap::new()).is_empty());
+        // Twins of one fingerprint are revoked once, in normalized form.
+        let twins = HashMap::from([(a.clone(), entry()), (a.to_uppercase(), entry())]);
+        assert_eq!(revoked_fingerprints(&twins, &HashMap::new()), vec![a]);
+    }
+
+    #[test]
+    fn removing_one_of_two_spellings_revokes_as_the_handshake_judges() {
+        let entry = || IncomingPeerConfig::new_authorized("sample".into());
+        let lower = sample_fp(0xab);
+        let upper = lower.to_uppercase();
+        let twins = || HashMap::from([(lower.clone(), entry()), (upper.clone(), entry())]);
+
+        // Removing the upper-case entry: the lower-case one still lets the
+        // peer in, so its sessions stay.
+        let mut keys = twins();
+        assert!(!remove_authorized_entry(&mut keys, &upper));
+        assert!(is_authorized(&keys, &lower));
+
+        // Removing the lower-case entry: the upper-case one left over is
+        // never accepted by the handshake, so the peer has lost access and
+        // its sessions are closed (instead of staying while every new
+        // connection is refused).
+        let mut keys = twins();
+        assert!(remove_authorized_entry(&mut keys, &lower));
+        assert!(keys.contains_key(&upper));
+        assert!(!is_authorized(&keys, &lower));
+
+        // The only entry: plainly revoked; an unknown key revokes too
+        // (closing nothing, since no session can match it).
+        let mut keys = HashMap::from([(lower.clone(), entry())]);
+        assert!(remove_authorized_entry(&mut keys, &lower));
+        assert!(keys.is_empty());
+        assert!(remove_authorized_entry(&mut keys, "not a fingerprint"));
     }
 
     // ----- nothing blocking on the runtime thread ------------------------

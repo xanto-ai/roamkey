@@ -209,11 +209,17 @@ There are currently no mitigations in place for timing side-channel attacks.
   disputed: it does not create a connection for it, switch it off, change its
   address or take over an older connection on the strength of those
   announcements, until they agree again. A computer is shown as offline only
-  after every announcement claiming its fingerprint is gone.
+  after every announcement claiming its fingerprint is gone. This guards against
+  clumsy interference only: a device that copies another computer's announcement
+  exactly, or withdraws it in that computer's name, can still make it show as
+  offline, switched off or unreachable on the host. It cannot take control of
+  anything that way, because the host still checks the certificate fingerprint
+  when it connects.
 - A computer the host added by itself gets no clipboard text or files until you
   have moved the pointer onto it once. Until then the host sends it no clipboard
   text and no file notices, and ignores any clipboard text, file notices and file
-  requests it sends. After the first move onto it (with the connection up), both
+  requests it sends. After the first move onto it (with the connection up and its
+  version handshake done), both
   directions work according to the usual switches, and the host sends it once the
   clipboard text it last recorded. This is remembered in the host's
   configuration (`entered = true`). It does not apply to computers you added by
