@@ -1,0 +1,1416 @@
+//! Where each computer sits on the arrangement grid (feature 003).
+//!
+//! Every computer of a group occupies one cell of an equal-sized grid.
+//! `x` grows to the right and `y` grows downwards; cell `(x, y)` covers
+//! `[x, x+1) × [y, y+1)` and its centre is `(x + 0.5, y + 0.5)`.
+//!
+//! Everything here is a pure function: the frontend uses it for the drag
+//! preview and the daemon for the final result, so both always agree.
+//!
+//! Invariants of a valid arrangement (checked with `debug_assert!` before
+//! every public function returns, whenever the input itself was valid):
+//!
+//! - I1: no two computers share a cell.
+//! - I2: all cells are 4-connected (offline computers count as well).
+//! - I3: the host is present and sits at `(0, 0)`.
+//! - I4: apart from `insert*` and `remove`, the set of keys never changes.
+//! - I5: a swap or a drop in place does not change the set of occupied
+//!   cells (for a swap: before the final normalisation, which may
+//!   translate everything when the host took part).
+
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
+};
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::Position;
+
+/// One cell of the grid (G11). `x` to the right, `y` downwards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Cell {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl Cell {
+    /// The host's cell after normalisation.
+    pub const ORIGIN: Cell = Cell { x: 0, y: 0 };
+
+    pub const fn new(x: i32, y: i32) -> Self {
+        Self { x, y }
+    }
+
+    /// The cell directly next to this one on `side`.
+    pub fn step(self, side: Position) -> Cell {
+        let (dx, dy) = side_offset(side);
+        Cell::new(self.x + dx, self.y + dy)
+    }
+
+    /// Centre of the cell in grid units (the coordinate system used by
+    /// [`Arrangement::pick_target`]).
+    pub fn center(self) -> (f64, f64) {
+        (f64::from(self.x) + 0.5, f64::from(self.y) + 0.5)
+    }
+
+    fn neighbors(self) -> [Cell; 4] {
+        [
+            Cell::new(self.x + 1, self.y),
+            Cell::new(self.x - 1, self.y),
+            Cell::new(self.x, self.y + 1),
+            Cell::new(self.x, self.y - 1),
+        ]
+    }
+
+    fn shifted(self, dx: i32, dy: i32) -> Cell {
+        Cell::new(self.x + dx, self.y + dy)
+    }
+
+    /// Auto placement order (contracts 1.3.1):
+    /// `(max(|x|,|y|), min(|x|,|y|), |y|, -x, -y)`, smallest first.
+    fn ring_key(self) -> (i64, i64, i64, i64, i64) {
+        let (x, y) = (i64::from(self.x), i64::from(self.y));
+        let (ax, ay) = (x.abs(), y.abs());
+        (ax.max(ay), ax.min(ay), ay, -x, -y)
+    }
+
+    /// Row-major order used to break ties: `(y, x)`.
+    fn yx(self) -> (i32, i32) {
+        (self.y, self.x)
+    }
+}
+
+fn side_offset(side: Position) -> (i32, i32) {
+    match side {
+        Position::Left => (-1, 0),
+        Position::Right => (1, 0),
+        Position::Top => (0, -1),
+        Position::Bottom => (0, 1),
+    }
+}
+
+/// What a drop did (G13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DropKind {
+    /// Dropped back onto its own cell; nothing changed.
+    Stay,
+    /// Moved to an empty cell (followed by healing and normalisation).
+    Move,
+    /// Swapped places with the computer with this key.
+    Swap(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum ArrangeError {
+    #[error("the host cannot be removed from the arrangement")]
+    RemoveHost,
+}
+
+/// Key → cell of every computer of the group, the host included (G12).
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Arrangement {
+    cells: BTreeMap<String, Cell>,
+}
+
+impl FromIterator<(String, Cell)> for Arrangement {
+    fn from_iter<T: IntoIterator<Item = (String, Cell)>>(iter: T) -> Self {
+        Self {
+            cells: iter.into_iter().collect(),
+        }
+    }
+}
+
+impl Arrangement {
+    /// An arrangement holding only the host, at the origin.
+    pub fn new(host: &str) -> Self {
+        let out: Self = [(host.to_owned(), Cell::ORIGIN)].into_iter().collect();
+        debug_assert!(out.is_valid(host));
+        out
+    }
+
+    pub fn get(&self, key: &str) -> Option<Cell> {
+        self.cells.get(key).copied()
+    }
+
+    pub fn contains(&self, key: &str) -> bool {
+        self.cells.contains_key(key)
+    }
+
+    /// Who sits on `cell`, if anybody.
+    pub fn key_at(&self, cell: Cell) -> Option<&str> {
+        self.cells
+            .iter()
+            .find(|(_, c)| **c == cell)
+            .map(|(k, _)| k.as_str())
+    }
+
+    /// All computers in key order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, Cell)> + '_ {
+        self.cells.iter().map(|(k, c)| (k.as_str(), *c))
+    }
+
+    pub fn len(&self) -> usize {
+        self.cells.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cells.is_empty()
+    }
+
+    /// Translate everything so that the host sits at `(0, 0)`.
+    /// No-op when the host is not part of the arrangement.
+    pub fn normalize(&mut self, host: &str) {
+        let Some(h) = self.get(host) else {
+            return;
+        };
+        if h != Cell::ORIGIN {
+            for c in self.cells.values_mut() {
+                *c = c.shifted(-h.x, -h.y);
+            }
+        }
+        debug_assert_eq!(self.get(host), Some(Cell::ORIGIN));
+    }
+
+    /// I1–I3 of data-model E01.
+    pub fn is_valid(&self, host: &str) -> bool {
+        if self.get(host) != Some(Cell::ORIGIN) {
+            return false;
+        }
+        let set = self.cell_set();
+        set.len() == self.cells.len() && is_connected(&set)
+    }
+
+    /// Where a newly discovered computer goes (contracts 1.3.1): the
+    /// empty cell next to an existing computer with the smallest ring key.
+    /// Assumes a normalised arrangement (host at the origin); an empty
+    /// arrangement yields the origin.
+    pub fn auto_place(&self) -> Cell {
+        let occupied = self.cell_set();
+        let cell = occupied
+            .iter()
+            .flat_map(|c| c.neighbors())
+            .filter(|c| !occupied.contains(c))
+            .min_by_key(|c| c.ring_key())
+            .unwrap_or(Cell::ORIGIN);
+        debug_assert!(!occupied.contains(&cell));
+        debug_assert!(occupied.is_empty() || cell.neighbors().iter().any(|n| occupied.contains(n)));
+        cell
+    }
+
+    /// Add `key` at its auto placement. Returned unchanged when `key` is
+    /// already part of the arrangement.
+    pub fn insert(&self, host: &str, key: &str) -> Arrangement {
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let mut out = self.clone();
+        if !self.contains(key) {
+            out.cells.insert(key.to_owned(), self.auto_place());
+            out.normalize(host);
+        }
+        debug_assert!(!valid_in || out.is_valid(host), "insert broke I1–I3");
+        debug_assert!(
+            out.contains(key) && out.len() == self.len() + usize::from(!self.contains(key))
+        );
+        out
+    }
+
+    /// A returning computer goes back to `cell` when that cell is empty and
+    /// next to some other computer; otherwise it is auto placed. Returned
+    /// unchanged when `key` is already part of the arrangement.
+    pub fn insert_at(&self, host: &str, key: &str, cell: Cell) -> Arrangement {
+        if self.contains(key) {
+            return self.clone();
+        }
+        let occupied = self.cell_set();
+        let fits =
+            !occupied.contains(&cell) && cell.neighbors().iter().any(|n| occupied.contains(n));
+        if !fits {
+            return self.insert(host, key);
+        }
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let mut out = self.clone();
+        out.cells.insert(key.to_owned(), cell);
+        out.normalize(host);
+        debug_assert!(!valid_in || out.is_valid(host), "insert_at broke I1–I3");
+        debug_assert!(out.len() == self.len() + 1);
+        out
+    }
+
+    /// Remove `key` and heal around the host's piece. Removing the host is
+    /// an error; removing an unknown key returns the arrangement unchanged.
+    pub fn remove(&self, host: &str, key: &str) -> Result<Arrangement, ArrangeError> {
+        if key == host {
+            return Err(ArrangeError::RemoveHost);
+        }
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let mut out = self.clone();
+        if out.cells.remove(key).is_some() {
+            out.heal(host);
+            out.normalize(host);
+        }
+        debug_assert!(!valid_in || out.is_valid(host), "remove broke I1–I3");
+        debug_assert!(
+            !out.contains(key)
+                && self
+                    .cells
+                    .keys()
+                    .filter(|k| k.as_str() != key)
+                    .eq(out.cells.keys()),
+            "remove changed other keys"
+        );
+        Ok(out)
+    }
+
+    /// Cells `mover` may be dropped on (contracts 1.3.2), in `(y, x)`
+    /// order: its own cell, every other computer's cell (swap) and every
+    /// empty cell next to another computer (the mover itself does not
+    /// count as a neighbour). Empty when `mover` is unknown.
+    pub fn drop_candidates(&self, mover: &str) -> Vec<Cell> {
+        let Some(own) = self.get(mover) else {
+            return Vec::new();
+        };
+        let others = self.others(mover);
+        let mut out: BTreeSet<(i32, i32)> = BTreeSet::new();
+        out.insert(own.yx());
+        for c in &others {
+            out.insert(c.yx());
+            for n in c.neighbors() {
+                out.insert(n.yx());
+            }
+        }
+        let out: Vec<Cell> = out.into_iter().map(|(y, x)| Cell::new(x, y)).collect();
+        debug_assert!(out.contains(&own));
+        debug_assert!(others.iter().all(|c| out.contains(c)));
+        out
+    }
+
+    /// The candidate a drag released with the dragged tile's centre at
+    /// `center` (grid units, see [`Cell::center`]) lands on: the nearest
+    /// candidate centre; ties go to the own cell, then a swap, then the
+    /// smallest `(y, x)`. When `mover` is unknown the cell under `center`
+    /// is returned.
+    pub fn pick_target(&self, mover: &str, center: (f64, f64)) -> Cell {
+        let Some(own) = self.get(mover) else {
+            return Cell::new(center.0.floor() as i32, center.1.floor() as i32);
+        };
+        let others = self.others(mover);
+        let candidates = self.drop_candidates(mover);
+        let rank = |c: &Cell| {
+            let (cx, cy) = c.center();
+            let dist2 = (cx - center.0).powi(2) + (cy - center.1).powi(2);
+            let tier: u8 = if *c == own {
+                0
+            } else if others.contains(c) {
+                1
+            } else {
+                2
+            };
+            (dist2, tier, c.yx())
+        };
+        let target = candidates
+            .iter()
+            .copied()
+            .min_by(|a, b| {
+                let (da, ta, ya) = rank(a);
+                let (db, tb, yb) = rank(b);
+                // A NaN centre compares equal everywhere, so the own cell wins.
+                da.partial_cmp(&db)
+                    .unwrap_or(Ordering::Equal)
+                    .then(ta.cmp(&tb))
+                    .then(ya.cmp(&yb))
+            })
+            .unwrap_or(own);
+        debug_assert!(candidates.contains(&target));
+        target
+    }
+
+    /// Drop `mover` on `target`. A target that is not among the drop
+    /// candidates is replaced by `pick_target` with that cell's centre.
+    /// Own cell: nothing changes. Another computer's cell: the two swap
+    /// (no healing). Empty cell: move, heal around the mover's piece,
+    /// normalise. An unknown `mover` yields the input and `Stay`.
+    pub fn apply_drop(&self, host: &str, mover: &str, target: Cell) -> (Arrangement, DropKind) {
+        let Some(own) = self.get(mover) else {
+            return (self.clone(), DropKind::Stay);
+        };
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let target = if self.drop_candidates(mover).contains(&target) {
+            target
+        } else {
+            self.pick_target(mover, target.center())
+        };
+        if target == own {
+            return (self.clone(), DropKind::Stay);
+        }
+        let mut out = self.clone();
+        let kind = match self.key_at(target) {
+            Some(other) => {
+                let other = other.to_owned();
+                out.cells.insert(other.clone(), own);
+                out.cells.insert(mover.to_owned(), target);
+                // I5: same occupied cells before normalisation.
+                debug_assert_eq!(out.cell_set(), self.cell_set(), "swap changed the cells");
+                out.normalize(host);
+                DropKind::Swap(other)
+            }
+            None => {
+                out.cells.insert(mover.to_owned(), target);
+                out.heal(mover);
+                out.normalize(host);
+                DropKind::Move
+            }
+        };
+        debug_assert!(!valid_in || out.is_valid(host), "apply_drop broke I1–I3");
+        debug_assert!(
+            self.cells.keys().eq(out.cells.keys()),
+            "apply_drop broke I4"
+        );
+        (out, kind)
+    }
+
+    /// Move `mover` one step towards `dir` (arrow keys and menu, contracts
+    /// 1.3.2): swap with whoever sits on the target cell; else move there
+    /// when it is a drop candidate; else move to the empty candidate beyond
+    /// the current cell in that direction that is closest to the target
+    /// cell (ties by `(y, x)`). `None` when there is nowhere to go (or
+    /// `mover` is unknown).
+    pub fn apply_step(&self, host: &str, mover: &str, dir: Position) -> Option<Arrangement> {
+        let own = self.get(mover)?;
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let t = own.step(dir);
+        let others = self.others(mover);
+        let candidates = self.drop_candidates(mover);
+        let dest = if others.contains(&t) || candidates.contains(&t) {
+            Some(t)
+        } else {
+            let beyond = |c: &Cell| match dir {
+                Position::Top => c.y < own.y,
+                Position::Bottom => c.y > own.y,
+                Position::Left => c.x < own.x,
+                Position::Right => c.x > own.x,
+            };
+            candidates
+                .iter()
+                .copied()
+                .filter(|c| *c != own && !others.contains(c) && beyond(c))
+                .min_by_key(|c| {
+                    let (dx, dy) = (i64::from(c.x - t.x), i64::from(c.y - t.y));
+                    (dx * dx + dy * dy, c.yx())
+                })
+        };
+        let out = dest.map(|cell| self.apply_drop(host, mover, cell).0);
+        if let Some(out) = &out {
+            debug_assert!(!valid_in || out.is_valid(host), "apply_step broke I1–I3");
+            debug_assert!(
+                self.cells.keys().eq(out.cells.keys()),
+                "apply_step broke I4"
+            );
+        }
+        out
+    }
+
+    /// Pull every piece that is not 4-connected to `anchor`'s piece back
+    /// onto it (contracts 1.3.2). The anchor's piece never moves. Other
+    /// pieces are handled largest first (ties: smallest key); each is
+    /// translated by the first shift, in order of increasing Manhattan
+    /// length, that overlaps nothing and touches the anchor's piece, and is
+    /// then merged into it. No-op when `anchor` is unknown.
+    pub fn heal(&mut self, anchor: &str) {
+        let Some(anchor_cell) = self.get(anchor) else {
+            return;
+        };
+        let keys_before: Vec<String> = self.cells.keys().cloned().collect();
+        let no_dups_in = cfg!(debug_assertions) && self.cell_set().len() == self.cells.len();
+
+        let all = self.cell_set();
+        let mut anchored = component_of(&all, anchor_cell);
+        let rest: HashSet<Cell> = all.difference(&anchored).copied().collect();
+        let mut pieces: Vec<(HashSet<Cell>, usize, String)> = components(&rest)
+            .into_iter()
+            .map(|piece| {
+                let keys: Vec<&String> = self
+                    .cells
+                    .iter()
+                    .filter(|(_, c)| piece.contains(c))
+                    .map(|(k, _)| k)
+                    .collect();
+                let min_key = keys.iter().min().map(|k| (*k).clone()).unwrap_or_default();
+                (piece, keys.len(), min_key)
+            })
+            .collect();
+        pieces.sort_by(|a, b| (Reverse(a.1), &a.2).cmp(&(Reverse(b.1), &b.2)));
+
+        let mut pending = rest;
+        for (piece, _, _) in pieces {
+            for c in &piece {
+                pending.remove(c);
+            }
+            let moved: HashMap<Cell, Cell> = match find_shift(&piece, &anchored, &pending) {
+                Some((dx, dy)) => piece.iter().map(|c| (*c, c.shifted(dx, dy))).collect(),
+                None => attach_one_by_one(&piece, &anchored, &pending),
+            };
+            for c in self.cells.values_mut() {
+                if let Some(to) = moved.get(c) {
+                    *c = *to;
+                }
+            }
+            anchored.extend(moved.values().copied());
+        }
+
+        debug_assert!(self.cells.keys().eq(keys_before.iter()), "heal broke I4");
+        debug_assert!(
+            !no_dups_in
+                || (self.cell_set().len() == self.cells.len() && is_connected(&self.cell_set())),
+            "heal left the arrangement split or overlapping"
+        );
+    }
+
+    /// Pairs of side-by-side computers and the edge they share, for the
+    /// blue seams: `(a, b, side)` means `b` is directly on `a`'s `side`
+    /// (only `Right` and `Bottom` are reported, so each pair appears once).
+    pub fn seams(&self) -> Vec<(String, String, Position)> {
+        let by_cell = self.by_cell();
+        let mut out = Vec::new();
+        for (key, cell) in &self.cells {
+            for side in [Position::Right, Position::Bottom] {
+                if let Some(other) = by_cell.get(&cell.step(side)) {
+                    out.push((key.clone(), (*other).to_owned(), side));
+                }
+            }
+        }
+        debug_assert!(
+            out.iter()
+                .all(|(a, b, side)| { self.get(a).map(|c| c.step(*side)) == self.get(b) })
+        );
+        out
+    }
+
+    /// Who sits directly on `key`'s `side` (online or not).
+    pub fn neighbor(&self, key: &str, side: Position) -> Option<&str> {
+        let out = self.key_at(self.get(key)?.step(side));
+        debug_assert!(out != Some(key));
+        out
+    }
+
+    /// Migrate a configuration that only knew the four sides (data-model
+    /// section 4): the host at the origin, the first connection of each
+    /// side on the cell next to the host on that side, every further
+    /// connection of an already used side auto placed (in input order).
+    /// Duplicate keys and the host's own key are ignored.
+    ///
+    /// Takes `host` in addition to the contract's signature: the result
+    /// must contain the host (I3) and the sides alone do not name it.
+    pub fn from_legacy_sides(host: &str, sides: &[(String, Position)]) -> Arrangement {
+        let mut out = Arrangement::new(host);
+        let mut used: Vec<Position> = Vec::new();
+        let mut later: Vec<&str> = Vec::new();
+        for (key, side) in sides {
+            if key == host || out.contains(key) || later.contains(&key.as_str()) {
+                continue;
+            }
+            if used.contains(side) {
+                later.push(key);
+            } else {
+                used.push(*side);
+                out.cells.insert(key.clone(), Cell::ORIGIN.step(*side));
+            }
+        }
+        for key in later {
+            out = out.insert(host, key);
+        }
+        debug_assert!(out.is_valid(host), "from_legacy_sides broke I1–I3");
+        out
+    }
+
+    fn cell_set(&self) -> HashSet<Cell> {
+        self.cells.values().copied().collect()
+    }
+
+    fn others(&self, mover: &str) -> HashSet<Cell> {
+        self.cells
+            .iter()
+            .filter(|(k, _)| k.as_str() != mover)
+            .map(|(_, c)| *c)
+            .collect()
+    }
+
+    fn by_cell(&self) -> HashMap<Cell, &str> {
+        let mut out = HashMap::new();
+        for (k, c) in &self.cells {
+            out.entry(*c).or_insert(k.as_str());
+        }
+        out
+    }
+}
+
+fn component_of(all: &HashSet<Cell>, start: Cell) -> HashSet<Cell> {
+    let mut seen = HashSet::from([start]);
+    let mut queue = VecDeque::from([start]);
+    while let Some(c) = queue.pop_front() {
+        for n in c.neighbors() {
+            if all.contains(&n) && seen.insert(n) {
+                queue.push_back(n);
+            }
+        }
+    }
+    seen
+}
+
+fn components(cells: &HashSet<Cell>) -> Vec<HashSet<Cell>> {
+    let mut left = cells.clone();
+    let mut out = Vec::new();
+    // Deterministic start order is not required: pieces are sorted later.
+    while let Some(start) = left.iter().next().copied() {
+        let piece = component_of(&left, start);
+        for c in &piece {
+            left.remove(c);
+        }
+        out.push(piece);
+    }
+    out
+}
+
+fn is_connected(cells: &HashSet<Cell>) -> bool {
+    match cells.iter().next() {
+        None => true,
+        Some(start) => component_of(cells, *start).len() == cells.len(),
+    }
+}
+
+/// First shift for `piece` in the order of contracts 1.3.2 step 2 that
+/// overlaps neither `anchored` nor `pending` and touches `anchored`.
+///
+/// The search is exhaustive: a shift longer than the summed spans of
+/// `anchored ∪ piece` (plus 2) can never touch `anchored`, so stopping
+/// there changes no result. `None` means no such shift exists at all.
+fn find_shift(
+    piece: &HashSet<Cell>,
+    anchored: &HashSet<Cell>,
+    pending: &HashSet<Cell>,
+) -> Option<(i32, i32)> {
+    let (min_x, max_x, min_y, max_y) = piece.iter().chain(anchored.iter()).fold(
+        (i32::MAX, i32::MIN, i32::MAX, i32::MIN),
+        |(a, b, c, d), cell| (a.min(cell.x), b.max(cell.x), c.min(cell.y), d.max(cell.y)),
+    );
+    if piece.is_empty() || anchored.is_empty() {
+        return None;
+    }
+    let max_r = i64::from(max_x) - i64::from(min_x) + i64::from(max_y) - i64::from(min_y) + 2;
+    let max_r = i32::try_from(max_r).unwrap_or(i32::MAX);
+    let fits = |dx: i32, dy: i32| {
+        let mut touches = false;
+        for c in piece {
+            let s = c.shifted(dx, dy);
+            if anchored.contains(&s) || pending.contains(&s) {
+                return false;
+            }
+            touches = touches || s.neighbors().iter().any(|n| anchored.contains(n));
+        }
+        touches
+    };
+    for r in 0..=max_r {
+        for dx in -r..=r {
+            let rem = r - dx.abs();
+            if fits(dx, rem) {
+                return Some((dx, rem));
+            }
+            if rem != 0 && fits(dx, -rem) {
+                return Some((dx, -rem));
+            }
+        }
+    }
+    None
+}
+
+/// Last resort when no translation of a whole piece fits (not reachable
+/// by any case known to the tests): place its cells one by one, in
+/// `(y, x)` order, on the empty cell next to the anchored piece that comes
+/// first in `(y, x)` order. Keeps I1 and I2; gives up on the shape.
+fn attach_one_by_one(
+    piece: &HashSet<Cell>,
+    anchored: &HashSet<Cell>,
+    pending: &HashSet<Cell>,
+) -> HashMap<Cell, Cell> {
+    if cfg!(test) {
+        panic!("heal found no translation for a piece");
+    }
+    let mut anchored = anchored.clone();
+    let mut order: Vec<Cell> = piece.iter().copied().collect();
+    order.sort_by_key(|c| c.yx());
+    let mut out = HashMap::new();
+    for from in order {
+        let to = anchored
+            .iter()
+            .flat_map(|c| c.neighbors())
+            .filter(|n| !anchored.contains(n) && !pending.contains(n))
+            .min_by_key(|n| n.yx());
+        let to = to.unwrap_or(from);
+        anchored.insert(to);
+        out.insert(from, to);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Position::*;
+
+    const HOST: &str = "sample-host";
+
+    fn arr(cells: &[(&str, i32, i32)]) -> Arrangement {
+        cells
+            .iter()
+            .map(|(k, x, y)| ((*k).to_owned(), Cell::new(*x, *y)))
+            .collect()
+    }
+
+    fn c(x: i32, y: i32) -> Cell {
+        Cell::new(x, y)
+    }
+
+    /// Only the host, then `n` computers inserted one after another.
+    fn grown(n: usize) -> Arrangement {
+        let mut a = Arrangement::new(HOST);
+        for i in 0..n {
+            a = a.insert(HOST, &format!("sample-{i:03}"));
+        }
+        a
+    }
+
+    // ---- auto placement (contracts 1.3.1) ----
+
+    #[test]
+    fn auto_place_fills_first_two_rings_in_order() {
+        let expected = [
+            // ring 1
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+            // ring 2
+            (2, 0),
+            (-2, 0),
+            (0, 2),
+            (0, -2),
+            (2, 1),
+            (2, -1),
+            (-2, 1),
+            (-2, -1),
+            (1, 2),
+            (1, -2),
+            (-1, 2),
+            (-1, -2),
+            (2, 2),
+            (2, -2),
+            (-2, 2),
+            (-2, -2),
+        ];
+        let mut a = Arrangement::new(HOST);
+        for (i, (x, y)) in expected.iter().enumerate() {
+            let key = format!("sample-{i:02}");
+            assert_eq!(a.auto_place(), c(*x, *y), "computer {}", i + 1);
+            a = a.insert(HOST, &key);
+            assert_eq!(a.get(&key), Some(c(*x, *y)));
+            assert!(a.is_valid(HOST));
+        }
+    }
+
+    #[test]
+    fn auto_place_prefers_inner_ring_over_extending_a_row() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        assert_eq!(a.auto_place(), c(-1, 0));
+    }
+
+    #[test]
+    fn auto_place_follows_the_host_after_it_was_dragged_away() {
+        // host – B – C in a row; drag the host to the right of C.
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        let (a, kind) = a.apply_drop(HOST, HOST, c(3, 0));
+        assert_eq!(kind, DropKind::Move);
+        assert_eq!(
+            a,
+            arr(&[(HOST, 0, 0), ("sample-b", -2, 0), ("sample-c", -1, 0)])
+        );
+        // Rings are counted around the host's new place.
+        let a = a.insert(HOST, "sample-d");
+        assert_eq!(a.get("sample-d"), Some(c(1, 0)));
+        let a = a.insert(HOST, "sample-e");
+        assert_eq!(a.get("sample-e"), Some(c(0, 1)));
+    }
+
+    #[test]
+    fn many_inserts_stay_valid_without_a_radius_limit() {
+        for n in [30, 100] {
+            let a = grown(n);
+            assert_eq!(a.len(), n + 1);
+            assert!(a.is_valid(HOST), "{n} computers");
+        }
+        // 100 computers reach ring 5 (ring 4 holds only 81 cells).
+        let a = grown(100);
+        assert!(a.iter().any(|(_, c)| c.x.abs().max(c.y.abs()) == 5));
+    }
+
+    #[test]
+    fn insert_existing_key_is_a_no_op() {
+        let a = grown(3);
+        assert_eq!(a.insert(HOST, "sample-001"), a);
+        assert_eq!(a.insert(HOST, HOST), a);
+    }
+
+    #[test]
+    fn insert_at_returns_to_the_old_cell_or_falls_back() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        // Free and next to someone: back to its old cell.
+        let back = a.insert_at(HOST, "sample-c", c(1, 1));
+        assert_eq!(back.get("sample-c"), Some(c(1, 1)));
+        // Taken: auto placement.
+        let taken = a.insert_at(HOST, "sample-c", c(1, 0));
+        assert_eq!(taken.get("sample-c"), Some(c(-1, 0)));
+        // No longer next to anybody: auto placement.
+        let lonely = a.insert_at(HOST, "sample-c", c(5, 5));
+        assert_eq!(lonely.get("sample-c"), Some(c(-1, 0)));
+        // Already present: unchanged.
+        assert_eq!(back.insert_at(HOST, "sample-c", c(-1, 0)), back);
+        for x in [back, taken, lonely] {
+            assert!(x.is_valid(HOST));
+        }
+    }
+
+    // ---- dragging (contracts 1.3.2) ----
+
+    #[test]
+    fn drop_candidates_ignore_the_mover_as_a_neighbour() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        assert_eq!(
+            a.drop_candidates("sample-b"),
+            vec![c(0, -1), c(-1, 0), c(0, 0), c(1, 0), c(0, 1)]
+        );
+        assert!(a.drop_candidates("sample-unknown").is_empty());
+    }
+
+    #[test]
+    fn drop_on_another_computer_swaps_without_healing() {
+        // host – B – C with D under C. Swapping B and D would split the
+        // row if healing ran on the old cells; a swap keeps the cells.
+        let a = arr(&[
+            (HOST, 0, 0),
+            ("sample-b", 1, 0),
+            ("sample-c", 2, 0),
+            ("sample-d", 2, 1),
+        ]);
+        let (out, kind) = a.apply_drop(HOST, "sample-b", c(2, 1));
+        assert_eq!(kind, DropKind::Swap("sample-d".into()));
+        assert_eq!(
+            out,
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-b", 2, 1),
+                ("sample-c", 2, 0),
+                ("sample-d", 1, 0),
+            ])
+        );
+    }
+
+    #[test]
+    fn swap_with_the_host_renormalises() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        let (out, kind) = a.apply_drop(HOST, "sample-b", c(0, 0));
+        assert_eq!(kind, DropKind::Swap(HOST.into()));
+        assert_eq!(
+            out,
+            arr(&[(HOST, 0, 0), ("sample-b", -1, 0), ("sample-c", 1, 0)])
+        );
+    }
+
+    #[test]
+    fn drop_on_an_adjacent_empty_cell_moves() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        let (out, kind) = a.apply_drop(HOST, "sample-b", c(-1, 0));
+        assert_eq!(kind, DropKind::Move);
+        assert_eq!(out, arr(&[(HOST, 0, 0), ("sample-b", -1, 0)]));
+        let (out, _) = a.apply_drop(HOST, "sample-b", c(0, -1));
+        assert_eq!(out, arr(&[(HOST, 0, 0), ("sample-b", 0, -1)]));
+    }
+
+    #[test]
+    fn drop_in_place_changes_nothing() {
+        let a = grown(5);
+        for (key, cell) in a.iter() {
+            assert_eq!(a.apply_drop(HOST, key, cell), (a.clone(), DropKind::Stay));
+        }
+    }
+
+    #[test]
+    fn pick_target_uses_cell_centres() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        assert_eq!(a.pick_target("sample-b", c(1, 0).center()), c(1, 0));
+        assert_eq!(a.pick_target("sample-b", (0.5, 1.5)), c(0, 1));
+        // Slightly off-centre still lands on the cell it is over.
+        assert_eq!(a.pick_target("sample-b", (0.9, 1.9)), c(0, 1));
+    }
+
+    #[test]
+    fn pick_target_snaps_far_blank_space_to_the_nearest_candidate() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        assert_eq!(a.pick_target("sample-b", (-10.5, 0.5)), c(-1, 0));
+        assert_eq!(a.pick_target("sample-b", (0.5, -20.0)), c(0, -1));
+        assert_eq!(a.pick_target("sample-b", (0.5, 30.0)), c(0, 1));
+    }
+
+    #[test]
+    fn pick_target_ties_prefer_own_cell_then_swap_then_y_x() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        // Exactly between B's own cell and the host's: own cell.
+        assert_eq!(a.pick_target("sample-b", (1.0, 0.5)), c(1, 0));
+        // Exactly between the host (swap) and the empty (0, 1): swap.
+        let three = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        assert_eq!(three.pick_target("sample-c", (0.5, 1.0)), c(0, 0));
+        // Two empty cells at the same distance: smaller (y, x) first.
+        assert_eq!(a.pick_target("sample-b", (-0.5, -0.5)), c(0, -1));
+        // NaN never panics; it stays put.
+        assert_eq!(a.pick_target("sample-b", (f64::NAN, 0.5)), c(1, 0));
+    }
+
+    #[test]
+    fn invalid_drop_cell_reuses_pick_target_with_its_centre() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 0, 1)]);
+        assert!(!a.drop_candidates("sample-c").contains(&c(3, 3)));
+        let expected = a.pick_target("sample-c", c(3, 3).center());
+        assert_eq!(expected, c(1, 1));
+        let (out, kind) = a.apply_drop(HOST, "sample-c", c(3, 3));
+        assert_eq!(kind, DropKind::Move);
+        assert_eq!(out, a.apply_drop(HOST, "sample-c", c(1, 1)).0);
+        assert_eq!(out.get("sample-c"), Some(c(1, 1)));
+    }
+
+    // ---- healing ----
+
+    #[test]
+    fn taking_the_middle_of_a_row_pulls_the_tail_to_the_host() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        let (out, kind) = a.apply_drop(HOST, "sample-b", c(0, 1));
+        assert_eq!(kind, DropKind::Move);
+        assert_eq!(
+            out,
+            arr(&[(HOST, 0, 0), ("sample-b", 0, 1), ("sample-c", 1, 0)])
+        );
+    }
+
+    #[test]
+    fn dropping_next_to_the_cut_off_computer_matches_the_preview() {
+        // host – B – C; drop B to the right of C. C is cut off from the
+        // host, but the mover's piece (B, C) is the anchor and stays; the
+        // host is pulled over instead, so B ends up right of C exactly as
+        // the dashed preview showed.
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        let (out, kind) = a.apply_drop(HOST, "sample-b", c(3, 0));
+        assert_eq!(kind, DropKind::Move);
+        assert_eq!(out.neighbor("sample-c", Right), Some("sample-b"));
+        assert_eq!(
+            out,
+            arr(&[(HOST, 0, 0), ("sample-b", 2, 0), ("sample-c", 1, 0)])
+        );
+        // Same below C.
+        let (out, _) = a.apply_drop(HOST, "sample-b", c(2, 1));
+        assert_eq!(out.neighbor("sample-c", Bottom), Some("sample-b"));
+        assert!(out.is_valid(HOST));
+    }
+
+    fn cross() -> Vec<(&'static str, i32, i32)> {
+        // M sits in the middle of four arms: the host, P, the two-cell
+        // arm Q–Q2 and R.
+        vec![
+            (HOST, 0, 0),
+            ("sample-m", 1, 0),
+            ("sample-p", 2, 0),
+            ("sample-q", 1, 1),
+            ("sample-q2", 1, 2),
+            ("sample-r", 1, -1),
+        ]
+    }
+
+    #[test]
+    fn cutting_off_three_pieces_has_a_unique_result() {
+        let expected = arr(&[
+            (HOST, 0, 0),
+            ("sample-m", -1, 0),
+            ("sample-p", 1, 0),
+            ("sample-q", 0, 1),
+            ("sample-q2", 0, 2),
+            ("sample-r", 1, -1),
+        ]);
+        let mut cells = cross();
+        for _ in 0..cells.len() {
+            // Construction order must not matter.
+            cells.rotate_left(1);
+            let (out, kind) = arr(&cells).apply_drop(HOST, "sample-m", c(-1, 0));
+            assert_eq!(kind, DropKind::Move);
+            assert_eq!(out, expected);
+        }
+    }
+
+    #[test]
+    fn a_later_piece_can_touch_an_earlier_one_without_moving() {
+        // In the cross above, Q–Q2 (largest) is attached first, then P
+        // (key "sample-p" < "sample-r") lands on (1, 0), which already
+        // touches R at (1, -1): R keeps its place (shift 0).
+        let mut a = arr(&cross());
+        a.cells.insert("sample-m".into(), c(-1, 0));
+        a.heal("sample-m");
+        assert_eq!(a.get("sample-r"), Some(c(1, -1)));
+        assert_eq!(a.get("sample-p"), Some(c(1, 0)));
+        assert!(a.is_valid(HOST));
+    }
+
+    #[test]
+    fn heal_tries_shifts_in_the_documented_order() {
+        // A lone piece two cells away: (dx, dy) = (-1, 0) is tried before
+        // (0, ±1) and (1, 0) at length 1, and (-2, 0) at length 2.
+        let mut a = arr(&[(HOST, 0, 0), ("sample-b", 2, 0)]);
+        a.heal(HOST);
+        assert_eq!(a, arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]));
+        // Nothing fits at lengths 1 and 2; at length 3 the order is
+        // dx = -3, then dx = -2 with dy = +1 → (0, -1) touches the host.
+        let mut a = arr(&[(HOST, 0, 0), ("sample-b", 2, -2)]);
+        a.heal(HOST);
+        assert_eq!(a, arr(&[(HOST, 0, 0), ("sample-b", 0, -1)]));
+        // Unknown anchor: nothing happens.
+        let mut a = arr(&[(HOST, 0, 0), ("sample-b", 5, 5)]);
+        a.heal("sample-unknown");
+        assert_eq!(a.get("sample-b"), Some(c(5, 5)));
+    }
+
+    #[test]
+    fn remove_heals_around_the_host_and_refuses_the_host() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)]);
+        let out = a.remove(HOST, "sample-b").unwrap();
+        assert_eq!(out, arr(&[(HOST, 0, 0), ("sample-c", 1, 0)]));
+        assert_eq!(a.remove(HOST, HOST), Err(ArrangeError::RemoveHost));
+        assert_eq!(a.remove(HOST, "sample-unknown").unwrap(), a);
+    }
+
+    // ---- arrow keys (contracts 1.3.2, US7) ----
+
+    #[test]
+    fn step_onto_a_computer_swaps() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", -1, 0)]);
+        let out = a.apply_step(HOST, "sample-b", Left).unwrap();
+        assert_eq!(
+            out,
+            arr(&[(HOST, 0, 0), ("sample-b", -1, 0), ("sample-c", -2, 0)])
+        );
+    }
+
+    #[test]
+    fn step_onto_a_free_candidate_moves() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 0, 1)]);
+        let out = a.apply_step(HOST, "sample-b", Bottom).unwrap();
+        assert_eq!(out.get("sample-b"), Some(c(1, 1)));
+        assert!(out.is_valid(HOST));
+    }
+
+    #[test]
+    fn step_from_the_right_to_the_top_with_the_keyboard_only() {
+        let a = arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]);
+        // Up: (1, -1) touches nobody; the only free cell above is (0, -1).
+        let up = a.apply_step(HOST, "sample-b", Top).unwrap();
+        assert_eq!(up, arr(&[(HOST, 0, 0), ("sample-b", 0, -1)]));
+        // Right: (1, -1) still touches nobody; back to (1, 0).
+        let right = up.apply_step(HOST, "sample-b", Right).unwrap();
+        assert_eq!(right, a);
+        // Up again from (0, -1): nothing above row -1.
+        assert_eq!(up.apply_step(HOST, "sample-b", Top), None);
+    }
+
+    #[test]
+    fn step_moves_to_the_nearest_farther_free_cell() {
+        // host – B – C in a row, E under C.
+        let a = arr(&[
+            (HOST, 0, 0),
+            ("sample-b", 1, 0),
+            ("sample-c", 2, 0),
+            ("sample-e", 2, 1),
+        ]);
+        // C up: (2, -1) touches only C itself, so it is not a candidate.
+        // Free candidates above row 0: (0, -1) at distance 2, (1, -1) at
+        // distance 1 from the target cell → (1, -1). E, cut off from the
+        // others, is healed back next to B.
+        let out = a.apply_step(HOST, "sample-c", Top).unwrap();
+        assert_eq!(
+            out,
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-b", 1, 0),
+                ("sample-c", 1, -1),
+                ("sample-e", 1, 1),
+            ])
+        );
+        // Column host, B, C; C right: (1, 2) touches nobody. Free cells
+        // right of x = 0: (1, 1) at distance 1, (1, 0) at distance 2.
+        let col = arr(&[(HOST, 0, 0), ("sample-b", 0, 1), ("sample-c", 0, 2)]);
+        let out = col.apply_step(HOST, "sample-c", Right).unwrap();
+        assert_eq!(out.get("sample-c"), Some(c(1, 1)));
+    }
+
+    #[test]
+    fn step_tie_between_two_farther_cells_takes_smaller_y_x() {
+        // B left and C right of the host; the host moves down. (0, 1)
+        // touches nobody but the host itself. Below row 0, (-1, 1) and
+        // (1, 1) are both at distance 1 → the smaller (y, x): (-1, 1).
+        // C is cut off and healed next to B; then everything is
+        // normalised around the host.
+        let a = arr(&[(HOST, 0, 0), ("sample-b", -1, 0), ("sample-c", 1, 0)]);
+        let out = a.apply_step(HOST, HOST, Bottom).unwrap();
+        assert_eq!(
+            out,
+            arr(&[(HOST, 0, 0), ("sample-b", 0, -1), ("sample-c", 1, -1)])
+        );
+    }
+
+    #[test]
+    fn step_unknown_mover_is_none() {
+        let a = grown(2);
+        assert_eq!(a.apply_step(HOST, "sample-unknown", Top), None);
+    }
+
+    // ---- seams, neighbours, normalisation ----
+
+    #[test]
+    fn seams_and_neighbours() {
+        let a = arr(&[
+            (HOST, 0, 0),
+            ("sample-b", 1, 0),
+            ("sample-c", 0, 1),
+            ("sample-d", 1, 1),
+        ]);
+        // Key order, then Right before Bottom for each key.
+        assert_eq!(
+            a.seams(),
+            vec![
+                ("sample-b".to_owned(), "sample-d".to_owned(), Bottom),
+                ("sample-c".to_owned(), "sample-d".to_owned(), Right),
+                (HOST.to_owned(), "sample-b".to_owned(), Right),
+                (HOST.to_owned(), "sample-c".to_owned(), Bottom),
+            ]
+        );
+        assert_eq!(a.neighbor(HOST, Right), Some("sample-b"));
+        assert_eq!(a.neighbor("sample-d", Left), Some("sample-c"));
+        assert_eq!(a.neighbor(HOST, Left), None);
+        assert_eq!(a.neighbor("sample-unknown", Left), None);
+    }
+
+    #[test]
+    fn is_valid_checks_i1_to_i3() {
+        assert!(arr(&[(HOST, 0, 0), ("sample-b", 1, 0)]).is_valid(HOST));
+        // I1: two on one cell.
+        assert!(!arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 1, 0)]).is_valid(HOST));
+        // I2: diagonal only is not connected.
+        assert!(!arr(&[(HOST, 0, 0), ("sample-b", 1, 1)]).is_valid(HOST));
+        // I3: host missing or not at the origin.
+        assert!(!arr(&[("sample-b", 0, 0)]).is_valid(HOST));
+        assert!(!arr(&[(HOST, 1, 0), ("sample-b", 0, 0)]).is_valid(HOST));
+        assert!(!Arrangement::default().is_valid(HOST));
+    }
+
+    #[test]
+    fn normalize_moves_the_host_to_the_origin_and_keeps_adjacency() {
+        let mut a = arr(&[(HOST, 3, -2), ("sample-b", 4, -2), ("sample-c", 3, -1)]);
+        let seams = a.seams();
+        a.normalize(HOST);
+        assert_eq!(
+            a,
+            arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 0, 1)])
+        );
+        assert_eq!(a.seams(), seams);
+    }
+
+    // ---- serialisation and legacy migration ----
+
+    #[test]
+    fn serde_round_trip() {
+        let a = grown(6);
+        let json = serde_json::to_string(&a).unwrap();
+        assert_eq!(serde_json::from_str::<Arrangement>(&json).unwrap(), a);
+        let cell = c(-3, 7);
+        let json = serde_json::to_string(&cell).unwrap();
+        assert_eq!(json, r#"{"x":-3,"y":7}"#);
+        assert_eq!(serde_json::from_str::<Cell>(&json).unwrap(), cell);
+    }
+
+    #[test]
+    fn legacy_four_sides_each_get_their_cell() {
+        let sides = [
+            ("sample-r".to_owned(), Right),
+            ("sample-l".to_owned(), Left),
+            ("sample-t".to_owned(), Top),
+            ("sample-b".to_owned(), Bottom),
+        ];
+        let a = Arrangement::from_legacy_sides(HOST, &sides);
+        assert_eq!(
+            a,
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-r", 1, 0),
+                ("sample-l", -1, 0),
+                ("sample-t", 0, -1),
+                ("sample-b", 0, 1),
+            ])
+        );
+    }
+
+    #[test]
+    fn legacy_second_entry_on_a_side_is_auto_placed() {
+        let sides = [
+            ("sample-b".to_owned(), Right),
+            ("sample-c".to_owned(), Right),
+            ("sample-d".to_owned(), Left),
+        ];
+        let a = Arrangement::from_legacy_sides(HOST, &sides);
+        // D keeps the left side even though C comes first: the side was
+        // used by no earlier connection.
+        assert_eq!(
+            a,
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-b", 1, 0),
+                ("sample-c", 0, 1),
+                ("sample-d", -1, 0),
+            ])
+        );
+        assert!(a.is_valid(HOST));
+        // The host's own key and duplicates are ignored.
+        let dup = [
+            (HOST.to_owned(), Left),
+            ("sample-b".to_owned(), Right),
+            ("sample-b".to_owned(), Top),
+        ];
+        assert_eq!(
+            Arrangement::from_legacy_sides(HOST, &dup),
+            arr(&[(HOST, 0, 0), ("sample-b", 1, 0)])
+        );
+    }
+
+    // ---- property tests with a fixed-seed LCG ----
+
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            self.0 >> 33
+        }
+
+        fn below(&mut self, n: usize) -> usize {
+            (self.next() % n as u64) as usize
+        }
+
+        fn range(&mut self, lo: i32, hi: i32) -> i32 {
+            lo + self.below((hi - lo + 1) as usize) as i32
+        }
+    }
+
+    const DIRS: [Position; 4] = [Left, Right, Top, Bottom];
+
+    fn random_key(rng: &mut Lcg, a: &Arrangement) -> String {
+        let keys: Vec<&str> = a.iter().map(|(k, _)| k).collect();
+        keys[rng.below(keys.len())].to_owned()
+    }
+
+    fn bounds(a: &Arrangement) -> (i32, i32, i32, i32) {
+        a.iter().fold((0, 0, 0, 0), |(x0, x1, y0, y1), (_, c)| {
+            (x0.min(c.x), x1.max(c.x), y0.min(c.y), y1.max(c.y))
+        })
+    }
+
+    /// Check the swap / move guarantees of one drop against its input.
+    fn check_drop(a: &Arrangement, mover: &str, target: Cell, out: &Arrangement, kind: &DropKind) {
+        let own = a.get(mover).unwrap();
+        match kind {
+            DropKind::Stay => assert_eq!(out, a),
+            DropKind::Swap(other) => {
+                // I5: everybody keeps a cell of the old set, up to the
+                // normalising translation.
+                let other_old = a.get(other).unwrap();
+                let s = (
+                    out.get(mover).unwrap().x - other_old.x,
+                    out.get(mover).unwrap().y - other_old.y,
+                );
+                for (k, old) in a.iter() {
+                    let want = if k == mover {
+                        other_old
+                    } else if k == other {
+                        own
+                    } else {
+                        old
+                    };
+                    assert_eq!(out.get(k), Some(want.shifted(s.0, s.1)), "swap moved {k}");
+                }
+            }
+            DropKind::Move => {
+                // The dashed preview: the mover sits next to the same
+                // neighbours, on the same sides, as at `target`.
+                let m = out.get(mover).unwrap();
+                for (k, old) in a.iter() {
+                    if k != mover && target.neighbors().contains(&old) {
+                        let o = out.get(k).unwrap();
+                        assert_eq!(
+                            (m.x - o.x, m.y - o.y),
+                            (target.x - old.x, target.y - old.y),
+                            "{mover} moved away from {k}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn run_random(seed: u64, steps: usize) {
+        let mut rng = Lcg(seed);
+        let mut a = Arrangement::new(HOST);
+        let mut next_id = 0usize;
+        for step in 0..steps {
+            let before = a.clone();
+            let keys_before: Vec<String> = a.iter().map(|(k, _)| k.to_owned()).collect();
+            let op = rng.below(10);
+            let mut keys_may_change = false;
+            match op {
+                // insert (keep sizes in a range where removes matter)
+                0 | 1 if a.len() < 40 => {
+                    let key = format!("sample-{next_id:05}");
+                    next_id += 1;
+                    a = if rng.below(2) == 0 {
+                        a.insert(HOST, &key)
+                    } else {
+                        let (x0, x1, y0, y1) = bounds(&a);
+                        let cell = c(rng.range(x0 - 2, x1 + 2), rng.range(y0 - 2, y1 + 2));
+                        a.insert_at(HOST, &key, cell)
+                    };
+                    keys_may_change = true;
+                }
+                // remove
+                2 if a.len() > 1 => {
+                    let key = random_key(&mut rng, &a);
+                    if key == HOST {
+                        assert_eq!(a.remove(HOST, &key), Err(ArrangeError::RemoveHost));
+                    } else {
+                        a = a.remove(HOST, &key).unwrap();
+                        keys_may_change = true;
+                    }
+                }
+                // drop on a candidate
+                3..=5 => {
+                    let mover = random_key(&mut rng, &a);
+                    let cands = a.drop_candidates(&mover);
+                    let target = cands[rng.below(cands.len())];
+                    let (out, kind) = a.apply_drop(HOST, &mover, target);
+                    check_drop(&a, &mover, target, &out, &kind);
+                    a = out;
+                }
+                // drop anywhere (not necessarily a candidate)
+                6 => {
+                    let mover = random_key(&mut rng, &a);
+                    let (x0, x1, y0, y1) = bounds(&a);
+                    let cell = c(rng.range(x0 - 3, x1 + 3), rng.range(y0 - 3, y1 + 3));
+                    let picked = if a.drop_candidates(&mover).contains(&cell) {
+                        cell
+                    } else {
+                        a.pick_target(&mover, cell.center())
+                    };
+                    let (out, kind) = a.apply_drop(HOST, &mover, cell);
+                    assert_eq!(
+                        (out.clone(), kind.clone()),
+                        a.apply_drop(HOST, &mover, picked)
+                    );
+                    check_drop(&a, &mover, picked, &out, &kind);
+                    a = out;
+                }
+                // release at a random point
+                7 => {
+                    let mover = random_key(&mut rng, &a);
+                    let (x0, x1, y0, y1) = bounds(&a);
+                    let center = (
+                        f64::from(rng.range((x0 - 3) * 8, (x1 + 4) * 8)) / 8.0,
+                        f64::from(rng.range((y0 - 3) * 8, (y1 + 4) * 8)) / 8.0,
+                    );
+                    let target = a.pick_target(&mover, center);
+                    assert!(a.drop_candidates(&mover).contains(&target));
+                    let (out, kind) = a.apply_drop(HOST, &mover, target);
+                    check_drop(&a, &mover, target, &out, &kind);
+                    a = out;
+                }
+                // arrow key
+                _ => {
+                    let mover = random_key(&mut rng, &a);
+                    let dir = DIRS[rng.below(4)];
+                    if let Some(out) = a.apply_step(HOST, &mover, dir) {
+                        a = out;
+                    }
+                }
+            }
+            assert!(
+                a.is_valid(HOST),
+                "seed {seed} step {step} op {op}: {before:?} -> {a:?}"
+            );
+            let keys_after: Vec<String> = a.iter().map(|(k, _)| k.to_owned()).collect();
+            if !keys_may_change {
+                assert_eq!(keys_before, keys_after, "seed {seed} step {step}: I4");
+            }
+            // Normalising a translated copy restores it and keeps seams.
+            if step % 97 == 0 {
+                let (dx, dy) = (rng.range(-50, 50), rng.range(-50, 50));
+                let mut moved: Arrangement = a
+                    .iter()
+                    .map(|(k, c)| (k.to_owned(), c.shifted(dx, dy)))
+                    .collect();
+                let seams = moved.seams();
+                moved.normalize(HOST);
+                assert_eq!(moved, a);
+                assert_eq!(moved.seams(), seams);
+            }
+        }
+    }
+
+    #[test]
+    fn random_operations_keep_invariants_seed_1() {
+        run_random(1, 10_000);
+    }
+
+    #[test]
+    fn random_operations_keep_invariants_other_seeds() {
+        for seed in [0x5eed, 0xdead_beef, 42] {
+            run_random(seed, 3_000);
+        }
+    }
+
+    #[test]
+    fn random_removals_from_large_grids_stay_connected() {
+        let mut rng = Lcg(7);
+        for _ in 0..20 {
+            let mut a = grown(60);
+            // Scramble with drags first so the shapes are irregular.
+            for _ in 0..200 {
+                let mover = random_key(&mut rng, &a);
+                let cands = a.drop_candidates(&mover);
+                a = a.apply_drop(HOST, &mover, cands[rng.below(cands.len())]).0;
+            }
+            while a.len() > 1 {
+                let key = random_key(&mut rng, &a);
+                if key == HOST {
+                    continue;
+                }
+                a = a.remove(HOST, &key).unwrap();
+                assert!(a.is_valid(HOST));
+            }
+        }
+    }
+}

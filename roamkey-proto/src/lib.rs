@@ -75,14 +75,39 @@ pub const CAP_TRANSACTIONAL_HANDOVER: u32 = 1 << 1;
 /// Capabilities implemented completely by this protocol build.
 pub const CAP_FILE_DRAG_V1: u32 = 1 << 2;
 pub const CAP_DRAG_PREVIEW_V1: u32 = 1 << 3;
+/// 支持事件 32–34（`ExitEdges`、`ExitEdgesAck`、`EdgeExit`，多台串联穿越）。
+pub const CAP_GRID_V1: u32 = 1 << 4;
+/// 支持事件 35、36（`GroupLayout` 排列推送与 `GroupControl` 编组通知）。
+pub const CAP_GROUP_V1: u32 = 1 << 5;
 pub const PROTOCOL_CAPABILITIES: u32 = CAP_ATOMIC_HANDOVER
     | CAP_TRANSACTIONAL_HANDOVER
+    | CAP_GRID_V1
+    | CAP_GROUP_V1
     | if cfg!(target_os = "macos") {
         CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
     } else {
         0
     };
 const FILE_DRAG_VERSION: u8 = 1;
+
+/// 事件 32–36 的版本字节（每帧第 2 个字节）。
+pub const GRID_VERSION: u8 = 1;
+/// [`ProtoEvent::ExitEdges`] 的 `host_side` 线上取值：主控端不与本机相邻。
+const GRID_NO_SIDE: u8 = 0xFF;
+/// 一片 [`ProtoEvent::GroupLayout`] 最多携带的条目数。
+pub const GROUP_LAYOUT_MAX_ENTRIES: usize = 10;
+/// 排列条目与 `OwnerTransfer` 里设备名称的字节上限（与广播一致）。
+pub const GROUP_NAME_MAX: usize = 63;
+/// `GroupLayout` 帧头：tag、ver、epoch、seq、part、parts、host_fp、count。
+const GROUP_LAYOUT_HEADER_SIZE: usize = 47;
+/// 单条排列条目不含名称的长度：fp、x、y、os、name_len。
+const GROUP_LAYOUT_ENTRY_FIXED_SIZE: usize = 38;
+/// 一片 `GroupLayout` 的最大长度：47 + 10 × (38 + 63) = 1057 字节。
+pub const GROUP_LAYOUT_MAX_SIZE: usize = GROUP_LAYOUT_HEADER_SIZE
+    + GROUP_LAYOUT_MAX_ENTRIES * (GROUP_LAYOUT_ENTRY_FIXED_SIZE + GROUP_NAME_MAX);
+const _: () = assert!(GROUP_LAYOUT_MAX_SIZE < 1200);
+/// `GroupControl` 帧头：tag、ver、op、id。
+const GROUP_CONTROL_HEADER_SIZE: usize = 11;
 
 /// error type for protocol violations
 #[derive(Debug, Error)]
@@ -144,6 +169,12 @@ pub enum ProtocolError {
     /// not enough bytes left in the buffer
     #[error("buffer too small for protocol payload")]
     BufferTooSmall,
+    /// 事件 32–36 的版本字节不受支持，携带收到的版本号
+    #[error("unsupported grid/group event version: {0}")]
+    InvalidGrid(u8),
+    /// 事件 32–36 的其他结构错误（越界、截断、多余字节等）
+    #[error("invalid grid/group frame: {0}")]
+    InvalidGroupFrame(&'static str),
 }
 
 /// Position of a client
@@ -343,11 +374,74 @@ pub enum ProtoEvent {
         return_offer: Option<std::num::NonZeroU64>,
         preview: input_event::DragPreview,
     },
+    /// 主控端 → 被控端：本次控制里被控端该在哪几侧建出口。`report_mask`
+    /// 按 `1 << Position 取值`（左 1、右 2、上 4、下 8）标出"只报告"的边，
+    /// `host_side` 是回程边（主控端所在的一侧），不得同时出现在掩码里。
+    /// `rev` 是主控端采集任务每次重建路由表加一的计数。
+    ExitEdges {
+        serial: u32,
+        rev: u32,
+        report_mask: u8,
+        host_side: Option<Position>,
+    },
+    /// 被控端 → 主控端：确认收到 `(serial, rev)` 对应的 [`ProtoEvent::ExitEdges`]。
+    ExitEdgesAck { serial: u32, rev: u32 },
+    /// 被控端 → 主控端：光标碰到了出口边。`fraction` 是碰边点在本机桌面
+    /// 外接矩形那条边上的位置（0 为左端或上端），`None` 对应线上 present = 0。
+    EdgeExit {
+        serial: u32,
+        side: Position,
+        fraction: Option<f32>,
+    },
+    /// 主控端 → 被控端：排列的一个分片。变长帧，走
+    /// [`encode_group_layout`] / [`decode_group_layout`]；定长编码器对它 panic。
+    GroupLayout(GroupLayoutPart),
+    /// 双向编组通知。变长帧，走 [`encode_group_control`] /
+    /// [`decode_group_control`]；定长编码器对它 panic。
+    GroupControl(GroupControl),
 }
 
 impl Display for ProtoEvent {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
+            ProtoEvent::ExitEdges {
+                serial,
+                rev,
+                report_mask,
+                host_side,
+            } => match host_side {
+                Some(side) => write!(
+                    f,
+                    "ExitEdges({serial}, rev={rev}, report=0x{report_mask:x}, host={side})"
+                ),
+                None => write!(
+                    f,
+                    "ExitEdges({serial}, rev={rev}, report=0x{report_mask:x}, host=none)"
+                ),
+            },
+            ProtoEvent::ExitEdgesAck { serial, rev } => {
+                write!(f, "ExitEdgesAck({serial}, rev={rev})")
+            }
+            ProtoEvent::EdgeExit {
+                serial,
+                side,
+                fraction,
+            } => match fraction {
+                Some(fraction) => write!(f, "EdgeExit({serial}, {side}, {fraction:.4})"),
+                None => write!(f, "EdgeExit({serial}, {side}, no-fraction)"),
+            },
+            ProtoEvent::GroupLayout(part) => write!(
+                f,
+                "GroupLayout(epoch={}, seq={}, part {}/{}, {} entries)",
+                part.epoch,
+                part.seq,
+                part.part,
+                part.parts,
+                part.entries.len()
+            ),
+            ProtoEvent::GroupControl(control) => {
+                write!(f, "GroupControl(id={}, {})", control.id, control.op)
+            }
             ProtoEvent::FilePreview { serial, .. } => write!(f, "文件拖影({serial})"),
             ProtoEvent::FileHover { serial } => write!(f, "拖拽经过({serial})"),
             ProtoEvent::FileDrop { serial, .. } => write!(f, "文件落点({serial})"),
@@ -506,6 +600,16 @@ pub enum EventType {
     FileReturn,
     FileHover,
     FilePreview,
+    /// 32：主控端下发的出口规格（定长 12 字节）。
+    ExitEdges,
+    /// 33：对 [`EventType::ExitEdges`] 的确认（定长 10 字节）。
+    ExitEdgesAck,
+    /// 34：被控端报告光标碰到出口边（定长 12 字节）。
+    EdgeExit,
+    /// 35：变长排列分片，见 [`decode_group_layout`]。
+    GroupLayout,
+    /// 36：变长编组通知，见 [`decode_group_control`]。
+    GroupControl,
 }
 
 impl EventType {
@@ -641,6 +745,11 @@ impl ProtoEvent {
             ProtoEvent::HandoverLeave { .. } => EventType::HandoverLeave,
             ProtoEvent::HandoverLeaveAck { .. } => EventType::HandoverLeaveAck,
             ProtoEvent::OwnershipLost { .. } => EventType::OwnershipLost,
+            ProtoEvent::ExitEdges { .. } => EventType::ExitEdges,
+            ProtoEvent::ExitEdgesAck { .. } => EventType::ExitEdgesAck,
+            ProtoEvent::EdgeExit { .. } => EventType::EdgeExit,
+            ProtoEvent::GroupLayout(_) => EventType::GroupLayout,
+            ProtoEvent::GroupControl(_) => EventType::GroupControl,
         }
     }
 }
@@ -776,7 +885,76 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             EventType::OwnershipLost => Ok(Self::OwnershipLost {
                 serial: decode_nonzero_handover_serial(&mut buf)?,
             }),
+            EventType::ExitEdges => {
+                decode_grid_version(&mut buf)?;
+                let serial = decode_nonzero_handover_serial(&mut buf)?;
+                let rev = decode_u32(&mut buf)?;
+                let report_mask = decode_u8(&mut buf)?;
+                if report_mask & !0x0F != 0 {
+                    return Err(ProtocolError::InvalidGroupFrame(
+                        "ExitEdges report_mask uses bits above the four edges",
+                    ));
+                }
+                let host_side = match decode_u8(&mut buf)? {
+                    GRID_NO_SIDE => None,
+                    side => Some(Position::try_from(side).map_err(|_| {
+                        ProtocolError::InvalidGroupFrame("ExitEdges host_side out of range")
+                    })?),
+                };
+                if host_side.is_some_and(|side| report_mask & (1 << u8::from(side)) != 0) {
+                    return Err(ProtocolError::InvalidGroupFrame(
+                        "ExitEdges host_side is also in report_mask",
+                    ));
+                }
+                Ok(Self::ExitEdges {
+                    serial,
+                    rev,
+                    report_mask,
+                    host_side,
+                })
+            }
+            EventType::ExitEdgesAck => {
+                decode_grid_version(&mut buf)?;
+                Ok(Self::ExitEdgesAck {
+                    serial: decode_nonzero_handover_serial(&mut buf)?,
+                    rev: decode_u32(&mut buf)?,
+                })
+            }
+            EventType::EdgeExit => {
+                decode_grid_version(&mut buf)?;
+                let serial = decode_nonzero_handover_serial(&mut buf)?;
+                let side = Position::try_from(decode_u8(&mut buf)?)
+                    .map_err(|_| ProtocolError::InvalidGroupFrame("EdgeExit side out of range"))?;
+                let present = decode_u8(&mut buf)?;
+                let fraction = decode_f32(&mut buf)?;
+                let fraction = match present {
+                    // present = 0：比例字节写 0、读时忽略
+                    0 => None,
+                    1 if fraction.is_finite() && (0.0..=1.0).contains(&fraction) => Some(fraction),
+                    1 => return Err(ProtocolError::InvalidCrossFraction(fraction)),
+                    _ => {
+                        return Err(ProtocolError::InvalidGroupFrame(
+                            "EdgeExit present flag out of range",
+                        ));
+                    }
+                };
+                Ok(Self::EdgeExit {
+                    serial,
+                    side,
+                    fraction,
+                })
+            }
+            // 排列与编组帧是变长的，由 decode_group_layout / decode_group_control 解码。
+            EventType::GroupLayout | EventType::GroupControl => Err(ProtocolError::BufferTooSmall),
         }
+    }
+}
+
+/// 读事件 32–36 的版本字节；不是 [`GRID_VERSION`] 时报 `InvalidGrid(收到的版本)`。
+fn decode_grid_version(buf: &mut &[u8]) -> Result<(), ProtocolError> {
+    match decode_u8(buf)? {
+        GRID_VERSION => Ok(()),
+        version => Err(ProtocolError::InvalidGrid(version)),
     }
 }
 
@@ -825,11 +1003,15 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         EventType::FileDrop | EventType::FileReturn => (bytes.len() == 14, "14 字节"),
         EventType::HandoverLeave => (bytes.len() == 9, "9 bytes"),
         EventType::HandoverLeaveAck | EventType::OwnershipLost => (bytes.len() == 5, "5 bytes"),
+        EventType::ExitEdges | EventType::EdgeExit => (bytes.len() == 12, "12 bytes"),
+        EventType::ExitEdgesAck => (bytes.len() == 10, "10 bytes"),
         EventType::Clipboard
         | EventType::ClipboardFileOffer
         | EventType::ClipboardFilePull
         | EventType::FilePreview
-        | EventType::DisplayLayout => (false, "a dedicated variable-length frame"),
+        | EventType::DisplayLayout
+        | EventType::GroupLayout
+        | EventType::GroupControl => (false, "a dedicated variable-length frame"),
     };
     if !length_is_valid {
         return Err(ProtocolError::InvalidEventLength {
@@ -1001,6 +1183,46 @@ impl From<ProtoEvent> for ([u8; MAX_EVENT_SIZE], usize) {
                 }
                 ProtoEvent::HandoverLeaveAck { serial } | ProtoEvent::OwnershipLost { serial } => {
                     encode_u32(buf, len, serial)
+                }
+                ProtoEvent::ExitEdges {
+                    serial,
+                    rev,
+                    report_mask,
+                    host_side,
+                } => {
+                    encode_u8(buf, len, GRID_VERSION);
+                    encode_u32(buf, len, serial);
+                    encode_u32(buf, len, rev);
+                    encode_u8(buf, len, report_mask);
+                    encode_u8(buf, len, host_side.map_or(GRID_NO_SIDE, u8::from));
+                }
+                ProtoEvent::ExitEdgesAck { serial, rev } => {
+                    encode_u8(buf, len, GRID_VERSION);
+                    encode_u32(buf, len, serial);
+                    encode_u32(buf, len, rev);
+                }
+                ProtoEvent::EdgeExit {
+                    serial,
+                    side,
+                    fraction,
+                } => {
+                    encode_u8(buf, len, GRID_VERSION);
+                    encode_u32(buf, len, serial);
+                    encode_u8(buf, len, side as u8);
+                    encode_u8(buf, len, fraction.is_some() as u8);
+                    encode_f32(buf, len, fraction.unwrap_or(0.0));
+                }
+                ProtoEvent::GroupLayout(_) => {
+                    panic!(
+                        "ProtoEvent::GroupLayout cannot use the fixed-buffer encoder; \
+                         route via encode_group_layout"
+                    );
+                }
+                ProtoEvent::GroupControl(_) => {
+                    panic!(
+                        "ProtoEvent::GroupControl cannot use the fixed-buffer encoder; \
+                         route via encode_group_control"
+                    );
                 }
             }
         }
@@ -1425,6 +1647,394 @@ pub fn decode_clipboard_event(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         from_fingerprint,
         content,
     })
+}
+
+/// 排列的一个分片（事件 35）。整份排列按 `(epoch, seq)` 拼装。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupLayoutPart {
+    pub epoch: u32,
+    pub seq: u32,
+    /// 从 0 起，必须小于 `parts`
+    pub part: u16,
+    /// 至少 1
+    pub parts: u16,
+    /// 主控端证书指纹的 32 个原始字节
+    pub host_fp: [u8; 32],
+    /// 1..=[`GROUP_LAYOUT_MAX_ENTRIES`] 条
+    pub entries: Vec<GroupLayoutEntry>,
+}
+
+/// 排列里的一台电脑。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupLayoutEntry {
+    pub fp: [u8; 32],
+    pub x: i16,
+    pub y: i16,
+    pub os: GroupOs,
+    /// 至多 [`GROUP_NAME_MAX`] 字节
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive)]
+#[repr(u8)]
+pub enum GroupOs {
+    Unknown = 0,
+    Macos = 1,
+    Windows = 2,
+    Linux = 3,
+}
+
+/// 编组通知（事件 36）。`id` 由请求方生成，各种确认原样带回；
+/// `LayoutAck` 例外，线上 `id` 固定为 0（见 [`encode_group_control`]）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupControl {
+    pub id: u64,
+    pub op: GroupOp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GroupOp {
+    /// 1：主控端 → 被控端，显示识别窗口 `secs` 秒（1–30）
+    Identify { secs: u8 },
+    /// 2：被控端 → 主控端，确认 `(epoch, seq)` 那份排列
+    LayoutAck { epoch: u32, seq: u32 },
+    /// 3：被控端 → 主控端
+    TakeoverRequest,
+    /// 4：主控端 → 被控端
+    TakeoverGrant { epoch: u32 },
+    /// 5：被控端 → 主控端
+    TakeoverGrantAck,
+    /// 6：主控端 → 被控端
+    TakeoverDeny { reason: TakeoverDenyReason },
+    /// 7：主控端 → 被控端，`name` 至多 [`GROUP_NAME_MAX`] 字节
+    OwnerTransfer { new_fp: [u8; 32], name: String },
+    /// 8：被控端 → 主控端
+    OwnerTransferAck,
+    /// 9：主控端 → 被控端
+    Dismiss { round: u32 },
+    /// 10：被控端 → 主控端
+    DismissAck,
+}
+
+impl GroupOp {
+    fn code(&self) -> u8 {
+        match self {
+            GroupOp::Identify { .. } => 1,
+            GroupOp::LayoutAck { .. } => 2,
+            GroupOp::TakeoverRequest => 3,
+            GroupOp::TakeoverGrant { .. } => 4,
+            GroupOp::TakeoverGrantAck => 5,
+            GroupOp::TakeoverDeny { .. } => 6,
+            GroupOp::OwnerTransfer { .. } => 7,
+            GroupOp::OwnerTransferAck => 8,
+            GroupOp::Dismiss { .. } => 9,
+            GroupOp::DismissAck => 10,
+        }
+    }
+}
+
+impl Display for GroupOp {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            GroupOp::Identify { secs } => write!(f, "Identify(secs={secs})"),
+            GroupOp::LayoutAck { epoch, seq } => write!(f, "LayoutAck(epoch={epoch}, seq={seq})"),
+            GroupOp::TakeoverRequest => write!(f, "TakeoverRequest"),
+            GroupOp::TakeoverGrant { epoch } => write!(f, "TakeoverGrant(epoch={epoch})"),
+            GroupOp::TakeoverGrantAck => write!(f, "TakeoverGrantAck"),
+            GroupOp::TakeoverDeny { reason } => write!(f, "TakeoverDeny({reason:?})"),
+            GroupOp::OwnerTransfer { new_fp, name } => write!(
+                f,
+                "OwnerTransfer(new_fp={:02x}{:02x}{:02x}{:02x}…, {}b name)",
+                new_fp[0],
+                new_fp[1],
+                new_fp[2],
+                new_fp[3],
+                name.len()
+            ),
+            GroupOp::OwnerTransferAck => write!(f, "OwnerTransferAck"),
+            GroupOp::Dismiss { round } => write!(f, "Dismiss(round={round})"),
+            GroupOp::DismissAck => write!(f, "DismissAck"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive, IntoPrimitive)]
+#[repr(u8)]
+pub enum TakeoverDenyReason {
+    Other = 0,
+    NotHost = 1,
+    NotMember = 2,
+    Busy = 3,
+}
+
+const GROUP_TRUNCATED: ProtocolError = ProtocolError::InvalidGroupFrame("truncated");
+
+fn group_take<'a>(data: &mut &'a [u8], n: usize) -> Result<&'a [u8], ProtocolError> {
+    take(data, n).map_err(|_| GROUP_TRUNCATED)
+}
+
+fn group_take_u8(data: &mut &[u8]) -> Result<u8, ProtocolError> {
+    Ok(group_take(data, 1)?[0])
+}
+
+fn group_take_u16(data: &mut &[u8]) -> Result<u16, ProtocolError> {
+    take_u16(data).map_err(|_| GROUP_TRUNCATED)
+}
+
+fn group_take_u32(data: &mut &[u8]) -> Result<u32, ProtocolError> {
+    take_u32(data).map_err(|_| GROUP_TRUNCATED)
+}
+
+fn group_take_u64(data: &mut &[u8]) -> Result<u64, ProtocolError> {
+    take_u64(data).map_err(|_| GROUP_TRUNCATED)
+}
+
+fn group_take_fp(data: &mut &[u8]) -> Result<[u8; 32], ProtocolError> {
+    Ok(group_take(data, 32)?.try_into().expect("32 bytes"))
+}
+
+/// 读 `name_len` 与名称：超过 [`GROUP_NAME_MAX`]、截断、非法 UTF-8 都报 `InvalidGroupFrame`。
+fn group_take_name(data: &mut &[u8]) -> Result<String, ProtocolError> {
+    let len = usize::from(group_take_u8(data)?);
+    if len > GROUP_NAME_MAX {
+        return Err(ProtocolError::InvalidGroupFrame(
+            "name longer than 63 bytes",
+        ));
+    }
+    String::from_utf8(group_take(data, len)?.to_vec())
+        .map_err(|_| ProtocolError::InvalidGroupFrame("name is not valid UTF-8"))
+}
+
+fn group_push_name(buf: &mut Vec<u8>, name: &str) -> Result<(), ProtocolError> {
+    if name.len() > GROUP_NAME_MAX {
+        return Err(ProtocolError::InvalidGroupFrame(
+            "name longer than 63 bytes",
+        ));
+    }
+    buf.push(name.len() as u8);
+    buf.extend_from_slice(name.as_bytes());
+    Ok(())
+}
+
+/// 读帧头的 tag 与版本。先查版本，未来版本即使长度不同也报 `InvalidGrid`。
+fn group_frame_prefix(data: &mut &[u8], expected: EventType) -> Result<(), ProtocolError> {
+    if group_take_u8(data)? != expected as u8 {
+        return Err(ProtocolError::InvalidGroupFrame("unexpected event tag"));
+    }
+    match group_take_u8(data)? {
+        GRID_VERSION => Ok(()),
+        version => Err(ProtocolError::InvalidGrid(version)),
+    }
+}
+
+/// 编码一片排列（事件 35）。
+///
+/// 线上格式：`[tag=35][ver=1][epoch u32][seq u32][part u16][parts u16]
+/// [host_fp 32B][count u8]`，后接 `count` 条 `[fp 32B][x i16][y i16][os u8]
+/// [name_len u8][name]`，整数大端，单片至多 [`GROUP_LAYOUT_MAX_SIZE`] 字节。
+/// 违反解码端会拒绝的规则（片号、条目数、名称长度）时返回 `InvalidGroupFrame`。
+/// 传入的不是 [`ProtoEvent::GroupLayout`] 时 panic。
+pub fn encode_group_layout(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
+    let ProtoEvent::GroupLayout(layout) = event else {
+        panic!("encode_group_layout called on non-group-layout event");
+    };
+    if layout.parts == 0 || layout.part >= layout.parts {
+        return Err(ProtocolError::InvalidGroupFrame("part out of range"));
+    }
+    if layout.entries.is_empty() || layout.entries.len() > GROUP_LAYOUT_MAX_ENTRIES {
+        return Err(ProtocolError::InvalidGroupFrame("entry count out of range"));
+    }
+    let mut buf = Vec::with_capacity(GROUP_LAYOUT_MAX_SIZE);
+    buf.push(EventType::GroupLayout as u8);
+    buf.push(GRID_VERSION);
+    buf.extend_from_slice(&layout.epoch.to_be_bytes());
+    buf.extend_from_slice(&layout.seq.to_be_bytes());
+    buf.extend_from_slice(&layout.part.to_be_bytes());
+    buf.extend_from_slice(&layout.parts.to_be_bytes());
+    buf.extend_from_slice(&layout.host_fp);
+    buf.push(layout.entries.len() as u8);
+    for entry in &layout.entries {
+        buf.extend_from_slice(&entry.fp);
+        buf.extend_from_slice(&entry.x.to_be_bytes());
+        buf.extend_from_slice(&entry.y.to_be_bytes());
+        buf.push(entry.os.into());
+        group_push_name(&mut buf, &entry.name)?;
+    }
+    debug_assert!(buf.len() <= GROUP_LAYOUT_MAX_SIZE);
+    Ok(buf)
+}
+
+/// 解码 [`encode_group_layout`] 产生的一片排列。只做单片的结构检查；
+/// 指纹不重复、主控端在 `(0, 0)` 等整体检查由拼装方在收齐分片后做。
+pub fn decode_group_layout(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
+    let mut data = buf;
+    group_frame_prefix(&mut data, EventType::GroupLayout)?;
+    if buf.len() > GROUP_LAYOUT_MAX_SIZE {
+        return Err(ProtocolError::InvalidGroupFrame(
+            "group layout frame too large",
+        ));
+    }
+    let epoch = group_take_u32(&mut data)?;
+    let seq = group_take_u32(&mut data)?;
+    let part = group_take_u16(&mut data)?;
+    let parts = group_take_u16(&mut data)?;
+    if parts == 0 || part >= parts {
+        return Err(ProtocolError::InvalidGroupFrame("part out of range"));
+    }
+    let host_fp = group_take_fp(&mut data)?;
+    let count = usize::from(group_take_u8(&mut data)?);
+    if count == 0 || count > GROUP_LAYOUT_MAX_ENTRIES {
+        return Err(ProtocolError::InvalidGroupFrame("entry count out of range"));
+    }
+    let mut entries = Vec::with_capacity(count);
+    for _ in 0..count {
+        let fp = group_take_fp(&mut data)?;
+        let x = group_take_u16(&mut data)? as i16;
+        let y = group_take_u16(&mut data)? as i16;
+        let os = GroupOs::try_from(group_take_u8(&mut data)?)
+            .map_err(|_| ProtocolError::InvalidGroupFrame("os out of range"))?;
+        let name = group_take_name(&mut data)?;
+        entries.push(GroupLayoutEntry { fp, x, y, os, name });
+    }
+    if !data.is_empty() {
+        return Err(ProtocolError::InvalidGroupFrame("trailing data"));
+    }
+    Ok(ProtoEvent::GroupLayout(GroupLayoutPart {
+        epoch,
+        seq,
+        part,
+        parts,
+        host_fp,
+        entries,
+    }))
+}
+
+/// 把整份排列切成每片至多 [`GROUP_LAYOUT_MAX_ENTRIES`] 条的分片，顺序不变。
+/// `entries` 应至少 1 条（含主控端自己）；为空时返回空列表（没有可推送的内容）。
+///
+/// # Panics
+///
+/// 片数超过 `u16::MAX`（条目超过 655350 条）时 panic。
+pub fn split_group_layout(
+    epoch: u32,
+    seq: u32,
+    host_fp: [u8; 32],
+    entries: Vec<GroupLayoutEntry>,
+) -> Vec<ProtoEvent> {
+    let parts = u16::try_from(entries.len().div_ceil(GROUP_LAYOUT_MAX_ENTRIES))
+        .expect("group layout needs more than u16::MAX parts");
+    let mut entries = entries.into_iter();
+    (0..parts)
+        .map(|part| {
+            ProtoEvent::GroupLayout(GroupLayoutPart {
+                epoch,
+                seq,
+                part,
+                parts,
+                host_fp,
+                entries: entries.by_ref().take(GROUP_LAYOUT_MAX_ENTRIES).collect(),
+            })
+        })
+        .collect()
+}
+
+/// 编码一条编组通知（事件 36）。
+///
+/// 线上格式：`[tag=36][ver=1][op u8][id u64]` 后接各 op 的内容（见
+/// contracts 5.4）。`LayoutAck` 确认的是没有 `id` 的 `GroupLayout`，线上 `id`
+/// 一律写 0，忽略结构体里的值。`Identify` 的 `secs` 不在 1–30、名称超过
+/// [`GROUP_NAME_MAX`] 字节时返回 `InvalidGroupFrame`。
+/// 传入的不是 [`ProtoEvent::GroupControl`] 时 panic。
+pub fn encode_group_control(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
+    let ProtoEvent::GroupControl(control) = event else {
+        panic!("encode_group_control called on non-group-control event");
+    };
+    let id = match control.op {
+        GroupOp::LayoutAck { .. } => 0,
+        _ => control.id,
+    };
+    let mut buf = Vec::with_capacity(GROUP_CONTROL_HEADER_SIZE + 33 + GROUP_NAME_MAX);
+    buf.push(EventType::GroupControl as u8);
+    buf.push(GRID_VERSION);
+    buf.push(control.op.code());
+    buf.extend_from_slice(&id.to_be_bytes());
+    match &control.op {
+        GroupOp::Identify { secs } => {
+            if !(1..=30).contains(secs) {
+                return Err(ProtocolError::InvalidGroupFrame(
+                    "identify secs out of range",
+                ));
+            }
+            buf.push(*secs);
+        }
+        GroupOp::LayoutAck { epoch, seq } => {
+            buf.extend_from_slice(&epoch.to_be_bytes());
+            buf.extend_from_slice(&seq.to_be_bytes());
+        }
+        GroupOp::TakeoverGrant { epoch } => buf.extend_from_slice(&epoch.to_be_bytes()),
+        GroupOp::TakeoverDeny { reason } => buf.push((*reason).into()),
+        GroupOp::OwnerTransfer { new_fp, name } => {
+            buf.extend_from_slice(new_fp);
+            group_push_name(&mut buf, name)?;
+        }
+        GroupOp::Dismiss { round } => buf.extend_from_slice(&round.to_be_bytes()),
+        GroupOp::TakeoverRequest
+        | GroupOp::TakeoverGrantAck
+        | GroupOp::OwnerTransferAck
+        | GroupOp::DismissAck => {}
+    }
+    Ok(buf)
+}
+
+/// 解码 [`encode_group_control`] 产生的编组通知。版本不对报 `InvalidGrid`；
+/// 未知 op、长度与 op 不符（截断或多余字节）、`secs` 不在 1–30、未知
+/// `reason`、名称超长或非法 UTF-8 报 `InvalidGroupFrame`。`id` 取任何值都合法。
+pub fn decode_group_control(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
+    let mut data = buf;
+    group_frame_prefix(&mut data, EventType::GroupControl)?;
+    let op = group_take_u8(&mut data)?;
+    if !(1..=10).contains(&op) {
+        return Err(ProtocolError::InvalidGroupFrame("unknown group control op"));
+    }
+    let id = group_take_u64(&mut data)?;
+    let op = match op {
+        1 => {
+            let secs = group_take_u8(&mut data)?;
+            if !(1..=30).contains(&secs) {
+                return Err(ProtocolError::InvalidGroupFrame(
+                    "identify secs out of range",
+                ));
+            }
+            GroupOp::Identify { secs }
+        }
+        2 => GroupOp::LayoutAck {
+            epoch: group_take_u32(&mut data)?,
+            seq: group_take_u32(&mut data)?,
+        },
+        3 => GroupOp::TakeoverRequest,
+        4 => GroupOp::TakeoverGrant {
+            epoch: group_take_u32(&mut data)?,
+        },
+        5 => GroupOp::TakeoverGrantAck,
+        6 => GroupOp::TakeoverDeny {
+            reason: TakeoverDenyReason::try_from(group_take_u8(&mut data)?)
+                .map_err(|_| ProtocolError::InvalidGroupFrame("unknown takeover deny reason"))?,
+        },
+        7 => GroupOp::OwnerTransfer {
+            new_fp: group_take_fp(&mut data)?,
+            name: group_take_name(&mut data)?,
+        },
+        8 => GroupOp::OwnerTransferAck,
+        9 => GroupOp::Dismiss {
+            round: group_take_u32(&mut data)?,
+        },
+        10 => GroupOp::DismissAck,
+        _ => unreachable!("op range checked above"),
+    };
+    if !data.is_empty() {
+        return Err(ProtocolError::InvalidGroupFrame("trailing data"));
+    }
+    Ok(ProtoEvent::GroupControl(GroupControl { id, op }))
 }
 
 #[cfg(test)]
@@ -2092,5 +2702,722 @@ mod file_drag_tests {
             bytes[5] = 0;
             assert!(decode_fixed_event(&bytes[..len]).is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod grid_group_tests {
+    use super::*;
+
+    fn fixed(event: ProtoEvent) -> Vec<u8> {
+        let (buf, len): ([u8; MAX_EVENT_SIZE], usize) = event.into();
+        buf[..len].to_vec()
+    }
+
+    fn sample_exit_edges() -> Vec<u8> {
+        fixed(ProtoEvent::ExitEdges {
+            serial: 47,
+            rev: 3,
+            report_mask: 0b1010,
+            host_side: Some(Position::Left),
+        })
+    }
+
+    fn sample_edge_exit() -> Vec<u8> {
+        fixed(ProtoEvent::EdgeExit {
+            serial: 47,
+            side: Position::Bottom,
+            fraction: Some(0.25),
+        })
+    }
+
+    fn sample_frames() -> [Vec<u8>; 3] {
+        [
+            sample_exit_edges(),
+            fixed(ProtoEvent::ExitEdgesAck { serial: 47, rev: 3 }),
+            sample_edge_exit(),
+        ]
+    }
+
+    fn entry(seed: u8, x: i16, y: i16, os: GroupOs, name: &str) -> GroupLayoutEntry {
+        GroupLayoutEntry {
+            fp: [seed; 32],
+            x,
+            y,
+            os,
+            name: name.into(),
+        }
+    }
+
+    fn sample_part(entries: Vec<GroupLayoutEntry>) -> ProtoEvent {
+        ProtoEvent::GroupLayout(GroupLayoutPart {
+            epoch: 7,
+            seq: 9,
+            part: 0,
+            parts: 1,
+            host_fp: [0xAB; 32],
+            entries,
+        })
+    }
+
+    fn control(id: u64, op: GroupOp) -> ProtoEvent {
+        ProtoEvent::GroupControl(GroupControl { id, op })
+    }
+
+    fn all_ops() -> Vec<(GroupOp, usize)> {
+        vec![
+            (GroupOp::Identify { secs: 4 }, 12),
+            (GroupOp::LayoutAck { epoch: 5, seq: 6 }, 19),
+            (GroupOp::TakeoverRequest, 11),
+            (GroupOp::TakeoverGrant { epoch: 8 }, 15),
+            (GroupOp::TakeoverGrantAck, 11),
+            (
+                GroupOp::TakeoverDeny {
+                    reason: TakeoverDenyReason::Busy,
+                },
+                12,
+            ),
+            (
+                GroupOp::OwnerTransfer {
+                    new_fp: [0x5A; 32],
+                    name: "sample-host".into(),
+                },
+                44 + "sample-host".len(),
+            ),
+            (GroupOp::OwnerTransferAck, 11),
+            (GroupOp::Dismiss { round: 12 }, 15),
+            (GroupOp::DismissAck, 11),
+        ]
+    }
+
+    fn is_group_frame_error<T: std::fmt::Debug>(result: Result<T, ProtocolError>) -> bool {
+        matches!(result, Err(ProtocolError::InvalidGroupFrame(_)))
+    }
+
+    // ---- T003：标签、能力位与三个定长事件 ----
+
+    #[test]
+    fn grid_tags_append_after_file_preview_without_moving_legacy_tags() {
+        assert_eq!(EventType::HandoverEnter as u8, 20);
+        assert_eq!(EventType::FilePreview as u8, 31);
+        assert_eq!(EventType::ExitEdges as u8, 32);
+        assert_eq!(EventType::ExitEdgesAck as u8, 33);
+        assert_eq!(EventType::EdgeExit as u8, 34);
+        assert_eq!(EventType::GroupLayout as u8, 35);
+        assert_eq!(EventType::GroupControl as u8, 36);
+        assert!(EventType::try_from(37u8).is_err());
+    }
+
+    #[test]
+    fn grid_capabilities_do_not_overlap_existing_bits() {
+        assert_eq!(CAP_GRID_V1, 1 << 4);
+        assert_eq!(CAP_GROUP_V1, 1 << 5);
+        let existing = [
+            CAP_ATOMIC_HANDOVER,
+            CAP_TRANSACTIONAL_HANDOVER,
+            CAP_FILE_DRAG_V1,
+            CAP_DRAG_PREVIEW_V1,
+        ];
+        for cap in [CAP_GRID_V1, CAP_GROUP_V1] {
+            assert!(existing.iter().all(|old| old & cap == 0));
+            assert_eq!(PROTOCOL_CAPABILITIES & cap, cap);
+        }
+        assert_eq!(CAP_GRID_V1 & CAP_GROUP_V1, 0);
+    }
+
+    #[test]
+    fn exit_edges_round_trips_with_and_without_host_side() {
+        for (report_mask, host_side) in [
+            (0b1010, Some(Position::Left)),
+            (0b0000, Some(Position::Bottom)),
+            (0b1111, None),
+            (0b0000, None),
+        ] {
+            let bytes = fixed(ProtoEvent::ExitEdges {
+                serial: u32::MAX,
+                rev: 0,
+                report_mask,
+                host_side,
+            });
+            assert_eq!(bytes.len(), 12);
+            assert_eq!(&bytes[..2], &[32, GRID_VERSION]);
+            assert_eq!(bytes[11], host_side.map_or(0xFF, u8::from));
+            let ProtoEvent::ExitEdges {
+                serial,
+                rev,
+                report_mask: mask,
+                host_side: side,
+            } = decode_fixed_event(&bytes).expect("decode")
+            else {
+                panic!("expected ExitEdges");
+            };
+            assert_eq!((serial, rev, mask), (u32::MAX, 0, report_mask));
+            assert_eq!(side.map(u8::from), host_side.map(u8::from));
+        }
+    }
+
+    #[test]
+    fn exit_edges_ack_round_trips() {
+        let bytes = fixed(ProtoEvent::ExitEdgesAck {
+            serial: 9,
+            rev: 0xDEAD_BEEF,
+        });
+        assert_eq!(bytes.len(), 10);
+        assert_eq!(&bytes[..2], &[33, GRID_VERSION]);
+        assert!(matches!(
+            decode_fixed_event(&bytes).expect("decode"),
+            ProtoEvent::ExitEdgesAck {
+                serial: 9,
+                rev: 0xDEAD_BEEF
+            }
+        ));
+    }
+
+    #[test]
+    fn edge_exit_round_trips_with_and_without_fraction() {
+        for fraction in [Some(0.0), Some(0.625), Some(1.0), None] {
+            let bytes = fixed(ProtoEvent::EdgeExit {
+                serial: 5,
+                side: Position::Top,
+                fraction,
+            });
+            assert_eq!(bytes.len(), 12);
+            assert_eq!(&bytes[..2], &[34, GRID_VERSION]);
+            if fraction.is_none() {
+                assert_eq!(&bytes[7..12], &[0; 5]);
+            }
+            assert!(matches!(
+                decode_fixed_event(&bytes).expect("decode"),
+                ProtoEvent::EdgeExit {
+                    serial: 5,
+                    side: Position::Top,
+                    fraction: decoded,
+                } if decoded == fraction
+            ));
+        }
+    }
+
+    #[test]
+    fn grid_fixed_events_reject_wrong_length() {
+        for bytes in sample_frames() {
+            let mut overlong = bytes.clone();
+            overlong.push(0);
+            for frame in [&bytes[..bytes.len() - 1], &overlong[..], &bytes[..1]] {
+                assert!(matches!(
+                    decode_fixed_event(frame),
+                    Err(ProtocolError::InvalidEventLength { actual, .. }) if actual == frame.len()
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn grid_fixed_events_reject_unknown_version() {
+        for bytes in sample_frames() {
+            for version in [0, 2, 0xFF] {
+                let mut invalid = bytes.clone();
+                invalid[1] = version;
+                assert!(matches!(
+                    decode_fixed_event(&invalid),
+                    Err(ProtocolError::InvalidGrid(v)) if v == version
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn grid_fixed_events_reject_zero_serial() {
+        for bytes in sample_frames() {
+            let mut invalid = bytes.clone();
+            invalid[2..6].copy_from_slice(&0u32.to_be_bytes());
+            assert!(matches!(
+                decode_fixed_event(&invalid),
+                Err(ProtocolError::InvalidHandoverSerial)
+            ));
+        }
+    }
+
+    #[test]
+    fn exit_edges_rejects_mask_high_bits() {
+        for mask in [0x10, 0x80, 0xFF] {
+            let mut invalid = sample_exit_edges();
+            invalid[10] = mask;
+            invalid[11] = 0xFF;
+            assert!(is_group_frame_error(decode_fixed_event(&invalid)));
+        }
+    }
+
+    #[test]
+    fn exit_edges_rejects_host_side_in_mask_or_out_of_range() {
+        for side in 0u8..4 {
+            let mut invalid = sample_exit_edges();
+            invalid[10] = 1 << side;
+            invalid[11] = side;
+            assert!(is_group_frame_error(decode_fixed_event(&invalid)));
+        }
+        for side in [4, 0x7F, 0xFE] {
+            let mut invalid = sample_exit_edges();
+            invalid[10] = 0;
+            invalid[11] = side;
+            assert!(is_group_frame_error(decode_fixed_event(&invalid)));
+        }
+    }
+
+    #[test]
+    fn edge_exit_rejects_side_and_present_out_of_range() {
+        for side in [4, 0xFF] {
+            let mut invalid = sample_edge_exit();
+            invalid[6] = side;
+            assert!(is_group_frame_error(decode_fixed_event(&invalid)));
+        }
+        for present in [2, 0xFF] {
+            let mut invalid = sample_edge_exit();
+            invalid[7] = present;
+            assert!(is_group_frame_error(decode_fixed_event(&invalid)));
+        }
+    }
+
+    #[test]
+    fn edge_exit_rejects_invalid_fraction() {
+        for fraction in [f32::NAN, f32::INFINITY, -0.01, 1.01] {
+            let mut invalid = sample_edge_exit();
+            invalid[8..12].copy_from_slice(&fraction.to_be_bytes());
+            assert!(matches!(
+                decode_fixed_event(&invalid),
+                Err(ProtocolError::InvalidCrossFraction(decoded))
+                    if decoded.to_bits() == fraction.to_bits()
+            ));
+        }
+    }
+
+    #[test]
+    fn edge_exit_ignores_fraction_bytes_when_absent() {
+        for garbage in [f32::NAN, -5.0, 0.5] {
+            let mut frame = sample_edge_exit();
+            frame[7] = 0;
+            frame[8..12].copy_from_slice(&garbage.to_be_bytes());
+            assert!(matches!(
+                decode_fixed_event(&frame).expect("decode"),
+                ProtoEvent::EdgeExit { fraction: None, .. }
+            ));
+        }
+    }
+
+    #[test]
+    fn grid_and_group_frames_do_not_interfere_with_legacy_events() {
+        // 旧事件的长度与解码不变
+        let enter = fixed(ProtoEvent::HandoverEnter {
+            serial: 47,
+            pos: Position::Right,
+            cross_fraction: Some(0.5),
+        });
+        assert_eq!(enter.len(), 11);
+        assert!(matches!(
+            decode_fixed_event(&enter),
+            Ok(ProtoEvent::HandoverEnter { serial: 47, .. })
+        ));
+        // 定长路径不解变长帧，变长解码器不解别的事件
+        let layout = encode_group_layout(&sample_part(vec![entry(
+            1,
+            0,
+            0,
+            GroupOs::Macos,
+            "sample-a",
+        )]))
+        .expect("encode");
+        let ctrl = encode_group_control(&control(1, GroupOp::DismissAck)).expect("encode");
+        for frame in [&layout, &ctrl] {
+            assert!(matches!(
+                decode_fixed_event(frame),
+                Err(ProtocolError::InvalidEventLength { .. })
+            ));
+            let mut padded = [0u8; MAX_EVENT_SIZE];
+            padded[0] = frame[0];
+            assert!(matches!(
+                ProtoEvent::try_from(padded),
+                Err(ProtocolError::BufferTooSmall)
+            ));
+        }
+        for frame in [&enter, &sample_exit_edges(), &ctrl] {
+            assert!(is_group_frame_error(decode_group_layout(frame)));
+        }
+        for frame in [&enter, &sample_exit_edges(), &layout] {
+            assert!(is_group_frame_error(decode_group_control(frame)));
+        }
+        assert!(decode_display_layout_event(&layout).is_err());
+        assert!(decode_clipboard_event(&ctrl).is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "encode_group_layout")]
+    fn fixed_encoder_panics_on_group_layout() {
+        let _ = fixed(sample_part(vec![entry(1, 0, 0, GroupOs::Unknown, "")]));
+    }
+
+    #[test]
+    #[should_panic(expected = "encode_group_control")]
+    fn fixed_encoder_panics_on_group_control() {
+        let _ = fixed(control(1, GroupOp::TakeoverRequest));
+    }
+
+    #[test]
+    fn grid_events_display() {
+        let text = format!(
+            "{} {} {}",
+            ProtoEvent::ExitEdges {
+                serial: 1,
+                rev: 2,
+                report_mask: 2,
+                host_side: None,
+            },
+            sample_part(vec![entry(1, 0, 0, GroupOs::Linux, "sample-a")]),
+            control(3, GroupOp::Identify { secs: 4 })
+        );
+        assert!(text.contains("ExitEdges(1"));
+        assert!(text.contains("GroupLayout(epoch=7"));
+        assert!(text.contains("Identify(secs=4)"));
+    }
+
+    // ---- T004：排列分片（35） ----
+
+    #[test]
+    fn group_layout_round_trips() {
+        let entries = vec![
+            entry(1, 0, 0, GroupOs::Macos, "sample-host"),
+            entry(2, -1, 0, GroupOs::Windows, "示例电脑"),
+            entry(3, i16::MIN, i16::MAX, GroupOs::Linux, ""),
+            entry(4, 5, -7, GroupOs::Unknown, &"n".repeat(GROUP_NAME_MAX)),
+        ];
+        let event = sample_part(entries.clone());
+        let bytes = encode_group_layout(&event).expect("encode");
+        assert_eq!(&bytes[..2], &[35, GRID_VERSION]);
+        let expected_len = 47 + entries.iter().map(|e| 38 + e.name.len()).sum::<usize>();
+        assert_eq!(bytes.len(), expected_len);
+        let ProtoEvent::GroupLayout(decoded) = decode_group_layout(&bytes).expect("decode") else {
+            panic!("expected GroupLayout");
+        };
+        let ProtoEvent::GroupLayout(original) = event else {
+            unreachable!()
+        };
+        assert_eq!(decoded, original);
+    }
+
+    #[test]
+    fn group_layout_max_frame_is_1057_bytes() {
+        assert_eq!(GROUP_LAYOUT_MAX_SIZE, 1057);
+        let entries = (0..GROUP_LAYOUT_MAX_ENTRIES as u8)
+            .map(|i| {
+                entry(
+                    i,
+                    i16::from(i),
+                    0,
+                    GroupOs::Macos,
+                    &"x".repeat(GROUP_NAME_MAX),
+                )
+            })
+            .collect();
+        let bytes = encode_group_layout(&sample_part(entries)).expect("encode");
+        assert_eq!(bytes.len(), GROUP_LAYOUT_MAX_SIZE);
+        assert!(decode_group_layout(&bytes).is_ok());
+        let mut overlong = bytes;
+        overlong.push(0);
+        assert!(is_group_frame_error(decode_group_layout(&overlong)));
+    }
+
+    #[test]
+    fn split_group_layout_chunks_and_reassembles() {
+        assert!(split_group_layout(1, 2, [0; 32], Vec::new()).is_empty());
+        for (total, expected_parts) in [(1usize, 1u16), (10, 1), (11, 2), (20, 2), (25, 3)] {
+            let entries: Vec<_> = (0..total)
+                .map(|i| entry(i as u8, i as i16, 0, GroupOs::Windows, "sample-x"))
+                .collect();
+            let parts = split_group_layout(3, 4, [9; 32], entries.clone());
+            assert_eq!(parts.len(), usize::from(expected_parts));
+            let mut reassembled = Vec::new();
+            for (index, event) in parts.iter().enumerate() {
+                let bytes = encode_group_layout(event).expect("encode");
+                assert!(bytes.len() <= GROUP_LAYOUT_MAX_SIZE);
+                let ProtoEvent::GroupLayout(part) = decode_group_layout(&bytes).expect("decode")
+                else {
+                    panic!("expected GroupLayout");
+                };
+                assert_eq!((part.epoch, part.seq, part.host_fp), (3, 4, [9; 32]));
+                assert_eq!(usize::from(part.part), index);
+                assert_eq!(part.parts, expected_parts);
+                assert!((1..=GROUP_LAYOUT_MAX_ENTRIES).contains(&part.entries.len()));
+                reassembled.extend(part.entries);
+            }
+            assert_eq!(reassembled, entries);
+        }
+    }
+
+    #[test]
+    fn group_layout_rejects_truncation_and_trailing_bytes() {
+        let bytes = encode_group_layout(&sample_part(vec![
+            entry(1, 0, 0, GroupOs::Macos, "sample-a"),
+            entry(2, 1, 0, GroupOs::Linux, "sample-b"),
+        ]))
+        .expect("encode");
+        for len in 0..bytes.len() {
+            assert!(
+                is_group_frame_error(decode_group_layout(&bytes[..len])),
+                "length {len}"
+            );
+        }
+        let mut extra = bytes;
+        extra.push(0);
+        assert!(is_group_frame_error(decode_group_layout(&extra)));
+    }
+
+    #[test]
+    fn group_layout_rejects_unknown_version() {
+        let mut bytes =
+            encode_group_layout(&sample_part(vec![entry(1, 0, 0, GroupOs::Macos, "a")]))
+                .expect("encode");
+        for version in [0, 2] {
+            bytes[1] = version;
+            assert!(matches!(
+                decode_group_layout(&bytes),
+                Err(ProtocolError::InvalidGrid(v)) if v == version
+            ));
+            // 未来版本即使长度不同也报版本错误
+            assert!(matches!(
+                decode_group_layout(&bytes[..2]),
+                Err(ProtocolError::InvalidGrid(v)) if v == version
+            ));
+        }
+    }
+
+    #[test]
+    fn group_layout_rejects_bad_part_numbers() {
+        let bytes = encode_group_layout(&sample_part(vec![entry(1, 0, 0, GroupOs::Macos, "a")]))
+            .expect("encode");
+        for (part, parts) in [(0u16, 0u16), (1, 1), (5, 3), (u16::MAX, u16::MAX)] {
+            let mut invalid = bytes.clone();
+            invalid[10..12].copy_from_slice(&part.to_be_bytes());
+            invalid[12..14].copy_from_slice(&parts.to_be_bytes());
+            assert!(is_group_frame_error(decode_group_layout(&invalid)));
+        }
+    }
+
+    #[test]
+    fn group_layout_rejects_bad_entry_count() {
+        let bytes = encode_group_layout(&sample_part(vec![entry(1, 0, 0, GroupOs::Macos, "a")]))
+            .expect("encode");
+        // count = 0：帧头后不再有条目
+        let mut empty = bytes[..47].to_vec();
+        empty[46] = 0;
+        assert!(is_group_frame_error(decode_group_layout(&empty)));
+        // count = 11：即使后面字节足够也拒绝
+        let eleven: Vec<_> = (0..11)
+            .map(|i| entry(i, i16::from(i), 0, GroupOs::Macos, "a"))
+            .collect();
+        let mut over = bytes[..47].to_vec();
+        over[46] = 11;
+        for e in &eleven {
+            over.extend_from_slice(&e.fp);
+            over.extend_from_slice(&e.x.to_be_bytes());
+            over.extend_from_slice(&e.y.to_be_bytes());
+            over.push(1);
+            over.push(1);
+            over.push(b'a');
+        }
+        assert!(over.len() <= GROUP_LAYOUT_MAX_SIZE);
+        assert!(is_group_frame_error(decode_group_layout(&over)));
+    }
+
+    #[test]
+    fn group_layout_rejects_bad_os_and_names() {
+        let bytes = encode_group_layout(&sample_part(vec![entry(1, 0, 0, GroupOs::Macos, "abc")]))
+            .expect("encode");
+        // 条目从 47 起：fp 32、x 2、y 2，os 在 83，name_len 在 84，名称从 85 起
+        for os in [4, 0xFF] {
+            let mut invalid = bytes.clone();
+            invalid[83] = os;
+            assert!(is_group_frame_error(decode_group_layout(&invalid)));
+        }
+        let mut long_name = bytes[..84].to_vec();
+        long_name.push(64);
+        long_name.extend_from_slice(&[b'n'; 64]);
+        assert!(is_group_frame_error(decode_group_layout(&long_name)));
+        let mut bad_utf8 = bytes.clone();
+        bad_utf8[85] = 0xFF;
+        assert!(is_group_frame_error(decode_group_layout(&bad_utf8)));
+    }
+
+    #[test]
+    fn group_layout_encoder_rejects_what_the_decoder_would_reject() {
+        let ok = entry(1, 0, 0, GroupOs::Macos, "a");
+        let mut cases = vec![
+            sample_part(Vec::new()),
+            sample_part(vec![ok.clone(); 11]),
+            sample_part(vec![entry(1, 0, 0, GroupOs::Macos, &"n".repeat(64))]),
+        ];
+        for (part, parts) in [(0, 0), (2, 2)] {
+            cases.push(ProtoEvent::GroupLayout(GroupLayoutPart {
+                epoch: 1,
+                seq: 1,
+                part,
+                parts,
+                host_fp: [0; 32],
+                entries: vec![ok.clone()],
+            }));
+        }
+        for event in &cases {
+            assert!(is_group_frame_error(encode_group_layout(event)));
+        }
+    }
+
+    // ---- T004：编组通知（36） ----
+
+    #[test]
+    fn group_control_round_trips_every_op_with_expected_length() {
+        for (index, (op, frame_len)) in all_ops().into_iter().enumerate() {
+            let id = if matches!(op, GroupOp::LayoutAck { .. }) {
+                0
+            } else {
+                u64::MAX - index as u64
+            };
+            let event = control(id, op.clone());
+            let bytes = encode_group_control(&event).expect("encode");
+            assert_eq!(bytes.len(), frame_len, "{op}");
+            assert_eq!(&bytes[..3], &[36, GRID_VERSION, index as u8 + 1]);
+            let ProtoEvent::GroupControl(decoded) = decode_group_control(&bytes).expect("decode")
+            else {
+                panic!("expected GroupControl");
+            };
+            assert_eq!(decoded, GroupControl { id, op });
+        }
+    }
+
+    #[test]
+    fn layout_ack_id_is_written_as_zero_and_any_id_is_accepted() {
+        let bytes = encode_group_control(&control(0x1234, GroupOp::LayoutAck { epoch: 1, seq: 2 }))
+            .expect("encode");
+        assert_eq!(&bytes[3..11], &[0; 8]);
+        for (op, _) in all_ops() {
+            let mut bytes = encode_group_control(&control(0, op)).expect("encode");
+            bytes[3..11].copy_from_slice(&u64::MAX.to_be_bytes());
+            assert!(matches!(
+                decode_group_control(&bytes),
+                Ok(ProtoEvent::GroupControl(GroupControl { id: u64::MAX, .. }))
+            ));
+        }
+    }
+
+    #[test]
+    fn owner_transfer_name_length_bounds() {
+        for name in [String::new(), "n".repeat(GROUP_NAME_MAX)] {
+            let op = GroupOp::OwnerTransfer {
+                new_fp: [1; 32],
+                name: name.clone(),
+            };
+            let bytes = encode_group_control(&control(5, op.clone())).expect("encode");
+            assert_eq!(bytes.len(), 44 + name.len());
+            assert!(matches!(
+                decode_group_control(&bytes),
+                Ok(ProtoEvent::GroupControl(GroupControl { id: 5, op: decoded })) if decoded == op
+            ));
+        }
+        let mut long = encode_group_control(&control(
+            5,
+            GroupOp::OwnerTransfer {
+                new_fp: [1; 32],
+                name: String::new(),
+            },
+        ))
+        .expect("encode");
+        long[43] = 64;
+        long.extend_from_slice(&[b'n'; 64]);
+        assert!(is_group_frame_error(decode_group_control(&long)));
+        let mut bad_utf8 = encode_group_control(&control(
+            5,
+            GroupOp::OwnerTransfer {
+                new_fp: [1; 32],
+                name: "ab".into(),
+            },
+        ))
+        .expect("encode");
+        bad_utf8[44] = 0xC3;
+        bad_utf8[45] = 0x28;
+        assert!(is_group_frame_error(decode_group_control(&bad_utf8)));
+    }
+
+    #[test]
+    fn group_control_rejects_truncation_and_trailing_bytes_for_every_op() {
+        for (op, _) in all_ops() {
+            let bytes = encode_group_control(&control(1, op.clone())).expect("encode");
+            for len in 0..bytes.len() {
+                assert!(
+                    is_group_frame_error(decode_group_control(&bytes[..len])),
+                    "{op} length {len}"
+                );
+            }
+            let mut extra = bytes;
+            extra.push(0);
+            assert!(is_group_frame_error(decode_group_control(&extra)), "{op}");
+        }
+    }
+
+    #[test]
+    fn group_control_rejects_unknown_version_and_op() {
+        let bytes = encode_group_control(&control(1, GroupOp::DismissAck)).expect("encode");
+        for version in [0, 2, 0xFF] {
+            let mut invalid = bytes.clone();
+            invalid[1] = version;
+            assert!(matches!(
+                decode_group_control(&invalid),
+                Err(ProtocolError::InvalidGrid(v)) if v == version
+            ));
+        }
+        for op in [0, 11, 0xFF] {
+            let mut invalid = bytes.clone();
+            invalid[2] = op;
+            assert!(is_group_frame_error(decode_group_control(&invalid)));
+        }
+    }
+
+    #[test]
+    fn group_control_rejects_identify_secs_and_deny_reason_out_of_range() {
+        let identify =
+            encode_group_control(&control(1, GroupOp::Identify { secs: 4 })).expect("encode");
+        for secs in [1u8, 30] {
+            let mut ok = identify.clone();
+            ok[11] = secs;
+            assert!(decode_group_control(&ok).is_ok());
+        }
+        for secs in [0u8, 31, 0xFF] {
+            let mut invalid = identify.clone();
+            invalid[11] = secs;
+            assert!(is_group_frame_error(decode_group_control(&invalid)));
+            assert!(is_group_frame_error(encode_group_control(&control(
+                1,
+                GroupOp::Identify { secs }
+            ))));
+        }
+        let deny = encode_group_control(&control(
+            1,
+            GroupOp::TakeoverDeny {
+                reason: TakeoverDenyReason::Other,
+            },
+        ))
+        .expect("encode");
+        for reason in 0u8..=3 {
+            let mut ok = deny.clone();
+            ok[11] = reason;
+            assert!(decode_group_control(&ok).is_ok());
+        }
+        for reason in [4u8, 0xFF] {
+            let mut invalid = deny.clone();
+            invalid[11] = reason;
+            assert!(is_group_frame_error(decode_group_control(&invalid)));
+        }
+        assert!(is_group_frame_error(encode_group_control(&control(
+            1,
+            GroupOp::OwnerTransfer {
+                new_fp: [0; 32],
+                name: "n".repeat(64),
+            }
+        ))));
     }
 }

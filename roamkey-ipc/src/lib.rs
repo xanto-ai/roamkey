@@ -18,10 +18,12 @@ use serde::{Deserialize, Serialize};
 
 pub use input_event::{CrossingModifier, scancode};
 
+pub mod arrangement;
 mod connect;
 mod connect_async;
 pub mod group;
 mod listen;
+pub mod thumb;
 
 pub use group::{
     DeviceOs, DeviceStatus, DeviceTile, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo,

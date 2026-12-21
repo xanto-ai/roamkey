@@ -1972,6 +1972,12 @@ impl CaptureTask {
             CaptureEvent::HostInputState(_) => {
                 unreachable!("handled in early return above")
             }
+            // 003 第 1 轮还没有调用方打开“只报告”，这条分支走不到；
+            // 第 2a 轮 T013 改为正式处理。
+            CaptureEvent::EdgeReport { .. } => {
+                log::debug!("ignoring edge report from client {handle}: {event}");
+                return Ok(());
+            }
         };
 
         let sent_input = match &proto_event {
