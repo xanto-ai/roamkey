@@ -15,7 +15,7 @@ use input_event::{Event, KeyboardEvent, PointerEvent, scancode};
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::CrossingModifier;
 use roamkey_proto::{
-    CAP_ATOMIC_HANDOVER, CAP_TRANSACTIONAL_HANDOVER, HandoverWarpStatus,
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_TRANSACTIONAL_HANDOVER, HandoverWarpStatus,
     HostInputState as ProtoHostInputState, LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, ProtoEvent,
 };
 use tokio::sync::oneshot;
@@ -23,6 +23,10 @@ use tokio::task::{JoinHandle, spawn_local};
 use tokio_util::sync::CancellationToken;
 
 use crate::connect::{ConnectionSession, RoamKeyConnection, RoamKeyConnectionEvent};
+use crate::route::{
+    ExitContext, ExitDecision, ExitSpec, HeldButtons, HopCtx, HopTimeout, RouteTable, decide_exit,
+    exit_spec, hop_timeout,
+};
 
 pub(crate) struct Capture {
     cancellation_token: CancellationToken,
@@ -45,8 +49,29 @@ pub(crate) enum ICaptureEvent {
     CaptureBegin {
         handle: CaptureHandle,
         handover: bool,
+        /// Where the barrier was hit, normalized over the whole local
+        /// desktop (as in `CaptureEvent::Begin`). A controlled computer
+        /// turns it into the fraction of its return `EdgeExit`.
+        #[allow(dead_code)] // 003-R3
+        normalized_cursor: Option<(f32, f32)>,
         #[cfg(target_os = "macos")]
         returning_files: Option<input_capture::file_drag::Selection>,
+    },
+    /// A report-only barrier (`CaptureType::ExitReport`) of this
+    /// controlled computer was hit: the cursor reached `side`, behind which
+    /// the host placed another controlled computer. With a backend that
+    /// cannot report only, the barrier grabbed and was handed straight back.
+    EdgeReport {
+        handle: CaptureHandle,
+        side: roamkey_ipc::Position,
+        normalized_cursor: Option<(f32, f32)>,
+    },
+    /// A `GroupLayout` or `GroupControl` received on the outbound session of
+    /// `handle`, forwarded as is whoever is being controlled; Service
+    /// filters it (S07).
+    Group {
+        handle: CaptureHandle,
+        msg: ProtoEvent,
     },
     #[cfg(target_os = "macos")]
     FileDrop {
@@ -100,7 +125,27 @@ pub(crate) enum CaptureType {
     /// The capture is released immediately, if there is no
     /// Default capture at the same position.
     EnterOnly,
+    /// A controlled computer's edge towards another controlled computer:
+    /// never takes ownership, only reports the hit
+    /// ([`ICaptureEvent::EdgeReport`]). Backends without report-only
+    /// support grab and are released at once after reporting.
+    #[allow(dead_code)] // 003-R3
+    ExitReport,
 }
+
+/// Per-peer crossing settings. Kept by peer rather than by barrier: a
+/// computer entered through another one has no barrier of its own on the
+/// host (data-model 3.2, precondition 5).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PeerSettings {
+    pub(crate) command_as_ctrl: bool,
+    pub(crate) crossing_modifier: Option<CrossingModifier>,
+}
+
+/// Id the capture task gives a barrier in `InputCapture`. Distinct from the
+/// peer's handle so a peer's old barrier (waiting for the current grab to
+/// end) and its new one can coexist (contracts 9.2).
+type BarrierId = CaptureHandle;
 
 #[derive(Debug)]
 enum CaptureRequest {
@@ -117,8 +162,19 @@ enum CaptureRequest {
         bool,
         Option<CrossingModifier>,
     ),
-    /// destory a capture client
+    /// Tear down the barriers of a capture client without releasing an
+    /// ongoing capture; the barrier currently grabbing is torn down once the
+    /// capture ends.
     Destroy(CaptureHandle),
+    /// The user disabled or removed a peer: release if it is being
+    /// controlled.
+    PeerRemoved(CaptureHandle),
+    /// A new route table (data-model E08); bumps the `ExitEdges` revision.
+    #[allow(dead_code)] // 003-R3
+    SetRoutes(RouteTable),
+    /// Command-to-Control alias and crossing modifier of one peer.
+    #[allow(dead_code)] // 003-R3
+    SetPeerSettings(CaptureHandle, PeerSettings),
     /// reenable input capture
     Reenable,
     /// set release bind
@@ -172,6 +228,7 @@ impl Capture {
             peer_pressed_keys: Default::default(),
             #[cfg(target_os = "macos")]
             user_activity: Default::default(),
+            grid: Default::default(),
         };
         let task = spawn_local(capture_task.run());
         Self {
@@ -219,6 +276,28 @@ impl Capture {
     pub(crate) fn destroy(&self, handle: CaptureHandle) {
         self.request_tx
             .send(CaptureRequest::Destroy(handle))
+            .expect("channel closed");
+    }
+
+    /// The user disabled or removed `handle`: release if it is the current
+    /// target. Pair it with [`Self::destroy`], which no longer releases.
+    pub(crate) fn peer_removed(&self, handle: CaptureHandle) {
+        self.request_tx
+            .send(CaptureRequest::PeerRemoved(handle))
+            .expect("channel closed");
+    }
+
+    #[allow(dead_code)] // 003-R3
+    pub(crate) fn set_routes(&self, table: RouteTable) {
+        self.request_tx
+            .send(CaptureRequest::SetRoutes(table))
+            .expect("channel closed");
+    }
+
+    #[allow(dead_code)] // 003-R3
+    pub(crate) fn set_peer_settings(&self, handle: CaptureHandle, settings: PeerSettings) {
+        self.request_tx
+            .send(CaptureRequest::SetPeerSettings(handle, settings))
             .expect("channel closed");
     }
 
@@ -585,13 +664,218 @@ impl PendingInput {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct CaptureRegistration {
+    /// Id of this barrier in `InputCapture`.
+    barrier: BarrierId,
     handle: CaptureHandle,
     pos: Position,
     capture_type: CaptureType,
-    command_as_ctrl: bool,
+    /// Copy of the peer's crossing modifier for the backend's preflight at
+    /// this edge (`crossing_modifier_at`); the gate itself reads
+    /// `GridState::peer_settings`.
     crossing_modifier: Option<CrossingModifier>,
+}
+
+/// Mouse buttons that reached the peer and were not released yet.
+fn update_peer_pressed_buttons(pressed: &mut HashSet<u32>, event: &Event) {
+    let Event::Pointer(PointerEvent::Button { button, state, .. }) = event else {
+        return;
+    };
+    if *state == 0 {
+        pressed.remove(button);
+    } else {
+        pressed.insert(*button);
+    }
+}
+
+/// Hello capabilities that make a peer an exit for other computers
+/// (data-model E08).
+const ROUTABLE_CAPABILITIES: u32 = CAP_ATOMIC_HANDOVER | CAP_TRANSACTIONAL_HANDOVER | CAP_GRID_V1;
+
+/// Routable: a current session whose Hello was consumed and carried all of
+/// [`ROUTABLE_CAPABILITIES`] (data-model E08).
+fn routable_peer(
+    handle: CaptureHandle,
+    current_session: Option<ConnectionSession>,
+    peer_capabilities: &HashMap<(CaptureHandle, ConnectionSession), u32>,
+) -> bool {
+    negotiated_capture_session(handle, current_session, peer_capabilities)
+        .and_then(|session| peer_capabilities.get(&(handle, session)))
+        .is_some_and(|caps| caps & ROUTABLE_CAPABILITIES == ROUTABLE_CAPABILITIES)
+}
+
+/// Events accepted from a peer that is not the current target (H15, H16).
+/// Connection and recovery control-plane events can arrive from a retained
+/// recovery peer; group frames must reach the service whoever is being
+/// controlled. `EdgeExit` and `ExitEdgesAck` of a former target are not in
+/// the list and are dropped.
+fn passes_inactive_peer_filter(event: &ProtoEvent) -> bool {
+    matches!(
+        event,
+        ProtoEvent::Hello { .. }
+            | ProtoEvent::HostInputStateAck { .. }
+            | ProtoEvent::FileReturn { .. }
+            | ProtoEvent::FilePreview {
+                return_offer: Some(_),
+                ..
+            }
+            | ProtoEvent::HandoverLeave { .. }
+            | ProtoEvent::HandoverLeaveAck { .. }
+            | ProtoEvent::GroupLayout(_)
+            | ProtoEvent::GroupControl(_)
+    )
+}
+
+/// Whether an event from `from` is processed while `active` is controlled.
+fn accepts_peer_event(
+    active: Option<CaptureHandle>,
+    from: CaptureHandle,
+    event: &ProtoEvent,
+) -> bool {
+    active.is_none_or(|active| from == active || passes_inactive_peer_filter(event))
+}
+
+/// Precondition 4 of a retarget: a file drag started on the host counts
+/// before buttons held on the peer (the drag's button went down locally).
+fn held_buttons(host_file_drag: bool, peer_pressed_buttons: &HashSet<u32>) -> HeldButtons {
+    if host_file_drag {
+        HeldButtons::HostFileDrag
+    } else if peer_pressed_buttons.is_empty() {
+        HeldButtons::None
+    } else {
+        HeldButtons::Plain
+    }
+}
+
+/// How an `EdgeExit` relates to the current crossing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EdgeExitGate {
+    /// Not the current target, session or serial (H16 and the serial
+    /// dedupe of a retried return `EdgeExit`).
+    Stale,
+    /// The current crossing is still waiting for its Ack (H10).
+    AwaitingAck,
+    /// Decide where the cursor goes (H7–H9).
+    Current,
+}
+
+fn edge_exit_gate(
+    state: State,
+    current: (
+        Option<CaptureHandle>,
+        Option<ConnectionSession>,
+        Option<u32>,
+    ),
+    from: (CaptureHandle, ConnectionSession, u32),
+) -> EdgeExitGate {
+    let (handle, session, serial) = from;
+    if current != (Some(handle), Some(session), Some(serial)) {
+        EdgeExitGate::Stale
+    } else if state == State::WaitingForAck {
+        EdgeExitGate::AwaitingAck
+    } else {
+        EdgeExitGate::Current
+    }
+}
+
+/// Where an `EdgeExit` of the current target leads. Before any route table
+/// arrived every exit returns to the host (002 behavior, contracts 9.2); a
+/// target missing from the table (e.g. a legacy manual connection) was
+/// only given its host side as exit, so it returns too.
+fn exit_decision(
+    routes: Option<&RouteTable>,
+    from: CaptureHandle,
+    side: roamkey_ipc::Position,
+    fraction: Option<f32>,
+    ctx: &ExitContext<'_>,
+) -> ExitDecision {
+    match routes {
+        Some(table) if table.cell_of(from).is_some() => {
+            decide_exit(table, from, side, fraction, ctx)
+        }
+        _ => ExitDecision::ReturnHost {
+            host_edge: side.opposite(),
+            fraction,
+        },
+    }
+}
+
+/// Input queued for the next target of a retarget (H8): every key still
+/// held as a press, then the latest modifier state. Starting from a peer
+/// with nothing held this sequence is self-consistent.
+fn retarget_queue(pressed_keys: &[scancode::Linux], last_modifiers: Option<&Event>) -> Vec<Event> {
+    pressed_keys
+        .iter()
+        .map(|key| {
+            Event::Keyboard(KeyboardEvent::Key {
+                time: 0,
+                key: *key as u32,
+                state: 1,
+            })
+        })
+        .chain(last_modifiers.cloned())
+        .collect()
+}
+
+/// An `ExitEdges` resent on the 100 ms tick until the exact
+/// `(serial, rev)` is acknowledged (contracts 5.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PendingExitEdges {
+    handle: CaptureHandle,
+    session: ConnectionSession,
+    serial: u32,
+    rev: u32,
+    spec: ExitSpec,
+    acked: bool,
+}
+
+impl PendingExitEdges {
+    fn event(&self) -> ProtoEvent {
+        let (report_mask, host_side) = self.spec.to_wire();
+        ProtoEvent::ExitEdges {
+            serial: self.serial,
+            rev: self.rev,
+            report_mask,
+            host_side,
+        }
+    }
+}
+
+/// State added for multi-hop crossing (feature 003, data-model 3.2). Until
+/// the first `SetRoutes` only the barrier bookkeeping and the per-peer
+/// settings are used, which keeps the 002 behavior.
+#[derive(Debug, Default)]
+struct GridState {
+    /// Client whose local barrier produced the current grab; `active_client`
+    /// is the computer being controlled, which differs after a retarget.
+    grab_handle: Option<CaptureHandle>,
+    /// That barrier itself.
+    grab_barrier: Option<BarrierId>,
+    next_barrier_id: BarrierId,
+    /// Barriers whose `Destroy` arrived while they were grabbing; torn down
+    /// once the grab ends.
+    deferred_destroy: Vec<CaptureRegistration>,
+    /// Edges currently switched to report-only in the backend.
+    report_only: HashSet<Position>,
+    peer_settings: HashMap<CaptureHandle, PeerSettings>,
+    /// `None` until the first `SetRoutes`: 002 behavior.
+    routes: Option<RouteTable>,
+    /// Counts `SetRoutes` (data-model E08), sent as `ExitEdges.rev`.
+    rev: u32,
+    pending_exit_edges: Option<PendingExitEdges>,
+    /// Wall-press modeling is off for this grab (threshold forced to 0):
+    /// the target reports its exits, and its geometry is not the grab
+    /// edge's peer anyway.
+    wall_model_suspended: bool,
+    /// Retarget waiting for the new target's Ack (H5, H6).
+    hop: Option<HopCtx>,
+    /// Peers skipped as retarget destinations until the instant.
+    cooldown: HashMap<CaptureHandle, Instant>,
+    /// Mouse buttons sent down to the current target and not released.
+    peer_pressed_buttons: HashSet<u32>,
+    /// Latest raw modifier state captured during this grab.
+    last_modifiers: Option<Event>,
 }
 
 struct CaptureTask {
@@ -647,6 +931,7 @@ struct CaptureTask {
     peer_pressed_keys: HashSet<scancode::Linux>,
     #[cfg(target_os = "macos")]
     user_activity: crate::macos_power::UserActivity,
+    grid: GridState,
 }
 
 #[derive(Clone, Debug)]
@@ -663,6 +948,7 @@ struct PendingHandover {
 
 #[derive(Clone, Debug)]
 struct PendingCross {
+    barrier: BarrierId,
     handle: CaptureHandle,
     begin: CaptureEvent,
 }
@@ -696,6 +982,13 @@ impl PendingLeave {
 }
 
 impl CaptureTask {
+    fn allocate_barrier_id(&mut self) -> BarrierId {
+        self.grid.next_barrier_id = self.grid.next_barrier_id.wrapping_add(1);
+        self.grid.next_barrier_id
+    }
+
+    /// Register a barrier for `handle` and return its backend id. A Default
+    /// barrier also (re)sets the peer's crossing settings, as before 003.
     fn add_capture(
         &mut self,
         handle: CaptureHandle,
@@ -703,21 +996,74 @@ impl CaptureTask {
         capture_type: CaptureType,
         command_as_ctrl: bool,
         crossing_modifier: Option<CrossingModifier>,
-    ) {
+    ) -> BarrierId {
+        let barrier = self.allocate_barrier_id();
         self.captures.push(CaptureRegistration {
+            barrier,
             handle,
             pos,
             capture_type,
-            command_as_ctrl,
             crossing_modifier,
         });
+        if capture_type == CaptureType::Default {
+            self.grid.peer_settings.insert(
+                handle,
+                PeerSettings {
+                    command_as_ctrl,
+                    crossing_modifier,
+                },
+            );
+        }
+        barrier
     }
 
-    fn remove_capture(&mut self, handle: CaptureHandle) {
-        self.captures.retain(|capture| capture.handle != handle);
-        if self.pending_cross.as_ref().map(|cross| cross.handle) == Some(handle) {
+    /// Unregister every barrier of `handle`. The one currently grabbing is
+    /// parked in `deferred_destroy` (it must keep routing backend events
+    /// until the grab ends); the others are returned for teardown now.
+    fn remove_capture(&mut self, handle: CaptureHandle) -> Vec<CaptureRegistration> {
+        let (removed, kept): (Vec<_>, Vec<_>) = self
+            .captures
+            .iter()
+            .copied()
+            .partition(|capture| capture.handle == handle);
+        self.captures = kept;
+        if self
+            .pending_cross
+            .as_ref()
+            .is_some_and(|cross| removed.iter().any(|r| r.barrier == cross.barrier))
+        {
             self.pending_cross = None;
         }
+        let (deferred, now): (Vec<_>, Vec<_>) = removed
+            .into_iter()
+            .partition(|r| Some(r.barrier) == self.grid.grab_barrier);
+        for registration in deferred {
+            log::debug!(
+                "deferring teardown of barrier {} ({}) of client {handle} until the current grab ends",
+                registration.barrier,
+                registration.pos
+            );
+            self.grid.deferred_destroy.push(registration);
+        }
+        now
+    }
+
+    /// Deferred barriers that can be torn down: only once no grab is left.
+    fn take_deferred_destroys(&mut self) -> Vec<CaptureRegistration> {
+        if self.grid.grab_barrier.is_some() {
+            return Vec::new();
+        }
+        std::mem::take(&mut self.grid.deferred_destroy)
+    }
+
+    /// Registration of a backend barrier, including one whose teardown is
+    /// deferred.
+    fn registration(&self, barrier: BarrierId) -> Option<CaptureRegistration> {
+        self.captures
+            .iter()
+            .chain(self.grid.deferred_destroy.iter())
+            .find(|capture| capture.barrier == barrier)
+            .copied()
     }
 
     fn is_default_capture_at(&self, pos: Position) -> bool {
@@ -732,7 +1078,7 @@ impl CaptureTask {
 
     /// Position-keyed peer geometry belongs to the outgoing Default peer,
     /// never to a same-edge EnterOnly registration. After removal, preserve
-    /// it only when another Default capture at that edge is actively using it.
+    /// it only when another Default capture at that edge is the one grabbing.
     fn should_clear_peer_metadata_after_removal(
         &self,
         pos: Position,
@@ -744,7 +1090,7 @@ impl CaptureTask {
         if removed_type != CaptureType::Default {
             return false;
         }
-        !self.active_client.is_some_and(|handle| {
+        !self.grid.grab_handle.is_some_and(|handle| {
             self.captures.iter().any(|capture| {
                 capture.handle == handle
                     && capture.pos == pos
@@ -753,6 +1099,7 @@ impl CaptureTask {
         })
     }
 
+    #[cfg(test)]
     fn try_get_pos(&self, handle: CaptureHandle) -> Option<Position> {
         self.captures
             .iter()
@@ -760,10 +1107,7 @@ impl CaptureTask {
             .map(|capture| capture.pos)
     }
 
-    fn get_pos(&self, handle: CaptureHandle) -> Position {
-        self.try_get_pos(handle).expect("no such capture")
-    }
-
+    #[cfg(test)]
     fn get_type(&self, handle: CaptureHandle) -> CaptureType {
         self.captures
             .iter()
@@ -772,28 +1116,36 @@ impl CaptureTask {
             .capture_type
     }
 
+    /// Edge of the barrier that produced the current grab.
+    fn grab_pos(&self) -> Option<Position> {
+        self.grid
+            .grab_barrier
+            .and_then(|barrier| self.registration(barrier))
+            .map(|registration| registration.pos)
+    }
+
+    fn peer_settings(&self, handle: CaptureHandle) -> PeerSettings {
+        self.grid
+            .peer_settings
+            .get(&handle)
+            .copied()
+            .unwrap_or_default()
+    }
+
     fn command_as_ctrl(&self, handle: CaptureHandle) -> bool {
-        self.captures
-            .iter()
-            .find(|capture| capture.handle == handle)
-            .is_some_and(|capture| capture.command_as_ctrl)
+        self.peer_settings(handle).command_as_ctrl
     }
 
     fn set_command_as_ctrl(&mut self, handle: CaptureHandle, enabled: bool) {
-        if let Some(capture) = self
-            .captures
-            .iter_mut()
-            .find(|capture| capture.handle == handle)
-        {
-            capture.command_as_ctrl = enabled;
-        }
+        self.grid
+            .peer_settings
+            .entry(handle)
+            .or_default()
+            .command_as_ctrl = enabled;
     }
 
     fn crossing_modifier(&self, handle: CaptureHandle) -> Option<CrossingModifier> {
-        self.captures
-            .iter()
-            .find(|capture| capture.handle == handle)
-            .and_then(|capture| capture.crossing_modifier)
+        self.peer_settings(handle).crossing_modifier
     }
 
     fn crossing_modifier_at(&self, pos: Position) -> Option<CrossingModifier> {
@@ -804,13 +1156,396 @@ impl CaptureTask {
     }
 
     fn set_crossing_modifier(&mut self, handle: CaptureHandle, modifier: Option<CrossingModifier>) {
-        if let Some(capture) = self
+        self.grid
+            .peer_settings
+            .entry(handle)
+            .or_default()
+            .crossing_modifier = modifier;
+        for capture in self
             .captures
             .iter_mut()
-            .find(|capture| capture.handle == handle)
+            .filter(|capture| capture.handle == handle)
         {
             capture.crossing_modifier = modifier;
         }
+    }
+
+    fn set_peer_settings(&mut self, handle: CaptureHandle, settings: PeerSettings) {
+        self.set_command_as_ctrl(handle, settings.command_as_ctrl);
+        self.set_crossing_modifier(handle, settings.crossing_modifier);
+    }
+
+    /// Edges whose barrier a crossing-modifier preflight may have changed.
+    fn positions_of(&self, handle: CaptureHandle) -> Vec<Position> {
+        let mut positions: Vec<_> = self
+            .captures
+            .iter()
+            .filter(|capture| capture.handle == handle)
+            .map(|capture| capture.pos)
+            .collect();
+        positions.dedup();
+        positions
+    }
+
+    /// Whether `pos` should be report-only: an `ExitReport` barrier with no
+    /// outgoing Default barrier sharing the edge (that one has to grab).
+    fn wants_report_only(&self, pos: Position) -> bool {
+        self.captures
+            .iter()
+            .any(|capture| capture.pos == pos && capture.capture_type == CaptureType::ExitReport)
+            && !self.is_default_capture_at(pos)
+    }
+
+    /// Bring the backend's report-only mode of `pos` in line with the
+    /// registrations. Edges never involved with `ExitReport` are not
+    /// touched, so without such barriers the backend sees no call at all.
+    async fn sync_report_only(&mut self, capture: &mut InputCapture, pos: Position) {
+        let wanted = self.wants_report_only(pos);
+        if wanted == self.grid.report_only.contains(&pos) {
+            return;
+        }
+        if !self.has_capture_at(pos) {
+            self.grid.report_only.remove(&pos);
+            return;
+        }
+        let supported = capture.set_report_only(pos, wanted).await;
+        if wanted && supported {
+            self.grid.report_only.insert(pos);
+        } else {
+            if wanted {
+                log::info!(
+                    "report-only edge {pos} unsupported by the capture backend; grabbing and handing back instead"
+                );
+            }
+            self.grid.report_only.remove(&pos);
+        }
+    }
+
+    /// Backend teardown of one barrier (formerly the tail of `Destroy`).
+    async fn destroy_barrier(
+        &mut self,
+        capture: &mut InputCapture,
+        registration: CaptureRegistration,
+    ) -> Result<(), CaptureError> {
+        let pos = registration.pos;
+        capture.destroy(registration.barrier).await?;
+        capture
+            .set_crossing_modifier(pos, self.crossing_modifier_at(pos))
+            .await?;
+        self.sync_report_only(capture, pos).await;
+        if self.should_clear_peer_metadata_after_removal(pos, registration.capture_type) {
+            // An EnterOnly registration can remain on the same
+            // edge after its outgoing Default peer is replaced;
+            // it must not keep the old peer's epoch/layout alive.
+            // Conversely, removing an unrelated inactive
+            // registration must not erase an active Default's
+            // return-warp and wall-pressure model.
+            capture.clear_peer_bounds(pos);
+            capture.clear_peer_sensitivity(pos);
+        }
+        Ok(())
+    }
+
+    /// Housekeeping once a grab is over: tear down deferred barriers and
+    /// give the wall-press model its configured threshold back.
+    async fn after_grab_ended(&mut self, capture: &mut InputCapture) -> Result<(), CaptureError> {
+        if self.grid.grab_barrier.is_some() {
+            return Ok(());
+        }
+        self.restore_wall_model(capture);
+        for registration in self.take_deferred_destroys() {
+            log::debug!(
+                "tearing down deferred barrier {} of client {}",
+                registration.barrier,
+                registration.handle
+            );
+            self.destroy_barrier(capture, registration).await?;
+        }
+        Ok(())
+    }
+
+    fn suspend_wall_model(&mut self, capture: &mut InputCapture) {
+        if let Some(pos) = self.grab_pos() {
+            capture.clear_peer_bounds(pos);
+            capture.clear_peer_sensitivity(pos);
+        }
+        if !self.grid.wall_model_suspended {
+            log::debug!("wall-press modeling off: the target reports its own exits");
+        }
+        capture.set_release_threshold(0);
+        self.grid.wall_model_suspended = true;
+    }
+
+    fn restore_wall_model(&mut self, capture: &mut InputCapture) {
+        if std::mem::take(&mut self.grid.wall_model_suspended) {
+            capture.set_release_threshold(*self.release_threshold_px.borrow());
+        }
+    }
+
+    /// Whether `handle` can be routed through right now (data-model E08).
+    fn routable(&self, handle: CaptureHandle) -> bool {
+        routable_peer(
+            handle,
+            self.conn.current_session(handle),
+            &self.peer_capabilities,
+        )
+    }
+
+    /// Snapshot of the routable peers, for the synchronous decisions below
+    /// (only peers with a consumed Hello can qualify).
+    fn routable_set(&self) -> HashSet<CaptureHandle> {
+        self.peer_capabilities
+            .keys()
+            .map(|(handle, _)| *handle)
+            .filter(|handle| self.routable(*handle))
+            .collect()
+    }
+
+    /// Exits to announce to `target` (data-model E09). A target missing
+    /// from the table (a legacy manual connection) only gets the side it
+    /// was entered from when it is the grab target, and nothing otherwise.
+    fn exits_for(
+        &self,
+        table: &RouteTable,
+        target: CaptureHandle,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> ExitSpec {
+        exit_spec(table, target, routable).unwrap_or_else(|| ExitSpec {
+            report_mask: 0,
+            host_side: if self.grid.grab_handle == Some(target) {
+                self.grab_pos().map(|pos| from_capture_pos(pos.opposite()))
+            } else {
+                None
+            },
+        })
+    }
+
+    /// H1, H5, H8: arm the `ExitEdges` of a crossing into `target` under
+    /// `serial`, if a route table was received and the target is routable.
+    /// Returns the event to send right away; the 100 ms tick resends it.
+    fn arm_exit_edges(
+        &mut self,
+        target: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> Option<ProtoEvent> {
+        self.grid.pending_exit_edges = None;
+        let table = self.grid.routes.as_ref()?;
+        if !routable(target) {
+            return None;
+        }
+        let pending = PendingExitEdges {
+            handle: target,
+            session,
+            serial,
+            rev: self.grid.rev,
+            spec: self.exits_for(table, target, routable),
+            acked: false,
+        };
+        self.grid.pending_exit_edges = Some(pending);
+        Some(pending.event())
+    }
+
+    /// H13: a new route table. Bumps `rev`; while a routable target is
+    /// being entered or controlled, returns the `ExitEdges` to send when its
+    /// exits changed (or when this is the first table of this grab).
+    fn apply_routes(
+        &mut self,
+        table: RouteTable,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> Option<ProtoEvent> {
+        self.grid.rev = self.grid.rev.wrapping_add(1);
+        self.grid.routes = Some(table);
+        let (Some(target), Some(session), Some(serial)) = (
+            self.active_client,
+            self.active_session,
+            self.active_handover_serial,
+        ) else {
+            return None;
+        };
+        let current = self
+            .grid
+            .pending_exit_edges
+            .filter(|p| p.handle == target && p.session == session && p.serial == serial);
+        let Some(mut pending) = current else {
+            return self.arm_exit_edges(target, session, serial, routable);
+        };
+        let table = self.grid.routes.as_ref()?;
+        let spec = self.exits_for(table, target, routable);
+        if spec == pending.spec {
+            return None;
+        }
+        pending.rev = self.grid.rev;
+        pending.spec = spec;
+        pending.acked = false;
+        self.grid.pending_exit_edges = Some(pending);
+        Some(pending.event())
+    }
+
+    /// `ExitEdgesAck` of the current target for the exact pending pair.
+    fn exit_edges_acked(
+        &mut self,
+        handle: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        rev: u32,
+    ) -> bool {
+        match self.grid.pending_exit_edges.as_mut() {
+            Some(pending)
+                if !pending.acked
+                    && pending.handle == handle
+                    && pending.session == session
+                    && pending.serial == serial
+                    && pending.rev == rev =>
+            {
+                pending.acked = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The unacknowledged `ExitEdges` of the current target, for the tick.
+    fn exit_edges_retry(&self) -> Option<(ProtoEvent, CaptureHandle, ConnectionSession)> {
+        let pending = self.grid.pending_exit_edges?;
+        (!pending.acked
+            && self.active_client == Some(pending.handle)
+            && self.active_session == Some(pending.session))
+        .then(|| (pending.event(), pending.handle, pending.session))
+    }
+
+    /// H4 without I/O: the exact pending Enter was acknowledged, so input
+    /// may flow and a retarget in progress is complete.
+    fn accept_handover_ack(
+        &mut self,
+        handle: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        transactional: bool,
+    ) -> bool {
+        let Some(pending) = self.pending_handover.as_ref() else {
+            return false;
+        };
+        if !pending.accepts_ack(handle, session, serial) || pending.transactional != transactional {
+            return false;
+        }
+        self.pending_handover = None;
+        self.state = State::Sending;
+        self.grid.hop = None;
+        true
+    }
+
+    /// Enter `to` under a fresh serial while keeping the local grab: the
+    /// shared part of H8 (retarget) and H5 (fall back to the previous
+    /// computer). Returns the `HandoverEnter` and, for a routable target,
+    /// its `ExitEdges`; both still have to be sent.
+    fn enter_next(
+        &mut self,
+        to: CaptureHandle,
+        session: ConnectionSession,
+        entry: roamkey_ipc::Position,
+        fraction: f32,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> (ProtoEvent, Option<ProtoEvent>) {
+        self.active_client = Some(to);
+        self.active_session = Some(session);
+        let serial = self.allocate_handover_serial();
+        self.active_handover_serial = Some(serial);
+        self.modeling_disabled_for = None;
+        let command_as_ctrl = cfg!(target_os = "macos") && self.command_as_ctrl(to);
+        self.command_ctrl_mapper.reset(command_as_ctrl);
+        let enter = ProtoEvent::HandoverEnter {
+            serial,
+            pos: ipc_to_proto_pos(entry),
+            cross_fraction: Some(fraction),
+        };
+        self.pending_handover = Some(PendingHandover {
+            handle: to,
+            session,
+            serial,
+            enter: enter.clone(),
+            legacy_cursor: None,
+            transactional: true,
+        });
+        self.state = State::WaitingForAck;
+        let exits = self.arm_exit_edges(to, session, serial, routable);
+        // Service marks the computer as entered (002 data gate, T13) and
+        // tracks the capture target from this.
+        self.event_tx
+            .send(ICaptureEvent::ClientEntered(to))
+            .expect("channel closed");
+        (enter, exits)
+    }
+
+    /// H8 without I/O, after the previous target was left: switch to `to`,
+    /// queue the held keys and modifiers for it and start the hop.
+    #[allow(clippy::too_many_arguments)]
+    fn enter_retarget(
+        &mut self,
+        prev: (CaptureHandle, ConnectionSession),
+        to: (CaptureHandle, ConnectionSession),
+        side: roamkey_ipc::Position,
+        entry: roamkey_ipc::Position,
+        fraction: f32,
+        pressed_keys: &[scancode::Linux],
+        now: Instant,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> (ProtoEvent, Option<ProtoEvent>) {
+        self.pending_input.clear();
+        for event in retarget_queue(pressed_keys, self.grid.last_modifiers.as_ref()) {
+            // At most every key plus one snapshot: far below the bound.
+            let _ = self.pending_input.push(event);
+        }
+        let entered = self.enter_next(to.0, to.1, entry, fraction, routable);
+        self.grid.hop = Some(HopCtx::new(prev.0, prev.1, to.0, side, fraction, now));
+        entered
+    }
+
+    /// H5 without I/O, after the failed target was left: cool it down and
+    /// re-enter the previous computer where the cursor left it, keeping the
+    /// queued input.
+    #[allow(clippy::too_many_arguments)]
+    fn enter_fallback(
+        &mut self,
+        cool: (CaptureHandle, Instant),
+        prev: (CaptureHandle, ConnectionSession),
+        entry: roamkey_ipc::Position,
+        fraction: f32,
+        next: HopCtx,
+        routable: &dyn Fn(CaptureHandle) -> bool,
+    ) -> (ProtoEvent, Option<ProtoEvent>) {
+        self.grid.cooldown.insert(cool.0, cool.1);
+        let entered = self.enter_next(prev.0, prev.1, entry, fraction, routable);
+        self.grid.hop = Some(next);
+        entered
+    }
+
+    /// Drop all per-grab multi-hop state once the local grab is over.
+    fn end_grab(&mut self) {
+        self.grid.grab_handle = None;
+        self.grid.grab_barrier = None;
+        self.grid.hop = None;
+        self.grid.pending_exit_edges = None;
+        self.grid.peer_pressed_buttons.clear();
+        self.grid.last_modifiers = None;
+    }
+
+    /// A send to, or the session of, the computer being entered during a
+    /// retarget failed (H5, H6).
+    fn hop_in_flight_for(&self, handle: CaptureHandle, session: ConnectionSession) -> bool {
+        self.grid.hop.is_some()
+            && self.state == State::WaitingForAck
+            && self.active_client == Some(handle)
+            && self.active_session == Some(session)
+    }
+
+    /// Whether a peer is inside its retarget cooldown at `now`.
+    fn cooling(&self, handle: CaptureHandle, now: Instant) -> bool {
+        self.grid
+            .cooldown
+            .get(&handle)
+            .is_some_and(|until| now < *until)
     }
 
     fn crossing_modifier_held(
@@ -848,7 +1583,10 @@ impl CaptureTask {
         {
             let wire_event = self.scoped_input(event.clone());
             match self.conn.send_on_session(wire_event, handle, session).await {
-                Ok(()) => update_peer_pressed_keys(&mut self.peer_pressed_keys, &event),
+                Ok(()) => {
+                    update_peer_pressed_keys(&mut self.peer_pressed_keys, &event);
+                    update_peer_pressed_buttons(&mut self.grid.peer_pressed_buttons, &event);
+                }
                 Err(e) => {
                     self.command_ctrl_mapper = mapper_before;
                     log::warn!("failed to flush input queued before Ack for client {handle}: {e}");
@@ -931,18 +1669,18 @@ impl CaptureTask {
         serial: u32,
         warp: Option<HandoverWarpStatus>,
     ) -> Result<bool, CaptureError> {
-        let Some(pending) = self.pending_handover.as_ref() else {
-            return Ok(false);
-        };
-        if !pending.accepts_ack(handle, session, serial) || pending.transactional != warp.is_some()
-        {
+        if !self.accept_handover_ack(handle, session, serial, warp.is_some()) {
             return Ok(false);
         }
 
         if warp == Some(HandoverWarpStatus::Unsupported) {
-            if let Some(pos) = self.try_get_pos(handle) {
-                capture.clear_peer_bounds(pos);
-                capture.clear_peer_sensitivity(pos);
+            // Geometry is kept per grab edge, which only describes the
+            // computer entered through it.
+            if self.grid.grab_handle == Some(handle) {
+                if let Some(pos) = self.grab_pos() {
+                    capture.clear_peer_bounds(pos);
+                    capture.clear_peer_sensitivity(pos);
+                }
             }
             self.modeling_disabled_for = Some((handle, session, serial));
             log::info!(
@@ -951,8 +1689,6 @@ impl CaptureTask {
         }
 
         log::info!("client {handle} session {session} acknowledged handover {serial}");
-        self.pending_handover = None;
-        self.state = State::Sending;
         // Flush before returning to select so no live input can overtake the
         // snapshot/keystrokes captured in the Enter/Ack window.
         if !self.flush_pending_input(handle, session).await {
@@ -984,9 +1720,19 @@ impl CaptureTask {
                     r = self.request_rx.recv() => match r.expect("channel closed") {
                         CaptureRequest::Reenable => break,
                         CaptureRequest::Create(h, p, t, command_as_ctrl, crossing_modifier) => {
-                            self.add_capture(h, p, t, command_as_ctrl, crossing_modifier)
+                            self.add_capture(h, p, t, command_as_ctrl, crossing_modifier);
                         }
-                        CaptureRequest::Destroy(h) => self.remove_capture(h),
+                        CaptureRequest::Destroy(h) => {
+                            // No backend, so no grab: nothing can be deferred.
+                            self.remove_capture(h);
+                        }
+                        CaptureRequest::PeerRemoved(h) => self.forget_peer(h),
+                        CaptureRequest::SetRoutes(table) => {
+                            self.apply_routes(table, &|_| false);
+                        }
+                        CaptureRequest::SetPeerSettings(handle, settings) => {
+                            self.set_peer_settings(handle, settings);
+                        }
                         CaptureRequest::ReleaseForHandover(completion) => {
                             // No live capture backend means there is no local
                             // grab to order before the receiver's warp.
@@ -1054,6 +1800,12 @@ impl CaptureTask {
 
         // FIXME replace with async drop when stabilized
         let terminate_result = capture.terminate().await;
+        // The backend and every barrier in it are gone; a restart creates
+        // the registered barriers afresh.
+        self.end_grab();
+        self.grid.deferred_destroy.clear();
+        self.grid.report_only.clear();
+        self.grid.wall_model_suspended = false;
 
         // Preserve the original stream/session error as the primary failure,
         // but never skip cleanup or backend termination while doing so.
@@ -1077,7 +1829,7 @@ impl CaptureTask {
         let captures = self.captures.clone();
         for registration in &captures {
             tokio::select! {
-                r = capture.create(registration.handle, registration.pos) => r?,
+                r = capture.create(registration.barrier, registration.pos) => r?,
                 _ = self.cancellation_token.cancelled() => return Ok(()),
             }
         }
@@ -1089,6 +1841,7 @@ impl CaptureTask {
             capture
                 .set_crossing_modifier(pos, self.crossing_modifier_at(pos))
                 .await?;
+            self.sync_report_only(capture, pos).await;
         }
         Ok(())
     }
@@ -1110,6 +1863,8 @@ impl CaptureTask {
         handover_retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {
+            // Every release path ends the grab; tear down what waited for it.
+            self.after_grab_ended(capture).await?;
             tokio::select! {
                 _ = user_activity_tick.tick() => self.pulse_user_activity(),
                 _ = lock_recovery_tick.tick() => {
@@ -1133,6 +1888,10 @@ impl CaptureTask {
                     } else {
                         preview.hide();
                     }
+                    if self.state == State::WaitingForAck && self.grid.hop.is_some() {
+                        // H5/H6: the retarget's acknowledgement deadline.
+                        self.advance_hop(capture, false).await?;
+                    }
                     if self.state == State::WaitingForAck
                         && self.pending_handover.is_some()
                         && !self.retry_pending_handover().await
@@ -1140,11 +1899,16 @@ impl CaptureTask {
                         let failed = self.pending_handover.as_ref().map(|pending| {
                             (pending.handle, pending.session)
                         });
-                        if let Some((handle, session)) = failed {
-                            self.clear_failed_session(handle, session);
+                        if failed.is_some_and(|(handle, session)| self.hop_in_flight_for(handle, session)) {
+                            self.advance_hop(capture, true).await?;
+                        } else {
+                            if let Some((handle, session)) = failed {
+                                self.clear_failed_session(handle, session);
+                            }
+                            capture.release().await?;
                         }
-                        capture.release().await?;
                     }
+                    self.retry_pending_exit_edges().await;
                     self.retry_pending_leaves().await;
                 },
                 event = capture.next() => match event {
@@ -1199,7 +1963,12 @@ impl CaptureTask {
                             {
                                 self.modeling_disabled_for = None;
                             }
-                            if self.clear_failed_session(handle, session) {
+                            if self.hop_in_flight_for(handle, session) {
+                                // H5/H6: nothing left to clean up on it.
+                                log::info!("client {handle} disconnected while being entered");
+                                self.active_session = None;
+                                self.advance_hop(capture, true).await?;
+                            } else if self.clear_failed_session(handle, session) {
                                 log::info!(
                                     "releasing capture: active client {handle} disconnected"
                                 );
@@ -1208,23 +1977,11 @@ impl CaptureTask {
                             continue;
                         }
                     };
-                    if let Some(active) = self.active_client {
-                        if handle != active
-                            && !matches!(
-                                &event,
-                                ProtoEvent::Hello { .. }
-                                    | ProtoEvent::HostInputStateAck { .. }
-                                    | ProtoEvent::FileReturn { .. }
-                                    | ProtoEvent::FilePreview { return_offer: Some(_), .. }
-                                    | ProtoEvent::HandoverLeave { .. }
-                                    | ProtoEvent::HandoverLeaveAck { .. }
-                            )
-                        {
-                            // Capture events belong to the active client, but
-                            // connection and recovery control-plane events can
-                            // arrive from the retained recovery peer.
-                            continue
-                        }
+                    if !accepts_peer_event(self.active_client, handle, &event) {
+                        // Capture events belong to the active client, but
+                        // connection and recovery control-plane events can
+                        // arrive from the retained recovery peer.
+                        continue
                     }
 
                     match event {
@@ -1359,9 +2116,19 @@ impl CaptureTask {
                                     _ => None,
                                 };
                                 if let Some((offer_id, image)) = returned.filter(|_| self.conn.may_receive_drag(handle)) {
-                                    input_capture::file_drag::arm_return(
-                                        self.get_pos(handle), handle, session, offer_id, image,
-                                    );
+                                    // The return drop lands on the grab edge, so only
+                                    // the computer entered through it can carry files
+                                    // back; from farther away it is a plain return.
+                                    match self.grab_pos().filter(|_| self.grid.grab_handle == Some(handle)) {
+                                        Some(pos) => {
+                                            input_capture::file_drag::arm_return(
+                                                pos, handle, session, offer_id, image,
+                                            );
+                                        }
+                                        None => log::info!(
+                                            "files returned by client {handle} away from the grab edge; releasing without them"
+                                        ),
+                                    }
                                 }
                                 self.release_capture(capture).await?;
                             }
@@ -1413,10 +2180,9 @@ impl CaptureTask {
                         // so the wall-press model has a real upper
                         // clamp on virtual_pos for this position.
                         ProtoEvent::Bounds { width, height }
-                            if self.active_client == Some(handle)
-                                && self.modeling_is_enabled(handle, session) =>
+                            if self.geometry_applies(handle, session) =>
                         {
-                            if let Some(pos) = self.try_get_pos(handle) {
+                            if let Some(pos) = self.grab_pos() {
                                 capture.set_peer_bounds(pos, width, height);
                             }
                         }
@@ -1429,9 +2195,8 @@ impl CaptureTask {
                             generation,
                             layout,
                             ..
-                        } if self.active_client == Some(handle)
-                            && self.modeling_is_enabled(handle, session) => {
-                            if let Some(pos) = self.try_get_pos(handle) {
+                        } if self.geometry_applies(handle, session) => {
+                            if let Some(pos) = self.grab_pos() {
                                 capture.set_peer_layout(pos, epoch, generation, layout);
                             }
                         }
@@ -1443,10 +2208,9 @@ impl CaptureTask {
                         // receiver makes the host's auto-release model
                         // fire before the cursor reaches the wall.
                         ProtoEvent::ReceiverSensitivity { mouse_sensitivity }
-                            if self.active_client == Some(handle)
-                                && self.modeling_is_enabled(handle, session) =>
+                            if self.geometry_applies(handle, session) =>
                         {
-                            if let Some(pos) = self.try_get_pos(handle) {
+                            if let Some(pos) = self.grab_pos() {
                                 capture.set_peer_sensitivity(pos, mouse_sensitivity);
                             }
                         }
@@ -1473,13 +2237,35 @@ impl CaptureTask {
                                     self.active_session
                                 );
                                 let old_session = self.active_session.expect("checked above");
-                                self.clear_failed_session(handle, old_session);
-                                capture.release().await?;
+                                if self.hop_in_flight_for(handle, old_session) {
+                                    self.active_session = None;
+                                    self.advance_hop(capture, true).await?;
+                                } else {
+                                    self.clear_failed_session(handle, old_session);
+                                    capture.release().await?;
+                                }
                             }
                             self.event_tx
                                 .send(ICaptureEvent::PeerCommitUpdated(handle))
                                 .expect("channel closed");
                             let _ = self.retry_lock_recovery_for(handle).await;
+                        }
+                        ProtoEvent::EdgeExit { serial, side, fraction } => {
+                            self.handle_edge_exit(capture, (handle, session, serial), side, fraction)
+                                .await?;
+                        }
+                        ProtoEvent::ExitEdgesAck { serial, rev }
+                            if self.exit_edges_acked(handle, session, serial, rev) =>
+                        {
+                            log::debug!(
+                                "client {handle} session {session} acknowledged exits {serial} rev {rev}"
+                            );
+                        }
+                        // H15: group frames go up whoever is being controlled.
+                        msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
+                            self.event_tx
+                                .send(ICaptureEvent::Group { handle, msg })
+                                .expect("channel closed");
                         }
                         _ => {}
                     }
@@ -1505,44 +2291,46 @@ impl CaptureTask {
                         result?;
                     },
                     CaptureRequest::Create(h, p, t, command_as_ctrl, crossing_modifier) => {
-                        self.add_capture(h, p, t, command_as_ctrl, crossing_modifier);
-                        capture.create(h, p).await?;
+                        let barrier = self.add_capture(h, p, t, command_as_ctrl, crossing_modifier);
+                        capture.create(barrier, p).await?;
                         capture
                             .set_crossing_modifier(p, self.crossing_modifier_at(p))
                             .await?;
+                        self.sync_report_only(capture, p).await;
                     }
                     CaptureRequest::Destroy(h) => {
-                        let removed_type = self.get_type(h);
-                        if self.lock_recovery_client == Some(h) {
-                            self.lock_recovery_client = None;
+                        // Only the barriers go; an ongoing capture continues
+                        // (PeerRemoved releases). The grabbing barrier is torn
+                        // down once the grab ends.
+                        for registration in self.remove_capture(h) {
+                            self.destroy_barrier(capture, registration).await?;
                         }
+                    }
+                    CaptureRequest::PeerRemoved(h) => {
+                        self.forget_peer(h);
                         if self.active_client == Some(h) {
-                            // Finish the complete sender-side session before
-                            // removing the handle-to-position mapping.  If the
-                            // backend has to tear down an active barrier while
-                            // processing Destroy, its later AutoRelease can no
-                            // longer be routed through a removed handle and
-                            // the peer would retain held keys/state.
+                            // Finish the complete sender-side session; the
+                            // grabbing barrier, if already destroyed, still
+                            // routes the backend's events until then.
                             log::info!(
                                 "releasing capture: active client {h} is being removed"
                             );
                             self.release_capture(capture).await?;
                         }
-                        let pos = self.get_pos(h);
-                        self.remove_capture(h);
-                        capture.destroy(h).await?;
-                        capture
-                            .set_crossing_modifier(pos, self.crossing_modifier_at(pos))
-                            .await?;
-                        if self.should_clear_peer_metadata_after_removal(pos, removed_type) {
-                            // An EnterOnly registration can remain on the same
-                            // edge after its outgoing Default peer is replaced;
-                            // it must not keep the old peer's epoch/layout alive.
-                            // Conversely, removing an unrelated inactive
-                            // registration must not erase an active Default's
-                            // return-warp and wall-pressure model.
-                            capture.clear_peer_bounds(pos);
-                            capture.clear_peer_sensitivity(pos);
+                    }
+                    CaptureRequest::SetRoutes(table) => {
+                        let routable = self.routable_set();
+                        if let Some(event) = self.apply_routes(table, &|h| routable.contains(&h)) {
+                            self.suspend_wall_model(capture);
+                            self.send_exit_edges(event).await;
+                        }
+                    }
+                    CaptureRequest::SetPeerSettings(handle, settings) => {
+                        self.set_peer_settings(handle, settings);
+                        for pos in self.positions_of(handle) {
+                            capture
+                                .set_crossing_modifier(pos, self.crossing_modifier_at(pos))
+                                .await?;
                         }
                     }
                     CaptureRequest::SetReleaseBind(bind) => {
@@ -1550,15 +2338,18 @@ impl CaptureTask {
                     }
                     CaptureRequest::SetReleaseThreshold(threshold) => {
                         *self.release_threshold_px.borrow_mut() = threshold;
-                        capture.set_release_threshold(threshold);
+                        // A suspended model picks the new value up when the
+                        // grab ends.
+                        if !self.grid.wall_model_suspended {
+                            capture.set_release_threshold(threshold);
+                        }
                     }
                     CaptureRequest::SetCommandAsCtrl(handle, enabled) => {
                         self.set_command_as_ctrl(handle, enabled);
                     }
                     CaptureRequest::SetCrossingModifier(handle, modifier) => {
-                        let pos = self.try_get_pos(handle);
                         self.set_crossing_modifier(handle, modifier);
-                        if let Some(pos) = pos {
+                        for pos in self.positions_of(handle) {
                             capture
                                 .set_crossing_modifier(pos, self.crossing_modifier_at(pos))
                                 .await?;
@@ -1604,9 +2395,9 @@ impl CaptureTask {
     async fn handle_capture_event(
         &mut self,
         capture: &mut InputCapture,
-        event: (CaptureHandle, CaptureEvent),
+        event: (BarrierId, CaptureEvent),
     ) -> Result<(), CaptureError> {
-        let (handle, capture_event) = &event;
+        let (barrier, capture_event) = &event;
 
         // Lifecycle events must never wait behind the crossing gate. In
         // particular, a lock or backend release has to relinquish the local
@@ -1619,21 +2410,59 @@ impl CaptureTask {
             return self.handle_accepted_capture_event(capture, event).await;
         }
 
+        let Some(registration) = self.registration(*barrier) else {
+            log::debug!("ignoring {capture_event} from removed barrier {barrier}");
+            return Ok(());
+        };
+        let handle = &registration.handle;
+
+        // A controlled computer's report-only edge is handled before the
+        // crossing gate: whether a modifier is required is decided by the
+        // host for the next computer (data-model 3.2, precondition 5).
+        if registration.capture_type == CaptureType::ExitReport {
+            match capture_event {
+                CaptureEvent::EdgeReport { normalized_cursor } => {
+                    self.report_edge(registration, *normalized_cursor);
+                    return Ok(());
+                }
+                CaptureEvent::Begin { .. } if self.is_default_capture_at(registration.pos) => {
+                    // The outgoing Default barrier on this edge takes the grab.
+                    return Ok(());
+                }
+                CaptureEvent::Begin {
+                    normalized_cursor, ..
+                } => {
+                    // The backend cannot report only: it grabbed. Report and
+                    // hand the cursor straight back where it is.
+                    self.pending_cross = None;
+                    self.report_edge(registration, *normalized_cursor);
+                    return capture.release_no_host_warp().await;
+                }
+                _ => {}
+            }
+        }
+        if matches!(capture_event, CaptureEvent::EdgeReport { .. }) {
+            log::debug!("ignoring edge report on non-report barrier of client {handle}");
+            return Ok(());
+        }
+
         // 回放鼠标从受控机拖回控制端。即使同一屏幕边缘还注册了出站连接，
         // 也只能沿原入站交接返回，不能再开启一次反向交接。
         #[cfg(target_os = "macos")]
         if let CaptureEvent::Begin {
             returning_files: Some(paths),
+            normalized_cursor,
             ..
         } = capture_event
         {
             self.pending_cross = None;
-            if self.get_type(*handle) == CaptureType::EnterOnly
+            if registration.capture_type == CaptureType::EnterOnly
                 && self.host_input_state == HostInputState::Unlocked
             {
                 let _ = self.event_tx.send(ICaptureEvent::CaptureBegin {
                     handle: *handle,
                     handover: false,
+                    normalized_cursor: *normalized_cursor,
                     returning_files: Some(paths.clone()),
                 });
             }
@@ -1644,7 +2473,7 @@ impl CaptureTask {
             // InputCapture broadcasts a same-edge event to both the outgoing
             // Default registration and any incoming EnterOnly registration.
             // Only the gated Default handle consumes its pending decision.
-            if pending.handle != *handle {
+            if pending.barrier != *barrier {
                 self.pending_cross = Some(pending);
                 return self.handle_accepted_capture_event(capture, event).await;
             }
@@ -1656,7 +2485,7 @@ impl CaptureTask {
             match crossing_gate_decision(required, modifier_held, capture_event) {
                 CrossingGateDecision::Accept => {
                     log::debug!("crossing modifier accepted for client {}", pending.handle);
-                    self.handle_accepted_capture_event(capture, (pending.handle, pending.begin))
+                    self.handle_accepted_capture_event(capture, (pending.barrier, pending.begin))
                         .await?;
                     return self.handle_accepted_capture_event(capture, event).await;
                 }
@@ -1686,6 +2515,7 @@ impl CaptureTask {
                         "deferring crossing into client {handle} until {modifier:?} state is known"
                     );
                     self.pending_cross = Some(PendingCross {
+                        barrier: *barrier,
                         handle: *handle,
                         begin: capture_event.clone(),
                     });
@@ -1700,10 +2530,10 @@ impl CaptureTask {
     async fn handle_accepted_capture_event(
         &mut self,
         capture: &mut InputCapture,
-        event: (CaptureHandle, CaptureEvent),
+        event: (BarrierId, CaptureEvent),
     ) -> Result<(), CaptureError> {
-        let (handle, event) = event;
-        log::trace!("({handle}): {event:?}");
+        let (barrier, event) = event;
+        log::trace!("(barrier {barrier}): {event:?}");
 
         if let CaptureEvent::HostInputState(state) = &event {
             return self.handle_host_input_state(capture, *state).await;
@@ -1719,18 +2549,23 @@ impl CaptureTask {
             return Ok(());
         }
 
+        let registration = self.registration(barrier);
         #[cfg(target_os = "macos")]
         if let CaptureEvent::FileDrop { files, local_point } = event {
             if let Some(point) = local_point {
-                if matches!(&files, input_capture::file_drag::Files::Peer { handle: source, .. } if *source == handle)
+                if registration.is_some_and(|r| matches!(&files, input_capture::file_drag::Files::Peer { handle: source, .. } if *source == r.handle))
                 {
                     let _ = self.event_tx.send(ICaptureEvent::FileDrop {
                         files,
                         target: DropTarget::Local(point.0, point.1),
                     });
                 }
-            } else {
-                self.deliver_drop(handle, files);
+            } else if Some(barrier) == self.grid.grab_barrier {
+                // The drop is seen on the grab edge but belongs to the
+                // computer controlled now, possibly entered later (R09).
+                if let Some(target) = self.active_client {
+                    self.deliver_drop(target, files);
+                }
             }
             return Ok(());
         }
@@ -1752,23 +2587,34 @@ impl CaptureTask {
             return self.release_capture(capture).await;
         }
 
-        if matches!(event, CaptureEvent::Begin { .. }) {
-            let handover = self.is_default_capture_at(self.get_pos(handle));
+        let Some(registration) = registration else {
+            log::debug!("ignoring {event} from removed barrier {barrier}");
+            return Ok(());
+        };
+        let handle = registration.handle;
+
+        if let CaptureEvent::Begin {
+            normalized_cursor, ..
+        } = &event
+        {
+            let handover = self.is_default_capture_at(registration.pos);
             self.event_tx
                 .send(ICaptureEvent::CaptureBegin {
                     handle,
                     handover,
+                    normalized_cursor: *normalized_cursor,
                     #[cfg(target_os = "macos")]
                     returning_files: None,
                 })
                 .expect("channel closed");
         }
 
-        // enter only capture (for incoming connections)
-        if self.get_type(handle) == CaptureType::EnterOnly {
+        // enter only capture (for incoming connections); report-only
+        // barriers never get here with a grab of their own
+        if registration.capture_type != CaptureType::Default {
             // if there is no active outgoing connection at the current capture,
             // we release the capture
-            if !self.is_default_capture_at(self.get_pos(handle)) {
+            if !self.is_default_capture_at(registration.pos) {
                 log::info!("releasing capture: no active client at this position");
                 capture.release().await?;
             }
@@ -1776,7 +2622,7 @@ impl CaptureTask {
             return Ok(());
         }
 
-        let opposite_pos = to_proto_pos(self.get_pos(handle).opposite());
+        let opposite_pos = to_proto_pos(registration.pos.opposite());
 
         // The backend computed this from the same topology snapshot that
         // produced Begin. Do not re-query here: the event may have crossed a
@@ -1786,8 +2632,7 @@ impl CaptureTask {
             ..
         } = event
         {
-            let pos = self.get_pos(handle);
-            let proto_pos = to_proto_pos(pos.opposite());
+            let proto_pos = to_proto_pos(registration.pos.opposite());
             Some((proto_pos, nx, ny))
         } else {
             None
@@ -1880,6 +2725,11 @@ impl CaptureTask {
             // operations, send_on_session rejects it rather than falling
             // through to the unnegotiated replacement.
             self.active_session = begin_session;
+            // H1: this barrier owns the grab; the target may change later.
+            self.end_grab();
+            self.restore_wall_model(capture);
+            self.grid.grab_handle = Some(handle);
+            self.grid.grab_barrier = Some(barrier);
             if changed_client {
                 self.event_tx
                     .send(ICaptureEvent::ClientEntered(handle))
@@ -1887,6 +2737,12 @@ impl CaptureTask {
             }
         }
 
+        let mut begin_exit_edges = None;
+        if let CaptureEvent::Input(input @ Event::Keyboard(KeyboardEvent::Modifiers { .. })) =
+            &event
+        {
+            self.grid.last_modifiers = Some(input.clone());
+        }
         let (proto_event, mapper_before_send) = match &event {
             CaptureEvent::Begin { .. } => {
                 let session = self
@@ -1932,6 +2788,16 @@ impl CaptureTask {
                     legacy_cursor,
                     transactional: supports_transactional,
                 });
+                // H1: with a route table, a routable target learns its exits
+                // and reports them; the wall-press model is not needed.
+                if supports_transactional && self.grid.routes.is_some() {
+                    let routable = self.routable_set();
+                    begin_exit_edges =
+                        self.arm_exit_edges(handle, session, serial, &|h| routable.contains(&h));
+                    if begin_exit_edges.is_some() {
+                        self.suspend_wall_model(capture);
+                    }
+                }
                 (enter, None)
             }
             CaptureEvent::Input(e) => match self.state {
@@ -1972,11 +2838,8 @@ impl CaptureTask {
             CaptureEvent::HostInputState(_) => {
                 unreachable!("handled in early return above")
             }
-            // 003 第 1 轮还没有调用方打开“只报告”，这条分支走不到；
-            // 第 2a 轮 T013 改为正式处理。
             CaptureEvent::EdgeReport { .. } => {
-                log::debug!("ignoring edge report from client {handle}: {event}");
-                return Ok(());
+                unreachable!("handled before the crossing gate")
             }
         };
 
@@ -1989,13 +2852,25 @@ impl CaptureTask {
         let session = self
             .active_session
             .expect("active capture must retain its DTLS session");
+        // Input goes to the computer being controlled, which after a
+        // retarget is not the one behind this barrier.
+        let target = self
+            .active_client
+            .expect("active capture must retain its target");
+        if let Some(exits) = begin_exit_edges {
+            self.send_exit_edges(exits).await;
+        }
         if let Err(e) = self
             .conn
-            .send_on_session(proto_event, handle, session)
+            .send_on_session(proto_event, target, session)
             .await
         {
             if let Some(mapper_before) = mapper_before_send {
                 self.command_ctrl_mapper = mapper_before;
+            }
+            if self.hop_in_flight_for(target, session) {
+                log::warn!("send to client {target} failed while entering it: {e}");
+                return self.advance_hop(capture, true).await;
             }
             const DUR: Duration = Duration::from_millis(500);
             debounce!(PREV_LOG, DUR, log::warn!("releasing capture: {e}"));
@@ -2004,12 +2879,13 @@ impl CaptureTask {
             // there is likewise no peer that can receive cleanup. Release
             // synchronously here without starting/reusing a connection merely
             // to send key-ups/Leave for the failed session.
-            self.clear_failed_session(handle, session);
+            self.clear_failed_session(target, session);
             capture.release().await?;
             return Ok(());
         }
         if let Some(event) = sent_input {
             update_peer_pressed_keys(&mut self.peer_pressed_keys, &event);
+            update_peer_pressed_buttons(&mut self.grid.peer_pressed_buttons, &event);
         }
 
         // Legacy compatibility only: atomic peers already received this
@@ -2025,11 +2901,11 @@ impl CaptureTask {
             log::info!("[cursor-pos] legacy send pos={pos:?} nx={nx:.3} ny={ny:.3}");
             if let Err(e) = self
                 .conn
-                .send_on_session(cursor_event, handle, session)
+                .send_on_session(cursor_event, target, session)
                 .await
             {
                 log::warn!("CursorPos send failed; releasing capture: {e}");
-                self.clear_failed_session(handle, session);
+                self.clear_failed_session(target, session);
                 capture.release().await?;
                 return Ok(());
             }
@@ -2148,6 +3024,7 @@ impl CaptureTask {
         self.state = State::WaitingForAck;
         self.peer_pressed_keys.clear();
         self.command_ctrl_mapper.reset(false);
+        self.end_grab();
         true
     }
 
@@ -2198,7 +3075,16 @@ impl CaptureTask {
         self.pending_handover = None;
         self.pending_cross = None;
         self.state = State::WaitingForAck;
+        self.leave_active_peer().await;
+        self.end_grab();
+    }
 
+    /// Clean up the computer being controlled as if leaving it — key-ups,
+    /// (with a route table) button-ups, cleared modifiers, `HandoverLeave` —
+    /// without touching the local grab, queued input or a carried file
+    /// drag. Shared by every release and by a retarget (H7, H8, H5).
+    async fn leave_active_peer(&mut self) {
+        self.grid.pending_exit_edges = None;
         // If we have an active client, notify them we're leaving
         if let Some(handle) = self.active_client.take() {
             let session = self.active_session.take();
@@ -2219,6 +3105,12 @@ impl CaptureTask {
             if let Some(session) = session {
                 self.release_peer_keys(handle, session, handover_serial)
                     .await;
+                // Buttons are only tracked for multi-hop (H7, H8); without a
+                // route table the leave stays exactly as in 002.
+                if self.grid.routes.is_some() {
+                    self.release_peer_buttons(handle, session, handover_serial)
+                        .await;
+                }
                 // Reset the modifier mask too. The peer's input-emulation
                 // layer keeps a separate XKB-style modifier state that's
                 // updated by KeyboardEvent::Modifiers, distinct from the
@@ -2272,9 +3164,291 @@ impl CaptureTask {
         self.active_handover_serial = None;
         self.modeling_disabled_for = None;
         self.peer_pressed_keys.clear();
+        self.grid.peer_pressed_buttons.clear();
         // Keep neither source state nor the previous session's mapping after
         // Leave; the next Begin snapshots both from scratch.
         self.command_ctrl_mapper.reset(false);
+    }
+
+    async fn release_peer_buttons(
+        &mut self,
+        handle: CaptureHandle,
+        session: ConnectionSession,
+        handover_serial: Option<u32>,
+    ) {
+        let buttons = self.grid.peer_pressed_buttons.drain().collect::<Vec<_>>();
+        for button in buttons {
+            let event = Event::Pointer(PointerEvent::Button {
+                time: 0,
+                button,
+                state: 0,
+            });
+            let button_up = match handover_serial {
+                Some(serial) => ProtoEvent::HandoverInput { serial, event },
+                None => ProtoEvent::Input(event),
+            };
+            if let Err(e) = self.conn.send_on_session(button_up, handle, session).await {
+                log::warn!("failed to send button-up to client {handle}: {e}");
+            }
+        }
+    }
+
+    /// `PeerRemoved` bookkeeping that needs no I/O.
+    fn forget_peer(&mut self, handle: CaptureHandle) {
+        if self.lock_recovery_client == Some(handle) {
+            self.lock_recovery_client = None;
+        }
+        self.grid.peer_settings.remove(&handle);
+        self.grid.cooldown.remove(&handle);
+        // A retarget away from a removed computer must not fall back to it.
+        if let Some(hop) = self.grid.hop.as_mut().filter(|hop| hop.prev == handle) {
+            hop.is_fallback = true;
+        }
+    }
+
+    /// Peer geometry feeds the wall-press model of the grab edge: only from
+    /// the computer entered through that edge, and only while modeling is on.
+    fn geometry_applies(&self, handle: CaptureHandle, session: ConnectionSession) -> bool {
+        self.active_client == Some(handle)
+            && self.grid.grab_handle == Some(handle)
+            && !self.grid.wall_model_suspended
+            && self.modeling_is_enabled(handle, session)
+    }
+
+    /// Controlled side: tell Service which report-only edge was hit.
+    fn report_edge(
+        &self,
+        registration: CaptureRegistration,
+        normalized_cursor: Option<(f32, f32)>,
+    ) {
+        if self.host_input_state != HostInputState::Unlocked {
+            return;
+        }
+        log::debug!(
+            "report-only edge {} of client {} hit",
+            registration.pos,
+            registration.handle
+        );
+        self.event_tx
+            .send(ICaptureEvent::EdgeReport {
+                handle: registration.handle,
+                side: from_capture_pos(registration.pos),
+                normalized_cursor,
+            })
+            .expect("channel closed");
+    }
+
+    /// Send an `ExitEdges` to the current target; a loss is covered by the
+    /// 100 ms resend.
+    async fn send_exit_edges(&self, event: ProtoEvent) {
+        let (Some(handle), Some(session)) = (self.active_client, self.active_session) else {
+            return;
+        };
+        if let Err(e) = self.conn.send_on_session(event, handle, session).await {
+            log::debug!("ExitEdges to client {handle} not sent yet: {e}");
+        }
+    }
+
+    async fn retry_pending_exit_edges(&self) {
+        if let Some((event, handle, session)) = self.exit_edges_retry() {
+            if let Err(e) = self.conn.send_on_session(event, handle, session).await {
+                log::debug!("ExitEdges retry to client {handle} failed: {e}");
+            }
+        }
+    }
+
+    /// H5/H6: check a retarget in progress; `failed` when the computer being
+    /// entered disconnected or a send to it failed.
+    async fn advance_hop(
+        &mut self,
+        capture: &mut InputCapture,
+        failed: bool,
+    ) -> Result<(), CaptureError> {
+        let Some(hop) = self.grid.hop else {
+            return Ok(());
+        };
+        match hop_timeout(&hop, Instant::now(), failed) {
+            HopTimeout::Wait => Ok(()),
+            HopTimeout::Release => {
+                log::info!(
+                    "releasing capture: falling back to client {} failed as well",
+                    hop.prev
+                );
+                self.release_capture(capture).await
+            }
+            HopTimeout::FallBack {
+                cool,
+                cool_until,
+                prev,
+                prev_session,
+                entry,
+                fraction,
+                next,
+            } => {
+                log::info!(
+                    "client {cool} did not take over; cooling it down and returning to client {prev}"
+                );
+                // It may have taken over and only the Ack got lost.
+                self.leave_active_peer().await;
+                let routable = self.routable_set();
+                if self.conn.current_session(prev) != Some(prev_session)
+                    || !routable.contains(&prev)
+                {
+                    self.grid.cooldown.insert(cool, cool_until);
+                    log::info!("releasing capture: client {prev} is gone as well");
+                    return self.release_capture(capture).await;
+                }
+                let (enter, exits) = self.enter_fallback(
+                    (cool, cool_until),
+                    (prev, prev_session),
+                    entry,
+                    fraction,
+                    next,
+                    &|h| routable.contains(&h),
+                );
+                if let Some(exits) = exits {
+                    self.send_exit_edges(exits).await;
+                }
+                if let Err(e) = self.conn.send_on_session(enter, prev, prev_session).await {
+                    log::info!("releasing capture: re-entering client {prev} failed: {e}");
+                    return self.release_capture(capture).await;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// H8: leave the current target and enter `to`, keeping the local grab.
+    async fn retarget(
+        &mut self,
+        capture: &mut InputCapture,
+        to: CaptureHandle,
+        side: roamkey_ipc::Position,
+        entry: roamkey_ipc::Position,
+        fraction: f32,
+    ) -> Result<(), CaptureError> {
+        let (Some(prev), Some(prev_session)) = (self.active_client, self.active_session) else {
+            return Ok(());
+        };
+        let Some(to_session) =
+            negotiated_capture_session(to, self.conn.current_session(to), &self.peer_capabilities)
+        else {
+            log::debug!("not retargeting to client {to}: no negotiated session");
+            return Ok(());
+        };
+        log::info!("retargeting from client {prev} ({side} edge) to client {to}");
+        self.leave_active_peer().await;
+        let pressed_keys = capture.pressed_keys_snapshot();
+        let routable = self.routable_set();
+        let (enter, exits) = self.enter_retarget(
+            (prev, prev_session),
+            (to, to_session),
+            side,
+            entry,
+            fraction,
+            &pressed_keys,
+            Instant::now(),
+            &|h| routable.contains(&h),
+        );
+        if let Some(exits) = exits {
+            self.send_exit_edges(exits).await;
+        }
+        if let Err(e) = self.conn.send_on_session(enter, to, to_session).await {
+            log::warn!("entering client {to} failed: {e}");
+            return self.advance_hop(capture, true).await;
+        }
+        Ok(())
+    }
+
+    /// An `EdgeExit` arrived from the current target (H7–H10, H16).
+    async fn handle_edge_exit(
+        &mut self,
+        capture: &mut InputCapture,
+        from: (CaptureHandle, ConnectionSession, u32),
+        side: roamkey_proto::Position,
+        fraction: Option<f32>,
+    ) -> Result<(), CaptureError> {
+        let (handle, _, serial) = from;
+        match edge_exit_gate(
+            self.state,
+            (
+                self.active_client,
+                self.active_session,
+                self.active_handover_serial,
+            ),
+            from,
+        ) {
+            EdgeExitGate::Stale => {
+                log::debug!("ignoring stale EdgeExit {serial} from client {handle}");
+                return Ok(());
+            }
+            EdgeExitGate::AwaitingAck => {
+                log::debug!("ignoring EdgeExit {serial} from client {handle} before its Ack");
+                return Ok(());
+            }
+            EdgeExitGate::Current => {}
+        }
+        let side = from_proto_pos(side);
+        let decision = {
+            let routable = self.routable_set();
+            let now = Instant::now();
+            #[cfg(target_os = "macos")]
+            let host_file_drag = input_capture::file_drag::preview().is_some();
+            #[cfg(not(target_os = "macos"))]
+            let host_file_drag = false;
+            let routable = |h| routable.contains(&h);
+            let cooling = |h| self.cooling(h, now);
+            let supports_file_drag = |h| {
+                self.conn.current_session(h).is_some_and(|session| {
+                    self.peer_capabilities
+                        .get(&(h, session))
+                        .is_some_and(|caps| caps & roamkey_proto::CAP_FILE_DRAG_V1 != 0)
+                })
+            };
+            let modifier_ok = |h| match self.crossing_modifier(h) {
+                None => true,
+                Some(modifier) => crossing_modifier_keys(modifier)
+                    .iter()
+                    .any(|key| capture.keys_pressed(&[*key])),
+            };
+            let ctx = ExitContext {
+                routable: &routable,
+                cooling: &cooling,
+                buttons: held_buttons(host_file_drag, &self.grid.peer_pressed_buttons),
+                supports_file_drag: &supports_file_drag,
+                modifier_ok: &modifier_ok,
+            };
+            exit_decision(self.grid.routes.as_ref(), handle, side, fraction, &ctx)
+        };
+        match decision {
+            ExitDecision::ReturnHost {
+                host_edge,
+                fraction,
+            } => {
+                // H7: the target already gave up ownership; answer with the
+                // usual cleanup and land on the edge facing it.
+                log::info!("releasing capture: client {handle} returned through its {side} edge");
+                self.pending_cross = None;
+                self.notify_peer_of_leave().await;
+                capture
+                    .release_to_edge(to_capture_pos(host_edge), fraction)
+                    .await
+            }
+            ExitDecision::Retarget {
+                to,
+                entry,
+                fraction,
+            } => self.retarget(capture, to, side, entry, fraction).await,
+            ExitDecision::Ignore(reason) => {
+                const DUR: Duration = Duration::from_millis(1000);
+                debounce!(
+                    PREV_EDGE_IGNORE_LOG,
+                    DUR,
+                    log::debug!("cursor stays on client {handle} at its {side} edge: {reason:?}")
+                );
+                Ok(())
+            }
+        }
     }
 
     fn start_user_activity(&mut self) {
@@ -2295,6 +3469,7 @@ impl CaptureTask {
 
 thread_local! {
     static PREV_LOG: Cell<Option<Instant>> = const { Cell::new(None) };
+    static PREV_EDGE_IGNORE_LOG: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -2331,6 +3506,33 @@ fn to_capture_pos(pos: roamkey_ipc::Position) -> input_capture::Position {
         roamkey_ipc::Position::Right => input_capture::Position::Right,
         roamkey_ipc::Position::Top => input_capture::Position::Top,
         roamkey_ipc::Position::Bottom => input_capture::Position::Bottom,
+    }
+}
+
+fn from_capture_pos(pos: input_capture::Position) -> roamkey_ipc::Position {
+    match pos {
+        input_capture::Position::Left => roamkey_ipc::Position::Left,
+        input_capture::Position::Right => roamkey_ipc::Position::Right,
+        input_capture::Position::Top => roamkey_ipc::Position::Top,
+        input_capture::Position::Bottom => roamkey_ipc::Position::Bottom,
+    }
+}
+
+fn from_proto_pos(pos: roamkey_proto::Position) -> roamkey_ipc::Position {
+    match pos {
+        roamkey_proto::Position::Left => roamkey_ipc::Position::Left,
+        roamkey_proto::Position::Right => roamkey_ipc::Position::Right,
+        roamkey_proto::Position::Top => roamkey_ipc::Position::Top,
+        roamkey_proto::Position::Bottom => roamkey_ipc::Position::Bottom,
+    }
+}
+
+fn ipc_to_proto_pos(pos: roamkey_ipc::Position) -> roamkey_proto::Position {
+    match pos {
+        roamkey_ipc::Position::Left => roamkey_proto::Position::Left,
+        roamkey_ipc::Position::Right => roamkey_proto::Position::Right,
+        roamkey_ipc::Position::Top => roamkey_proto::Position::Top,
+        roamkey_ipc::Position::Bottom => roamkey_proto::Position::Bottom,
     }
 }
 
@@ -2376,7 +3578,7 @@ mod command_ctrl_tests {
         capture_task_with_events(active_client).0
     }
 
-    fn capture_task_with_events(
+    pub(super) fn capture_task_with_events(
         active_client: Option<CaptureHandle>,
     ) -> (CaptureTask, Receiver<ICaptureEvent>) {
         let cert = webrtc_dtls::crypto::Certificate::generate_self_signed([
@@ -2415,6 +3617,11 @@ mod command_ctrl_tests {
             peer_pressed_keys: Default::default(),
             #[cfg(target_os = "macos")]
             user_activity: Default::default(),
+            grid: GridState {
+                // Before any retarget the grab target is the one controlled.
+                grab_handle: active_client,
+                ..Default::default()
+            },
         };
         (task, event_rx)
     }
@@ -3100,5 +4307,725 @@ mod lock_recovery_tests {
             ProtoHostInputState::Unlocked,
             8,
         ));
+    }
+}
+
+/// Multi-hop crossing (feature 003, data-model 3.2): one test per row of
+/// the H1–H16 table, on the synchronous state transitions the async loop
+/// drives, plus the "no route table means 002" guarantee.
+#[cfg(test)]
+mod multihop_tests {
+    use super::command_ctrl_tests::capture_task_with_events;
+    use super::*;
+    use crate::route;
+    use futures::FutureExt;
+    use roamkey_ipc::Position as Side;
+    use roamkey_ipc::arrangement::Cell as GridCell;
+    use scancode::Linux::{KeyA, KeyLeftShift};
+
+    const B: CaptureHandle = 1;
+    const C: CaptureHandle = 2;
+    const B_SESSION: ConnectionSession = 11;
+    const C_SESSION: ConnectionSession = 21;
+    const B_SERIAL: u32 = 29;
+
+    /// Host – B – C in a row to the right of the host.
+    fn row_table() -> RouteTable {
+        RouteTable::from_cells([(B, GridCell::new(1, 0)), (C, GridCell::new(2, 0))])
+    }
+
+    fn both(h: CaptureHandle) -> bool {
+        h == B || h == C
+    }
+
+    fn nobody(_: CaptureHandle) -> bool {
+        false
+    }
+
+    fn mods(depressed: u32) -> Event {
+        Event::Keyboard(KeyboardEvent::Modifiers {
+            depressed,
+            latched: 0,
+            locked: 0,
+            group: 0,
+        })
+    }
+
+    fn key_down(key: scancode::Linux) -> Event {
+        Event::Keyboard(KeyboardEvent::Key {
+            time: 0,
+            key: key as u32,
+            state: 1,
+        })
+    }
+
+    /// The host is sending to B, grabbed through its right barrier.
+    fn sending_to_b(routes: Option<RouteTable>) -> (CaptureTask, Receiver<ICaptureEvent>) {
+        let (mut task, events) = capture_task_with_events(Some(B));
+        let barrier = task.add_capture(B, Position::Right, CaptureType::Default, false, None);
+        task.grid.grab_barrier = Some(barrier);
+        task.state = State::Sending;
+        task.active_handover_serial = Some(B_SERIAL);
+        task.next_handover_serial = B_SERIAL;
+        task.grid.routes = routes;
+        for (handle, session) in [(B, B_SESSION), (C, C_SESSION)] {
+            task.peer_capabilities
+                .insert((handle, session), ROUTABLE_CAPABILITIES);
+        }
+        (task, events)
+    }
+
+    fn ctx_with<'a>(
+        routable: &'a dyn Fn(CaptureHandle) -> bool,
+        cooling: &'a dyn Fn(CaptureHandle) -> bool,
+        buttons: HeldButtons,
+        file_drag: &'a dyn Fn(CaptureHandle) -> bool,
+        modifier_ok: &'a dyn Fn(CaptureHandle) -> bool,
+    ) -> ExitContext<'a> {
+        ExitContext {
+            routable,
+            cooling,
+            buttons,
+            supports_file_drag: file_drag,
+            modifier_ok,
+        }
+    }
+
+    /// Retarget B → C through B's right edge at 0.4, Shift held.
+    fn retarget_to_c(task: &mut CaptureTask, now: Instant) -> (ProtoEvent, Option<ProtoEvent>) {
+        task.grid.last_modifiers = Some(mods(SHIFT_MASK));
+        task.active_client = None; // left B (leave_active_peer)
+        task.active_session = None;
+        task.active_handover_serial = None;
+        task.enter_retarget(
+            (B, B_SESSION),
+            (C, C_SESSION),
+            Side::Right,
+            Side::Left,
+            0.4,
+            &[KeyLeftShift],
+            now,
+            &both,
+        )
+    }
+
+    fn next_event(events: &mut Receiver<ICaptureEvent>) -> Option<ICaptureEvent> {
+        events.recv().now_or_never().flatten()
+    }
+
+    #[test]
+    fn h1_begin_with_routes_announces_exits_of_a_routable_target() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        task.grid.rev = 3;
+        let event = task.arm_exit_edges(B, B_SESSION, B_SERIAL, &both);
+        // C behind B's right edge reports; the host lies on B's left.
+        assert!(matches!(
+            event,
+            Some(ProtoEvent::ExitEdges {
+                serial: B_SERIAL,
+                rev: 3,
+                report_mask,
+                host_side: Some(roamkey_proto::Position::Left),
+            }) if report_mask == route::mask_bit(Side::Right)
+        ));
+        let pending = task.grid.pending_exit_edges.expect("queued for resend");
+        assert!(!pending.acked);
+        assert_eq!((pending.handle, pending.session), (B, B_SESSION));
+
+        // Not routable (e.g. Hello without CAP_GRID_V1): nothing is sent.
+        assert!(
+            task.arm_exit_edges(B, B_SESSION, B_SERIAL, &nobody)
+                .is_none()
+        );
+        assert_eq!(task.grid.pending_exit_edges, None);
+
+        // A grab target outside the table only gets its entry side back.
+        task.grid.routes = Some(RouteTable::default());
+        let Some(ProtoEvent::ExitEdges {
+            report_mask,
+            host_side,
+            ..
+        }) = task.arm_exit_edges(B, B_SESSION, B_SERIAL, &both)
+        else {
+            panic!("routable target gets ExitEdges");
+        };
+        assert_eq!(report_mask, 0);
+        assert!(matches!(host_side, Some(roamkey_proto::Position::Left)));
+    }
+
+    #[test]
+    fn h2_input_waiting_for_the_new_target_is_queued_up_to_the_bound() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        retarget_to_c(&mut task, Instant::now());
+        assert!(task.pending_input.push(key_down(KeyA)));
+        assert_eq!(task.pending_input.events.len(), 3);
+        while task.pending_input.events.len() < MAX_PENDING_INPUT_EVENTS {
+            assert!(task.pending_input.push(key_down(KeyA)));
+        }
+        // Full: the caller releases rather than dropping input.
+        assert!(!task.pending_input.push(key_down(KeyA)));
+        assert_eq!(task.pending_input.events[0], key_down(KeyLeftShift));
+    }
+
+    #[test]
+    fn h3_without_hop_the_tick_resends_unacknowledged_exit_edges() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        task.state = State::WaitingForAck;
+        assert!(task.arm_exit_edges(B, B_SESSION, B_SERIAL, &both).is_some());
+        assert!(task.grid.hop.is_none());
+        assert!(matches!(
+            task.exit_edges_retry(),
+            Some((
+                ProtoEvent::ExitEdges {
+                    serial: B_SERIAL,
+                    ..
+                },
+                B,
+                B_SESSION
+            ))
+        ));
+
+        assert!(task.exit_edges_acked(B, B_SESSION, B_SERIAL, task.grid.rev));
+        assert!(task.exit_edges_retry().is_none());
+
+        // Only the current target's exits are resent.
+        task.grid.pending_exit_edges.as_mut().unwrap().acked = false;
+        task.active_session = Some(B_SESSION + 1);
+        assert!(task.exit_edges_retry().is_none());
+    }
+
+    #[test]
+    fn h4_ack_of_the_new_target_completes_the_retarget() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        retarget_to_c(&mut task, Instant::now());
+        let serial = task.active_handover_serial.unwrap();
+        assert!(task.grid.hop.is_some());
+
+        assert!(!task.accept_handover_ack(C, C_SESSION, serial.wrapping_add(1), true));
+        assert!(!task.accept_handover_ack(B, B_SESSION, serial, true));
+        assert_eq!(task.state, State::WaitingForAck);
+
+        assert!(task.accept_handover_ack(C, C_SESSION, serial, true));
+        assert_eq!(task.state, State::Sending);
+        assert!(task.grid.hop.is_none());
+        assert!(task.pending_handover.is_none());
+        // The queued keys are still there for the flush.
+        assert_eq!(task.pending_input.events.len(), 2);
+    }
+
+    #[test]
+    fn h5_unacknowledged_retarget_falls_back_to_the_previous_computer() {
+        let (mut task, mut events) = sending_to_b(Some(row_table()));
+        let start = Instant::now();
+        retarget_to_c(&mut task, start);
+        assert!(matches!(
+            next_event(&mut events),
+            Some(ICaptureEvent::ClientEntered(C))
+        ));
+        let c_serial = task.active_handover_serial.unwrap();
+        let hop = task.grid.hop.unwrap();
+        assert_eq!(hop_timeout(&hop, start, false), HopTimeout::Wait);
+
+        let late = start + route::HOP_ACK_TIMEOUT + Duration::from_millis(1);
+        let HopTimeout::FallBack {
+            cool,
+            cool_until,
+            prev,
+            prev_session,
+            entry,
+            fraction,
+            next,
+        } = hop_timeout(&hop, late, false)
+        else {
+            panic!("600 ms without Ack falls back");
+        };
+        assert_eq!((cool, prev, prev_session), (C, B, B_SESSION));
+        let (enter, exits) = task.enter_fallback(
+            (cool, cool_until),
+            (prev, prev_session),
+            entry,
+            fraction,
+            next,
+            &both,
+        );
+        assert_eq!(task.active_client, Some(B));
+        assert_eq!(task.active_session, Some(B_SESSION));
+        let serial = task.active_handover_serial.unwrap();
+        assert_ne!(serial, c_serial, "re-entry uses a new serial");
+        // Back in through the edge the cursor left B by, same fraction.
+        assert!(matches!(
+            enter,
+            ProtoEvent::HandoverEnter {
+                serial: s,
+                pos: roamkey_proto::Position::Right,
+                cross_fraction: Some(f),
+            } if s == serial && f == 0.4
+        ));
+        assert!(matches!(exits, Some(ProtoEvent::ExitEdges { serial: s, .. }) if s == serial));
+        assert!(task.cooling(C, late));
+        assert!(!task.cooling(C, cool_until));
+        assert!(task.grid.hop.unwrap().is_fallback);
+        // Queued input is kept for B.
+        assert_eq!(task.pending_input.events.len(), 2);
+        assert!(matches!(
+            next_event(&mut events),
+            Some(ICaptureEvent::ClientEntered(B))
+        ));
+    }
+
+    #[test]
+    fn h6_a_failed_fallback_releases() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        let start = Instant::now();
+        retarget_to_c(&mut task, start);
+        // A send failure or disconnect of the target counts immediately.
+        assert!(task.hop_in_flight_for(C, C_SESSION));
+        assert!(!task.hop_in_flight_for(C, C_SESSION + 1));
+        let mut hop = task.grid.hop.unwrap();
+        assert!(matches!(
+            hop_timeout(&hop, start, true),
+            HopTimeout::FallBack { .. }
+        ));
+        hop.is_fallback = true;
+        assert_eq!(hop_timeout(&hop, start, true), HopTimeout::Release);
+        let late = start + route::HOP_ACK_TIMEOUT;
+        assert_eq!(hop_timeout(&hop, late, false), HopTimeout::Release);
+    }
+
+    #[test]
+    fn h7_edge_exit_towards_the_host_returns_at_the_reported_fraction() {
+        let (task, _events) = sending_to_b(Some(row_table()));
+        assert_eq!(
+            edge_exit_gate(
+                task.state,
+                (
+                    task.active_client,
+                    task.active_session,
+                    task.active_handover_serial
+                ),
+                (B, B_SESSION, B_SERIAL),
+            ),
+            EdgeExitGate::Current
+        );
+        let ctx = ctx_with(&both, &nobody, HeldButtons::None, &both, &both);
+        // Host is on B's left: land on the host's right edge (facing B).
+        assert_eq!(
+            exit_decision(Some(&row_table()), B, Side::Left, Some(0.3), &ctx),
+            ExitDecision::ReturnHost {
+                host_edge: Side::Right,
+                fraction: Some(0.3),
+            }
+        );
+        // A target missing from the table only has its host side to leave by.
+        assert_eq!(
+            exit_decision(Some(&RouteTable::default()), B, Side::Left, None, &ctx),
+            ExitDecision::ReturnHost {
+                host_edge: Side::Right,
+                fraction: None,
+            }
+        );
+    }
+
+    #[test]
+    fn h8_retarget_switches_target_requeues_held_keys_and_reports_entry() {
+        let (mut task, mut events) = sending_to_b(Some(row_table()));
+        task.set_command_as_ctrl(C, true);
+        let ctx = ctx_with(&both, &nobody, HeldButtons::None, &both, &both);
+        assert_eq!(
+            exit_decision(Some(&row_table()), B, Side::Right, Some(0.4), &ctx),
+            ExitDecision::Retarget {
+                to: C,
+                entry: Side::Left,
+                fraction: 0.4,
+            }
+        );
+        let now = Instant::now();
+        let (enter, exits) = retarget_to_c(&mut task, now);
+        let serial = task.active_handover_serial.unwrap();
+        assert_ne!(serial, B_SERIAL);
+        assert_eq!(task.active_client, Some(C));
+        assert_eq!(task.active_session, Some(C_SESSION));
+        assert_eq!(task.grid.grab_handle, Some(B), "the grab stays on B's edge");
+        assert_eq!(task.state, State::WaitingForAck);
+        assert!(matches!(
+            enter,
+            ProtoEvent::HandoverEnter {
+                serial: s,
+                pos: roamkey_proto::Position::Left,
+                cross_fraction: Some(f),
+            } if s == serial && f == 0.4
+        ));
+        // C: B (routable) on its left reports; the host is hidden behind B.
+        assert!(matches!(
+            exits,
+            Some(ProtoEvent::ExitEdges {
+                serial: s,
+                rev,
+                report_mask,
+                host_side: None,
+            }) if s == serial && rev == task.grid.rev && report_mask == route::mask_bit(Side::Left)
+        ));
+        assert_eq!(
+            task.pending_input.events,
+            VecDeque::from([key_down(KeyLeftShift), mods(SHIFT_MASK)])
+        );
+        assert_eq!(
+            task.command_ctrl_mapper.enabled,
+            cfg!(target_os = "macos"),
+            "mapping follows C's settings"
+        );
+        let hop = task.grid.hop.expect("hop in progress");
+        assert_eq!((hop.prev, hop.prev_session, hop.to), (B, B_SESSION, C));
+        assert_eq!(
+            (hop.side, hop.fraction, hop.is_fallback),
+            (Side::Right, 0.4, false)
+        );
+        assert!(matches!(
+            next_event(&mut events),
+            Some(ICaptureEvent::ClientEntered(C))
+        ));
+    }
+
+    #[test]
+    fn h9_unmet_preconditions_leave_the_cursor_inside() {
+        let table = row_table();
+        let decide = |ctx: &ExitContext<'_>| exit_decision(Some(&table), B, Side::Right, None, ctx);
+        let cooling = |h: CaptureHandle| h == C;
+        assert_eq!(
+            decide(&ctx_with(&both, &cooling, HeldButtons::None, &both, &both)),
+            ExitDecision::Ignore(route::IgnoreReason::CoolingDown)
+        );
+        assert_eq!(held_buttons(false, &HashSet::from([1])), HeldButtons::Plain);
+        assert_eq!(held_buttons(false, &HashSet::new()), HeldButtons::None);
+        assert_eq!(
+            held_buttons(true, &HashSet::new()),
+            HeldButtons::HostFileDrag
+        );
+        assert_eq!(
+            decide(&ctx_with(&both, &nobody, HeldButtons::Plain, &both, &both)),
+            ExitDecision::Ignore(route::IgnoreReason::ButtonsHeld)
+        );
+        assert_eq!(
+            decide(&ctx_with(
+                &both,
+                &nobody,
+                HeldButtons::HostFileDrag,
+                &nobody,
+                &both
+            )),
+            ExitDecision::Ignore(route::IgnoreReason::FileDragUnsupported)
+        );
+        assert!(matches!(
+            decide(&ctx_with(
+                &both,
+                &nobody,
+                HeldButtons::HostFileDrag,
+                &both,
+                &both
+            )),
+            ExitDecision::Retarget { to: C, .. }
+        ));
+        assert_eq!(
+            decide(&ctx_with(&both, &nobody, HeldButtons::None, &both, &nobody)),
+            ExitDecision::Ignore(route::IgnoreReason::ModifierNotHeld)
+        );
+        let ctx = ctx_with(&both, &nobody, HeldButtons::None, &both, &both);
+        assert_eq!(
+            exit_decision(Some(&table), B, Side::Top, None, &ctx),
+            ExitDecision::Ignore(route::IgnoreReason::NoNeighbor)
+        );
+    }
+
+    #[test]
+    fn h10_edge_exit_before_the_ack_is_ignored() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        task.state = State::WaitingForAck;
+        assert_eq!(
+            edge_exit_gate(
+                task.state,
+                (
+                    task.active_client,
+                    task.active_session,
+                    task.active_handover_serial
+                ),
+                (B, B_SESSION, B_SERIAL),
+            ),
+            EdgeExitGate::AwaitingAck
+        );
+    }
+
+    #[test]
+    fn h11_release_tears_down_the_deferred_grab_barrier() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        let barrier = task.grid.grab_barrier.unwrap();
+        // Destroy while grabbing: nothing to tear down now, events still route.
+        assert!(task.remove_capture(B).is_empty());
+        assert_eq!(task.try_get_pos(B), None);
+        assert_eq!(task.registration(barrier).map(|r| r.handle), Some(B));
+        assert_eq!(task.grab_pos(), Some(Position::Right));
+        assert!(task.take_deferred_destroys().is_empty());
+
+        // Any release ends the grab (release_capture → notify_peer_of_leave).
+        task.end_grab();
+        let deferred = task.take_deferred_destroys();
+        assert_eq!(deferred.len(), 1);
+        assert_eq!(deferred[0].barrier, barrier);
+        assert_eq!(task.registration(barrier), None);
+
+        // A barrier that is not grabbing goes at once.
+        let other = task.add_capture(C, Position::Left, CaptureType::Default, false, None);
+        assert_eq!(
+            task.remove_capture(C).first().map(|r| r.barrier),
+            Some(other)
+        );
+    }
+
+    #[test]
+    fn h12_target_disconnect_without_hop_releases_as_before() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        assert!(!task.hop_in_flight_for(B, B_SESSION));
+        assert!(task.clear_failed_session(B, B_SESSION));
+        assert_eq!(task.active_client, None);
+        assert_eq!(task.grid.grab_handle, None);
+        assert_eq!(task.grid.grab_barrier, None);
+        assert_eq!(task.grid.pending_exit_edges, None);
+    }
+
+    #[test]
+    fn h13_new_routes_bump_rev_and_resend_only_changed_exits() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        assert!(task.arm_exit_edges(B, B_SESSION, B_SERIAL, &both).is_some());
+        let rev = task.grid.rev;
+        assert!(task.exit_edges_acked(B, B_SESSION, B_SERIAL, rev));
+
+        // Same exits: rev moves on, nothing to resend.
+        assert!(task.apply_routes(row_table(), &both).is_none());
+        assert_eq!(task.grid.rev, rev.wrapping_add(1));
+
+        // C goes offline: B's right side no longer reports.
+        let changed = task.apply_routes(row_table(), &|h| h == B);
+        let rev2 = rev.wrapping_add(2);
+        assert!(matches!(
+            changed,
+            Some(ProtoEvent::ExitEdges {
+                serial: B_SERIAL,
+                rev: r,
+                report_mask: 0,
+                host_side: Some(roamkey_proto::Position::Left),
+            }) if r == rev2
+        ));
+        assert!(!task.exit_edges_acked(B, B_SESSION, B_SERIAL, rev));
+        assert!(task.exit_edges_acked(B, B_SESSION, B_SERIAL, rev2));
+
+        // Idle: only the counter moves.
+        task.clear_failed_session(B, B_SESSION);
+        assert!(task.apply_routes(row_table(), &both).is_none());
+        assert_eq!(task.grid.rev, rev.wrapping_add(3));
+    }
+
+    #[test]
+    fn h13_first_route_table_during_a_grab_announces_exits() {
+        let (mut task, _events) = sending_to_b(None);
+        assert!(matches!(
+            task.apply_routes(row_table(), &both),
+            Some(ProtoEvent::ExitEdges {
+                serial: B_SERIAL,
+                rev: 1,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn h14_a_legacy_target_keeps_the_002_path() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        task.peer_capabilities.insert(
+            (B, B_SESSION),
+            CAP_ATOMIC_HANDOVER | CAP_TRANSACTIONAL_HANDOVER,
+        );
+        assert!(!routable_peer(B, Some(B_SESSION), &task.peer_capabilities));
+        assert!(routable_peer(C, Some(C_SESSION), &task.peer_capabilities));
+        assert!(!routable_peer(C, None, &task.peer_capabilities));
+        // No ExitEdges, so it builds its return barrier on the entry edge and
+        // leaves through HandoverLeave/Leave as before.
+        let caps = task.peer_capabilities.clone();
+        let legacy = |h| routable_peer(h, Some(B_SESSION), &caps);
+        assert!(
+            task.arm_exit_edges(B, B_SESSION, B_SERIAL, &legacy)
+                .is_none()
+        );
+        assert!(accepts_peer_event(
+            Some(C),
+            B,
+            &ProtoEvent::HandoverLeave {
+                serial: B_SERIAL,
+                mode: LEAVE_RELEASE_ONLY,
+            }
+        ));
+    }
+
+    #[test]
+    fn h15_group_frames_from_other_computers_pass() {
+        let layout = ProtoEvent::GroupLayout(roamkey_proto::GroupLayoutPart {
+            epoch: 1,
+            seq: 2,
+            part: 0,
+            parts: 1,
+            host_fp: [0; 32],
+            entries: Vec::new(),
+        });
+        let control = ProtoEvent::GroupControl(roamkey_proto::GroupControl {
+            id: 7,
+            op: roamkey_proto::GroupOp::TakeoverRequest,
+        });
+        for event in [&layout, &control] {
+            assert!(passes_inactive_peer_filter(event));
+            assert!(accepts_peer_event(Some(C), B, event));
+        }
+    }
+
+    #[test]
+    fn h15_h16_while_controlling_c_group_control_from_b_passes_and_its_edge_exit_drops() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        retarget_to_c(&mut task, Instant::now());
+        let c_serial = task.active_handover_serial.unwrap();
+        assert!(task.accept_handover_ack(C, C_SESSION, c_serial, true));
+        assert_eq!(task.active_client, Some(C));
+
+        let layout_ack = ProtoEvent::GroupControl(roamkey_proto::GroupControl {
+            id: 0,
+            op: roamkey_proto::GroupOp::LayoutAck { epoch: 1, seq: 4 },
+        });
+        assert!(accepts_peer_event(task.active_client, B, &layout_ack));
+
+        let late_exit = ProtoEvent::EdgeExit {
+            serial: B_SERIAL,
+            side: roamkey_proto::Position::Right,
+            fraction: Some(0.5),
+        };
+        assert!(!accepts_peer_event(task.active_client, B, &late_exit));
+        // Even past the filter it would not match the current crossing.
+        assert_eq!(
+            edge_exit_gate(
+                task.state,
+                (
+                    task.active_client,
+                    task.active_session,
+                    task.active_handover_serial
+                ),
+                (B, B_SESSION, B_SERIAL),
+            ),
+            EdgeExitGate::Stale
+        );
+    }
+
+    #[test]
+    fn h16_exit_messages_of_a_former_target_are_dropped() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        let rev = task.grid.rev;
+        retarget_to_c(&mut task, Instant::now());
+        let ack = ProtoEvent::ExitEdgesAck {
+            serial: B_SERIAL,
+            rev,
+        };
+        assert!(!passes_inactive_peer_filter(&ack));
+        assert!(!accepts_peer_event(Some(C), B, &ack));
+        assert!(!task.exit_edges_acked(B, B_SESSION, B_SERIAL, rev));
+        // The current target's own messages pass.
+        assert!(accepts_peer_event(Some(C), C, &ack));
+    }
+
+    #[test]
+    fn without_a_route_table_everything_stays_as_in_002() {
+        let (mut task, _events) = sending_to_b(None);
+        // No ExitEdges, nothing to resend, wall-press model untouched.
+        assert!(task.arm_exit_edges(B, B_SESSION, B_SERIAL, &both).is_none());
+        assert!(task.exit_edges_retry().is_none());
+        assert!(!task.grid.wall_model_suspended);
+        // Every EdgeExit returns to the host on the edge facing the target.
+        let ctx = ctx_with(&both, &nobody, HeldButtons::None, &both, &both);
+        assert_eq!(
+            exit_decision(None, B, Side::Right, Some(0.2), &ctx),
+            ExitDecision::ReturnHost {
+                host_edge: Side::Left,
+                fraction: Some(0.2),
+            }
+        );
+        // Settings from Create behave as the per-barrier copy did.
+        task.add_capture(
+            C,
+            Position::Left,
+            CaptureType::Default,
+            true,
+            Some(CrossingModifier::Alt),
+        );
+        assert!(task.command_as_ctrl(C));
+        assert_eq!(task.crossing_modifier(C), Some(CrossingModifier::Alt));
+        assert_eq!(
+            task.crossing_modifier_at(Position::Left),
+            Some(CrossingModifier::Alt)
+        );
+        // Destroy + PeerRemoved (as Service now sends them) release B; only
+        // then is its barrier torn down.
+        assert!(task.remove_capture(B).is_empty());
+        task.forget_peer(B);
+        assert!(task.clear_failed_session(B, B_SESSION));
+        assert_eq!(task.take_deferred_destroys().len(), 1);
+        assert_eq!(task.grid.report_only, HashSet::new());
+    }
+
+    #[test]
+    fn peer_settings_exist_without_a_barrier() {
+        let (mut task, _events) = capture_task_with_events(None);
+        task.set_peer_settings(
+            C,
+            PeerSettings {
+                command_as_ctrl: true,
+                crossing_modifier: Some(CrossingModifier::Shift),
+            },
+        );
+        assert!(task.command_as_ctrl(C));
+        assert_eq!(task.crossing_modifier(C), Some(CrossingModifier::Shift));
+        task.forget_peer(C);
+        assert_eq!(task.peer_settings(C), PeerSettings::default());
+    }
+
+    #[test]
+    fn removing_the_previous_computer_prevents_falling_back_to_it() {
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        retarget_to_c(&mut task, Instant::now());
+        task.forget_peer(B);
+        assert!(task.grid.hop.unwrap().is_fallback);
+    }
+
+    #[test]
+    fn report_only_is_wanted_only_without_a_default_barrier_on_the_edge() {
+        let (mut task, _events) = capture_task_with_events(None);
+        task.add_capture(B, Position::Top, CaptureType::ExitReport, false, None);
+        assert!(task.wants_report_only(Position::Top));
+        task.add_capture(C, Position::Top, CaptureType::Default, false, None);
+        assert!(!task.wants_report_only(Position::Top));
+        assert!(!task.wants_report_only(Position::Left));
+    }
+
+    #[test]
+    fn retarget_queue_presses_held_keys_then_modifiers() {
+        assert_eq!(
+            retarget_queue(&[KeyLeftShift, KeyA], Some(&mods(SHIFT_MASK))),
+            vec![key_down(KeyLeftShift), key_down(KeyA), mods(SHIFT_MASK)]
+        );
+        assert!(retarget_queue(&[], None).is_empty());
+        let mut buttons = HashSet::new();
+        let button = |state| {
+            Event::Pointer(PointerEvent::Button {
+                time: 0,
+                button: 0x110,
+                state,
+            })
+        };
+        update_peer_pressed_buttons(&mut buttons, &button(1));
+        assert!(buttons.contains(&0x110));
+        update_peer_pressed_buttons(&mut buttons, &button(0));
+        assert!(buttons.is_empty());
     }
 }

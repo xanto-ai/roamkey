@@ -92,9 +92,10 @@ pub(crate) fn diff_barriers(
     BarrierDiff { destroy, create }
 }
 
-/// Same rule as the handover serials in `emulation.rs`: newer within half
-/// the `u32` range, so wrapping counters keep working.
-fn serial_is_newer(candidate: u32, current: u32) -> bool {
+/// Whether `candidate` is newer than `current`: ahead by less than half the
+/// `u32` range, so wrapping counters keep working. Shared by the handover
+/// serials in `emulation.rs` and the `ExitEdges` `(serial, rev)` order.
+pub(crate) fn serial_is_newer(candidate: u32, current: u32) -> bool {
     candidate != current && candidate.wrapping_sub(current) < (1 << 31)
 }
 

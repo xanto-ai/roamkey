@@ -1,6 +1,8 @@
 use crate::config::local_commit;
+use crate::exit_edges::{EdgeReportLimiter, accept_exit_edges, serial_is_newer};
 use crate::file_transfer::paste_filter::{PasteFilter, PasteKey};
 use crate::listen::{ListenEvent, ListenerCreationError, ListenerSession, RoamKeyListener};
+use crate::route::ExitSpec;
 use futures::StreamExt;
 use input_emulation::{
     EdgeWarpOutcome, EmulationHandle, InputEmulation, InputEmulationError, ReceivePostProcessing,
@@ -12,7 +14,7 @@ use input_event::{
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::IncomingPeerConfig;
 use roamkey_proto::{
-    CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload, HandoverWarpStatus, HostInputState,
+    CAP_GRID_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload, HandoverWarpStatus, HostInputState,
     LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
 };
 use std::{
@@ -194,10 +196,6 @@ fn accept_host_input_state(
     }
 }
 
-fn serial_is_newer(candidate: u32, current: u32) -> bool {
-    candidate != current && candidate.wrapping_sub(current) < (1 << 31)
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum HandoverDisposition {
     Apply,
@@ -227,6 +225,129 @@ fn handover_leave_revokes(completed: Option<u32>, owner: Option<u32>, candidate:
         HandoverDisposition::Apply => true,
         HandoverDisposition::Reack => owner == Some(candidate),
         HandoverDisposition::DropStale => false,
+    }
+}
+
+/// Whether a session runs the multi-hop exit protocol (contracts 5.5): the
+/// peer's Hello carried both `CAP_TRANSACTIONAL_HANDOVER` and `CAP_GRID_V1`.
+/// This side always advertises `CAP_GRID_V1` (`PROTOCOL_CAPABILITIES`).
+fn grid_session(capabilities: Option<u32>) -> bool {
+    const REQUIRED: u32 = CAP_TRANSACTIONAL_HANDOVER | CAP_GRID_V1;
+    capabilities.is_some_and(|capabilities| capabilities & REQUIRED == REQUIRED)
+}
+
+/// The exit spec last accepted on one listener session, with the
+/// `(serial, rev)` of the `ExitEdges` it came from (data-model E09).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct StoredExits {
+    serial: u32,
+    rev: u32,
+    spec: ExitSpec,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ExitEdgesDisposition {
+    /// Not the current session, or not a grid session: drop silently.
+    Drop,
+    /// Acknowledge (duplicates and older ones too). `store` when it replaces
+    /// the stored spec; `notify` when stored and its serial currently owns
+    /// input, i.e. the barriers of the live crossing must change.
+    Ack { store: bool, notify: bool },
+}
+
+fn classify_exit_edges(
+    session_current: bool,
+    capabilities: Option<u32>,
+    stored: Option<&StoredExits>,
+    owner: Option<u32>,
+    serial: u32,
+    rev: u32,
+) -> ExitEdgesDisposition {
+    if !session_current || !grid_session(capabilities) {
+        return ExitEdgesDisposition::Drop;
+    }
+    let store = accept_exit_edges(stored.map(|s| (s.serial, s.rev)), serial, rev);
+    ExitEdgesDisposition::Ack {
+        store,
+        notify: store && owner == Some(serial),
+    }
+}
+
+/// Exits for the `Entered` of handover `serial`: only a spec the host sent
+/// for that very serial (it may arrive just before the `HandoverEnter`).
+fn exits_for_entry(stored: Option<&StoredExits>, serial: u32) -> Option<ExitSpec> {
+    stored.filter(|s| s.serial == serial).map(|s| s.spec)
+}
+
+/// A fraction the wire accepts (finite, within `0..=1`), else none: the
+/// peer's decoder rejects the whole frame for an invalid one.
+fn wire_fraction(fraction: Option<f32>) -> Option<f32> {
+    fraction.filter(|f| f.is_finite() && (0.0..=1.0).contains(f))
+}
+
+/// The report-only `EdgeExit` for a hit on `side`. Only while this session
+/// owns input under a real (non-zero) serial on a grid session; it does not
+/// revoke ownership. Returns the serial for the caller's rate limit
+/// (`EdgeReportLimiter`) together with the event.
+fn edge_report_event(
+    capabilities: Option<u32>,
+    owner: Option<u32>,
+    side: roamkey_ipc::Position,
+    fraction: Option<f32>,
+) -> Option<(u32, ProtoEvent)> {
+    let serial = owner.filter(|&serial| serial != 0)?;
+    grid_session(capabilities).then(|| {
+        (
+            serial,
+            ProtoEvent::EdgeExit {
+                serial,
+                side: to_proto_pos(side),
+                fraction: wire_fraction(fraction),
+            },
+        )
+    })
+}
+
+/// What a transactional session sends when the local pointer crossed its
+/// return barrier (contracts 9.3): a returning file drag first; otherwise an
+/// `EdgeExit` when the exit side is known, this is a plain release and the
+/// peer speaks `CAP_GRID_V1`; otherwise the 002 `HandoverLeave`.
+fn release_leave_event(
+    serial: u32,
+    handover: bool,
+    capabilities: u32,
+    drag: Option<(u64, Option<input_event::DragPreview>)>,
+    side: Option<roamkey_ipc::Position>,
+    fraction: Option<f32>,
+) -> ProtoEvent {
+    let drag = drag.filter(|_| !handover && capabilities & roamkey_proto::CAP_FILE_DRAG_V1 != 0);
+    if let Some((offer_id, image)) = drag {
+        let supports_preview = capabilities & roamkey_proto::CAP_DRAG_PREVIEW_V1 != 0;
+        return match image.filter(|_| supports_preview) {
+            Some(preview) => ProtoEvent::FilePreview {
+                serial,
+                return_offer: std::num::NonZeroU64::new(offer_id),
+                preview,
+            },
+            None => ProtoEvent::FileReturn { serial, offer_id },
+        };
+    }
+    // Serial 0 marks a legacy `Enter`; the wire rejects it in `EdgeExit`.
+    let grid = !handover && serial != 0 && capabilities & CAP_GRID_V1 != 0;
+    match side.filter(|_| grid) {
+        Some(side) => ProtoEvent::EdgeExit {
+            serial,
+            side: to_proto_pos(side),
+            fraction: wire_fraction(fraction),
+        },
+        None => ProtoEvent::HandoverLeave {
+            serial,
+            mode: if handover {
+                LEAVE_HANDOVER
+            } else {
+                LEAVE_RELEASE_ONLY
+            },
+        },
     }
 }
 
@@ -267,6 +388,30 @@ pub(crate) enum EmulationEvent {
         pos: roamkey_ipc::Position,
         /// certificate fingerprint of the connection
         fingerprint: String,
+        /// Exits the host sent for this very handover serial (`ExitEdges`
+        /// may precede `HandoverEnter`); `None` if none arrived yet.
+        #[allow(dead_code)] // 003-R3
+        exits: Option<ExitSpec>,
+        /// The session speaks `CAP_GRID_V1`: barriers then follow `exits`
+        /// only, never the entry side (data-model 3.4).
+        #[allow(dead_code)] // 003-R3
+        grid: bool,
+    },
+    /// The current owner's handover serial received a newer exit spec
+    /// (contracts 5.5); the barriers of the live crossing must follow it.
+    ExitEdgesChanged {
+        addr: SocketAddr,
+        session: ListenerSession,
+        exits: ExitSpec,
+    },
+    /// `GroupLayout` or `GroupControl` received on an inbound session,
+    /// forwarded as is; the service filters it (S06).
+    Group {
+        addr: SocketAddr,
+        session: ListenerSession,
+        /// Certificate fingerprint of that session.
+        fingerprint: String,
+        msg: ProtoEvent,
     },
     /// connection closed
     Disconnected {
@@ -337,6 +482,18 @@ enum EmulationRequest {
         session: ListenerSession,
         handover: bool,
         drag: Option<(u64, Option<input_event::DragPreview>)>,
+        /// Side of this computer the pointer left through, and where along
+        /// it; with a grid peer this becomes an `EdgeExit` (contracts 9.3).
+        side: Option<roamkey_ipc::Position>,
+        fraction: Option<f32>,
+    },
+    /// A report-only barrier was hit: send `EdgeExit` without revoking
+    /// ownership, rate limited per `(serial, side)`.
+    ReportEdge {
+        addr: SocketAddr,
+        session: ListenerSession,
+        side: roamkey_ipc::Position,
+        fraction: Option<f32>,
     },
     ChangePort(u16),
     /// Replace the per-fingerprint receive-side post-processing
@@ -393,6 +550,8 @@ impl Emulation {
         session: ListenerSession,
         handover: bool,
         drag: Option<(u64, Option<input_event::DragPreview>)>,
+        side: Option<roamkey_ipc::Position>,
+        fraction: Option<f32>,
     ) {
         self.request_tx
             .send(EmulationRequest::Release {
@@ -400,6 +559,28 @@ impl Emulation {
                 session,
                 handover,
                 drag,
+                side,
+                fraction,
+            })
+            .expect("channel closed");
+    }
+
+    /// The pointer hit report-only barrier `side` of the crossing owned by
+    /// `(addr, session)`; `fraction` is where along that side.
+    #[allow(dead_code)] // 003-R3
+    pub(crate) fn report_edge(
+        &self,
+        addr: SocketAddr,
+        session: ListenerSession,
+        side: roamkey_ipc::Position,
+        fraction: Option<f32>,
+    ) {
+        self.request_tx
+            .send(EmulationRequest::ReportEdge {
+                addr,
+                session,
+                side,
+                fraction,
             })
             .expect("channel closed");
     }
@@ -624,6 +805,11 @@ impl ListenTask {
         let mut peer_capabilities: HashMap<(SocketAddr, ListenerSession), u32> = HashMap::new();
         let mut pending_leaves: HashMap<(SocketAddr, ListenerSession, u32), ProtoEvent> =
             HashMap::new();
+        // Latest accepted `ExitEdges` per session. Kept across a heartbeat
+        // pseudo-disconnect: the host stops resending once acknowledged.
+        let mut exit_specs: HashMap<(SocketAddr, ListenerSession), StoredExits> = HashMap::new();
+        let mut edge_limiters: HashMap<(SocketAddr, ListenerSession), EdgeReportLimiter> =
+            HashMap::new();
         #[cfg(target_os = "macos")]
         let mut seen_drops = std::collections::VecDeque::new();
         #[cfg(target_os = "macos")]
@@ -685,11 +871,14 @@ impl ListenTask {
                                     input_owner_sessions.insert((addr, session), 0);
                                     self.listener.reply(addr, session, ProtoEvent::Ack(0)).await;
                                     if self.session_is_current(addr, session) {
+                                        // Legacy entry: barriers follow the entry side.
                                         self.event_tx.send(EmulationEvent::Entered {
                                             addr,
                                             session,
                                             pos: to_ipc_pos(pos),
                                             fingerprint,
+                                            exits: None,
+                                            grid: false,
                                         }).expect("channel closed");
                                     }
                                 }
@@ -871,6 +1060,8 @@ impl ListenTask {
                                         session,
                                         pos: to_ipc_pos(pos),
                                         fingerprint,
+                                        exits: exits_for_entry(exit_specs.get(&key), serial),
+                                        grid: grid_session(peer_capabilities.get(&key).copied()),
                                     }).expect("channel closed");
                                 }
                             }
@@ -928,6 +1119,10 @@ impl ListenTask {
                                     legacy_enter_ready.remove(&key);
                                     input_owner_sessions.remove(&key);
                                 }
+                                // The host answers a return `EdgeExit` with a
+                                // `HandoverLeave` of the same serial (H7): that
+                                // ends its retransmission like an Ack does.
+                                pending_leaves.remove(&(addr, session, serial));
                                 self.listener
                                     .reply(
                                         addr,
@@ -938,6 +1133,69 @@ impl ListenTask {
                             }
                             ProtoEvent::HandoverLeaveAck { serial } => {
                                 pending_leaves.remove(&(addr, session, serial));
+                            }
+                            ProtoEvent::ExitEdges {
+                                serial,
+                                rev,
+                                report_mask,
+                                host_side,
+                            } => {
+                                let key = (addr, session);
+                                match classify_exit_edges(
+                                    self.session_is_current(addr, session),
+                                    peer_capabilities.get(&key).copied(),
+                                    exit_specs.get(&key),
+                                    input_owner_sessions.get(&key).copied(),
+                                    serial,
+                                    rev,
+                                ) {
+                                    ExitEdgesDisposition::Drop => {
+                                        log::debug!(
+                                            "dropping ExitEdges {serial} rev {rev} from non-grid or replaced session {session} of {addr}"
+                                        );
+                                    }
+                                    ExitEdgesDisposition::Ack { store, notify } => {
+                                        let exits = ExitSpec::from_wire(report_mask, host_side);
+                                        if store {
+                                            exit_specs.insert(key, StoredExits { serial, rev, spec: exits });
+                                        }
+                                        // Ack duplicates and older ones too: the
+                                        // host retries until it sees this exact pair.
+                                        self.listener
+                                            .reply(addr, session, ProtoEvent::ExitEdgesAck { serial, rev })
+                                            .await;
+                                        if notify && self.session_is_current(addr, session) {
+                                            self.event_tx
+                                                .send(EmulationEvent::ExitEdgesChanged {
+                                                    addr,
+                                                    session,
+                                                    exits,
+                                                })
+                                                .expect("channel closed");
+                                        }
+                                    }
+                                }
+                            }
+                            msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
+                                if !self.session_is_current(addr, session) {
+                                    continue;
+                                }
+                                let Some(fingerprint) = self
+                                    .listener
+                                    .get_certificate_fingerprint(addr, session)
+                                    .await
+                                else {
+                                    log::debug!("dropping {msg} from {addr}: no fingerprint for session {session}");
+                                    continue;
+                                };
+                                self.event_tx
+                                    .send(EmulationEvent::Group {
+                                        addr,
+                                        session,
+                                        fingerprint,
+                                        msg,
+                                    })
+                                    .expect("channel closed");
                             }
                             ProtoEvent::Input(event) => {
                                 let transactional = peer_capabilities
@@ -1185,6 +1443,8 @@ impl ListenTask {
                         input_owner_sessions.retain(|(candidate, _), _| *candidate != addr);
                         peer_capabilities.retain(|(candidate, _), _| *candidate != addr);
                         pending_leaves.retain(|(candidate, _, _), _| *candidate != addr);
+                        exit_specs.retain(|(candidate, _), _| *candidate != addr);
+                        edge_limiters.retain(|(candidate, _), _| *candidate != addr);
                         // Destroy any handle owned by the prior authenticated
                         // session before a same-address replacement can send
                         // input. This releases its pressed keys in the backend.
@@ -1225,6 +1485,8 @@ impl ListenTask {
                         pending_leaves.retain(|(candidate, generation, _), _| {
                             *candidate != addr || *generation != session
                         });
+                        exit_specs.remove(&(addr, session));
+                        edge_limiters.remove(&(addr, session));
                         self.emulation_proxy.forget(addr);
                         self.paste_filters.remove(&addr);
                         self.event_tx.send(EmulationEvent::Disconnected {
@@ -1248,7 +1510,7 @@ impl ListenTask {
                     // reenable emulation
                     EmulationRequest::Reenable => self.emulation_proxy.reenable(),
                     // notify the other end that we hit a barrier (should release capture)
-                    EmulationRequest::Release { addr, session, handover, drag } => {
+                    EmulationRequest::Release { addr, session, handover, drag, side, fraction } => {
                         // Leave(0) remains the legacy handover signal so a
                         // new sender stays safe with old receivers. Only a
                         // one-way EnterOnly edge opts into the new mode: no
@@ -1277,21 +1539,17 @@ impl ListenTask {
                                     capabilities & CAP_TRANSACTIONAL_HANDOVER != 0
                                 });
                             if let Some(serial) = serial.filter(|_| transactional) {
-                                let drag = drag.filter(|_| !handover && peer_capabilities.get(&(addr, session))
-                                    .is_some_and(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 != 0));
-                                let leave = match drag {
-                                    Some((offer_id, image)) => {
-                                        let supports_preview = peer_capabilities.get(&(addr, session))
-                                            .is_some_and(|c| c & roamkey_proto::CAP_DRAG_PREVIEW_V1 != 0);
-                                        match image.filter(|_| supports_preview) {
-                                            Some(preview) => ProtoEvent::FilePreview {
-                                                serial, return_offer: std::num::NonZeroU64::new(offer_id), preview,
-                                            },
-                                            None => ProtoEvent::FileReturn { serial, offer_id },
-                                        }
-                                    }
-                                    None => ProtoEvent::HandoverLeave { serial, mode },
-                                };
+                                edge_limiters.remove(&(addr, session));
+                                let leave = release_leave_event(
+                                    serial,
+                                    handover,
+                                    peer_capabilities.get(&(addr, session)).copied().unwrap_or(0),
+                                    drag,
+                                    side,
+                                    fraction,
+                                );
+                                // A return `EdgeExit` rides the same retry queue
+                                // as the `HandoverLeave` it replaces.
                                 pending_leaves.insert((addr, session, serial), leave.clone());
                                 self.listener.reply(addr, session, leave).await;
                             } else if !transactional {
@@ -1299,6 +1557,29 @@ impl ListenTask {
                                     .reply(addr, session, ProtoEvent::Leave(mode))
                                     .await;
                             }
+                        }
+                    }
+                    EmulationRequest::ReportEdge { addr, session, side, fraction } => {
+                        if !self.session_is_current(addr, session) {
+                            continue;
+                        }
+                        let key = (addr, session);
+                        let Some((serial, event)) = edge_report_event(
+                            peer_capabilities.get(&key).copied(),
+                            input_owner_sessions.get(&key).copied(),
+                            side,
+                            fraction,
+                        ) else {
+                            log::debug!("not reporting edge {side:?} to {addr} session {session}: no owned grid crossing");
+                            continue;
+                        };
+                        // Not retried: pushing on re-reports after the interval.
+                        if edge_limiters
+                            .entry(key)
+                            .or_default()
+                            .allow(serial, side, Instant::now())
+                        {
+                            self.listener.reply(addr, session, event).await;
                         }
                     }
                     EmulationRequest::ChangePort(port) => {
@@ -1963,6 +2244,15 @@ fn to_ipc_pos(pos: Position) -> roamkey_ipc::Position {
     }
 }
 
+fn to_proto_pos(pos: roamkey_ipc::Position) -> Position {
+    match pos {
+        roamkey_ipc::Position::Left => Position::Left,
+        roamkey_ipc::Position::Right => Position::Right,
+        roamkey_ipc::Position::Top => Position::Top,
+        roamkey_ipc::Position::Bottom => Position::Bottom,
+    }
+}
+
 /// Where to seat the local cursor when this device is entered.
 /// `pos` is the protocol-level position in *this device's* frame
 /// (already inverted from the host's perspective by the capture
@@ -2417,5 +2707,232 @@ mod lock_state_tests {
             classify_handover(Some(1), u32::MAX),
             HandoverDisposition::DropStale
         );
+    }
+}
+
+#[cfg(test)]
+mod exit_edges_tests {
+    use super::*;
+    use roamkey_proto::{CAP_DRAG_PREVIEW_V1, CAP_FILE_DRAG_V1};
+
+    const GRID: u32 = CAP_TRANSACTIONAL_HANDOVER | CAP_GRID_V1;
+
+    fn stored(serial: u32, rev: u32) -> StoredExits {
+        StoredExits {
+            serial,
+            rev,
+            spec: ExitSpec::from_wire(0b0010, Some(Position::Left)),
+        }
+    }
+
+    fn ack(store: bool, notify: bool) -> ExitEdgesDisposition {
+        ExitEdgesDisposition::Ack { store, notify }
+    }
+
+    #[test]
+    fn duplicate_exit_edges_is_still_acked() {
+        let current = stored(41, 3);
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), Some(&current), Some(41), 41, 3),
+            ack(false, false),
+            "a duplicate is acknowledged but neither stored nor re-announced"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), Some(&current), Some(41), 41, 2),
+            ack(false, false),
+            "an older rev of the same serial is acknowledged too"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), Some(&current), Some(41), 40, 9),
+            ack(false, false),
+            "an older serial is acknowledged too"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), Some(&current), Some(41), 41, 4),
+            ack(true, true),
+            "a newer rev for the owning serial changes the live barriers"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), None, None, 42, 0),
+            ack(true, false),
+            "ahead of its HandoverEnter: stored for Entered, no change event"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(GRID), Some(&current), Some(41), 42, 0),
+            ack(true, false),
+            "a newer serial does not touch the crossing still owned by 41"
+        );
+    }
+
+    #[test]
+    fn old_or_non_grid_session_is_not_accepted() {
+        assert_eq!(
+            classify_exit_edges(false, Some(GRID), None, Some(41), 41, 0),
+            ExitEdgesDisposition::Drop,
+            "a replaced listener session neither stores nor acknowledges"
+        );
+        assert_eq!(
+            classify_exit_edges(
+                true,
+                Some(CAP_TRANSACTIONAL_HANDOVER),
+                None,
+                Some(41),
+                41,
+                0
+            ),
+            ExitEdgesDisposition::Drop,
+            "peer without CAP_GRID_V1"
+        );
+        assert_eq!(
+            classify_exit_edges(true, Some(CAP_GRID_V1), None, Some(41), 41, 0),
+            ExitEdgesDisposition::Drop,
+            "non-transactional peer"
+        );
+        assert_eq!(
+            classify_exit_edges(true, None, None, Some(41), 41, 0),
+            ExitEdgesDisposition::Drop,
+            "no Hello yet"
+        );
+    }
+
+    #[test]
+    fn entered_carries_only_the_spec_of_its_serial() {
+        let current = stored(41, 3);
+        assert_eq!(exits_for_entry(Some(&current), 41), Some(current.spec));
+        assert_eq!(exits_for_entry(Some(&current), 42), None);
+        assert_eq!(exits_for_entry(None, 41), None);
+    }
+
+    #[test]
+    fn edge_exit_is_reported_only_while_owning() {
+        use roamkey_ipc::Position as Side;
+        assert!(
+            edge_report_event(Some(GRID), None, Side::Right, Some(0.25)).is_none(),
+            "no ownership"
+        );
+        assert!(
+            edge_report_event(Some(GRID), Some(0), Side::Right, None).is_none(),
+            "legacy Enter ownership has no serial for EdgeExit"
+        );
+        assert!(
+            edge_report_event(
+                Some(CAP_TRANSACTIONAL_HANDOVER),
+                Some(41),
+                Side::Right,
+                None
+            )
+            .is_none(),
+            "peer without CAP_GRID_V1"
+        );
+        assert!(matches!(
+            edge_report_event(Some(GRID), Some(41), Side::Right, Some(0.25)),
+            Some((
+                41,
+                ProtoEvent::EdgeExit {
+                    serial: 41,
+                    side: Position::Right,
+                    fraction: Some(0.25),
+                }
+            ))
+        ));
+        assert!(
+            matches!(
+                edge_report_event(Some(GRID), Some(41), Side::Top, Some(f32::NAN)),
+                Some((
+                    41,
+                    ProtoEvent::EdgeExit {
+                        serial: 41,
+                        side: Position::Top,
+                        fraction: None,
+                    }
+                ))
+            ),
+            "an invalid fraction is dropped rather than the whole report"
+        );
+    }
+
+    #[test]
+    fn release_without_side_still_sends_handover_leave() {
+        use roamkey_ipc::Position as Side;
+        assert!(
+            matches!(
+                release_leave_event(41, false, GRID, None, None, None),
+                ProtoEvent::HandoverLeave {
+                    serial: 41,
+                    mode: LEAVE_RELEASE_ONLY,
+                }
+            ),
+            "no side: the 002 behaviour"
+        );
+        assert!(
+            matches!(
+                release_leave_event(
+                    41,
+                    false,
+                    CAP_TRANSACTIONAL_HANDOVER,
+                    None,
+                    Some(Side::Left),
+                    Some(0.5)
+                ),
+                ProtoEvent::HandoverLeave {
+                    serial: 41,
+                    mode: LEAVE_RELEASE_ONLY,
+                }
+            ),
+            "peer without CAP_GRID_V1"
+        );
+        assert!(matches!(
+            release_leave_event(41, false, GRID, None, Some(Side::Left), Some(0.5)),
+            ProtoEvent::EdgeExit {
+                serial: 41,
+                side: Position::Left,
+                fraction: Some(0.5),
+            }
+        ));
+        assert!(
+            matches!(
+                release_leave_event(41, true, GRID, None, Some(Side::Left), None),
+                ProtoEvent::HandoverLeave {
+                    serial: 41,
+                    mode: LEAVE_HANDOVER,
+                }
+            ),
+            "only the plain release becomes an EdgeExit"
+        );
+        assert!(
+            matches!(
+                release_leave_event(
+                    41,
+                    false,
+                    GRID | CAP_FILE_DRAG_V1,
+                    Some((7, None)),
+                    Some(Side::Left),
+                    Some(0.5)
+                ),
+                ProtoEvent::FileReturn {
+                    serial: 41,
+                    offer_id: 7
+                }
+            ),
+            "a returning file drag keeps its own frame"
+        );
+        assert!(matches!(
+            release_leave_event(
+                41,
+                false,
+                GRID | CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1,
+                Some((
+                    7,
+                    Some(input_event::DragPreview {
+                        name: "sample-file".into(),
+                        folder: false,
+                        count: 1,
+                    })
+                )),
+                None,
+                None
+            ),
+            ProtoEvent::FilePreview { serial: 41, .. }
+        ));
     }
 }
