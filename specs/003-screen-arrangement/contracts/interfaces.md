@@ -53,11 +53,18 @@
 | `apply_drop(&self, host, mover, target) -> (Arrangement, DropKind)` | 含对调、补位与归一 |
 | `apply_step(&self, host, mover, dir) -> Option<Arrangement>` | 方向键与菜单；`None` 表示"这边没有可以放的位置" |
 | `heal(&mut self, anchor)` | 把落单的各片贴向锚所在的那一片 |
-| `seams(&self) -> Vec<(String, String, Side)>` | 相邻的两台与共用的边，画蓝色接缝用 |
+| `seams(&self) -> Vec<(String, String, Side)>` | 相邻的两台与共用的边，画蓝色接缝用。`(a, b, side)` 表示 b 紧挨在 a 的 `side` 一侧；`side` 只取右和下，所以每条接缝只出现一次 |
 | `neighbor(&self, key, side) -> Option<&str>` | 紧挨着的那一格是谁（不看在线与否） |
-| `from_legacy_sides(sides: &[(String, Side)]) -> Arrangement` | 旧配置迁移（data-model 第 4 节） |
+| `from_legacy_sides(host, sides: &[(String, Side)]) -> Arrangement` | 旧配置迁移（data-model 第 4 节）。多一个 `host`：结果必须含主控端（I3），而各侧的列表里没有它的键 |
 
 `Side` 是 `roamkey_ipc::Position`（左、右、上、下）。
+
+**实现后回写（T005）**：
+
+- `Arrangement` 另有 `new(host)`（只有主控端）、`get`、`contains`、`key_at(cell)`、`iter`、`len`、`is_empty`，并实现 `FromIterator<(String, Cell)>`；序列化是透明的键到格子映射。`Cell` 有 `ORIGIN`、`new`、`step(side)`、`center()`。
+- `from_legacy_sides` 分两遍：第一遍按输入顺序把每一侧的**第一条**连接放到主控端那一侧的格子；第二遍再把同一侧重复的连接按输入顺序自动落位。这样后面出现的另一侧连接不会被前面重复连接的自动落位抢走位置。重复的键与主控端自己的键被忽略。
+- 键不存在时一律不改动：`remove` 返回 `Ok`（原样）；`drop_candidates` 返回空；`apply_drop` 返回原排列与 `Stay`；`apply_step` 返回 `None`；`heal` 不做事；`pick_target` 返回 `center` 所在的那一格。`apply_drop` 的 `target` 不在候选里时，按该格中心重新 `pick_target`。
+- `heal` 找不到任何可用平移量的情形在全部测试里没有出现过（含 1 万次随机操作、另三个种子各 3000 次、61 台逐台移除 20 轮）。代码仍留了兜底：测试构建里直接 panic（出现就说明规则有漏洞），发布构建里把那一片逐格贴到锚片旁第一个空格，保住“不重叠、连成一片”，放弃原来的形状。
 
 **1.3.1 自动落位**（托管推导 T9）：
 
@@ -395,6 +402,16 @@ pub fn split_group_layout(
 - 变长编解码函数的签名照现有的 `encode_display_layout_event`、`decode_display_layout_event`：传入不对应的事件时编码函数 panic（与现有写法一致）。
 - 指纹的 32 个原始字节与规范化指纹文本（`aa:bb:…`）之间的转换放在 `roamkey-ipc/src/group.rs`（`fingerprint_bytes`、`fingerprint_text`），由 T023 提供，后台两头都用它。
 
+实现后回写（T003、T004，2026-12-21），后面的轮次以此为准：
+
+- 另有公开常量 `GROUP_LAYOUT_MAX_SIZE = 1057`（一片 `GroupLayout` 的最大字节数，编译期断言小于 1200）；`GroupOp` 实现了 `Display`。
+- 新的错误类型：`InvalidGrid(u8)`（三个定长事件的版本号不认识）、`InvalidGroupFrame(&'static str)`（其余校验不通过，包括变长帧被截断、帧尾有多余字节、传入了别的事件编号、超过 1057 字节）。serial 为 0 沿用 `InvalidHandoverSerial`，比例非法沿用 `InvalidCrossFraction`。
+- 编码函数对解码端会拒绝的内容同样返回 `InvalidGroupFrame`，不发出去：`encode_group_layout` 的片号、条目数（0 或超过 10）、名称超过 63 字节；`encode_group_control` 的 `secs` 不在 1–30、名称超长。调用方要处理这个错误。
+- `split_group_layout`：传入空列表返回空 `Vec`；片数超过 `u16::MAX` 时 panic（实际不会出现）。
+- `LayoutAck`：编码时不论结构体里的 `id` 是多少都写 0；解码时原样返回线上的值。
+- 定长事件先查长度、后查版本（`decode_fixed_event` 现有的顺序）：将来的版本如果连长度也变了，报的是 `InvalidEventLength`。两种情况都只跳过这一帧。
+- 各 `GroupControl` 操作的帧长（字节）：12、19、11、15、11、12、44–107、11、15、11，依次对应操作 1–10。
+
 ## 6. 信任与连接
 
 在 002 的 S01–S05 之后继续。
@@ -487,7 +504,7 @@ waitfile <path>                            # 等到这个文件出现才继续�
 | --- | --- |
 | `CaptureEvent::EdgeReport { normalized_cursor: Option<(f32, f32)> }` | 只报告的边被碰到；`normalized_cursor` 是碰边点在整个虚拟桌面外接矩形里的归一坐标（与 `Begin` 同一口径） |
 | `Capture::set_report_only(pos, on) -> Result<bool, CaptureError>` | 后端接口新增的方法，缺省返回 `Ok(false)`（不支持）。macOS、Windows、dummy 实现；Linux 各后端不改，走缺省 |
-| `InputCapture::set_report_only(pos, on) -> bool` | 返回后端是否支持；记录每个位置的模式 |
+| `async InputCapture::set_report_only(pos, on) -> bool` | 返回后端是否支持；记录每个位置的模式（后端接口是异步的，所以这里也是 `async fn`） |
 | `InputCapture::release_to_edge(pos, fraction)` | 按比例把光标放到本机某条边上再释放；比例为空时等同 `release_no_host_warp` |
 | `InputCapture::pressed_keys_snapshot() -> Vec<scancode::Linux>` | 只读当前按着的键，不清空 |
 
@@ -500,6 +517,15 @@ waitfile <path>                            # 等到这个文件出现才继续�
 - `release_to_edge(pos, fraction)`：落点按整个虚拟桌面的外接矩形算（与 `Begin`、`EdgeReport` 的比例同一口径）——左右两边取 `y = top + fraction·height`，上下两边取 `x = left + fraction·width`，再贴到那条边上；像 `release` 一样清空按着的键并重置撞墙推算的状态。
 - 不改 `CaptureEvent::Begin`、`Input`、`AutoRelease` 的形状：Linux 各后端会构造这些变体，本机无法编译检查 Linux 代码。
 - 新增 `EdgeReport` 变体会让 `roamkey/src/capture.rs` 里逐个列举 `CaptureEvent` 的 match 编译不过，所以第 1 轮由 T010 在那里只加一条分支（记 debug 日志后返回）；第 2a 轮 T013 改为正式处理。
+
+**实现后回写（T008–T010）**：
+
+- `Capture::set_report_only` 的缺省实现是按 `#[async_trait]` 展开后的签名手写的（返回装箱的 future）。直接写带缺省体的 `async fn` 会让 `async_trait` 要求 `Self: Send`，而 `InputCapture` 持有的 `dyn Capture` 不满足。各后端仍在 `#[async_trait] impl` 里照常写 `async fn set_report_only`。
+- `InputCapture::set_report_only` 的三种结果：后端返回 `Ok(true)` 才记录模式；`Ok(false)` 视为不支持并清掉记录；后端出错时记警告、返回 `false`、保留原来的记录。
+- `release_to_edge` 的落点由 `edge_landing` 计算：先按外接矩形取比例，再用已有的 `DisplayLayout::project_fraction` 贴到那条边的实际轮廓上，所以阶梯形多屏布局里落在缺口处的比例会落到最近的真实屏幕上。后端已经自行释放时只做收尾，不再移动光标（与 `release` 一致）。
+- macOS：同一条边两次 `EdgeReport` 至少间隔 150 毫秒（`EDGE_REPORT_MIN_INTERVAL`，光标顶在边上不动时不会刷屏）；用 `try_send` 发出，队列满就丢弃这一条（下一次碰边会再报）；回调返回“保留事件”，由系统把光标留在边内。只报告的边不做锁屏检查、不走文件拖拽的穿越逻辑（带文件换目标由 T013 处理）；某条边正在被抓取时切成只报告，不打断当前这次抓取，从下一次碰边起生效。
+- 第 1 轮结束时只有 macOS 实现了 `set_report_only`；dummy（T019）与 Windows（T028、T030）在后面的轮次实现，此前走缺省的“不支持”。第 1 轮的测试 `unsupported_backend_returns_false` 有一半是拿真实 dummy 后端测的，T019 实现后要相应改写。
+- macOS 回调里“只报告”分支本身（不开始抓取、队列满丢弃、保留事件）只有编译保证，没有用合成事件驱动回调去测：万一落到普通抓取路径，会真的移动并隐藏正在使用的光标。系统是否真的把光标卡在边内（research U2）留到真机实测。
 
 ### 9.2 主控端采集任务（`roamkey/src/capture.rs`）
 

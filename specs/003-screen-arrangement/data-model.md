@@ -306,7 +306,7 @@ stateDiagram-v2
 - 第一次读入没有 `[arrangement]` 的配置时生成排列，不需要用户操作：
   1. 主控端放在 `(0, 0)`。
   2. 按配置文件里 `[[clients]]` 的先后，各连接按 `position` 放到主控端对应一侧的那一格。
-  3. 某一侧已经有一条连接时，后面的那条改为自动落位（R02 的顺序）。代码核对：旧版的位置没有唯一性检查（`ClientManager::set_pos`、`TomlClient.position`），启用一条连接时会停用同一侧的另一条（`Service::activate_client`），所以同一侧确实可能有两条（关闭 research U11）。
+  3. 某一侧已经有一条连接时，后面的那条改为自动落位（R02 的顺序）。实现分两遍：先把每一侧的第一条都放好，再给重复的那些自动落位，避免重复连接的自动落位抢走后面另一侧连接的格子（`Arrangement::from_legacy_sides(host, sides)`，调用方要多传主控端的键）。代码核对：旧版的位置没有唯一性检查（`ClientManager::set_pos`、`TomlClient.position`），启用一条连接时会停用同一侧的另一条（`Service::activate_client`），所以同一侧确实可能有两条（关闭 research U11）。
   4. 有指纹的连接写进 `[arrangement]`；没有指纹的写进自己条目的 `cell`。
   5. 生成后立即写盘，`epoch = 0`、`seq = 1`。
 - 被控端没有 `[arrangement]` 时不生成，等主控端推来。

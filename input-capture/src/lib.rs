@@ -96,6 +96,16 @@ pub enum CaptureEvent {
     /// backend may route it through every registered capture position; the
     /// higher-level capture task is responsible for de-duplicating it.
     HostInputState(HostInputState),
+    /// A report-only edge was hit. The backend did not take ownership: the
+    /// cursor stays inside the local edge and local input keeps flowing, so
+    /// the wrapper never enters the captured state for this event.
+    /// `normalized_cursor` is the hit point normalized against the bounding
+    /// rectangle of the whole local desktop (same convention as `Begin`).
+    /// It bypasses the crossing-modifier gate and wall-press modeling; the
+    /// host decides whether a modifier is required.
+    EdgeReport {
+        normalized_cursor: Option<(f32, f32)>,
+    },
 }
 
 impl Display for CaptureEvent {
@@ -111,6 +121,12 @@ impl Display for CaptureEvent {
             CaptureEvent::FileDrop { .. } => write!(f, "文件落下"),
             CaptureEvent::AutoRelease => write!(f, "auto-release"),
             CaptureEvent::HostInputState(state) => write!(f, "host input {state:?}"),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: None,
+            } => write!(f, "edge report"),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: Some((nx, ny)),
+            } => write!(f, "edge report @ ({nx:.3}, {ny:.3})"),
         }
     }
 }
@@ -188,6 +204,10 @@ pub struct InputCapture {
     position_map: HashMap<Position, Vec<CaptureHandle>>,
     /// map from id to position
     id_map: HashMap<CaptureHandle, Position>,
+    /// Positions whose (already created) edge only reports hits instead of
+    /// taking ownership. Only recorded when the backend accepted the mode;
+    /// cleared when the position's last handle is destroyed.
+    report_only: HashSet<Position>,
     /// pending events
     pending: VecDeque<(CaptureHandle, CaptureEvent)>,
     /// pixel threshold for the cross-platform auto-release-on-wall-
@@ -331,6 +351,17 @@ pub(crate) fn normalize_cursor_in_layout(
     Some((nx, ny))
 }
 
+/// Landing point on the local `position` edge for a cross-axis `fraction`.
+/// The fraction is measured across the bounding rectangle of the whole
+/// desktop (same convention as `Begin`/`EdgeReport`): left/right edges use
+/// `y = top + fraction·height`, top/bottom use `x = left + fraction·width`.
+/// The point is then projected onto the exposed contour of that edge, so a
+/// fraction that falls into a gap of a stepped layout lands on the nearest
+/// real display.
+fn edge_landing(layout: &DisplayLayout, position: Position, fraction: f32) -> Option<(i32, i32)> {
+    layout.project_fraction(display_edge(position), f64::from(fraction))
+}
+
 fn wrapping_generation_is_newer(current: u32, candidate: u32) -> bool {
     candidate != current && candidate.wrapping_sub(current) < (1 << 31)
 }
@@ -419,6 +450,8 @@ impl InputCapture {
             v.push(id);
             Ok(())
         } else {
+            // A freshly created edge always starts as an ordinary grab.
+            self.report_only.remove(&pos);
             self.position_map.insert(pos, vec![id]);
             self.capture.create(pos).await
         }
@@ -439,9 +472,88 @@ impl InputCapture {
         if remaining.is_empty() {
             log::debug!("destroying capture @ {pos} - no remaining ids");
             self.position_map.remove(&pos);
+            // The edge is gone, so is its mode; a later create is a plain grab.
+            self.report_only.remove(&pos);
             self.capture.destroy(pos).await?;
         }
         Ok(())
+    }
+
+    /// Switch an existing edge between ordinary grabbing and report-only.
+    ///
+    /// Returns whether the backend supports report-only edges. The position
+    /// must have been created first; otherwise this logs a warning, creates
+    /// nothing and returns `false`. Switching is a mode change on the same
+    /// edge: nothing is destroyed or recreated, so the duplicate-handle
+    /// assertion in [`Self::create`] is never involved. A report-only edge
+    /// produces [`CaptureEvent::EdgeReport`] and never enters the captured
+    /// state.
+    pub async fn set_report_only(&mut self, pos: Position, on: bool) -> bool {
+        if !self.position_map.contains_key(&pos) {
+            log::warn!("set_report_only({pos}, {on}) ignored: no capture created at {pos}");
+            return false;
+        }
+        match self.capture.set_report_only(pos, on).await {
+            Ok(true) => {
+                if on {
+                    self.report_only.insert(pos);
+                } else {
+                    self.report_only.remove(&pos);
+                }
+                log::info!(
+                    "capture edge {pos} is now {}",
+                    if on {
+                        "report-only"
+                    } else {
+                        "an ordinary grab"
+                    }
+                );
+                true
+            }
+            Ok(false) => {
+                self.report_only.remove(&pos);
+                log::info!("capture backend does not support report-only edges ({pos})");
+                false
+            }
+            Err(e) => {
+                log::warn!("failed to set report-only={on} on capture edge {pos}: {e}");
+                false
+            }
+        }
+    }
+
+    /// Release, placing the local cursor on the `pos` edge at `fraction`
+    /// (measured across the bounding rectangle of the whole local desktop,
+    /// see [`edge_landing`]). With no fraction this is exactly
+    /// [`Self::release_no_host_warp`]. Like [`Self::release`] it clears the
+    /// pressed keys and resets the wall-press model.
+    pub async fn release_to_edge(
+        &mut self,
+        pos: Position,
+        fraction: Option<f32>,
+    ) -> Result<(), CaptureError> {
+        let Some(fraction) = fraction else {
+            return self.release_no_host_warp().await;
+        };
+        let warp_target = self
+            .capture
+            .display_layout()
+            .and_then(|layout| edge_landing(&layout, pos, fraction));
+        log::info!(
+            "[release-warp] release to {pos} edge at fraction {fraction:.3}: capture_pos={:?} → warp_target={warp_target:?}",
+            self.capture_pos,
+        );
+        self.pressed_keys.clear();
+        self.reset_wall_press_state();
+        if self.backend_capture_released {
+            log::debug!("backend already released capture; completing edge release only");
+            return Ok(());
+        }
+        let result = self.capture.release(warp_target).await;
+        if result.is_ok() {
+            self.backend_capture_released = true;
+        }
+        result
     }
 
     /// Configure an optional backend-side modifier preflight for one edge.
@@ -956,6 +1068,10 @@ impl InputCapture {
                     self.virtual_cursor,
                 );
             }
+            CaptureEvent::EdgeReport { .. } => {
+                // Report-only hits never take ownership: no capture session
+                // starts, so there is nothing to model.
+            }
             CaptureEvent::AutoRelease => {
                 // Don't reset virtual_cursor here — release() needs it
                 // to compute the host-side warp target. The wrapper's
@@ -1096,6 +1212,12 @@ impl InputCapture {
         std::mem::take(&mut self.pressed_keys)
     }
 
+    /// Keys the capture has forwarded as down-but-not-up, without clearing
+    /// them (unlike [`Self::take_pressed_keys`]).
+    pub fn pressed_keys_snapshot(&self) -> Vec<scancode::Linux> {
+        self.pressed_keys.iter().copied().collect()
+    }
+
     /// destroy the input capture
     pub async fn terminate(&mut self) -> Result<(), CaptureError> {
         self.capture.terminate().await
@@ -1104,9 +1226,14 @@ impl InputCapture {
     /// creates a new [`InputCapture`]
     pub async fn new(backend: Option<Backend>) -> Result<Self, CaptureCreationError> {
         let capture = create(backend).await?;
-        Ok(Self {
+        Ok(Self::with_backend(capture))
+    }
+
+    fn with_backend(capture: Box<dyn Capture>) -> Self {
+        Self {
             capture,
             id_map: Default::default(),
+            report_only: HashSet::new(),
             pending: Default::default(),
             position_map: Default::default(),
             pressed_keys: HashSet::new(),
@@ -1128,7 +1255,7 @@ impl InputCapture {
             wall_press_pending: false,
             wall_press_deadline: Duration::from_millis(150),
             wall_press_timer: Box::pin(tokio::time::sleep(Duration::from_secs(0))),
-        })
+        }
     }
 
     /// check whether the given keys are pressed
@@ -1281,6 +1408,28 @@ trait Capture: Stream<Item = Result<(Position, CaptureEvent), CaptureError>> + U
         _modifier: Option<CrossingModifier>,
     ) -> Result<(), CaptureError>;
 
+    /// Switch an already created edge between grabbing and report-only
+    /// (emit [`CaptureEvent::EdgeReport`] without taking ownership). Returns
+    /// whether the backend supports report-only edges. A destroyed edge loses
+    /// its mode. The default reports "unsupported" so backends without a
+    /// non-grabbing path keep the caller's grab-then-release fallback.
+    ///
+    /// Spelled out as the exact signature `#[async_trait]` generates, so
+    /// backends still implement it as a plain `async fn`. An `async fn`
+    /// default body would make `async_trait` require `Self: Send`, which the
+    /// `dyn Capture` held by [`InputCapture`] does not satisfy.
+    fn set_report_only<'life0, 'async_trait>(
+        &'life0 mut self,
+        _pos: Position,
+        _on: bool,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, CaptureError>> + Send + 'async_trait>>
+    where
+        'life0: 'async_trait,
+        Self: 'async_trait,
+    {
+        Box::pin(async { Ok(false) })
+    }
+
     /// destroy the input capture
     async fn terminate(&mut self) -> Result<(), CaptureError>;
 
@@ -1419,8 +1568,9 @@ async fn create(
 #[cfg(test)]
 mod tests {
     use super::{
-        Backend, CaptureEvent, InputCapture, Position, model_topology_motion,
-        normalize_cursor_in_layout, scale_motion, wrapping_generation_is_newer,
+        Backend, Capture, CaptureError, CaptureEvent, CaptureHandle, InputCapture, Position,
+        edge_landing, model_topology_motion, normalize_cursor_in_layout, scale_motion,
+        wrapping_generation_is_newer,
     };
     #[cfg(all(
         unix,
@@ -1429,7 +1579,18 @@ mod tests {
         not(target_os = "macos")
     ))]
     use super::{automatic_backend_order, desktop_is_hyprland};
+    use async_trait::async_trait;
+    use futures::StreamExt;
+    use futures_core::Stream;
     use input_event::display::DisplayLayout;
+    use input_event::{CrossingModifier, Event, KeyboardEvent, scancode};
+    use std::{
+        collections::{HashSet, VecDeque},
+        pin::Pin,
+        sync::{Arc, Mutex},
+        task::{Context, Poll},
+        time::Duration,
+    };
 
     #[test]
     fn cursor_model_uses_receiver_sensitivity_on_both_axes() {
@@ -1707,6 +1868,328 @@ mod tests {
 
         assert_eq!(capture.peer_layout(Position::Right), Some(&current));
         assert_eq!(capture.peer_layout_generations[&Position::Right], (100, 1));
+    }
+
+    /// Shared state of [`MockBackend`], inspected by the tests.
+    #[derive(Default)]
+    struct MockState {
+        supports_report_only: bool,
+        report_only: HashSet<Position>,
+        creates: Vec<Position>,
+        destroys: Vec<Position>,
+        releases: Vec<Option<(i32, i32)>>,
+        queue: VecDeque<(Position, CaptureEvent)>,
+    }
+
+    /// In-process backend: `hit` simulates the cursor reaching an edge and
+    /// emits what a report-only-capable backend would emit for its mode.
+    #[derive(Clone)]
+    struct MockBackend {
+        state: Arc<Mutex<MockState>>,
+        layout: Option<DisplayLayout>,
+    }
+
+    impl MockBackend {
+        fn new(supports_report_only: bool, layout: Option<DisplayLayout>) -> Self {
+            Self {
+                state: Arc::new(Mutex::new(MockState {
+                    supports_report_only,
+                    ..Default::default()
+                })),
+                layout,
+            }
+        }
+
+        fn hit(&self, pos: Position, normalized_cursor: (f32, f32)) {
+            let mut state = self.state.lock().unwrap();
+            let event = if state.report_only.contains(&pos) {
+                CaptureEvent::EdgeReport {
+                    normalized_cursor: Some(normalized_cursor),
+                }
+            } else {
+                CaptureEvent::Begin {
+                    cursor: None,
+                    normalized_cursor: Some(normalized_cursor),
+                    #[cfg(target_os = "macos")]
+                    returning_files: None,
+                }
+            };
+            state.queue.push_back((pos, event));
+        }
+
+        fn push(&self, pos: Position, event: CaptureEvent) {
+            self.state.lock().unwrap().queue.push_back((pos, event));
+        }
+    }
+
+    #[async_trait]
+    impl Capture for MockBackend {
+        async fn create(&mut self, pos: Position) -> Result<(), CaptureError> {
+            let mut state = self.state.lock().unwrap();
+            state.report_only.remove(&pos);
+            state.creates.push(pos);
+            Ok(())
+        }
+
+        async fn destroy(&mut self, pos: Position) -> Result<(), CaptureError> {
+            let mut state = self.state.lock().unwrap();
+            state.report_only.remove(&pos);
+            state.destroys.push(pos);
+            Ok(())
+        }
+
+        async fn release(&mut self, warp_target: Option<(i32, i32)>) -> Result<(), CaptureError> {
+            self.state.lock().unwrap().releases.push(warp_target);
+            Ok(())
+        }
+
+        async fn set_crossing_modifier(
+            &mut self,
+            _pos: Position,
+            _modifier: Option<CrossingModifier>,
+        ) -> Result<(), CaptureError> {
+            Ok(())
+        }
+
+        async fn set_report_only(&mut self, pos: Position, on: bool) -> Result<bool, CaptureError> {
+            let mut state = self.state.lock().unwrap();
+            if !state.supports_report_only {
+                return Ok(false);
+            }
+            if on {
+                state.report_only.insert(pos);
+            } else {
+                state.report_only.remove(&pos);
+            }
+            Ok(true)
+        }
+
+        async fn terminate(&mut self) -> Result<(), CaptureError> {
+            Ok(())
+        }
+
+        fn display_layout(&self) -> Option<DisplayLayout> {
+            self.layout.clone()
+        }
+    }
+
+    impl Stream for MockBackend {
+        type Item = Result<(Position, CaptureEvent), CaptureError>;
+
+        fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+            // Tests only poll after queueing; an empty queue is a test bug.
+            match self.state.lock().unwrap().queue.pop_front() {
+                Some(event) => Poll::Ready(Some(Ok(event))),
+                None => Poll::Pending,
+            }
+        }
+    }
+
+    fn mock_capture(
+        supports_report_only: bool,
+        layout: Option<DisplayLayout>,
+    ) -> (InputCapture, MockBackend) {
+        let backend = MockBackend::new(supports_report_only, layout);
+        let capture = InputCapture::with_backend(Box::new(backend.clone()));
+        (capture, backend)
+    }
+
+    async fn next_event(capture: &mut InputCapture) -> (CaptureHandle, CaptureEvent) {
+        tokio::time::timeout(Duration::from_secs(1), capture.next())
+            .await
+            .expect("event queued")
+            .expect("stream open")
+            .expect("no capture error")
+    }
+
+    fn key(key: u32, state: u8) -> CaptureEvent {
+        CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key {
+            time: 0,
+            key,
+            state,
+        }))
+    }
+
+    #[tokio::test]
+    async fn report_only_edge_produces_edge_report_without_capturing() {
+        let (mut capture, backend) = mock_capture(true, None);
+        capture.create(7, Position::Right).await.unwrap();
+        assert!(capture.set_report_only(Position::Right, true).await);
+
+        backend.hit(Position::Right, (1.0, 0.25));
+        let (id, event) = next_event(&mut capture).await;
+        assert_eq!(id, 7);
+        assert_eq!(
+            event,
+            CaptureEvent::EdgeReport {
+                normalized_cursor: Some((1.0, 0.25))
+            }
+        );
+        assert_eq!(event.to_string(), "edge report @ (1.000, 0.250)");
+        // Never entered the captured state.
+        assert_eq!(capture.capture_pos, None);
+        assert!(capture.backend_capture_released);
+        assert!(capture.virtual_cursor.is_none());
+    }
+
+    #[tokio::test]
+    async fn report_only_without_create_returns_false_and_builds_nothing() {
+        let (mut capture, backend) = mock_capture(true, None);
+        assert!(!capture.set_report_only(Position::Left, true).await);
+        assert!(capture.report_only.is_empty());
+        let state = backend.state.lock().unwrap();
+        assert!(state.creates.is_empty());
+        assert!(state.report_only.is_empty());
+    }
+
+    #[tokio::test]
+    async fn toggling_modes_keeps_the_same_edge_and_never_recreates_it() {
+        let (mut capture, backend) = mock_capture(true, None);
+        capture.create(1, Position::Top).await.unwrap();
+        for on in [true, false, true, false, true] {
+            assert!(capture.set_report_only(Position::Top, on).await);
+            assert_eq!(capture.report_only.contains(&Position::Top), on);
+        }
+        // A second handle on the same edge is still accepted (no duplicate
+        // assertion) and does not reset the mode.
+        capture.create(2, Position::Top).await.unwrap();
+        assert!(capture.report_only.contains(&Position::Top));
+        assert_eq!(capture.position_map[&Position::Top], vec![1, 2]);
+        {
+            let state = backend.state.lock().unwrap();
+            assert_eq!(state.creates, vec![Position::Top]);
+            assert!(state.destroys.is_empty());
+        }
+
+        // Back to an ordinary grab: the same edge emits Begin again.
+        assert!(capture.set_report_only(Position::Top, false).await);
+        backend.hit(Position::Top, (0.5, 0.0));
+        let (_, event) = next_event(&mut capture).await;
+        assert!(matches!(event, CaptureEvent::Begin { .. }));
+        assert_eq!(capture.capture_pos, Some(Position::Top));
+    }
+
+    #[tokio::test]
+    async fn destroy_clears_the_mode_and_recreate_is_a_plain_grab() {
+        let (mut capture, backend) = mock_capture(true, None);
+        capture.create(3, Position::Bottom).await.unwrap();
+        assert!(capture.set_report_only(Position::Bottom, true).await);
+        capture.destroy(3).await.unwrap();
+        assert!(!capture.report_only.contains(&Position::Bottom));
+
+        capture.create(4, Position::Bottom).await.unwrap();
+        assert!(!capture.report_only.contains(&Position::Bottom));
+        backend.hit(Position::Bottom, (0.5, 1.0));
+        let (id, event) = next_event(&mut capture).await;
+        assert_eq!(id, 4);
+        assert!(matches!(event, CaptureEvent::Begin { .. }));
+    }
+
+    #[tokio::test]
+    async fn unsupported_backend_returns_false() {
+        let (mut capture, _backend) = mock_capture(false, None);
+        capture.create(5, Position::Left).await.unwrap();
+        assert!(!capture.set_report_only(Position::Left, true).await);
+        assert!(capture.report_only.is_empty());
+
+        // The real fallback backend uses the trait default.
+        let mut dummy = InputCapture::new(Some(Backend::Dummy))
+            .await
+            .expect("dummy capture");
+        dummy.create(6, Position::Left).await.unwrap();
+        assert!(!dummy.set_report_only(Position::Left, true).await);
+    }
+
+    #[test]
+    fn edge_landing_uses_the_bounding_rectangle_of_all_displays() {
+        // Main display at the origin plus a shorter display on its left.
+        // Bounding rectangle: x -1728..3072, y 0..1728.
+        let layout = DisplayLayout::new([(0, 0, 3072, 1728), (-1728, 0, 1728, 1117)]);
+
+        // Right edge: y = 0 + 0.5 · 1728.
+        assert_eq!(
+            edge_landing(&layout, Position::Right, 0.5),
+            Some((3071, 864))
+        );
+        // Left edge above the step lands on the left display's outer edge…
+        assert_eq!(
+            edge_landing(&layout, Position::Left, 0.25),
+            Some((-1728, 432))
+        );
+        // …and below the step on the main display's exposed left edge.
+        assert_eq!(edge_landing(&layout, Position::Left, 0.75), Some((0, 1296)));
+        // Top/bottom use x = left + fraction · width (width 4800).
+        assert_eq!(edge_landing(&layout, Position::Top, 0.0), Some((-1728, 0)));
+        assert_eq!(
+            edge_landing(&layout, Position::Bottom, 0.25),
+            Some((-528, 1116))
+        );
+        assert_eq!(
+            edge_landing(&layout, Position::Bottom, 1.0),
+            Some((3071, 1727))
+        );
+        assert_eq!(edge_landing(&layout, Position::Right, f32::NAN), None);
+    }
+
+    #[tokio::test]
+    async fn release_to_edge_warps_and_clears_pressed_keys() {
+        let layout = DisplayLayout::new([(0, 0, 1920, 1080), (1920, 0, 1280, 800)]);
+        let (mut capture, backend) = mock_capture(true, Some(layout));
+        capture.create(9, Position::Right).await.unwrap();
+        backend.hit(Position::Right, (1.0, 0.5));
+        backend.push(Position::Right, key(30, 1));
+        backend.push(Position::Right, key(31, 1));
+        for _ in 0..3 {
+            next_event(&mut capture).await;
+        }
+        assert_eq!(capture.pressed_keys_snapshot().len(), 2);
+
+        capture
+            .release_to_edge(Position::Right, Some(0.75))
+            .await
+            .unwrap();
+        // Bounding rectangle is 3200x1080: y = 0.75 · 1080 = 810 is below the
+        // 800 px tall right display, so the landing is projected onto the
+        // main display's exposed right edge.
+        assert_eq!(
+            backend.state.lock().unwrap().releases,
+            vec![Some((1919, 810))]
+        );
+        assert!(capture.pressed_keys_snapshot().is_empty());
+        assert_eq!(capture.capture_pos, None);
+        assert!(capture.backend_capture_released);
+    }
+
+    #[tokio::test]
+    async fn release_to_edge_without_fraction_skips_the_warp() {
+        let layout = DisplayLayout::new([(0, 0, 1920, 1080)]);
+        let (mut capture, backend) = mock_capture(true, Some(layout));
+        capture.create(9, Position::Left).await.unwrap();
+        backend.hit(Position::Left, (0.0, 0.5));
+        backend.push(Position::Left, key(30, 1));
+        next_event(&mut capture).await;
+        next_event(&mut capture).await;
+
+        capture.release_to_edge(Position::Left, None).await.unwrap();
+        assert_eq!(backend.state.lock().unwrap().releases, vec![None]);
+        assert!(capture.pressed_keys_snapshot().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pressed_keys_snapshot_does_not_clear() {
+        let (mut capture, backend) = mock_capture(true, None);
+        capture.create(1, Position::Right).await.unwrap();
+        backend.hit(Position::Right, (1.0, 0.5));
+        backend.push(Position::Right, key(42, 1));
+        next_event(&mut capture).await;
+        next_event(&mut capture).await;
+
+        let first = capture.pressed_keys_snapshot();
+        assert_eq!(first, vec![scancode::Linux::KeyLeftShift]);
+        assert_eq!(capture.pressed_keys_snapshot(), first);
+        assert!(capture.keys_pressed(&[scancode::Linux::KeyLeftShift]));
+        assert_eq!(capture.take_pressed_keys().len(), 1);
+        assert!(capture.pressed_keys_snapshot().is_empty());
     }
 
     #[test]

@@ -38,6 +38,7 @@ use std::{
     sync::{Arc, OnceLock},
     task::{Context, Poll, ready},
     thread::{self},
+    time::{Duration, Instant},
 };
 use tokio::sync::{
     Mutex,
@@ -173,6 +174,13 @@ struct InputCaptureState {
     /// Optional per-edge preflight. When absent, crossing retains the
     /// historical immediate-capture path with no extra check.
     crossing_modifiers: HashMap<Position, CrossingModifier>,
+    /// Created edges that only report hits (`CaptureEvent::EdgeReport`)
+    /// instead of starting capture. Cleared on create/destroy.
+    report_only: HashSet<Position>,
+    /// When each report-only edge last emitted an `EdgeReport`; limits a
+    /// cursor parked against the edge to one report per
+    /// [`EDGE_REPORT_MIN_INTERVAL`].
+    last_edge_report: HashMap<Position, Instant>,
     /// the currently entered capture position, if any
     current_pos: Option<Position>,
     /// Whether this backend has successfully hidden the Quartz cursor. Keep
@@ -214,6 +222,7 @@ enum ProducerEvent {
     Create(Position),
     Destroy(Position),
     SetCrossingModifier(Position, Option<CrossingModifier>),
+    SetReportOnly(Position, bool),
     EventTapDisabled {
         recovery_generation: u64,
         interrupted_pos: Option<Position>,
@@ -308,6 +317,8 @@ impl InputCaptureState {
         let mut res = Self {
             active_clients: Lazy::new(HashSet::new),
             crossing_modifiers: HashMap::new(),
+            report_only: HashSet::new(),
+            last_edge_report: HashMap::new(),
             current_pos: None,
             cursor_hidden: false,
             tap_recovery_generation: 0,
@@ -481,6 +492,9 @@ impl InputCaptureState {
             }
             ProducerEvent::Create(p) => {
                 self.active_clients.insert(p);
+                // A (re)created edge always starts as an ordinary grab.
+                self.report_only.remove(&p);
+                self.last_edge_report.remove(&p);
             }
             ProducerEvent::Destroy(p) => {
                 if self.current_pos == Some(p) {
@@ -488,6 +502,8 @@ impl InputCaptureState {
                 }
                 self.active_clients.remove(&p);
                 self.crossing_modifiers.remove(&p);
+                self.report_only.remove(&p);
+                self.last_edge_report.remove(&p);
                 if self.current_pos == Some(p) {
                     self.current_pos = None;
                     self.show_cursor()?;
@@ -499,6 +515,25 @@ impl InputCaptureState {
                 } else {
                     self.crossing_modifiers.remove(&pos);
                 }
+            }
+            ProducerEvent::SetReportOnly(pos, on) => {
+                // Same edge, new mode: the barrier stays registered. A capture
+                // already running on this edge is left alone; the mode applies
+                // from the next crossing.
+                if on {
+                    self.report_only.insert(pos);
+                } else {
+                    self.report_only.remove(&pos);
+                    self.last_edge_report.remove(&pos);
+                }
+                log::info!(
+                    "macOS capture edge {pos} now {}",
+                    if on {
+                        "uses the report-only path (EdgeReport, no grab)"
+                    } else {
+                        "grabs on crossing"
+                    }
+                );
             }
             ProducerEvent::EventTapDisabled {
                 recovery_generation,
@@ -607,6 +642,25 @@ impl InputCaptureState {
 /// unlocked) would leave the service stuck `Locked` after the peer is
 /// re-created, discarding every crossing. Leaving `last` unchanged lets the
 /// periodic poll redeliver the state once a client exists again.
+/// Minimum spacing between two `EdgeReport`s from the same edge.
+const EDGE_REPORT_MIN_INTERVAL: Duration = Duration::from_millis(150);
+
+/// Whether a report-only edge last reported at `last` may report again at
+/// `now` (at most once per [`EDGE_REPORT_MIN_INTERVAL`] per edge).
+fn edge_report_due(last: Option<Instant>, now: Instant) -> bool {
+    last.is_none_or(|last| now.saturating_duration_since(last) >= EDGE_REPORT_MIN_INTERVAL)
+}
+
+/// `EdgeReport` for a hit at Quartz `location`, normalized against the
+/// bounding rectangle of the whole desktop with the same pixel conversion
+/// and layout snapshot that a `Begin` on this edge would use.
+fn edge_report_event(layout: &DisplayLayout, location: (f64, f64)) -> CaptureEvent {
+    let point = (location.0 as i32, location.1 as i32);
+    CaptureEvent::EdgeReport {
+        normalized_cursor: normalize_cursor_in_layout(layout, point),
+    }
+}
+
 fn host_input_transition(
     last: &mut HostInputState,
     next: HostInputState,
@@ -1206,6 +1260,30 @@ fn event_tap_callback(
         {
             // Did we cross a barrier?
             if let Some(new_pos) = state.crossed(cg_ev) {
+                if state.report_only.contains(&new_pos) {
+                    // Report-only edge: never start capture (no warp, no hidden
+                    // cursor, local input keeps flowing) and skip the crossing
+                    // modifier preflight — the host applies that gate. The event
+                    // is kept, so WindowServer leaves the cursor inside the edge.
+                    let now = Instant::now();
+                    if edge_report_due(state.last_edge_report.get(&new_pos).copied(), now) {
+                        state.last_edge_report.insert(new_pos, now);
+                        let location = cg_ev.location();
+                        let event =
+                            edge_report_event(&state.display_layout, (location.x, location.y));
+                        drop(state);
+                        log::debug!("report-only edge {new_pos:?} hit: {event} (no capture)");
+                        // Reports are advisory and re-sent on the next push
+                        // against the edge: never block the tap thread for one.
+                        match event_tx.try_send((new_pos, event)) {
+                            Ok(()) | Err(mpsc::error::TrySendError::Closed(_)) => {}
+                            Err(mpsc::error::TrySendError::Full(_)) => {
+                                log::debug!("forwarding channel full — dropping edge report");
+                            }
+                        }
+                    }
+                    return CallbackResult::Keep;
+                }
                 // About to commit the cross — final gate: skip if the
                 // host is locked, since the lock screen consumes
                 // keyboard before our tap sees it and allowing the
@@ -2600,6 +2678,8 @@ mod modifier_tests {
         let mut state = InputCaptureState {
             active_clients: Lazy::new(HashSet::new),
             crossing_modifiers: HashMap::new(),
+            report_only: HashSet::new(),
+            last_edge_report: HashMap::new(),
             current_pos: Some(Position::Right),
             cursor_hidden: true,
             tap_recovery_generation: 0,
@@ -2629,6 +2709,113 @@ mod modifier_tests {
                 ymax: 700.0,
             }
         );
+    }
+
+    #[test]
+    fn edge_reports_are_limited_to_one_per_150_ms_per_edge() {
+        let start = Instant::now();
+        assert!(edge_report_due(None, start));
+        assert!(!edge_report_due(Some(start), start));
+        assert!(!edge_report_due(
+            Some(start),
+            start + Duration::from_millis(149)
+        ));
+        assert!(edge_report_due(
+            Some(start),
+            start + Duration::from_millis(150)
+        ));
+        assert!(edge_report_due(Some(start), start + Duration::from_secs(5)));
+        // A clock reading older than the last report never panics and is
+        // treated as "too soon".
+        assert!(!edge_report_due(
+            Some(start + Duration::from_millis(10)),
+            start
+        ));
+    }
+
+    #[test]
+    fn edge_report_is_normalized_against_the_whole_desktop() {
+        // Bounding rectangle: x -1728..3072 (4800 wide), y 0..1728.
+        let layout = stepped_mac_layout();
+        assert_eq!(
+            edge_report_event(&layout, (3071.0, 864.0)),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: Some((4799.0 / 4800.0, 0.5)),
+            }
+        );
+        assert_eq!(
+            edge_report_event(&layout, (-1728.0, 432.0)),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: Some((0.0, 0.25)),
+            }
+        );
+        // Same pixel conversion as `Begin` (truncation of the Quartz point).
+        assert_eq!(
+            edge_report_event(&layout, (672.9, 0.4)),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: Some((0.5, 0.0)),
+            }
+        );
+        assert_eq!(
+            edge_report_event(&DisplayLayout::default(), (10.0, 10.0)),
+            CaptureEvent::EdgeReport {
+                normalized_cursor: None,
+            }
+        );
+    }
+
+    #[test]
+    fn report_only_mode_is_per_edge_and_cleared_by_create_and_destroy() {
+        let layout = DisplayLayout::new([(0, 0, 1920, 1080)]);
+        let mut state = InputCaptureState {
+            active_clients: Lazy::new(HashSet::new),
+            crossing_modifiers: HashMap::new(),
+            report_only: HashSet::new(),
+            last_edge_report: HashMap::new(),
+            current_pos: None,
+            cursor_hidden: false,
+            tap_recovery_generation: 0,
+            tap_recovery_pending: None,
+            enter_position: None,
+            bounds: layout_bounds(&layout).expect("bounds"),
+            display_layout: layout,
+        };
+        let handle = |state: &mut InputCaptureState, event| {
+            futures::executor::block_on(state.handle_producer_event(event)).unwrap();
+        };
+
+        handle(&mut state, ProducerEvent::Create(Position::Right));
+        handle(&mut state, ProducerEvent::Create(Position::Left));
+        handle(
+            &mut state,
+            ProducerEvent::SetReportOnly(Position::Right, true),
+        );
+        state
+            .last_edge_report
+            .insert(Position::Right, Instant::now());
+        assert!(state.report_only.contains(&Position::Right));
+        assert!(!state.report_only.contains(&Position::Left));
+        // Same edge, mode change only: it stays registered.
+        assert!(state.active_clients.contains(&Position::Right));
+
+        handle(
+            &mut state,
+            ProducerEvent::SetReportOnly(Position::Right, false),
+        );
+        assert!(state.report_only.is_empty());
+        assert!(state.last_edge_report.is_empty());
+        assert!(state.active_clients.contains(&Position::Right));
+
+        handle(
+            &mut state,
+            ProducerEvent::SetReportOnly(Position::Right, true),
+        );
+        handle(&mut state, ProducerEvent::Destroy(Position::Right));
+        assert!(state.report_only.is_empty());
+        assert!(!state.active_clients.contains(&Position::Right));
+
+        handle(&mut state, ProducerEvent::Create(Position::Right));
+        assert!(!state.report_only.contains(&Position::Right));
     }
 }
 
@@ -2693,6 +2880,16 @@ impl Capture for MacOSInputCapture {
             .send(ProducerEvent::SetCrossingModifier(pos, modifier))
             .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)
+    }
+
+    async fn set_report_only(&mut self, pos: Position, on: bool) -> Result<bool, CaptureError> {
+        // Same ordered channel as Create/Destroy, so a mode change can never
+        // be overtaken by an earlier destroy of the same edge.
+        self.notify_tx
+            .send(ProducerEvent::SetReportOnly(pos, on))
+            .await
+            .map_err(|_| CaptureError::CaptureUpdatesClosed)?;
+        Ok(true)
     }
 
     async fn terminate(&mut self) -> Result<(), CaptureError> {
