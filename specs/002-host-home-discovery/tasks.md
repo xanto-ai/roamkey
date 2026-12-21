@@ -294,6 +294,8 @@ description: "极简首屏与主控端自动发现 的任务清单"
   - 结果：3 项单元测试通过；最终 3 次三机联测到触边之后为止，更新地址表的动作共 18 条，连接没有因此断开（`acceptance.md` 12.9）
 - [x] T109 修改 `roamkey/src/service.rs`、`README.md`、`DOC.md`：默认的"最快"连接模式下"发现更快的网络接口就断开改连"（`maybe_upgrade_fastest`）加两条限制——鼠标在那台电脑上时不切换；同一台电脑两次切换至少隔 5 分钟（`FASTEST_SWITCH_COOLDOWN`）。后台记下采集最近一次进入的电脑、当时的会话与时刻（`CaptureTarget`），超过 1 小时（`CAPTURE_TARGET_MAX_AGE`）或会话换过即视为已离开。纯函数 `pointer_on_client`、`fastest_switch_allowed`；单元测试 `fastest_switch_blocked_while_pointer_on_client`、`fastest_switch_allowed_when_never_switched`、`fastest_switch_respects_cooldown`、`pointer_on_client_follows_entry_session_and_age`。`README.md` 同时更正一处原有的错误：默认模式是"最快"，不是"自动"。来由：T108 之后的三机联测日志拍到鼠标移过去的同一秒连接被这个功能断开、鼠标被放回主控端（`research.md` 的 R20.4）。这个功能早于本项目的改动；托管推导 T32，用户没有看过
   - 结果：4 项单元测试通过；质量门通过。最终 3 次三机联测里延迟探测没有触发过切换，所以这两条限制没有在真实网络上被实际触发，联测只说明没有带来新问题（`acceptance.md` 12.9、12.11 第 6 条）
+- [x] T110 修改 `roamkey/src/service.rs`：停止信号（SIGTERM、SIGINT，Windows 上是 Ctrl-C）的监听改为进入主循环前只登记一次、跨循环保留（`ShutdownSignal`），不再每转一圈重新登记。来由：修订提交（`643c4de`）之后做 003 的回归时，"x 离开网络后提示消失"一项 45 秒超时，查到被停掉的那份实例没有正常退出；原写法下，信号在主循环正忙着处理别的事情时到达就被吞掉，进程不退出，也就发不出下线广播。这是开发前的基线里就有的写法，不是 002 引入的。单元测试 `shutdown_signal_survives_being_unpolled`（监听登记之后、没有被轮询时到达的信号不会丢）
+  - 结果（2026-12-21，`acceptance.md` 12.13）：`roamkey` 的单元测试 457 项通过，代码告警 0 条，无界面的 Windows 交叉检查只有既有的一条告警。主 Agent 用隔离实例实测：实例忙于处理请求时发停止信号，修复前 20 次里 8 次第一发没有反应（补发第二次后 0.03 秒内正常退出），修复后 40 次全部一次退出。Windows 分支只做了编译检查，没有运行。带来的一处开发时的小变化：这条测试跑过之后，同一个测试进程不再被 Ctrl-C 直接打断，要等它自己跑完（几秒）
 
 ### 复核与收尾
 

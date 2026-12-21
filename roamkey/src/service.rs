@@ -47,18 +47,54 @@ use std::{
 use thiserror::Error;
 use tokio::{process::Command, signal, sync::Notify, task::JoinHandle};
 
-async fn shutdown_signal() -> io::Result<()> {
+/// Stop-signal listeners (SIGTERM / SIGINT, or Ctrl-C on Windows).
+///
+/// Must be created once and kept across main-loop iterations: tokio only
+/// delivers signals that arrive after a listener was created, so a listener
+/// rebuilt on every `select!` round misses any signal that arrives while a
+/// different branch handler is running.
+struct ShutdownSignal {
     #[cfg(unix)]
-    {
-        let mut terminate = signal::unix::signal(signal::unix::SignalKind::terminate())?;
-        tokio::select! {
-            result = signal::ctrl_c() => result,
-            _ = terminate.recv() => Ok(()),
+    terminate: signal::unix::Signal,
+    #[cfg(unix)]
+    interrupt: signal::unix::Signal,
+    #[cfg(not(unix))]
+    ctrl_c: signal::windows::CtrlC,
+}
+
+impl ShutdownSignal {
+    /// Registers the listeners synchronously (no `.await`, see `run()`).
+    fn new() -> io::Result<Self> {
+        #[cfg(unix)]
+        {
+            Ok(Self {
+                terminate: signal::unix::signal(signal::unix::SignalKind::terminate())?,
+                interrupt: signal::unix::signal(signal::unix::SignalKind::interrupt())?,
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            Ok(Self {
+                ctrl_c: signal::windows::ctrl_c()?,
+            })
         }
     }
-    #[cfg(not(unix))]
-    {
-        signal::ctrl_c().await
+
+    /// Waits for any stop signal. Cancel-safe: signals received while this
+    /// future is not being polled are remembered by the listeners.
+    async fn recv(&mut self) -> io::Result<()> {
+        #[cfg(unix)]
+        {
+            tokio::select! {
+                _ = self.terminate.recv() => Ok(()),
+                _ = self.interrupt.recv() => Ok(()),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            self.ctrl_c.recv().await;
+            Ok(())
+        }
     }
 }
 
@@ -984,6 +1020,8 @@ impl Service {
             IDENTITY_REFRESH,
         );
         identity_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Created once, outside the loop (see `ShutdownSignal`).
+        let mut shutdown = ShutdownSignal::new()?;
 
         loop {
             tokio::select! {
@@ -1023,7 +1061,7 @@ impl Service {
                 handle = self.conn.fingerprint_mismatch() => {
                     self.group_input(Input::ClientFingerprintMismatch { handle }).await
                 }
-                result = shutdown_signal() => break result?,
+                result = shutdown.recv() => break result?,
             }
         }
 
@@ -3233,6 +3271,20 @@ async fn recv_discovery(rx: &mut Receiver<DiscoveryEvent>) -> DiscoveryEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn shutdown_signal_survives_being_unpolled() {
+        let mut shutdown = ShutdownSignal::new().unwrap();
+        // The listener exists, so SIGTERM no longer kills the process.
+        assert_eq!(unsafe { libc::raise(libc::SIGTERM) }, 0);
+        // Let the runtime process the signal while `recv()` is not polled.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::timeout(Duration::from_secs(2), shutdown.recv())
+            .await
+            .expect("signal delivered while unpolled must not be lost")
+            .unwrap();
+    }
 
     #[test]
     fn authorize_peer_turns_sharing_on_only_for_new_entries() {
