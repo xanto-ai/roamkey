@@ -45,6 +45,30 @@ fn set_button_content_label(button: &gtk::Button, label: &str) {
     }
 }
 
+/// Which window an event-driven notice (toast, dialog parent) belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoticeHost {
+    Settings,
+    Main,
+}
+
+/// The settings window is hidden most of the time, so a notice caused by a
+/// daemon event goes to the main window unless the user is working in the
+/// settings window. With both hidden (tray only) it goes to the main window,
+/// which is the window the tray brings back; dialogs are then presented on
+/// their own, as before the settings window was split off.
+pub(crate) fn pick_notice_host(
+    settings_visible: bool,
+    main_visible: bool,
+    settings_active: bool,
+) -> NoticeHost {
+    if settings_visible && (!main_visible || settings_active) {
+        NoticeHost::Settings
+    } else {
+        NoticeHost::Main
+    }
+}
+
 glib::wrapper! {
     pub struct Window(ObjectSubclass<imp::Window>)
         @extends adw::ApplicationWindow, gtk::Window, gtk::Widget,
@@ -61,6 +85,28 @@ impl Window {
             .borrow_mut()
             .replace(conn);
         window
+    }
+
+    /// Let notices fall back to `main_window` while this window is hidden.
+    pub(super) fn set_main_window(&self, main_window: &crate::main_window::MainWindow) {
+        self.imp().main_window.set(Some(main_window));
+    }
+
+    fn notice_host(&self) -> NoticeHost {
+        let main = self.imp().main_window.upgrade();
+        pick_notice_host(
+            self.is_visible(),
+            main.as_ref().is_some_and(|m| m.is_visible()),
+            self.is_active(),
+        )
+    }
+
+    /// Window that dialogs opened by daemon events attach to.
+    fn dialog_parent(&self) -> gtk::Window {
+        match (self.notice_host(), self.imp().main_window.upgrade()) {
+            (NoticeHost::Main, Some(main)) => main.upcast(),
+            _ => self.clone().upcast(),
+        }
     }
 
     fn clients(&self) -> gio::ListStore {
@@ -907,14 +953,15 @@ impl Window {
     }
 
     fn open_fingerprint_dialog(&self, fp: Option<String>) {
+        let parent = self.dialog_parent();
         let window = FingerprintWindow::new(fp);
-        window.set_transient_for(Some(self));
+        window.set_transient_for(Some(&parent));
         // Size the popup 40 px narrower than the parent so it stays
         // fully visible when the parent has been tiled into a narrow
         // split (Hyprland and similar). Falls back to the XML default
         // (460 px) when the parent's allocated width isn't yet known
         // and clamps to the XML width-request floor.
-        let parent_w = self.width();
+        let parent_w = parent.width();
         if parent_w > 0 {
             let popup_w = (parent_w - 40).clamp(280, 460);
             window.set_default_width(popup_w);
@@ -942,7 +989,7 @@ impl Window {
         self.request(FrontendRequest::RemoveAuthorizedKey(fp));
     }
 
-    fn request(&self, request: FrontendRequest) {
+    pub(super) fn request(&self, request: FrontendRequest) {
         let mut requester = self.imp().frontend_request_writer.borrow_mut();
         let requester = requester.as_mut().unwrap();
         if let Err(e) = requester.request(request) {
@@ -976,8 +1023,13 @@ impl Window {
     }
 
     pub(super) fn add_toast(&self, toast: adw::Toast) {
-        let toast_overlay = &self.imp().toast_overlay;
-        toast_overlay.add_toast(toast);
+        if self.notice_host() == NoticeHost::Main {
+            if let Some(main) = self.imp().main_window.upgrade() {
+                main.add_toast(toast);
+                return;
+            }
+        }
+        self.imp().toast_overlay.add_toast(toast);
     }
 
     pub(super) fn set_capture(&self, active: bool) {
@@ -1004,6 +1056,47 @@ impl Window {
         if let Some(id) = handler.as_ref() {
             switch.unblock_signal(id);
         }
+    }
+
+    /// Send `SetRequireJoinConfirm`; called by the "Ask before joining a
+    /// host" switch in the Incoming Connections group of `window.ui`.
+    pub(super) fn request_require_join_confirm(&self, enabled: bool) {
+        self.request(FrontendRequest::SetRequireJoinConfirm(enabled));
+    }
+
+    /// `FrontendEvent::RequireJoinConfirm`: show the daemon's value in the
+    /// switch without sending `SetRequireJoinConfirm` back.
+    pub(super) fn set_require_join_confirm(&self, enabled: bool) {
+        let imp = self.imp();
+        let switch = &imp.ask_before_join_switch;
+        let handler = imp.ask_before_join_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(enabled);
+        switch.set_state(enabled);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
+    }
+
+    /// Expand the row of the computer with this connection handle and bring
+    /// it into view, for the main window's "Details…". Returns `false` when
+    /// the computer is not in the list.
+    pub(super) fn expand_client(&self, handle: ClientHandle) -> bool {
+        let Some(row) = self.row_for_handle(handle) else {
+            return false;
+        };
+        row.set_expanded(true);
+        // Scroll once the window has laid the row out.
+        glib::idle_add_local_once(clone!(
+            #[weak]
+            row,
+            move || {
+                row.grab_focus();
+            }
+        ));
+        true
     }
 
     pub(super) fn set_mdns_discovery(&self, enabled: bool) {
@@ -1152,13 +1245,14 @@ impl Window {
         if let Some(w) = self.imp().authorization_window.borrow_mut().take() {
             w.close();
         }
+        let dialog_parent = self.dialog_parent();
         let window = AuthorizationWindow::new(fingerprint);
-        window.set_transient_for(Some(self));
+        window.set_transient_for(Some(&dialog_parent));
         // Same parent-relative sizing as the fingerprint dialog —
         // 40 px narrower than the parent, capped at 460 to match the
         // Add-Certificate modal, floored at 280 so it doesn't shrink
         // under content.
-        let parent_w = self.width();
+        let parent_w = dialog_parent.width();
         if parent_w > 0 {
             let popup_w = (parent_w - 40).clamp(280, 460);
             window.set_default_width(popup_w);
@@ -1219,9 +1313,10 @@ impl Window {
             if let Some(window) = imp.lock_recovery_window.borrow_mut().take() {
                 window.close();
             }
+            let dialog_parent = self.dialog_parent();
             let window = LockRecoveryWindow::new(fingerprint, addr, state);
-            window.set_transient_for(Some(self));
-            let parent_w = self.width();
+            window.set_transient_for(Some(&dialog_parent));
+            let parent_w = dialog_parent.width();
             if parent_w > 0 {
                 window.set_default_width((parent_w - 40).clamp(320, 520));
             }
@@ -1252,7 +1347,7 @@ fn file_transfer_notice_markup(notice: &roamkey_ipc::FileTransferNotice) -> Stri
 
 #[cfg(test)]
 mod tests {
-    use super::file_transfer_notice_markup;
+    use super::{NoticeHost, file_transfer_notice_markup, pick_notice_host};
     use roamkey_ipc::FileTransferNotice;
 
     fn peer(name: &str) -> String {
@@ -1263,6 +1358,20 @@ mod tests {
         file_transfer_notice_markup(&FileTransferNotice::LocalUnsupported {
             source: name.into(),
         })
+    }
+
+    #[test]
+    fn notices_follow_the_window_the_user_can_see() {
+        use NoticeHost::{Main, Settings};
+        // (settings visible, main visible, settings active) -> host
+        assert_eq!(pick_notice_host(false, true, false), Main);
+        assert_eq!(pick_notice_host(true, false, true), Settings);
+        assert_eq!(pick_notice_host(true, false, false), Settings);
+        // Both open: whichever the user is working in.
+        assert_eq!(pick_notice_host(true, true, true), Settings);
+        assert_eq!(pick_notice_host(true, true, false), Main);
+        // Tray only: the window the tray brings back.
+        assert_eq!(pick_notice_host(false, false, false), Main);
     }
 
     #[test]

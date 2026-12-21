@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p roamkey-gtk --example ui_snapshot -- list
-//! cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N]
+//! cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N] [--lang en|zh-CN]
 //! ```
 //!
 //! Nothing here starts the daemon, opens the IPC socket, takes the GUI
@@ -35,8 +35,12 @@ use std::{
 
 use adw::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
-use roamkey_gtk::{BuildInfo, dev_snapshot};
-use roamkey_ipc::{ClientConfig, ClientState, IncomingPeerConfig, Position};
+use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+use roamkey_ipc::{
+    ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
+    HostInfo, IncomingPeerConfig, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
+    Role,
+};
 
 /// One renderable screen.
 struct Screen {
@@ -68,6 +72,18 @@ const SCREENS: &[Screen] = &[
         build: launch_at_login_off,
     },
     Screen {
+        name: "settings-ask-before-join-on",
+        about: "Settings window after RequireJoinConfirm(true): the \"ask before joining\" switch is on",
+        size: (600, 2600),
+        build: settings_ask_before_join_on,
+    },
+    Screen {
+        name: "settings-ask-before-join-off",
+        about: "Settings window after RequireJoinConfirm(false): the \"ask before joining\" switch is off",
+        size: (600, 2600),
+        build: settings_ask_before_join_off,
+    },
+    Screen {
         name: "file-gates",
         about: "File switches: outgoing and incoming rows expanded, peers support file transfer",
         size: (600, 2300),
@@ -84,6 +100,102 @@ const SCREENS: &[Screen] = &[
         about: "File switches when this computer doesn't support file transfer",
         size: (600, 2300),
         build: file_gates_local_unsupported,
+    },
+    Screen {
+        name: "home",
+        about: "Main window, home screen (standby): name, address, Make This the Host",
+        size: (400, 500),
+        build: home,
+    },
+    Screen {
+        name: "home-no-network",
+        about: "Home screen without a LAN address",
+        size: (400, 500),
+        build: home_no_network,
+    },
+    Screen {
+        name: "home-choose-host",
+        about: "Home screen with the card: several hosts nearby, choose one",
+        size: (400, 500),
+        build: home_choose_host,
+    },
+    Screen {
+        name: "home-stranger-host",
+        about: "Home screen with the card: join an unknown host instead?",
+        size: (400, 500),
+        build: home_stranger_host,
+    },
+    Screen {
+        name: "home-reconnect",
+        about: "Home screen with the card: reconnect to the host after Disconnect",
+        size: (400, 500),
+        build: home_reconnect,
+    },
+    Screen {
+        name: "host-discovering",
+        about: "Host screen while discovering (rings pinned to one frame), one computer found so far",
+        size: (900, 580),
+        build: host_discovering,
+    },
+    Screen {
+        name: "host-four-devices",
+        about: "Host screen after a round: four computers right, left, bottom, top",
+        size: (900, 580),
+        build: host_four_devices,
+    },
+    Screen {
+        name: "host-no-devices",
+        about: "Host screen after the first round found nothing: three troubleshooting tips",
+        size: (900, 580),
+        build: host_no_devices,
+    },
+    Screen {
+        name: "host-none-new",
+        about: "Host screen after a later round found nothing new",
+        size: (900, 580),
+        build: host_none_new,
+    },
+    Screen {
+        name: "host-waiting-arrangement",
+        about: "Host screen: four sides taken, one computer waiting to be arranged, one waiting to accept",
+        size: (900, 580),
+        build: host_waiting_arrangement,
+    },
+    Screen {
+        name: "host-offline-device",
+        about: "Host screen: one computer offline, one disconnected, one connecting",
+        size: (900, 580),
+        build: host_offline_device,
+    },
+    Screen {
+        name: "host-same-name",
+        about: "Host screen: two computers with the same name get the address suffix",
+        size: (900, 580),
+        build: host_same_name,
+    },
+    Screen {
+        name: "host-tile-menu",
+        about: "Host screen with the menu of the right-hand computer open",
+        size: (900, 580),
+        build: host_tile_menu,
+    },
+    Screen {
+        name: "member-connected",
+        about: "Member screen: connected to the host, Disconnect",
+        size: (400, 500),
+        build: member_connected,
+    },
+    Screen {
+        name: "member-host-offline",
+        about: "Member screen: the host is offline",
+        size: (400, 500),
+        build: member_host_offline,
+    },
+    Screen {
+        name: "member-stranger-host",
+        about: "Member screen with the card: join an unknown host instead?",
+        size: (400, 500),
+        build: member_stranger_host,
     },
     #[cfg(target_os = "macos")]
     Screen {
@@ -276,6 +388,20 @@ fn launch_at_login_off() -> gtk::Window {
     launch_at_login_window(false)
 }
 
+fn settings_ask_before_join_window(enabled: bool) -> gtk::Window {
+    let window = main_window();
+    dev_snapshot::set_require_join_confirm(&window, enabled);
+    window
+}
+
+fn settings_ask_before_join_on() -> gtk::Window {
+    settings_ask_before_join_window(true)
+}
+
+fn settings_ask_before_join_off() -> gtk::Window {
+    settings_ask_before_join_window(false)
+}
+
 fn file_gates() -> gtk::Window {
     file_gates_window(Some(true), Some(true), true)
 }
@@ -286,6 +412,286 @@ fn file_gates_peer_unsupported() -> gtk::Window {
 
 fn file_gates_local_unsupported() -> gtk::Window {
     file_gates_window(Some(true), Some(true), false)
+}
+
+// ---- Main window (feature 002) ----
+//
+// Fake data only: `sample-*` names, 192.0.2.x addresses (TEST-NET-1) and
+// made-up fingerprints whose colours are clearly different.
+
+const FP_LOCAL: &str = "a7:42:1c:e9:5b:03:f8:6d:92:b4:17:c0:3e:a5:48:d1:6f:2b:90:e3:c7:58:0a:14:bd:66:f1:29:83:4e:d7:c5";
+const FP_1: &str = "18:24:e4:22:77:78:43:1b:63:87:6f:36:4c:de:09:c8:8c:5f:25:5a:dc:5f:d0:4b:74:77:00:12:9e:54:24:71";
+const FP_2: &str = "a0:4c:97:49:34:29:fe:e0:86:bf:8d:90:5a:9e:c5:d6:f6:58:58:d9:c0:30:19:27:d3:8c:20:20:e5:68:dd:46";
+const FP_3: &str = "fe:44:7c:2f:06:54:5f:2c:51:97:0a:af:d0:ac:18:d9:f2:4e:eb:8e:ac:1c:61:d8:22:56:ab:a7:37:57:d0:df";
+const FP_4: &str = "d7:ae:f5:45:b0:bf:83:85:98:a2:57:34:f9:5f:3f:a6:ee:13:30:76:f9:64:ec:c9:71:fe:c0:b9:ac:c0:cf:fb";
+const FP_5: &str = "d1:11:22:c4:a6:f7:b2:64:6d:0e:6e:40:5a:5d:f7:52:07:76:d0:b3:68:35:65:fe:5b:3c:d5:f1:f5:d4:1a:b1";
+const FP_6: &str = "9c:4c:c3:5a:bc:b3:67:48:6f:cf:5e:fc:57:65:b6:b4:6a:7f:98:6c:aa:2a:25:75:c3:96:43:b7:f3:82:d1:68";
+const FP_7: &str = "39:25:db:bd:66:0f:39:7f:82:06:ee:c7:23:e0:44:83:59:50:cf:b1:99:94:ca:6d:84:b5:77:62:1c:e4:26:0c";
+
+fn test_net(last: u8) -> Option<IpAddr> {
+    Some(IpAddr::V4(Ipv4Addr::new(192, 0, 2, last)))
+}
+
+fn local_identity(address: Option<IpAddr>) -> LocalIdentity {
+    LocalIdentity {
+        name: "sample-design-studio".into(),
+        address,
+        fingerprint: FP_LOCAL.into(),
+        os: DeviceOs::Macos,
+    }
+}
+
+/// A main window in `role` with this computer's identity applied.
+fn main_window_in(role: Role, owner: Option<OwnerInfo>, address: Option<IpAddr>) -> MainWindow {
+    let window = MainWindow::default();
+    window.handle_event(&FrontendEvent::LocalIdentity(local_identity(address)));
+    window.handle_event(&FrontendEvent::Role { role, owner });
+    window.handle_event(&FrontendEvent::RequireJoinConfirm(false));
+    window
+}
+
+fn host_info(fingerprint: &str, name: &str, last: u8, os: DeviceOs) -> HostInfo {
+    HostInfo {
+        fingerprint: fingerprint.into(),
+        name: name.into(),
+        address: test_net(last),
+        os: Some(os),
+    }
+}
+
+fn home_with_prompt(hosts: Vec<HostInfo>, prompt: JoinPrompt) -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    window.handle_event(&FrontendEvent::NearbyHosts { hosts, prompt });
+    window.upcast()
+}
+
+fn home() -> gtk::Window {
+    home_with_prompt(Vec::new(), JoinPrompt::None)
+}
+
+fn home_no_network() -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, None);
+    window.upcast()
+}
+
+fn home_choose_host() -> gtk::Window {
+    home_with_prompt(
+        vec![
+            host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos),
+            host_info(FP_7, "sample-gaming-desktop-windows", 22, DeviceOs::Windows),
+        ],
+        JoinPrompt::Choose,
+    )
+}
+
+fn home_stranger_host() -> gtk::Window {
+    home_with_prompt(
+        vec![host_info(
+            FP_7,
+            "sample-gaming-desktop-windows",
+            22,
+            DeviceOs::Windows,
+        )],
+        JoinPrompt::Confirm {
+            fingerprint: FP_7.into(),
+        },
+    )
+}
+
+fn home_reconnect() -> gtk::Window {
+    home_with_prompt(
+        vec![host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos)],
+        JoinPrompt::Reconnect {
+            fingerprint: FP_6.into(),
+        },
+    )
+}
+
+fn device(
+    handle: Option<u64>,
+    fingerprint: &str,
+    name: &str,
+    os: DeviceOs,
+    last: u8,
+    side: Option<Position>,
+    status: DeviceStatus,
+) -> GroupTile {
+    GroupTile {
+        key: fingerprint.into(),
+        handle,
+        fingerprint: Some(fingerprint.into()),
+        name: name.into(),
+        os: Some(os),
+        address: test_net(last),
+        side,
+        status,
+    }
+}
+
+fn four_devices() -> Vec<GroupTile> {
+    use DeviceStatus::Connected;
+    vec![
+        device(
+            Some(1),
+            FP_1,
+            "sample-office-pc",
+            DeviceOs::Windows,
+            31,
+            Some(Position::Right),
+            Connected,
+        ),
+        device(
+            Some(2),
+            FP_2,
+            "sample-surface-laptop",
+            DeviceOs::Windows,
+            42,
+            Some(Position::Left),
+            Connected,
+        ),
+        device(
+            Some(3),
+            FP_3,
+            "sample-mac-mini",
+            DeviceOs::Macos,
+            15,
+            Some(Position::Bottom),
+            Connected,
+        ),
+        device(
+            Some(4),
+            FP_4,
+            "sample-linux-workstation",
+            DeviceOs::Linux,
+            57,
+            Some(Position::Top),
+            Connected,
+        ),
+    ]
+}
+
+/// Host window with `devices`; `round` is `None` while discovering, or
+/// the number of new computers of the finished round.
+fn host_window(devices: Vec<GroupTile>, round: Option<u32>) -> MainWindow {
+    let window = main_window_in(Role::Host, None, test_net(10));
+    window.handle_event(&FrontendEvent::NearbyHosts {
+        hosts: Vec::new(),
+        prompt: JoinPrompt::None,
+    });
+    window.handle_event(&FrontendEvent::DiscoveryStarted);
+    window.handle_event(&FrontendEvent::Devices(devices));
+    if let Some(new_devices) = round {
+        window.handle_event(&FrontendEvent::DiscoveryFinished { new_devices });
+    }
+    window.freeze_discovery_animation(0.3);
+    window
+}
+
+fn host_discovering() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.truncate(1);
+    host_window(devices, None).upcast()
+}
+
+fn host_four_devices() -> gtk::Window {
+    host_window(four_devices(), Some(4)).upcast()
+}
+
+fn host_no_devices() -> gtk::Window {
+    host_window(Vec::new(), Some(0)).upcast()
+}
+
+fn host_none_new() -> gtk::Window {
+    host_window(four_devices(), Some(0)).upcast()
+}
+
+fn host_waiting_arrangement() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.push(device(
+        Some(5),
+        FP_5,
+        "sample-studio-display-pc",
+        DeviceOs::Windows,
+        63,
+        None,
+        DeviceStatus::WaitingArrangement,
+    ));
+    devices.push(device(
+        None,
+        FP_6,
+        "sample-reception-pc",
+        DeviceOs::Windows,
+        77,
+        None,
+        DeviceStatus::WaitingConfirm,
+    ));
+    host_window(devices, Some(2)).upcast()
+}
+
+fn host_offline_device() -> gtk::Window {
+    let mut devices = four_devices();
+    devices[0].status = DeviceStatus::Offline;
+    devices[1].status = DeviceStatus::Disconnected;
+    devices[2].status = DeviceStatus::Connecting;
+    host_window(devices, Some(0)).upcast()
+}
+
+fn host_same_name() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.truncate(2);
+    devices[1].name = devices[0].name.clone();
+    host_window(devices, Some(2)).upcast()
+}
+
+fn host_tile_menu() -> gtk::Window {
+    let window = host_window(four_devices(), Some(4));
+    window.popup_device_menu_when_shown(FP_1);
+    window.upcast()
+}
+
+fn owner(status: OwnerStatus) -> OwnerInfo {
+    OwnerInfo {
+        fingerprint: FP_6.into(),
+        name: "sample-office-imac".into(),
+        address: test_net(21),
+        status,
+    }
+}
+
+fn member_connected() -> gtk::Window {
+    let window = main_window_in(
+        Role::Member,
+        Some(owner(OwnerStatus::Connected)),
+        test_net(10),
+    );
+    window.upcast()
+}
+
+fn member_host_offline() -> gtk::Window {
+    let window = main_window_in(
+        Role::Member,
+        Some(owner(OwnerStatus::Offline)),
+        test_net(10),
+    );
+    window.upcast()
+}
+
+fn member_stranger_host() -> gtk::Window {
+    let window = main_window_in(
+        Role::Member,
+        Some(owner(OwnerStatus::Connected)),
+        test_net(10),
+    );
+    window.handle_event(&FrontendEvent::NearbyHosts {
+        hosts: vec![
+            host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos),
+            host_info(FP_7, "sample-gaming-desktop-windows", 22, DeviceOs::Windows),
+        ],
+        prompt: JoinPrompt::Confirm {
+            fingerprint: FP_7.into(),
+        },
+    });
+    window.upcast()
 }
 
 /// Expand the first descendant row whose GType name is `type_name`.
@@ -354,22 +760,24 @@ struct Options {
     size: (i32, i32),
     dark: bool,
     scale: f32,
+    lang: String,
 }
 
 const USAGE: &str = "usage:
   ui_snapshot list
-  ui_snapshot <screen> <out.png> [width height] [--dark] [--scale N]
+  ui_snapshot <screen> <out.png> [width height] [--dark] [--scale N] [--lang L]
 
 Renders a screen with fake data to a PNG without showing a window.
 --dark selects the dark style (default light); --scale sets the pixel
-density of the output (default 2, i.e. Retina).";
+density of the output (default 2, i.e. Retina); --lang selects the text
+of the new screens: en (default) or zh-CN.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("list") {
         for screen in SCREENS {
             println!(
-                "{:<16} {}x{}  {}",
+                "{:<26} {}x{}  {}",
                 screen.name, screen.size.0, screen.size.1, screen.about
             );
         }
@@ -398,6 +806,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut positional = Vec::new();
     let mut dark = false;
     let mut scale = 2.0_f32;
+    let mut lang = String::from("en");
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -410,6 +819,13 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
                     .ok()
                     .filter(|s: &f32| *s > 0.0 && *s <= 4.0)
                     .ok_or_else(|| format!("invalid --scale {value:?} (0 < N <= 4)"))?;
+            }
+            "--lang" => {
+                let value = iter.next().ok_or("--lang needs a value")?;
+                if !matches!(value.as_str(), "en" | "zh-CN") {
+                    return Err(format!("invalid --lang {value:?} (en or zh-CN)"));
+                }
+                lang = value.clone();
             }
             "-h" | "--help" => return Err("help requested".into()),
             other if other.starts_with("--") => return Err(format!("unknown option {other}")),
@@ -440,6 +856,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
         size: size.unwrap_or(screen.size),
         dark,
         scale,
+        lang,
     })
 }
 
@@ -502,6 +919,7 @@ fn render(options: &Options) -> Result<(), String> {
         adw::ColorScheme::ForceLight
     });
 
+    dev_snapshot::set_language(&options.lang);
     dev_snapshot::init(BuildInfo {
         local_commit: *FAKE_COMMIT,
         version: env!("CARGO_PKG_VERSION"),
@@ -589,6 +1007,22 @@ fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
     let snapshot = gtk::Snapshot::new();
     snapshot.scale(scale, scale);
     image.snapshot(&snapshot, w as f64, h as f64);
+    // Open popovers live on their own surfaces; draw them on top at the
+    // place they occupy relative to the window.
+    for popover in open_popovers(window) {
+        let Some(offset) = popover_offset(window, &popover) else {
+            continue;
+        };
+        let image = gtk::WidgetPaintable::new(Some(&popover)).current_image();
+        snapshot.save();
+        snapshot.translate(&graphene::Point::new(offset.0, offset.1));
+        image.snapshot(
+            &snapshot,
+            image.intrinsic_width() as f64,
+            image.intrinsic_height() as f64,
+        );
+        snapshot.restore();
+    }
     let node = snapshot
         .to_node()
         .ok_or("window produced an empty render node")?;
@@ -598,6 +1032,34 @@ fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
         .upcast::<gsk::Renderer>();
     let viewport = graphene::Rect::new(0.0, 0.0, w as f32 * scale, h as f32 * scale);
     Ok(renderer.render_texture(&node, Some(&viewport)))
+}
+
+/// Visible popovers anywhere below `root`.
+fn open_popovers(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Popover> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.as_ref().clone()];
+    while let Some(widget) = stack.pop() {
+        if let Some(popover) = widget.downcast_ref::<gtk::Popover>() {
+            if popover.is_visible() && popover.is_mapped() {
+                found.push(popover.clone());
+            }
+        }
+        let mut child = widget.first_child();
+        while let Some(c) = child {
+            child = c.next_sibling();
+            stack.push(c);
+        }
+    }
+    found
+}
+
+/// Top-left corner of `popover`'s widget in `window`'s widget coordinates.
+fn popover_offset(window: &gtk::Window, popover: &gtk::Popover) -> Option<(f32, f32)> {
+    let popup = popover.surface()?.downcast::<gdk::Popup>().ok()?;
+    let (px, py) = (popup.position_x() as f64, popup.position_y() as f64);
+    let (pop_dx, pop_dy) = popover.surface_transform();
+    let (win_dx, win_dy) = window.surface_transform();
+    Some(((px + pop_dx - win_dx) as f32, (py + pop_dy - win_dy) as f32))
 }
 
 /// Reject an output that is fully transparent or a single flat colour.

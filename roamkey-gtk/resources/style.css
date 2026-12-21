@@ -1,0 +1,205 @@
+/* RoamKey main window (feature 002): computer tiles, discovery rings,
+ * decision cards and status dots. Only libadwaita 1.1 named colours are
+ * used, so light and dark styles follow automatically. */
+
+/* ---- Computer tiles (device_tile.rs draws the colour gradient) ---- */
+
+devicetile.device-tile {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px alpha(black, 0.18), 0 4px 12px alpha(black, 0.12);
+}
+
+devicetile.device-tile.hero {
+  border-radius: 16px;
+  box-shadow: 0 2px 4px alpha(black, 0.12), 0 10px 26px alpha(black, 0.16);
+}
+
+devicetile.device-tile.compact {
+  border-radius: 10px;
+}
+
+devicetile.device-tile.swatch {
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+devicetile.device-tile.dimmed {
+  opacity: 0.55;
+}
+
+devicetile.device-tile.has-menu:hover {
+  box-shadow: 0 0 0 2px alpha(@accent_color, 0.7), 0 6px 16px alpha(black, 0.18);
+}
+
+devicetile.device-tile.has-menu:focus-visible {
+  box-shadow: 0 0 0 3px alpha(@accent_color, 0.8);
+}
+
+devicetile > .tile-content {
+  margin: 8px 10px 7px 10px;
+}
+
+devicetile.grid > .tile-content {
+  margin-top: 10px;
+}
+
+devicetile.compact > .tile-content {
+  margin: 6px 10px;
+}
+
+/* Scoped to the tile's own content: the tile's popover menu is a CSS
+ * child of the tile and must keep normal menu colours. */
+devicetile > .tile-content label {
+  color: white;
+  text-shadow: 0 1px 2px alpha(black, 0.45);
+}
+
+devicetile > .tile-content .tile-name {
+  font-weight: 800;
+  font-size: 14px;
+}
+
+devicetile.compact > .tile-content .tile-name {
+  font-size: 13px;
+}
+
+devicetile > .tile-content .tile-subtitle {
+  font-size: 11px;
+  opacity: 0.92;
+}
+
+devicetile > .tile-content .tile-status {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+devicetile > .tile-content .host-badge {
+  color: #1d1d1f;
+  text-shadow: none;
+  background-color: alpha(white, 0.92);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---- Status dots ---- */
+
+.status-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: #8e8e93;
+}
+
+.status-dot.status-ok {
+  background-color: #2fbf5b;
+}
+
+.status-dot.status-busy {
+  background-color: #f0b400;
+}
+
+.status-dot.status-off {
+  background-color: #8e8e93;
+}
+
+.status-dot.status-alert {
+  background-color: #e5534b;
+}
+
+.status-dot.status-wait {
+  background-color: @accent_bg_color;
+}
+
+devicetile > .tile-content .status-dot {
+  box-shadow: 0 0 0 1.5px alpha(white, 0.9);
+}
+
+/* "Waiting for a host…": a dot with a soft halo, like the design. */
+.status-dot.halo {
+  min-width: 9px;
+  min-height: 9px;
+  box-shadow: 0 0 0 5px alpha(@accent_bg_color, 0.18);
+  margin: 0 4px;
+}
+
+/* ---- Home and member screens ---- */
+
+.computer-name {
+  font-weight: 800;
+}
+
+.computer-address {
+  font-family: monospace;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.computer-address.no-network {
+  font-family: inherit;
+  color: @warning_color;
+  opacity: 1;
+}
+
+button.main-action {
+  min-height: 24px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---- Cards (decisions, member status, troubleshooting) ---- */
+
+.decision-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+
+.decision-card.reconnect {
+  padding: 10px;
+}
+
+.decision-card.reconnect > button {
+  min-height: 34px;
+}
+
+.decision-card .host-choice {
+  padding: 4px 0;
+}
+
+.decision-card.troubleshoot {
+  padding: 14px 18px 8px 18px;
+}
+
+button.link-like {
+  color: @accent_color;
+  padding: 2px 0;
+  min-height: 0;
+  margin-left: -1px;
+}
+
+button.link-like:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+/* ---- Host canvas and discovery rings ---- */
+
+.host-canvas {
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.045);
+}
+
+radar {
+  color: @accent_color;
+}
+
+.discovery-message {
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.bottom-bar button.discover-button {
+  min-width: 64px;
+  font-weight: 700;
+}

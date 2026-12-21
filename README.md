@@ -32,16 +32,227 @@ Focus lies on performance, ease of use and a maintainable implementation that ca
 - _Now with a gtk frontend_
 
 <p align="center">
-    <img alt="The RoamKey main window: General settings, Outgoing Auto-Release threshold, paired peers, mDNS discovery, and Clipboard Privacy"
+    <img alt="The RoamKey settings window: General settings, Outgoing Auto-Release threshold, paired peers, mDNS discovery, and Clipboard Privacy"
          src="screenshots/roamkey-prefs.png"
          width="420">
 </p>
 
 
+## Getting Started
+
+1. Install RoamKey on every computer and open it. Each one shows the same small
+   window: the computer's name, its address on the local network, a
+   **Make This the Host** button, and the hint "The host is the computer with
+   the keyboard and mouse". The status line reads "Waiting for a host…".
+2. On the computer that has the keyboard and mouse attached, click
+   **Make This the Host**. The window grows and starts "Looking for nearby
+   computers…".
+3. The other computers appear in that window one by one and connect by
+   themselves. You do not type an address, and a computer that has never
+   joined a host has nothing to confirm. (Computers that already belong to
+   another host, or that ask first, see
+   [Who may control a computer](#who-may-control-a-computer).)
+4. Move the pointer over the screen edge on the side where a computer's tile
+   sits; the keyboard and mouse now control that computer.
+
+Closing the window does not disconnect anything: RoamKey keeps running in the
+menu bar or tray. A computer that opens RoamKey
+later, while the host window is showing, appears by itself; press **Discover**
+if one was missed.
+
+If automatic discovery cannot find a computer (for example on a guest Wi-Fi that
+blocks devices from seeing each other), add it by hand, see
+[Adding a computer by IP address](#adding-a-computer-by-ip-address).
+
+### Roles
+
+Every computer is in exactly one of three states.
+
+| Role | What you see | What it means |
+|---|---|---|
+| Standby | The home screen with **Make This the Host** | Nothing is shared. The computer can be found by a host. |
+| Host | A larger window with one tile per computer, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. |
+| Controlled | "Connected to the host", the host's name and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. |
+
+**Stop Being the Host** returns the host to the home screen and the computers it
+was controlling return to standby. Connections the host created stay in its
+settings (switched off), so their positions are still there the next time it
+becomes the host.
+
+Connections you configured by hand in an earlier version keep working in both
+directions as before; see [Upgrading from the previous version](#upgrading-from-the-previous-version).
+
+### Who may control a computer
+
+A computer joins a host on its own only in one situation. In every other
+situation it asks you, or does nothing.
+
+| Situation on the computer that would be controlled | What happens |
+|---|---|
+| It has never joined a host and sees exactly one, and has seen no other host since RoamKey started | It joins that host automatically, after watching for about 3 seconds in case another host appears at the same moment. |
+| It has never joined a host, sees exactly one, but has seen two or more since RoamKey started | It does not join by itself. It asks, like for a new host when **Ask before joining a host** is on: "<name> wants to control this computer. Join it instead?" with **Join** and **Don't Join**. |
+| It has never joined a host and sees several | It lists them ("There are several hosts nearby. Choose one") and waits for you to pick one with **Join**. If you decline one, the rest are still not joined automatically. |
+| It has joined a host before | It accepts only that host. When the host comes back, the connection resumes by itself. |
+| A different host appears | It does not join. It asks: "<name> wants to control this computer. Join it instead?" with **Join** and **Don't Join**. If you join, the previous host loses access at once. **Don't Join** is remembered until RoamKey restarts. |
+| **Ask before joining a host** is on | Every new host is asked about first. Hosts it already belongs to reconnect without asking. |
+| You pressed **Disconnect** | The host loses access immediately and the computer returns to the home screen. It never reconnects by itself: when that host is on the network the home screen offers "Reconnect to <name>", and only clicking it restores the connection. Clicking **Make This the Host** on this computer also ends the disconnected state. |
+
+**Ask before joining a host** is in Settings, in the Incoming Connections group.
+
+The record of hosts seen is kept only while RoamKey runs. See [Security of automatic joining](#security-of-automatic-joining) for why.
+
+If the host disappears from the network (it quit or went to sleep), the
+controlled computer stays on its screen and shows "The host is offline", then
+recovers by itself when the host returns. If the host stops being the host, the
+computer returns to the home screen but still remembers it, and rejoins it when
+it becomes a host again. A computer that is itself a host never joins another
+host; if two computers are made hosts at about the same time, both stay hosts
+and the others ask you to choose.
+
+### Where a computer is placed
+
+The host puts newly found computers on its right, then left, then bottom, then
+top, taking the first side that is free. Computers you added by hand count as
+occupying their side.
+
+- To change a side, open the menu on the computer's tile and choose **Move to
+  Left**, **Move to Right**, **Move to Top** or **Move to Bottom**. If another
+  computer already sits there, the two swap, and both stay usable.
+- When all four sides are taken, further computers show "Found, waiting to be
+  arranged" and "All four sides of this computer are taken". They have already
+  joined, and say "Connected to the host", but the host does not control them
+  until a side is free. A computer without a side cannot push another one off
+  its side.
+- Arranging by dragging and placing more than four computers are not available
+  yet and will come in a later version.
+
+### Discover
+
+**Discover** searches again and shows "Looking for nearby computers…". It ends
+after 15 seconds, or earlier when new computers were found and nothing new has
+appeared for 4 seconds, and then reports "Found N computers" or "No new
+computers nearby". Computers already in the window keep their position and
+connection. A computer you deleted in Settings is not re-created by itself; it
+comes back the next time you press **Discover** or make the computer a host.
+
+If nothing is found, RoamKey shows "No other computers found" with three things
+to check:
+
+- Make sure they are on the same network as this computer.
+- Make sure RoamKey is open on them.
+- You can also add one by IP address.
+
+Also check that **mDNS Discovery** is on in Settings (Network Discovery) on
+every computer, and that nothing blocks multicast on the local network.
+
+### Adding a computer by IP address
+
+This is the fallback when discovery cannot find a computer; it is the earlier
+manual procedure.
+
+1. On the host, open **Settings**, and under Outgoing Connections press **Add**.
+   Enter the other computer's host name or IP address (and the port and side
+   where asked).
+2. On the other computer, open **Settings**, and under Incoming Connections
+   press **Authorize**. Enter the host's certificate fingerprint, which the host
+   shows under General.
+
+A connection added this way has no recorded fingerprint, so the host does not
+check which computer answers (it behaves as it did before). It appears in the
+host window like any other computer.
+
+### Settings
+
+The long settings page of earlier versions is now the **Settings** window, opened
+with the Settings button in the header bar of the window. Everything is still there, in these groups:
+
+| Group | Contents |
+|---|---|
+| Capture / Emulation Status | Whether input capture and emulation are on, with **Reenable** |
+| General | The enable switch, host name and port, certificate fingerprint, **Launch at login** |
+| Outgoing Auto-Release | Release threshold |
+| Outgoing Connections | **Add** (by IP address), and one row per connection with its own options: clipboard and file sharing, Command as Control, required crossing modifier, connection address. Choosing **Details…** on a tile opens Settings with that computer's row expanded |
+| Incoming Connections | **Authorize**, the list of authorized computers, **Ask before joining a host** |
+| Network Discovery | mDNS Discovery |
+| Clipboard Privacy | Suppressed apps |
+| Release Shortcut | The key combination that releases the mouse |
+| About | Version, build, source |
+
 ## Encryption
 
 RoamKey encrypts all network traffic using the DTLS implementation provided by [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
 There are currently no mitigations in place for timing side-channel attacks.
+
+### Security of automatic joining
+
+- A computer that joined a host automatically is protected exactly like one you
+  authorized by hand: the same DTLS encryption for keyboard and mouse and the
+  same TLS for files. Joining only decides which fingerprint is written to the
+  authorized list; the encryption settings did not change.
+- When the host connects to a computer that joined it, it checks that the
+  computer's certificate fingerprint is the one that computer announced. A
+  mismatch closes the connection, the tile shows Offline, and a warning is
+  logged. Connections without a recorded fingerprint (those added by IP address)
+  are not checked.
+- A computer that already belongs to a host never lets another host control it
+  without your answer on that computer.
+- A computer that belongs to no host joins on its own only when it has seen
+  exactly one host since RoamKey started. It remembers every host it sees during
+  a run (up to 32; beyond that it counts as having seen several). Once it has
+  seen two or more, it asks instead, even if only one is left: a
+  question with **Join** and **Don't Join** when one is on the network, a list to choose from when several are. The memory
+  is cleared when RoamKey restarts. Pressing **Join** or **Reconnect** yourself
+  is never blocked by it.
+- Announcements on the local network are not authenticated, so RoamKey does not
+  trust them blindly. If several announcements claim the same certificate
+  fingerprint and disagree with each other, the host treats that computer as
+  disputed: it does not create a connection for it, switch it off, change its
+  address or take over an older connection on the strength of those
+  announcements, until they agree again. A computer is shown as offline only
+  after every announcement claiming its fingerprint is gone.
+- A computer the host added by itself gets no clipboard text or files until you
+  have moved the pointer onto it once. Until then the host sends it no clipboard
+  text and no file notices, and ignores any clipboard text, file notices and file
+  requests it sends. After the first move onto it (with the connection up), both
+  directions work according to the usual switches, and the host sends it once the
+  clipboard text it last recorded. This is remembered in the host's
+  configuration (`entered = true`). It does not apply to computers you added by
+  IP address, to connections left over from an earlier version, or to an older
+  connection that the host took over when the computer announced itself. Keyboard
+  and mouse forwarding, and dragging files between Macs, are not affected. The
+  host enforces this; the controlled computer does not check it.
+- Removing a computer from the authorized list, in Settings (Incoming
+  Connections) or by editing the configuration file, closes that computer's
+  open connection to this one and stops its running file transfers right away.
+
+> [!Warning]
+> **Known risk.** Joining and connecting are automatic, so they rely on
+> announcements that any device on the local network can send. RoamKey limits
+> what such a device can do, but it does not remove the risk.
+>
+> - **On a host.** A host trusts an announcement that says "I belong to you".
+>   An untrusted device can send one and appear as a tile in the host window.
+>   Until you move the pointer to it, it gets no clipboard text or files from you
+>   and cannot send you any. Once you move the pointer onto it, it receives your
+>   keyboard and mouse input and, from then on, clipboard and files according to
+>   the sharing switches (see [Sharing defaults](#sharing-defaults)). Moving the
+>   pointer there by accident counts.
+> - **On a computer that belongs to no host.** A computer that has never joined a
+>   host joins the only host it sees after it starts. If an attacker's host
+>   appears first, or the real host is kept from appearing, that computer joins
+>   the attacker's host. Seeing two or more hosts makes it ask instead, but that
+>   protects only when you notice the question. Turn on **Ask before joining a
+>   host** (Settings, Incoming Connections) on that computer to close this gap.
+> - **On an untrusted network** (guest Wi-Fi, public networks). The checks above
+>   reduce the damage; they do not make these networks safe. Use RoamKey only on a
+>   network you trust. Where you cannot, turn on **Ask before joining a host**,
+>   do not move the pointer to a computer you do not recognise, and delete it in
+>   Settings (Outgoing Connections) if one appears.
+>
+> Deleting is not permanent. The host forgets that you deleted a computer when
+> you press **Discover**, when you make this computer the host again, and when
+> RoamKey restarts. If that device is still announcing that it belongs to you,
+> the host then creates its tile again.
 
 ## OS Support
 
@@ -92,7 +303,7 @@ It can be used as a remote control for any device supported by RoamKey.
 - Download the `.dmg` for your Mac (Intel or Apple Silicon) from the releases page
 - Open the `.dmg` and drag `RoamKey.app` into `Applications`
 - Launch the app — release builds are signed with a Developer ID and notarized by Apple, so it opens with no Gatekeeper prompt
-- Use the menu bar item to open the settings window or quit RoamKey. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
+- Use the menu bar item to open the RoamKey window or quit RoamKey. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
 - Grant the system permissions RoamKey needs. When Accessibility is not allowed yet, a **Set Up RoamKey** window opens: it lists Accessibility and Input Monitoring with their current status and an **Open Settings** button for each that jumps to the matching System Settings pane. The window refreshes by itself, and once everything is allowed RoamKey restarts on its own. A copy that is not running from an `.app` bundle (a development build) asks you to quit and reopen it instead. If Accessibility is on but Input Monitoring still reads "not allowed" after about ten seconds, the window offers a **Restart RoamKey** button; Accessibility alone is enough for RoamKey to work. Closing the window early is fine: the next launch checks again and shows it again while Accessibility is still missing.
 - While this Mac is controlling a peer, RoamKey automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
 - If the Mac nevertheless locks after a controlled peer sleeps or disconnects, RoamKey releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and RoamKey never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
@@ -105,10 +316,10 @@ It can be used as a remote control for any device supported by RoamKey.
 - Download `roamkey-windows-x86_64.zip` from the releases page and extract it somewhere permanent — the GTK DLLs next to `roamkey.exe` are required, so keep the folder intact
 - Run `roamkey.exe`. No console window appears, and none has to stay open
 
-**Notification area.** Closing the settings window does not quit RoamKey — it
+**Notification area.** Closing the RoamKey window does not quit RoamKey — it
 hides to the notification area (the "system tray") and keeps sharing input.
 
-- Left-click the tray icon to show or hide the settings window
+- Left-click the tray icon to show or hide the RoamKey window
 - Right-click it for **Open RoamKey** / **Quit RoamKey**
 - Quitting from that menu is the only thing that stops input sharing
 
@@ -334,19 +545,17 @@ the gtk frontend (see conditional compilation).
 <details>
     <summary>Gtk Frontend</summary>
 
-By default the gtk frontend will open when running `roamkey`.
+By default the gtk frontend will open when running `roamkey`. See
+[Getting Started](#getting-started) for the steps: open RoamKey on every
+computer, press **Make This the Host** on the one with the keyboard and mouse,
+and the other computers appear and connect by themselves.
 
-To connect a device you want to control, simply click the `Add` button and enter the hostname
-of the device.
+If discovery cannot find a computer, add it by IP address in **Settings** (see
+[Adding a computer by IP address](#adding-a-computer-by-ip-address)).
+Authorized fingerprints can be persisted using the configuration file (see
+[Configuration](#configuration)).
 
-On the *remote* device, authorize your *local* device for incoming traffic using the `Authorize` button
-under the "Incoming Connections" section.
-The fingerprint for authorization can be found under the general section of your *local* device.
-It is of the form "aa:bb:cc:..."
-
-Authorized devices can be persisted using the configuration file (see [Configuration](#configuration)).
-
-If the device still can not be entered, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP. On Windows RoamKey adds the firewall rule itself (see Windows Firewall); on Linux, `roamkey firewall` adds one for the detected firewall.
+If a device still does not show up, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP. Automatic discovery additionally needs multicast (mDNS) to pass on the local network. On Windows RoamKey adds the firewall rule itself (see Windows Firewall); on Linux, `roamkey firewall` adds one for the detected firewall.
 </details>
 
 <details>
@@ -429,6 +638,32 @@ or on macOS anywhere outside an `.app` bundle) is never registered.
 variable `ROAMKEY_HIDDEN` still has the same effect. On Windows, if the tray
 icon cannot be created the main window is shown anyway, so the app stays
 reachable. The background service ignores the flag.
+
+## Upgrading from the previous version
+
+Connections and authorizations you already have keep working, and nothing has to
+be set up again. RoamKey picks the screen from what the configuration contains:
+
+- A computer with outgoing connections opens as a **host**, even if it also has
+  authorized incoming computers.
+- A computer with only incoming authorizations opens as **controlled**.
+- A computer with neither opens on the home screen.
+
+An authorized computer counts as a host this computer already belongs to: it
+reconnects without asking, and any other host has to ask you first. When such a
+host shows up, connects, and announces itself as a host, RoamKey records it as
+the host of this computer.
+
+A host now actively keeps a connection to every enabled connection, including
+those you added by hand (before, the connection was made when the pointer first
+moved to that side). Every tile therefore shows an accurate connected or offline
+state. A computer that is not the host behaves as before.
+
+Going back to an older version is possible. The older version ignores the new
+configuration keys and reads the file as usual, but as soon as it saves the
+configuration it drops them. If you upgrade again afterwards, the role is worked
+out again from the content and the recorded fingerprints on connections are
+learned again. The keys are described in [DOC.md](./DOC.md).
 
 ## Upgrading from Mousehop
 
@@ -539,9 +774,21 @@ clipboard_send = true
 clipboard_receive = true
 file_send = true
 file_receive = true
+# Written by RoamKey only on connections it created itself, and only
+# when true: the pointer has entered this computer once, so clipboard and
+# file sharing with it is open. While it is absent on such a connection,
+# nothing is shared. Connections you add by hand have no such key and are
+# never held back.
+# entered = true
 ```
 
 Where `left` can be either `left`, `right`, `top` or `bottom`.
+
+RoamKey also writes a few keys on its own once you use the host and join
+features: `role`, `owner`, `owner_name`, `require_join_confirm` and `suspended`
+at the top level, and `fingerprint`, `managed` and `entered` on connections it created.
+You normally do not write these by hand; they are described in
+[DOC.md](./DOC.md#roles-and-joining-configuration-keys).
 
 ### Sharing defaults
 

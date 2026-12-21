@@ -9,10 +9,30 @@ use slab::Slab;
 
 use roamkey_ipc::{
     ClientConfig, ClientHandle, ClientState, ConnectionMode, CrossingModifier, IfaceKind, Position,
+    group::normalize_fingerprint,
 };
 use roamkey_proto::ClipboardPayload;
 
 use crate::config::ConfigClient;
+use crate::group::KnownClient;
+
+/// Host name in the form used for matching: no trailing dot, no
+/// `.local` suffix, lower case.
+fn hostname_key(name: &str) -> String {
+    let name = name.trim().trim_end_matches('.');
+    let name = name.strip_suffix(".local").unwrap_or(name);
+    name.to_ascii_lowercase()
+}
+
+/// Normalized configured fingerprint of `config`. A configured value
+/// that is not a valid fingerprint yields `None` here, so it matches
+/// nothing (and dialing such a client always fails verification).
+fn configured_fingerprint(config: &ClientConfig) -> Option<String> {
+    config
+        .fingerprint
+        .as_deref()
+        .and_then(normalize_fingerprint)
+}
 
 #[derive(Clone, Default)]
 pub struct ClientManager {
@@ -49,6 +69,9 @@ impl ClientManager {
             command_as_ctrl: config_client.command_as_ctrl,
             require_crossing_modifier: config_client.require_crossing_modifier,
             crossing_modifier: config_client.crossing_modifier,
+            fingerprint: config_client.fingerprint,
+            managed: config_client.managed,
+            entered: config_client.entered,
         };
         let state = ClientState {
             active: config_client.active,
@@ -733,10 +756,176 @@ impl ClientManager {
             .collect()
     }
 
+    /// The client configured with `fingerprint` (compared in normalized
+    /// form). `None` for an invalid fingerprint. Should several clients
+    /// carry it, the lowest handle wins.
+    pub fn client_by_fingerprint(&self, fingerprint: &str) -> Option<ClientHandle> {
+        let wanted = normalize_fingerprint(fingerprint)?;
+        self.clients
+            .borrow()
+            .iter()
+            .find(|(_, (c, _))| configured_fingerprint(c).as_deref() == Some(wanted.as_str()))
+            .map(|(k, _)| k as ClientHandle)
+    }
+
+    /// Find a client by identity: the fingerprint first; only when no
+    /// client carries it, a client with the same host name that has no
+    /// fingerprint of its own (a client pinned to another peer is never
+    /// matched by name).
+    pub fn find_client(
+        &self,
+        fingerprint: Option<&str>,
+        hostname: Option<&str>,
+    ) -> Option<ClientHandle> {
+        if let Some(handle) = fingerprint.and_then(|fp| self.client_by_fingerprint(fp)) {
+            return Some(handle);
+        }
+        let wanted = hostname.map(hostname_key).filter(|h| !h.is_empty())?;
+        self.clients
+            .borrow()
+            .iter()
+            .find(|(_, (c, _))| {
+                c.fingerprint.is_none()
+                    && c.hostname.as_deref().map(hostname_key).as_ref() == Some(&wanted)
+            })
+            .map(|(k, _)| k as ClientHandle)
+    }
+
+    /// Add a connection created by discovery (`Action::CreateClient`):
+    /// [`ClientConfig::new_connection`] with `fingerprint`, `managed`,
+    /// these addresses, port and side. Not activated. `None` when the
+    /// fingerprint is invalid or another client already carries it.
+    pub fn add_managed_connection(
+        &self,
+        fingerprint: &str,
+        hostname: Option<String>,
+        addresses: Vec<IpAddr>,
+        port: u16,
+        pos: Position,
+    ) -> Option<ClientHandle> {
+        let fingerprint = normalize_fingerprint(fingerprint)?;
+        if self.client_by_fingerprint(&fingerprint).is_some() {
+            log::warn!("not adding a second client for fingerprint {fingerprint}");
+            return None;
+        }
+        let handle = self.add_client();
+        self.set_config(
+            handle,
+            ClientConfig {
+                hostname,
+                fix_ips: addresses,
+                port,
+                pos,
+                fingerprint: Some(fingerprint),
+                managed: true,
+                ..ClientConfig::new_connection()
+            },
+        );
+        self.update_ips(handle);
+        Some(handle)
+    }
+
+    /// Replace the addresses and port of a managed client
+    /// (`Action::UpdateClientAddress`). Manual clients keep what the user
+    /// entered: returns `false` for them, for unknown handles, and when
+    /// nothing changed.
+    pub fn set_managed_address(
+        &self,
+        handle: ClientHandle,
+        addresses: Vec<IpAddr>,
+        port: u16,
+    ) -> bool {
+        let (fix_ips, old_port) = match self.clients.borrow().get(handle as usize) {
+            Some((c, _)) if c.managed => (c.fix_ips.clone(), c.port),
+            _ => return false,
+        };
+        if fix_ips == addresses && old_port == port {
+            return false;
+        }
+        self.set_fix_ips(handle, addresses);
+        self.set_port(handle, port);
+        true
+    }
+
+    /// Record `fingerprint` on a client that has none yet
+    /// (`Action::ClaimClient`). Never replaces an existing fingerprint.
+    /// Returns `true` when it was recorded.
+    pub fn claim_client(&self, handle: ClientHandle, fingerprint: &str) -> bool {
+        let Some(fingerprint) = normalize_fingerprint(fingerprint) else {
+            return false;
+        };
+        if self
+            .client_by_fingerprint(&fingerprint)
+            .is_some_and(|other| other != handle)
+        {
+            log::warn!("fingerprint {fingerprint} already belongs to another client");
+            return false;
+        }
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((c, _)) if c.fingerprint.is_none() => {
+                c.fingerprint = Some(fingerprint);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Full snapshot of the outgoing clients for the group state logic
+    /// (`Input::Clients`). `connected` means an outgoing session is
+    /// established and the peer completed the protocol handshake.
+    pub fn known_clients(&self) -> Vec<KnownClient> {
+        let peer_fingerprints = self.peer_fingerprints.borrow();
+        self.clients
+            .borrow()
+            .iter()
+            .map(|(k, (c, s))| {
+                let handle = k as ClientHandle;
+                let mut addresses: Vec<IpAddr> = s.ips.iter().copied().collect();
+                if let Some(active) = s.active_addr.map(|a| a.ip()) {
+                    if !addresses.contains(&active) {
+                        addresses.push(active);
+                    }
+                }
+                addresses.sort();
+                KnownClient {
+                    handle,
+                    fingerprint: c.fingerprint.clone(),
+                    peer_fingerprint: peer_fingerprints.get(&handle).cloned(),
+                    managed: c.managed,
+                    hostname: c.hostname.clone(),
+                    addresses,
+                    port: c.port,
+                    side: c.pos,
+                    active: s.active,
+                    connected: s.active_addr.is_some() && s.peer_commit.is_some(),
+                }
+            })
+            .collect()
+    }
+
     /// Active clients that may receive `content`: text follows each
     /// client's `clipboard_send`, file offers and pulls follow its
-    /// `file_send`.
+    /// `file_send`. Managed clients the pointer has not entered yet are
+    /// left out ([`ClientConfig::awaits_first_entry`]).
     pub fn send_targets_for(&self, content: &ClipboardPayload) -> Vec<ClientHandle> {
+        self.sharing_candidates(content)
+            .into_iter()
+            .filter_map(|(handle, waiting)| (!waiting).then_some(handle))
+            .collect()
+    }
+
+    /// Active clients whose gate for `content` is on but that are left
+    /// out of [`Self::send_targets_for`] until the first entry.
+    pub fn withheld_targets_for(&self, content: &ClipboardPayload) -> Vec<ClientHandle> {
+        self.sharing_candidates(content)
+            .into_iter()
+            .filter_map(|(handle, waiting)| waiting.then_some(handle))
+            .collect()
+    }
+
+    /// Active clients whose per-type send gate admits `content`, each with
+    /// whether it still awaits its first entry.
+    fn sharing_candidates(&self, content: &ClipboardPayload) -> Vec<(ClientHandle, bool)> {
         let allowed = |c: &ClientConfig| match content {
             ClipboardPayload::Text(_) => c.clipboard_send,
             ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => c.file_send,
@@ -745,8 +934,31 @@ impl ClientManager {
             .borrow()
             .iter()
             .filter(|(_, (c, s))| s.active && allowed(c))
-            .map(|(k, _)| k as ClientHandle)
+            .map(|(k, (c, _))| (k as ClientHandle, c.awaits_first_entry()))
             .collect()
+    }
+
+    /// Whether clipboard and file sharing with `handle` still waits for
+    /// the pointer to enter it once. `false` for manual clients and for
+    /// unknown handles (which have nothing to share anyway).
+    pub fn awaits_first_entry(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.awaits_first_entry())
+    }
+
+    /// The pointer entered `handle`: open sharing with it for good.
+    /// Returns `true` only when this lifted the wait (the caller then
+    /// saves the configuration and sends the current clipboard).
+    pub fn mark_entered(&self, handle: ClientHandle) -> bool {
+        match self.clients.borrow_mut().get_mut(handle as usize) {
+            Some((c, _)) if c.awaits_first_entry() => {
+                c.entered = true;
+                true
+            }
+            _ => false,
+        }
     }
 }
 
@@ -778,6 +990,9 @@ mod tests {
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
+            fingerprint: None,
+            managed: false,
+            entered: false,
         });
         (cm, handle)
     }
@@ -901,6 +1116,9 @@ mod tests {
             command_as_ctrl: false,
             require_crossing_modifier: false,
             crossing_modifier: CrossingModifier::default(),
+            fingerprint: None,
+            managed: false,
+            entered: false,
         })
     }
 
@@ -1025,5 +1243,268 @@ mod tests {
         assert!(!cm.set_require_crossing_modifier(h, true));
         assert!(cm.set_require_crossing_modifier(h, false));
         assert_eq!(cm.required_crossing_modifier(h), None);
+    }
+
+    const FP_A: &str = "0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9";
+    const FP_B: &str = "f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f:f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f";
+
+    fn sample_ip(a: u8) -> IpAddr {
+        IpAddr::V4(Ipv4Addr::new(192, 0, 2, a))
+    }
+
+    fn manual_client(
+        cm: &ClientManager,
+        hostname: &str,
+        fingerprint: Option<&str>,
+    ) -> ClientHandle {
+        let handle = add_client(cm, false, false, true);
+        let (mut config, _) = cm.get_state(handle).unwrap();
+        config.hostname = Some(hostname.into());
+        config.fingerprint = fingerprint.map(Into::into);
+        cm.set_config(handle, config);
+        handle
+    }
+
+    #[test]
+    fn fingerprint_and_managed_come_from_the_config_file() {
+        let cm = ClientManager::default();
+        let legacy = manual_client(&cm, "sample-peer", None);
+        let (config, _) = cm.get_state(legacy).unwrap();
+        assert_eq!(config.fingerprint, None);
+        assert!(!config.managed);
+
+        let toml =
+            format!("hostname = \"sample-peer\"\nfingerprint = \"{FP_A}\"\nmanaged = true\n");
+        let client = crate::config::tests_support::client_from_toml(&toml);
+        let h = cm.add_with_config(client);
+        let (config, _) = cm.get_state(h).unwrap();
+        assert_eq!(config.fingerprint.as_deref(), Some(FP_A));
+        assert!(config.managed);
+    }
+
+    #[test]
+    fn lookup_by_fingerprint_is_normalized_and_beats_the_hostname() {
+        let cm = ClientManager::default();
+        let by_name = manual_client(&cm, "sample-peer.local", None);
+        let pinned = manual_client(&cm, "sample-other", Some(FP_A));
+        assert_eq!(cm.client_by_fingerprint(&FP_A.to_uppercase()), Some(pinned));
+        assert_eq!(cm.client_by_fingerprint(FP_B), None);
+        assert_eq!(cm.client_by_fingerprint("not-a-fingerprint"), None);
+        // Fingerprint first, even when the host name points elsewhere.
+        assert_eq!(
+            cm.find_client(Some(FP_A), Some("sample-peer")),
+            Some(pinned)
+        );
+        // Unknown fingerprint: fall back to the host name.
+        assert_eq!(
+            cm.find_client(Some(FP_B), Some("SAMPLE-PEER.local.")),
+            Some(by_name)
+        );
+        assert_eq!(cm.find_client(None, Some("sample-peer")), Some(by_name));
+        // A pinned client is never found by name alone.
+        assert_eq!(cm.find_client(None, Some("sample-other")), None);
+        assert_eq!(cm.find_client(None, None), None);
+    }
+
+    #[test]
+    fn invalid_configured_fingerprint_matches_nothing() {
+        let cm = ClientManager::default();
+        let h = manual_client(&cm, "sample-peer", Some("zz:zz"));
+        assert_eq!(cm.client_by_fingerprint("zz:zz"), None);
+        assert_eq!(cm.find_client(None, Some("sample-peer")), None);
+        assert!(!cm.claim_client(h, FP_A), "an existing value is kept");
+    }
+
+    #[test]
+    fn managed_connection_is_created_with_its_identity_and_all_sharing_on() {
+        let cm = ClientManager::default();
+        let h = cm
+            .add_managed_connection(
+                &FP_A.to_uppercase(),
+                Some("sample-peer".into()),
+                vec![sample_ip(10)],
+                4335,
+                Position::Right,
+            )
+            .expect("created");
+        let (config, state) = cm.get_state(h).unwrap();
+        assert_eq!(config.fingerprint.as_deref(), Some(FP_A));
+        assert!(config.managed);
+        assert_eq!(config.port, 4335);
+        assert_eq!(config.pos, Position::Right);
+        assert!(config.clipboard_send && config.clipboard_receive);
+        assert!(config.file_send && config.file_receive);
+        assert!(!state.active, "activation is left to the caller");
+        assert!(state.ips.contains(&sample_ip(10)));
+        // One client per fingerprint; invalid ones are refused.
+        assert_eq!(
+            cm.add_managed_connection(FP_A, None, vec![], 4252, Position::Left),
+            None
+        );
+        assert_eq!(
+            cm.add_managed_connection("bad", None, vec![], 4252, Position::Left),
+            None
+        );
+    }
+
+    #[test]
+    fn only_managed_clients_follow_the_advertised_address() {
+        let cm = ClientManager::default();
+        let managed = cm
+            .add_managed_connection(FP_A, None, vec![sample_ip(10)], 4335, Position::Right)
+            .unwrap();
+        assert!(cm.set_managed_address(managed, vec![sample_ip(11)], 4336));
+        assert!(!cm.set_managed_address(managed, vec![sample_ip(11)], 4336));
+        let (config, state) = cm.get_state(managed).unwrap();
+        assert_eq!(config.fix_ips, vec![sample_ip(11)]);
+        assert_eq!(config.port, 4336);
+        assert!(!state.ips.contains(&sample_ip(10)));
+        assert_eq!(config.pos, Position::Right, "the side does not move");
+
+        let manual = manual_client(&cm, "sample-peer", None);
+        assert!(!cm.set_managed_address(manual, vec![sample_ip(12)], 4336));
+        assert_eq!(cm.get_state(manual).unwrap().0.port, 4252);
+        assert!(!cm.set_managed_address(999, vec![], 4252));
+    }
+
+    #[test]
+    fn claiming_records_a_fingerprint_once() {
+        let cm = ClientManager::default();
+        let legacy = manual_client(&cm, "sample-peer", None);
+        let other = manual_client(&cm, "sample-other", None);
+        assert!(!cm.claim_client(legacy, "bad"));
+        assert!(cm.claim_client(legacy, &FP_A.to_uppercase()));
+        assert_eq!(
+            cm.get_state(legacy).unwrap().0.fingerprint.as_deref(),
+            Some(FP_A)
+        );
+        assert!(!cm.claim_client(legacy, FP_B), "never replaced");
+        assert!(!cm.claim_client(other, FP_A), "fingerprints stay unique");
+        assert!(!cm.claim_client(999, FP_B));
+        // Nothing else about the claimed client changes.
+        let (config, _) = cm.get_state(legacy).unwrap();
+        assert!(!config.managed);
+        assert_eq!(config.hostname.as_deref(), Some("sample-peer"));
+    }
+
+    #[test]
+    fn known_clients_snapshot() {
+        let cm = ClientManager::default();
+        let legacy = manual_client(&cm, "sample-peer", None);
+        let managed = cm
+            .add_managed_connection(FP_A, None, vec![sample_ip(10)], 4335, Position::Left)
+            .unwrap();
+        cm.set_peer_fingerprint(legacy, Some(FP_B.into()));
+        let addr = SocketAddr::new(sample_ip(20), 4252);
+        cm.set_active_addr(legacy, Some(addr));
+        cm.set_peer_commit(legacy, Some(*b"abcdefgh"));
+
+        let known = cm.known_clients();
+        assert_eq!(known.len(), 2);
+        let l = known.iter().find(|k| k.handle == legacy).unwrap();
+        assert_eq!(l.fingerprint, None);
+        assert_eq!(l.peer_fingerprint.as_deref(), Some(FP_B));
+        assert!(!l.managed && l.active && l.connected);
+        assert_eq!(l.hostname.as_deref(), Some("sample-peer"));
+        assert_eq!(
+            l.addresses,
+            vec![sample_ip(20)],
+            "the active address counts"
+        );
+        assert_eq!(l.port, 4252);
+
+        let m = known.iter().find(|k| k.handle == managed).unwrap();
+        assert_eq!(m.fingerprint.as_deref(), Some(FP_A));
+        assert_eq!(m.peer_fingerprint, None);
+        assert!(m.managed && !m.active && !m.connected);
+        assert_eq!(m.addresses, vec![sample_ip(10)]);
+        assert_eq!((m.port, m.side), (4335, Position::Left));
+
+        // A DTLS session whose handshake has not completed is not connected.
+        cm.set_peer_commit(legacy, None);
+        let l = cm
+            .known_clients()
+            .into_iter()
+            .find(|k| k.handle == legacy)
+            .unwrap();
+        assert!(!l.connected);
+    }
+
+    /// An active managed client, as discovery creates it.
+    fn active_managed(cm: &ClientManager, fingerprint: &str) -> ClientHandle {
+        let h = cm
+            .add_managed_connection(
+                fingerprint,
+                None,
+                vec![sample_ip(10)],
+                4335,
+                Position::Right,
+            )
+            .unwrap();
+        assert!(cm.activate_client(h));
+        h
+    }
+
+    #[test]
+    fn managed_client_gets_no_data_before_its_first_entry() {
+        let cm = ClientManager::default();
+        let manual = add_client(&cm, true, true, true);
+        let managed = active_managed(&cm, FP_A);
+        assert!(cm.awaits_first_entry(managed));
+        assert!(!cm.awaits_first_entry(manual));
+
+        let text = ClipboardPayload::Text("hello".into());
+        let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
+            id: 1,
+            total_bytes: 3,
+            file_count: 1,
+            names: vec!["a.txt".into()],
+        });
+        for content in [&text, &offer] {
+            assert_eq!(cm.send_targets_for(content), vec![manual]);
+            assert_eq!(cm.withheld_targets_for(content), vec![managed]);
+        }
+
+        // First entry: lifted once, then it is an ordinary target.
+        assert!(cm.mark_entered(managed));
+        assert!(!cm.mark_entered(managed), "lifted only once");
+        assert!(!cm.awaits_first_entry(managed));
+        assert!(cm.get_state(managed).unwrap().0.entered);
+        for content in [&text, &offer] {
+            assert_eq!(sorted(cm.send_targets_for(content)), vec![manual, managed]);
+            assert!(cm.withheld_targets_for(content).is_empty());
+        }
+        // The per-type switches still apply after the entry.
+        assert!(cm.set_clipboard_send(managed, false));
+        assert_eq!(cm.send_targets_for(&text), vec![manual]);
+    }
+
+    #[test]
+    fn manual_and_claimed_clients_are_never_gated() {
+        let cm = ClientManager::default();
+        let legacy = manual_client(&cm, "sample-peer", None);
+        assert!(cm.claim_client(legacy, FP_A));
+        assert!(!cm.awaits_first_entry(legacy));
+        assert!(!cm.mark_entered(legacy), "nothing to lift");
+        assert!(
+            !cm.get_state(legacy).unwrap().0.entered,
+            "manual clients keep the flag unset (not written to the file)"
+        );
+        assert!(!cm.awaits_first_entry(999));
+        assert!(!cm.mark_entered(999));
+    }
+
+    #[test]
+    fn entered_flag_comes_from_the_config_file() {
+        let cm = ClientManager::default();
+        let toml =
+            format!("hostname = \"sample-peer\"\nfingerprint = \"{FP_A}\"\nmanaged = true\n");
+        let waiting = cm.add_with_config(crate::config::tests_support::client_from_toml(&toml));
+        assert!(cm.awaits_first_entry(waiting));
+        let toml = format!(
+            "hostname = \"sample-other\"\nfingerprint = \"{FP_B}\"\nmanaged = true\nentered = true\n"
+        );
+        let entered = cm.add_with_config(crate::config::tests_support::client_from_toml(&toml));
+        assert!(!cm.awaits_first_entry(entered));
     }
 }

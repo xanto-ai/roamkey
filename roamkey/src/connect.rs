@@ -3,7 +3,7 @@ use crate::config::local_commit;
 use crate::discovery::{PrimaryCache, normalize_mdns_name};
 use input_event::{Event as InputEvent, KeyboardEvent};
 use local_channel::mpsc::{Receiver, Sender, channel};
-use roamkey_ipc::{ClientHandle, ConnectionMode, DEFAULT_PORT};
+use roamkey_ipc::{ClientHandle, ConnectionMode, DEFAULT_PORT, group::normalize_fingerprint};
 use roamkey_proto::{
     MAX_CLIPBOARD_SIZE, MAX_EVENT_SIZE, PROTOCOL_MAGIC, ProtoEvent, decode_clipboard_event,
     decode_display_layout_event, decode_fixed_event, encode_clipboard_event,
@@ -11,7 +11,7 @@ use roamkey_proto::{
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
     io,
     net::{IpAddr, SocketAddr},
@@ -22,7 +22,7 @@ use std::{
 use thiserror::Error;
 use tokio::{
     net::UdpSocket,
-    sync::Mutex,
+    sync::{Mutex, Notify},
     task::{JoinSet, spawn_local},
 };
 use webrtc_dtls::{
@@ -90,6 +90,55 @@ pub(crate) enum RoamKeyConnectionError {
     TargetEmulationDisabled,
     #[error("Connection timed out")]
     Timeout,
+    #[error("peer presented an unexpected certificate fingerprint")]
+    FingerprintMismatch,
+}
+
+/// Outcome of checking the certificate a dialed peer presented against
+/// the fingerprint recorded on the client (contracts S03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FingerprintCheck {
+    /// The client records no fingerprint (legacy manual connection): the
+    /// peer is not verified, as before.
+    NotPinned,
+    Match,
+    /// Different, missing, or not comparable: the connection must go.
+    Mismatch,
+}
+
+/// Compare the expected fingerprint of a client with the one its peer
+/// presented. Both sides are normalized first; an expected value that is
+/// not a valid fingerprint, or a peer without a valid one, never matches.
+pub(crate) fn check_peer_fingerprint(
+    expected: Option<&str>,
+    presented: Option<&str>,
+) -> FingerprintCheck {
+    let Some(expected) = expected else {
+        return FingerprintCheck::NotPinned;
+    };
+    match (
+        normalize_fingerprint(expected),
+        presented.and_then(normalize_fingerprint),
+    ) {
+        (Some(expected), Some(presented)) if expected == presented => FingerprintCheck::Match,
+        _ => FingerprintCheck::Mismatch,
+    }
+}
+
+/// Clients whose dial was refused because the peer's fingerprint did not
+/// match, in order, until the service takes them. Shared by every clone of
+/// [`RoamKeyConnection`].
+#[derive(Clone, Default)]
+struct MismatchQueue {
+    handles: Rc<RefCell<VecDeque<ClientHandle>>>,
+    notify: Rc<Notify>,
+}
+
+impl MismatchQueue {
+    fn push(&self, handle: ClientHandle) {
+        self.handles.borrow_mut().push_back(handle);
+        self.notify.notify_one();
+    }
 }
 
 /// Events delivered from the outbound connection tasks to the capture loop.
@@ -181,11 +230,12 @@ struct RetryState {
     signature: u64,
 }
 
-fn signature_of(ips: &HashSet<IpAddr>, primary: Option<IpAddr>) -> u64 {
+fn signature_of(ips: &HashSet<IpAddr>, port: u16, primary: Option<IpAddr>) -> u64 {
     let mut sorted: Vec<IpAddr> = ips.iter().copied().collect();
     sorted.sort();
     let mut hasher = DefaultHasher::new();
     sorted.hash(&mut hasher);
+    port.hash(&mut hasher);
     primary.hash(&mut hasher);
     hasher.finish()
 }
@@ -198,9 +248,10 @@ fn record_retry_failure(
     retry_state: &Rc<RefCell<HashMap<ClientHandle, RetryState>>>,
     handle: ClientHandle,
     ips: &HashSet<IpAddr>,
+    port: u16,
     primary: Option<IpAddr>,
 ) {
-    let sig = signature_of(ips, primary);
+    let sig = signature_of(ips, port, primary);
     let mut map = retry_state.borrow_mut();
     let entry = map.entry(handle).or_insert(RetryState {
         next_attempt_at: Instant::now(),
@@ -332,6 +383,8 @@ pub(crate) struct RoamKeyConnection {
     /// event. Cleared on successful connect; bypassed automatically
     /// when the candidate-set signature changes.
     retry_state: Rc<RefCell<HashMap<ClientHandle, RetryState>>>,
+    /// Dials refused because the peer's fingerprint did not match.
+    mismatches: MismatchQueue,
 }
 
 impl RoamKeyConnection {
@@ -353,6 +406,7 @@ impl RoamKeyConnection {
             ping_sent_at: Default::default(),
             primary_hints,
             retry_state: Default::default(),
+            mismatches: Default::default(),
         }
     }
 
@@ -423,6 +477,76 @@ impl RoamKeyConnection {
             ping_sent_at: self.ping_sent_at.clone(),
             primary_hints: self.primary_hints.clone(),
             retry_state: self.retry_state.clone(),
+            mismatches: self.mismatches.clone(),
+        }
+    }
+
+    /// Wait for the next client whose dial was refused because the peer
+    /// presented a different certificate fingerprint than the one
+    /// recorded (S03), oldest first. Each refusal is reported once, to
+    /// whichever clone takes it; feed it to
+    /// `Input::ClientFingerprintMismatch`. Cancel-safe, so it can be a
+    /// `select!` branch.
+    pub(crate) async fn fingerprint_mismatch(&self) -> ClientHandle {
+        loop {
+            if let Some(handle) = self.mismatches.handles.borrow_mut().pop_front() {
+                return handle;
+            }
+            self.mismatches.notify.notified().await;
+        }
+    }
+
+    /// Start dialing `handle` if it is active and has neither an
+    /// established session nor a dial in flight, subject to the same
+    /// retry backoff as [`Self::send`]. Returns at once; the outcome shows
+    /// up in the client state (and as a fingerprint refusal, if any).
+    /// Lets the host connect to its members before any input is sent.
+    pub(crate) async fn ensure_dialing(&self, handle: ClientHandle) {
+        let Some((_, state)) = self.client_manager.get_state(handle) else {
+            return;
+        };
+        if !state.active {
+            return;
+        }
+        if let Some(addr) = state.active_addr {
+            let established = self.conns.lock().await.get(&addr).is_some_and(|slot| {
+                slot.handle == handle && self.sessions.is_current(handle, slot.session)
+            });
+            if established {
+                return;
+            }
+        }
+        self.start_dial(handle).await;
+    }
+
+    /// Spawn a dial for `handle` unless one is in flight or the retry
+    /// gate says not yet.
+    async fn start_dial(&self, handle: ClientHandle) {
+        let mut connecting = self.connecting.lock().await;
+        if !connecting.contains_key(&handle) && self.should_attempt(handle) {
+            // A prospective session is not established yet. Clear any stale
+            // address first so `current_session()` cannot expose the dial token
+            // to Capture as a usable DTLS generation.
+            self.client_manager.set_active_addr(handle, None);
+            self.client_manager.set_alive(handle, false);
+            let session = self.sessions.allocate(handle);
+            connecting.insert(handle, session);
+            // connect in the background
+            spawn_local(connect_to_handle(
+                self.client_manager.clone(),
+                self.cert.clone(),
+                handle,
+                session,
+                self.conns.clone(),
+                self.sessions.clone(),
+                self.connecting.clone(),
+                self.recv_tx.clone(),
+                self.ping_response.clone(),
+                self.ping_sent_at.clone(),
+                self.primary_hints.clone(),
+                self.retry_state.clone(),
+                self.mismatches.clone(),
+            ));
         }
     }
 
@@ -521,32 +645,8 @@ impl RoamKeyConnection {
             }
         }
 
-        // check if we are already trying to connect
-        let mut connecting = self.connecting.lock().await;
-        if !connecting.contains_key(&handle) && self.should_attempt(handle) {
-            // A prospective session is not established yet. Clear any stale
-            // address first so `current_session()` cannot expose the dial token
-            // to Capture as a usable DTLS generation.
-            self.client_manager.set_active_addr(handle, None);
-            self.client_manager.set_alive(handle, false);
-            let session = self.sessions.allocate(handle);
-            connecting.insert(handle, session);
-            // connect in the background
-            spawn_local(connect_to_handle(
-                self.client_manager.clone(),
-                self.cert.clone(),
-                handle,
-                session,
-                self.conns.clone(),
-                self.sessions.clone(),
-                self.connecting.clone(),
-                self.recv_tx.clone(),
-                self.ping_response.clone(),
-                self.ping_sent_at.clone(),
-                self.primary_hints.clone(),
-                self.retry_state.clone(),
-            ));
-        }
+        // not connected: dial unless already trying
+        self.start_dial(handle).await;
         Err(RoamKeyConnectionError::NotConnected)
     }
 
@@ -695,11 +795,12 @@ impl RoamKeyConnection {
     /// cooldown, keep returning NotConnected silently."
     fn should_attempt(&self, handle: ClientHandle) -> bool {
         let ips = self.client_manager.get_ips(handle).unwrap_or_default();
+        let port = self.client_manager.get_port(handle).unwrap_or(DEFAULT_PORT);
         let primary = self.client_manager.get_hostname(handle).and_then(|h| {
             let key = normalize_mdns_name(&h);
             self.primary_hints.borrow().get(&key).copied()
         });
-        let sig = signature_of(&ips, primary);
+        let sig = signature_of(&ips, port, primary);
         let mut state = self.retry_state.borrow_mut();
         match state.get_mut(&handle) {
             None => true,
@@ -749,6 +850,7 @@ async fn connect_to_handle(
     ping_sent_at: Rc<RefCell<HashMap<(SocketAddr, ConnectionSession), Instant>>>,
     primary_hints: PrimaryCache,
     retry_state: Rc<RefCell<HashMap<ClientHandle, RetryState>>>,
+    mismatches: MismatchQueue,
 ) -> Result<(), RoamKeyConnectionError> {
     log::info!("client {handle} connecting ...");
     // sending did not work, figure out active conn.
@@ -800,7 +902,7 @@ async fn connect_to_handle(
             // DTLS work or spamming logs on every subsequent mouse
             // event — `should_attempt` will keep gating until either
             // the backoff elapses or new info arrives.
-            record_retry_failure(&retry_state, handle, &ips_set, primary_ip);
+            record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
             finish_failed_dial(&connecting, &sessions, handle, session).await;
             return Err(RoamKeyConnectionError::NotConnected);
         }
@@ -808,11 +910,45 @@ async fn connect_to_handle(
         let (conn, addr) = match res {
             Ok(c) => c,
             Err(e) => {
-                record_retry_failure(&retry_state, handle, &ips_set, primary_ip);
+                record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
                 finish_failed_dial(&connecting, &sessions, handle, session).await;
                 return Err(e);
             }
         };
+        // The certificate the peer presented. Read before the session is
+        // registered: a peer that does not match the recorded fingerprint
+        // must never become the active address.
+        let presented = match conn.as_any().downcast_ref::<DTLSConn>() {
+            Some(dtls_conn) => dtls_conn
+                .connection_state()
+                .await
+                .peer_certificates
+                .first()
+                .map(|c| crate::crypto::generate_fingerprint(c)),
+            None => None,
+        };
+        let expected = client_manager
+            .get_state(handle)
+            .and_then(|(c, _)| c.fingerprint);
+        if check_peer_fingerprint(expected.as_deref(), presented.as_deref())
+            == FingerprintCheck::Mismatch
+        {
+            let _ = conn.close().await;
+            log::warn!(
+                "client {handle} @ {addr}: peer presented certificate fingerprint {} instead of {} — closing connection",
+                presented.as_deref().unwrap_or("(none)"),
+                expected.as_deref().unwrap_or("(none)"),
+            );
+            client_manager.set_peer_fingerprint(handle, None);
+            record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
+            let current = sessions.is_current(handle, session);
+            finish_failed_dial(&connecting, &sessions, handle, session).await;
+            // A dial already superseded by a reset is not reported.
+            if current {
+                mismatches.push(handle);
+            }
+            return Err(RoamKeyConnectionError::FingerprintMismatch);
+        }
         let mut conns_guard = conns.lock().await;
         if !sessions.is_current(handle, session) || client_manager.get_state(handle).is_none() {
             drop(conns_guard);
@@ -825,15 +961,7 @@ async fn connect_to_handle(
         }
         log::info!("client ({handle}) connected @ {addr}");
         // Remember the peer's certificate so the TLS file channel can pin it.
-        if let Some(dtls_conn) = conn.as_any().downcast_ref::<DTLSConn>() {
-            let certs = dtls_conn.connection_state().await.peer_certificates;
-            client_manager.set_peer_fingerprint(
-                handle,
-                certs
-                    .first()
-                    .map(|c| crate::crypto::generate_fingerprint(c)),
-            );
-        }
+        client_manager.set_peer_fingerprint(handle, presented);
         // `alive` belongs to the authenticated protocol session, not merely
         // this client handle. A reconnect can otherwise inherit `true` from
         // the previous connection and send input before the new peer has
@@ -1898,5 +2026,137 @@ mod tests {
                 .await,
             Err(RoamKeyConnectionError::NotConnected)
         ));
+    }
+
+    const FP_A: &str = "0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:0a:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9";
+    const FP_B: &str = "f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f:f0:e1:d2:c3:b4:a5:96:87:78:69:5a:4b:3c:2d:1e:0f";
+
+    #[test]
+    fn matching_fingerprint_passes() {
+        assert_eq!(
+            check_peer_fingerprint(Some(FP_A), Some(FP_A)),
+            FingerprintCheck::Match
+        );
+        // Both sides are normalized before comparing.
+        let upper = format!("  {}\n", FP_A.to_uppercase());
+        assert_eq!(
+            check_peer_fingerprint(Some(&upper), Some(FP_A)),
+            FingerprintCheck::Match
+        );
+        assert_eq!(
+            check_peer_fingerprint(Some(FP_A), Some(&upper)),
+            FingerprintCheck::Match
+        );
+    }
+
+    #[test]
+    fn different_fingerprint_is_refused() {
+        assert_eq!(
+            check_peer_fingerprint(Some(FP_A), Some(FP_B)),
+            FingerprintCheck::Mismatch
+        );
+        assert_eq!(
+            check_peer_fingerprint(Some(FP_A), None),
+            FingerprintCheck::Mismatch,
+            "a peer without a certificate cannot match"
+        );
+        assert_eq!(
+            check_peer_fingerprint(Some(FP_A), Some("garbage")),
+            FingerprintCheck::Mismatch
+        );
+    }
+
+    #[test]
+    fn invalid_expected_fingerprint_counts_as_mismatch() {
+        for bad in ["", "zz", "0a:1b", &FP_A.replace(':', "-")] {
+            assert_eq!(
+                check_peer_fingerprint(Some(bad), Some(FP_A)),
+                FingerprintCheck::Mismatch,
+                "expected {bad:?}"
+            );
+            assert_eq!(
+                check_peer_fingerprint(Some(bad), Some(bad)),
+                FingerprintCheck::Mismatch,
+                "identical invalid values {bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_expected_fingerprint_is_not_checked() {
+        assert_eq!(
+            check_peer_fingerprint(None, Some(FP_B)),
+            FingerprintCheck::NotPinned
+        );
+        assert_eq!(
+            check_peer_fingerprint(None, None),
+            FingerprintCheck::NotPinned
+        );
+    }
+
+    #[test]
+    fn retry_gate_reopens_when_the_port_changes() {
+        let ips = HashSet::from([IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 1))]);
+        assert_ne!(
+            signature_of(&ips, 4252, None),
+            signature_of(&ips, 4335, None)
+        );
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn fingerprint_mismatches_are_shared_by_clones_and_reported_once() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+                let conn =
+                    RoamKeyConnection::new(cert, ClientManager::default(), PrimaryCache::default());
+                let service_side = conn.sender_clone();
+                assert!(service_side.mismatches.handles.borrow().is_empty());
+                conn.mismatches.push(3);
+                conn.mismatches.push(5);
+                assert_eq!(service_side.fingerprint_mismatch().await, 3);
+                assert_eq!(conn.fingerprint_mismatch().await, 5);
+                assert!(conn.mismatches.handles.borrow().is_empty());
+                assert!(service_side.mismatches.handles.borrow().is_empty());
+
+                // A waiter is woken by a later refusal.
+                let waiter = service_side.sender_clone();
+                let wait =
+                    tokio::task::spawn_local(async move { waiter.fingerprint_mismatch().await });
+                tokio::task::yield_now().await;
+                conn.mismatches.push(7);
+                assert_eq!(wait.await.unwrap(), 7);
+            })
+            .await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn ensure_dialing_skips_inactive_and_unknown_clients() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+                let client_manager = ClientManager::default();
+                let inactive = client_manager.add_client();
+                let conn =
+                    RoamKeyConnection::new(cert, client_manager.clone(), PrimaryCache::default());
+                conn.ensure_dialing(inactive).await;
+                conn.ensure_dialing(999).await;
+                assert!(conn.connecting.lock().await.is_empty());
+                assert_eq!(conn.sessions.current(inactive), None);
+
+                // An active client without any address starts a dial that
+                // ends at once and arms the retry gate.
+                client_manager.activate_client(inactive);
+                conn.ensure_dialing(inactive).await;
+                for _ in 0..10 {
+                    tokio::task::yield_now().await;
+                }
+                assert!(conn.connecting.lock().await.is_empty());
+                assert!(conn.retry_state.borrow().contains_key(&inactive));
+                assert!(!conn.should_attempt(inactive), "backoff applies");
+            })
+            .await;
     }
 }

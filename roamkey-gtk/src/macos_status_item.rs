@@ -9,8 +9,6 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use crate::window::Window;
-
 type Id = *mut c_void;
 type Class = *mut c_void;
 type Sel = *mut c_void;
@@ -18,7 +16,7 @@ type Bool = i8;
 
 struct StatusItem {
     app: glib::WeakRef<adw::Application>,
-    window: glib::WeakRef<Window>,
+    window: glib::WeakRef<gtk::Window>,
     _hold: gio::ApplicationHoldGuard,
     _delegate: Id,
     _status_item: Id,
@@ -28,7 +26,7 @@ thread_local! {
     static STATUS_ITEM: RefCell<Option<StatusItem>> = const { RefCell::new(None) };
 }
 
-pub fn setup(app: &adw::Application, window: &Window) {
+pub fn setup(app: &adw::Application, window: &gtk::Window) {
     log::debug!("macos_status_item::setup entered");
     STATUS_ITEM.with(|item| {
         let already_initialized = item.borrow().is_some();

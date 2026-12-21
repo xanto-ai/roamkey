@@ -2,8 +2,10 @@ mod authorization_window;
 mod client_object;
 mod client_row;
 mod clipboard_privacy_window;
+mod device_tile;
 mod fingerprint_window;
 mod glyph_font;
+mod i18n;
 mod key_object;
 mod key_row;
 #[cfg(target_os = "linux")]
@@ -13,9 +15,11 @@ mod lock_recovery_window;
 mod macos_privacy;
 #[cfg(target_os = "macos")]
 mod macos_status_item;
+mod main_window;
 mod modal_keys;
 #[cfg(target_os = "macos")]
 mod permissions_window;
+mod radar;
 mod release_shortcut;
 mod running_app_object;
 mod single_instance;
@@ -25,6 +29,7 @@ mod windows_tray;
 
 use std::{env, process, str, sync::OnceLock};
 
+use main_window::MainWindow;
 use window::Window;
 
 /// Local build's commit hash, set once by [`run`] before the GTK
@@ -80,9 +85,16 @@ pub mod dev_snapshot {
     use std::collections::HashMap;
 
     use gtk::{gio, glib, prelude::*, subclass::prelude::*};
-    use roamkey_ipc::{ClientConfig, ClientHandle, ClientState, IncomingPeerConfig};
+    use roamkey_ipc::{ClientConfig, ClientHandle, ClientState, FrontendEvent, IncomingPeerConfig};
 
     use super::{BUILD_INFO, BuildInfo, LOCAL_COMMIT, window::Window};
+
+    pub use super::main_window::MainWindow;
+
+    /// Force the UI language (`"en"`, `"zh-CN"`, ...) for the screenshot.
+    pub fn set_language(tag: &str) {
+        super::i18n::set_language_for_tests(tag);
+    }
 
     /// Everything `gtk_main` sets up before building a window, minus the
     /// application, menu bar and status item. Call after `adw::init()`.
@@ -96,7 +108,7 @@ pub mod dev_snapshot {
         super::glyph_font::install();
     }
 
-    /// The preferences window populated as if the daemon had synced
+    /// The settings window populated as if the daemon had synced
     /// `clients` and `authorized`; `hostname` replaces this machine's
     /// real name. Built without an application and
     /// without a request writer: anything that would send a request
@@ -115,6 +127,49 @@ pub mod dev_snapshot {
         window.update_client_list(clients);
         window.set_authorized_keys(authorized);
         window.upcast()
+    }
+
+    /// Give a window built by [`main_window`] a daemon connection. For
+    /// the self-test only.
+    pub fn attach_writer(window: &gtk::Window, writer: roamkey_ipc::FrontendRequestWriter) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            window
+                .imp()
+                .frontend_request_writer
+                .borrow_mut()
+                .replace(writer);
+        }
+    }
+
+    /// Route `main`'s requests through `window`'s daemon connection, the
+    /// same wiring the application uses.
+    pub fn forward_requests(window: &gtk::Window, main: &MainWindow) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            super::forward_requests(window, main);
+        }
+    }
+
+    /// Deliver a daemon event the way the application does: main window
+    /// first, then the settings window if it needs it.
+    pub fn dispatch_event(main: &MainWindow, window: &gtk::Window, event: FrontendEvent) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            super::dispatch_event(main, window, event);
+        }
+    }
+
+    /// Expand the settings row of the connection with this handle.
+    pub fn expand_client(window: &gtk::Window, handle: ClientHandle) -> bool {
+        window
+            .downcast_ref::<Window>()
+            .is_some_and(|w| w.expand_client(handle))
+    }
+
+    /// Apply a `RequireJoinConfirm` event to a window built by
+    /// [`main_window`].
+    pub fn set_require_join_confirm(window: &gtk::Window, enabled: bool) {
+        if let Some(window) = window.downcast_ref::<Window>() {
+            window.set_require_join_confirm(enabled);
+        }
     }
 
     /// Apply a `LaunchAtLogin` event to a window built by
@@ -343,8 +398,8 @@ fn gtk_main(options: RunOptions) -> glib::ExitCode {
     let app_for_present = app.clone();
     glib::spawn_future_local(async move {
         while present_rx.recv().await.is_ok() {
-            log::info!("sibling launch detected — raising prefs window");
-            if let Some(window) = app_for_present.windows().into_iter().next() {
+            log::info!("sibling launch detected — raising main window");
+            if let Some(window) = main_window_of(&app_for_present) {
                 window.present();
             } else {
                 // No window yet — `activate` will build one. Trigger
@@ -372,7 +427,7 @@ fn gtk_main(options: RunOptions) -> glib::ExitCode {
     // raise the existing window rather than build a second one: each
     // `build_ui` opens its own IPC connection and preferences window.
     app.connect_activate(move |app| {
-        if let Some(window) = app.windows().into_iter().next() {
+        if let Some(window) = main_window_of(app) {
             window.present();
             return;
         }
@@ -596,6 +651,130 @@ fn show_main_window_at_startup(hidden: bool, has_tray: bool) -> bool {
     !hidden || !has_tray
 }
 
+/// The main window of `app`, if it has been built. The settings window
+/// belongs to the application too, so `app.windows()` cannot be used to
+/// find "the" window.
+fn main_window_of(app: &Application) -> Option<MainWindow> {
+    app.windows()
+        .into_iter()
+        .find_map(|w| w.downcast::<MainWindow>().ok())
+}
+
+/// Whether the settings window also has to see `event`. The main window
+/// owns the grouping events V01–V06; V07 (`RequireJoinConfirm`) is shown by
+/// both windows, and everything else is settings-only.
+fn needs_settings_window(event: &FrontendEvent) -> bool {
+    !matches!(
+        event,
+        FrontendEvent::LocalIdentity(_)
+            | FrontendEvent::Role { .. }
+            | FrontendEvent::NearbyHosts { .. }
+            | FrontendEvent::Devices(_)
+            | FrontendEvent::DiscoveryStarted
+            | FrontendEvent::DiscoveryFinished { .. }
+    )
+}
+
+/// Deliver one daemon event: the main window takes the V01–V07 it
+/// recognizes, the settings window gets V07 and everything else.
+fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
+    main_window.handle_event(&notify);
+    if !needs_settings_window(&notify) {
+        return;
+    }
+    match notify {
+        FrontendEvent::Created(handle, client, state) => window.new_client(handle, client, state),
+        FrontendEvent::Deleted(client) => window.delete_client(client),
+        FrontendEvent::State(handle, config, state) => {
+            window.update_client_config(handle, config);
+            window.update_client_state(handle, state);
+        }
+        FrontendEvent::NoSuchClient(_) => {}
+        FrontendEvent::Error(e) => window.show_toast(e.as_str()),
+        FrontendEvent::Enumerate(clients) => window.update_client_list(clients),
+        FrontendEvent::PortChanged(port, msg) => window.update_port(port, msg),
+        FrontendEvent::CaptureStatus(s) => window.set_capture(s.into()),
+        FrontendEvent::EmulationStatus(s) => window.set_emulation(s.into()),
+        FrontendEvent::AuthorizedUpdated(keys) => window.set_authorized_keys(keys),
+        FrontendEvent::PublicKeyFingerprint(fp) => window.set_pk_fp(&fp),
+        FrontendEvent::ConnectionAttempt { fingerprint } => {
+            window.request_authorization(&fingerprint);
+        }
+        FrontendEvent::DeviceConnected {
+            fingerprint: _,
+            addr,
+        } => {
+            window.show_toast(format!("device connected: {addr}").as_str());
+        }
+        FrontendEvent::DeviceEntered {
+            fingerprint: _,
+            addr,
+            pos,
+        } => {
+            window.show_toast(format!("device entered: {addr} ({pos})").as_str());
+        }
+        FrontendEvent::IncomingDisconnected(addr) => {
+            window.show_toast(format!("{addr} disconnected").as_str());
+        }
+        FrontendEvent::RemoteHostState {
+            fingerprint,
+            addr,
+            state,
+        } => window.set_remote_host_state(&fingerprint, addr, state),
+        FrontendEvent::ReleaseThreshold(threshold) => {
+            window.set_release_threshold(threshold);
+        }
+        FrontendEvent::ReleaseBind(chord) => {
+            window.set_release_bind(chord);
+        }
+        FrontendEvent::MdnsDiscovery(enabled) => {
+            window.set_mdns_discovery(enabled);
+        }
+        FrontendEvent::SuppressedAppsUpdated(apps) => {
+            window.set_suppressed_apps(apps);
+        }
+        FrontendEvent::RunningApps(apps) => {
+            window.set_running_apps(apps);
+        }
+        FrontendEvent::LaunchAtLogin(enabled) => {
+            window.set_launch_at_login(enabled);
+        }
+        FrontendEvent::LocalFileTransfer(supported) => {
+            window.set_local_file_transfer(supported);
+        }
+        FrontendEvent::IncomingPeerFileTransfer {
+            fingerprint,
+            supported,
+        } => {
+            window.set_incoming_peer_file_transfer(&fingerprint, supported);
+        }
+        FrontendEvent::FileTransferNotice(notice) => {
+            window.show_file_transfer_notice(notice);
+        }
+        FrontendEvent::RequireJoinConfirm(on) => window.set_require_join_confirm(on),
+        // Host/member grouping events belong to the main window
+        // and were filtered out above.
+        FrontendEvent::LocalIdentity(_)
+        | FrontendEvent::Role { .. }
+        | FrontendEvent::NearbyHosts { .. }
+        | FrontendEvent::Devices(_)
+        | FrontendEvent::DiscoveryStarted
+        | FrontendEvent::DiscoveryFinished { .. } => {}
+    }
+}
+
+/// Notices and dialogs of `settings` may fall back to `main_window`, and
+/// every request of `main_window` goes out over `settings`' daemon
+/// connection.
+fn forward_requests(settings: &Window, main_window: &MainWindow) {
+    settings.set_main_window(main_window);
+    main_window.connect_request(clone!(
+        #[weak]
+        settings,
+        move |_, request| settings.request(request)
+    ));
+}
+
 fn build_ui(app: &Application, hidden: bool) {
     log::debug!("connecting to roamkey-socket");
     let (reader, writer) = match roamkey_ipc::connect() {
@@ -616,7 +795,31 @@ fn build_ui(app: &Application, hidden: bool) {
     let (sender, receiver) = async_channel::bounded::<IpcMsg>(10);
     spawn_ipc_reader(reader, sender.clone());
 
-    let window = Window::new(app, writer);
+    // The settings window keeps the daemon connection and sends every
+    // request, including those from the main window. It is only ever
+    // hidden, never destroyed, so its state survives.
+    let settings = Window::new(app, writer);
+    settings.connect_close_request(|window| {
+        window.set_visible(false);
+        glib::Propagation::Stop
+    });
+    let window = MainWindow::new(app);
+    forward_requests(&settings, &window);
+    window.connect_open_settings(clone!(
+        #[weak]
+        settings,
+        move |_| settings.present()
+    ));
+    window.connect_open_device_settings(clone!(
+        #[weak]
+        settings,
+        move |_, handle| {
+            settings.present();
+            if !settings.expand_client(handle) {
+                log::debug!("details requested for unknown connection {handle}");
+            }
+        }
+    ));
     // macOS: read the permissions before `fire_initial_prompts` touches
     // them; this decides whether the guide is shown and whether a later
     // full grant needs a restart.
@@ -641,7 +844,7 @@ fn build_ui(app: &Application, hidden: bool) {
             static TRAY_HOLD: std::cell::OnceCell<gio::ApplicationHoldGuard> =
                 const { std::cell::OnceCell::new() };
         }
-        let hold = linux_tray::setup(app, &window);
+        let hold = linux_tray::setup(app, window.upcast_ref());
         TRAY_HOLD.with(|cell| {
             let _ = cell.set(hold);
         });
@@ -661,7 +864,7 @@ fn build_ui(app: &Application, hidden: bool) {
             static TRAY_HOLD: std::cell::OnceCell<gio::ApplicationHoldGuard> =
                 const { std::cell::OnceCell::new() };
         }
-        if let Some(hold) = windows_tray::setup(app, &window) {
+        if let Some(hold) = windows_tray::setup(app, window.upcast_ref()) {
             window.connect_close_request(|window| {
                 window.set_visible(false);
                 glib::Propagation::Stop
@@ -693,7 +896,7 @@ fn build_ui(app: &Application, hidden: bool) {
                 macos_status_item::ACTIVATION_POLICY_ACCESSORY,
             );
         });
-        macos_status_item::setup(app, &window);
+        macos_status_item::setup(app, window.upcast_ref());
         // First-launch TCC prompts. No-op when already granted.
         macos_privacy::fire_initial_prompts();
         // Watch the Accessibility grant continuously for the lifetime
@@ -708,12 +911,17 @@ fn build_ui(app: &Application, hidden: bool) {
         // to guarantee the kernel tears the tap down. The next launch
         // then shows the guide with Accessibility marked as missing.
         let window_weak = window.downgrade();
+        let settings_weak = settings.downgrade();
         let app_weak = app.downgrade();
         let show_main = show_main_window_at_startup(hidden, true);
         macos_privacy::watch_accessibility_state(move |change| match change {
             macos_privacy::AccessibilityChange::Granted => {
-                if let (Some(window), Some(app)) = (window_weak.upgrade(), app_weak.upgrade()) {
-                    window.refresh_capture_emulation_status();
+                if let (Some(window), Some(settings), Some(app)) = (
+                    window_weak.upgrade(),
+                    settings_weak.upgrade(),
+                    app_weak.upgrade(),
+                ) {
+                    settings.refresh_capture_emulation_status();
                     show_permissions_guide(&app, &window, permissions_at_launch, show_main);
                 }
             }
@@ -730,6 +938,8 @@ fn build_ui(app: &Application, hidden: bool) {
     glib::spawn_future_local(clone!(
         #[weak]
         window,
+        #[weak]
+        settings,
         async move {
             // Hold `sender` so the channel stays open across daemon
             // restarts (the reader pump's clone is dropped when it ends;
@@ -739,7 +949,7 @@ fn build_ui(app: &Application, hidden: bool) {
                 let notify = match receiver.recv().await {
                     Ok(IpcMsg::Event(notify)) => *notify,
                     Ok(IpcMsg::Disconnected) => {
-                        if reconnect_ipc(&window, &pump_sender).await {
+                        if reconnect_ipc(&settings, &pump_sender).await {
                             continue;
                         }
                         log::error!("daemon did not return after restart window — exiting GUI");
@@ -749,78 +959,7 @@ fn build_ui(app: &Application, hidden: bool) {
                     // can drive the UI anymore.
                     Err(_) => process::exit(1),
                 };
-                match notify {
-                    FrontendEvent::Created(handle, client, state) => {
-                        window.new_client(handle, client, state)
-                    }
-                    FrontendEvent::Deleted(client) => window.delete_client(client),
-                    FrontendEvent::State(handle, config, state) => {
-                        window.update_client_config(handle, config);
-                        window.update_client_state(handle, state);
-                    }
-                    FrontendEvent::NoSuchClient(_) => {}
-                    FrontendEvent::Error(e) => window.show_toast(e.as_str()),
-                    FrontendEvent::Enumerate(clients) => window.update_client_list(clients),
-                    FrontendEvent::PortChanged(port, msg) => window.update_port(port, msg),
-                    FrontendEvent::CaptureStatus(s) => window.set_capture(s.into()),
-                    FrontendEvent::EmulationStatus(s) => window.set_emulation(s.into()),
-                    FrontendEvent::AuthorizedUpdated(keys) => window.set_authorized_keys(keys),
-                    FrontendEvent::PublicKeyFingerprint(fp) => window.set_pk_fp(&fp),
-                    FrontendEvent::ConnectionAttempt { fingerprint } => {
-                        window.request_authorization(&fingerprint);
-                    }
-                    FrontendEvent::DeviceConnected {
-                        fingerprint: _,
-                        addr,
-                    } => {
-                        window.show_toast(format!("device connected: {addr}").as_str());
-                    }
-                    FrontendEvent::DeviceEntered {
-                        fingerprint: _,
-                        addr,
-                        pos,
-                    } => {
-                        window.show_toast(format!("device entered: {addr} ({pos})").as_str());
-                    }
-                    FrontendEvent::IncomingDisconnected(addr) => {
-                        window.show_toast(format!("{addr} disconnected").as_str());
-                    }
-                    FrontendEvent::RemoteHostState {
-                        fingerprint,
-                        addr,
-                        state,
-                    } => window.set_remote_host_state(&fingerprint, addr, state),
-                    FrontendEvent::ReleaseThreshold(threshold) => {
-                        window.set_release_threshold(threshold);
-                    }
-                    FrontendEvent::ReleaseBind(chord) => {
-                        window.set_release_bind(chord);
-                    }
-                    FrontendEvent::MdnsDiscovery(enabled) => {
-                        window.set_mdns_discovery(enabled);
-                    }
-                    FrontendEvent::SuppressedAppsUpdated(apps) => {
-                        window.set_suppressed_apps(apps);
-                    }
-                    FrontendEvent::RunningApps(apps) => {
-                        window.set_running_apps(apps);
-                    }
-                    FrontendEvent::LaunchAtLogin(enabled) => {
-                        window.set_launch_at_login(enabled);
-                    }
-                    FrontendEvent::LocalFileTransfer(supported) => {
-                        window.set_local_file_transfer(supported);
-                    }
-                    FrontendEvent::IncomingPeerFileTransfer {
-                        fingerprint,
-                        supported,
-                    } => {
-                        window.set_incoming_peer_file_transfer(&fingerprint, supported);
-                    }
-                    FrontendEvent::FileTransferNotice(notice) => {
-                        window.show_file_transfer_notice(notice);
-                    }
-                }
+                dispatch_event(&window, &settings, notify);
             }
         }
     ));
@@ -865,7 +1004,7 @@ fn build_ui(app: &Application, hidden: bool) {
 #[cfg(target_os = "macos")]
 fn show_permissions_guide(
     app: &Application,
-    window: &Window,
+    window: &MainWindow,
     at_launch: macos_privacy::PermissionStatus,
     show_main: bool,
 ) {
@@ -881,7 +1020,42 @@ fn show_permissions_guide(
 
 #[cfg(test)]
 mod tests {
-    use super::show_main_window_at_startup;
+    use roamkey_ipc::{FrontendEvent, JoinPrompt, Role};
+
+    use super::{needs_settings_window, show_main_window_at_startup};
+
+    #[test]
+    fn grouping_events_stay_in_the_main_window() {
+        assert!(!needs_settings_window(&FrontendEvent::DiscoveryStarted));
+        assert!(!needs_settings_window(&FrontendEvent::DiscoveryFinished {
+            new_devices: 2
+        }));
+        assert!(!needs_settings_window(&FrontendEvent::Devices(Vec::new())));
+        assert!(!needs_settings_window(&FrontendEvent::Role {
+            role: Role::default(),
+            owner: None,
+        }));
+        assert!(!needs_settings_window(&FrontendEvent::NearbyHosts {
+            hosts: Vec::new(),
+            prompt: JoinPrompt::default(),
+        }));
+    }
+
+    #[test]
+    fn require_join_confirm_reaches_both_windows() {
+        assert!(needs_settings_window(&FrontendEvent::RequireJoinConfirm(
+            true
+        )));
+    }
+
+    #[test]
+    fn other_events_go_to_the_settings_window() {
+        assert!(needs_settings_window(&FrontendEvent::PortChanged(
+            4252, None
+        )));
+        assert!(needs_settings_window(&FrontendEvent::LaunchAtLogin(true)));
+        assert!(needs_settings_window(&FrontendEvent::NoSuchClient(0)));
+    }
 
     #[test]
     fn main_window_shown_unless_hidden_with_a_tray() {

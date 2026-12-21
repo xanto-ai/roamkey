@@ -25,6 +25,18 @@ usage() {
                     可选，设为 1 时不传 --config、也不预先创建配置目录，
                     让程序按默认位置（实例 HOME 下的 .config/roamkey/）自己找配置。
                     用于验证首次启动时导入上一版配置。
+  ROAMKEY_DEVICE_NAME
+                    可选，传给实例，覆盖计算机名（仅供测试）。
+  ROAMKEY_DUMMY_SCRIPT
+                    可选，传给实例：dummy 采集后端从这个文件逐行读取指令
+                    （wait/begin/move/key/button/release）。
+  ROAMKEY_DUMMY_LOG 可选，传给实例：dummy 回放后端把收到的事件逐行写成 JSON 追加到这个文件。
+  以上三个变量没设置（或为空）就不传给实例。
+  ROAMKEY_DEV_REAL_CLIPBOARD
+                    默认不设置。实例默认带 ROAMKEY_NO_CLIPBOARD=1：不监视、不写入系统剪贴板，
+                    收到对端文件通告也不向系统剪贴板发布。只有设为 1 才让实例读写真实剪贴板。
+                    白天不得设置它（用户的剪贴板正在被别的软件同步到其他电脑）；
+                    start 会在日志里确认隔离生效，没出现就报错并停掉实例。
 USAGE
 }
 
@@ -97,6 +109,31 @@ sys.exit(1)
 PY
 }
 
+# 确认实例日志里有剪贴板隔离生效的那条 info 日志；没有就停掉实例并报错。
+# 日志级别被调到 warn 以上时 info 不会出现，无法检查，只给提示。
+check_isolation() {
+    local name=$1 pid=$2 marker='clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)'
+    local i
+    for i in $(seq 1 30); do   # 日志可能稍晚才写入，最多约 3 秒
+        grep -qF "$marker" "$LOG" && return 0
+        alive "$pid" || break
+        sleep 0.1
+    done
+    case "${RUST_LOG:-roamkey=debug}" in
+        *debug*|*trace*|*info*) ;;
+        *)
+            echo "dev-instance: 提示：RUST_LOG=${RUST_LOG} 的级别高于 info，无法在日志里确认剪贴板隔离是否生效" >&2
+            return 0
+            ;;
+    esac
+    echo "dev-instance: 实例 $name 的日志里没有出现 \"$marker\"，剪贴板隔离可能没有生效，停掉实例" >&2
+    kill -TERM "$pid" 2>/dev/null
+    for i in $(seq 1 100); do alive "$pid" || break; sleep 0.1; done
+    alive "$pid" && kill -KILL "$pid" 2>/dev/null
+    rm -f "$PID_FILE" "$SOCKET"
+    exit 1
+}
+
 cmd_start() {
     [ $# -eq 2 ] || { usage; die "start 需要 <名称> <端口>"; }
     set_paths "$1"
@@ -133,10 +170,25 @@ cmd_start() {
     echo "$port" >"$PORT_FILE"
     : >"$LOG"
 
+    # 测试用变量只在调用者设置了（非空）时才传，不传空值
+    local extra_env=()
+    local v
+    for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG; do
+        [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
+    done
+    # 默认隔离系统剪贴板；只有明确要求才放开
+    local isolated=1
+    if [ "${ROAMKEY_DEV_REAL_CLIPBOARD:-}" = 1 ]; then
+        isolated=0
+    else
+        extra_env+=("ROAMKEY_NO_CLIPBOARD=1")
+    fi
+
     # env -i 清掉其余环境变量（含 XDG_*），只保留必要项；HOME 指向实例
     env -i PATH="$PATH" HOME="$HOME_DIR" USER="${USER:-dev}" LANG="${LANG:-en_US.UTF-8}" \
         TMPDIR="$INST/tmp/" RUST_LOG="${RUST_LOG:-roamkey=debug}" \
         XDG_RUNTIME_DIR="$HOME_DIR/run" \
+        ${extra_env[@]+"${extra_env[@]}"} \
         nohup "$bin" --port "$port" ${config_args[@]+"${config_args[@]}"} \
         --capture-backend dummy --emulation-backend dummy daemon \
         >>"$LOG" 2>&1 </dev/null &
@@ -152,6 +204,11 @@ cmd_start() {
             exit 1
         fi
         if [ -S "$SOCKET" ]; then
+            if [ "$isolated" -eq 1 ]; then
+                check_isolation "$1" "$pid"
+            else
+                echo "dev-instance: 警告：ROAMKEY_DEV_REAL_CLIPBOARD=1，实例 $1 会读写真实系统剪贴板" >&2
+            fi
             echo "实例 $1 已启动：pid $pid 端口 $port"
             echo "  home   $HOME_DIR"
             echo "  socket $SOCKET"

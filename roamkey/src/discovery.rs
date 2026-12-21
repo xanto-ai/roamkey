@@ -27,17 +27,20 @@
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     net::{IpAddr, Ipv4Addr},
     rc::Rc,
 };
 
 use local_channel::mpsc::Sender;
-use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
-use roamkey_ipc::IfaceKind;
+use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo};
+use roamkey_ipc::{DeviceOs, IfaceKind, LocalIdentity, Role, group::normalize_fingerprint};
 use tokio::task::{JoinHandle, spawn_local};
 
-use crate::network::{default_interface_kind, is_routable_ip, local_addresses_with_kind};
+use crate::{
+    group::{Advert, AdvertContent, JoinMode},
+    network::{NetworkSnapshot, is_routable_ip},
+};
 
 const SERVICE_TYPE: &str = "_roamkey._udp.local.";
 const TXT_PRIMARY_KEY: &str = "primary";
@@ -45,6 +48,21 @@ const TXT_PRIMARY_KEY: &str = "primary";
 /// `if_<ip> = wired|wifi|other`. Per-address (rather than one packed
 /// value) so no single TXT string exceeds the 255-byte RFC 6763 cap.
 const TXT_IFACE_PREFIX: &str = "if_";
+/// Version of the advertisement content (data-model E04). Records
+/// without it, or with another value, are treated as legacy.
+const TXT_VERSION_KEY: &str = "v";
+const ADVERT_VERSION: &str = "1";
+const TXT_FP_KEY: &str = "fp";
+const TXT_NAME_KEY: &str = "name";
+const TXT_OS_KEY: &str = "os";
+const TXT_ROLE_KEY: &str = "role";
+const TXT_OWNER_KEY: &str = "owner";
+const TXT_JOIN_KEY: &str = "join";
+/// RFC 6763 caps one TXT string (`key=value`) at 255 bytes; stay one
+/// under so neither reading of the library's limit can truncate it.
+const TXT_ENTRY_MAX: usize = 254;
+/// Number of fingerprint hex digits in the instance name.
+const INSTANCE_FP_DIGITS: usize = 8;
 
 /// A peer's mDNS service resolved. Carries everything the daemon needs
 /// to fold the peer's interfaces into a client's candidate set and
@@ -62,6 +80,11 @@ pub(crate) enum DiscoveryEvent {
         /// Per-address interface kind from the peer's TXT record.
         interfaces: HashMap<IpAddr, IfaceKind>,
     },
+    /// A parsed version-1 advertisement of another computer (also
+    /// emitted again when it changes or after a re-query).
+    Advert(Advert),
+    /// The library reported that a version-1 advertisement went away.
+    Gone { fingerprint: String },
 }
 
 fn iface_kind_str(kind: IfaceKind) -> &'static str {
@@ -79,18 +102,6 @@ fn parse_iface_kind(s: &str) -> Option<IfaceKind> {
         "other" => Some(IfaceKind::Other),
         _ => None,
     }
-}
-
-/// Cross-platform: IP of the interface that owns the default route.
-///
-/// On macOS the default route reflects the user's service-order
-/// ranking — that's exactly the "primary" the user expects when they
-/// say "use Ethernet, not Wi-Fi". On Linux it reflects the lowest-
-/// metric default route. On Windows it's whatever
-/// `GetBestRoute2` selects.
-fn primary_ipv4() -> Option<Ipv4Addr> {
-    let iface = netdev::get_default_interface().ok()?;
-    iface.ipv4.first().map(|net| net.addr())
 }
 
 fn local_hostname() -> String {
@@ -165,96 +176,617 @@ pub(crate) fn normalize_mdns_name(s: &str) -> String {
 /// re-enable populates fresh entries into the same map.
 pub(crate) type PrimaryCache = Rc<RefCell<HashMap<String, IpAddr>>>;
 
+// ===== advertisement content (pure) ====================================
+
+fn role_str(role: Role) -> &'static str {
+    match role {
+        Role::Standby => "standby",
+        Role::Host => "host",
+        Role::Member => "member",
+    }
+}
+
+fn parse_role(s: &str) -> Option<Role> {
+    match s {
+        "standby" => Some(Role::Standby),
+        "host" => Some(Role::Host),
+        "member" => Some(Role::Member),
+        _ => None,
+    }
+}
+
+fn os_str(os: DeviceOs) -> &'static str {
+    match os {
+        DeviceOs::Macos => "macos",
+        DeviceOs::Windows => "windows",
+        DeviceOs::Linux => "linux",
+    }
+}
+
+fn parse_os(s: &str) -> Option<DeviceOs> {
+    match s {
+        "macos" => Some(DeviceOs::Macos),
+        "windows" => Some(DeviceOs::Windows),
+        "linux" => Some(DeviceOs::Linux),
+        _ => None,
+    }
+}
+
+fn join_str(join: JoinMode) -> &'static str {
+    match join {
+        JoinMode::Auto => "auto",
+        JoinMode::Ask => "ask",
+        JoinMode::Off => "off",
+    }
+}
+
+fn parse_join(s: &str) -> Option<JoinMode> {
+    match s {
+        "auto" => Some(JoinMode::Auto),
+        "ask" => Some(JoinMode::Ask),
+        "off" => Some(JoinMode::Off),
+        _ => None,
+    }
+}
+
+/// Longest prefix of `s` that is at most `max` bytes and ends on a
+/// UTF-8 character boundary.
+fn truncate_to_boundary(s: &str, max: usize) -> &str {
+    if s.len() <= max {
+        return s;
+    }
+    let mut end = max;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+/// What this computer publishes about itself beyond the legacy keys.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Published {
+    /// Normalized certificate fingerprint.
+    fingerprint: String,
+    name: String,
+    os: DeviceOs,
+    /// LAN primary address (IPv4) from the local identity. Used as the
+    /// advertised `primary` instead of the default-route address, which
+    /// is a tunnel address when a VPN is up.
+    address: Option<Ipv4Addr>,
+    content: AdvertContent,
+}
+
+/// The address to advertise as `primary`: the published LAN address
+/// when there is one, else the default-route address (the behavior
+/// before version-1 content existed).
+fn choose_primary(
+    published: Option<&Published>,
+    default_route: Option<Ipv4Addr>,
+) -> Option<Ipv4Addr> {
+    published.and_then(|p| p.address).or(default_route)
+}
+
+/// Everything that goes into the registered service. Two equal values
+/// mean the network already has this exact content.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Registration {
+    instance: String,
+    host_record: String,
+    /// Sorted and de-duplicated, so the order can't cause a re-register.
+    addresses: Vec<IpAddr>,
+    port: u16,
+    props: BTreeMap<String, String>,
+}
+
+/// Instance label: host name plus the first fingerprint digits, so two
+/// computers (or two instances on one computer) with the same host
+/// name don't overwrite each other.
+fn instance_name(host: &str, fingerprint: &str) -> String {
+    let digits: String = fingerprint
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .take(INSTANCE_FP_DIGITS)
+        .collect();
+    format!("{host}-{digits}")
+}
+
+/// Build the service content. Without `published` only the legacy keys
+/// (`primary`, `if_<ip>`) are present and the instance is the host name,
+/// exactly as before version 1 existed.
+fn build_registration(
+    host: &str,
+    port: u16,
+    primary: Ipv4Addr,
+    mut addresses: Vec<IpAddr>,
+    mut kinds: HashMap<IpAddr, IfaceKind>,
+    default_kind: IfaceKind,
+    published: Option<&Published>,
+) -> Registration {
+    let primary_ip = IpAddr::V4(primary);
+    if !addresses.contains(&primary_ip) {
+        addresses.push(primary_ip);
+    }
+    addresses.sort();
+    addresses.dedup();
+    // The primary may live on an interface `local_addresses_with_kind`
+    // filtered out (e.g. a VPN tunnel routing the default), so it
+    // wouldn't otherwise get an `if_<ip>` label. Tag it with the
+    // default interface's kind so every advertised address is labeled.
+    kinds.entry(primary_ip).or_insert(default_kind);
+
+    let mut props = BTreeMap::new();
+    props.insert(TXT_PRIMARY_KEY.to_string(), primary.to_string());
+    for (ip, kind) in &kinds {
+        props.insert(
+            format!("{TXT_IFACE_PREFIX}{ip}"),
+            iface_kind_str(*kind).to_string(),
+        );
+    }
+    let instance = match published {
+        Some(p) => {
+            let name_budget = TXT_ENTRY_MAX - TXT_NAME_KEY.len() - 1;
+            props.insert(TXT_VERSION_KEY.to_string(), ADVERT_VERSION.to_string());
+            props.insert(TXT_FP_KEY.to_string(), p.fingerprint.clone());
+            props.insert(
+                TXT_NAME_KEY.to_string(),
+                truncate_to_boundary(&p.name, name_budget).to_string(),
+            );
+            props.insert(TXT_OS_KEY.to_string(), os_str(p.os).to_string());
+            props.insert(
+                TXT_ROLE_KEY.to_string(),
+                role_str(p.content.role).to_string(),
+            );
+            props.insert(
+                TXT_OWNER_KEY.to_string(),
+                p.content.owner.clone().unwrap_or_default(),
+            );
+            props.insert(
+                TXT_JOIN_KEY.to_string(),
+                join_str(p.content.join).to_string(),
+            );
+            instance_name(host, &p.fingerprint)
+        }
+        None => host.to_string(),
+    };
+    Registration {
+        instance,
+        host_record: format!("{host}.local."),
+        addresses,
+        port,
+        props,
+    }
+}
+
+/// Why nothing can be registered yet.
+#[derive(Debug, PartialEq, Eq)]
+enum NotReady {
+    /// No interface snapshot has arrived from the background task yet.
+    NoSnapshot,
+    /// Neither a published LAN address nor a default-route interface.
+    NoPrimary,
+}
+
+/// The service content for the current state, built only from data
+/// already in memory — never from a system query, so it is safe on the
+/// async runtime. `network` is the latest snapshot taken in the
+/// background.
+fn plan_registration(
+    host: &str,
+    port: u16,
+    published: Option<&Published>,
+    network: Option<&NetworkSnapshot>,
+) -> Result<Registration, NotReady> {
+    let network = network.ok_or(NotReady::NoSnapshot)?;
+    let primary = choose_primary(published, network.default_ipv4).ok_or(NotReady::NoPrimary)?;
+    // Advertise *every* physical-interface address (so a dual-homed
+    // peer surfaces all of them via discovery, no hand-pinning), each
+    // tagged with its interface kind in a `if_<ip>` TXT key.
+    Ok(build_registration(
+        host,
+        port,
+        primary,
+        network.addresses.clone(),
+        network.kinds.clone(),
+        network.default_kind.unwrap_or(IfaceKind::Other),
+        published,
+    ))
+}
+
+/// Whether `new` has to be (re-)registered: only when it differs from
+/// what is already on the network. Re-registering unchanged content
+/// would be pointless; unregistering first would make peers see the
+/// computer go offline and come back.
+fn needs_reregister(last: Option<&Registration>, new: &Registration) -> bool {
+    last != Some(new)
+}
+
+// ===== advertisement parsing (pure) ====================================
+
+/// What a resolved service looked like on the wire, decoupled from the
+/// library type so the parsing can be tested.
+#[derive(Debug, Clone)]
+struct ObservedService {
+    /// SRV target host name, as reported (`name.local.`).
+    hostname: String,
+    port: u16,
+    addresses: Vec<IpAddr>,
+    txt: HashMap<String, String>,
+}
+
+impl ObservedService {
+    fn from_resolved(resolved: &ResolvedService) -> Self {
+        Self {
+            hostname: resolved.get_hostname().to_string(),
+            port: resolved.get_port(),
+            addresses: resolved
+                .get_addresses()
+                .iter()
+                .map(|scoped| scoped.to_ip_addr())
+                .collect(),
+            txt: resolved
+                .txt_properties
+                .iter()
+                .map(|p| (p.key().to_string(), p.val_str().to_string()))
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Observed {
+    /// Our own advertisement.
+    Own,
+    /// No version, or a version we don't know: only good for adding
+    /// addresses to a manual connection.
+    Legacy,
+    /// A valid version-1 advertisement.
+    V1(Advert),
+    /// Version 1 but unusable; the reason is for the log.
+    Invalid(String),
+}
+
+/// The part of an advertisement the legacy manual-connection path uses.
+#[derive(Debug, PartialEq, Eq)]
+struct LegacyView {
+    primary: Option<IpAddr>,
+    addresses: Vec<IpAddr>,
+    interfaces: HashMap<IpAddr, IfaceKind>,
+}
+
+fn legacy_view(obs: &ObservedService) -> LegacyView {
+    let primary = obs
+        .txt
+        .get(TXT_PRIMARY_KEY)
+        .and_then(|s| s.parse::<IpAddr>().ok());
+    // All advertised, routable addresses become candidates (drops
+    // fe80 link-local etc).
+    let addresses = obs
+        .addresses
+        .iter()
+        .copied()
+        .filter(is_routable_ip)
+        .collect();
+    let mut interfaces = HashMap::new();
+    for (key, val) in &obs.txt {
+        if let Some(ip_str) = key.strip_prefix(TXT_IFACE_PREFIX) {
+            if let (Ok(ip), Some(kind)) = (ip_str.parse::<IpAddr>(), parse_iface_kind(val)) {
+                interfaces.insert(ip, kind);
+            }
+        }
+    }
+    LegacyView {
+        primary,
+        addresses,
+        interfaces,
+    }
+}
+
+/// SRV target without the trailing dot and `.local` suffix.
+fn host_label(srv_target: &str) -> Option<String> {
+    let s = strip_trailing_dot(srv_target);
+    let s = s.strip_suffix(".local").unwrap_or(s);
+    (!s.is_empty()).then(|| s.to_string())
+}
+
+/// Routable addresses, de-duplicated and in a stable order, with the
+/// advertised primary first.
+fn order_addresses(primary: Option<IpAddr>, addresses: &[IpAddr]) -> Vec<IpAddr> {
+    let mut out: Vec<IpAddr> = addresses.iter().copied().filter(is_routable_ip).collect();
+    out.sort();
+    out.dedup();
+    if let Some(p) = primary.filter(is_routable_ip) {
+        out.retain(|a| *a != p);
+        out.insert(0, p);
+    }
+    out
+}
+
+/// Classify an observed service (contracts section 4). `own_fp` is
+/// this computer's normalized fingerprint, once known.
+///
+/// Values are untrusted. Where the choice is ours: a bad `role` or
+/// `owner` makes the whole record unusable (guessing could wrongly make
+/// the computer joinable); an unknown `join` is read as `ask`.
+fn classify(obs: &ObservedService, own_fp: Option<&str>) -> Observed {
+    if obs.txt.get(TXT_VERSION_KEY).map(String::as_str) != Some(ADVERT_VERSION) {
+        return Observed::Legacy;
+    }
+    let raw_fp = obs.txt.get(TXT_FP_KEY).map(String::as_str).unwrap_or("");
+    let Some(fingerprint) = normalize_fingerprint(raw_fp) else {
+        return Observed::Invalid("fp is not a valid fingerprint".to_string());
+    };
+    if own_fp == Some(fingerprint.as_str()) {
+        return Observed::Own;
+    }
+    let Some(role) = obs.txt.get(TXT_ROLE_KEY).and_then(|s| parse_role(s)) else {
+        return Observed::Invalid("missing or unknown role".to_string());
+    };
+    let owner = match obs.txt.get(TXT_OWNER_KEY).map(|s| s.trim()) {
+        None | Some("") => None,
+        Some(raw) => match normalize_fingerprint(raw) {
+            Some(fp) => Some(fp),
+            None => return Observed::Invalid("owner is not a valid fingerprint".to_string()),
+        },
+    };
+    let join = obs
+        .txt
+        .get(TXT_JOIN_KEY)
+        .and_then(|s| parse_join(s))
+        .unwrap_or(JoinMode::Ask);
+    let os = obs.txt.get(TXT_OS_KEY).and_then(|s| parse_os(s));
+    let hostname = host_label(&obs.hostname);
+    let name = obs
+        .txt
+        .get(TXT_NAME_KEY)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| hostname.clone())
+        .unwrap_or_else(|| fingerprint.clone());
+    let primary = obs
+        .txt
+        .get(TXT_PRIMARY_KEY)
+        .and_then(|s| s.parse::<IpAddr>().ok());
+    Observed::V1(Advert {
+        fingerprint,
+        name,
+        hostname,
+        os,
+        role,
+        owner,
+        join,
+        addresses: order_addresses(primary, &obs.addresses),
+        port: obs.port,
+        disputed: false,
+    })
+}
+
+// ===== who claims which fingerprint (pure) =============================
+
+/// Version-1 advertisements currently on the network, per service
+/// instance. mDNS is unauthenticated: anyone can publish an instance
+/// carrying someone else's fingerprint, and withdraw it again. So a
+/// fingerprint is only reported gone when the *last* instance claiming
+/// it is withdrawn, and a fingerprint claimed by several instances with
+/// contradicting content is reported as disputed.
+///
+/// This also covers a computer whose instance name changes (host name
+/// changed): it withdraws the old instance and registers the new one,
+/// and a receiver that sees the new one first must not mark it offline
+/// when the old one's withdrawal arrives.
+#[derive(Debug, Default)]
+struct ClaimBook {
+    /// Lower-cased instance fullname -> (arrival order, advertisement).
+    instances: HashMap<String, (u64, Advert)>,
+    seq: u64,
+}
+
+/// The fields two claims of one fingerprint must agree on.
+fn same_claim(a: &Advert, b: &Advert) -> bool {
+    a.role == b.role
+        && a.owner == b.owner
+        && a.join == b.join
+        && a.port == b.port
+        && a.addresses == b.addresses
+}
+
+impl ClaimBook {
+    /// `fullname` (re)announced `advert`. Returns the events to emit.
+    fn resolved(&mut self, fullname: &str, advert: Advert) -> Vec<DiscoveryEvent> {
+        self.seq += 1;
+        let fingerprint = advert.fingerprint.clone();
+        let previous = self
+            .instances
+            .insert(fullname.to_ascii_lowercase(), (self.seq, advert));
+        let mut out = Vec::new();
+        if let Some((_, old)) = previous.filter(|(_, old)| old.fingerprint != fingerprint) {
+            // The instance now claims another fingerprint: the one it
+            // used to claim may have lost its last claimant.
+            out.push(self.state_of(old.fingerprint));
+        }
+        out.push(self.state_of(fingerprint));
+        out
+    }
+
+    /// `fullname` was withdrawn. Returns the events to emit.
+    fn removed(&mut self, fullname: &str) -> Vec<DiscoveryEvent> {
+        match self.instances.remove(&fullname.to_ascii_lowercase()) {
+            Some((_, old)) => vec![self.state_of(old.fingerprint)],
+            None => Vec::new(),
+        }
+    }
+
+    /// The merged view of `fingerprint`, or `Gone` when nobody claims it.
+    fn state_of(&self, fingerprint: String) -> DiscoveryEvent {
+        match self.view(&fingerprint) {
+            Some(advert) => DiscoveryEvent::Advert(advert),
+            None => DiscoveryEvent::Gone { fingerprint },
+        }
+    }
+
+    /// The advertisement to report for `fingerprint`: the most recent
+    /// claim; while disputed, the most recent claim of the host role if
+    /// there is one, so a computer that only joins hosts counts it as a
+    /// host whenever anyone says it is one.
+    fn view(&self, fingerprint: &str) -> Option<Advert> {
+        let mut claims: Vec<&(u64, Advert)> = self
+            .instances
+            .values()
+            .filter(|(_, a)| a.fingerprint == fingerprint)
+            .collect();
+        claims.sort_by_key(|(seq, _)| std::cmp::Reverse(*seq));
+        let (_, latest) = claims.first()?;
+        let disputed = claims.iter().any(|(_, a)| !same_claim(a, latest));
+        let chosen = if disputed {
+            claims
+                .iter()
+                .map(|(_, a)| a)
+                .find(|a| a.role == Role::Host)
+                .unwrap_or(latest)
+        } else {
+            latest
+        };
+        Some(Advert {
+            disputed,
+            ..chosen.clone()
+        })
+    }
+}
+
+// ===== the running subsystem ===========================================
+
+/// State shared by the browse task and [`Discovery`], so a re-query
+/// (new task) keeps what the old one knew.
+#[derive(Clone)]
+struct BrowseCtx {
+    primary_cache: PrimaryCache,
+    event_tx: Sender<DiscoveryEvent>,
+    /// This computer's normalized fingerprint, once published.
+    own_fp: Rc<RefCell<Option<String>>>,
+    /// Version-1 advertisements per service instance, to tell who went
+    /// away and which fingerprints are disputed.
+    claims: Rc<RefCell<ClaimBook>>,
+}
+
 pub(crate) struct Discovery {
     /// The mDNS daemon. `None` when the subsystem is disabled (config
     /// toggle off, or daemon failed to start). All public methods are
     /// no-ops when this is None.
     daemon: Option<ServiceDaemon>,
     /// Fullname of our registered service, kept so we can unregister
-    /// on shutdown / before re-registering.
+    /// on shutdown or when the instance name changes.
     registered_fullname: Option<String>,
-    /// Shared cache (see [`PrimaryCache`]).
-    primary_cache: PrimaryCache,
-    /// Background task that consumes browse events and updates
-    /// `primary_cache`. Aborted when discovery is disabled or torn
-    /// down.
+    /// Content currently on the network, to skip no-op re-registers.
+    last_registration: Option<Registration>,
+    /// Version-1 content, once the service supplied it. Until then only
+    /// the legacy keys are published.
+    published: Option<Published>,
+    /// Latest interface snapshot, taken off the runtime by the service
+    /// ([`Self::set_network`]). Nothing is registered before the first.
+    network: Option<NetworkSnapshot>,
+    /// Background task that consumes browse events. Aborted when
+    /// discovery is disabled or torn down.
     browse_task: Option<JoinHandle<()>>,
     /// Port the dialer should connect to (advertised in the SRV
     /// record's port field). Tracked so we can re-register when the
     /// listen port changes.
     port: u16,
-    /// Sink for [`DiscoveryEvent`]s, drained by the service. Held so a
-    /// re-enable (`set_enabled`) hands the fresh browse task a clone.
-    event_tx: Sender<DiscoveryEvent>,
+    ctx: BrowseCtx,
 }
 
 impl Discovery {
     /// Construct a Discovery sharing `primary_cache` with the dialer.
-    /// If `enabled` is false, returns an inert instance — calling any
-    /// method on it is a no-op. Same outcome when the mDNS daemon
-    /// fails to start (e.g. multicast group already joined by some
-    /// other process, or the OS lacks the permissions). In both
-    /// cases we log a warning and continue without discovery; the
-    /// dialer falls back to plain hostname resolution.
+    /// It starts inert — every method is a no-op apart from remembering
+    /// content — so the caller can supply the version-1 content and the
+    /// first interface snapshot before [`Self::set_enabled`] makes the
+    /// first announcement. If the mDNS daemon then fails to start (e.g.
+    /// multicast group already joined by some other process, or the OS
+    /// lacks the permissions) we log a warning and continue without
+    /// discovery; the dialer falls back to plain hostname resolution.
     pub(crate) fn new(
         port: u16,
-        enabled: bool,
         primary_cache: PrimaryCache,
         event_tx: Sender<DiscoveryEvent>,
     ) -> Self {
-        if !enabled {
-            log::info!("mdns discovery disabled by config");
-            return Self::inert(port, primary_cache, event_tx);
-        }
+        let ctx = BrowseCtx {
+            primary_cache,
+            event_tx,
+            own_fp: Rc::new(RefCell::new(None)),
+            claims: Rc::new(RefCell::new(ClaimBook::default())),
+        };
+        Self::inert(port, ctx, None, None)
+    }
+
+    /// Start the daemon, browse, and register what is already known.
+    fn start(
+        port: u16,
+        ctx: BrowseCtx,
+        published: Option<Published>,
+        network: Option<NetworkSnapshot>,
+    ) -> Self {
         match ServiceDaemon::new() {
             Ok(daemon) => {
-                let browse_task = start_browse(&daemon, primary_cache.clone(), event_tx.clone());
+                let browse_task = start_browse(&daemon, ctx.clone());
                 let mut this = Self {
                     daemon: Some(daemon),
                     registered_fullname: None,
-                    primary_cache,
+                    last_registration: None,
+                    published,
+                    network,
                     browse_task,
                     port,
-                    event_tx,
+                    ctx,
                 };
                 this.register();
                 this
             }
             Err(e) => {
                 log::warn!("mdns ServiceDaemon::new failed: {e}; discovery disabled");
-                Self::inert(port, primary_cache, event_tx)
+                Self::inert(port, ctx, published, network)
             }
         }
     }
 
-    fn inert(port: u16, primary_cache: PrimaryCache, event_tx: Sender<DiscoveryEvent>) -> Self {
+    fn inert(
+        port: u16,
+        ctx: BrowseCtx,
+        published: Option<Published>,
+        network: Option<NetworkSnapshot>,
+    ) -> Self {
         Self {
             daemon: None,
             registered_fullname: None,
-            primary_cache,
+            last_registration: None,
+            published,
+            network,
             browse_task: None,
             port,
-            event_tx,
+            ctx,
         }
     }
 
     /// Register `_roamkey._udp.local.` with our hostname + primary
-    /// IP. Called on construction and again whenever the primary IP
-    /// or port may have changed.
+    /// IP. Called on start and again whenever the content may have
+    /// changed; does nothing when it hasn't. Uses the stored interface
+    /// snapshot only: no interface enumeration happens here, because
+    /// this runs on the service's main loop (on some Windows machines
+    /// one enumeration takes about a second).
     fn register(&mut self) {
-        let Some(daemon) = self.daemon.as_ref() else {
+        let Some(daemon) = self.daemon.clone() else {
             return;
         };
-        // Drop the old registration first so we don't leave stale
-        // TXT records floating on the network.
-        if let Some(old) = self.registered_fullname.take() {
-            let _ = daemon.unregister(&old);
-        }
         let host = local_hostname();
-        let host_record = format!("{host}.local.");
-        let primary = match primary_ipv4() {
-            Some(ip) => ip,
-            None => {
+        let reg = match plan_registration(
+            &host,
+            self.port,
+            self.published.as_ref(),
+            self.network.as_ref(),
+        ) {
+            Ok(reg) => reg,
+            Err(NotReady::NoSnapshot) => {
+                log::debug!("mdns: no interface snapshot yet; registering once it arrives");
+                return;
+            }
+            Err(NotReady::NoPrimary) => {
                 log::warn!(
                     "mdns: no default-route interface; skipping registration (will retry on \
                      interface change)"
@@ -262,35 +794,16 @@ impl Discovery {
                 return;
             }
         };
-        // Advertise *every* physical-interface address (so a dual-homed
-        // peer surfaces all of them via discovery, no hand-pinning),
-        // each tagged with its interface kind in a `if_<ip>` TXT key.
-        let (mut addresses, mut kinds) = local_addresses_with_kind();
-        if !addresses.contains(&IpAddr::V4(primary)) {
-            addresses.push(IpAddr::V4(primary));
+        if !needs_reregister(self.last_registration.as_ref(), &reg) {
+            return;
         }
-        // The primary may live on an interface `local_addresses_with_kind`
-        // filtered out (e.g. a VPN tunnel routing the default), so it
-        // wouldn't otherwise get an `if_<ip>` label. Tag it with the
-        // default interface's kind (Other if unknown) so every
-        // advertised address is labeled.
-        kinds
-            .entry(IpAddr::V4(primary))
-            .or_insert_with(|| default_interface_kind().unwrap_or(IfaceKind::Other));
-        let mut props = HashMap::new();
-        props.insert(TXT_PRIMARY_KEY.to_string(), primary.to_string());
-        for (ip, kind) in &kinds {
-            props.insert(
-                format!("{TXT_IFACE_PREFIX}{ip}"),
-                iface_kind_str(*kind).to_string(),
-            );
-        }
+        let props: HashMap<String, String> = reg.props.clone().into_iter().collect();
         let info = match ServiceInfo::new(
             SERVICE_TYPE,
-            &host,
-            &host_record,
-            addresses.as_slice(),
-            self.port,
+            &reg.instance,
+            &reg.host_record,
+            reg.addresses.as_slice(),
+            reg.port,
             Some(props),
         ) {
             Ok(i) => i,
@@ -300,25 +813,103 @@ impl Discovery {
             }
         };
         let fullname = info.get_fullname().to_string();
+        // Same instance: just register again, the library re-announces
+        // the changed content (no goodbye). A *different* instance name
+        // (legacy -> version 1) leaves the old one behind, so remove it.
+        if let Some(old) = self.registered_fullname.as_ref() {
+            if !old.eq_ignore_ascii_case(&fullname) {
+                let _ = daemon.unregister(old);
+            }
+        }
         match daemon.register(info) {
             Ok(()) => {
                 log::info!(
                     "mdns: registered {fullname} on {addresses:?}:{port} (primary {primary})",
-                    port = self.port,
+                    addresses = reg.addresses,
+                    primary = reg.props[TXT_PRIMARY_KEY],
+                    port = reg.port,
                 );
                 self.registered_fullname = Some(fullname);
+                self.last_registration = Some(reg);
             }
             Err(e) => log::warn!("mdns register failed: {e}"),
         }
     }
 
-    /// Re-register with the current primary IP. Called periodically
-    /// by the service's main loop so the TXT record reflects the
-    /// active default-route interface even when interface changes
-    /// don't arrive through if-watch.
+    /// Re-register from what is already known if it differs from what is
+    /// on the network (e.g. an earlier attempt failed). No system query.
     pub(crate) fn refresh(&mut self) {
         if self.daemon.is_some() {
             self.register();
+        }
+    }
+
+    /// Adopt a new interface snapshot (taken in the background) and
+    /// re-register if the content it yields changed.
+    pub(crate) fn set_network(&mut self, network: NetworkSnapshot) {
+        self.update(network, None);
+    }
+
+    /// Publish this computer's version-1 advertisement, or update it.
+    /// Built from the stored interface snapshot: no system query.
+    /// Until this is called only the legacy keys are published and
+    /// nothing is treated as "own".
+    pub(crate) fn set_advert(&mut self, identity: &LocalIdentity, content: &AdvertContent) {
+        if self.store_advert(identity, content) {
+            self.register();
+        }
+    }
+
+    /// Adopt a fresh interface snapshot and, when given, new version-1
+    /// content together, so a change of both is announced once.
+    pub(crate) fn update(
+        &mut self,
+        network: NetworkSnapshot,
+        advert: Option<(&LocalIdentity, &AdvertContent)>,
+    ) {
+        if let Some((identity, content)) = advert {
+            self.store_advert(identity, content);
+        }
+        self.network = Some(network);
+        // Re-registers only when the resulting content changed.
+        self.register();
+    }
+
+    /// Remember the version-1 content; false when it can't be published.
+    fn store_advert(&mut self, identity: &LocalIdentity, content: &AdvertContent) -> bool {
+        let Some(fingerprint) = normalize_fingerprint(&identity.fingerprint) else {
+            log::warn!("mdns: local fingerprint is not valid; not publishing version-1 content");
+            return false;
+        };
+        *self.ctx.own_fp.borrow_mut() = Some(fingerprint.clone());
+        self.published = Some(Published {
+            fingerprint,
+            name: identity.name.clone(),
+            os: identity.os,
+            address: match identity.address {
+                Some(IpAddr::V4(v4)) => Some(v4),
+                _ => None,
+            },
+            content: content.clone(),
+        });
+        true
+    }
+
+    /// Ask the network again ("Discover"). Computers already known are
+    /// replayed from the library's cache as adverts, never as
+    /// [`DiscoveryEvent::Gone`].
+    pub(crate) fn rediscover(&mut self) {
+        let Some(daemon) = self.daemon.as_ref() else {
+            return;
+        };
+        // A second `browse` re-sends the query and re-points the
+        // library at the new receiver; the old receiver is dropped
+        // with its task, which ends the old query's retransmissions.
+        let task = start_browse(daemon, self.ctx.clone());
+        if task.is_some() {
+            if let Some(old) = std::mem::replace(&mut self.browse_task, task) {
+                old.abort();
+            }
         }
     }
 
@@ -340,11 +931,11 @@ impl Discovery {
             return;
         }
         if enabled {
-            *self = Self::new(
+            *self = Self::start(
                 self.port,
-                true,
-                self.primary_cache.clone(),
-                self.event_tx.clone(),
+                self.ctx.clone(),
+                self.published.clone(),
+                self.network.clone(),
             );
         } else {
             self.shutdown();
@@ -358,6 +949,7 @@ impl Discovery {
             }
             let _ = daemon.shutdown();
         }
+        self.last_registration = None;
         if let Some(task) = self.browse_task.take() {
             task.abort();
         }
@@ -373,14 +965,35 @@ impl Drop for Discovery {
     }
 }
 
+/// Feed the legacy manual-connection path: remember the peer's primary
+/// address for the dialer and tell the service which addresses and
+/// interface kinds the peer advertises. `key` is the normalized name
+/// the service matches against a client's configured host name.
+fn emit_legacy(ctx: &BrowseCtx, key: String, obs: &ObservedService) {
+    let view = legacy_view(obs);
+    // primary= biases the dialer's head-start (kept in the shared
+    // cache the dialer reads directly).
+    if let Some(ip) = view.primary {
+        ctx.primary_cache.borrow_mut().insert(key.clone(), ip);
+    }
+    log::info!(
+        "mdns: peer instance={key} (target={target}) primary={primary:?} addrs={addrs:?} \
+         (port={port})",
+        target = strip_trailing_dot(&obs.hostname),
+        primary = view.primary,
+        addrs = view.addresses,
+        port = obs.port,
+    );
+    let _ = ctx.event_tx.send(DiscoveryEvent::Resolved {
+        instance: key,
+        addresses: view.addresses,
+        interfaces: view.interfaces,
+    });
+}
+
 /// Spawn a background task that browses `_roamkey._udp.local.` and
-/// keeps `primary_cache` updated as ServiceResolved / ServiceRemoved
-/// events arrive.
-fn start_browse(
-    daemon: &ServiceDaemon,
-    primary_cache: Rc<RefCell<HashMap<String, IpAddr>>>,
-    event_tx: Sender<DiscoveryEvent>,
-) -> Option<JoinHandle<()>> {
+/// turns the library's events into [`DiscoveryEvent`]s.
+fn start_browse(daemon: &ServiceDaemon, ctx: BrowseCtx) -> Option<JoinHandle<()>> {
     let receiver = match daemon.browse(SERVICE_TYPE) {
         Ok(rx) => rx,
         Err(e) => {
@@ -392,60 +1005,45 @@ fn start_browse(
         while let Ok(event) = receiver.recv_async().await {
             match event {
                 ServiceEvent::ServiceResolved(resolved) => {
-                    let instance = instance_from_fullname(resolved.get_fullname(), SERVICE_TYPE);
-                    let key = normalize_mdns_name(instance);
-                    let target = strip_trailing_dot(resolved.get_hostname());
-
-                    // primary= biases the dialer's head-start (kept in
-                    // the shared cache the dialer reads directly).
-                    let primary = resolved
-                        .get_property_val_str(TXT_PRIMARY_KEY)
-                        .and_then(|s| s.parse::<IpAddr>().ok());
-                    if let Some(ip) = primary {
-                        primary_cache.borrow_mut().insert(key.clone(), ip);
-                    }
-
-                    // All advertised, routable addresses become
-                    // candidates (drops fe80 link-local etc).
-                    let addresses: Vec<IpAddr> = resolved
-                        .get_addresses()
-                        .iter()
-                        .map(|scoped| scoped.to_ip_addr())
-                        .filter(is_routable_ip)
-                        .collect();
-
-                    // Per-address interface kinds from `if_<ip>` keys.
-                    let mut interfaces = HashMap::new();
-                    for prop in resolved.txt_properties.iter() {
-                        if let Some(ip_str) = prop.key().strip_prefix(TXT_IFACE_PREFIX) {
-                            if let (Ok(ip), Some(kind)) =
-                                (ip_str.parse::<IpAddr>(), parse_iface_kind(prop.val_str()))
-                            {
-                                interfaces.insert(ip, kind);
+                    let obs = ObservedService::from_resolved(&resolved);
+                    let own_fp = ctx.own_fp.borrow().clone();
+                    match classify(&obs, own_fp.as_deref()) {
+                        Observed::Own => {
+                            log::debug!("mdns: ignoring own advertisement");
+                        }
+                        Observed::Invalid(why) => {
+                            log::warn!(
+                                "mdns: ignoring advertisement {}: {why}",
+                                resolved.get_fullname()
+                            );
+                        }
+                        Observed::Legacy => {
+                            let instance =
+                                instance_from_fullname(resolved.get_fullname(), SERVICE_TYPE);
+                            emit_legacy(&ctx, normalize_mdns_name(instance), &obs);
+                        }
+                        Observed::V1(advert) => {
+                            // The instance label is "<host>-<fp8>" now;
+                            // manual connections are matched by the SRV
+                            // host name instead.
+                            let key = normalize_mdns_name(&obs.hostname);
+                            emit_legacy(&ctx, key, &obs);
+                            let events = ctx
+                                .claims
+                                .borrow_mut()
+                                .resolved(resolved.get_fullname(), advert);
+                            for event in events {
+                                let _ = ctx.event_tx.send(event);
                             }
                         }
                     }
-
-                    log::info!(
-                        "mdns: peer instance={key} (target={target}) primary={primary:?} \
-                         addrs={addresses:?} (port={port})",
-                        port = resolved.get_port(),
-                    );
-                    let _ = event_tx.send(DiscoveryEvent::Resolved {
-                        instance: key,
-                        addresses,
-                        interfaces,
-                    });
                 }
                 ServiceEvent::ServiceRemoved(_, fullname) => {
-                    // Best-effort: the fullname is "<instance>._lan-
-                    // mouse._udp.local." — we don't have the host
-                    // record handy here, so drop on next browse-
-                    // resolved instead of trying to map back. Keeps
-                    // the cache slightly stale on goodbye but never
-                    // wrong: if the peer comes back with a different
-                    // primary, the next ServiceResolved overwrites.
                     log::debug!("mdns: service removed {fullname}");
+                    let events = ctx.claims.borrow_mut().removed(&fullname);
+                    for event in events {
+                        let _ = ctx.event_tx.send(event);
+                    }
                 }
                 _ => {}
             }
@@ -457,6 +1055,78 @@ fn start_browse(
 mod tests {
     use super::*;
 
+    fn fp(n: u8) -> String {
+        (0..32u8)
+            .map(|i| format!("{:02x}", n.wrapping_add(i)))
+            .collect::<Vec<_>>()
+            .join(":")
+    }
+
+    fn ip(s: &str) -> IpAddr {
+        s.parse().unwrap()
+    }
+
+    fn published(name: &str) -> Published {
+        Published {
+            fingerprint: fp(1),
+            name: name.to_string(),
+            os: DeviceOs::Macos,
+            address: None,
+            content: AdvertContent {
+                role: Role::Host,
+                owner: None,
+                join: JoinMode::Auto,
+            },
+        }
+    }
+
+    fn registration(published: Option<&Published>) -> Registration {
+        let mut kinds = HashMap::new();
+        kinds.insert(ip("192.0.2.10"), IfaceKind::Wired);
+        build_registration(
+            "sample-host",
+            4331,
+            Ipv4Addr::new(192, 0, 2, 10),
+            vec![ip("192.0.2.10")],
+            kinds,
+            IfaceKind::Other,
+            published,
+        )
+    }
+
+    fn observed(txt: &[(&str, &str)]) -> ObservedService {
+        ObservedService {
+            hostname: "sample-host.local.".to_string(),
+            port: 4331,
+            addresses: vec![ip("192.0.2.20"), ip("192.0.2.10"), ip("fe80::1")],
+            txt: txt
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        }
+    }
+
+    fn v1_txt(fingerprint: &str) -> Vec<(String, String)> {
+        [
+            ("v", "1"),
+            ("fp", fingerprint),
+            ("name", "Sample Desk"),
+            ("os", "linux"),
+            ("role", "member"),
+            ("owner", ""),
+            ("join", "ask"),
+            ("primary", "192.0.2.20"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+    }
+
+    fn observed_v1(txt: Vec<(String, String)>) -> ObservedService {
+        let refs: Vec<(&str, &str)> = txt.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        observed(&refs)
+    }
+
     #[test]
     fn normalize_collapses_variants_to_same_key() {
         let base = normalize_mdns_name("omarchy");
@@ -467,5 +1137,700 @@ mod tests {
         assert_eq!(normalize_mdns_name("Omarchy (13).local"), base);
         // A parenthetical that isn't a numeric conflict suffix is kept.
         assert_ne!(normalize_mdns_name("omarchy (beta)"), base);
+    }
+
+    #[test]
+    fn registration_has_all_keys() {
+        let p = Published {
+            content: AdvertContent {
+                role: Role::Member,
+                owner: Some(fp(9)),
+                join: JoinMode::Ask,
+            },
+            ..published("Sample Desk")
+        };
+        let reg = registration(Some(&p));
+        let get = |k: &str| reg.props.get(k).map(String::as_str);
+        assert_eq!(get("v"), Some("1"));
+        assert_eq!(get("fp"), Some(fp(1).as_str()));
+        assert_eq!(get("name"), Some("Sample Desk"));
+        assert_eq!(get("os"), Some("macos"));
+        assert_eq!(get("role"), Some("member"));
+        assert_eq!(get("owner"), Some(fp(9).as_str()));
+        assert_eq!(get("join"), Some("ask"));
+        assert_eq!(get("primary"), Some("192.0.2.10"));
+        assert_eq!(get("if_192.0.2.10"), Some("wired"));
+        assert_eq!(reg.instance, "sample-host-01020304");
+        assert_eq!(reg.host_record, "sample-host.local.");
+    }
+
+    #[test]
+    fn empty_owner_is_published_as_empty_string() {
+        let reg = registration(Some(&published("x")));
+        assert_eq!(reg.props.get("owner").map(String::as_str), Some(""));
+    }
+
+    #[test]
+    fn without_published_content_only_legacy_keys_and_host_instance() {
+        let reg = registration(None);
+        assert_eq!(reg.instance, "sample-host");
+        let keys: Vec<&str> = reg.props.keys().map(String::as_str).collect();
+        assert_eq!(keys, vec!["if_192.0.2.10", "primary"]);
+    }
+
+    #[test]
+    fn primary_without_label_gets_default_kind() {
+        let reg = build_registration(
+            "h",
+            1,
+            Ipv4Addr::new(198, 51, 100, 7),
+            vec![ip("192.0.2.10")],
+            HashMap::new(),
+            IfaceKind::Other,
+            None,
+        );
+        assert_eq!(
+            reg.props.get("if_198.51.100.7").map(String::as_str),
+            Some("other")
+        );
+        assert!(reg.addresses.contains(&ip("198.51.100.7")));
+    }
+
+    #[test]
+    fn long_name_is_cut_on_a_char_boundary_within_the_limit() {
+        // 3-byte characters: the cut can't land on the byte limit.
+        let long: String = "漫".repeat(200);
+        let reg = registration(Some(&published(&long)));
+        let name = reg.props.get("name").unwrap();
+        assert!(long.starts_with(name.as_str()));
+        assert!(name.len() < long.len());
+        assert!(format!("name={name}").len() <= 255);
+        assert_eq!(name.len() % 3, 0);
+        // Short names are untouched.
+        assert_eq!(truncate_to_boundary("abc", 10), "abc");
+        assert_eq!(truncate_to_boundary("漫a", 2), "");
+    }
+
+    #[test]
+    fn every_txt_entry_fits_255_bytes() {
+        let reg = registration(Some(&published(&"x".repeat(400))));
+        for (k, v) in &reg.props {
+            assert!(k.len() + 1 + v.len() <= 255, "{k} too long");
+        }
+    }
+
+    #[test]
+    fn unchanged_content_is_not_reregistered() {
+        let first = registration(Some(&published("Sample Desk")));
+        assert!(needs_reregister(None, &first));
+        let same = registration(Some(&published("Sample Desk")));
+        assert!(!needs_reregister(Some(&first), &same));
+    }
+
+    #[test]
+    fn changed_content_is_reregistered() {
+        let first = registration(Some(&published("Sample Desk")));
+        let renamed = registration(Some(&published("Other Desk")));
+        assert!(needs_reregister(Some(&first), &renamed));
+        let mut other_role = published("Sample Desk");
+        other_role.content.role = Role::Standby;
+        assert!(needs_reregister(
+            Some(&first),
+            &registration(Some(&other_role))
+        ));
+        let mut moved = first.clone();
+        moved.port = 4332;
+        assert!(needs_reregister(Some(&first), &moved));
+    }
+
+    #[test]
+    fn address_order_does_not_cause_reregister() {
+        let build = |addrs: Vec<IpAddr>| {
+            build_registration(
+                "h",
+                1,
+                Ipv4Addr::new(192, 0, 2, 10),
+                addrs,
+                HashMap::new(),
+                IfaceKind::Other,
+                None,
+            )
+        };
+        let a = build(vec![ip("192.0.2.30"), ip("192.0.2.10")]);
+        let b = build(vec![ip("192.0.2.10"), ip("192.0.2.30")]);
+        assert!(!needs_reregister(Some(&a), &b));
+    }
+
+    #[test]
+    fn v1_advert_is_parsed_with_primary_first() {
+        let obs = observed_v1(v1_txt(&fp(2)));
+        let Observed::V1(a) = classify(&obs, Some(&fp(1))) else {
+            panic!("expected v1");
+        };
+        assert_eq!(a.fingerprint, fp(2));
+        assert_eq!(a.name, "Sample Desk");
+        assert_eq!(a.hostname.as_deref(), Some("sample-host"));
+        assert_eq!(a.os, Some(DeviceOs::Linux));
+        assert_eq!(a.role, Role::Member);
+        assert_eq!(a.owner, None);
+        assert_eq!(a.join, JoinMode::Ask);
+        // primary first, link-local dropped, rest sorted
+        assert_eq!(a.addresses, vec![ip("192.0.2.20"), ip("192.0.2.10")]);
+        assert_eq!(a.port, 4331);
+    }
+
+    #[test]
+    fn fingerprint_is_normalized_and_owner_parsed() {
+        let mut txt = v1_txt(&fp(2).to_uppercase());
+        for (k, v) in txt.iter_mut() {
+            if k == "owner" {
+                *v = fp(7).to_uppercase();
+            }
+        }
+        let Observed::V1(a) = classify(&observed_v1(txt), None) else {
+            panic!("expected v1");
+        };
+        assert_eq!(a.fingerprint, fp(2));
+        assert_eq!(a.owner, Some(fp(7)));
+    }
+
+    #[test]
+    fn own_advert_is_ignored() {
+        let obs = observed_v1(v1_txt(&fp(1)));
+        assert_eq!(classify(&obs, Some(&fp(1))), Observed::Own);
+        assert!(matches!(classify(&obs, None), Observed::V1(_)));
+    }
+
+    #[test]
+    fn invalid_fingerprint_is_ignored() {
+        let obs = observed_v1(v1_txt("not-a-fingerprint"));
+        assert!(matches!(classify(&obs, None), Observed::Invalid(_)));
+        let mut txt = v1_txt(&fp(2));
+        txt.retain(|(k, _)| k != "fp");
+        assert!(matches!(
+            classify(&observed_v1(txt), None),
+            Observed::Invalid(_)
+        ));
+    }
+
+    #[test]
+    fn bad_role_or_owner_makes_the_record_unusable() {
+        let mut txt = v1_txt(&fp(2));
+        txt.iter_mut().for_each(|(k, v)| {
+            if k == "role" {
+                *v = "boss".to_string();
+            }
+        });
+        assert!(matches!(
+            classify(&observed_v1(txt), None),
+            Observed::Invalid(_)
+        ));
+        let mut txt = v1_txt(&fp(2));
+        txt.iter_mut().for_each(|(k, v)| {
+            if k == "owner" {
+                *v = "zz".to_string();
+            }
+        });
+        assert!(matches!(
+            classify(&observed_v1(txt), None),
+            Observed::Invalid(_)
+        ));
+    }
+
+    #[test]
+    fn unknown_join_reads_as_ask_and_missing_name_falls_back_to_host() {
+        let mut txt = v1_txt(&fp(2));
+        txt.retain(|(k, _)| k != "name");
+        txt.iter_mut().for_each(|(k, v)| {
+            if k == "join" {
+                *v = "sometimes".to_string();
+            }
+            if k == "os" {
+                *v = "beos".to_string();
+            }
+        });
+        let Observed::V1(a) = classify(&observed_v1(txt), None) else {
+            panic!("expected v1");
+        };
+        assert_eq!(a.join, JoinMode::Ask);
+        assert_eq!(a.name, "sample-host");
+        assert_eq!(a.os, None);
+    }
+
+    #[test]
+    fn no_version_or_unknown_version_is_legacy_and_only_adds_addresses() {
+        let legacy = observed(&[("primary", "192.0.2.20"), ("if_192.0.2.20", "wired")]);
+        assert_eq!(classify(&legacy, Some(&fp(1))), Observed::Legacy);
+        // A newer, unknown version is treated the same, even if it
+        // carries a valid fingerprint.
+        let mut txt = v1_txt(&fp(2));
+        txt.iter_mut().for_each(|(k, v)| {
+            if k == "v" {
+                *v = "2".to_string();
+            }
+        });
+        assert_eq!(classify(&observed_v1(txt), None), Observed::Legacy);
+
+        let view = legacy_view(&legacy);
+        assert_eq!(view.primary, Some(ip("192.0.2.20")));
+        assert_eq!(view.addresses, vec![ip("192.0.2.20"), ip("192.0.2.10")]);
+        assert_eq!(
+            view.interfaces.get(&ip("192.0.2.20")),
+            Some(&IfaceKind::Wired)
+        );
+    }
+
+    #[test]
+    fn published_lan_address_becomes_primary_and_comes_first() {
+        let lan = Ipv4Addr::new(192, 0, 2, 20);
+        let tunnel = Ipv4Addr::new(198, 51, 100, 7);
+        let p = Published {
+            address: Some(lan),
+            ..published("Sample Desk")
+        };
+        assert_eq!(choose_primary(Some(&p), Some(tunnel)), Some(lan));
+        let mut kinds = HashMap::new();
+        kinds.insert(IpAddr::V4(lan), IfaceKind::Wired);
+        let reg = build_registration(
+            "sample-host",
+            4331,
+            lan,
+            vec![IpAddr::V4(lan), IpAddr::V4(Ipv4Addr::new(192, 0, 2, 5))],
+            kinds,
+            IfaceKind::Other,
+            Some(&p),
+        );
+        assert_eq!(
+            reg.props.get("primary").map(String::as_str),
+            Some("192.0.2.20")
+        );
+        let obs = ObservedService {
+            hostname: "sample-host.local.".to_string(),
+            port: reg.port,
+            addresses: reg.addresses.clone(),
+            txt: reg.props.clone().into_iter().collect(),
+        };
+        let Observed::V1(advert) = classify(&obs, None) else {
+            panic!("expected v1");
+        };
+        assert_eq!(advert.addresses[0], IpAddr::V4(lan));
+        // A changed identity address re-registers.
+        let moved = Published {
+            address: Some(Ipv4Addr::new(192, 0, 2, 5)),
+            ..p.clone()
+        };
+        let reg2 = build_registration(
+            "sample-host",
+            4331,
+            moved.address.unwrap(),
+            vec![IpAddr::V4(lan), IpAddr::V4(Ipv4Addr::new(192, 0, 2, 5))],
+            HashMap::new(),
+            IfaceKind::Other,
+            Some(&moved),
+        );
+        assert!(needs_reregister(Some(&reg), &reg2));
+    }
+
+    #[test]
+    fn primary_falls_back_to_default_route() {
+        let route = Ipv4Addr::new(192, 0, 2, 10);
+        // Published without an address, and nothing published at all.
+        assert_eq!(
+            choose_primary(Some(&published("x")), Some(route)),
+            Some(route)
+        );
+        assert_eq!(choose_primary(None, Some(route)), Some(route));
+        assert_eq!(choose_primary(Some(&published("x")), None), None);
+    }
+
+    #[test]
+    fn host_label_strips_dot_and_local() {
+        assert_eq!(host_label("sample-host.local."), Some("sample-host".into()));
+        assert_eq!(host_label("sample-host."), Some("sample-host".into()));
+        assert_eq!(host_label(""), None);
+    }
+
+    fn snapshot(default: Option<&str>, addrs: &[(&str, IfaceKind)]) -> NetworkSnapshot {
+        NetworkSnapshot {
+            default_ipv4: default.map(|s| s.parse().unwrap()),
+            default_kind: Some(IfaceKind::Wired),
+            addresses: addrs.iter().map(|(a, _)| ip(a)).collect(),
+            kinds: addrs.iter().map(|(a, k)| (ip(a), *k)).collect(),
+        }
+    }
+
+    #[test]
+    fn registration_is_built_from_the_snapshot() {
+        let net = snapshot(
+            Some("192.0.2.10"),
+            &[
+                ("192.0.2.10", IfaceKind::Wired),
+                ("192.0.2.11", IfaceKind::WiFi),
+            ],
+        );
+        let p = published("Sample Desk");
+        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        let get = |k: &str| reg.props.get(k).map(String::as_str);
+        assert_eq!(get("primary"), Some("192.0.2.10"));
+        assert_eq!(get("if_192.0.2.10"), Some("wired"));
+        assert_eq!(get("if_192.0.2.11"), Some("wifi"));
+        assert_eq!(get("role"), Some("host"));
+        assert_eq!(reg.addresses, vec![ip("192.0.2.10"), ip("192.0.2.11")]);
+        assert_eq!(reg.port, 4331);
+        assert_eq!(reg.instance, "sample-host-01020304");
+    }
+
+    #[test]
+    fn nothing_is_registered_before_the_first_snapshot() {
+        let p = published("Sample Desk");
+        assert_eq!(
+            plan_registration("sample-host", 4331, Some(&p), None),
+            Err(NotReady::NoSnapshot)
+        );
+    }
+
+    #[test]
+    fn no_default_route_skips_unless_a_lan_address_is_published() {
+        let net = snapshot(None, &[("192.0.2.11", IfaceKind::WiFi)]);
+        assert_eq!(
+            plan_registration("sample-host", 4331, None, Some(&net)),
+            Err(NotReady::NoPrimary)
+        );
+        let p = Published {
+            address: Some(Ipv4Addr::new(192, 0, 2, 11)),
+            ..published("Sample Desk")
+        };
+        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        assert_eq!(
+            reg.props.get("primary").map(String::as_str),
+            Some("192.0.2.11")
+        );
+    }
+
+    #[test]
+    fn only_a_changed_snapshot_or_content_reregisters() {
+        let p = published("Sample Desk");
+        let net = snapshot(Some("192.0.2.10"), &[("192.0.2.10", IfaceKind::Wired)]);
+        let first = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        // Same snapshot and content (e.g. the periodic refresh): nothing.
+        let again = plan_registration("sample-host", 4331, Some(&p), Some(&net.clone())).unwrap();
+        assert!(!needs_reregister(Some(&first), &again));
+        // A new address on the network: re-register, same instance.
+        let grown = snapshot(
+            Some("192.0.2.10"),
+            &[
+                ("192.0.2.10", IfaceKind::Wired),
+                ("192.0.2.12", IfaceKind::WiFi),
+            ],
+        );
+        let moved = plan_registration("sample-host", 4331, Some(&p), Some(&grown)).unwrap();
+        assert!(needs_reregister(Some(&first), &moved));
+        assert_eq!(moved.instance, first.instance);
+        // A role change with the same snapshot: re-register.
+        let mut standby = p.clone();
+        standby.content.role = Role::Standby;
+        let role = plan_registration("sample-host", 4331, Some(&standby), Some(&net)).unwrap();
+        assert!(needs_reregister(Some(&first), &role));
+    }
+
+    /// The advertisement path runs on the service's main loop, where an
+    /// interface enumeration stalls everything (about a second per call
+    /// on some Windows machines). Everything outside the tests must work
+    /// from the stored snapshot.
+    #[test]
+    fn advertisement_code_makes_no_interface_queries() {
+        let source = include_str!("discovery.rs");
+        let code = source.split(concat!("#[cfg(", "test)]")).next().unwrap();
+        for forbidden in [
+            concat!("netdev", "::"),
+            concat!("local_addresses_with_kind", "("),
+            concat!("NetworkSnapshot::", "capture"),
+            concat!("current_network_id", "("),
+            concat!("lan_primary_address", "("),
+        ] {
+            assert!(!code.contains(forbidden), "discovery.rs calls {forbidden}");
+        }
+    }
+
+    #[test]
+    fn instance_name_uses_first_eight_hex_digits() {
+        assert_eq!(instance_name("h", &fp(0xab)), "h-abacadae");
+    }
+
+    // ----- claims per instance -------------------------------------------
+
+    fn claim(n: u8, role: Role) -> Advert {
+        Advert {
+            fingerprint: fp(n),
+            name: format!("sample-{n}"),
+            hostname: Some(format!("sample-{n}")),
+            os: Some(DeviceOs::Linux),
+            role,
+            owner: None,
+            join: JoinMode::Auto,
+            addresses: vec![ip("192.0.2.10")],
+            port: 4331,
+            disputed: false,
+        }
+    }
+
+    const REAL_A: &str = "sample-a-01020304._roamkey._udp.local.";
+    const FAKE: &str = "sample-whatever._roamkey._udp.local.";
+
+    /// What the events say about `fingerprint`: `Some(advert)` for the
+    /// last `Advert`, `None` for `Gone`; panics on anything else.
+    fn single(events: Vec<DiscoveryEvent>) -> Option<Advert> {
+        assert_eq!(events.len(), 1, "one event expected");
+        match events.into_iter().next() {
+            Some(DiscoveryEvent::Advert(a)) => Some(a),
+            Some(DiscoveryEvent::Gone { .. }) => None,
+            _ => panic!("unexpected event"),
+        }
+    }
+
+    #[test]
+    fn impostor_registering_and_withdrawing_does_not_report_gone() {
+        let mut book = ClaimBook::default();
+        assert!(
+            !single(book.resolved(REAL_A, claim(1, Role::Host)))
+                .unwrap()
+                .disputed
+        );
+        // Same fingerprint under a random instance name, then withdrawn.
+        let mut fake = claim(1, Role::Host);
+        fake.addresses = vec![ip("192.0.2.66")];
+        let seen = single(book.resolved(FAKE, fake)).unwrap();
+        assert!(seen.disputed);
+        let after = single(book.removed(FAKE)).expect("A must not be reported gone");
+        assert!(!after.disputed, "dispute ends with the impostor");
+        assert_eq!(after.addresses, vec![ip("192.0.2.10")]);
+        assert_eq!(after.role, Role::Host);
+    }
+
+    #[test]
+    fn gone_only_when_the_last_claiming_instance_is_withdrawn() {
+        let mut book = ClaimBook::default();
+        book.resolved(REAL_A, claim(1, Role::Host));
+        book.resolved(FAKE, claim(1, Role::Host));
+        assert!(single(book.removed(REAL_A)).is_some());
+        let events = book.removed(FAKE);
+        assert!(matches!(
+            events.as_slice(),
+            [DiscoveryEvent::Gone { fingerprint }] if *fingerprint == fp(1)
+        ));
+        // Unknown instance: nothing at all.
+        assert!(book.removed(FAKE).is_empty());
+    }
+
+    #[test]
+    fn impostor_claiming_standby_keeps_the_fingerprint_a_host() {
+        let mut book = ClaimBook::default();
+        book.resolved(REAL_A, claim(1, Role::Host));
+        // Arrives later, so it is the most recent claim.
+        let seen = single(book.resolved(FAKE, claim(1, Role::Standby))).unwrap();
+        assert!(seen.disputed);
+        assert_eq!(seen.role, Role::Host);
+        // Order of arrival does not matter.
+        let mut book = ClaimBook::default();
+        book.resolved(FAKE, claim(1, Role::Standby));
+        let seen = single(book.resolved(REAL_A, claim(1, Role::Host))).unwrap();
+        assert!(seen.disputed);
+        assert_eq!(seen.role, Role::Host);
+    }
+
+    #[test]
+    fn any_contradicting_field_makes_a_dispute_and_identical_claims_do_not() {
+        let tweaks: [fn(&mut Advert); 5] = [
+            |a| a.role = Role::Member,
+            |a| a.owner = Some(fp(9)),
+            |a| a.join = JoinMode::Off,
+            |a| a.port = 4999,
+            |a| a.addresses = vec![ip("192.0.2.77")],
+        ];
+        for tweak in tweaks {
+            let mut book = ClaimBook::default();
+            book.resolved(REAL_A, claim(1, Role::Host));
+            let mut other = claim(1, Role::Host);
+            tweak(&mut other);
+            assert!(single(book.resolved(FAKE, other)).unwrap().disputed);
+        }
+        let mut book = ClaimBook::default();
+        book.resolved(REAL_A, claim(1, Role::Host));
+        let mut renamed = claim(1, Role::Host);
+        renamed.name = "sample-renamed".into();
+        renamed.hostname = Some("sample-renamed".into());
+        assert!(!single(book.resolved(FAKE, renamed)).unwrap().disputed);
+    }
+
+    #[test]
+    fn renamed_instance_arriving_before_the_old_goodbye_stays_online() {
+        // H2: the computer withdraws "old" and registers "new", but the
+        // receiver sees the new instance first.
+        let old = "sample-old-01020304._roamkey._udp.local.";
+        let new = "sample-new-01020304._roamkey._udp.local.";
+        let mut book = ClaimBook::default();
+        book.resolved(old, claim(1, Role::Host));
+        let mut renamed = claim(1, Role::Host);
+        renamed.name = "sample-new".into();
+        book.resolved(new, renamed);
+        let after = single(book.removed(old)).expect("still online");
+        assert_eq!(after.name, "sample-new");
+        assert!(!after.disputed);
+    }
+
+    /// Feeds the claim book's events into a standby computer's group
+    /// state, as the service does, and reports what it decided.
+    struct Victim {
+        book: ClaimBook,
+        state: crate::group::GroupState,
+        now: u64,
+        authorized: Vec<String>,
+    }
+
+    impl Victim {
+        fn new() -> Self {
+            let local = LocalIdentity {
+                name: "sample-b".into(),
+                address: Some(ip("192.0.2.2")),
+                fingerprint: fp(2),
+                os: DeviceOs::Macos,
+            };
+            let state = crate::group::GroupState::new(
+                local,
+                crate::group::GroupSettings::default(),
+                Vec::new(),
+                Vec::new(),
+            );
+            Self {
+                book: ClaimBook::default(),
+                state,
+                now: 0,
+                authorized: Vec::new(),
+            }
+        }
+
+        fn feed(&mut self, events: Vec<DiscoveryEvent>) {
+            use crate::group::Input;
+            for event in events {
+                let input = match event {
+                    DiscoveryEvent::Advert(a) => Input::AdvertSeen(a),
+                    DiscoveryEvent::Gone { fingerprint } => Input::AdvertRemoved { fingerprint },
+                    DiscoveryEvent::Resolved { .. } => continue,
+                };
+                self.run(input);
+            }
+        }
+
+        fn run(&mut self, input: crate::group::Input) {
+            for action in self.state.handle(input, self.now) {
+                if let crate::group::Action::Authorize { fingerprint, .. } = action {
+                    self.authorized.push(fingerprint);
+                }
+            }
+        }
+
+        fn resolved(&mut self, fullname: &str, advert: Advert) {
+            let events = self.book.resolved(fullname, advert);
+            self.feed(events);
+        }
+
+        fn removed(&mut self, fullname: &str) {
+            let events = self.book.removed(fullname);
+            self.feed(events);
+        }
+
+        fn wait(&mut self, ms: u64) {
+            self.now += ms;
+            self.run(crate::group::Input::Tick);
+        }
+
+        fn prompt(&mut self) -> roamkey_ipc::JoinPrompt {
+            self.state
+                .sync()
+                .into_iter()
+                .find_map(|a| match a {
+                    crate::group::Action::Notify(e) => match *e {
+                        roamkey_ipc::FrontendEvent::NearbyHosts { prompt, .. } => Some(prompt),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .expect("hosts event")
+        }
+    }
+
+    const REAL_X: &str = "sample-x-05060708._roamkey._udp.local.";
+
+    /// Legitimate host A (fp 1) and attacker X (fp 5) both advertise the
+    /// host role; the victim was correctly asked to choose.
+    fn victim_choosing() -> Victim {
+        let mut v = Victim::new();
+        v.resolved(REAL_A, claim(1, Role::Host));
+        v.resolved(REAL_X, claim(5, Role::Host));
+        v.wait(10_000);
+        assert_eq!(v.prompt(), roamkey_ipc::JoinPrompt::Choose);
+        v
+    }
+
+    fn assert_not_joined(v: &mut Victim) {
+        v.wait(60_000);
+        assert!(v.authorized.is_empty(), "joined {:?}", v.authorized);
+        assert_eq!(v.state.role(), Role::Standby);
+        assert_ne!(v.prompt(), roamkey_ipc::JoinPrompt::None);
+    }
+
+    #[test]
+    fn forged_goodbye_under_a_random_instance_does_not_hand_over_the_victim() {
+        // Variant 1: a random instance claims A's fingerprint, then goes.
+        let mut v = victim_choosing();
+        v.resolved(FAKE, claim(1, Role::Host));
+        v.removed(FAKE);
+        assert_not_joined(&mut v);
+        assert_eq!(v.prompt(), roamkey_ipc::JoinPrompt::Choose, "A still there");
+    }
+
+    #[test]
+    fn forged_standby_claim_does_not_hand_over_the_victim() {
+        // Variant 2: a lasting claim that A is on standby.
+        let mut v = victim_choosing();
+        v.resolved(FAKE, claim(1, Role::Standby));
+        assert_not_joined(&mut v);
+        assert_eq!(v.prompt(), roamkey_ipc::JoinPrompt::Choose);
+    }
+
+    #[test]
+    fn forged_goodbye_of_the_real_instance_does_not_hand_over_the_victim() {
+        // Variant 3: indistinguishable from A really leaving; the victim
+        // remembers it saw two hosts and asks instead of joining X.
+        let mut v = victim_choosing();
+        v.removed(REAL_A);
+        assert_not_joined(&mut v);
+        assert_eq!(
+            v.prompt(),
+            roamkey_ipc::JoinPrompt::Confirm { fingerprint: fp(5) }
+        );
+    }
+
+    #[test]
+    fn lone_host_is_still_joined_automatically_end_to_end() {
+        let mut v = Victim::new();
+        v.resolved(REAL_A, claim(1, Role::Host));
+        v.wait(10_000);
+        assert_eq!(v.authorized, vec![fp(1)]);
+        assert_eq!(v.state.role(), Role::Member);
+    }
+
+    #[test]
+    fn instance_switching_fingerprint_releases_the_old_one() {
+        let mut book = ClaimBook::default();
+        book.resolved(FAKE, claim(1, Role::Host));
+        let events = book.resolved(FAKE, claim(2, Role::Host));
+        assert!(matches!(
+            events.as_slice(),
+            [DiscoveryEvent::Gone { fingerprint }, DiscoveryEvent::Advert(a)]
+                if *fingerprint == fp(1) && a.fingerprint == fp(2)
+        ));
+        // Removal is case-insensitive like the library's names.
+        assert!(single(book.removed(&FAKE.to_uppercase())).is_none());
     }
 }

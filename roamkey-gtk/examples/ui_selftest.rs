@@ -1,0 +1,738 @@
+//! Drives the real widgets of the main and settings windows by code and
+//! checks the requests and signals that come out.
+//!
+//! Nothing is shown and no daemon exists: the windows are built offscreen
+//! with fake data (`sample-*`, 192.0.2.x) and the settings window's daemon
+//! connection is a Unix socket served by this program inside a private
+//! temporary `HOME`. Requests are read back from that socket and compared
+//! with the expected ones.
+//!
+//! Run: `cargo run -p roamkey-gtk --example ui_selftest`. Prints one line
+//! per check and a final `SUMMARY pass=N fail=M`; the exit code is non-zero
+//! when anything failed.
+
+#[cfg(not(unix))]
+fn main() {
+    println!("ui_selftest needs a Unix socket; skipped on this platform");
+}
+
+#[cfg(unix)]
+fn main() -> std::process::ExitCode {
+    selftest::run()
+}
+
+#[cfg(unix)]
+mod selftest {
+    use std::{
+        cell::{Cell, RefCell},
+        io::{BufRead, BufReader},
+        net::{IpAddr, Ipv4Addr},
+        os::unix::net::{UnixListener, UnixStream},
+        path::PathBuf,
+        process::ExitCode,
+        rc::Rc,
+        time::Duration,
+    };
+
+    use adw::prelude::*;
+    use gtk::{gio, glib};
+    use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+    use roamkey_ipc::{
+        ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
+        FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
+        Role,
+    };
+    use serde_json::Value;
+
+    const FP_LOCAL: &str = "sample-fp-local";
+    const FP_OFFICE: &str = "sample-fp-office";
+    const FP_STRANGER: &str = "sample-fp-stranger";
+    const FP_PC: &str = "sample-fp-pc";
+    const FP_MAC: &str = "sample-fp-mac";
+
+    fn net(last: u8) -> Option<IpAddr> {
+        Some(IpAddr::V4(Ipv4Addr::new(192, 0, 2, last)))
+    }
+
+    // ---- Result bookkeeping ----
+
+    struct Report {
+        pass: u32,
+        fail: u32,
+    }
+
+    impl Report {
+        fn check(&mut self, name: &str, result: Result<(), String>) {
+            match result {
+                Ok(()) => {
+                    self.pass += 1;
+                    println!("PASS {name}");
+                }
+                Err(detail) => {
+                    self.fail += 1;
+                    println!("FAIL {name}: {detail}");
+                }
+            }
+        }
+    }
+
+    fn expect(what: &str, ok: bool, detail: impl FnOnce() -> String) -> Result<(), String> {
+        if ok {
+            Ok(())
+        } else {
+            Err(format!("{what}: {}", detail()))
+        }
+    }
+
+    // ---- Daemon stand-in ----
+
+    /// The daemon's end of the settings window's connection.
+    struct Daemon {
+        lines: BufReader<UnixStream>,
+    }
+
+    impl Daemon {
+        /// The next request line, or `None` if nothing arrives in time.
+        fn next_request(&mut self) -> Result<Option<Value>, String> {
+            let mut line = String::new();
+            match self.lines.read_line(&mut line) {
+                Ok(0) => Err("connection closed".into()),
+                Ok(_) => serde_json::from_str(&line)
+                    .map(Some)
+                    .map_err(|e| format!("bad request line {line:?}: {e}")),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    Ok(None)
+                }
+                Err(e) => Err(format!("read error: {e}")),
+            }
+        }
+
+        /// Run `action`; exactly `expected` must come out of the window.
+        fn requests(
+            &mut self,
+            action: impl FnOnce(),
+            expected: Option<FrontendRequest>,
+        ) -> Result<(), String> {
+            // Anything left over from an earlier step would be a bug there.
+            if let Some(stale) = self.next_request()? {
+                return Err(format!("unexpected earlier request {stale}"));
+            }
+            action();
+            let got = self.next_request()?;
+            let want = expected.map(|r| serde_json::to_value(r).expect("serialize"));
+            match (got, want) {
+                (None, None) => Ok(()),
+                (Some(got), Some(want)) if got == want => Ok(()),
+                (got, want) => Err(format!("sent {got:?}, expected {want:?}")),
+            }
+        }
+    }
+
+    // ---- Widget lookup ----
+
+    fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
+        let mut out = Vec::new();
+        let mut stack = vec![root.as_ref().clone()];
+        while let Some(widget) = stack.pop() {
+            let mut children = Vec::new();
+            let mut child = widget.first_child();
+            while let Some(c) = child {
+                child = c.next_sibling();
+                children.push(c);
+            }
+            out.push(widget);
+            stack.extend(children.into_iter().rev());
+        }
+        out
+    }
+
+    fn label_text(widget: &gtk::Widget) -> Option<String> {
+        widget
+            .downcast_ref::<gtk::Label>()
+            .map(|l| l.text().to_string())
+    }
+
+    fn buttons_labelled(root: &impl IsA<gtk::Widget>, text: &str) -> Vec<gtk::Button> {
+        descendants(root)
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk::Button>().ok())
+            .filter(|b| {
+                b.label().is_some_and(|l| l == text)
+                    || b.child()
+                        .and_then(|c| label_text(&c))
+                        .is_some_and(|l| l == text)
+            })
+            .collect()
+    }
+
+    fn button_labelled(root: &impl IsA<gtk::Widget>, text: &str) -> Result<gtk::Button, String> {
+        let mut found = buttons_labelled(root, text);
+        match found.len() {
+            1 => Ok(found.remove(0)),
+            n => Err(format!("expected one button {text:?}, found {n}")),
+        }
+    }
+
+    fn settings_button(window: &MainWindow) -> Result<gtk::Button, String> {
+        descendants(window)
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk::Button>().ok())
+            .find(|b| b.tooltip_text().is_some_and(|t| t == "Settings"))
+            .ok_or_else(|| "no button with the tooltip \"Settings\"".into())
+    }
+
+    /// The device tile that shows `name`.
+    fn tile_named(root: &impl IsA<gtk::Widget>, name: &str) -> Result<gtk::Widget, String> {
+        descendants(root)
+            .into_iter()
+            .filter(|w| w.type_().name() == "RoamKeyDeviceTile")
+            .find(|tile| {
+                descendants(tile)
+                    .iter()
+                    .any(|w| label_text(w).is_some_and(|t| t == name))
+            })
+            .ok_or_else(|| format!("no tile showing {name:?}"))
+    }
+
+    /// `(label, action, target)` of every item of the tile's popup menu.
+    fn menu_items(tile: &gtk::Widget) -> Vec<(String, String, Option<glib::Variant>)> {
+        fn walk(model: &gio::MenuModel, out: &mut Vec<(String, String, Option<glib::Variant>)>) {
+            for i in 0..model.n_items() {
+                if let Some(section) = model.item_link(i, "section") {
+                    walk(&section, out);
+                    continue;
+                }
+                let label = model
+                    .item_attribute_value(i, "label", None)
+                    .and_then(|v| v.str().map(str::to_owned))
+                    .unwrap_or_default();
+                let action = model
+                    .item_attribute_value(i, "action", None)
+                    .and_then(|v| v.str().map(str::to_owned))
+                    .unwrap_or_default();
+                out.push((label, action, model.item_attribute_value(i, "target", None)));
+            }
+        }
+        let mut out = Vec::new();
+        for w in descendants(tile) {
+            if let Some(menu) = w.downcast_ref::<gtk::PopoverMenu>() {
+                if let Some(model) = menu.menu_model() {
+                    walk(&model, &mut out);
+                }
+            }
+        }
+        out
+    }
+
+    fn visible_page(window: &MainWindow) -> Option<String> {
+        descendants(window)
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk::Stack>().ok())
+            .find(|s| s.child_by_name("home").is_some() && s.child_by_name("host").is_some())
+            .and_then(|s| s.visible_child_name().map(|n| n.to_string()))
+    }
+
+    // ---- Fake daemon data ----
+
+    fn event_identity() -> FrontendEvent {
+        FrontendEvent::LocalIdentity(LocalIdentity {
+            name: "sample-this-computer".into(),
+            address: net(10),
+            fingerprint: FP_LOCAL.into(),
+            os: DeviceOs::Macos,
+        })
+    }
+
+    fn host_info(fingerprint: &str, name: &str, last: u8) -> HostInfo {
+        HostInfo {
+            fingerprint: fingerprint.into(),
+            name: name.into(),
+            address: net(last),
+            os: Some(DeviceOs::Macos),
+        }
+    }
+
+    fn owner() -> OwnerInfo {
+        OwnerInfo {
+            fingerprint: FP_OFFICE.into(),
+            name: "sample-office-imac".into(),
+            address: net(21),
+            status: OwnerStatus::Connected,
+        }
+    }
+
+    fn tile(handle: u64, fingerprint: &str, name: &str, side: Position) -> GroupTile {
+        GroupTile {
+            key: fingerprint.into(),
+            handle: Some(handle),
+            fingerprint: Some(fingerprint.into()),
+            name: name.into(),
+            os: Some(DeviceOs::Windows),
+            address: net(30 + handle as u8),
+            side: Some(side),
+            status: DeviceStatus::Connected,
+        }
+    }
+
+    // ---- Windows ----
+
+    /// A main window in `role`, fed through the same dispatch as the app.
+    fn main_in(
+        settings: &gtk::Window,
+        role: Role,
+        owner: Option<OwnerInfo>,
+        daemon_events: Vec<FrontendEvent>,
+    ) -> MainWindow {
+        let window = MainWindow::default();
+        dev_snapshot::forward_requests(settings, &window);
+        dev_snapshot::dispatch_event(&window, settings, event_identity());
+        dev_snapshot::dispatch_event(&window, settings, FrontendEvent::Role { role, owner });
+        for event in daemon_events {
+            dev_snapshot::dispatch_event(&window, settings, event);
+        }
+        window
+    }
+
+    fn settings_window() -> gtk::Window {
+        let peer_ip = net(40).expect("ip");
+        let peer = (
+            0,
+            ClientConfig {
+                hostname: Some("sample-peer.local".into()),
+                pos: Position::Right,
+                ..ClientConfig::default()
+            },
+            ClientState {
+                ips: [peer_ip].into_iter().collect(),
+                dns_ips: vec![peer_ip],
+                ..ClientState::default()
+            },
+        );
+        dev_snapshot::main_window(
+            vec![peer],
+            Default::default(),
+            "sample-this-computer",
+            "sample-fingerprint",
+        )
+    }
+
+    fn private_home() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("rkst-{}", std::process::id()));
+        std::fs::create_dir(&dir).expect("create private HOME");
+        dir
+    }
+
+    pub fn run() -> ExitCode {
+        // Keep everything the program derives from HOME / XDG_* (the socket
+        // path, font staging) inside a private directory.
+        let home = private_home();
+        // SAFETY: single-threaded here; nothing else reads the environment yet.
+        unsafe {
+            std::env::set_var("HOME", &home);
+            std::env::set_var("XDG_CACHE_HOME", home.join("cache"));
+            std::env::set_var("XDG_RUNTIME_DIR", &home);
+        }
+        let outcome = run_in(&home);
+        let _ = std::fs::remove_dir_all(&home);
+        match outcome {
+            Ok(report) => {
+                println!("SUMMARY pass={} fail={}", report.pass, report.fail);
+                if report.fail == 0 {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }
+            Err(e) => {
+                println!("FAIL setup: {e}");
+                println!("SUMMARY pass=0 fail=1");
+                ExitCode::FAILURE
+            }
+        }
+    }
+
+    fn run_in(home: &std::path::Path) -> Result<Report, String> {
+        std::fs::create_dir_all(home.join("cache")).map_err(|e| e.to_string())?;
+        adw::init().map_err(|e| format!("cannot initialise GTK/libadwaita: {e}"))?;
+        dev_snapshot::set_language("en");
+        dev_snapshot::init(BuildInfo {
+            local_commit: *b"00000000",
+            version: env!("CARGO_PKG_VERSION"),
+            build_time: "2026-12-21 00:00:00 +00:00",
+            rust_version: "rustc 0.0.0",
+            source_url: "https://example.invalid/roamkey",
+        });
+
+        // Daemon stand-in: a listener where the frontend looks for it.
+        let socket = roamkey_ipc::default_socket_path().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(socket.parent().ok_or("socket without a directory")?)
+            .map_err(|e| e.to_string())?;
+        let listener = UnixListener::bind(&socket).map_err(|e| format!("bind: {e}"))?;
+        let (_events, writer) = roamkey_ipc::connect_once().map_err(|e| e.to_string())?;
+        let (stream, _) = listener.accept().map_err(|e| format!("accept: {e}"))?;
+        stream
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .map_err(|e| e.to_string())?;
+        let mut daemon = Daemon {
+            lines: BufReader::new(stream),
+        };
+
+        let settings = settings_window();
+        dev_snapshot::attach_writer(&settings, writer);
+
+        let mut report = Report { pass: 0, fail: 0 };
+        main_window_checks(&mut report, &mut daemon, &settings);
+        settings_checks(&mut report, &mut daemon, &settings);
+        page_checks(&mut report, &settings);
+        Ok(report)
+    }
+
+    // ---- Main window ----
+
+    fn main_window_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+        // Standby.
+        let standby = main_in(settings, Role::Standby, None, vec![]);
+        report.check("standby: \"Make This the Host\" sends BecomeHost", {
+            button_labelled(&standby, "Make This the Host").and_then(|b| {
+                daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::BecomeHost))
+            })
+        });
+
+        // Settings entry (also the "add by IP address" tip is a settings entry).
+        report.check("settings button emits open-settings", {
+            let opened = Rc::new(Cell::new(0u32));
+            let seen = opened.clone();
+            standby.connect_open_settings(move |_| seen.set(seen.get() + 1));
+            settings_button(&standby).and_then(|b| {
+                daemon.requests(|| b.emit_clicked(), None)?;
+                expect("open-settings emitted once", opened.get() == 1, || {
+                    format!("{} times", opened.get())
+                })
+            })
+        });
+
+        // Host.
+        let host = main_in(
+            settings,
+            Role::Host,
+            None,
+            vec![
+                FrontendEvent::NearbyHosts {
+                    hosts: Vec::new(),
+                    prompt: JoinPrompt::None,
+                },
+                FrontendEvent::Devices(vec![
+                    tile(1, FP_PC, "sample-office-pc", Position::Right),
+                    tile(2, FP_MAC, "sample-mac-mini", Position::Bottom),
+                ]),
+            ],
+        );
+        report.check("host: \"Discover\" sends Discover", {
+            button_labelled(&host, "Discover")
+                .and_then(|b| daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::Discover)))
+        });
+        report.check("host: \"Stop Being the Host\" sends ExitHost", {
+            button_labelled(&host, "Stop Being the Host")
+                .and_then(|b| daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::ExitHost)))
+        });
+
+        // Tile menu.
+        match tile_named(&host, "sample-office-pc") {
+            Err(e) => report.check("host: tile menu", Err(e)),
+            Ok(tile_widget) => {
+                let items = menu_items(&tile_widget);
+                for (label, side, expected) in [
+                    ("Move to Left", "left", Position::Left),
+                    ("Move to Top", "top", Position::Top),
+                ] {
+                    report.check(
+                        &format!("host: menu item \"{label}\" sends MoveDevice(1, {expected:?})"),
+                        (|| {
+                            let item = items
+                                .iter()
+                                .find(|(l, _, _)| l == label)
+                                .ok_or_else(|| format!("menu has no item {label:?}: {items:?}"))?;
+                            expect(
+                                "item targets the right side",
+                                item.1 == "tile.move"
+                                    && item.2.as_ref().and_then(|t| t.str()) == Some(side),
+                                || format!("{item:?}"),
+                            )?;
+                            let target = item.2.clone();
+                            daemon.requests(
+                                || {
+                                    let _ = tile_widget.activate_action(&item.1, target.as_ref());
+                                },
+                                Some(FrontendRequest::MoveDevice(1, expected)),
+                            )
+                        })(),
+                    );
+                }
+                // The computer's own side is not offered; a side taken by
+                // another computer is (the two swap places).
+                for (label, offered) in [("Move to Right", false), ("Move to Bottom", true)] {
+                    report.check(
+                        &format!(
+                            "host: \"{label}\" is {}offered",
+                            if offered { "" } else { "not " }
+                        ),
+                        {
+                            items
+                                .iter()
+                                .find(|(l, _, _)| l == label)
+                                .ok_or_else(|| format!("no \"{label}\" item"))
+                                .and_then(|item| {
+                                    expect("action", (item.1 == "tile.move") == offered, || {
+                                        format!("{item:?}")
+                                    })
+                                })
+                        },
+                    );
+                }
+                report.check(
+                    "host: \"Details…\" emits open-device-settings with the handle",
+                    {
+                        let opened = Rc::new(RefCell::new(Vec::new()));
+                        let seen = opened.clone();
+                        host.connect_open_device_settings(move |_, handle| {
+                            seen.borrow_mut().push(handle)
+                        });
+                        items
+                            .iter()
+                            .find(|(l, _, _)| l == "Details…")
+                            .ok_or_else(|| "no \"Details…\" item".to_owned())
+                            .and_then(|item| {
+                                daemon.requests(
+                                    || {
+                                        let _ = tile_widget.activate_action(&item.1, None);
+                                    },
+                                    None,
+                                )?;
+                                expect("handle 1 reported once", *opened.borrow() == [1], || {
+                                    format!("{:?}", opened.borrow())
+                                })
+                            })
+                    },
+                );
+            }
+        }
+        report.check("host: the second tile reports its own handle", {
+            let opened = Rc::new(RefCell::new(Vec::new()));
+            let seen = opened.clone();
+            host.connect_open_device_settings(move |_, handle| seen.borrow_mut().push(handle));
+            tile_named(&host, "sample-mac-mini").and_then(|t| {
+                let _ = t.activate_action("tile.details", None);
+                expect("handle 2", opened.borrow().last() == Some(&2), || {
+                    format!("{:?}", opened.borrow())
+                })
+            })
+        });
+
+        // Member.
+        let member = main_in(settings, Role::Member, Some(owner()), vec![]);
+        report.check("member: \"Disconnect\" sends DisconnectFromHost", {
+            button_labelled(&member, "Disconnect").and_then(|b| {
+                daemon.requests(
+                    || b.emit_clicked(),
+                    Some(FrontendRequest::DisconnectFromHost),
+                )
+            })
+        });
+
+        // Choosing between several hosts.
+        let choose = main_in(
+            settings,
+            Role::Standby,
+            None,
+            vec![FrontendEvent::NearbyHosts {
+                hosts: vec![
+                    host_info(FP_OFFICE, "sample-office-imac", 21),
+                    host_info(FP_STRANGER, "sample-gaming-desktop", 22),
+                ],
+                prompt: JoinPrompt::Choose,
+            }],
+        );
+        let joins = buttons_labelled(&choose, "Join");
+        for (idx, fp) in [FP_OFFICE, FP_STRANGER].into_iter().enumerate() {
+            report.check(
+                &format!("choose: Join on host {} sends JoinHost({fp})", idx + 1),
+                {
+                    joins
+                        .get(idx)
+                        .ok_or_else(|| format!("only {} Join buttons", joins.len()))
+                        .and_then(|b| {
+                            daemon.requests(
+                                || b.emit_clicked(),
+                                Some(FrontendRequest::JoinHost(fp.into())),
+                            )
+                        })
+                },
+            );
+        }
+
+        // A stranger host asks while this computer is on standby.
+        let stranger = main_in(
+            settings,
+            Role::Standby,
+            None,
+            vec![FrontendEvent::NearbyHosts {
+                hosts: vec![host_info(FP_STRANGER, "sample-gaming-desktop", 22)],
+                prompt: JoinPrompt::Confirm {
+                    fingerprint: FP_STRANGER.into(),
+                },
+            }],
+        );
+        report.check("stranger host: \"Join\" sends JoinHost", {
+            button_labelled(&stranger, "Join").and_then(|b| {
+                daemon.requests(
+                    || b.emit_clicked(),
+                    Some(FrontendRequest::JoinHost(FP_STRANGER.into())),
+                )
+            })
+        });
+        report.check("stranger host: \"Don't Join\" sends DeclineHost", {
+            button_labelled(&stranger, "Don't Join").and_then(|b| {
+                daemon.requests(
+                    || b.emit_clicked(),
+                    Some(FrontendRequest::DeclineHost(FP_STRANGER.into())),
+                )
+            })
+        });
+    }
+
+    // ---- Settings window ----
+
+    fn ask_switch(settings: &gtk::Window) -> Result<gtk::Switch, String> {
+        let row = descendants(settings)
+            .into_iter()
+            .filter_map(|w| w.downcast::<adw::ActionRow>().ok())
+            .find(|r| r.title() == "Ask before joining a host")
+            .ok_or("no row \"Ask before joining a host\"")?;
+        descendants(&row)
+            .into_iter()
+            .find_map(|w| w.downcast::<gtk::Switch>().ok())
+            .ok_or_else(|| "the row has no switch".into())
+    }
+
+    fn settings_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+        let main = MainWindow::default();
+        dev_snapshot::forward_requests(settings, &main);
+
+        let switch = match ask_switch(settings) {
+            Ok(s) => s,
+            Err(e) => {
+                report.check("settings: ask-before-join switch exists", Err(e));
+                return;
+            }
+        };
+        report.check("settings: switch starts off", {
+            expect("off", !switch.is_active(), || "on".into())
+        });
+        for on in [true, false] {
+            report.check(
+                &format!("settings: toggling the switch to {on} sends SetRequireJoinConfirm({on})"),
+                daemon.requests(
+                    || switch.set_active(on),
+                    Some(FrontendRequest::SetRequireJoinConfirm(on)),
+                ),
+            );
+        }
+        for on in [true, false] {
+            report.check(
+                &format!("settings: RequireJoinConfirm({on}) event updates the switch silently"),
+                daemon
+                    .requests(
+                        || {
+                            dev_snapshot::dispatch_event(
+                                &main,
+                                settings,
+                                FrontendEvent::RequireJoinConfirm(on),
+                            )
+                        },
+                        None,
+                    )
+                    .and_then(|()| {
+                        expect(
+                            "switch shows the event's value",
+                            switch.is_active() == on,
+                            || format!("active={}", switch.is_active()),
+                        )
+                    })
+                    .and_then(|()| {
+                        expect(
+                            "main window knows it too",
+                            main.require_join_confirm() == on,
+                            || format!("{}", main.require_join_confirm()),
+                        )
+                    }),
+            );
+        }
+
+        let client_row = || {
+            descendants(settings)
+                .into_iter()
+                .find(|w| w.type_().name() == "ClientRow")
+                .and_then(|w| w.downcast::<adw::ExpanderRow>().ok())
+        };
+        report.check("settings: expand_client expands that row", {
+            match client_row() {
+                None => Err("no connection row".into()),
+                Some(row) => {
+                    let before = row.is_expanded();
+                    let found = dev_snapshot::expand_client(settings, 0);
+                    expect(
+                        "row collapsed before, expanded after",
+                        !before && found && row.is_expanded(),
+                        || format!("before={before} found={found} after={}", row.is_expanded()),
+                    )
+                }
+            }
+        });
+        report.check(
+            "settings: expand_client on an unknown handle does nothing",
+            {
+                expect(
+                    "returns false",
+                    !dev_snapshot::expand_client(settings, 99),
+                    || "returned true".into(),
+                )
+            },
+        );
+    }
+
+    // ---- Events to screens ----
+
+    fn page_checks(report: &mut Report, settings: &gtk::Window) {
+        let window = MainWindow::default();
+        dev_snapshot::forward_requests(settings, &window);
+        dev_snapshot::dispatch_event(&window, settings, event_identity());
+        for (name, role, owner, page, size) in [
+            ("standby", Role::Standby, None, "home", (400, 500)),
+            ("host", Role::Host, None, "host", (900, 580)),
+            ("member", Role::Member, Some(owner()), "member", (400, 500)),
+        ] {
+            dev_snapshot::dispatch_event(&window, settings, FrontendEvent::Role { role, owner });
+            report.check(
+                &format!("role {name}: page {page}, window {}x{}", size.0, size.1),
+                {
+                    let got = (visible_page(&window), window.default_size());
+                    expect(
+                        "page and size",
+                        got.0.as_deref() == Some(page) && got.1 == size,
+                        || format!("{got:?}"),
+                    )
+                    .and_then(|()| {
+                        expect("role is remembered", window.role() == role, || {
+                            format!("{:?}", window.role())
+                        })
+                    })
+                },
+            );
+        }
+    }
+}

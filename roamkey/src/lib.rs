@@ -14,6 +14,8 @@ pub mod emulation_test;
 pub mod file_log;
 mod file_transfer;
 pub mod firewall;
+pub mod group;
+pub mod identity;
 mod latency;
 mod listen;
 #[cfg(target_os = "macos")]
@@ -25,6 +27,7 @@ pub mod macos_tcc_watch;
 mod network;
 mod notify;
 pub mod panic_log;
+pub mod roles;
 pub mod service;
 #[cfg(windows)]
 pub mod windows_console;

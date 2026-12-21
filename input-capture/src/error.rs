@@ -31,6 +31,8 @@ pub enum CaptureError {
     CaptureUpdatesClosed,
     #[error("zone update stream closed unexpectedly")]
     ZonesChangedClosed,
+    #[error("clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)")]
+    ClipboardDisabled,
     #[error("libei stream was closed")]
     EndOfStream,
     #[error("io error: `{0}`")]

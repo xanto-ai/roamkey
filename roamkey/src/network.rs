@@ -19,7 +19,7 @@
 
 use std::{
     collections::HashMap,
-    net::{IpAddr, Ipv6Addr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
 };
 
 use netdev::interface::types::InterfaceType;
@@ -28,7 +28,7 @@ use roamkey_ipc::IfaceKind;
 /// Opaque fingerprint of the machine's current network, or `None` when
 /// it can't be determined (no gateway, no addressed default interface)
 /// — in which case per-network locks simply don't apply and the base
-/// [`roamkey_ipc::ConnectionMode`] is used.
+/// [`roamkey_ipc::ConnectionMode`] is used. Blocking.
 pub(crate) fn current_network_id() -> Option<String> {
     // Primary: the default gateway's MAC. Stable per physical network.
     if let Ok(gw) = netdev::get_default_gateway() {
@@ -89,21 +89,50 @@ fn is_v6_link_local(v6: &Ipv6Addr) -> bool {
     (v6.segments()[0] & 0xffc0) == 0xfe80
 }
 
-/// Interface kind of the default-route interface, used to label the
-/// advertised "primary" address — which may live on a non-physical
-/// interface (e.g. a VPN tunnel) that [`local_addresses_with_kind`]
-/// otherwise filters out, leaving it unlabeled.
-pub(crate) fn default_interface_kind() -> Option<IfaceKind> {
-    netdev::get_default_interface()
-        .ok()
-        .map(|iface| iface_kind(iface.if_type))
+/// Point-in-time view of this computer's interfaces, everything the
+/// mDNS advertisement needs. Taking one is a blocking system query
+/// (about a second per call on some Windows machines), so it is taken
+/// off the async runtime ([`NetworkSnapshot::capture`] inside
+/// `spawn_blocking`) and the advertisement is built from the copy.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct NetworkSnapshot {
+    /// IPv4 of the interface that owns the default route. On macOS the
+    /// default route reflects the user's service order, on Linux the
+    /// lowest-metric route, on Windows what `GetBestRoute2` selects.
+    pub(crate) default_ipv4: Option<Ipv4Addr>,
+    /// Kind of the default-route interface, used to label the advertised
+    /// "primary" address — which may live on a non-physical interface
+    /// (e.g. a VPN tunnel) that [`local_addresses_with_kind`] filters
+    /// out, leaving it otherwise unlabeled.
+    pub(crate) default_kind: Option<IfaceKind>,
+    /// Advertisable physical-interface addresses (see
+    /// [`local_addresses_with_kind`]).
+    pub(crate) addresses: Vec<IpAddr>,
+    /// Interface kind of each address in `addresses`.
+    pub(crate) kinds: HashMap<IpAddr, IfaceKind>,
+}
+
+impl NetworkSnapshot {
+    /// Query the system. Blocking: call inside `spawn_blocking`.
+    pub(crate) fn capture() -> Self {
+        let default = netdev::get_default_interface().ok();
+        let (addresses, kinds) = local_addresses_with_kind();
+        Self {
+            default_ipv4: default
+                .as_ref()
+                .and_then(|iface| iface.ipv4.first().map(|net| net.addr())),
+            default_kind: default.map(|iface| iface_kind(iface.if_type)),
+            addresses,
+            kinds,
+        }
+    }
 }
 
 /// Enumerate this host's advertisable physical-interface addresses and
 /// their kinds. Returns `(addresses, ip -> kind)`. Only Wired/Wi-Fi
 /// interfaces with routable addresses are included; loopback, VPN, and
 /// container/virtual interfaces are dropped so peers don't see junk
-/// candidates.
+/// candidates. Blocking.
 pub(crate) fn local_addresses_with_kind() -> (Vec<IpAddr>, HashMap<IpAddr, IfaceKind>) {
     let mut addrs = Vec::new();
     let mut kinds = HashMap::new();
@@ -127,7 +156,6 @@ pub(crate) fn local_addresses_with_kind() -> (Vec<IpAddr>, HashMap<IpAddr, Iface
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::Ipv4Addr;
 
     #[test]
     fn classifies_interface_types() {

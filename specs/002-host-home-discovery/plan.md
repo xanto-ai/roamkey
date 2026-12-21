@@ -36,7 +36,7 @@
 
 **Constraints**: 不改网络协议；传输加密配置不变；Linux 发布环境的界面库停在 libadwaita 1.1；白天的验证不得停掉或干扰用户正在使用的 Mousehop
 
-**Scale/Scope**: 36 个作者文件（新增 13、修改 23）；22 条验收场景
+**Scale/Scope**: 43 个作者文件（新增 14、修改 29；另有自动生成的 `Cargo.lock`）。比首版多出的：`input-capture/src/error.rs`、`roamkey/src/file_transfer/mod.rs`、T063 改的 `input-emulation/src/clipboard.rs`，以及收尾阶段补入的 `roamkey/src/network.rs`（T066、T070）、`roamkey-gtk/examples/ui_selftest.rs`（T065）和三个托盘/菜单栏文件（"打开"改为指向主窗口，起草时漏列）；22 条验收场景
 
 ## Constitution Check
 
@@ -92,11 +92,14 @@ roamkey/src/
 ├── client.rs                      改  按指纹查找；自动连接的地址与端口随广播更新
 ├── listen.rs                      改  按指纹关闭已有连接（research R09）
 ├── connect.rs                     改  拨号时核对对方指纹（research R07）
+├── network.rs                     改  本机网络状态的快照：系统查询只在这里做，并且不在主循环上（T066、T070）
 ├── service.rs                     改  把广播、连接事件和 Q01–Q08 交给状态逻辑，执行它给出的动作；同步时发 V01–V07；每 5 秒检查名称与地址
+├── file_transfer/mod.rs           改  按指纹中止进行中的文件传输（T064，第 2 轮后补入）
 └── lib.rs                         改  声明 roles、group、identity 模块
 
 input-capture/src/
 ├── dummy.rs                       改  按脚本文件触边、移动、按键（L02）
+├── error.rs                       改  剪贴板被测试隔离关闭时的错误类型
 └── clipboard.rs                   改  设置了 ROAMKEY_NO_CLIPBOARD 时不监视系统剪贴板（L04）
 
 input-emulation/src/
@@ -122,6 +125,10 @@ roamkey-gtk/
 ├── src/window.rs                  改  设置窗口：展开指定电脑的一行；Q07 的发送与 V07 的显示
 ├── src/window/imp.rs              改  "加入前需要我确认"的模板子控件与信号
 ├── src/lib.rs                     改  创建主窗口与设置窗口；分发 V01–V07；托盘与菜单的"打开"指向主窗口
+├── src/linux_tray.rs              改  托盘的"打开"指向主窗口（接收的窗口类型放宽）
+├── src/macos_status_item.rs       改  菜单栏的"打开"指向主窗口（接收的窗口类型放宽）
+├── src/windows_tray.rs            改  托盘的"打开"指向主窗口（接收的窗口类型放宽）
+├── examples/ui_selftest.rs        新  界面自测：逐个点按钮，核对发出的请求与画面切换（T065）
 └── examples/ui_snapshot.rs        改  新画面的截图入口
 
 deny.toml                          改  许可证白名单补上 Unicode-3.0
@@ -143,7 +150,7 @@ DOC.md                             改  发现、加入与信任的说明
 | 2 | 发现与身份 | `roamkey/src/discovery.rs`、`roamkey/src/identity.rs` | Sonnet | 改动集中在一个文件，规则明确 |
 | 2 | 配置与信任落点 | `roamkey/src/config.rs`、`roamkey/src/client.rs`、`roamkey/src/listen.rs`、`roamkey/src/connect.rs` | Opus | 旧配置兼容、握手校验、关闭连接都不能出错 |
 | 2 | 主窗口与控件 | `main_window.ui`、`main_window.rs`、`main_window/imp.rs`、`device_tile.rs`、`radar.rs`、`style.css`、`ui_snapshot.rs` | Opus | 新画面多、状态多，需要边做边看图 |
-| 3 | 后台接线 | `roamkey/src/service.rs` | Opus | 依赖前两轮的全部后台工作包 |
+| 3 | 后台接线 | `roamkey/src/service.rs`、`roamkey/src/file_transfer/mod.rs`（T064） | Opus | 依赖前两轮的全部后台工作包 |
 | 3 | 界面接线与设置窗口 | `roamkey-gtk/src/lib.rs`、`window.ui`、`window.rs`、`window/imp.rs`、`resources.gresource.xml` | Sonnet | 依赖主窗口；照现有写法接线 |
 | 4 | 文档 | `README.md`、`DOC.md` | Sonnet | 简单 |
 | 4 | 只读复核 | 全部改动与验收记录 | Opus（未参与实施） | 方法要求由未参与实施者复核 |

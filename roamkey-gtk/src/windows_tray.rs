@@ -56,8 +56,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use crate::window::Window;
-
 /// Private message `Shell_NotifyIcon` posts back to us for mouse
 /// activity on the icon. Any value in `[WM_APP, 0xBFFF]` is ours to
 /// pick.
@@ -114,7 +112,10 @@ thread_local! {
 /// The returned guard MUST be kept alive for as long as the tray
 /// should run — the call site stashes it in a thread-local, mirroring
 /// the Linux and macOS code.
-pub(crate) fn setup(app: &adw::Application, window: &Window) -> Option<gio::ApplicationHoldGuard> {
+pub(crate) fn setup(
+    app: &adw::Application,
+    window: &gtk::Window,
+) -> Option<gio::ApplicationHoldGuard> {
     let hold = app.hold();
     let (tx, rx) = async_channel::bounded::<TrayCmd>(8);
 

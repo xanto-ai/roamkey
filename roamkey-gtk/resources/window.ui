@@ -4,8 +4,8 @@
   <requires lib="libadwaita" version="1.0"/>
   <template class="RoamKeyWindow" parent="AdwApplicationWindow">
     <property name="default-width">600</property>
-    <property name="default-height">1400</property>
-    <property name="title" translatable="yes">RoamKey</property>
+    <property name="default-height">720</property>
+    <property name="title" translatable="yes">Settings</property>
     <property name="show-menubar">True</property>
     <property name="content">
       <object class="GtkBox">
@@ -27,18 +27,16 @@
                 <property name="vscrollbar-policy">automatic</property>
                 <property name="propagate-natural-height">true</property>
                 <child>
-                  <object class="AdwStatusPage">
-                    <property name="title" translatable="yes">RoamKey</property>
-                    <property name="description" translatable="yes">Easily use your mouse and keyboard on multiple computers.</property>
-                    <property name="icon-name">com.roamkey.RoamKey</property>
-                    <property name="child">
                   <object class="AdwClamp">
                   <property name="maximum-size">800</property>
                   <property name="tightening-threshold">0</property>
+                  <property name="margin-start">12</property>
+                  <property name="margin-end">12</property>
                   <property name="child">
                     <object class="GtkBox">
                     <property name="orientation">vertical</property>
                     <property name="spacing">24</property>
+                    <property name="margin-top">12</property>
                     <property name="margin-bottom">36</property>
                     <child>
                       <object class="AdwPreferencesGroup" id="capture_emulation_group">
@@ -306,6 +304,24 @@
                           </object>
                         </property>
                         <child>
+                          <object class="GtkListBox">
+                            <property name="selection-mode">none</property>
+                            <style>
+                              <class name="boxed-list"/>
+                            </style>
+                            <child>
+                              <object class="AdwActionRow" id="ask_before_join_row">
+                                <property name="activatable">false</property>
+                                <child type="suffix">
+                                  <object class="GtkSwitch" id="ask_before_join_switch">
+                                    <property name="valign">center</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
                           <object class="GtkListBox" id="authorized_list">
                             <property name="selection-mode">none</property>
                             <child type="placeholder">
@@ -432,8 +448,6 @@
                     </object>
                   </property>
                   </object>
-                </property>
-              </object>
                 </child>
               </object>
             </child>

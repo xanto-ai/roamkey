@@ -179,12 +179,270 @@ pick the key from the `ClipboardPayload` variant) and `roamkey/src/service.rs`
 the drop handling), plus `RoamKeyConnection::may_send_drag` / `may_receive_drag` for
 drags. A pull for files we offered is allowed only while `file_send` is on.
 
+On top of these switches, a connection that discovery created (`managed`) carries no clipboard text or file traffic in either direction until the pointer has entered it once (`ClientConfig::entered`). See [Data gate](#data-gate-for-automatic-connections).
+
 `config.toml` serialization: the file keys are always written; a stored entry without
 them takes the clipboard value of the same entry once on load (`TomlClient` to
 `ClientConfig` in `roamkey/src/config.rs`, and the `Deserialize` implementation of
 `IncomingPeerConfig`). Top-level `launch_at_login` (absent means true, only `false`
 is written) and `firewall_prompted` (absent means false, only `true` is written)
 live in the same file.
+
+## Discovery, joining and trust
+
+This is how a host finds computers, how a computer decides to join a host, and
+what each side remembers. The user-facing description is in
+[README.md](./README.md#getting-started). The state logic is plain code that does
+not touch the network or the clock: `roamkey/src/roles.rs` (the join decision) and
+`roamkey/src/group.rs` (the host and controlled state). `roamkey/src/service.rs`
+feeds it events and carries out its actions.
+
+### What a computer announces
+
+Each RoamKey instance announces itself over mDNS (`_roamkey._udp.local.`) with
+these TXT keys. `primary` and `if_<ip>` existed before; the rest are new.
+
+| Key | Content |
+|---|---|
+| `v` | Version of the announcement, `1` |
+| `fp` | Certificate fingerprint, the identity of the computer |
+| `name` | Computer name (UTF-8; cut at a valid character boundary so one entry stays within 255 bytes) |
+| `os` | `macos`, `windows` or `linux` |
+| `role` | `standby`, `host` or `member` |
+| `owner` | Fingerprint of the host this computer belongs to, empty when none. A host always announces it empty |
+| `join` | `auto` (may join automatically), `ask` (**Ask before joining a host** is on), `off` (the user pressed **Disconnect**) |
+| `primary`, `if_<ip>` | Addresses. With `v` present, `primary` is the local-network address described under [Name and address](#the-name-and-address-shown-on-this-computer) |
+
+The instance name is the host name plus the first 8 characters of the
+fingerprint, so two computers with the same host name, or two instances on one
+computer, do not overwrite each other. The port is in the SRV record, and the
+host name RoamKey matches old manual connections against is the SRV target
+(without the trailing `.local.`). The registration is only renewed when its
+content changed, so peers do not see a withdraw and re-announce every 30 seconds.
+
+An announcement without `v` (an older version) or with an unknown `v` is only
+used to add addresses to a manual connection; it takes no part in discovery or
+joining. An announcement whose `fp` is not a valid fingerprint is ignored, and
+so is your own. Fingerprints are accepted in one form only: 32 pairs of
+hexadecimal digits separated by colons, lower-cased.
+
+Turning **mDNS Discovery** off (`mdns_discovery = false`) disables all of this.
+
+### How a computer decides to join
+
+The controlled side decides, never the host. The rules are evaluated top to
+bottom in `roles::decide_join`:
+
+| This computer | Hosts it sees | Result |
+|---|---|---|
+| is a host | any | nothing; a host never joins a host |
+| has pressed Disconnect (`suspended`) | any | nothing; if its own host is present, offer "Reconnect" |
+| belongs to a host | that host | nothing to decide: the authorization already exists and the host connects |
+| belongs to a host, but the authorization was removed | that host | offer "Reconnect" (an authorization the user deleted is not silently restored) |
+| belongs to a host | someone else | ask whether to join it instead |
+| belongs to none | exactly one, and no other host seen this run | join it (ask first when `require_join_confirm` is on) |
+| belongs to none | exactly one, but two or more seen this run | ask whether to join it (`JoinPrompt::Confirm`) |
+| belongs to none | two or more | let the user choose; declining one does not turn the others into an automatic join |
+
+"Belongs to a host" means `owner` is set. For a configuration written before
+owners existed, any authorized fingerprint counts, so such a computer asks before
+joining any other host. A host that the user declined is not asked about again
+until RoamKey restarts.
+
+**Hosts seen this run.** Announcements are unauthenticated, so a host that
+looks alone may be alone only because others were made to look gone. A computer
+with no owner and no legacy authorization therefore records every host
+fingerprint it sees in `Group::hosts_seen`, up to `roles::MAX_REMEMBERED_HOSTS`
+(32). Past the limit `hosts_seen_full` is set and the count handed to
+`decide_join` as `JoinContext::hosts_seen` is `MAX_REMEMBERED_HOSTS + 1`. In
+`decide_join`, `seen_several = hosts_seen.max(hosts.len()) > 1` turns the single
+host case into a prompt, the same as `require_join_confirm`. The set lives only
+in memory: a restart clears it, and hosts seen while the computer had an owner
+are not recorded. `JoinHost` and `Reconnect` requests from the user do not go
+through this rule.
+
+**Observation period.** Any decision about a host that is not already trusted
+waits 3 seconds (`roles::OBSERVATION_MS`), counted from when the earliest such host
+started announcing the host role. This way, two computers becoming hosts at
+almost the same moment are both seen before anything happens. The host this
+computer already belongs to takes effect immediately.
+
+The only path that grants control without asking is: no owner, no old
+authorization, not disconnected, **Ask before joining a host** off, exactly one
+non-declined host in view when the observation period ends, and no other host
+seen since start-up. When it fires the
+computer writes the host's fingerprint to its authorized list (with the sharing
+defaults of a new authorization), records `owner` and `owner_name`, sets its role
+to `member` and updates its announcement.
+
+**Disconnect** removes that authorization, closes the host's established
+incoming connections and aborts its running file transfers, sets
+`suspended` and returns to standby, but keeps `owner` so "Reconnect" can be
+offered. When joining another host, the previous one is revoked in the same way
+first. The listener also re-checks the authorized list when it accepts a
+connection, so one that was mid-handshake when the authorization was removed is
+refused.
+
+**Revoking access.** Removing an authorization closes that fingerprint's
+inbound sessions and aborts its file transfers at once, whichever way it
+happens: `Service::revoke_access` does it. It is called when the user removes the
+key (`FrontendRequest::RemoveAuthorizedKey`, only when the key is no longer
+allowed afterwards), when the group state asks for it (`Action::CloseIncoming`,
+as for **Disconnect** and switching hosts), and when a reloaded configuration
+file lacks a fingerprint the old one had (`revoked_fingerprints`, compared in
+normalized form so a re-cased key is not a removal).
+
+### How a host connects
+
+A host builds an automatic connection only for a computer whose announcement says
+`owner` equals the host's own fingerprint and whose role is not `host`:
+
+- The connection takes its address and port from the announcement and follows
+  them when they change. A computer is recognised by fingerprint, so a new
+  address keeps the same tile, side and settings.
+- A new computer gets the first free side in the order right, left, bottom, top
+  (manual connections occupy theirs). When none is free it gets no connection
+  and is listed as waiting to be arranged.
+- `join = off`, or an announcement that now names another owner or the host role,
+  switches that connection off and the tile reads Disconnected.
+- A manual connection that has no fingerprint is claimed rather than duplicated:
+  an enabled one with the same host name or an overlapping address gets the
+  fingerprint once the peer connects and presents that same fingerprint.
+- After the handshake and before the connection is registered, the host compares
+  the peer's certificate fingerprint with the recorded one. A mismatch drops the
+  dial, shows the tile as Offline and logs a warning; the dial is retried with the
+  usual back-off. Connections without a recorded fingerprint are not compared.
+- Whenever this computer is a host, every 500 ms it asks each enabled but
+  unconnected connection to dial in the background, under the usual back-off
+  (before, the dial happened on the first event sent). Other roles keep the old behaviour, and a computer that is
+  not a host switches its automatic connections off.
+- A connection the user deleted is not re-created by the host until
+  **Discover** is pressed or the computer becomes a host again
+  (`Group::user_removed`, kept in memory, so a restart clears it too).
+- Announcements are reduced per fingerprint by `discovery::ClaimBook` (see
+  [Offline](#offline)). When the claims for one fingerprint disagree, the
+  advertisement carries `Advert.disputed = true`. `reconcile_host` skips such a
+  computer: it creates no connection, claims no manual connection, does not
+  update the address and does not switch the connection off. An existing
+  connection stays as it is. `Group` logs the start and the end of a dispute once
+  (`disputed_warned`).
+
+#### Data gate for automatic connections
+
+A connection with `managed = true` and `entered = false`
+(`ClientConfig::awaits_first_entry`) is held back, because it exists only on the
+word of an unauthenticated announcement. The host enforces it; the controlled
+computer does not know about it.
+
+- Sending: `ClientManager::send_targets_for` leaves out such clients for clipboard
+  text, file offers and file pulls. `withheld_targets_for` lists them, for
+  logging.
+- Receiving: `Service::handle_client_clipboard` drops every clipboard frame from
+  such a client (text, file offer, file pull) before the usual receive switches.
+- Opening: when capture begins for a client whose session is up,
+  `Service::on_client_entry` calls `mark_entered`, saves the configuration,
+  broadcasts the client and sends it `last_clipboard` alone
+  (`send_current_clipboard`, under the usual send switches). Entering with no
+  session up does not count.
+- Not covered: manual connections (`managed = false`), connections from before
+  the key existed, and manual connections claimed by discovery (they keep
+  `managed = false`). Keyboard and mouse events are not gated. The macOS drag
+  path has no gate of its own; it starts with the pointer on the other
+  computer, so by then the connection has been entered.
+
+### Offline
+
+Only the mDNS library's removal notice counts: a missing announcement for a while
+is not taken as offline, because the library reports changes, not heartbeats.
+After a removal notice the computer still counts as present for 10 seconds
+(`OFFLINE_GRACE_MS`). If it neither announces again nor has a connection by then,
+its tile shows Offline. A controlled computer whose host disappears this way shows
+"The host is offline" and keeps its owner, so it recovers when the host returns.
+`ClaimBook` keeps one claim per mDNS service instance, because anyone can
+publish an instance carrying another computer's fingerprint and withdraw it
+again. A fingerprint is reported gone (`DiscoveryEvent::Gone`) only when its last
+instance is withdrawn; an instance that starts claiming another fingerprint
+re-evaluates the old one. This also covers a computer whose instance name changed
+with its host name. If the claims for a fingerprint differ in `role`, `owner`,
+`join`, `port` or `addresses` (`same_claim`), the reported advertisement is
+`disputed`, and it is the most recent host-role claim if there is one, else the
+most recent claim. Taking the host claim means a computer that only joins hosts
+counts a fingerprint as a host whenever anyone says so. The dispute ends when the
+claims agree again, for example when the impostor withdraws.
+
+A host that stays on the network but stops announcing the host role sends its
+controlled computers back to the home screen, still owned.
+
+### Discovery rounds
+
+A round re-sends the mDNS query and ends after 15 seconds
+(`DISCOVERY_MAX_MS`), or once at least one new computer was found and 4 seconds
+(`DISCOVERY_QUIET_MS`) passed without another. "New" means a fingerprint that was
+not in the list when the round started. A host that was already a host at start-up
+does not begin a round by itself.
+
+## Roles and joining configuration keys
+
+The following keys are in `config.toml`. They are read and written by RoamKey;
+stop RoamKey before editing them by hand.
+
+| Key | Where | Meaning | Default | Written when |
+|---|---|---|---|---|
+| `role` | top level | `"standby"`, `"host"` or `"member"` | Inferred when absent: any `[[clients]]` entry gives `host`; otherwise any authorized fingerprint gives `member`; otherwise `standby` | Only once it differs from the inferred value. After that it is always written, including `standby`, so that a host that stepped down is not inferred to be a host again by its leftover connections |
+| `owner` | top level | Fingerprint of the host this computer belongs to | none | When it joins a host. Kept after **Disconnect** and after the host steps down; changed only when the user agrees to join another host. Ignored while `role = "host"`; becoming a host does not clear it |
+| `owner_name` | top level | Computer name of `owner`, so the name can be shown while the host is offline | none | Together with `owner` |
+| `require_join_confirm` | top level | **Ask before joining a host**: new hosts are asked about first | `false` | Only `true` is written |
+| `suspended` | top level | The user pressed **Disconnect**; nothing joins automatically until the user acts on this computer | `false` | Only `true` is written. Cleared by **Join**/**Reconnect** and by making the computer a host |
+| `fingerprint` | `[[clients]]` | Certificate fingerprint the peer must present. Required for an automatic connection | none (manual connections are not verified) | When the connection is created automatically, or when an old connection is claimed |
+| `managed` | `[[clients]]` | The connection was created by discovery | `false` | Only `true` is written |
+| `entered` | `[[clients]]` | `bool`. The pointer has entered this computer at least once, so clipboard text and files are shared with it. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
+
+A fingerprint in the configuration that is not in the accepted form is kept, but
+can never match anything: it still counts as "belongs to a host", so it can only
+stop an automatic join, never allow one. A value of `owner` or `owner_name` that is
+empty is dropped on save.
+
+```toml
+role = "member"
+owner = "<fingerprint of the host>"
+owner_name = "Sample Host"
+require_join_confirm = true
+
+[[clients]]
+position = "right"
+fingerprint = "<fingerprint of the controlled computer>"
+managed = true
+entered = true
+```
+
+No data is migrated. A configuration without the new keys is read with the
+defaults above. An older RoamKey ignores keys it does not know, but drops them the
+next time it saves the file.
+
+## The name and address shown on this computer
+
+The home screen and the host window show a computer name and a local-network
+address (`roamkey/src/identity.rs`). Both are read again every 5 seconds and the
+frontend is only told when something changed, so a network that comes up later
+fills in the address without restarting.
+
+| System | Computer name |
+|---|---|
+| macOS | The "Computer Name" of the system (`scutil --get ComputerName`), else the host name |
+| Windows | The computer name (the host name the system reports) |
+| Linux | `PRETTY_HOSTNAME` from `/etc/machine-info`, else the host name |
+
+The host name is not used directly because it can be meaningless (on some
+Macs it is the IP address). If nothing can be read the name is `roamkey`.
+`ROAMKEY_DEVICE_NAME` overrides all of this (test only, see below). When two
+computers show the same name, the window appends the last segment of the address,
+for example `Office PC (.23)`.
+
+The address is the first IPv4 address of a wired interface, else of a Wi-Fi
+interface. Tunnels (VPN), loopback, link-local, IPv6 and interfaces whose kind is
+unknown are never chosen. With no such address the screen reads "Not connected to
+a network". This is deliberately not the address of the default route, which is a
+tunnel while a VPN is up.
 
 ## macOS permissions guide
 
@@ -271,6 +529,70 @@ and the total path is limited to about 104 characters (the default macOS `mktemp
 directory is too long). `ROAMKEY_BIN` selects the binary (default `target/debug/roamkey`).
 With `ROAMKEY_DEV_DEFAULT_CONFIG=1` no `--config` is passed, so the program looks in the
 instance's default location, which is how the Mousehop import is exercised.
+
+**Test-only environment variables.** Four variables exist so that several
+instances on one computer can be exercised without real input devices. They only
+act when set, and they are for verification only: do not set them in normal use.
+
+| Variable | Effect |
+|---|---|
+| `ROAMKEY_DEVICE_NAME` | Overrides the computer name, so instances on one machine show up as different computers |
+| `ROAMKEY_DUMMY_SCRIPT` | File the dummy capture backend reads instructions from |
+| `ROAMKEY_DUMMY_LOG` | File the dummy emulation backend appends every received event to |
+| `ROAMKEY_NO_CLIPBOARD` | Any non-empty value: the system clipboard is neither watched nor written, and file offers from peers are ignored. The log shows `clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)` |
+
+Without `ROAMKEY_DUMMY_SCRIPT` the dummy capture backend fires one "begin capture"
+on the left edge at its first poll and then emits a motion event every
+millisecond. With it, the file is executed one instruction per line (`#` starts a
+comment, blank lines are ignored, a line that cannot be parsed is logged and
+skipped) and the backend stays silent afterwards. An unreadable file counts as an
+empty script.
+
+```text
+wait <ms>                       # wait; the clock starts when the backend is created
+begin <left|right|top|bottom>   # edge hit: start capturing on that edge
+move <dx> <dy>                  # relative pointer motion
+key <code> <down|up>            # decimal scancode from input-event
+button <code> <down|up>         # pointer button code
+release                         # the backend ends the capture itself
+```
+
+`move`, `key`, `button` and `release` are skipped while not capturing: before
+the first `begin`, and after a `release` (from the script or from the layer
+above) until the next `begin`. When the connection is dialled on demand, a script
+therefore needs one `begin` to trigger the dial, a `wait` of a few seconds, and a
+second `begin` before the real sending starts.
+
+`ROAMKEY_DUMMY_LOG` gets one JSON object per line, flushed at once. Every line has
+`t_ms` (milliseconds since the first dummy emulation backend of the process was
+created), `handle` (`null` for `terminate`) and `kind`:
+
+| `kind` | Other fields |
+|---|---|
+| `create`, `destroy`, `terminate` | none |
+| `motion` | `dx`, `dy` |
+| `button` | `button`, `state` |
+| `scroll` | `axis`, `value`, `momentum` |
+| `scroll_discrete` | `axis`, `value` (120 is one tick) |
+| `key` | `key`, `state` (1 down, 0 up) |
+| `modifiers` | `depressed`, `latched`, `locked`, `group` |
+| `clipboard_text` | `len` (bytes only, never the text) |
+| `clipboard_files` | `count` (never the paths) |
+
+`scripts/dev-instance.sh` passes `ROAMKEY_DEVICE_NAME`, `ROAMKEY_DUMMY_SCRIPT` and
+`ROAMKEY_DUMMY_LOG` to the instance when they are set and non-empty. It sets
+`ROAMKEY_NO_CLIPBOARD=1` for every instance by default: instances on one
+computer share its clipboard and, because new connections have clipboard and file
+sharing on, they would otherwise forward whatever you copy to each other and write
+it back to the real clipboard. After the start it looks for the isolation message
+in the instance log and stops the instance with an error if it is missing.
+`ROAMKEY_DEV_REAL_CLIPBOARD=1` removes the isolation, and the instance then reads
+and writes your real clipboard; use it only when you need that.
+
+```sh
+ROAMKEY_DEVICE_NAME="Sample A" ROAMKEY_DUMMY_SCRIPT=/tmp/rk-a.script \
+  ROAMKEY_DUMMY_LOG=/tmp/rk-a.log scripts/dev-instance.sh start a 4301
+```
 
 **UI snapshots.** `roamkey-gtk/examples/ui_snapshot.rs` renders a screen with fake data
 to a PNG without showing a window and without touching the daemon, the IPC socket, the

@@ -80,6 +80,43 @@
 
 四个变量都只在显式设置时起作用，正式使用不受影响。`scripts/dev-instance.sh` 默认给实例设置 L04：同一台电脑上的多份实例共用一个系统剪贴板，本 feature 之后自动加入的连接默认开着剪贴板与文件共享，不隔离的话实例之间会互相转发用户正在复制的内容并写回系统剪贴板（`specs/001-default-on-sharing/acceptance.md` 第 11 节）。
 
+### L02 的脚本语法（以 `input-capture/src/dummy.rs` 头部的说明为准）
+
+一行一条指令，`#` 之后是注释，空行忽略。解析失败的行记一条警告后跳过。
+
+```text
+wait <毫秒>                       # 等待；时钟从后端创建时算起
+begin <left|right|top|bottom>     # 在这条边触边，开始采集
+move <dx> <dy>                    # 相对移动
+key <键码> <down|up>              # 键码是 input-event 扫描码的十进制数值
+button <按键码> <down|up>
+release                           # 后端自己结束这次采集
+```
+
+- 上层释放采集之后（例如连接还没建好时上层会立刻释放），到下一条 `begin` 之前的 `move`、`key`、`button`、`release` 都被跳过。所以连接是按需拨号时，脚本要先 `begin` 一次触发拨号，`wait` 几秒，再 `begin` 一次才开始真正发送。
+- 脚本执行完后后端保持安静。设置了变量但文件读不出来时按空脚本处理，不回到"启动后触边一次"的旧行为。
+
+### L03 的日志格式（以 `input-emulation/src/dummy.rs` 头部的说明为准）
+
+每行一个 JSON 对象，写完立即落盘。固定字段：`t_ms`（进程内第一个 dummy 回放后端创建以来的毫秒）、`handle`（`terminate` 时为 `null`）、`kind`。
+
+| `kind` | 其余字段 |
+| --- | --- |
+| `create`、`destroy`、`terminate` | 无 |
+| `motion` | `dx`、`dy` |
+| `button` | `button`、`state` |
+| `scroll` | `axis`、`value`、`momentum` |
+| `scroll_discrete` | `axis`、`value` |
+| `key` | `key`、`state` |
+| `modifiers` | `depressed`、`latched`、`locked`、`group` |
+| `clipboard_text` | `len`（只记长度，不记内容） |
+| `clipboard_files` | `count` |
+
+### L04 的范围
+
+- 设置后剪贴板监视与剪贴板写入都不创建，日志里出现一条 `clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)`；实例脚本在启动后检查这一条，没有就报错并停掉实例。
+- 还需要堵上的一条路径：macOS 上收到对端的文件并准备粘贴时，后台会直接写系统剪贴板并发出粘贴键，这条路径不经过上面两处。隔离实例之间不会触发它（没有监视就不会有文件通告），但隔离实例连上没有隔离的对端时可能触发，所以设置了 L04 时要忽略对端的文件通告（T063）。
+
 ## 7. 界面文字（中文稿与英文稿，键名在实现时确定）
 
 | 位置 | 中文 | 英文 |
@@ -109,11 +146,69 @@
 | 断开 | 断开 | Disconnect |
 | 选择主控端 | 附近有多台主控端，请选择一台 | There are several hosts nearby. Choose one |
 | 加入 | 加入 | Join |
-| 陌生主控端 | "{name}"想控制这台电脑。要改为加入它吗？ | “{name}” wants to control this computer. Join it instead? |
+| 陌生主控端 | “{name}”想控制这台电脑。要改为加入它吗？ | “{name}” wants to control this computer. Join it instead? |
 | 不加入 | 不加入 | Don't Join |
-| 重新连接 | 重新连接到"{name}" | Reconnect to “{name}” |
+| 重新连接 | 重新连接到“{name}” | Reconnect to “{name}” |
 | 设置入口 | 设置 | Settings |
 | 设置项 | 加入前需要我确认 | Ask before joining a host |
 | 设置项说明 | 开启后，主控端要控制这台电脑时会先在这里询问 | When on, this computer asks you before a host can control it |
 
-- 计算机名相同时，名称后补"（地址最后一段）"，例如"办公室的电脑（.23）"。
+- 计算机名相同时，名称后补“（地址最后一段）”，例如“办公室的电脑（.23）”。
+- 中文稿里包住计算机名的引号用中文弯引号（“ ”），与英文稿一致；键名以 `roamkey-gtk/resources/i18n/en.ftl` 为准，一行文字一个键，“移到左侧 / 右侧 / 上方 / 下方”是四个键。
+
+### 界面文字的用法（第 1 轮完成后补记，以 `roamkey-gtk/src/i18n.rs` 为准）
+
+- `use crate::i18n::tr;`，然后 `tr!("home-make-host")`、`tr!("home-found-count", n = 3)`、`tr!("stranger-host-prompt", name = host_name)`。
+- 语言按系统语言列表的第一项选：简体中文用中文稿，其余（包括繁体中文）用英文稿。
+- 测试里固定语言：`i18n::set_language_for_tests("zh-CN")`（对整个进程生效）；并行测试用 `i18n::translate_in(Language::ZhCn, key, Some(&args))`。
+- 同名电脑的后缀：`tr!("host-name-disambiguated", name = …, suffix = ".23")`，后缀由调用方给出带点的文本。
+- 模块头部暂时带着"允许未使用"的标记，有了调用方之后去掉。
+
+## 8. 后台内部：状态逻辑的输入与动作（第 1 轮完成后补记，以 `roamkey/src/group.rs`、`roamkey/src/roles.rs` 为准）
+
+状态逻辑不接触网络与系统。接线的一方（`roamkey/src/service.rs`）负责把发生的事喂给它，并按顺序执行它返回的动作。
+
+**创建与驱动**
+
+1. `GroupState::new(local, settings, authorized, clients)`，随后立刻调用一次 `handle(Input::Tick, now)` 并执行返回的动作（发布第一次广播）。
+2. 每发生一件事调用一次 `handle(input, now)`；另外每 500 毫秒调用一次 `Input::Tick`。`now` 是调用方给的单调毫秒数。
+3. 执行了改动连接或授权名单的动作之后，回传全量的 `Input::Clients(…)`、`Input::Authorized(…)`。用户在设置窗口或命令行里做的改动同样要回传。
+4. 界面连上时调用 `sync()`，它返回 V01–V04、V07（正在发现时加 V05）。平时的界面事件只在内容变化时才给出。
+
+**输入（`Input`）**
+
+| 输入 | 含义 |
+| --- | --- |
+| `Tick` | 时钟 |
+| `Request(Request)` | Q01–Q08；用 `Request::from_frontend(&FrontendRequest)` 转换，不是这八条的返回空 |
+| `AdvertSeen(Advert)` | 解析好的一条广播（只有带 `v=1` 的才交给它） |
+| `AdvertRemoved { fingerprint }` | 库报告的下线 |
+| `Clients(Vec<KnownClient>)` | 全量的出站连接 |
+| `ClientFingerprintMismatch { handle }` | 拨号时对方指纹对不上（S03） |
+| `IncomingConnected { fingerprint }`、`IncomingDisconnected { fingerprint }` | 入站连接的建立与断开 |
+| `Authorized(Vec<AuthorizedEntry>)` | 全量的授权名单 |
+| `LocalIdentity(LocalIdentity)` | 本机名称或地址变化 |
+
+- `Advert`：`fingerprint`、`name`、`hostname`（可空，取自 SRV 记录的目标主机名）、`os`（可空）、`role`、`owner`（可空）、`join`（`Auto` / `Ask` / `Off`）、`addresses`（主地址排第一）、`port`。
+- `KnownClient`：`handle`、`fingerprint`（配置里记的，可空）、`peer_fingerprint`（对方连上时实际出示的，可空）、`managed`、`hostname`、`addresses`、`port`、`side`、`active`、`connected`。
+- `GroupSettings`：`role`、`owner`、`owner_name`、`require_join_confirm`、`suspended`（数据模型 E01）。
+
+**动作（`Action`）**
+
+| 动作 | 接线方要做的事 |
+| --- | --- |
+| `Unauthorize { fingerprint }` | 从授权名单移除 |
+| `CloseIncoming { fingerprint }` | 关闭这个指纹已建立的全部入站连接，键鼠与文件传输都关（S04） |
+| `Authorize { fingerprint, name }` | 按 `IncomingPeerConfig::new_authorized(name)` 加一条授权 |
+| `CreateClient { fingerprint, name, hostname, addresses, port, side }` | 用 `ClientConfig::new_connection()` 新建出站连接：记下指纹，`managed` 为真，位置为 `side`，并启用 |
+| `ClaimClient { handle, fingerprint }` | 只把指纹记到这条旧的手动连接上 |
+| `UpdateClientAddress { handle, addresses, port }` | 更新地址与端口（只会用于自动连接） |
+| `SetClientActive { handle, active }` | 启用或停用连接 |
+| `SetClientSide { handle, side }` | 改位置，等同于现有的更新位置请求 |
+| `StoreSettings(GroupSettings)` | 把这些值放进配置 |
+| `SaveConfig` | 写配置文件 |
+| `UpdateAdvert(AdvertContent)` | 用新内容（`role`、`owner`、`join`）重新发布本机广播 |
+| `RestartDiscoveryQuery` | 重新发起一次发现查询 |
+| `Notify(Box<FrontendEvent>)` | 发给界面 |
+
+**计时常量**：时钟间隔 500 毫秒；一轮发现最长 15 秒、连续 4 秒没有新电脑即结束；离线宽限 10 秒；等待新建连接生效 5 秒；加入前的观察期 3 秒（`roles::OBSERVATION_MS`）。
