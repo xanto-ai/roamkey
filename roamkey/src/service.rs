@@ -1590,6 +1590,7 @@ impl Service {
                 session,
                 pos,
                 fingerprint,
+                ..
             } => {
                 // check if already registered
                 if !self.incoming_conns.contains(&addr) {
@@ -1761,6 +1762,22 @@ impl Service {
             } => {
                 self.handle_clipboard_received(addr, from_fingerprint, content)
                     .await;
+            }
+            // 003 round 3 wires these up (barrier diff, group state).
+            EmulationEvent::ExitEdgesChanged {
+                addr,
+                session,
+                exits,
+            } => {
+                log::debug!("exit edges changed for {addr} session {session}: {exits:?}");
+            }
+            EmulationEvent::Group {
+                addr,
+                session,
+                fingerprint,
+                msg,
+            } => {
+                log::debug!("group frame {msg} from {addr} session {session} ({fingerprint})");
             }
         }
     }
@@ -2193,6 +2210,7 @@ impl Service {
                 handover,
                 #[cfg(target_os = "macos")]
                 returning_files,
+                ..
             } => {
                 // Set when files are dragged back to an incoming peer known
                 // not to support file transfer; reported after the leave
@@ -2242,6 +2260,8 @@ impl Service {
                         incoming.session,
                         handover,
                         drag,
+                        None,
+                        None,
                     );
                 }
                 #[cfg(target_os = "macos")]
@@ -2277,6 +2297,17 @@ impl Service {
             // Needs async clipboard I/O; dispatched by the main loop to
             // `handle_client_clipboard` before reaching here.
             ICaptureEvent::ClientClipboard { .. } => {}
+            // Wired in round 3 (T044).
+            ICaptureEvent::EdgeReport {
+                handle,
+                side,
+                normalized_cursor,
+            } => {
+                log::debug!("edge report from barrier {handle}: {side} at {normalized_cursor:?}");
+            }
+            ICaptureEvent::Group { handle, msg } => {
+                log::debug!("group frame from client {handle}: {msg}");
+            }
         }
     }
 
@@ -2951,6 +2982,8 @@ impl Service {
         }
         if self.client_manager.deactivate_client(handle) {
             self.capture.destroy(handle);
+            // `destroy` only tears down the barrier; stop controlling it too.
+            self.capture.peer_removed(handle);
             self.broadcast_client(handle);
             log::info!("deactivated client {handle}");
         }
@@ -3018,6 +3051,7 @@ impl Service {
             .unwrap_or(false)
         {
             self.capture.destroy(handle);
+            self.capture.peer_removed(handle);
         }
         self.notify_frontend(FrontendEvent::Deleted(handle));
     }
@@ -3723,6 +3757,7 @@ mod tests {
         ICaptureEvent::CaptureBegin {
             handle,
             handover: false,
+            normalized_cursor: None,
             #[cfg(target_os = "macos")]
             returning_files: None,
         }

@@ -164,7 +164,10 @@ pub(crate) enum RoamKeyConnectionEvent {
 fn sendable_without_emulation(event: &ProtoEvent) -> bool {
     matches!(
         event,
-        ProtoEvent::HostInputState { .. } | ProtoEvent::Clipboard { .. }
+        ProtoEvent::HostInputState { .. }
+            | ProtoEvent::Clipboard { .. }
+            | ProtoEvent::GroupLayout(_)
+            | ProtoEvent::GroupControl(_)
     )
 }
 
@@ -562,7 +565,8 @@ impl RoamKeyConnection {
         // first Pong), otherwise the recovery dialog can never explain why
         // forwarding stopped. Clipboard text likewise needs no input
         // emulation on the receiver (it may lack Accessibility and still
-        // sync its clipboard).
+        // sync its clipboard). Group layout/control frames are control-plane
+        // too (contracts 5.4).
         let send_when_emulation_inactive = sendable_without_emulation(&event);
         // Clipboard and display-topology frames are variable-length and can't
         // ride the fixed-size codec; route them through dedicated helpers. For
@@ -586,6 +590,20 @@ impl RoamKeyConnection {
                 Ok(v) => Some(v),
                 Err(e) => {
                     log::warn!("dropping invalid display layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::GroupLayout(_) => match roamkey_proto::encode_group_layout(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("dropping invalid group layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::GroupControl(_) => match roamkey_proto::encode_group_control(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("dropping invalid group control for client {handle}: {e}");
                     return Ok(());
                 }
             },
@@ -683,6 +701,20 @@ impl RoamKeyConnection {
                 Ok(v) => Some(v),
                 Err(e) => {
                     log::warn!("dropping invalid display layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::GroupLayout(_) => match roamkey_proto::encode_group_layout(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("dropping invalid group layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::GroupControl(_) => match roamkey_proto::encode_group_control(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("dropping invalid group control for client {handle}: {e}");
                     return Ok(());
                 }
             },
@@ -1324,6 +1356,13 @@ fn decode_proto_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     if tag == EventType::DisplayLayout as u8 {
         return decode_display_layout_event(bytes).ok();
     }
+    // Group layout/control frames; unknown op, wrong version or truncation count as undecodable and the caller skips them.
+    if tag == EventType::GroupLayout as u8 {
+        return roamkey_proto::decode_group_layout(bytes).ok();
+    }
+    if tag == EventType::GroupControl as u8 {
+        return roamkey_proto::decode_group_control(bytes).ok();
+    }
     decode_fixed_event(bytes).ok()
 }
 
@@ -1466,6 +1505,66 @@ mod tests {
         let sender = UdpSocket::bind("127.0.0.1:0").await.expect("sender socket");
         sender.connect(addr).await.expect("connect sender");
         (Arc::new(sender), receiver, addr)
+    }
+
+    fn sample_group_layout() -> ProtoEvent {
+        ProtoEvent::GroupLayout(roamkey_proto::GroupLayoutPart {
+            epoch: 3,
+            seq: 7,
+            part: 0,
+            parts: 1,
+            host_fp: [0xAB; 32],
+            entries: vec![roamkey_proto::GroupLayoutEntry {
+                fp: [0xCD; 32],
+                x: -1,
+                y: 0,
+                os: roamkey_proto::GroupOs::Macos,
+                name: "sample-a".into(),
+            }],
+        })
+    }
+
+    fn sample_group_control() -> ProtoEvent {
+        ProtoEvent::GroupControl(roamkey_proto::GroupControl {
+            id: 42,
+            op: roamkey_proto::GroupOp::Dismiss { round: 5 },
+        })
+    }
+
+    #[test]
+    fn connect_group_frames_decode_through_variable_codecs() {
+        let layout = sample_group_layout();
+        let bytes = roamkey_proto::encode_group_layout(&layout).expect("encode layout");
+        assert_eq!(
+            format!("{:?}", decode_proto_datagram(&bytes)),
+            format!("{:?}", Some(layout))
+        );
+
+        let control = sample_group_control();
+        let bytes = roamkey_proto::encode_group_control(&control).expect("encode control");
+        assert_eq!(
+            format!("{:?}", decode_proto_datagram(&bytes)),
+            format!("{:?}", Some(control))
+        );
+    }
+
+    #[test]
+    fn connect_unknown_group_op_is_skipped_without_error() {
+        let mut bytes =
+            roamkey_proto::encode_group_control(&sample_group_control()).expect("encode control");
+        // Byte 3 is the op; 200 is not a known op, so it is skipped as undecodable instead of panicking.
+        bytes[2] = 200;
+        assert!(decode_proto_datagram(&bytes).is_none());
+        // A truncated frame is likewise just skipped.
+        let layout = roamkey_proto::encode_group_layout(&sample_group_layout()).expect("encode");
+        assert!(decode_proto_datagram(&layout[..layout.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn group_frames_bypass_the_emulation_gate() {
+        // Group frames stay sendable when the peer disabled emulation (its Pong reports it unavailable).
+        assert!(sendable_without_emulation(&sample_group_layout()));
+        assert!(sendable_without_emulation(&sample_group_control()));
     }
 
     #[test]

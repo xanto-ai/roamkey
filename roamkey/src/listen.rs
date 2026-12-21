@@ -418,6 +418,8 @@ impl RoamKeyListener {
             ProtoEvent::FilePreview { .. } => roamkey_proto::encode_drag_preview(&event),
             ProtoEvent::Clipboard { .. } => encode_clipboard_event(&event),
             ProtoEvent::DisplayLayout { .. } => encode_display_layout_event(&event),
+            ProtoEvent::GroupLayout(_) => roamkey_proto::encode_group_layout(&event),
+            ProtoEvent::GroupControl(_) => roamkey_proto::encode_group_control(&event),
             _ => Ok(Vec::new()),
         };
         let bytes_owned = match bytes_owned {
@@ -1075,6 +1077,13 @@ fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     if tag == EventType::DisplayLayout as u8 {
         return decode_display_layout_event(bytes).ok();
     }
+    // Group layout/control frames; unknown op, wrong version or truncation count as undecodable and the caller skips them.
+    if tag == EventType::GroupLayout as u8 {
+        return roamkey_proto::decode_group_layout(bytes).ok();
+    }
+    if tag == EventType::GroupControl as u8 {
+        return roamkey_proto::decode_group_control(bytes).ok();
+    }
     decode_fixed_event(bytes).ok()
 }
 
@@ -1082,6 +1091,59 @@ fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
 mod tests {
     use super::*;
     use tokio::net::UdpSocket;
+
+    fn sample_group_layout() -> ProtoEvent {
+        ProtoEvent::GroupLayout(roamkey_proto::GroupLayoutPart {
+            epoch: 3,
+            seq: 7,
+            part: 0,
+            parts: 1,
+            host_fp: [0xAB; 32],
+            entries: vec![roamkey_proto::GroupLayoutEntry {
+                fp: [0xCD; 32],
+                x: -1,
+                y: 0,
+                os: roamkey_proto::GroupOs::Macos,
+                name: "sample-a".into(),
+            }],
+        })
+    }
+
+    fn sample_group_control() -> ProtoEvent {
+        ProtoEvent::GroupControl(roamkey_proto::GroupControl {
+            id: 42,
+            op: roamkey_proto::GroupOp::Dismiss { round: 5 },
+        })
+    }
+
+    #[test]
+    fn listen_group_frames_decode_through_variable_codecs() {
+        let layout = sample_group_layout();
+        let bytes = roamkey_proto::encode_group_layout(&layout).expect("encode layout");
+        assert_eq!(
+            format!("{:?}", decode_listen_datagram(&bytes)),
+            format!("{:?}", Some(layout))
+        );
+
+        let control = sample_group_control();
+        let bytes = roamkey_proto::encode_group_control(&control).expect("encode control");
+        assert_eq!(
+            format!("{:?}", decode_listen_datagram(&bytes)),
+            format!("{:?}", Some(control))
+        );
+    }
+
+    #[test]
+    fn listen_unknown_group_op_is_skipped_without_error() {
+        let mut bytes =
+            roamkey_proto::encode_group_control(&sample_group_control()).expect("encode control");
+        // Byte 3 is the op; 200 is not a known op, so it is skipped as undecodable instead of panicking.
+        bytes[2] = 200;
+        assert!(decode_listen_datagram(&bytes).is_none());
+        // A truncated frame is likewise just skipped.
+        let layout = roamkey_proto::encode_group_layout(&sample_group_layout()).expect("encode");
+        assert!(decode_listen_datagram(&layout[..layout.len() - 1]).is_none());
+    }
 
     async fn test_conn() -> ArcConn {
         Arc::new(UdpSocket::bind("127.0.0.1:0").await.expect("test socket"))
