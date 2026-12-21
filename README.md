@@ -1,20 +1,24 @@
 <h1>
-  <img src="assets/icons/png/mousehop-512.png" alt="Mousehop icon" width="72" height="72" align="middle">
-  &nbsp;Mousehop
+  <img src="assets/icons/png/roamkey-512.png" alt="RoamKey icon" width="72" height="72" align="middle">
+  &nbsp;RoamKey（漫键）
 </h1>
 
-[![CI](https://github.com/jondkinney/mousehop/actions/workflows/rust.yml/badge.svg)](https://github.com/jondkinney/mousehop/actions/workflows/rust.yml) [![Cachix](https://github.com/jondkinney/mousehop/actions/workflows/cachix.yml/badge.svg)](https://github.com/jondkinney/mousehop/actions/workflows/cachix.yml) [![Release](https://github.com/jondkinney/mousehop/actions/workflows/release.yml/badge.svg)](https://github.com/jondkinney/mousehop/actions/workflows/release.yml)
+[![CI](https://github.com/xanto-ai/roamkey/actions/workflows/rust.yml/badge.svg)](https://github.com/xanto-ai/roamkey/actions/workflows/rust.yml) [![Cachix](https://github.com/xanto-ai/roamkey/actions/workflows/cachix.yml/badge.svg)](https://github.com/xanto-ai/roamkey/actions/workflows/cachix.yml) [![Release](https://github.com/xanto-ai/roamkey/actions/workflows/release.yml/badge.svg)](https://github.com/xanto-ai/roamkey/actions/workflows/release.yml)
 
 [![license: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 
-> Mousehop is a fork of [lan-mouse](https://github.com/feschber/lan-mouse) by
-> Ferdinand Schober ([feschber](https://github.com/feschber)) and its
-> contributors. Forked in April 2026 and rebranded as Mousehop in May 2026,
-> it is a modified version distributed under the same GNU GPL-3.0-or-later
-> license. Huge thanks to the original author and contributors — see
-> [`NOTICE`](./NOTICE) for attribution details.
+> RoamKey is a modified version of [Mousehop](https://github.com/jondkinney/mousehop)
+> by Jon Kinney and the Mousehop contributors, which is itself a fork of
+> [lan-mouse](https://github.com/feschber/lan-mouse) by Ferdinand Schober
+> ([feschber](https://github.com/feschber)) and its contributors. Mousehop was
+> forked from lan-mouse in April 2026 and rebranded in May 2026; RoamKey was
+> forked from Mousehop and rebranded in December 2026. It is distributed under
+> the same GNU GPL-3.0-or-later license. Huge thanks to the original authors and
+> contributors — see [`NOTICE`](./NOTICE) for attribution details.
 
-Mousehop is a *cross-platform* mouse and keyboard sharing software similar to universal-control on Apple devices.
+**漫键**（RoamKey）是一款跨平台的局域网键鼠共享软件：用一套鼠标和键盘，在多台 Linux、macOS、Windows 电脑之间无缝切换，并同步剪贴板。
+
+RoamKey is a *cross-platform* mouse and keyboard sharing software similar to universal-control on Apple devices.
 It allows for using multiple PCs via a single set of mouse and keyboard.
 This is also known as a Software KVM switch.
 
@@ -28,15 +32,15 @@ Focus lies on performance, ease of use and a maintainable implementation that ca
 - _Now with a gtk frontend_
 
 <p align="center">
-    <img alt="The Mousehop main window: General settings, Outgoing Auto-Release threshold, paired peers, mDNS discovery, and Clipboard Privacy"
-         src="screenshots/mousehop-prefs.png"
+    <img alt="The RoamKey main window: General settings, Outgoing Auto-Release threshold, paired peers, mDNS discovery, and Clipboard Privacy"
+         src="screenshots/roamkey-prefs.png"
          width="420">
 </p>
 
 
 ## Encryption
 
-Mousehop encrypts all network traffic using the DTLS implementation provided by [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
+RoamKey encrypts all network traffic using the DTLS implementation provided by [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
 There are currently no mitigations in place for timing side-channel attacks.
 
 ## OS Support
@@ -68,11 +72,11 @@ For more detailed information about os support see [Detailed OS Support](#detail
 ### Android & IOS
 
 A proof of concept for an Android / IOS Application by [rohitsangwan01](https://github.com/rohitsangwan01) can be found [here](https://github.com/rohitsangwan01/lan-mouse-mobile).
-It can be used as a remote control for any device supported by Mousehop.
+It can be used as a remote control for any device supported by RoamKey.
 
 ## Installation
 
-> Mousehop is a young fork and is not yet packaged in distribution
+> RoamKey is a young fork and is not yet packaged in distribution
 > repositories (Arch, Fedora, nixpkgs). Until then, install from a release
 > binary, the Nix flake, or build from source.
 
@@ -86,46 +90,46 @@ It can be used as a remote control for any device supported by Mousehop.
     <summary>MacOS</summary>
 
 - Download the `.dmg` for your Mac (Intel or Apple Silicon) from the releases page
-- Open the `.dmg` and drag `Mousehop.app` into `Applications`
+- Open the `.dmg` and drag `RoamKey.app` into `Applications`
 - Launch the app — release builds are signed with a Developer ID and notarized by Apple, so it opens with no Gatekeeper prompt
-- Use the menu bar item to open the settings window or quit Mousehop. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
+- Use the menu bar item to open the settings window or quit RoamKey. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
 - Grant accessibility permissions in System Settings
-- While this Mac is controlling a peer, Mousehop automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
-- If the Mac nevertheless locks after a controlled peer sleeps or disconnects, Mousehop releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and Mousehop never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
+- While this Mac is controlling a peer, RoamKey automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
+- If the Mac nevertheless locks after a controlled peer sleeps or disconnects, RoamKey releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and RoamKey never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
 
 </details>
 
 <details>
     <summary>Windows</summary>
 
-- Download `mousehop-windows-x86_64.zip` from the releases page and extract it somewhere permanent — the GTK DLLs next to `mousehop.exe` are required, so keep the folder intact
-- Run `mousehop.exe`. No console window appears, and none has to stay open
+- Download `roamkey-windows-x86_64.zip` from the releases page and extract it somewhere permanent — the GTK DLLs next to `roamkey.exe` are required, so keep the folder intact
+- Run `roamkey.exe`. No console window appears, and none has to stay open
 
-**Notification area.** Closing the settings window does not quit Mousehop — it
+**Notification area.** Closing the settings window does not quit RoamKey — it
 hides to the notification area (the "system tray") and keeps sharing input.
 
 - Left-click the tray icon to show or hide the settings window
-- Right-click it for **Open Mousehop** / **Quit Mousehop**
+- Right-click it for **Open RoamKey** / **Quit RoamKey**
 - Quitting from that menu is the only thing that stops input sharing
 
 Windows 11 files new tray icons into the overflow flyout (the `^` chevron) by
-default. Drag the Mousehop icon out of the flyout and onto the taskbar to keep
+default. Drag the RoamKey icon out of the flyout and onto the taskbar to keep
 it visible, or find it under Settings → Personalization → Taskbar → Other system
 tray icons.
 
 **Start with Windows.** Press <kbd>Win</kbd>+<kbd>R</kbd>, run `shell:startup`,
-and drop a shortcut to `mousehop.exe` into the folder that opens.
+and drop a shortcut to `roamkey.exe` into the folder that opens.
 
-**Command line.** `mousehop.exe` is a GUI application, so it prints to the
-terminal only when you give it something to do — `mousehop.exe cli list`,
-`mousehop.exe --help`, `mousehop.exe daemon`. A plain `mousehop.exe` typed at a
+**Command line.** `roamkey.exe` is a GUI application, so it prints to the
+terminal only when you give it something to do — `roamkey.exe cli list`,
+`roamkey.exe --help`, `roamkey.exe daemon`. A plain `roamkey.exe` typed at a
 prompt stays silent and detached, so closing that terminal will not take the app
-with it; set `MOUSEHOP_LOG_LEVEL` (e.g. `debug`) to make a GUI launch log to the
+with it; set `ROAMKEY_LOG_LEVEL` (e.g. `debug`) to make a GUI launch log to the
 terminal anyway. As with any Windows GUI program, the prompt returns immediately
 rather than waiting for the command to finish.
 
 Crashes are recorded either way, at
-`%LOCALAPPDATA%\Mousehop\logs\panic.log`.
+`%LOCALAPPDATA%\RoamKey\logs\panic.log`.
 
 </details>
 
@@ -135,33 +139,33 @@ Crashes are recorded either way, at
 
 First make sure to [install the necessary dependencies](#installing-dependencies-for-development--compiling-from-source).
 
-Precompiled release binaries for Windows, MacOS and Linux are available in the [releases section](https://github.com/jondkinney/mousehop/releases).
+Precompiled release binaries for Windows, MacOS and Linux are available in the [releases section](https://github.com/xanto-ai/roamkey/releases).
 For Windows, the depenedencies are included in the .zip file, for other operating systems see [Installing Dependencies](#installing-dependencies-for-development--compiling-from-source).
 
-Alternatively, the `mousehop` binary can be compiled from source (see below).
+Alternatively, the `roamkey` binary can be compiled from source (see below).
 
 ### Installing desktop file, app icon and firewall rules (optional)
 ```sh
-# install mousehop (replace path/to/ with the correct path)
-sudo cp path/to/mousehop /usr/local/bin/
+# install roamkey (replace path/to/ with the correct path)
+sudo cp path/to/roamkey /usr/local/bin/
 
 # install app icon
 sudo mkdir -p /usr/local/share/icons/hicolor/scalable/apps
-sudo cp mousehop-gtk/resources/com.mousehop.Mousehop.svg /usr/local/share/icons/hicolor/scalable/apps
+sudo cp roamkey-gtk/resources/com.roamkey.RoamKey.svg /usr/local/share/icons/hicolor/scalable/apps
 
 # update icon cache
 gtk-update-icon-cache /usr/local/share/icons/hicolor/
 
 # install desktop entry
 sudo mkdir -p /usr/local/share/applications
-sudo cp com.mousehop.Mousehop.desktop /usr/local/share/applications
+sudo cp com.roamkey.RoamKey.desktop /usr/local/share/applications
 
 # when using firewalld: install firewall rule
-sudo cp firewall/mousehop.xml /etc/firewalld/services
+sudo cp firewall/roamkey.xml /etc/firewalld/services
 # -> enable the service in firewalld settings
 ```
 
-Instead of downloading from the releases, the `mousehop` binary
+Instead of downloading from the releases, the `roamkey` binary
 can be easily compiled via cargo or nix:
 
 ### Compiling and installing manually:
@@ -169,19 +173,19 @@ can be easily compiled via cargo or nix:
 # compile in release mode
 cargo build --release
 
-# install mousehop
-sudo cp target/release/mousehop /usr/local/bin/
+# install roamkey
+sudo cp target/release/roamkey /usr/local/bin/
 ```
 
 ### Compiling and installing via cargo:
 ```sh
 # will end up in ~/.cargo/bin
-cargo install --git https://github.com/jondkinney/mousehop
+cargo install --git https://github.com/xanto-ai/roamkey
 ```
 
 ### Compiling and installing via nix:
 ```sh
-# you can find the executable in result/bin/mousehop
+# you can find the executable in result/bin/roamkey
 nix-build
 ```
 ### Conditional compilation
@@ -324,7 +328,7 @@ the gtk frontend (see conditional compilation).
 <details>
     <summary>Gtk Frontend</summary>
 
-By default the gtk frontend will open when running `mousehop`.
+By default the gtk frontend will open when running `roamkey`.
 
 To connect a device you want to control, simply click the `Add` button and enter the hostname
 of the device.
@@ -345,11 +349,11 @@ If the device still can not be entered, make sure you have UDP port `4252` (or t
 The cli interface can be accessed by passing `cli` as a commandline argument.
 Use
 ```sh
-mousehop cli help
+roamkey cli help
 ```
  to list the available commands and
 ```sh
-mousehop cli <cmd> help
+roamkey cli <cmd> help
 ```
 for information on how to use a specific command.
 
@@ -358,53 +362,53 @@ for information on how to use a specific command.
 <details>
     <summary>Daemon Mode</summary>
 
-Mousehop can be launched in daemon mode to keep it running in the background (e.g. for use in a systemd-service).
+RoamKey can be launched in daemon mode to keep it running in the background (e.g. for use in a systemd-service).
 
 To do so, use the `daemon` subcommand:
 
 ```sh
-mousehop daemon
+roamkey daemon
 ```
 </details>
 
 ## Logs
 
-Mousehop always writes its log to a file as well as to stderr, so there is a record to inspect even when the app was started from the Dock, Finder, a login item or the Start menu (where stderr is discarded):
+RoamKey always writes its log to a file as well as to stderr, so there is a record to inspect even when the app was started from the Dock, Finder, a login item or the Start menu (where stderr is discarded):
 
 | OS | Directory |
 |---|---|
-| macOS | `~/Library/Logs/Mousehop/` |
-| Linux | `$XDG_STATE_HOME/mousehop/` (default `~/.local/state/mousehop/`) |
-| Windows | `%LOCALAPPDATA%\Mousehop\logs\` |
+| macOS | `~/Library/Logs/RoamKey/` |
+| Linux | `$XDG_STATE_HOME/roamkey/` (default `~/.local/state/roamkey/`) |
+| Windows | `%LOCALAPPDATA%\RoamKey\logs\` |
 
-The background service writes `mousehop.log` and the GUI writes `mousehop-gui.log`. Each file rotates at 20 MiB, keeping three older generations (`mousehop.log.1` is the newest), so the logs never use more than about 160 MiB in total. Crashes still go to `panic.log` in the same directory.
+The background service writes `roamkey.log` and the GUI writes `roamkey-gui.log`. Each file rotates at 20 MiB, keeping three older generations (`roamkey.log.1` is the newest), so the logs never use more than about 160 MiB in total. Crashes still go to `panic.log` in the same directory.
 
-- `MOUSEHOP_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`mousehop::capture`, `mousehop::emulation`, `mousehop_input_capture`).
-- `MOUSEHOP_LOG_FILE=0` turns the file off and logs to stderr only.
+- `ROAMKEY_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`roamkey::capture`, `roamkey::emulation`, `roamkey_input_capture`).
+- `ROAMKEY_LOG_FILE=0` turns the file off and logs to stderr only.
 
 ## Systemd Service
 
-In order to start mousehop with a graphical session automatically,
-the [systemd-service](service/mousehop.service) can be used:
+In order to start roamkey with a graphical session automatically,
+the [systemd-service](service/roamkey.service) can be used:
 
 Copy the file to `~/.config/systemd/user/` and enable the service:
 
 ```sh
-cp service/mousehop.service ~/.config/systemd/user
+cp service/roamkey.service ~/.config/systemd/user
 systemctl --user daemon-reload
-systemctl --user enable --now mousehop.service
+systemctl --user enable --now roamkey.service
 ```
 
-Choosing **Quit Mousehop** from the Linux tray stops the running user service
+Choosing **Quit RoamKey** from the Linux tray stops the running user service
 without disabling it. An enabled service therefore starts automatically again
 with the next graphical session.
 
 > [!Important]
-> Make sure to point `ExecStart=/usr/bin/mousehop daemon` to the actual `mousehop` binary (in case it is not under `/usr/bin`, e.g. when installed manually.
+> Make sure to point `ExecStart=/usr/bin/roamkey daemon` to the actual `roamkey` binary (in case it is not under `/usr/bin`, e.g. when installed manually.
 
 
 ## Configuration
-To automatically load clients on startup, the file `$XDG_CONFIG_HOME/mousehop/config.toml` is parsed.
+To automatically load clients on startup, the file `$XDG_CONFIG_HOME/roamkey/config.toml` is parsed.
 `$XDG_CONFIG_HOME` defaults to `~/.config/`.
 
 To create this file you can copy the following example config:
@@ -435,7 +439,7 @@ port = 4252
 position = "right"
 # hostname
 hostname = "iridium"
-# activate this client immediately when mousehop is started
+# activate this client immediately when roamkey is started
 activate_on_startup = true
 # optional list of (known) ip addresses
 ips = ["192.168.178.156"]
@@ -446,7 +450,7 @@ position = "left"
 # The hostname is optional: When no hostname is specified,
 # at least one ip address needs to be specified.
 hostname = "thorium"
-# ips are optional: peers running mousehop advertise every interface
+# ips are optional: peers running roamkey advertise every interface
 # over mDNS, so a hostname alone discovers them all
 # optional port
 port = 4252
@@ -471,7 +475,7 @@ This is a one-way alias, not a swap. Physical Control continues to act
 as Control, while Command no longer acts as the peer's Super/Windows
 key for that client. The setting can also be enabled with
 `command_as_ctrl = true` on the corresponding `[[clients]]` entry and
-is ignored when mousehop is running on a non-macOS sender.
+is ignored when roamkey is running on a non-macOS sender.
 
 ### Require a modifier to cross
 
@@ -479,7 +483,7 @@ Each outgoing client has an optional **Require Modifier to Cross** switch. When
 enabled, moving into that client's configured edge does nothing unless the
 selected modifier is currently held; with the modifier held, crossing behaves
 exactly like automatic crossing. Either the left or right key works. On
-backends that expose held-modifier state at the boundary, Mousehop checks it
+backends that expose held-modifier state at the boundary, RoamKey checks it
 before locking or hiding the pointer, so a blocked crossing rests at the local
 OS edge without a grab/release delay. This preflight is skipped entirely while
 the switch is off.
@@ -493,7 +497,7 @@ default is off, so existing clients retain automatic edge crossing.
 
 A peer with more than one address — e.g. a laptop wired *and* on Wi-Fi
 at the same time — advertises **every interface's** address over mDNS,
-so mousehop discovers them all without you pinning anything. By default
+so roamkey discovers them all without you pinning anything. By default
 it races them and uses whichever connects first, which can flap onto a
 slow Wi-Fi path. The GUI's **Connection Address** dropdown lists every
 candidate as `<ip> — Wired/Wi-Fi · <latency>` (the interface kind is
@@ -510,7 +514,7 @@ offers:
   current network only**. The pin is sticky (no silent failover) and is
   scoped by a network fingerprint (the default-gateway MAC), so a pin
   set at home doesn't break connectivity on a different LAN — there,
-  mousehop falls back to the base `mode`.
+  roamkey falls back to the base `mode`.
 
 `mode` persists on the `[[clients]]` entry; per-network pins persist
 under a `network_locks` table (keyed by network fingerprint, numeric
@@ -560,7 +564,7 @@ Files and folders copied in Finder (one or many, any size) can be pasted on anot
 
 Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** on the receiving device:
 
-1. Mousehop holds back the ⌘V and downloads the files into `~/Library/Caches/Mousehop/received/`.
+1. RoamKey holds back the ⌘V and downloads the files into `~/Library/Caches/RoamKey/received/`.
 2. It puts them on the pasteboard as regular file URLs, then sends the ⌘V on to the app, so Finder (or any app that accepts pasted files) copies them to the destination.
 3. If the download takes longer than 15 seconds, it doesn't paste automatically. Instead it shows a notification; press ⌘V again to paste.
 
@@ -632,7 +636,7 @@ a supported **input-emulation** *and* **input-capture** backend.
 
 A suitable backend is chosen automatically based on the active desktop environment / compositor.
 
-The following sections detail the emulation and capture backends provided by mousehop and their support in desktop environments / operating systems.
+The following sections detail the emulation and capture backends provided by roamkey and their support in desktop environments / operating systems.
 
 ### Input Emulation Support
 

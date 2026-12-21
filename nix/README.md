@@ -3,10 +3,10 @@
 ## Run
 
 ```bash
-nix run github:jondkinney/mousehop
+nix run github:xanto-ai/roamkey
 
 # With params
-nix run github:jondkinney/mousehop -- --help
+nix run github:xanto-ai/roamkey -- --help
 
 ```
 
@@ -16,26 +16,26 @@ Add input:
 
 ```nix
 inputs = {
-    mousehop.url = "github:jondkinney/mousehop";
+    roamkey.url = "github:xanto-ai/roamkey";
 }
 ```
 
-Optional: once a [cachix cache](https://app.cachix.org/cache/mousehop) is set up
+Optional: once a [cachix cache](https://app.cachix.org/cache/roamkey) is set up
 for this fork, add it as a binary cache for faster package installs.
 
 ```nix
 nixConfig = {
     extra-substituters = [
-        "https://mousehop.cachix.org/"
+        "https://roamkey.cachix.org/"
     ];
     extra-trusted-public-keys = [
-        # TODO: add the public key for the `mousehop` cachix cache once it
-        # exists, e.g. "mousehop.cachix.org-1:<public-key>"
+        # TODO: add the public key for the `roamkey` cachix cache once it
+        # exists, e.g. "roamkey.cachix.org-1:<public-key>"
     ];
 };
 ```
 
-Enable mousehop:
+Enable roamkey:
 
 ``` nix
 {
@@ -43,12 +43,12 @@ Enable mousehop:
   ...
 }: {
   # Add the Home Manager module
-  imports = [inputs.mousehop.homeManagerModules.default];
+  imports = [inputs.roamkey.homeManagerModules.default];
 
-  programs.mousehop = {
+  programs.roamkey = {
     enable = true;
     # systemd = false;
-    # package = inputs.mousehop.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # package = inputs.roamkey.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Optional configuration in nix syntax, see config.toml for available options
     # settings = { };
     };

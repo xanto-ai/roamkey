@@ -920,7 +920,7 @@ fn get_events(
             //
             //   1. Classic was the canonical scroll convention when
             //      the scroll wheel was invented; using it as the
-            //      wire format keeps Mousehop predictable for any
+            //      wire format keeps RoamKey predictable for any
             //      receiver, including non-natural-aware peers.
             //   2. Receivers opt into natural-feel via their own
             //      `natural_scroll` config, mirroring how libinput's
@@ -1032,7 +1032,7 @@ fn get_events(
     Ok(())
 }
 
-/// 按 Quartz 事件来源区分软件注入和普通输入。Mousehop 自身回放的
+/// 按 Quartz 事件来源区分软件注入和普通输入。RoamKey 自身回放的
 /// 移动仍要参与触边检测，才能从对端移回。回调中不查询进程路径。
 fn is_external_input(event: &CGEvent) -> bool {
     let pid = event.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID);
@@ -1060,7 +1060,7 @@ fn event_tap_callback(
         // forwarded pointer delta or snap the hidden cursor to the
         // edge again. The shared tag is the contract between the
         // daemon and this tap.
-        if is_mousehop_keep_awake_event(cg_ev)
+        if is_roamkey_keep_awake_event(cg_ev)
             || cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA)
                 == file_drag::CANCEL_TAG
         {
@@ -1418,7 +1418,7 @@ fn paste_hook_swallows(event_type: CGEventType, event: &CGEvent) -> bool {
     true
 }
 
-fn is_mousehop_keep_awake_event(event: &CGEvent) -> bool {
+fn is_roamkey_keep_awake_event(event: &CGEvent) -> bool {
     event.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA) == MACOS_KEEP_AWAKE_EVENT_TAG
 }
 
@@ -1449,7 +1449,7 @@ fn event_tap_thread(
     // secure event input, which disables our session event tap.
     // macOS never re-enables it on unlock — without this observer
     // the daemon survives the lock but the tap stays dead and
-    // mousehop silently stops capturing. Box-leak the refcon so the
+    // roamkey silently stops capturing. Box-leak the refcon so the
     // C side has a stable observer pointer; reclaim it after the run
     // loop exits.
     let unlock_ctx = Box::into_raw(Box::new(UnlockObserverCtx {
@@ -1945,12 +1945,12 @@ mod permission_tests {
             EventField::EVENT_SOURCE_USER_DATA,
             MACOS_KEEP_AWAKE_EVENT_TAG,
         );
-        assert!(is_mousehop_keep_awake_event(&event));
+        assert!(is_roamkey_keep_awake_event(&event));
 
         let untagged_source =
             CGEventSource::new(CGEventSourceStateID::Private).expect("untagged event source");
         let untagged = CGEvent::new(untagged_source).expect("untagged event");
-        assert!(!is_mousehop_keep_awake_event(&untagged));
+        assert!(!is_roamkey_keep_awake_event(&untagged));
     }
 }
 
@@ -2634,7 +2634,7 @@ mod modifier_tests {
 
 fn request_accessibility_permission() -> bool {
     // Silent check. The GUI owns the one-time user-visible prompt at
-    // startup (see mousehop_gtk::macos_privacy) so retries triggered by
+    // startup (see roamkey_gtk::macos_privacy) so retries triggered by
     // clicking the "Reenable" button don't pop a fresh Accessibility
     // alert every time.
     unsafe { AXIsProcessTrusted() }

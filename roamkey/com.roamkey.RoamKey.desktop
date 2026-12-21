@@ -1,0 +1,14 @@
+[Desktop Entry]
+Categories=Utility;
+Comment[en_US]=Mouse & Keyboard sharing via LAN
+Comment=Mouse & Keyboard sharing via LAN
+Comment[de_DE]=Maus- und Tastaturfreigabe über LAN
+Comment[zh_CN]=通过局域网共享键盘和鼠标
+Exec=roamkey
+Icon=com.roamkey.RoamKey
+Name[en_US]=RoamKey
+Name=RoamKey
+Name[zh_CN]=漫键
+StartupNotify=true
+Terminal=false
+Type=Application

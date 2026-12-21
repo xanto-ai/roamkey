@@ -47,7 +47,7 @@ use input_event::{
 use crate::{CaptureEvent, normalize_cursor_in_layout};
 
 use super::{
-    Capture as MousehopInputCapture, Position,
+    Capture as RoamKeyInputCapture, Position,
     error::{CaptureError, LibeiCaptureCreationError},
 };
 
@@ -376,7 +376,7 @@ async fn connect_to_eis(
     // create ei context
     let context = ei::Context::new(stream)?;
     let (conn, event_stream) = context
-        .handshake_tokio("com.mousehop.Mousehop", ContextType::Receiver)
+        .handshake_tokio("com.roamkey.RoamKey", ContextType::Receiver)
         .await?;
 
     Ok((context, conn, event_stream))
@@ -977,7 +977,7 @@ async fn handle_ei_event(
 }
 
 #[async_trait]
-impl MousehopInputCapture for LibeiInputCapture {
+impl RoamKeyInputCapture for LibeiInputCapture {
     async fn create(&mut self, pos: Position) -> Result<(), CaptureError> {
         let _ = self
             .notify_capture

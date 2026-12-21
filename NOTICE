@@ -1,16 +1,28 @@
-Mousehop
-========
+RoamKey (漫键)
+==============
 
-Mousehop is a fork of lan-mouse (https://github.com/feschber/lan-mouse).
+RoamKey is a modified version of Mousehop
+(https://github.com/jondkinney/mousehop), which is itself a fork of
+lan-mouse (https://github.com/feschber/lan-mouse).
 
 Original work Copyright (C) 2022 Ferdinand Schober and the lan-mouse
 contributors. Licensed under the GNU General Public License, version 3
 or (at your option) any later version.
 
-This is a modified version. The project was forked beginning in April
-2026 and rebranded as "Mousehop" in May 2026. Modifications for the
-Mousehop fork are Copyright (C) 2026 Jon Kinney and the Mousehop
+Mousehop modifications: the project was forked from lan-mouse beginning
+in April 2026 and rebranded as "Mousehop" in May 2026. Modifications for
+the Mousehop fork are Copyright (C) 2026 Jon Kinney and the Mousehop
 contributors, and are likewise licensed under the GNU General Public
 License, version 3 or any later version.
+
+RoamKey modifications: this is a modified version. It was forked from
+Mousehop and rebranded as "RoamKey" on 2026-12-21. Modifications for the
+RoamKey fork are Copyright (C) 2026 the RoamKey contributors, and are
+likewise licensed under the GNU General Public License, version 3 or any
+later version. The complete corresponding source code is available at
+https://github.com/xanto-ai/roamkey.
+
+"Mousehop" and "lan-mouse" are the names of their respective upstream
+projects; RoamKey is not affiliated with or endorsed by them.
 
 See the LICENSE file for the full text of the license.

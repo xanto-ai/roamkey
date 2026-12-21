@@ -88,11 +88,11 @@ mod tests {
     use super::*;
 
     /// Touches the real general pasteboard, so it only runs on request:
-    /// `cargo test -p mousehop-input-capture -- --ignored pasteboard`.
+    /// `cargo test -p roamkey-input-capture -- --ignored pasteboard`.
     #[test]
     #[ignore]
     fn pasteboard_file_urls_round_trip() {
-        let dir = std::env::temp_dir().join(format!("mousehop-pb-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("roamkey-pb-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("folder")).unwrap();
         std::fs::write(dir.join("报告 1.txt"), b"x").unwrap();
         let paths = vec![dir.join("报告 1.txt"), dir.join("folder")];
