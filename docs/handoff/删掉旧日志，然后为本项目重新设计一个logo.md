@@ -1,24 +1,19 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-22 09:21
+- 更新时间：2026-12-22 12:48
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：8 项
+- 尚未说明的改动：3 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（8 项）
+## 尚未说明的改动（3 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
-- 配置：`.github/workflows/cachix.yml`（mousehop）
-- 配置：`.github/workflows/ci.yml`（mousehop）
-- 配置：`.github/workflows/release-plz.yml`（mousehop）
-- 配置：`.github/workflows/release.yml`（mousehop）
-- 配置：`.github/workflows/workflow-drift-check.yml`（mousehop）
-- 配置：`roamkey/src/testdata/legacy-config-center.toml`（mousehop）
-- 配置：`roamkey/src/testdata/legacy-config-left.toml`（mousehop）
-- 配置：`roamkey/src/testdata/legacy-config-right.toml`（mousehop）
+- 配置项：`jobs.check.steps`（`.github/workflows/ci.yml`）（mousehop）
+- 配置项：`jobs.check.strategy.matrix.os`（`.github/workflows/ci.yml`）（mousehop）
+- 配置项：`jobs.windows-release-build.steps`（`.github/workflows/release.yml`）（mousehop）
 <!-- xanto-handoff:end -->
 
 # 交接：清理旧日志、新标志、动图教程与 GitHub 开源发布
@@ -30,21 +25,27 @@
 - 新标志：一枚键帽分成左右两台电脑，指针正跨过中缝，左深蓝、右琥珀。
 - 介绍页：英文与简体中文两版，七段动图。原来的长手册移到 `docs/GUIDE.md`。
 - 公开仓库：[xanto-ai/roamkey](https://github.com/xanto-ai/roamkey)，许可证 GPL-3.0-or-later，与上游相同。
+- 第一个公开版本：[RoamKey 0.19.0](https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0)，含 Mac 与 Windows 安装包，用公司证书签名。用户 2026-12-22 确认公司同意在签名里公开公司名称。
 
 ## 改动范围
 
-- 本地仓库 `/Volumes/Data/workspace/tool/mousehop`，分支 `fix/macos-stale-modifiers-double-click`，提交 `e733936`、`0570657`、`8596862`、`7690eab`、`67127ee`、`1689d47`、`8874d40`、`f20038b`、`9d0a0aa`、`0032de8`、`5b025b2`、`3824478`。这个分支本身没有推送，公开仓库里是整理过的版本。
+- 本地仓库 `/Volumes/Data/workspace/tool/mousehop`，分支 `fix/macos-stale-modifiers-double-click`，提交 `e733936`、`0570657`、`8596862`、`7690eab`、`67127ee`、`1689d47`、`8874d40`、`f20038b`、`9d0a0aa`、`0032de8`、`5b025b2`、`3824478`、`e6d6eee`、`4ce847a`，以及只改交接说明的提交。这个分支本身没有推送，公开仓库里是整理过的版本。
   - 标志：`roamkey-gtk/resources/com.roamkey.RoamKey.svg`、`roamkey/assets/com.roamkey.RoamKey.svg`（两份相同）、`roamkey-gtk/resources/icons/roamkey-tray.svg`、`assets/icons/png/roamkey-512.png`。
   - 介绍页：`README.md`、`docs/readme/README.zh-CN.md`、`docs/GUIDE.md`、`screenshots/roamkey-prefs.png`。
   - 动图：成品在 `docs/assets/tour/`，源文件在 `docs/tour/`，界面录制工具 `roamkey-gtk/examples/ui_tour.rs`。
+  - 安装包：`scripts/package-macos.sh`、`scripts/packaging/windows_layout.py`、新文件 `scripts/packaging/licenses.py`（把许可证放进安装包）；版本号改为 0.19.0。
   - 发布：`NOTICE`、`RELEASING.md`、`.github/workflows/`、`scripts/publish-public.py`；测试样例配置移到 `roamkey/src/testdata/`。
-- GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `33ddbeb1fb98c6c714326e452d8f1d233aafbac6`，对应本地 `3824478`。原有的 `xanto-ai/mousehop` 没有动。
+- GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `e235d97110a23bd0b28ea8197cda0ef87392cd07`，对应本地 `4ce847a`。标签 `v0.19.0` 指向 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`，对应本地 `e6d6eee`，安装包就是用它构建的；`main` 只比它多一项测试写法的修正。原有的 `xanto-ai/mousehop` 没有动。
 - 三台 Mac（right、center、left）：只动了 `~/Library/Logs/Mousehop/` 与 `~/Library/Logs/RoamKey/`。Windows 电脑没有动。
 
 ## 需要你动手的事项
 
-- 决定要不要在 GitHub 上发布安装包。在哪做：`xanto-ai/roamkey` 的 Releases；做什么：上传签名后的 Mac 与 Windows 安装包，并把介绍页“安装”一节改成下载链接；不做会怎样：访客只能自己从源码构建，尝试的人会少很多。注意：安装包的签名会公开证书上的公司名称。
-- 决定何时出新版并升级电脑。新标志只在代码里，电脑上装的 0.18.1 仍是旧图标。
+- 给自己的电脑升级到 0.19.0。在哪做：每台 Mac 与 Windows 电脑；做什么：退出漫键，从发布页下载安装包，装到旧版上；不做会怎样：继续是 0.18.1 和旧图标，不影响使用。所有电脑要装同一版本。
+- 决定是否开发“检查新版”功能。现在漫键不会提示有新版，用户只能自己去 GitHub 看。
+- `.github/workflows/release.yml`、`release-flatpak.yml`、`aur-publish.yml`、`release-update-metainfo.yml`、`release-update-site.yml`：新增运行条件，读 GitHub 仓库变量 `RELEASE_BUILD_ENABLED`。
+  - 在哪填：`xanto-ai/roamkey` 的 Settings → Secrets and variables → Actions → Variables；只有这一处，不分环境；不是密钥。
+  - 含义：设为 `true` 后，每次发布都会自动打包并上传。默认不设置，流程显示为“已跳过”；手动运行不受影响。
+  - 注意：自动打的包没有公司签名，会和正式安装包放在一起，不建议打开。
 - `.github/workflows/release-plz.yml`：新增运行条件，读 GitHub 仓库变量 `RELEASE_PLZ_ENABLED`。
   - 在哪填：`xanto-ai/roamkey` 的 Settings → Secrets and variables → Actions → Variables；只有这一处，不分环境；不是密钥。
   - 含义：设为 `true` 后才自动发布版本。默认不设置，流程显示为“已跳过”，不影响使用。
@@ -71,6 +72,13 @@
 2. 运行 `scripts/publish-public.py`。应看到：“检查通过”和提交号；命中敏感内容会列出并停止。
 3. 运行 `scripts/publish-public.py --push`。应看到：`main -> main`，且不需要强制推送。
 
+发布新版安装包（步骤也写在 `RELEASING.md`）：
+
+1. 改版本号、更新日志和两份介绍页里的下载链接，提交。
+2. 运行 `scripts/publish-public.py` 得到公开版提交号，从这个提交导出干净副本，在副本里跑测试并运行 `scripts/package-windows.sh`、`scripts/package-macos.sh`。应看到：测试 0 失败，`target/packages/` 里有两个名称不带 `unsigned` 的安装包。
+3. 签名所需的环境变量见 `RELEASING.md`。Windows 签名要求打包机的桌面上 SimplySign 已登录；闲置后第一次签名可能超时，重试一次即可。
+4. 给同一个提交打标签，在 GitHub 上先建草稿、上传安装包和 `SHA256SUMS.txt`，核对校验值后再公开，最后运行 `scripts/publish-public.py --push`。
+
 ## 怎么验证
 
 1. 打开 [项目主页](https://github.com/xanto-ai/roamkey)：标志、七段动图正常显示并循环播放，右侧显示 GPL-3.0 license。
@@ -78,10 +86,13 @@
 3. 重新编译后打开程序：程序坞、菜单栏图标是新标志。
 4. 在任意一台 Mac 上运行 `grep -acE 'key: ?[0-9]+' ~/Library/Logs/RoamKey/*`：每个文件都是 0。
 
+5. 从 [下载页](https://github.com/xanto-ai/roamkey/releases) 下载安装包，与 `SHA256SUMS.txt` 对照；Mac 打开时没有安全警告。
+
 ## 怎么退回去
 
 - 标志与介绍页：还原上面列出的本地提交，再运行发布脚本。
 - 公开仓库：可在 GitHub 上改为私有或删除；但已经公开过的内容可能已被别人复制，收不回来。
+- 0.19.0 安装包：可在 GitHub 上删除这个版本，并还原介绍页的下载链接；已被别人下载的收不回来。
 - 旧日志：已删除，不可恢复。
 
 ## 关键决定
@@ -91,7 +102,7 @@
 - 我们自己的提交在公开版里做了整理：去掉 `specs/`、`.specify/`、`docs/handoff/`，因为里面有公司名、内部电脑情况和对话原话；作者改为 GitHub 账号的匿名邮箱，不公开工作邮箱。本地分支不受影响。
 - 新建独立仓库，没有沿用 GitHub 的 fork 关系；来源在介绍页和 `NOTICE` 里写明。
 - 动图用 WebP 格式，与 orca 相同，比 GIF 清晰且小。漫键窗口全部由真实界面生成，桌面和其他应用是示意画面，页面上已注明。
-- 介绍页如实写明：没有安装包、Windows 传文件有待更多实测、Linux 的排列功能没有测过。
+- 介绍页如实写明：不会自动更新、Windows 传文件有待更多实测、Linux 的排列功能没有测过。
 
 ## 风险与未完成
 
@@ -104,7 +115,9 @@
 - 新版 macOS 会给小尺寸的传统图标垫一层灰底，旧标志也一样；要去掉需改用苹果新的图标格式，本次没有做。
 - 菜单栏与托盘图标用程序实际的渲染方式出图检查过，没有在 Windows 和 Linux 的真实托盘里看过。
 - 本机 `~/Library/Logs/Mousehop/` 里留下 `ping-monitor.sh`、`ping-pro.log`，是 12 月上旬的网络测速记录，没有按键内容，没有删。
-- 长文字剪贴板功能正由另一个会话开发，未提交，公开版不含。做完后要把两份介绍页里的“4 KiB”改掉。
+- 长文字剪贴板功能已由另一个任务做完，但没有提交，也没有在两台真实电脑之间测过，所以 0.19.0 不含。见 `docs/handoff/在主设备中的剪贴版，复制了大段字符串，到当前机器，却复制不过来查明原因.md`。
+- 没有在真实电脑上完整走过 0.18.1 覆盖安装到 0.19.0；Windows 只核对了签名并运行过 `--version`，没有打开窗口。
+- 少数 Rust 依赖库的源码包本身没带许可证全文，安装包里只列出了名称、许可证类型和源码地址。
 
 ## 证据
 
@@ -112,10 +125,17 @@
 - 标志：16 像素到 512 像素、深浅背景都渲染查看过；按介绍页步骤构建 macOS 应用成功，系统取到的应用图标是新标志。
 - 公开版代码：导出干净副本，在 macOS 上格式、静态检查通过，测试 1286 项通过、0 失败、1 项忽略。
 - 隐私：对全部待公开提交与文件扫描，没有密钥、真实地址、设备名、姓名、工作邮箱。另取本机配置里的 4 个真实证书指纹反查公开仓库全部历史，重合 0 个。
-- 自动测试：公开仓库提交 `33ddbeb1fb98c6c714326e452d8f1d233aafbac6` 全部通过（[运行记录](https://github.com/xanto-ai/roamkey/actions/runs/51116811972)）。
+- 自动测试：公开仓库 `main` 当前提交 `e235d97110a23bd0b28ea8197cda0ef87392cd07` 全部通过（[运行记录](https://github.com/xanto-ai/roamkey/actions/runs/51169861705)）。
   - Linux：1161 项通过、0 失败、1 项跳过。
   - Windows：1194 项通过、0 失败、3 项跳过；其中一项是“风险与未完成”里写的已知问题，另两项会弹出窗口，默认不跑。
   - Apple 芯片 Mac：1286 项通过、0 失败、1 项跳过。
+  - 标签 `v0.19.0` 那一轮，Linux 和 Mac 通过，Windows 有 1 项失败：`fastest_switch_blocked_while_pointer_on_client` 的写法在刚开机的机器上会算错时间。正式代码没有同类写法，安装包不受影响；测试已在 `4ce847a` 修正。
+- 0.19.0 安装包：
+  - 从公开提交 `c866b3acdab2a862f7fc5ae60cd08d52265f5985` 的干净副本构建，打包前测试 1286 项通过、0 失败；程序自报的提交号与标签一致。
+  - Mac：通过苹果公证；用独立设置目录实际启动过，窗口正常打开，系统取到的是新图标。
+  - Windows：在真机上核对签名有效、带时间戳，版本与图标正确。
+  - 隐私：两个安装包里只出现签名中的公司信息（公司名称、所在省市、统一社会信用代码），没有姓名、邮箱、本机路径和内网地址。
+  - 发布后以未登录身份重新下载，校验值与本地一致；五个自动打包流程都显示“已跳过”。
 - 动图：13 个文件都从 GitHub 下载核对过；用浏览器打开英文与中文页面截图，动图正常显示。
 
 ## 人工补充
