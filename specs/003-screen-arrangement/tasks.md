@@ -209,8 +209,10 @@ description: "屏幕排列画布 的任务清单"
 **Independent Test**: 主控端连着两到三台电脑，拖动方块后立刻用鼠标验证穿越方向
 
 - [ ] T058 [US1] 验证 US1 场景 1：把默认在右侧的 B 拖到主控端左边，对齐左侧宫格，鼠标改从左边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
-- [ ] T059 [US1] 验证 US1 场景 2：拖到上方或下方后鼠标从上边缘或下边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
-- [ ] T060 [US1] 验证 US1 场景 3：三台电脑，拖到另一台上松手后两台交换位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T059 [US1] 验证 US1 场景 2：拖到上方或下方后鼠标从上边缘或下边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：left 放到 center 上方后真机从上边缘进入通过（acceptance.md 第 8 节）；主控端自己的上下边缘要实体鼠标
+- [ ] T060 [US1] 验证 US1 场景 3：三台电脑，拖到另一台上松手后两台交换位置；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：对调后真机进入正确（acceptance.md 第 8 节）；用鼠标在画布上拖动未测
 - [ ] T061 [US1] 验证 US1 场景 4：拖动中虚线框实时标出落点，松手后方块落在这个位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：截图与单元测试有，真实鼠标拖动还没有测，见 `acceptance.md` 第 5 节**
 - [ ] T062 [US1] 验证 US1 场景 5：拖到离所有电脑都很远的空白处松手，落在最近的紧挨其他电脑的位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：只有单元测试，真实鼠标拖动还没有测，见 `acceptance.md` 第 5 节**
 - [ ] T063 [US1] 验证 US1 场景 6："主控端–B–C"一排，把 B 拖走后 C 自动补位，所有电脑仍连成一片；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
@@ -223,7 +225,8 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 给两台电脑设不同的壁纸，检查主控端画布上的方块
 
-- [ ] T064 [US2] 验证 US2 场景 1：B 的方块背景是它壁纸的虚化效果，显示 B 的计算机名；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用样本图测过，真实桌面壁纸的联测还没有做，见 `acceptance.md` 第 5 节**
+- [ ] T064 [US2] 验证 US2 场景 1：B 的方块背景是它壁纸的虚化效果，显示 B 的计算机名；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：真实桌面背景的取色已送达主控端（acceptance.md 第 8 节）；真实画面没有人看过
 - [x] T065 [US2] 验证 US2 场景 2：主控端自己的方块带有明确的"主控端"标记；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：截图通过，见 `acceptance.md` 第 5 节
 - [ ] T066 [US2] 验证 US2 场景 3：B 换壁纸后不超过 1 分钟，主控端画布上的方块更新；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用样本图换图测过（18.6 秒），真实更换桌面壁纸还没有测，见 `acceptance.md` 第 5 节**
@@ -240,13 +243,18 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 三台电脑排成一排，鼠标从第一台一路移到第三台再返回
 
-- [ ] T069 [US3] 验证 US3 场景 1：A、B、C 一排，鼠标从 A 进入 B 再越过 B 的右边缘进入 C，可以用主控端的键鼠操作 C；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
-- [ ] T070 [US3] 验证 US3 场景 2：在 C 上向左依次越过 C、B 的左边缘回到 B、A；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
-- [ ] T071 [US3] 验证 US3 场景 3：几行几列时越过共用的边进入相邻电脑，进入位置与离开位置按比例对应；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
-- [ ] T072 [US3] 验证 US3 场景 4：没有相邻电脑的一侧，鼠标停在屏幕内；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T069 [US3] 验证 US3 场景 1：A、B、C 一排，鼠标从 A 进入 B 再越过 B 的右边缘进入 C，可以用主控端的键鼠操作 C；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：被控端真机通过（acceptance.md 第 8 节）；只差用实体鼠标推过主控端边缘
+- [ ] T070 [US3] 验证 US3 场景 2：在 C 上向左依次越过 C、B 的左边缘回到 B、A；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：被控端真机通过（acceptance.md 第 8 节）；只差用实体鼠标推过主控端边缘
+- [ ] T071 [US3] 验证 US3 场景 3：几行几列时越过共用的边进入相邻电脑，进入位置与离开位置按比例对应；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：真机上下、左右换台位置对应（两台屏幕一样大）；分辨率不同的情形只有模拟
+- [x] T072 [US3] 验证 US3 场景 4：没有相邻电脑的一侧，鼠标停在屏幕内；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 acceptance.md 第 8 节
 - [x] T073 [US3] 验证 US3 场景 5：连接 8 台时画布自动缩放到全部可见、仍可拖动、不出现"已发现，等待排列"；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：多实例（8 台）与截图通过，见 `acceptance.md` 第 5 节
-- [ ] T074 [US3] 验证 US3 场景 6：A、B、C 一排，在 C 上复制文字、回到 A 粘贴出同一段文字；记录到 `specs/003-screen-arrangement/acceptance.md` **未测：要用系统剪贴板，安排在夜里真机，见 `acceptance.md` 第 5 节**
+- [x] T074 [US3] 验证 US3 场景 6：A、B、C 一排，在 C 上复制文字、回到 A 粘贴出同一段文字；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 acceptance.md 第 8 节
 
 ---
 
@@ -256,7 +264,8 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 排好后重启主控端应用，再把一台被控端关机后开机
 
-- [ ] T075 [US4] 验证 US4 场景 1：主控端应用或电脑重启后排列完全一致；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：应用重启测过，整机重启没有测，见 `acceptance.md` 第 5 节**
+- [ ] T075 [US4] 验证 US4 场景 1：主控端应用或电脑重启后排列完全一致；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：真机上重启程序后排列不变（acceptance.md 第 8 节）；整机重启未测
 - [x] T076 [US4] 验证 US4 场景 2：被控端离线时方块变灰标"离线"、位置保留，鼠标不进入它；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：多实例通过，见 `acceptance.md` 第 5 节
 - [x] T077 [US4] 验证 US4 场景 3：离线电脑重新上线后回到原位置并恢复可用，无需操作；记录到 `specs/003-screen-arrangement/acceptance.md`
@@ -274,7 +283,8 @@ description: "屏幕排列画布 的任务清单"
 
 - [x] T079 [US5] 验证 US5 场景 1：在 B 上点"改由这台电脑做主控端"后 B 成为主控端、A 变为被控端，三台相对位置不变；B 上 A、C 不出现"等待你允许"、直接连上且 `entered` 为真（托管推导 T14）；之后新起的一台在 B 上照常为"等待你允许"；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：多实例通过，见 `acceptance.md` 第 5 节
-- [ ] T080 [US5] 验证 US5 场景 2：用 B 的鼠标越过与 A、C 相邻的边缘，进入并操作 A 和 C；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T080 [US5] 验证 US5 场景 2：用 B 的鼠标越过与 A、C 相邻的边缘，进入并操作 A 和 C；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：部分：模拟通过；要用被控电脑自己的实体鼠标，未测
 - [x] T081 [US5] 验证 US5 场景 3：A 的窗口显示"已连接到主控端"和 B 的名称；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：多实例与截图通过，见 `acceptance.md` 第 5 节
 
@@ -307,7 +317,8 @@ description: "屏幕排列画布 的任务清单"
 - [x] T085 [P] 修改 `DOC.md`：能力位与事件 32–36 的说明（含版本字节与长度 12、10、12）、重发规则、与旧版本共存；广播新增的 `wp`、`r` 与体积预算；配置新键里 `dismissed` 同时装"移除"与"忽略"、`handover_approved` 的含义（换主控端继承的"已允许"）；测试用环境变量 L05–L08、dummy 脚本与日志的新增内容
   - 结果（2026-12-21）：已写，主 Agent 审过
 - [ ] T086 验证 spec 的边界情形与成功标准中本机能做到的（多显示器算一格、分辨率不同按比例、拖动中掉线仍完成落位、排列改变时鼠标留在当前电脑、30 台放大与平移、同名补尾号、界面为从右到左书写的语言时画布不镜像（截图）、壁纸隐私；SC-001–SC-007 能在本机做的部分，其中 SC-003 用 T052 的测量入口记下 16 台时每帧重绘耗时，16 台用隔离实例与截图工具的假数据并注明，真机手感夜里补看）；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：本机能做的已做，依赖真实指针与真人操作的没有测，见 `acceptance.md` 第 5 节**
-- [ ] T087 把研究记录未确认事项 U1–U11 的实际结论（夜里真机、Windows、本机各自看到的）逐条写入 `specs/003-screen-arrangement/acceptance.md`；与 FR-019 的出入（如果文件拖拽换目标做不到）在这里如实写明并告知用户 **部分：白天能得出的结论已写在 `acceptance.md` 第 7 节，其余等夜里真机**
+- [x] T087 把研究记录未确认事项 U1–U11 的实际结论（夜里真机、Windows、本机各自看到的）逐条写入 `specs/003-screen-arrangement/acceptance.md`；与 FR-019 的出入（如果文件拖拽换目标做不到）在这里如实写明并告知用户
+  - 状态（2026-12-22）：完成：U1–U11 已逐条写明（U2、U4 有真机结论；U1、U3、U5、U6 等写明未测与原因），与 FR-019 的出入写在 acceptance.md 第 7 节
 - [x] T088 质量门：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features`（相对 T001 的基线不新增告警）、`cargo build --workspace`、`cargo test --workspace`、三种 Windows 编译检查；结果写入 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：全部通过，见 `acceptance.md` 第 2 节
 - [x] T089 由未参与实施的子代理（Opus）做只读复核：对照 `spec.md` 的 25 条功能需求、26 条验收场景、7 条成功标准与 `acceptance.md` 逐条核对，重点看换目标时有没有卡键的路径、换主控端与跟随有没有绕过信任规则的路径（含 002 的粘性记忆与数据门槛）、有没有不经"允许"就进排列、建连接或共享数据的路径（含移除后再发现、换主控端继承的 `handover_approved`、在设置里删掉连接）、旧版本对端是否照旧可用；结论写入 `specs/003-screen-arrangement/acceptance.md`

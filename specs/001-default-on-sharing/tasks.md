@@ -69,9 +69,12 @@ description: "开箱即用——共享能力默认全开 的任务清单"
 **Independent Test**: 两份全新的实例建立连接后，配置里四个共享开关为真；一端复制的文字另一端能粘贴
 
 - [x] T007 [US1] 修改 `roamkey/src/service.rs`：新建连接用 F01、新授权用 F02（C06、C07）；处理 C01–C05 并在改动后保存配置（含 C08）；发出 E01–E04；启动时按 `launch_at_login` 核对开机自启登记；文件相关的权限判断改看文件开关；接收剪贴板帧时按内容类型判断
-- [ ] T008 [US1] 验证 US1 场景 1、2：两台全新连接的电脑互相复制粘贴文字，过程中不打开任何开关；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：未测，留到夜里 3:00 之后；本机已测的部分见 acceptance.md 第 4、9 节**
-- [ ] T009 [US1] 验证 US1 场景 3：隐私名单里的应用复制的内容不会同步出去；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：未测，留到夜里 3:00 之后；原因见 acceptance.md 第 9 节**
-- [ ] T010 [US1] 验证 US1 场景 4：关闭某台电脑的剪贴板共享后不再同步，重启后仍保持；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：部分：保存与重启后保持已在本机实测；真实同步留到夜里 3:00 之后**
+- [x] T008 [US1] 验证 US1 场景 1、2：两台全新连接的电脑互相复制粘贴文字，过程中不打开任何开关；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：通过，见 acceptance.md 第 12 节
+- [x] T009 [US1] 验证 US1 场景 3：隐私名单里的应用复制的内容不会同步出去；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：通过，见 acceptance.md 第 12 节
+- [x] T010 [US1] 验证 US1 场景 4：关闭某台电脑的剪贴板共享后不再同步，重启后仍保持；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：通过，含重启后保持，见 acceptance.md 第 12 节
 
 **Checkpoint**: 文字剪贴板默认可用
 
@@ -99,8 +102,10 @@ description: "开箱即用——共享能力默认全开 的任务清单"
 - [x] T024 [US2] 修改 `roamkey-gtk/src/key_object.rs`：文件开关与是否支持文件传输的属性
 - [x] T025 [US2] 修改 `roamkey-gtk/src/key_object/imp.rs`：上述属性的定义
 - [x] T026 [US2] 修改 `roamkey-gtk/src/window.rs`：发送 C01–C05；按 E01–E04 更新界面与提示；去掉"请手动重启"的对话框（改由权限引导窗口负责）
-- [ ] T027 [US2] 验证 US2 场景 1：新连接上把文件从一台拖到另一台，期间不打开任何开关；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：未测，留到夜里 3:00 之后，且取决于系统授权（研究记录 Q22）**
-- [ ] T028 [US2] 验证 US2 场景 2：新连接上复制文件到另一台粘贴；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：未测，留到夜里 3:00 之后，且取决于系统授权（研究记录 Q22）**
+- [ ] T027 [US2] 验证 US2 场景 1：新连接上把文件从一台拖到另一台，期间不打开任何开关；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：部分：传输用测试键鼠测过；要有人用实体鼠标在主控端拖起文件，装上安装包后测
+- [ ] T028 [US2] 验证 US2 场景 2：新连接上复制文件到另一台粘贴；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：部分：三台 Mac 之间用测试键鼠与隔离剪贴板测过；在访达里真的按 ⌘V 未测，装上安装包后测
 - [ ] T029 [US2] 验证 US2 场景 3：对方不支持文件传输时，键鼠和文字剪贴板照常，界面明确说明；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：部分：截图与两个方向的单元测试；真机部分需要 Windows 电脑，未测**
 
 **Checkpoint**: 文件共享默认可用且可单独关闭
@@ -140,7 +145,8 @@ description: "开箱即用——共享能力默认全开 的任务清单"
 - [x] T043 [US4] 修改 `roamkey/src/lib.rs`：声明 `notify`、`autostart` 两个模块
 - [x] T044 [US4] 修改 `roamkey-gtk/resources/window.ui`：在通用分组里加入"开机自动启动"开关（X05、X06）
 - [x] T045 [US4] 修改 `roamkey-gtk/src/window/imp.rs`：开机自启开关的模板子控件与信号
-- [ ] T046 [US4] 验证 US4 场景 1、2：重启并登录后应用自动在后台启动、不弹主窗口，原有连接自行恢复；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：部分：登记项的写入与内容已在本机隔离实测；真实重新登录未测**
+- [ ] T046 [US4] 验证 US4 场景 1、2：重启并登录后应用自动在后台启动、不弹主窗口，原有连接自行恢复；记录到 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-22）：未测：要真的重新登录一次，会打断用户的登录会话；装上安装包后测
 - [ ] T047 [US4] 验证 US4 场景 3：关闭"开机自动启动"后不再自动启动；记录到 `specs/001-default-on-sharing/acceptance.md`　**状态（2026-12-21）：部分：关闭即删除登记项并保持已在本机隔离实测；真实重新登录未测**
 
 **Checkpoint**: 被控端重启后不需要人去打开应用
