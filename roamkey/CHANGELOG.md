@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - copying longer text in Chinese and other non-Latin scripts no longer crashes the background service
+- moving the pointer through a computer between two others no longer shows "disconnected" there each time
 - *(macos)* signed packages can ask which app is in front, which the clipboard privacy list needs
 
 ## [0.18.0] - 2026-12-22
