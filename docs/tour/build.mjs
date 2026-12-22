@@ -25,7 +25,7 @@ const TOURS = {
   clipboard: {},
   files: {},
   handover: { ui: "handover" },
-  languages: { ui: "languages", langs: ["all"] },
+  languages: { ui: "languages", langs: ["all"], quality: 84 },
 };
 const UI_LANG = { en: "en", zh: "zh-Hans", all: "en" };
 
