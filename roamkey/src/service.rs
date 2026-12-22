@@ -4940,9 +4940,10 @@ mod tests {
 
     #[test]
     fn fastest_switch_blocked_while_pointer_on_client() {
-        let now = Instant::now();
+        // Count forward: on Windows an `Instant` cannot go back past the last boot.
+        let long_ago = Instant::now();
+        let now = long_ago + FASTEST_SWITCH_COOLDOWN * 2;
         assert!(!fastest_switch_allowed(true, None, now));
-        let long_ago = now - FASTEST_SWITCH_COOLDOWN * 2;
         assert!(!fastest_switch_allowed(true, Some(long_ago), now));
     }
 
