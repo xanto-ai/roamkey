@@ -208,14 +208,8 @@ impl Display for KeyboardEvent {
 impl Display for ClipboardEvent {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ClipboardEvent::Text(text) => {
-                let preview = if text.len() > 50 {
-                    format!("{}...", &text[..50])
-                } else {
-                    text.clone()
-                };
-                write!(f, "clipboard(text: {preview})")
-            }
+            // Only the size: this ends up in logs.
+            ClipboardEvent::Text(text) => write!(f, "clipboard(text: {} bytes)", text.len()),
             ClipboardEvent::Files(paths) => write!(f, "clipboard(files: {})", paths.len()),
         }
     }
@@ -234,6 +228,15 @@ impl Display for Event {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// This text ends up in logs, so it must not show what was copied. It used
+    /// to be cut at byte 50, which panicked inside a multi-byte character.
+    #[test]
+    fn clipboard_display_shows_only_the_size() {
+        let text = "示例文字".repeat(10);
+        let event = Event::Clipboard(ClipboardEvent::Text(text));
+        assert_eq!(event.to_string(), "clipboard(text: 120 bytes)");
+    }
 
     #[test]
     fn a_drag_without_a_name_is_recognized() {
