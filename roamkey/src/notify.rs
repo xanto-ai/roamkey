@@ -2,7 +2,8 @@
 //!
 //! macOS posts a Notification Center banner through `osascript`. Windows
 //! hands the text to the frontend through a sink (once the service installs
-//! one); other systems only log the message.
+//! one); other systems show nothing. A message that cannot be shown leaves a
+//! fixed line in the log: its text can contain file and computer names.
 //!
 //! [`test_log`] is the L11 milestone log used by acceptance scripts; it
 //! records categories and counts only, never paths or file names.
@@ -10,6 +11,8 @@
 use std::io::Write as _;
 use std::sync::OnceLock;
 use std::time::Instant;
+
+use roamkey_i18n::{FluentArgs, Language, translate_in};
 
 #[cfg(windows)]
 static FRONTEND_SINK: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>> =
@@ -44,11 +47,14 @@ pub(crate) fn notify(message: &str) {
             .as_ref()
             .is_some_and(|tx| tx.send(message.to_owned()).is_ok());
         if !sent {
-            log::info!("{message}");
+            log::info!("desktop notice not shown: no frontend connected");
         }
     }
     #[cfg(not(any(target_os = "macos", windows)))]
-    log::info!("{message}");
+    {
+        let _ = message;
+        log::info!("desktop notice not shown: not supported on this system");
+    }
 }
 
 /// Arguments for `osascript`. The script text is constant; the message
@@ -69,13 +75,33 @@ fn osascript_args(message: &str) -> [&str; 8] {
     ]
 }
 
+/// The first of `keys` with `$name`, or the second one if `peer` is empty.
+pub(crate) fn peer_text(
+    lang: Language,
+    [named, no_name]: [&str; 2],
+    peer: &str,
+    mut args: FluentArgs,
+) -> String {
+    let key = if peer.is_empty() {
+        no_name
+    } else {
+        args.set("name", peer.to_owned());
+        named
+    };
+    translate_in(lang, key, Some(&args))
+}
+
 /// X07: files were dragged towards a peer without file transfer. Raised by
-/// systems that can start a file drag.
+/// systems that can start a file drag. `peer` may be empty.
 #[cfg(any(target_os = "macos", windows, test))]
 pub(crate) fn peer_unsupported_message(peer: &str) -> String {
-    format!(
-        "\u{201c}{peer}\u{201d} doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
-    )
+    peer_unsupported_in(roamkey_i18n::current_language(), peer)
+}
+
+#[cfg(any(target_os = "macos", windows, test))]
+fn peer_unsupported_in(lang: Language, peer: &str) -> String {
+    let keys = ["notify-peer-unsupported", "notify-peer-unsupported-no-name"];
+    peer_text(lang, keys, peer, FluentArgs::new())
 }
 
 /// One L11 milestone (contracts 7.3). Fields hold categories and counts
@@ -102,12 +128,13 @@ pub(crate) enum TestRecord {
         reason: Option<&'static str>,
     },
     /// `count` for `links_skipped`/`links_not_sent`; `listed` and `more`
-    /// for `renamed`.
+    /// for `renamed`. `lang` is the code of the language the text is in.
     Notice {
         kind: &'static str,
         count: Option<u32>,
         listed: Option<u32>,
         more: Option<u32>,
+        lang: &'static str,
     },
     PasteReplayed,
     Receiving,
@@ -142,8 +169,9 @@ impl TestRecord {
                 count,
                 listed,
                 more,
+                lang,
             } => {
-                let mut v = json!({"kind": "notice", "notice": kind});
+                let mut v = json!({"kind": "notice", "notice": kind, "lang": lang});
                 for (key, value) in [("count", count), ("listed", listed), ("more", more)] {
                     if let Some(n) = value {
                         v[key] = json!(n);
@@ -208,9 +236,18 @@ mod tests {
     #[test]
     fn peer_unsupported_message_matches_x07() {
         assert_eq!(
-            peer_unsupported_message("win-pc"),
+            peer_unsupported_in(Language::En, "win-pc"),
             "“win-pc” doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
         );
+        assert_eq!(
+            peer_unsupported_in(Language::En, ""),
+            "The other computer doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
+        );
+        for lang in Language::ALL {
+            assert!(peer_unsupported_in(lang, "win-pc").contains("win-pc"));
+            let nameless = peer_unsupported_in(lang, "");
+            assert!(!nameless.contains(['{', '\u{201c}']), "{nameless}");
+        }
     }
 
     fn shape(r: TestRecord) -> serde_json::Value {
@@ -272,28 +309,31 @@ mod tests {
             count: None,
             listed: None,
             more: None,
+            lang: "zh-Hans",
         };
         assert_eq!(
             shape(plain("paste_ready")),
-            json!({"kind": "notice", "notice": "paste_ready", "t_ms": 7})
+            json!({"kind": "notice", "notice": "paste_ready", "lang": "zh-Hans", "t_ms": 7})
         );
         assert_eq!(
             shape(TestRecord::Notice {
                 kind: "links_skipped",
                 count: Some(4),
                 listed: None,
-                more: None
+                more: None,
+                lang: "en"
             }),
-            json!({"kind": "notice", "notice": "links_skipped", "count": 4, "t_ms": 7})
+            json!({"kind": "notice", "notice": "links_skipped", "count": 4, "lang": "en", "t_ms": 7})
         );
         assert_eq!(
             shape(TestRecord::Notice {
                 kind: "renamed",
                 count: None,
                 listed: Some(5),
-                more: Some(0)
+                more: Some(0),
+                lang: "ar"
             }),
-            json!({"kind": "notice", "notice": "renamed", "listed": 5, "more": 0, "t_ms": 7})
+            json!({"kind": "notice", "notice": "renamed", "listed": 5, "more": 0, "lang": "ar", "t_ms": 7})
         );
     }
 

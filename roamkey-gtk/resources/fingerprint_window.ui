@@ -7,7 +7,6 @@
     <property name="resizable">False</property>
     <property name="width-request">280</property>
     <property name="default-width">460</property>
-    <property name="title" translatable="yes">Add Certificate Fingerprint</property>
     <property name="content">
       <object class="AdwToolbarView">
         <child type="top">
@@ -31,16 +30,14 @@
                 <property name="margin-top">12</property>
                 <property name="margin-bottom">12</property>
                 <child>
-                  <object class="GtkLabel">
-                    <property name="label">The certificate fingerprint serves as a unique identifier for your device.</property>
+                  <object class="GtkLabel" id="explain_label">
                     <property name="wrap">True</property>
                     <property name="wrap-mode">word-char</property>
                     <property name="xalign">0</property>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkLabel">
-                    <property name="label">You can find it under the `General` section of the device you want to connect.</property>
+                  <object class="GtkLabel" id="where_label">
                     <property name="wrap">True</property>
                     <property name="wrap-mode">word-char</property>
                     <property name="xalign">0</property>
@@ -52,8 +49,7 @@
                     <property name="spacing">6</property>
                     <property name="margin-top">12</property>
                     <child>
-                      <object class="GtkLabel">
-                        <property name="label">Description</property>
+                      <object class="GtkLabel" id="description_label">
                         <property name="xalign">0</property>
                         <style>
                           <class name="heading"/>
@@ -73,8 +69,7 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">6</property>
                     <child>
-                      <object class="GtkLabel">
-                        <property name="label">SHA-256 Fingerprint</property>
+                      <object class="GtkLabel" id="fingerprint_label">
                         <property name="xalign">0</property>
                         <style>
                           <class name="heading"/>
@@ -96,7 +91,6 @@
                     <child>
                       <object class="GtkButton" id="confirm_button">
                         <signal name="clicked" handler="handle_confirm" swapped="true"/>
-                        <property name="label" translatable="yes">Confirm</property>
                         <property name="can-shrink">True</property>
                         <style>
                             <class name="pill"/>

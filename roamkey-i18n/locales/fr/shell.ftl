@@ -1,2 +1,27 @@
 # French: tray, menu bar, application menu, short messages and macOS permission texts.
-# status: pending
+
+## Tray and menu bar
+
+tray-open = Ouvrir RoamKey
+tray-quit = Quitter RoamKey
+
+## Application menu, macOS only
+
+menu-file = _Fichier
+menu-close-window = Fermer la fenêtre
+menu-quit = Quitter
+
+## Short messages, shown for a few seconds at the bottom of the window
+
+toast-device-connected = Ordinateur connecté : { $addr }
+toast-device-entered = Pointeur arrivé de l’ordinateur { $addr } ({ $pos })
+toast-device-disconnected = { $addr } déconnecté
+toast-position-left = gauche
+toast-position-right = droite
+toast-position-top = haut
+toast-position-bottom = bas
+
+## macOS permission texts
+
+macos-usage-input-monitoring = RoamKey a besoin de l’accès « Surveillance de l’entrée » pour capturer les saisies du clavier et de la souris et les transmettre aux ordinateurs distants de votre réseau.
+macos-usage-apple-events = RoamKey utilise Apple Events pour transmettre au système des événements de clavier et de souris synthétisés.

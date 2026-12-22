@@ -1,2 +1,67 @@
 # Korean: details of each connection in the settings window.
-# status: pending
+
+## Settings window, row of a computer this one connects to
+peer-no-hostname = 호스트 이름 없음
+peer-enable-tooltip = 사용
+peer-no-ip-tooltip = 상대 PC의 IP 주소를 알 수 없습니다
+peer-version-unknown = 상대 버전: 알 수 없음 · 이쪽: { $local }
+peer-version-matched = 상대 버전: { $peer } · 일치
+peer-version-differs = 상대 버전: { $peer } · 이쪽: { $local }
+peer-hostname-title = 호스트 이름
+peer-hostname-hint = IP 주소 또는 DNS 호스트 이름
+peer-port-title = 포트
+peer-position-title = 위치
+peer-position-hint = 상대 PC가 내 화면 기준으로 어느 쪽에 있는지 선택합니다.
+peer-position-left = 왼쪽
+peer-position-right = 오른쪽
+peer-position-top = 위쪽
+peer-position-bottom = 아래쪽
+peer-require-modifier-title = 보조 키를 눌러야 이동
+peer-require-modifier-hint = 선택한 보조 키를 누르지 않으면 이 가장자리에서 포인터가 이 PC에 머뭅니다.
+peer-crossing-modifier-title = 이동에 사용할 보조 키
+peer-crossing-modifier-hint = 왼쪽 키와 오른쪽 키 중 어느 쪽이든 이동할 수 있습니다.
+peer-modifier-control = Control
+peer-modifier-alt = Alt / Option
+peer-modifier-shift = Shift
+peer-modifier-super = Super / Command / Windows
+peer-address-title = 연결 주소
+peer-address-hint = ‘자동’은 모든 주소를 동시에 시도하고, ‘가장 빠름’은 지연 시간이 가장 짧은 주소를 계속 사용합니다. 이 네트워크의 특정 주소를 고정할 수도 있습니다.
+peer-address-auto = 자동
+peer-address-fastest = 가장 빠름
+peer-address-locked = { $ip } — 고정됨
+peer-address-entry = { $marker }{ $ip } — { $detail }
+peer-address-detail = { $kind } · { $latency }
+peer-iface-wired = 유선
+peer-iface-wifi = Wi-Fi
+peer-iface-other = 기타
+peer-latency-ms = { $ms } ms
+peer-command-as-ctrl-title = Command를 Control로 사용
+peer-command-as-ctrl-hint = 이 Mac에서 상대 PC를 제어할 때 Command를 Control로 보냅니다. Windows나 Linux PC에 유용합니다.
+peer-share-clipboard-title = 상대 PC와 클립보드 공유
+peer-share-clipboard-hint = 이 PC에서 텍스트를 복사하면 상대 PC로 보냅니다.
+peer-accept-clipboard-title = 상대 PC의 클립보드 받기
+peer-accept-clipboard-hint-out = 상대 PC가 복사한 텍스트를 이 연결로 되돌려 보내면 이 PC의 클립보드에 붙여넣습니다. 상대 PC에서도 이 PC로 보내기를 켜 두어야 합니다.
+peer-send-files-title = 파일 보내기
+peer-send-files-hint = 이 PC에서 복사하거나 드래그한 파일을 상대 PC로 보낼 수 있습니다.
+peer-receive-files-title = 파일 받기
+peer-receive-files-hint = 상대 PC에서 복사하거나 드래그한 파일을 이 PC에서 받을 수 있습니다. 다른 앱 창에 파일을 놓는 기능은 실험적입니다.
+peer-file-peer-unsupported = 상대 PC는 아직 파일 전송을 지원하지 않습니다
+peer-file-local-unsupported = 이 PC는 아직 파일 전송을 지원하지 않습니다
+peer-delete-title = 상대 PC 삭제
+
+## Settings window, row of a computer that may control this one
+peer-not-connected = (아직 연결되지 않음)
+peer-identity = { $hostname } ({ $addr })
+peer-summary-natural = 자연스러운
+peer-summary-clipboard = 클립보드
+peer-fingerprint-title = 지문
+peer-copy-fingerprint-tooltip = 지문을 클립보드에 복사
+peer-natural-scrolling-title = 자연스러운 스크롤
+peer-natural-scrolling-hint = 전달되는 스크롤 동작의 방향을 반전합니다.
+peer-sensitivity-title = 마우스 감도
+peer-sensitivity-hint = 전달되는 마우스 움직임의 속도를 조절합니다.
+peer-accept-clipboard-hint-in = 상대 PC가 복사한 텍스트를 이 PC의 클립보드에 적용합니다.
+peer-send-clipboard-back-title = 상대 PC로 클립보드 되돌려 보내기
+peer-send-clipboard-back-hint = 이 PC에서 텍스트를 복사하면 상대 PC에서 들어온 연결로 보냅니다. 상대 PC가 이 PC의 클립보드를 받도록 설정되어 있어야 합니다.
+peer-revoke-title = 승인 취소
+peer-revoke-tooltip = 승인 취소

@@ -25,7 +25,10 @@ use input_event::scancode::{
     Linux::{KeyLeftAlt, KeyLeftCtrl, KeyLeftMeta, KeyLeftShift},
 };
 
-use crate::glyph_font::{OMARCHY_LOGO, omarchy_available};
+use crate::{
+    glyph_font::{OMARCHY_LOGO, omarchy_available},
+    i18n::{self, tr},
+};
 
 /// Canonical default chord used when no override is set —
 /// Ctrl+Shift+Alt+Meta. Mirrors `DEFAULT_RELEASE_KEYS` in
@@ -90,7 +93,7 @@ const CHIP_SEPARATOR: &str = "\u{2004}";
 /// where the font lookup failed.
 pub fn chord_markup(keys: &[scancode::Linux]) -> String {
     if keys.is_empty() {
-        return escape("Click to set").to_string();
+        return escape(&tr!("shortcut-click-to-set"));
     }
 
     let (mods, trigger) = split_chord(keys);
@@ -118,8 +121,11 @@ pub fn chord_markup(keys: &[scancode::Linux]) -> String {
 
 /// Build the Pango markup shown while we're waiting for the user to
 /// press a chord.
-pub fn capturing_markup() -> &'static str {
-    "<span foreground=\"#9fbef0\" style=\"italic\">Press a shortcut…</span>"
+pub fn capturing_markup() -> String {
+    format!(
+        "<span foreground=\"#9fbef0\" style=\"italic\">{}</span>",
+        escape(&tr!("shortcut-press"))
+    )
 }
 
 /// Wire up a chord-capture button: clicking flips into capture mode,
@@ -146,6 +152,8 @@ pub fn bind_button(
         button: button.clone(),
     });
 
+    // Keys keep their order in right-to-left languages.
+    label.set_direction(gtk::TextDirection::Ltr);
     // Render the initial label.
     state.refresh_label();
 
@@ -216,8 +224,16 @@ pub fn bind_button(
         }
     });
 
+    let changed_state = Rc::downgrade(&state);
+    let language_changed = i18n::connect_changed(move || {
+        if let Some(state) = changed_state.upgrade() {
+            state.refresh_label();
+        }
+    });
+
     ShortcutCaptureHandle {
         state,
+        _language_changed: language_changed,
         _press_id: press_id,
         _click_id: click_id,
         _key_controller: key_controller,
@@ -230,6 +246,7 @@ pub fn bind_button(
 /// window.
 pub struct ShortcutCaptureHandle {
     state: Rc<CaptureState>,
+    _language_changed: i18n::ChangedHandle,
     _press_id: SignalHandlerId,
     _click_id: SignalHandlerId,
     _key_controller: EventControllerKey,
@@ -268,7 +285,7 @@ impl CaptureState {
     fn begin_capture(self: &Rc<Self>) {
         self.capturing.set(true);
         self.pressed_mods.borrow_mut().clear();
-        self.label.set_markup(capturing_markup());
+        self.refresh_label();
         self.button.add_css_class("suggested-action");
         // Take keyboard focus so platforms that route key events to
         // focused widgets still funnel them to the window-level
@@ -293,8 +310,11 @@ impl CaptureState {
     }
 
     fn refresh_label(&self) {
-        let chord = self.last_chord.borrow();
-        self.label.set_markup(&chord_markup(&chord));
+        self.label.set_markup(&if self.capturing.get() {
+            capturing_markup()
+        } else {
+            chord_markup(&self.last_chord.borrow())
+        });
     }
 }
 

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Main window of features 002 and 003: home (standby), host and member
-  screens in one stack. No user-facing text here: main_window.rs sets every string
-  through tr!() so it can be translated.
+  screens in one stack. No user-facing text here: main_window.rs sets every string.
 -->
 <interface>
   <requires lib="gtk" version="4.0"/>

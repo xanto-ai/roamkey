@@ -15,7 +15,30 @@ pub struct DragPreview {
     pub count: u32,
 }
 
+/// Name of a [`DragPreview`] that has none. It goes over the network in this
+/// form in every language: receivers put a word of their own language in its
+/// place, versions before that show it as it is.
+pub const UNNAMED: &str = "File";
+
+/// What versions before [`UNNAMED`] send for the same purpose.
+const UNNAMED_BEFORE: &str = "文件";
+
 impl DragPreview {
+    /// Something is dragged, but it is not known what.
+    pub fn unnamed() -> Self {
+        Self {
+            name: UNNAMED.into(),
+            folder: false,
+            count: 1,
+        }
+    }
+
+    /// Whether this is [`unnamed`](Self::unnamed), also from an older
+    /// version. A real file with exactly that name can't be told apart.
+    pub fn is_unnamed(&self) -> bool {
+        self.count == 1 && !self.folder && [UNNAMED, UNNAMED_BEFORE].contains(&self.name.as_str())
+    }
+
     pub fn valid(&self) -> bool {
         self.count > 0
             && !matches!(self.name.as_str(), "" | "." | "..")
@@ -205,5 +228,26 @@ impl Display for Event {
             Event::Keyboard(k) => write!(f, "{k}"),
             Event::Clipboard(c) => write!(f, "{c}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_without_a_name_is_recognized() {
+        let image = |name: &str, folder, count| DragPreview {
+            name: name.into(),
+            folder,
+            count,
+        };
+        assert!(DragPreview::unnamed().valid());
+        assert!(DragPreview::unnamed().is_unnamed());
+        // Sent by versions before `UNNAMED`.
+        assert!(image("文件", false, 1).is_unnamed());
+        assert!(!image("File", true, 1).is_unnamed());
+        assert!(!image("File", false, 2).is_unnamed());
+        assert!(!image("File.txt", false, 1).is_unnamed());
     }
 }

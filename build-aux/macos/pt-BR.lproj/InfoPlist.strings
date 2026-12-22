@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "O RoamKey precisa da permissão de “Monitoração de Entrada” para ler o que você faz no teclado e no mouse e encaminhar isso a outros computadores da sua rede.";
+"NSAppleEventsUsageDescription" = "O RoamKey usa Apple Events para entregar ao sistema os eventos de teclado e mouse sintetizados.";

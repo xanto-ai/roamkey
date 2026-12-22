@@ -85,7 +85,7 @@ pub fn subtitle(os: Option<DeviceOs>, address: Option<IpAddr>) -> String {
     let os = os.map(|os| tr!(os_text_key(os)));
     let address = address.map(|a| a.to_string());
     match (os, address) {
-        (Some(os), Some(addr)) => format!("{os} · {addr}"),
+        (Some(os), Some(addr)) => tr!("tile-subtitle-os-addr", os = os, addr = addr),
         (Some(s), None) | (None, Some(s)) => s,
         (None, None) => String::new(),
     }
@@ -212,7 +212,7 @@ impl TileInfo {
                 position = position_text(cell),
                 status = status
             ),
-            None => format!("{name}, {status}"),
+            None => tr!("tile-label-no-position", name = name, status = status),
         }
     }
 }
@@ -606,6 +606,23 @@ impl DeviceTile {
         }
     }
 
+    /// The language changed: set every text again, although neither the info
+    /// nor the menu did. A menu that is open stays open.
+    pub fn retranslate(&self) {
+        let imp = self.imp();
+        let info = imp.info.borrow().clone();
+        self.apply_info(&info);
+        let menu = imp.menu.borrow().clone();
+        if let (Some(menu), Some(popover)) = (menu, imp.popover.borrow().as_ref()) {
+            popover.set_menu_model(Some(&menu_model(&menu)));
+            if popover.is_visible() {
+                // The focused item is gone; start over like a new menu, or
+                // the arrow keys would do nothing.
+                popover.child_focus(gtk::DirectionType::TabForward);
+            }
+        }
+    }
+
     fn install_menu(&self) {
         let imp = self.imp();
         let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
@@ -822,6 +839,8 @@ mod tests {
             info.accessible_label(),
             "sample-pc, above the host, Connected"
         );
+        info.cell = None;
+        assert_eq!(info.accessible_label(), "sample-pc, Connected");
         info.is_host = true;
         assert_eq!(info.accessible_label(), "sample-pc, Host");
     }
@@ -831,7 +850,11 @@ mod tests {
         let addr: IpAddr = "192.0.2.10".parse().unwrap();
         assert_eq!(subtitle(None, Some(addr)), "192.0.2.10");
         assert_eq!(subtitle(None, None), "");
-        assert!(subtitle(Some(DeviceOs::Windows), Some(addr)).ends_with(" · 192.0.2.10"));
+        crate::i18n::set_language_for_tests("en");
+        assert_eq!(
+            subtitle(Some(DeviceOs::Windows), Some(addr)),
+            "Windows · 192.0.2.10"
+        );
         for os in [DeviceOs::Macos, DeviceOs::Windows, DeviceOs::Linux] {
             let key = os_text_key(os);
             assert_ne!(translate_in(Language::En, key, None), key);

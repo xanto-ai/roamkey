@@ -7,9 +7,12 @@
 //! temporary `HOME`. Requests are read back from that socket and compared
 //! with the expected ones.
 //!
-//! Run: `cargo run -p roamkey-gtk --example ui_selftest`. Prints one line
-//! per check and a final `SUMMARY pass=N fail=M`; the exit code is non-zero
-//! when anything failed.
+//! Run: `cargo run -p roamkey-gtk --example ui_selftest [-- --only GROUP]`.
+//! The groups are `requests` (what the controls send) and `switch` (changing
+//! the language while windows are open). Prints one line per check and a
+//! final `SUMMARY pass=N fail=M`; the exit code is non-zero when anything
+//! failed. Cut off or overlapping texts are the business of
+//! `ui_snapshot -- --check-layout`.
 
 #[cfg(not(unix))]
 fn main() {
@@ -332,7 +335,35 @@ mod selftest {
         dir
     }
 
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Group {
+        Requests,
+        Switch,
+    }
+
+    /// `None` means every group.
+    fn parse_args() -> Result<Option<Group>, String> {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        match args.as_slice() {
+            [] => Ok(None),
+            ["--only", "requests"] => Ok(Some(Group::Requests)),
+            ["--only", "switch"] => Ok(Some(Group::Switch)),
+            ["--only", "layout"] => {
+                Err("measuring needs windows on screen: use ui_snapshot -- --check-layout".into())
+            }
+            _ => Err("usage: ui_selftest [--only requests|switch]".into()),
+        }
+    }
+
     pub fn run() -> ExitCode {
+        let only = match parse_args() {
+            Ok(only) => only,
+            Err(e) => {
+                eprintln!("ui_selftest: {e}");
+                return ExitCode::from(2);
+            }
+        };
         // Keep everything the program derives from HOME / XDG_* (the socket
         // path, font staging) inside a private directory.
         let home = private_home();
@@ -342,7 +373,7 @@ mod selftest {
             std::env::set_var("XDG_CACHE_HOME", home.join("cache"));
             std::env::set_var("XDG_RUNTIME_DIR", &home);
         }
-        let outcome = run_in(&home);
+        let outcome = run_in(&home, only);
         let _ = std::fs::remove_dir_all(&home);
         match outcome {
             Ok(report) => {
@@ -361,7 +392,7 @@ mod selftest {
         }
     }
 
-    fn run_in(home: &std::path::Path) -> Result<Report, String> {
+    fn run_in(home: &std::path::Path, only: Option<Group>) -> Result<Report, String> {
         std::fs::create_dir_all(home.join("cache")).map_err(|e| e.to_string())?;
         adw::init().map_err(|e| format!("cannot initialise GTK/libadwaita: {e}"))?;
         dev_snapshot::set_language("en");
@@ -378,24 +409,34 @@ mod selftest {
         std::fs::create_dir_all(socket.parent().ok_or("socket without a directory")?)
             .map_err(|e| e.to_string())?;
         let listener = UnixListener::bind(&socket).map_err(|e| format!("bind: {e}"))?;
+        let mut report = Report { pass: 0, fail: 0 };
+        if only != Some(Group::Switch) {
+            let settings = settings_window();
+            let mut daemon = connect(&listener, &settings)?;
+            main_window_checks(&mut report, &mut daemon, &settings);
+            approval_checks(&mut report, &mut daemon, &settings);
+            settings_checks(&mut report, &mut daemon, &settings);
+            page_checks(&mut report, &settings);
+        }
+        if only != Some(Group::Requests) {
+            let settings = switch::settings();
+            let mut daemon = connect(&listener, &settings)?;
+            switch::checks(&mut report, &mut daemon, &settings);
+        }
+        Ok(report)
+    }
+
+    /// Connect `settings` to the daemon stand-in.
+    fn connect(listener: &UnixListener, settings: &gtk::Window) -> Result<Daemon, String> {
         let (_events, writer) = roamkey_ipc::connect_once().map_err(|e| e.to_string())?;
         let (stream, _) = listener.accept().map_err(|e| format!("accept: {e}"))?;
         stream
             .set_read_timeout(Some(Duration::from_millis(300)))
             .map_err(|e| e.to_string())?;
-        let mut daemon = Daemon {
+        dev_snapshot::attach_writer(settings, writer);
+        Ok(Daemon {
             lines: BufReader::new(stream),
-        };
-
-        let settings = settings_window();
-        dev_snapshot::attach_writer(&settings, writer);
-
-        let mut report = Report { pass: 0, fail: 0 };
-        main_window_checks(&mut report, &mut daemon, &settings);
-        approval_checks(&mut report, &mut daemon, &settings);
-        settings_checks(&mut report, &mut daemon, &settings);
-        page_checks(&mut report, &settings);
-        Ok(report)
+        })
     }
 
     // ---- Main window ----
@@ -1039,6 +1080,677 @@ mod selftest {
                     })
                 },
             );
+        }
+    }
+
+    // ---- Changing the language ----
+
+    /// Changing the language while windows are open.
+    ///
+    /// Nothing here lists translations: a message that a language does not
+    /// have yet shows in English, and the checks expect it to be translated
+    /// as soon as it is in that language's files.
+    mod switch {
+        use std::{
+            collections::HashMap,
+            net::SocketAddr,
+            time::{Duration, Instant},
+        };
+
+        use adw::prelude::*;
+        use gtk::glib;
+        use roamkey_i18n::{
+            Choice, FluentArgs, Language, current_language, translate, translate_in,
+        };
+        use roamkey_ipc::{IncomingPeerConfig, RemoteHostState, RunningApp};
+
+        use super::*;
+
+        /// SC-004.
+        const LIMIT: Duration = Duration::from_secs(1);
+
+        type Build = fn() -> gtk::Window;
+
+        const SCREENS: &[(&str, Build)] = &[
+            ("home", || home(vec![], JoinPrompt::None)),
+            ("home, no network", || {
+                let window = MainWindow::default();
+                window.upcast()
+            }),
+            ("home, choose a host", || {
+                let hosts = vec![
+                    host_info(FP_OFFICE, "sample-office-imac", 21),
+                    host_info(FP_STRANGER, "sample-office-imac", 22),
+                ];
+                home(hosts, JoinPrompt::Choose)
+            }),
+            ("home, stranger host", || {
+                home(
+                    vec![host_info(FP_STRANGER, "sample-gaming-desktop", 22)],
+                    JoinPrompt::Confirm {
+                        fingerprint: FP_STRANGER.into(),
+                        handed_over: false,
+                    },
+                )
+            }),
+            ("home, reconnect", || {
+                home(
+                    vec![host_info(FP_OFFICE, "sample-office-imac", 21)],
+                    JoinPrompt::Reconnect {
+                        fingerprint: FP_OFFICE.into(),
+                    },
+                )
+            }),
+            ("host, discovering", || {
+                host(vec![], vec![FrontendEvent::DiscoveryStarted])
+            }),
+            ("host, nothing found", || host(vec![], vec![finished(0, 0)])),
+            ("host, computers", || {
+                host(devices(), vec![finished(2, 1)]).upcast()
+            }),
+            ("host, notice", || {
+                let rejected = FrontendEvent::ArrangeRejected { key: FP_PC.into() };
+                host(devices(), vec![finished(0, 0), rejected])
+            }),
+            ("remove dialog", || {
+                let host = host_window(devices(), vec![]);
+                host.remove_dialog(FP_PC).upcast()
+            }),
+            ("member, connected", || {
+                member(OwnerStatus::Connected, TakeOverStatus::Available)
+            }),
+            ("member, waiting", || {
+                member(OwnerStatus::Online, TakeOverStatus::InProgress)
+            }),
+            ("member, host offline", || {
+                let blocked = TakeOverStatus::Unavailable(TakeOverBlock::HostOffline);
+                member(OwnerStatus::Offline, blocked)
+            }),
+            ("member, take-over failed", || {
+                let failed = TakeOverStatus::Failed(TakeOverFailure::NoAnswer);
+                member(OwnerStatus::Connected, failed)
+            }),
+            ("settings, empty", || {
+                dev_snapshot::main_window(vec![], HashMap::new(), "sample-this-computer", FP_LOCAL)
+            }),
+            ("lock recovery, locked", || lock(RemoteHostState::Locked)),
+            ("lock recovery, unavailable", || {
+                lock(RemoteHostState::Unavailable)
+            }),
+            ("lock recovery, unlocked", || {
+                lock(RemoteHostState::Unlocked)
+            }),
+            ("fingerprint", || dev_snapshot::fingerprint_window(None)),
+            ("authorization", || {
+                dev_snapshot::authorization_window(FP_STRANGER)
+            }),
+            ("clipboard privacy", || {
+                let app = RunningApp {
+                    display_name: "sample-notes".into(),
+                    identifier: "com.example.sample-notes".into(),
+                    icon_png: None,
+                };
+                dev_snapshot::clipboard_privacy_window(vec![app.identifier.clone()], vec![app])
+            }),
+            ("clipboard privacy, empty", || {
+                dev_snapshot::clipboard_privacy_window(vec![], vec![])
+            }),
+            #[cfg(target_os = "macos")]
+            ("permissions, missing", || {
+                permissions(dev_snapshot::PermissionsScreen::Waiting {
+                    accessibility: false,
+                    input_monitoring: true,
+                })
+            }),
+            #[cfg(target_os = "macos")]
+            ("permissions, restarting", || {
+                permissions(dev_snapshot::PermissionsScreen::Relaunching)
+            }),
+            #[cfg(target_os = "macos")]
+            ("permissions, reopen", || {
+                permissions(dev_snapshot::PermissionsScreen::ReopenManually)
+            }),
+            #[cfg(target_os = "macos")]
+            ("permissions, restart offered", || {
+                permissions(dev_snapshot::PermissionsScreen::RestartOffered)
+            }),
+        ];
+
+        fn main_window(events: Vec<FrontendEvent>) -> MainWindow {
+            let window = MainWindow::default();
+            window.handle_event(&event_identity());
+            for event in &events {
+                window.handle_event(event);
+            }
+            window
+        }
+
+        fn home(hosts: Vec<HostInfo>, prompt: JoinPrompt) -> gtk::Window {
+            main_window(vec![FrontendEvent::NearbyHosts { hosts, prompt }]).upcast()
+        }
+
+        fn finished(new_devices: u32, awaiting_approval: u32) -> FrontendEvent {
+            FrontendEvent::DiscoveryFinished {
+                new_devices,
+                awaiting_approval,
+            }
+        }
+
+        /// One tile per status, two of them with the same name, and one
+        /// that cannot be reached.
+        fn devices() -> Vec<GroupTile> {
+            use DeviceStatus::*;
+            let mut unreachable = tile(4, "sample-fp-far", "sample-far", (2, 0));
+            unreachable.reachable = false;
+            let mut devices = vec![
+                tile(1, FP_PC, "sample-office-pc", (1, 0)),
+                tile(2, FP_MAC, "sample-mac-mini", (0, 1)),
+                tile(3, "sample-fp-twin", "sample-mac-mini", (-1, 0)),
+                unreachable,
+            ];
+            devices[0].status = Offline;
+            devices[1].status = Connecting;
+            devices[2].status = Disconnected;
+            for (n, status) in [(5, WaitingConfirm), (6, WaitingApproval)] {
+                let key = format!("sample-fp-new-{n}");
+                let mut waiting = tile(n, &key, &format!("sample-new-{n}"), (0, 0));
+                waiting.cell = None;
+                waiting.status = status;
+                devices.push(waiting);
+            }
+            devices
+        }
+
+        fn host_window(devices: Vec<GroupTile>, events: Vec<FrontendEvent>) -> MainWindow {
+            let role = FrontendEvent::Role {
+                role: Role::Host,
+                owner: None,
+            };
+            let first = vec![role, FrontendEvent::Devices(devices)];
+            main_window(first.into_iter().chain(events).collect())
+        }
+
+        fn host(devices: Vec<GroupTile>, events: Vec<FrontendEvent>) -> gtk::Window {
+            host_window(devices, events).upcast()
+        }
+
+        fn member(status: OwnerStatus, takeover: TakeOverStatus) -> gtk::Window {
+            let owner = Some(OwnerInfo { status, ..owner() });
+            let role = Role::Member;
+            main_window(vec![
+                FrontendEvent::Role { role, owner },
+                FrontendEvent::TakeOver(takeover),
+            ])
+            .upcast()
+        }
+
+        fn lock(state: RemoteHostState) -> gtk::Window {
+            let addr = SocketAddr::from(([192, 0, 2, 21], 4252));
+            dev_snapshot::lock_recovery_window(addr, state)
+        }
+
+        #[cfg(target_os = "macos")]
+        fn permissions(screen: dev_snapshot::PermissionsScreen) -> gtk::Window {
+            dev_snapshot::permissions_window(screen)
+        }
+
+        /// The settings window with one computer in each direction.
+        pub fn settings() -> gtk::Window {
+            let ip = net(40).expect("ip");
+            let config = ClientConfig {
+                hostname: Some("sample-peer.local".into()),
+                pos: Position::Right,
+                ..ClientConfig::default()
+            };
+            let state = ClientState {
+                ips: [ip].into_iter().collect(),
+                dns_ips: vec![ip],
+                latencies: [(ip, Some(1_800))].into_iter().collect(),
+                peer_commit: Some(*b"00000000"),
+                file_transfer_supported: Some(false),
+                ..ClientState::default()
+            };
+            let incoming = IncomingPeerConfig {
+                description: "sample-laptop".into(),
+                last_addr: Some("192.0.2.41".into()),
+                last_hostname: Some("sample-laptop.local".into()),
+                clipboard_send: true,
+                ..IncomingPeerConfig::default()
+            };
+            dev_snapshot::main_window(
+                vec![(0, config, state)],
+                HashMap::from([(FP_STRANGER.to_owned(), incoming)]),
+                "sample-this-computer",
+                FP_LOCAL,
+            )
+        }
+
+        // ---- What a window shows ----
+
+        /// A text of a window: which widget, what of it, and the text.
+        type Shown = (String, &'static str, String);
+
+        /// Everything the program puts into `window`, and which entry of a
+        /// list is selected.
+        fn shown(window: &gtk::Window) -> Vec<Shown> {
+            let mut out = Vec::new();
+            for widget in descendants(window) {
+                let place = describe(&widget);
+                let mut add = |what, text: String| {
+                    if !text.is_empty() {
+                        out.push((place.clone(), what, text));
+                    }
+                };
+                if let Some(text) = label_text(&widget) {
+                    add("text", text);
+                }
+                if let Some(text) = widget.tooltip_text() {
+                    add("tooltip", text.into());
+                }
+                if let Some(title) = widget.downcast_ref::<gtk::Window>().and_then(|w| w.title()) {
+                    add("window title", title.into());
+                }
+                if let Some(row) = widget.downcast_ref::<adw::ComboRow>() {
+                    add("selected", row.selected().to_string());
+                    let list = row.model().and_downcast::<gtk::StringList>();
+                    let items = list
+                        .iter()
+                        .flat_map(|l| (0..l.n_items()).map(|i| l.string(i)));
+                    for item in items.flatten() {
+                        add("list entry", item.into());
+                    }
+                }
+                if widget.type_().name() == "RoamKeyDeviceTile" {
+                    for (label, ..) in menu_items(&widget) {
+                        add("menu item", label);
+                    }
+                }
+            }
+            out
+        }
+
+        /// The widget's type, with the closest `id` of the `.ui` files.
+        fn describe(widget: &gtk::Widget) -> String {
+            let name = std::iter::successors(Some(widget.clone()), |w| w.parent()).find_map(|w| {
+                let id = w.dynamic_cast_ref::<gtk::Buildable>()?.buildable_id()?;
+                (!id.is_empty() && !id.starts_with("___")).then_some(id)
+            });
+            format!("{}#{}", widget.type_().name(), name.unwrap_or_default())
+        }
+
+        // ---- Messages ----
+
+        /// The literal parts of a message around its variables.
+        struct Pattern(Vec<String>);
+
+        impl Pattern {
+            fn new(text: &str) -> Self {
+                let mut parts = Vec::new();
+                let mut rest = text;
+                while let Some((before, after)) = rest.split_once("{$") {
+                    parts.push(before.to_owned());
+                    rest = after.split_once('}').map_or("", |(_, after)| after);
+                }
+                parts.push(rest.to_owned());
+                Pattern(parts)
+            }
+
+            /// Messages that are little more than variables fit anything. A
+            /// Chinese, Japanese or Korean character says as much as two
+            /// letters.
+            fn is_telling(&self) -> bool {
+                let letters = self.0.iter().flat_map(|p| p.chars());
+                let weight = |c: char| match c {
+                    '\u{2e80}'.. if c.is_alphabetic() => 2,
+                    c if c.is_alphabetic() => 1,
+                    _ => 0,
+                };
+                self.0.len() == 1 || letters.map(weight).sum::<u32>() >= 4
+            }
+
+            fn matches(&self, text: &str) -> bool {
+                let [first, middle @ .., last] = self.0.as_slice() else {
+                    return self.0[0] == text;
+                };
+                let Some(mut rest) = text
+                    .strip_prefix(first.as_str())
+                    .and_then(|t| t.strip_suffix(last.as_str()))
+                else {
+                    return false;
+                };
+                for part in middle {
+                    match rest.split_once(part.as_str()) {
+                        Some((_, after)) => rest = after,
+                        None => return false,
+                    }
+                }
+                true
+            }
+        }
+
+        /// Without the marks around variables in right-to-left languages.
+        fn plain(text: &str) -> String {
+            text.replace(['\u{2068}', '\u{2069}'], "")
+        }
+
+        /// All messages of the windows. Notifications (`notify.ftl`) and
+        /// native menus (`shell.ftl`) never show up in one.
+        fn message_keys() -> Vec<String> {
+            let dir =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../roamkey-i18n/locales/en");
+            let mut keys = Vec::new();
+            for area in ["main", "settings", "peers", "dialogs"] {
+                let path = dir.join(format!("{area}.ftl"));
+                let source = std::fs::read_to_string(&path)
+                    .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+                let ids = source
+                    .lines()
+                    .filter(|l| l.starts_with(|c: char| c.is_ascii_lowercase()))
+                    .filter_map(|l| l.split_once('='));
+                keys.extend(ids.map(|(id, _)| id.trim().to_owned()));
+            }
+            keys
+        }
+
+        /// What the messages look like in one language.
+        struct Messages {
+            lang: Language,
+            patterns: Vec<(String, Pattern)>,
+        }
+
+        impl Messages {
+            fn new(lang: Language, keys: &[String]) -> Self {
+                let mut patterns = Vec::new();
+                for key in keys {
+                    // Numbers are called `n` and `m`, and the text may
+                    // depend on them; the windows here only count to 4.
+                    // Without a value Fluent leaves "{$name}" in the text.
+                    let mut texts = vec![translate_in(lang, key, None)];
+                    if texts[0].contains("{$n}") || texts[0].contains("{$m}") {
+                        for (n, m) in (0..=4).flat_map(|n| (0..=4).map(move |m| (n, m))) {
+                            let mut args = FluentArgs::new();
+                            args.set("n", n);
+                            args.set("m", m);
+                            texts.push(translate_in(lang, key, Some(&args)));
+                        }
+                        texts.sort();
+                        texts.dedup();
+                    }
+                    patterns.extend(
+                        texts
+                            .iter()
+                            .map(|text| (key.clone(), Pattern::new(&plain(text)))),
+                    );
+                }
+                Messages { lang, patterns }
+            }
+
+            /// The message `text` is made from.
+            fn find(&self, text: &str) -> Option<&str> {
+                self.patterns
+                    .iter()
+                    .find(|(_, p)| p.is_telling() && p.matches(text))
+                    .map(|(key, _)| key.as_str())
+            }
+        }
+
+        /// The texts in one property: lines of a tooltip, items of a list.
+        fn lines(text: &str) -> Vec<String> {
+            plain(text)
+                .lines()
+                .map(|line| line.trim_start_matches("•  ").to_owned())
+                .collect()
+        }
+
+        /// Data that is not translated. All sample names, addresses and the
+        /// build information can be told by these parts.
+        fn is_data(text: &str) -> bool {
+            const DATA: [&str; 4] = ["sample-", "192.0.2.", "rustc", "example.invalid"];
+            DATA.iter().any(|part| text.contains(part))
+                || !text.chars().any(char::is_alphabetic)
+                || Language::ALL.iter().any(|l| l.autonym() == text)
+        }
+
+        /// Texts of `shown` in a language shown `before`, or that do not come
+        /// from the language files at all.
+        fn wrong_language(shown: &[Shown], before: &[Messages], now: &Messages) -> Vec<String> {
+            // GTK's own texts, in the language GTK picked at the start: the
+            // search field in lists and the button that closes a notice.
+            const GTK_PARTS: [&str; 2] = ["#search_entry", "#close_button"];
+            let mut wrong = Vec::new();
+            for (place, what, text) in shown {
+                if GTK_PARTS.iter().any(|id| place.ends_with(id)) {
+                    continue;
+                }
+                for text in lines(text) {
+                    if now.find(&text).is_some() {
+                        continue;
+                    }
+                    let old = before
+                        .iter()
+                        .filter(|m| m.lang != now.lang)
+                        .find_map(|m| Some((m.lang.tag(), m.find(&text)?)));
+                    if let Some((lang, key)) = old {
+                        wrong.push(format!("{place} {what} {text:?} is {key} in {lang}"));
+                    } else if !is_data(&text) {
+                        wrong.push(format!("{place} {what} {text:?} is not a message"));
+                    }
+                }
+            }
+            wrong
+        }
+
+        fn first_difference(open: &[Shown], new: &[Shown]) -> Result<(), String> {
+            let differs = open.iter().zip(new).find(|(a, b)| a != b);
+            match differs {
+                Some((a, b)) => Err(format!("open {a:?}, new {b:?}")),
+                None => expect("number of texts", open.len() == new.len(), || {
+                    let longer = if open.len() > new.len() { open } else { new };
+                    let extra = &longer[open.len().min(new.len())];
+                    format!("open {}, new {}: {extra:?}", open.len(), new.len())
+                }),
+            }
+        }
+
+        /// The canvas stands for the desk and is never mirrored; everything
+        /// around it follows the language.
+        fn check_direction(window: &gtk::Window, lang: Language) -> Result<(), String> {
+            let expected = if lang.is_rtl() {
+                gtk::TextDirection::Rtl
+            } else {
+                gtk::TextDirection::Ltr
+            };
+            expect("window direction", window.direction() == expected, || {
+                format!("{:?}", window.direction())
+            })?;
+            for canvas in descendants(window)
+                .iter()
+                .filter(|w| w.type_().name() == "RoamKeyArrangementCanvas")
+            {
+                expect(
+                    "canvas is not mirrored",
+                    canvas.direction() == gtk::TextDirection::Ltr,
+                    || format!("{:?}", canvas.direction()),
+                )?;
+            }
+            Ok(())
+        }
+
+        fn destroy(window: gtk::Window) {
+            if let Some(parent) = window.transient_for() {
+                parent.destroy();
+            }
+            window.destroy();
+        }
+
+        /// Run whatever became due.
+        fn drain() {
+            let main_context = glib::MainContext::default();
+            while main_context.iteration(false) {}
+        }
+
+        // ---- Checks ----
+
+        pub fn checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+            dev_snapshot::set_language("en");
+            // The settings window is the one that can send requests.
+            let mut open: Vec<(&str, gtk::Window, Build)> =
+                vec![("settings", settings.clone(), self::settings)];
+            for (name, build) in SCREENS {
+                let window = build();
+                if let Some(main) = window.downcast_ref::<MainWindow>() {
+                    dev_snapshot::forward_requests(settings, main);
+                }
+                open.push((name, window, *build));
+            }
+
+            let keys = message_keys();
+            let mut before = vec![Messages::new(Language::En, &keys)];
+            for lang in [Language::ZhHans, Language::Ar, Language::En] {
+                let tag = lang.tag();
+                let mut took = Duration::ZERO;
+                let sent = daemon.requests(
+                    || {
+                        let began = Instant::now();
+                        dev_snapshot::set_language(tag);
+                        drain();
+                        took = began.elapsed();
+                    },
+                    None,
+                );
+                report.check(&format!("switch S03 {tag}: refreshing sends nothing"), sent);
+                report.check(
+                    &format!(
+                        "switch S02 {tag}: {} windows in {} ms",
+                        open.len(),
+                        took.as_millis()
+                    ),
+                    expect("at most one second", took <= LIMIT, || format!("{took:?}")),
+                );
+                let messages = Messages::new(lang, &keys);
+                for (name, window, build) in &open {
+                    let texts = shown(window);
+                    let new = build();
+                    let same = first_difference(&texts, &shown(&new));
+                    destroy(new);
+                    let wrong = wrong_language(&texts, &before, &messages);
+                    let result = same
+                        .and_then(|()| {
+                            expect("language of every text", wrong.is_empty(), || {
+                                wrong.join("; ")
+                            })
+                        })
+                        .and_then(|()| check_direction(window, lang));
+                    report.check(&format!("switch S01 {tag}: {name}"), result);
+                }
+                before.push(messages);
+            }
+
+            language_row_checks(report, daemon, settings);
+            for (_, window, _) in open {
+                destroy(window);
+            }
+            dev_snapshot::set_language("en");
+        }
+
+        fn language_row(settings: &gtk::Window) -> Result<adw::ComboRow, String> {
+            let title = translate("language-title", None);
+            descendants(settings)
+                .into_iter()
+                .filter_map(|w| w.downcast::<adw::ComboRow>().ok())
+                .find(|r| r.title() == title)
+                .ok_or_else(|| format!("no row {title:?}"))
+        }
+
+        /// Entry of the language list for `choice`.
+        fn entry(choice: Choice) -> String {
+            match choice {
+                Choice::System => translate("language-follow-system", None),
+                Choice::Fixed(lang) => lang.autonym().to_owned(),
+            }
+        }
+
+        fn selected_entry(row: &adw::ComboRow) -> String {
+            row.selected_item()
+                .and_downcast::<gtk::StringObject>()
+                .map(|s| s.string().into())
+                .unwrap_or_default()
+        }
+
+        /// Picking a language, and one that comes from the daemon.
+        fn language_row_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+            let main = MainWindow::default();
+            let row = match language_row(settings) {
+                Ok(row) => row,
+                Err(e) => return report.check("switch S03: language list", Err(e)),
+            };
+            let stored = |choice: Choice, answer: bool| {
+                let language = choice.to_config().map(str::to_owned);
+                let event = FrontendEvent::UiLanguage { language, answer };
+                dev_snapshot::dispatch_event(&main, settings, event);
+                drain();
+            };
+            let is_shown = |choice: Choice| {
+                expect(
+                    "language in use and selected entry",
+                    roamkey_i18n::choice() == choice && selected_entry(&row) == entry(choice),
+                    || {
+                        format!(
+                            "{:?} ({}), {:?}",
+                            roamkey_i18n::choice(),
+                            current_language().tag(),
+                            selected_entry(&row)
+                        )
+                    },
+                )
+            };
+            for choice in [
+                Choice::Fixed(Language::Ja),
+                Choice::Fixed(Language::Ar),
+                Choice::System,
+            ] {
+                let wanted = entry(choice);
+                let list = row.model().and_downcast::<gtk::StringList>();
+                let position = list.and_then(|l| {
+                    (0..l.n_items()).find(|i| l.string(*i).is_some_and(|s| s == wanted))
+                });
+                let Some(position) = position else {
+                    report.check(
+                        &format!("switch S03: pick {wanted}"),
+                        Err("not in the list".into()),
+                    );
+                    continue;
+                };
+                let value = choice.to_config().map(str::to_owned);
+                let previous = roamkey_i18n::choice();
+                let picked = daemon
+                    .requests(
+                        || {
+                            row.set_selected(position);
+                            drain();
+                        },
+                        Some(FrontendRequest::SetUiLanguage(value.clone())),
+                    )
+                    // A Sync with the old value may come before the answer.
+                    .and_then(|()| daemon.requests(|| stored(previous, false), None))
+                    .and_then(|()| is_shown(choice))
+                    // Nothing more comes, neither now nor after the answer.
+                    .and_then(|()| daemon.requests(|| stored(choice, true), None))
+                    .and_then(|()| is_shown(choice));
+                report.check(
+                    &format!("switch S03: picking {wanted} sends SetUiLanguage({value:?}) once"),
+                    picked,
+                );
+            }
+            for choice in [Choice::Fixed(Language::De), Choice::System] {
+                let received = daemon
+                    .requests(|| stored(choice, false), None)
+                    .and_then(|()| is_shown(choice));
+                report.check(
+                    &format!("switch S04: a stored {choice:?} shows up and sends nothing"),
+                    received,
+                );
+            }
         }
     }
 }

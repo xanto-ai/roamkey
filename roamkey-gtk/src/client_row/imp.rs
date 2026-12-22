@@ -9,7 +9,8 @@ use gtk::{Button, CompositeTemplate, Entry, Switch, glib};
 use roamkey_ipc::{ConnectionMode, Position};
 use std::sync::OnceLock;
 
-use crate::client_object::{AddrEntry, ClientObject, LatencyState, format_latency, iface_label};
+use crate::client_object::{AddrEntry, ClientObject, LatencyState, format_latency, iface_key};
+use crate::i18n::{self, tr};
 
 #[derive(CompositeTemplate, Default)]
 #[template(resource = "/com/roamkey/RoamKey/client_row.ui")]
@@ -17,7 +18,11 @@ pub struct ClientRow {
     #[template_child]
     pub enable_switch: TemplateChild<gtk::Switch>,
     #[template_child]
+    pub clipboard_send_row: TemplateChild<ActionRow>,
+    #[template_child]
     pub clipboard_send_switch: TemplateChild<gtk::Switch>,
+    #[template_child]
+    pub clipboard_receive_row: TemplateChild<ActionRow>,
     #[template_child]
     pub clipboard_receive_switch: TemplateChild<gtk::Switch>,
     #[template_child]
@@ -33,17 +38,27 @@ pub struct ClientRow {
     #[template_child]
     pub command_as_ctrl_switch: TemplateChild<gtk::Switch>,
     #[template_child]
+    pub require_crossing_modifier_row: TemplateChild<ActionRow>,
+    #[template_child]
     pub require_crossing_modifier_switch: TemplateChild<gtk::Switch>,
     #[template_child]
     pub crossing_modifier_combo: TemplateChild<ComboRow>,
     #[template_child]
+    pub crossing_modifier_options: TemplateChild<gtk::StringList>,
+    #[template_child]
     pub dns_button: TemplateChild<gtk::Button>,
     #[template_child]
+    pub hostname_row: TemplateChild<ActionRow>,
+    #[template_child]
     pub hostname: TemplateChild<gtk::Entry>,
+    #[template_child]
+    pub port_row: TemplateChild<ActionRow>,
     #[template_child]
     pub port: TemplateChild<gtk::Entry>,
     #[template_child]
     pub position: TemplateChild<ComboRow>,
+    #[template_child]
+    pub position_options: TemplateChild<gtk::StringList>,
     #[template_child]
     pub address_select: TemplateChild<ComboRow>,
     #[template_child]
@@ -62,9 +77,6 @@ pub struct ClientRow {
     pub clipboard_receive_handler: RefCell<Option<SignalHandlerId>>,
     pub file_send_handler: RefCell<Option<SignalHandlerId>>,
     pub file_receive_handler: RefCell<Option<SignalHandlerId>>,
-    /// Subtitles of the two file rows as written in the .ui file,
-    /// restored when the "not supported" notes go away.
-    file_normal_subtitles: RefCell<Option<(String, String)>>,
     pub command_as_ctrl_handler: RefCell<Option<SignalHandlerId>>,
     pub require_crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
     pub crossing_modifier_handler: RefCell<Option<SignalHandlerId>>,
@@ -72,12 +84,15 @@ pub struct ClientRow {
     /// Maps a non-"Auto" dropdown index (i.e. `selected - 1`) to the
     /// candidate IP string it represents.
     address_select_ips: RefCell<Vec<String>>,
-    /// Signature of the last-rendered dropdown (labels + selection).
+    /// Signature of the last-rendered dropdown (language, labels and
+    /// selection).
     /// Lets [`Self::set_addresses`] skip a model rebuild when nothing
     /// visible changed, so a 5-second latency refresh never snaps an
     /// open dropdown shut.
     address_signature: RefCell<Option<String>>,
     pub client_object: RefCell<Option<ClientObject>>,
+    /// Refreshes the texts with variables after a language change.
+    pub(super) language_changed: RefCell<Option<i18n::ChangedHandle>>,
 }
 
 #[glib::object_subclass]
@@ -102,6 +117,9 @@ impl ObjectSubclass for ClientRow {
 impl ObjectImpl for ClientRow {
     fn constructed(&self) {
         self.parent_constructed();
+        // Fills the option lists, so it has to come before the handlers
+        // that report a selection as the user's choice.
+        self.bind_texts();
         // The setting describes the physical macOS Command key. Keep
         // the persisted field portable, but do not offer a Linux
         // Super/Windows-key remap in other builds.
@@ -266,6 +284,12 @@ impl ObjectImpl for ClientRow {
         // always readable; the popup widens to fit.
         self.address_select
             .set_list_factory(Some(&non_ellipsizing_factory()));
+        // The collapsed value is squeezed by the long, wrapping subtitle
+        // beside it and the default factory gives it no minimum width, so
+        // even a short word such as "Fastest" ended in an ellipsis. Reserve
+        // room for it; long IPv6 addresses may still be shortened here.
+        self.address_select
+            .set_factory(Some(&collapsed_value_factory()));
     }
 
     fn signals() -> &'static [glib::subclass::Signal] {
@@ -319,6 +343,97 @@ impl ObjectImpl for ClientRow {
 
 #[gtk::template_callbacks]
 impl ClientRow {
+    fn bind_texts(&self) {
+        i18n::bind(
+            &self.enable_switch.get(),
+            "tooltip-text",
+            "peer-enable-tooltip",
+        );
+        i18n::bind(&self.hostname_row.get(), "title", "peer-hostname-title");
+        i18n::bind(&self.hostname_row.get(), "subtitle", "peer-hostname-hint");
+        i18n::bind(&self.port_row.get(), "title", "peer-port-title");
+        i18n::bind(&self.position.get(), "title", "peer-position-title");
+        i18n::bind(&self.position.get(), "subtitle", "peer-position-hint");
+        i18n::bind_string_list(
+            &self.position_options.get(),
+            &[
+                "peer-position-left",
+                "peer-position-right",
+                "peer-position-top",
+                "peer-position-bottom",
+            ],
+        );
+        i18n::bind(
+            &self.require_crossing_modifier_row.get(),
+            "title",
+            "peer-require-modifier-title",
+        );
+        i18n::bind(
+            &self.require_crossing_modifier_row.get(),
+            "subtitle",
+            "peer-require-modifier-hint",
+        );
+        i18n::bind(
+            &self.crossing_modifier_combo.get(),
+            "title",
+            "peer-crossing-modifier-title",
+        );
+        i18n::bind(
+            &self.crossing_modifier_combo.get(),
+            "subtitle",
+            "peer-crossing-modifier-hint",
+        );
+        i18n::bind_string_list(
+            &self.crossing_modifier_options.get(),
+            &[
+                "peer-modifier-control",
+                "peer-modifier-alt",
+                "peer-modifier-shift",
+                "peer-modifier-super",
+            ],
+        );
+        i18n::bind(&self.address_select.get(), "title", "peer-address-title");
+        i18n::bind(&self.address_select.get(), "subtitle", "peer-address-hint");
+        i18n::bind(
+            &self.command_as_ctrl_row.get(),
+            "title",
+            "peer-command-as-ctrl-title",
+        );
+        i18n::bind(
+            &self.command_as_ctrl_row.get(),
+            "subtitle",
+            "peer-command-as-ctrl-hint",
+        );
+        i18n::bind(
+            &self.clipboard_send_row.get(),
+            "title",
+            "peer-share-clipboard-title",
+        );
+        i18n::bind(
+            &self.clipboard_send_row.get(),
+            "subtitle",
+            "peer-share-clipboard-hint",
+        );
+        i18n::bind(
+            &self.clipboard_receive_row.get(),
+            "title",
+            "peer-accept-clipboard-title",
+        );
+        i18n::bind(
+            &self.clipboard_receive_row.get(),
+            "subtitle",
+            "peer-accept-clipboard-hint-out",
+        );
+        // The subtitles of the file rows are bound in `refresh_file_gate`.
+        i18n::bind(&self.file_send_row.get(), "title", "peer-send-files-title");
+        i18n::bind(
+            &self.file_receive_row.get(),
+            "title",
+            "peer-receive-files-title",
+        );
+        i18n::bind(&self.delete_row.get(), "title", "peer-delete-title");
+    }
+
     #[template_callback]
     fn handle_activate_switch(&self, state: bool, _switch: &Switch) -> bool {
         self.obj().emit_by_name::<()>("request-activate", &[&state]);
@@ -474,37 +589,10 @@ impl ClientRow {
     /// computer or the peer can't transfer files; restore the normal
     /// text otherwise. Never touches the switches' stored values.
     pub(super) fn refresh_file_gate(&self, gate: crate::client_object::FileGate) {
-        use crate::client_object::{
-            FILE_LOCAL_UNSUPPORTED_TEXT, FILE_PEER_UNSUPPORTED_TEXT, FileGate,
-        };
-        let mut normal = self.file_normal_subtitles.borrow_mut();
-        let (send_normal, receive_normal) = normal.get_or_insert_with(|| {
-            (
-                self.file_send_row
-                    .subtitle()
-                    .unwrap_or_default()
-                    .to_string(),
-                self.file_receive_row
-                    .subtitle()
-                    .unwrap_or_default()
-                    .to_string(),
-            )
-        });
-        let (send_text, receive_text, usable) = match gate {
-            FileGate::Available => (send_normal.as_str(), receive_normal.as_str(), true),
-            FileGate::PeerUnsupported => (
-                FILE_PEER_UNSUPPORTED_TEXT,
-                FILE_PEER_UNSUPPORTED_TEXT,
-                false,
-            ),
-            FileGate::LocalUnsupported => (
-                FILE_LOCAL_UNSUPPORTED_TEXT,
-                FILE_LOCAL_UNSUPPORTED_TEXT,
-                false,
-            ),
-        };
-        self.file_send_row.set_subtitle(send_text);
-        self.file_receive_row.set_subtitle(receive_text);
+        let (send_key, receive_key) = gate.subtitle_keys();
+        i18n::bind(&self.file_send_row.get(), "subtitle", send_key);
+        i18n::bind(&self.file_receive_row.get(), "subtitle", receive_key);
+        let usable = gate == crate::client_object::FileGate::Available;
         self.file_send_switch.set_sensitive(usable);
         self.file_receive_switch.set_sensitive(usable);
     }
@@ -561,7 +649,7 @@ impl ClientRow {
     ) {
         // Fixed leading options. Keep these indices in sync with the
         // selection handler in `constructed`.
-        let mut labels: Vec<String> = vec!["Auto".to_string(), "Fastest".to_string()];
+        let mut labels: Vec<String> = vec![tr!("peer-address-auto"), tr!("peer-address-fastest")];
         let lead = labels.len();
         let mut ips: Vec<String> = Vec::with_capacity(entries.len());
         for e in &entries {
@@ -570,8 +658,12 @@ impl ClientRow {
             // dangling separator (e.g. "<ip> — —"): with an interface
             // kind it's "Wired · <lat>"; without a kind we only append a
             // real measured latency; otherwise just show the address.
-            let detail = match iface_label(e.kind) {
-                Some(kind) => format!("{kind} · {}", format_latency(&e.latency)),
+            let detail = match iface_key(e.kind) {
+                Some(key) => tr!(
+                    "peer-address-detail",
+                    kind = tr!(key),
+                    latency = format_latency(&e.latency)
+                ),
                 None => match e.latency {
                     LatencyState::Rtt(_) => format_latency(&e.latency),
                     _ => String::new(),
@@ -580,14 +672,19 @@ impl ClientRow {
             if detail.is_empty() {
                 labels.push(format!("{marker}{}", e.ip));
             } else {
-                labels.push(format!("{marker}{} — {detail}", e.ip));
+                labels.push(tr!(
+                    "peer-address-entry",
+                    marker = marker,
+                    ip = e.ip.as_str(),
+                    detail = detail
+                ));
             }
             ips.push(e.ip.clone());
         }
         // Keep a locked-but-no-longer-a-candidate address visible.
         if let Some(ip) = locked.as_ref() {
             if !ips.iter().any(|x| x == ip) {
-                labels.push(format!("{ip} — locked"));
+                labels.push(tr!("peer-address-locked", ip = ip.as_str()));
                 ips.push(ip.clone());
             }
         }
@@ -604,7 +701,11 @@ impl ClientRow {
             },
         };
 
-        let signature = format!("{selected}\u{1f}{}", labels.join("\u{1e}"));
+        let signature = format!(
+            "{}\u{1f}{selected}\u{1f}{}",
+            roamkey_i18n::generation(),
+            labels.join("\u{1e}")
+        );
         if self.address_signature.borrow().as_deref() == Some(signature.as_str()) {
             return;
         }
@@ -620,6 +721,37 @@ impl ClientRow {
         self.address_select.set_selected(selected);
         self.address_select.unblock_signal(handler);
     }
+}
+
+/// A list-item factory for the closed address selector: a right-aligned label
+/// of limited width that ellipsizes, so long addresses do not widen the row.
+fn collapsed_value_factory() -> gtk::SignalListItemFactory {
+    let factory = gtk::SignalListItemFactory::new();
+    factory.connect_setup(|_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let label = gtk::Label::new(None);
+        label.set_xalign(1.0); // next to the arrow, like the other rows
+        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        label.set_width_chars(14);
+        label.set_max_width_chars(24);
+        item.set_child(Some(&label));
+    });
+    factory.connect_bind(|_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        let text = item
+            .item()
+            .and_downcast::<gtk::StringObject>()
+            .map(|s| s.string())
+            .unwrap_or_default();
+        if let Some(label) = item.child().and_downcast::<gtk::Label>() {
+            label.set_text(&text);
+        }
+    });
+    factory
 }
 
 /// A list-item factory whose label never ellipsizes — used for the

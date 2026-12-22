@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "RoamKey heeft toegang via “Invoer vastleggen” nodig om toetsenbord- en muisinvoer vast te leggen en door te sturen naar andere computers op je netwerk.";
+"NSAppleEventsUsageDescription" = "RoamKey gebruikt Apple Events om gesimuleerde toetsenbord- en muisgebeurtenissen aan het systeem door te geven.";

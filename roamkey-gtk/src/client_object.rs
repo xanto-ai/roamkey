@@ -7,6 +7,8 @@ use roamkey_ipc::{
     ClientConfig, ClientHandle, ClientState, ConnectionMode, CrossingModifier, IfaceKind,
 };
 
+use crate::i18n::tr;
+
 pub(crate) fn crossing_modifier_index(modifier: CrossingModifier) -> u32 {
     match modifier {
         CrossingModifier::Control => 0,
@@ -49,9 +51,20 @@ pub(crate) enum FileGate {
     LocalUnsupported,
 }
 
-pub(crate) const FILE_PEER_UNSUPPORTED_TEXT: &str = "This peer doesn't support file transfer yet";
-pub(crate) const FILE_LOCAL_UNSUPPORTED_TEXT: &str =
-    "This device doesn't support file transfer yet";
+impl FileGate {
+    /// Keys of the subtitles of the "send" and "receive" file rows.
+    pub(crate) fn subtitle_keys(self) -> (&'static str, &'static str) {
+        match self {
+            FileGate::Available => ("peer-send-files-hint", "peer-receive-files-hint"),
+            FileGate::PeerUnsupported => {
+                ("peer-file-peer-unsupported", "peer-file-peer-unsupported")
+            }
+            FileGate::LocalUnsupported => {
+                ("peer-file-local-unsupported", "peer-file-local-unsupported")
+            }
+        }
+    }
+}
 
 pub(crate) fn file_gate(local_supported: bool, peer_support: u32) -> FileGate {
     if !local_supported {
@@ -200,38 +213,42 @@ pub fn address_entries(state: &ClientState) -> Vec<AddrEntry> {
     entries
 }
 
-/// Short interface-kind label for the picker, e.g. `Wired` / `Wi-Fi`.
-/// `None` when the peer didn't advertise a kind (older build / mDNS
-/// off) so we just omit it rather than guess.
-pub fn iface_label(kind: Option<IfaceKind>) -> Option<&'static str> {
+/// Key of the short interface-kind label for the picker, e.g. `Wired` /
+/// `Wi-Fi`. `None` when the peer didn't advertise a kind (older build /
+/// mDNS off) so we just omit it rather than guess.
+pub fn iface_key(kind: Option<IfaceKind>) -> Option<&'static str> {
     match kind {
-        Some(IfaceKind::Wired) => Some("Wired"),
-        Some(IfaceKind::WiFi) => Some("Wi-Fi"),
-        Some(IfaceKind::Other) => Some("Other"),
+        Some(IfaceKind::Wired) => Some("peer-iface-wired"),
+        Some(IfaceKind::WiFi) => Some("peer-iface-wifi"),
+        Some(IfaceKind::Other) => Some("peer-iface-other"),
         None => None,
     }
 }
 
 /// Human-readable latency label, e.g. `0.8 ms`, `74 ms`,
-/// `unreachable`, or `…` when not yet probed.
+/// `—` when it couldn't be measured, or `…` when not yet probed.
 pub fn format_latency(latency: &LatencyState) -> String {
     match latency {
         LatencyState::Unknown => "…".to_string(),
         LatencyState::Unmeasured => "—".to_string(),
-        LatencyState::Rtt(us) => {
-            let ms = *us as f64 / 1000.0;
-            if ms < 10.0 {
-                format!("{ms:.1} ms")
-            } else {
-                format!("{ms:.0} ms")
-            }
-        }
+        LatencyState::Rtt(us) => tr!("peer-latency-ms", ms = format_ms(*us)),
+    }
+}
+
+/// Microseconds as milliseconds, with one decimal below 10.
+fn format_ms(us: u32) -> String {
+    let ms = us as f64 / 1000.0;
+    if ms < 10.0 {
+        format!("{ms:.1}")
+    } else {
+        format!("{ms:.0}")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{Language, translate_in};
     use roamkey_ipc::ClientState;
     use std::collections::{HashMap, HashSet};
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -244,9 +261,9 @@ mod tests {
     fn format_latency_scales_units_and_states() {
         assert_eq!(format_latency(&LatencyState::Unknown), "…");
         assert_eq!(format_latency(&LatencyState::Unmeasured), "—");
-        assert_eq!(format_latency(&LatencyState::Rtt(800)), "0.8 ms");
-        assert_eq!(format_latency(&LatencyState::Rtt(5_300)), "5.3 ms");
-        assert_eq!(format_latency(&LatencyState::Rtt(74_000)), "74 ms");
+        assert_eq!(format_ms(800), "0.8");
+        assert_eq!(format_ms(5_300), "5.3");
+        assert_eq!(format_ms(74_000), "74");
     }
 
     #[test]
@@ -282,9 +299,11 @@ mod tests {
 
     #[test]
     fn iface_labels_are_human_readable() {
-        assert_eq!(iface_label(Some(IfaceKind::Wired)), Some("Wired"));
-        assert_eq!(iface_label(Some(IfaceKind::WiFi)), Some("Wi-Fi"));
-        assert_eq!(iface_label(None), None);
+        let label = |kind| iface_key(Some(kind)).map(|key| translate_in(Language::En, key, None));
+        assert_eq!(label(IfaceKind::Wired).as_deref(), Some("Wired"));
+        assert_eq!(label(IfaceKind::WiFi).as_deref(), Some("Wi-Fi"));
+        assert_eq!(label(IfaceKind::Other).as_deref(), Some("Other"));
+        assert_eq!(iface_key(None), None);
     }
 
     #[test]

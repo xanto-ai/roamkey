@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 
 use adw::subclass::prelude::*;
-use adw::{ActionRow, PreferencesGroup, ToastOverlay, prelude::*};
+use adw::{ActionRow, ButtonContent, ComboRow, PreferencesGroup, ToastOverlay, prelude::*};
 use glib::subclass::InitializingObject;
 use gtk::glib::clone;
 use gtk::{
@@ -13,7 +13,7 @@ use roamkey_ipc::{DEFAULT_PORT, FrontendRequestWriter};
 
 use crate::authorization_window::AuthorizationWindow;
 use crate::clipboard_privacy_window::ClipboardPrivacyWindow;
-use crate::i18n::tr;
+use crate::i18n;
 use crate::lock_recovery_window::LockRecoveryWindow;
 
 #[derive(CompositeTemplate, Default)]
@@ -22,6 +22,12 @@ pub struct Window {
     #[template_child]
     pub authorized_placeholder: TemplateChild<ActionRow>,
     #[template_child]
+    pub general_group: TemplateChild<PreferencesGroup>,
+    #[template_child]
+    pub language_row: TemplateChild<ComboRow>,
+    #[template_child]
+    pub hostname_port_row: TemplateChild<ActionRow>,
+    #[template_child]
     pub fingerprint_row: TemplateChild<ActionRow>,
     #[template_child]
     pub port_edit_apply: TemplateChild<Button>,
@@ -29,6 +35,10 @@ pub struct Window {
     pub port_edit_cancel: TemplateChild<Button>,
     #[template_child]
     pub client_list: TemplateChild<ListBox>,
+    #[template_child]
+    pub outgoing_group: TemplateChild<PreferencesGroup>,
+    #[template_child]
+    pub add_client_content: TemplateChild<ButtonContent>,
     #[template_child]
     pub client_placeholder: TemplateChild<ActionRow>,
     #[template_child]
@@ -50,7 +60,17 @@ pub struct Window {
     #[template_child]
     pub input_capture_button: TemplateChild<Button>,
     #[template_child]
+    pub input_capture_content: TemplateChild<ButtonContent>,
+    #[template_child]
+    pub input_emulation_content: TemplateChild<ButtonContent>,
+    #[template_child]
     pub authorized_list: TemplateChild<ListBox>,
+    #[template_child]
+    pub incoming_group: TemplateChild<PreferencesGroup>,
+    #[template_child]
+    pub authorize_content: TemplateChild<ButtonContent>,
+    #[template_child]
+    pub auto_release_group: TemplateChild<PreferencesGroup>,
     #[template_child]
     pub release_threshold_row: TemplateChild<ActionRow>,
     #[template_child]
@@ -58,25 +78,35 @@ pub struct Window {
     #[template_child]
     pub release_threshold_value: TemplateChild<Label>,
     #[template_child]
+    pub launch_at_login_row: TemplateChild<ActionRow>,
+    #[template_child]
     pub launch_at_login_switch: TemplateChild<Switch>,
     #[template_child]
     pub ask_before_join_row: TemplateChild<ActionRow>,
     #[template_child]
     pub ask_before_join_switch: TemplateChild<Switch>,
     #[template_child]
+    pub discovery_group: TemplateChild<PreferencesGroup>,
+    #[template_child]
     pub mdns_discovery_row: TemplateChild<ActionRow>,
     #[template_child]
     pub mdns_discovery_switch: TemplateChild<Switch>,
     #[template_child]
+    pub clipboard_privacy_group: TemplateChild<PreferencesGroup>,
+    #[template_child]
     pub clipboard_privacy_row: TemplateChild<ActionRow>,
     #[template_child]
     pub clipboard_privacy_button: TemplateChild<Button>,
+    #[template_child]
+    pub shortcut_group: TemplateChild<PreferencesGroup>,
     #[template_child]
     pub release_shortcut_row: TemplateChild<ActionRow>,
     #[template_child]
     pub release_shortcut_button: TemplateChild<Button>,
     #[template_child]
     pub release_shortcut_label: TemplateChild<Label>,
+    #[template_child]
+    pub about_group: TemplateChild<PreferencesGroup>,
     #[template_child]
     pub about_version_row: TemplateChild<ActionRow>,
     #[template_child]
@@ -99,6 +129,16 @@ pub struct Window {
     /// no text entry and is updated in place as the state becomes unavailable
     /// or the peer confirms unlock.
     pub lock_recovery_window: RefCell<Option<LockRecoveryWindow>>,
+    /// Languages in the order of the language list, see
+    /// [`super::language_choices`].
+    pub(crate) language_choices: RefCell<Vec<i18n::Choice>>,
+    /// Handler sending the language the user picked; blocked while the list
+    /// follows a change made elsewhere.
+    pub language_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Refreshes the texts with variables after a language change.
+    pub(crate) language_changed: RefCell<Option<i18n::ChangedHandle>>,
+    /// Release threshold shown next to the slider, in pixels.
+    pub release_threshold: Cell<u32>,
     /// Connected handler for the auto-release-threshold scale's
     /// value-changed signal, so we can block it when programmatically
     /// updating the slider in response to a Sync event.
@@ -236,7 +276,8 @@ impl Window {
                 } else {
                     // Not running from an .app bundle (development
                     // build): nothing was scheduled, so don't quit.
-                    self.obj().show_toast("Quit RoamKey and open it again.");
+                    self.obj()
+                        .show_toast(&i18n::tr!("settings-relaunch-manually"));
                 }
                 return;
             }
@@ -318,6 +359,18 @@ impl ObjectImpl for Window {
         obj.setup_icon();
         obj.setup_clients();
         obj.setup_authorized();
+        obj.bind_texts();
+        obj.setup_language_row();
+        obj.refresh_texts();
+        self.language_changed
+            .replace(Some(i18n::connect_changed(clone!(
+                #[weak]
+                obj,
+                move || {
+                    obj.refresh_texts();
+                    obj.sync_language_row();
+                }
+            ))));
 
         // Connect the auto-release threshold slider. Stash the handler
         // id so set_release_threshold() can block the signal when the
@@ -328,12 +381,7 @@ impl ObjectImpl for Window {
             obj,
             move |scale| {
                 let value = scale.value().round() as u32;
-                let label = if value == 0 {
-                    "Disabled".to_string()
-                } else {
-                    format!("{value} px")
-                };
-                window.imp().release_threshold_value.set_label(&label);
+                window.show_release_threshold(value);
                 window.request_release_threshold(value);
             }
         ));
@@ -395,13 +443,7 @@ impl ObjectImpl for Window {
         ));
         self.launch_at_login_handler.replace(Some(launch_handler));
 
-        // "Ask before joining a host" switch: texts are the only ones in
-        // this window that go through the translation files so far.
-        self.obj().set_title(Some(&tr!("settings-open")));
-        self.ask_before_join_row
-            .set_title(&tr!("settings-ask-before-join"));
-        self.ask_before_join_row
-            .set_subtitle(&tr!("settings-ask-before-join-hint"));
+        // "Ask before joining a host" switch — identical pattern.
         let ask_handler = self.ask_before_join_switch.connect_state_set(clone!(
             #[weak(rename_to = window)]
             obj,
@@ -456,11 +498,9 @@ impl ObjectImpl for Window {
         // About section — populate from the build info `run()` stored.
         // The template ships placeholder em-dashes for these subtitles
         // so the rows look reasonable even if BUILD_INFO is somehow
-        // unset (programmer error: `run()` always sets it first).
+        // unset (programmer error: `run()` always sets it first). The
+        // version is set in `refresh_texts`.
         if let Some(info) = crate::build_info() {
-            let commit = crate::local_commit_str();
-            self.about_version_row
-                .set_subtitle(&format!("{} · build {commit}", info.version));
             // Render the build timestamp as `YYYY-MM-DD` (the shadow
             // string also carries a clock + TZ that's noise here) and
             // pair it with just the `rustc X.Y.Z` head of the compiler

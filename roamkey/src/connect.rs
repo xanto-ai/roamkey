@@ -575,7 +575,7 @@ impl RoamKeyConnection {
             ProtoEvent::FilePreview { .. } => match roamkey_proto::encode_drag_preview(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
-                    log::warn!("无法编码文件拖影，{e}");
+                    log::warn!("failed to encode file drag preview: {e}");
                     return Ok(());
                 }
             },
@@ -686,7 +686,7 @@ impl RoamKeyConnection {
             ProtoEvent::FilePreview { .. } => match roamkey_proto::encode_drag_preview(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
-                    log::warn!("无法编码文件拖影，{e}");
+                    log::warn!("failed to encode file drag preview: {e}");
                     return Ok(());
                 }
             },

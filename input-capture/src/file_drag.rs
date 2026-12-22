@@ -142,11 +142,7 @@ impl Tracker {
             Press::Carry {
                 preview, started, ..
             } if started.elapsed() < CARRY_LIMIT => {
-                Some(preview.clone().unwrap_or_else(|| DragPreview {
-                    name: "文件".into(),
-                    folder: false,
-                    count: 1,
-                }))
+                Some(preview.clone().unwrap_or_else(DragPreview::unnamed))
             }
             _ => None,
         }

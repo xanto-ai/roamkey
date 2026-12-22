@@ -208,6 +208,37 @@ pub mod dev_snapshot {
         }
     }
 
+    /// The guidance shown while a controlled Mac is locked.
+    pub fn lock_recovery_window(
+        addr: std::net::SocketAddr,
+        state: roamkey_ipc::RemoteHostState,
+    ) -> gtk::Window {
+        super::lock_recovery_window::LockRecoveryWindow::new("sample-fingerprint", addr, state)
+            .upcast()
+    }
+
+    /// The dialog that authorizes a computer by its fingerprint.
+    pub fn fingerprint_window(fingerprint: Option<String>) -> gtk::Window {
+        super::fingerprint_window::FingerprintWindow::new(fingerprint).upcast()
+    }
+
+    /// The question shown when an unknown computer connects.
+    pub fn authorization_window(fingerprint: &str) -> gtk::Window {
+        super::authorization_window::AuthorizationWindow::new(fingerprint).upcast()
+    }
+
+    /// The clipboard privacy dialog; `running` should include the
+    /// `suppressed` apps, which are otherwise looked up on this computer.
+    pub fn clipboard_privacy_window(
+        suppressed: Vec<String>,
+        running: Vec<roamkey_ipc::RunningApp>,
+    ) -> gtk::Window {
+        let window = super::clipboard_privacy_window::ClipboardPrivacyWindow::new();
+        window.set_running_apps(running);
+        window.set_apps(suppressed);
+        window.upcast()
+    }
+
     /// What the macOS permissions guide is showing.
     #[cfg(target_os = "macos")]
     pub enum PermissionsScreen {
@@ -265,7 +296,7 @@ pub mod dev_snapshot {
     }
 }
 
-use roamkey_ipc::{FrontendEvent, FrontendRequest};
+use roamkey_ipc::{FrontendEvent, FrontendRequest, Position};
 
 use adw::Application;
 use gtk::{IconTheme, gdk::Display, glib::clone, prelude::*};
@@ -540,6 +571,27 @@ fn configure_text_rendering() {
     settings.set_gtk_xft_hintstyle(Some("hintnone"));
     settings.set_gtk_xft_rgba(Some("none"));
     settings.set_gtk_xft_antialias(1);
+    #[cfg(target_os = "macos")]
+    if let Some(font) = settings
+        .gtk_font_name()
+        .and_then(|font| with_devanagari_font(&font))
+    {
+        settings.set_gtk_font_name(Some(&font));
+    }
+}
+
+/// GTK's default font on macOS, with a font for Hindi added; `None` for any
+/// other font. On its own, the system font makes Pango pick the private
+/// `.AppleIndicFont` for Devanagari, whose glyphs it cannot load. All other
+/// scripts look the same as before.
+#[cfg(target_os = "macos")]
+fn with_devanagari_font(font: &str) -> Option<String> {
+    let mut font = gtk::pango::FontDescription::from_string(font);
+    if font.family()? != ".AppleSystemUIFont" {
+        return None;
+    }
+    font.set_family(".AppleSystemUIFont, Kohinoor Devanagari");
+    Some(font.to_string())
 }
 
 // Add application actions
@@ -583,14 +635,27 @@ fn setup_actions(app: &adw::Application) {
 //
 // Currently this is used only on macOS
 fn setup_menu(app: &adw::Application) {
+    thread_local! {
+        /// Kept for the lifetime of the process, like the menu.
+        static LANGUAGE: Cell<Option<i18n::ChangedHandle>> = const { Cell::new(None) };
+    }
+    app.set_menubar(Some(&menubar()));
+    LANGUAGE.set(Some(i18n::connect_changed(clone!(
+        #[weak]
+        app,
+        move || app.set_menubar(Some(&menubar()))
+    ))));
+}
+
+fn menubar() -> gio::Menu {
     let menu = gio::Menu::new();
 
     let file_menu = gio::Menu::new();
-    file_menu.append(Some("Close Window"), Some("window.close"));
-    file_menu.append(Some("Quit"), Some("app.quit"));
-    menu.append_submenu(Some("_File"), &file_menu);
+    file_menu.append(Some(&i18n::tr!("menu-close-window")), Some("window.close"));
+    file_menu.append(Some(&i18n::tr!("menu-quit")), Some("app.quit"));
+    menu.append_submenu(Some(&i18n::tr!("menu-file")), &file_menu);
 
-    app.set_menubar(Some(&menu))
+    menu
 }
 
 /// A daemon-IPC pump message: a decoded event, or a signal that the
@@ -648,7 +713,7 @@ async fn reconnect_ipc(window: &Window, sender: &async_channel::Sender<IpcMsg>) 
         // not come back.
         let connection = gio::spawn_blocking(roamkey_ipc::connect_once).await;
         if let Ok(Ok((reader, writer))) = connection {
-            UI_LANGUAGE_PENDING.set(pending_after_reconnect(UI_LANGUAGE_PENDING.get()));
+            forget_ui_language_requests();
             window.rebind_frontend(writer);
             spawn_ipc_reader(reader, sender.clone());
             log::info!("reconnected to daemon");
@@ -708,7 +773,7 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::TakeOver(_)
             | FrontendEvent::ArrangeRejected { .. }
             | FrontendEvent::DesktopNotice(_)
-            | FrontendEvent::UiLanguage(_)
+            | FrontendEvent::UiLanguage { .. }
     )
 }
 
@@ -729,7 +794,6 @@ fn ui_language_choice(stored: Option<&str>) -> i18n::Choice {
 
 /// The user picked a language: switch to it and have the daemon save it.
 /// The only place that may send `SetUiLanguage`, since answers are counted.
-#[allow(dead_code)] // 004-R3
 pub(crate) fn request_ui_language(window: &Window, choice: i18n::Choice) {
     i18n::switch(choice);
     UI_LANGUAGE_PENDING.set(UI_LANGUAGE_PENDING.get() + 1);
@@ -748,33 +812,40 @@ enum StoredLanguage {
     SaveFailed,
 }
 
-/// What a V12 with `stored` means while `pending` requests are unanswered.
+/// What a V12 with `stored` means while `pending` requests are unanswered,
+/// and how many are left after it. Only an `answer` settles a request; a Sync
+/// can come before it and still have the old value.
 fn judge_stored_language(
     pending: u32,
+    answer: bool,
     current: i18n::Choice,
     stored: i18n::Choice,
-) -> StoredLanguage {
-    match pending {
-        _ if stored == current => StoredLanguage::Keep,
-        0 => StoredLanguage::Adopt,
-        1 => StoredLanguage::SaveFailed,
-        // Answers an earlier choice; the last answer decides.
-        _ => StoredLanguage::Keep,
-    }
+) -> (u32, StoredLanguage) {
+    let left = pending.saturating_sub(u32::from(answer));
+    let verdict = if stored == current || left > 0 {
+        // With requests left, the last answer decides.
+        StoredLanguage::Keep
+    } else if pending > 0 {
+        StoredLanguage::SaveFailed
+    } else {
+        StoredLanguage::Adopt
+    };
+    (left, verdict)
 }
 
-/// The old daemon answers nothing any more. If something was unanswered, the
-/// V12 of the new one's Sync tells whether the last choice was saved.
-fn pending_after_reconnect(pending: u32) -> u32 {
-    pending.min(1)
+/// Requests over a lost connection are not answered any more. The Sync of the
+/// new one tells which language is stored.
+fn forget_ui_language_requests() {
+    UI_LANGUAGE_PENDING.set(0);
 }
 
 /// V12: the daemon reports the stored language.
-fn ui_language_stored(window: &Window, stored: Option<&str>) {
-    let pending = UI_LANGUAGE_PENDING.get();
-    UI_LANGUAGE_PENDING.set(pending.saturating_sub(1));
+fn ui_language_stored(window: &Window, stored: Option<&str>, answer: bool) {
     let stored = ui_language_choice(stored);
-    match judge_stored_language(pending, roamkey_i18n::choice(), stored) {
+    let pending = UI_LANGUAGE_PENDING.get();
+    let (left, verdict) = judge_stored_language(pending, answer, roamkey_i18n::choice(), stored);
+    UI_LANGUAGE_PENDING.set(left);
+    match verdict {
         StoredLanguage::Keep => {}
         StoredLanguage::Adopt => {
             i18n::switch(stored);
@@ -784,6 +855,19 @@ fn ui_language_stored(window: &Window, stored: Option<&str>) {
             window.show_toast(&i18n::tr!("language-save-failed"));
         }
     }
+    // The choice can change while the language in use stays the same, which
+    // `i18n::switch` does not report.
+    window.sync_language_row();
+}
+
+/// The direction as shown in `toast-device-entered`.
+fn position_text(pos: Position) -> String {
+    i18n::tr!(match pos {
+        Position::Left => "toast-position-left",
+        Position::Right => "toast-position-right",
+        Position::Top => "toast-position-top",
+        Position::Bottom => "toast-position-bottom",
+    })
 }
 
 /// Deliver one daemon event: the main window takes V01–V07, V09 and V10,
@@ -804,8 +888,8 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         let _ = text;
         return;
     }
-    if let FrontendEvent::UiLanguage(stored) = &notify {
-        ui_language_stored(window, stored.as_deref());
+    if let FrontendEvent::UiLanguage { language, answer } = &notify {
+        ui_language_stored(window, language.as_deref(), *answer);
         return;
     }
     main_window.handle_event(&notify);
@@ -834,17 +918,27 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
             fingerprint: _,
             addr,
         } => {
-            window.show_toast(format!("device connected: {addr}").as_str());
+            window.show_toast(&i18n::tr!(
+                "toast-device-connected",
+                addr = addr.to_string()
+            ));
         }
         FrontendEvent::DeviceEntered {
             fingerprint: _,
             addr,
             pos,
         } => {
-            window.show_toast(format!("device entered: {addr} ({pos})").as_str());
+            window.show_toast(&i18n::tr!(
+                "toast-device-entered",
+                addr = addr.to_string(),
+                pos = position_text(pos)
+            ));
         }
         FrontendEvent::IncomingDisconnected(addr) => {
-            window.show_toast(format!("{addr} disconnected").as_str());
+            window.show_toast(&i18n::tr!(
+                "toast-device-disconnected",
+                addr = addr.to_string()
+            ));
         }
         FrontendEvent::RemoteHostState {
             fingerprint,
@@ -894,7 +988,7 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::TakeOver(_)
         | FrontendEvent::ArrangeRejected { .. }
         | FrontendEvent::DesktopNotice(_)
-        | FrontendEvent::UiLanguage(_) => {}
+        | FrontendEvent::UiLanguage { .. } => {}
     }
 }
 
@@ -1159,8 +1253,8 @@ mod tests {
 
     use super::i18n::{Choice, Language};
     use super::{
-        StoredLanguage, judge_stored_language, needs_settings_window, pending_after_reconnect,
-        show_main_window_at_startup, truncate_utf16_units,
+        StoredLanguage, UI_LANGUAGE_PENDING, forget_ui_language_requests, judge_stored_language,
+        needs_settings_window, show_main_window_at_startup, truncate_utf16_units,
     };
 
     #[test]
@@ -1208,28 +1302,68 @@ mod tests {
         let ja = Choice::Fixed(Language::Ja);
         let ko = Choice::Fixed(Language::Ko);
         for pending in 0..4 {
-            assert_eq!(judge_stored_language(pending, ja, ja), Keep);
+            let left = pending.max(1) - 1;
+            assert_eq!(judge_stored_language(pending, true, ja, ja), (left, Keep));
+            assert_eq!(
+                judge_stored_language(pending, false, ja, ja),
+                (pending, Keep)
+            );
         }
         // Edited in the file, including the key being removed.
-        assert_eq!(judge_stored_language(0, ja, ko), Adopt);
-        assert_eq!(judge_stored_language(0, ja, Choice::System), Adopt);
+        for stored in [ko, Choice::System] {
+            assert_eq!(judge_stored_language(0, false, ja, stored), (0, Adopt));
+        }
         // The last answer has another value: not saved.
-        assert_eq!(judge_stored_language(1, ko, ja), SaveFailed);
-        assert_eq!(judge_stored_language(1, ko, Choice::System), SaveFailed);
+        for stored in [ja, Choice::System] {
+            assert_eq!(judge_stored_language(1, true, ko, stored), (0, SaveFailed));
+        }
         // A late answer to the first of two quick choices.
-        assert_eq!(judge_stored_language(2, ko, ja), Keep);
+        assert_eq!(judge_stored_language(2, true, ko, ja), (1, Keep));
     }
 
     #[test]
-    fn after_a_reconnect_one_answer_settles_all_requests() {
-        assert_eq!(pending_after_reconnect(0), 0);
-        assert_eq!(pending_after_reconnect(1), 1);
-        assert_eq!(pending_after_reconnect(3), 1);
+    fn a_sync_before_the_answer_changes_nothing() {
+        use StoredLanguage::{Keep, SaveFailed};
+        let (old, picked) = (Choice::System, Choice::Fixed(Language::Ko));
+        // The Sync still has the old value, and the request stays open.
+        let (pending, verdict) = judge_stored_language(1, false, picked, old);
+        assert_eq!((pending, verdict), (1, Keep));
+        // Then the answer: saved, or not.
+        assert_eq!(
+            judge_stored_language(pending, true, picked, picked),
+            (0, Keep)
+        );
+        assert_eq!(
+            judge_stored_language(pending, true, picked, old),
+            (0, SaveFailed)
+        );
+    }
+
+    #[test]
+    fn a_reconnect_leaves_no_request_unanswered() {
+        use StoredLanguage::{Adopt, SaveFailed};
+        let (old, picked) = (Choice::System, Choice::Fixed(Language::Ko));
+        UI_LANGUAGE_PENDING.set(2);
+        forget_ui_language_requests();
+        // The Sync of the new daemon counts again.
+        let pending = UI_LANGUAGE_PENDING.get();
+        assert_eq!(
+            judge_stored_language(pending, false, picked, old),
+            (0, Adopt)
+        );
+        // So does the answer to the next request.
+        assert_eq!(
+            judge_stored_language(pending + 1, true, picked, old),
+            (0, SaveFailed)
+        );
     }
 
     #[test]
     fn ui_language_is_handled_before_both_windows() {
-        assert!(!needs_settings_window(&FrontendEvent::UiLanguage(None)));
+        assert!(!needs_settings_window(&FrontendEvent::UiLanguage {
+            language: None,
+            answer: false,
+        }));
     }
 
     #[test]
@@ -1277,6 +1411,30 @@ mod tests {
         )));
         assert!(needs_settings_window(&FrontendEvent::LaunchAtLogin(true)));
         assert!(needs_settings_window(&FrontendEvent::NoSuchClient(0)));
+    }
+
+    #[test]
+    fn menubar_keeps_its_actions() {
+        use gtk::{gio::prelude::*, glib::Variant};
+        let menu = super::menubar();
+        assert_eq!(menu.n_items(), 1);
+        let file = menu.item_link(0, "submenu").unwrap();
+        let actions: Vec<_> = (0..file.n_items())
+            .map(|i| file.item_attribute_value(i, "action", None))
+            .collect();
+        let expected = ["window.close", "app.quit"].map(|a| Some(Variant::from(a)));
+        assert_eq!(actions, expected);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn hindi_font_is_added_to_the_system_font_only() {
+        use super::with_devanagari_font;
+        let added = with_devanagari_font(".AppleSystemUIFont 12");
+        let added = added.as_deref();
+        assert_eq!(added, Some(".AppleSystemUIFont, Kohinoor Devanagari 12"));
+        assert_eq!(with_devanagari_font(added.unwrap()), None);
+        assert_eq!(with_devanagari_font("Helvetica 13"), None);
     }
 
     #[test]

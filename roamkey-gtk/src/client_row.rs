@@ -2,19 +2,31 @@ mod imp;
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gtk::glib::{self, Object};
+use gtk::glib::{self, Object, clone};
 
 use roamkey_ipc::{CrossingModifier, DEFAULT_PORT, Position};
 
 use super::ClientObject;
+use crate::i18n::{self, tr};
 
-const NO_HOSTNAME_MARKUP: &str =
-    "<span font_style=\"italic\" font_weight=\"light\" foreground=\"darkgrey\">No Hostname</span>";
-
+/// Row title as Pango markup: the title of an `AdwExpanderRow` is parsed as markup,
+/// so the host name is escaped here and only here.
 fn collapsed_title(hostname: Option<String>, port: u32) -> String {
     match hostname.as_deref() {
-        Some(h) if !h.is_empty() => format!("{h}:{port}"),
-        _ => NO_HOSTNAME_MARKUP.to_string(),
+        Some(h) if !h.is_empty() => format!("{}:{port}", glib::markup_escape_text(h)),
+        _ => format!(
+            r#"<span font_style="italic" font_weight="light" foreground="darkgrey">{}</span>"#,
+            glib::markup_escape_text(&tr!("peer-no-hostname"))
+        ),
+    }
+}
+
+/// Tooltip of the "resolve" button: the known addresses.
+fn ips_tooltip(ips: &[String]) -> String {
+    if ips.is_empty() {
+        tr!("peer-no-ip-tooltip")
+    } else {
+        ips.join("\n")
     }
 }
 
@@ -77,23 +89,23 @@ impl ClientRow {
             .build();
 
         // collapsed title: "hostname:port" (or markup fallback when hostname is empty)
-        let row_for_hostname = self.clone();
-        let hostname_title_handler =
-            client_object.connect_notify_local(Some("hostname"), move |obj, _| {
-                let hostname: Option<String> = obj.property("hostname");
-                let port: u32 = obj.property("port");
-                row_for_hostname.set_title(&collapsed_title(hostname, port));
-            });
-        let row_for_port = self.clone();
-        let port_title_handler = client_object.connect_notify_local(Some("port"), move |obj, _| {
-            let hostname: Option<String> = obj.property("hostname");
-            let port: u32 = obj.property("port");
-            row_for_port.set_title(&collapsed_title(hostname, port));
-        });
-        self.set_title(&collapsed_title(
-            client_object.property::<Option<String>>("hostname"),
-            client_object.property::<u32>("port"),
-        ));
+        let hostname_title_handler = client_object.connect_notify_local(
+            Some("hostname"),
+            clone!(
+                #[weak(rename_to = row)]
+                self,
+                move |obj, _| row.refresh_title(obj)
+            ),
+        );
+        let port_title_handler = client_object.connect_notify_local(
+            Some("port"),
+            clone!(
+                #[weak(rename_to = row)]
+                self,
+                move |obj, _| row.refresh_title(obj)
+            ),
+        );
+        self.refresh_title(client_object);
         self.set_subtitle("");
         self.imp()
             .title_handlers
@@ -125,13 +137,7 @@ impl ClientRow {
         // bind ips to tooltip-text
         let ip_binding = client_object
             .bind_property("ips", &self.imp().dns_button.get(), "tooltip-text")
-            .transform_to(|_, ips: Vec<String>| {
-                if ips.is_empty() {
-                    Some("no ip addresses associated with this client".into())
-                } else {
-                    Some(ips.join("\n"))
-                }
-            })
+            .transform_to(|_, ips: Vec<String>| Some(ips_tooltip(&ips)))
             .sync_create()
             .build();
 
@@ -281,9 +287,36 @@ impl ClientRow {
         // candidate list + lock. Live updates arrive via
         // `Window::update_client_state` / `update_client_config`.
         self.refresh_addresses(client_object);
+
+        let handle = i18n::connect_changed(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[weak]
+            client_object,
+            move || row.refresh_language(&client_object)
+        ));
+        self.imp().language_changed.replace(Some(handle));
+    }
+
+    /// Set the texts that are not simply bound to a key again.
+    fn refresh_language(&self, client_object: &ClientObject) {
+        self.refresh_title(client_object);
+        self.imp()
+            .dns_button
+            .set_tooltip_text(Some(&ips_tooltip(&client_object.ips())));
+        self.refresh_version_status();
+        self.refresh_addresses(client_object);
+    }
+
+    fn refresh_title(&self, client_object: &ClientObject) {
+        self.set_title(&collapsed_title(
+            client_object.hostname(),
+            client_object.port(),
+        ));
     }
 
     pub fn unbind(&self) {
+        self.imp().language_changed.take();
         for binding in self.imp().bindings.borrow_mut().drain(..) {
             binding.unbind();
         }
@@ -384,17 +417,31 @@ impl ClientRow {
             .as_ref()
             .and_then(|co| co.property::<Option<String>>("peer-commit"));
         let local = crate::local_commit_str();
-        let markup = match peer.as_deref() {
-            None => format!(
-                r##"<span foreground="#ffaa33">Peer version: unknown · Ours: {local}</span>"##
+        let (color, text) = match peer.as_deref() {
+            None => ("#ffaa33", tr!("peer-version-unknown", local = local)),
+            Some(p) if p == local.as_str() => ("#33cc66", tr!("peer-version-matched", peer = p)),
+            Some(p) => (
+                "#ffaa33",
+                tr!("peer-version-differs", peer = p, local = local),
             ),
-            Some(p) if p == local.as_str() => {
-                format!(r##"<span foreground="#33cc66">Peer version: {p} · matched</span>"##)
-            }
-            Some(p) => {
-                format!(r##"<span foreground="#ffaa33">Peer version: {p} · Ours: {local}</span>"##)
-            }
         };
-        self.set_subtitle(&markup);
+        self.set_subtitle(&format!(
+            r#"<span foreground="{color}">{}</span>"#,
+            glib::markup_escape_text(&text)
+        ));
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::collapsed_title;
+
+    #[test]
+    fn host_name_is_escaped_once() {
+        assert_eq!(
+            collapsed_title(Some("a&b<c>".into()), 4242),
+            "a&amp;b&lt;c&gt;:4242"
+        );
+        assert_eq!(collapsed_title(Some("plain".into()), 1), "plain:1");
     }
 }

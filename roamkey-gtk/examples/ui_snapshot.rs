@@ -3,9 +3,17 @@
 //!
 //! ```sh
 //! cargo run -p roamkey-gtk --example ui_snapshot -- list
-//! cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N] [--lang en|zh-CN]
+//! cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N] [--lang CODE]
+//! cargo run -p roamkey-gtk --example ui_snapshot -- --all-langs <dir> [screen…] [--dark] [--scale N]
+//! cargo run -p roamkey-gtk --example ui_snapshot -- --check-layout [--lang CODE|all] [screen…]
 //! cargo run -p roamkey-gtk --example ui_snapshot -- measure-drag [frames]
 //! ```
+//!
+//! `CODE` is one of the 18 language codes (`en`, `zh-Hans`, `pt-BR`, …) or
+//! the older `zh-CN`. `--all-langs` writes `<dir>/<code>/<screen>.png` for
+//! every language. `--check-layout` shows the screens the same invisible
+//! way and measures them instead of taking pictures, see [`layout`]; the
+//! exit code is 1 when a rule is broken.
 //!
 //! Nothing here starts the daemon, opens the IPC socket, takes the GUI
 //! single-instance lock, reads or writes the user's config, or creates a
@@ -27,7 +35,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
-    net::{IpAddr, Ipv4Addr},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     process::ExitCode,
     rc::Rc,
@@ -37,10 +45,11 @@ use std::{
 use adw::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+use roamkey_i18n::Language;
 use roamkey_ipc::{
-    ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
-    HostInfo, IncomingPeerConfig, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
-    Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
+    ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FileTransferNotice,
+    FrontendEvent, HostInfo, IncomingPeerConfig, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus,
+    Position, RemoteHostState, Role, RunningApp, TakeOverBlock, TakeOverFailure, TakeOverStatus,
     arrangement::{Arrangement, Cell as GridCell},
     thumb::Thumb,
 };
@@ -369,6 +378,60 @@ const SCREENS: &[Screen] = &[
         size: (400, 500),
         build: member_handed_over,
     },
+    Screen {
+        name: "home-toast",
+        about: "Home screen with the notice that the other computer can't receive files",
+        size: (400, 500),
+        build: home_toast,
+    },
+    Screen {
+        name: "settings-language",
+        about: "Settings window with the list of languages open",
+        size: (600, 1100),
+        build: settings_language,
+    },
+    Screen {
+        name: "lock-recovery-locked",
+        about: "Guidance while the controlled Mac is locked",
+        size: (-1, -1),
+        build: lock_recovery_locked,
+    },
+    Screen {
+        name: "lock-recovery-unavailable",
+        about: "Guidance while the state of the controlled Mac is unknown (IPv6 address)",
+        size: (-1, -1),
+        build: lock_recovery_unavailable,
+    },
+    Screen {
+        name: "lock-recovery-unlocked",
+        about: "Guidance after the controlled Mac was unlocked",
+        size: (-1, -1),
+        build: lock_recovery_unlocked,
+    },
+    Screen {
+        name: "fingerprint",
+        about: "Authorize a computer by its fingerprint",
+        size: (-1, -1),
+        build: fingerprint,
+    },
+    Screen {
+        name: "authorization",
+        about: "An unknown computer is trying to connect",
+        size: (-1, -1),
+        build: authorization,
+    },
+    Screen {
+        name: "clipboard-privacy",
+        about: "Clipboard privacy: two suppressed apps, two more to pick from",
+        size: (560, 600),
+        build: clipboard_privacy,
+    },
+    Screen {
+        name: "clipboard-privacy-empty",
+        about: "Clipboard privacy: nothing suppressed, nothing to pick from",
+        size: (560, 600),
+        build: clipboard_privacy_empty,
+    },
     #[cfg(target_os = "macos")]
     Screen {
         name: "permissions-none",
@@ -536,6 +599,9 @@ fn file_gates_window(
         incoming_support,
     );
     dev_snapshot::set_local_file_transfer(&window, local_supported);
+    // Applies to the whole process, so put it back for the next screen.
+    // Not in "destroy", which waits until nothing refers to the window.
+    window.connect_unmap(|window| dev_snapshot::set_local_file_transfer(window, true));
     expand_first(&window, "ClientRow");
     expand_first(&window, "KeyRow");
     window
@@ -1285,24 +1351,111 @@ fn member_confirm_card(handed_over: bool) -> gtk::Window {
     window.upcast()
 }
 
-/// Expand the first descendant row whose GType name is `type_name`.
-fn expand_first(root: &impl IsA<gtk::Widget>, type_name: &str) {
+/// A notice of the daemon, delivered the way the application does.
+fn home_toast() -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    let settings =
+        dev_snapshot::main_window(Vec::new(), HashMap::new(), "sample-design-studio", FP_LOCAL);
+    dev_snapshot::forward_requests(&settings, &window);
+    when_shown(&window, {
+        let settings = settings.clone();
+        move |w| {
+            let notice = FileTransferNotice::PeerUnsupported {
+                peer: "sample-office-imac".into(),
+            };
+            dev_snapshot::dispatch_event(w, &settings, FrontendEvent::FileTransferNotice(notice));
+        }
+    });
+    window.connect_unmap(move |_| settings.destroy());
+    window.upcast()
+}
+
+fn settings_language() -> gtk::Window {
+    let window =
+        dev_snapshot::main_window(Vec::new(), HashMap::new(), "sample-design-studio", FP_LOCAL);
+    window.connect_map(|window| {
+        let window = window.clone();
+        glib::timeout_add_local_once(Duration::from_millis(120), move || {
+            let title = roamkey_i18n::translate("language-title", None);
+            let row = descendants(&window)
+                .into_iter()
+                .filter_map(|w| w.downcast::<adw::ComboRow>().ok())
+                .find(|row| row.title() == title);
+            match row {
+                Some(row) => ActionRowExt::activate(&row),
+                None => eprintln!("ui_snapshot: no row {title:?}"),
+            }
+        });
+    });
+    window
+}
+
+fn lock_recovery_locked() -> gtk::Window {
+    let addr = SocketAddr::from(([192, 0, 2, 21], 4252));
+    dev_snapshot::lock_recovery_window(addr, RemoteHostState::Locked)
+}
+
+fn lock_recovery_unavailable() -> gtk::Window {
+    let addr = SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, 0x21], 4252));
+    dev_snapshot::lock_recovery_window(addr, RemoteHostState::Unavailable)
+}
+
+fn lock_recovery_unlocked() -> gtk::Window {
+    let addr = SocketAddr::from(([192, 0, 2, 21], 4252));
+    dev_snapshot::lock_recovery_window(addr, RemoteHostState::Unlocked)
+}
+
+fn fingerprint() -> gtk::Window {
+    dev_snapshot::fingerprint_window(Some(FP_1.into()))
+}
+
+fn authorization() -> gtk::Window {
+    dev_snapshot::authorization_window(FP_1)
+}
+
+fn clipboard_privacy() -> gtk::Window {
+    let app = |name: &str| RunningApp {
+        display_name: format!("sample-{name}"),
+        identifier: format!("com.example.sample-{name}"),
+        icon_png: None,
+    };
+    dev_snapshot::clipboard_privacy_window(
+        vec![
+            "com.example.sample-passwords".into(),
+            "com.example.sample-notes".into(),
+        ],
+        ["passwords", "notes", "editor", "terminal"].map(app).into(),
+    )
+}
+
+fn clipboard_privacy_empty() -> gtk::Window {
+    dev_snapshot::clipboard_privacy_window(Vec::new(), Vec::new())
+}
+
+/// `root` and everything below it, parents before children.
+fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
+    let mut out = Vec::new();
     let mut stack = vec![root.as_ref().clone()];
     while let Some(widget) = stack.pop() {
-        if widget.type_().name() == type_name {
-            if let Some(row) = widget.downcast_ref::<adw::ExpanderRow>() {
-                row.set_expanded(true);
-                return;
-            }
-        }
         // Push in reverse so the first child is visited first.
-        let mut children = Vec::new();
-        let mut child = widget.first_child();
+        let mut child = widget.last_child();
         while let Some(c) = child {
-            child = c.next_sibling();
-            children.push(c);
+            child = c.prev_sibling();
+            stack.push(c);
         }
-        stack.extend(children.into_iter().rev());
+        out.push(widget);
+    }
+    out
+}
+
+/// Expand the first descendant row whose GType name is `type_name`.
+fn expand_first(root: &impl IsA<gtk::Widget>, type_name: &str) {
+    let row = descendants(root)
+        .into_iter()
+        .filter(|w| w.type_().name() == type_name)
+        .find_map(|w| w.downcast::<adw::ExpanderRow>().ok());
+    if let Some(row) = row {
+        row.set_expanded(true);
     }
 }
 
@@ -1345,24 +1498,50 @@ fn permissions_restart_offered() -> gtk::Window {
     dev_snapshot::permissions_window(dev_snapshot::PermissionsScreen::RestartOffered)
 }
 
+enum Mode {
+    /// One picture of one screen.
+    Render {
+        screen: &'static Screen,
+        output: PathBuf,
+        size: (i32, i32),
+        lang: Language,
+    },
+    /// `--all-langs`: `<dir>/<code>/<screen>.png`.
+    RenderAll {
+        dir: PathBuf,
+        screens: Vec<&'static Screen>,
+    },
+    /// `--check-layout`.
+    Check {
+        langs: Vec<Language>,
+        screens: Vec<&'static Screen>,
+        stretch: Vec<(String, usize)>,
+    },
+}
+
 struct Options {
-    screen: &'static Screen,
-    output: PathBuf,
-    size: (i32, i32),
+    mode: Mode,
     dark: bool,
     scale: f32,
-    lang: String,
 }
 
 const USAGE: &str = "usage:
   ui_snapshot list
-  ui_snapshot <screen> <out.png> [width height] [--dark] [--scale N] [--lang L]
+  ui_snapshot <screen> <out.png> [width height] [--dark] [--scale N] [--lang CODE]
+  ui_snapshot --all-langs <dir> [screen...] [--dark] [--scale N]
+  ui_snapshot --check-layout [--lang CODE|all] [screen...] [--stretch KEY=N]
   ui_snapshot measure-drag [frames]
 
 Renders a screen with fake data to a PNG without showing a window.
 --dark selects the dark style (default light); --scale sets the pixel
-density of the output (default 2, i.e. Retina); --lang selects the text
-of the new screens: en (default) or zh-CN.
+density of the output (default 2, i.e. Retina); --lang selects the
+language: one of the 18 codes (default en), or the older zh-CN.
+--all-langs writes <dir>/<code>/<screen>.png for every language; without
+screen names it covers all of them.
+--check-layout measures the screens (default: all, in all languages) and
+prints the texts that are cut off, stick out, overlap or are not mirrored.
+--stretch repeats the text of message KEY N times in every screen, to see
+that the check notices it; only for messages without variables.
 measure-drag drags one of 16 tiles across the arrangement canvas for a
 number of frames (default 120) and prints the time spent per frame.";
 
@@ -1377,32 +1556,24 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    if args.first().map(String::as_str) == Some("measure-drag") {
+    let result = if args.first().map(String::as_str) == Some("measure-drag") {
         let frames = args.get(1).map_or(Ok(120), |v| v.parse::<usize>());
-        let result = match frames {
-            Ok(frames @ 2..=10_000) => measure_drag(frames),
+        match frames {
+            Ok(frames @ 2..=10_000) => measure_drag(frames).map(|()| true),
             _ => Err("frames must be a number from 2 to 10000".into()),
-        };
-        return match result {
-            Ok(()) => ExitCode::SUCCESS,
+        }
+    } else {
+        match parse_args(&args) {
+            Ok(options) => run(&options),
             Err(e) => {
-                eprintln!("ui_snapshot: {e}");
-                ExitCode::FAILURE
+                eprintln!("ui_snapshot: {e}\n\n{USAGE}");
+                return ExitCode::from(2);
             }
-        };
-    }
-    let options = match parse_args(&args) {
-        Ok(options) => options,
-        Err(e) => {
-            eprintln!("ui_snapshot: {e}\n\n{USAGE}");
-            return ExitCode::from(2);
         }
     };
-    match render(&options) {
-        Ok(()) => {
-            println!("{}", options.output.display());
-            ExitCode::SUCCESS
-        }
+    match result {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
         Err(e) => {
             eprintln!("ui_snapshot: {e}");
             ExitCode::FAILURE
@@ -1410,11 +1581,75 @@ fn main() -> ExitCode {
     }
 }
 
+/// `false` when the layout check found problems.
+fn run(options: &Options) -> Result<bool, String> {
+    let _cache = init_ui(options.dark, Language::En)?;
+    match &options.mode {
+        Mode::Render {
+            screen,
+            output,
+            size,
+            lang,
+        } => {
+            render(screen, *lang, *size, options.scale, output)?;
+            println!("{}", output.display());
+            Ok(true)
+        }
+        Mode::RenderAll { dir, screens } => {
+            for lang in Language::ALL {
+                let dir = dir.join(lang.tag());
+                std::fs::create_dir_all(&dir)
+                    .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+                for screen in screens {
+                    let output = dir.join(format!("{}.png", screen.name));
+                    render(screen, lang, screen.size, options.scale, &output)
+                        .map_err(|e| format!("{} {}: {e}", lang.tag(), screen.name))?;
+                }
+                println!("{}: {} screens", dir.display(), screens.len());
+            }
+            Ok(true)
+        }
+        Mode::Check {
+            langs,
+            screens,
+            stretch,
+        } => layout::check(langs, screens, stretch),
+    }
+}
+
+fn parse_lang(value: &str) -> Result<Language, String> {
+    Language::from_tag(value)
+        // The code of Simplified Chinese before there were 18 languages.
+        .or_else(|| (value == "zh-CN").then_some(Language::ZhHans))
+        .ok_or_else(|| {
+            let tags = Language::ALL.map(Language::tag).join(", ");
+            format!("invalid --lang {value:?}; available: {tags}, zh-CN")
+        })
+}
+
+fn find_screen(name: &str) -> Result<&'static Screen, String> {
+    SCREENS.iter().find(|s| s.name == name).ok_or_else(|| {
+        let names: Vec<_> = SCREENS.iter().map(|s| s.name).collect();
+        format!("unknown screen {name:?}; available: {}", names.join(", "))
+    })
+}
+
+/// The screens with these names, or all of them.
+fn find_screens(names: &[&str]) -> Result<Vec<&'static Screen>, String> {
+    if names.is_empty() {
+        return Ok(SCREENS.iter().collect());
+    }
+    names.iter().map(|name| find_screen(name)).collect()
+}
+
 fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut positional = Vec::new();
     let mut dark = false;
     let mut scale = 2.0_f32;
-    let mut lang = String::from("en");
+    let mut lang = None;
+    let mut all_langs = None;
+    let mut check = false;
+    let mut stretch = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -1428,44 +1663,73 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
                     .filter(|s: &f32| *s > 0.0 && *s <= 4.0)
                     .ok_or_else(|| format!("invalid --scale {value:?} (0 < N <= 4)"))?;
             }
-            "--lang" => {
-                let value = iter.next().ok_or("--lang needs a value")?;
-                if !matches!(value.as_str(), "en" | "zh-CN") {
-                    return Err(format!("invalid --lang {value:?} (en or zh-CN)"));
-                }
-                lang = value.clone();
+            "--lang" => lang = Some(iter.next().ok_or("--lang needs a value")?.as_str()),
+            "--all-langs" => {
+                let dir = iter.next().ok_or("--all-langs needs a directory")?;
+                all_langs = Some(PathBuf::from(dir));
+            }
+            "--check-layout" => check = true,
+            "--stretch" => {
+                let value = iter.next().ok_or("--stretch needs KEY=N")?;
+                let (key, times) = value
+                    .split_once('=')
+                    .and_then(|(key, n)| Some((key, n.parse::<usize>().ok()?)))
+                    .filter(|(_, n)| (2..=100).contains(n))
+                    .ok_or_else(|| format!("invalid --stretch {value:?} (KEY=N, N from 2)"))?;
+                stretch.push((key.to_owned(), times));
             }
             "-h" | "--help" => return Err("help requested".into()),
             other if other.starts_with("--") => return Err(format!("unknown option {other}")),
             _ => positional.push(arg.as_str()),
         }
     }
-    let (name, output, size) = match positional.as_slice() {
-        [name, output] => (*name, *output, None),
-        [name, output, w, h] => {
-            let parse = |v: &str| {
-                v.parse::<i32>()
-                    .ok()
-                    .filter(|n| (100..=8000).contains(n))
-                    .ok_or_else(|| format!("invalid size {v:?} (100..=8000)"))
-            };
-            (*name, *output, Some((parse(w)?, parse(h)?)))
+    if !stretch.is_empty() && !check {
+        return Err("--stretch only works with --check-layout".into());
+    }
+    let mode = if check {
+        if all_langs.is_some() {
+            return Err("--check-layout and --all-langs exclude each other".into());
         }
-        [] => return Err("missing screen name".into()),
-        _ => return Err("expected <screen> <out.png> [width height]".into()),
+        Mode::Check {
+            langs: match lang {
+                None | Some("all") => Language::ALL.to_vec(),
+                Some(lang) => vec![parse_lang(lang)?],
+            },
+            screens: find_screens(&positional)?,
+            stretch,
+        }
+    } else if let Some(dir) = all_langs {
+        if lang.is_some() {
+            return Err("--all-langs already covers every --lang".into());
+        }
+        Mode::RenderAll {
+            dir,
+            screens: find_screens(&positional)?,
+        }
+    } else {
+        let (name, output, size) = match positional.as_slice() {
+            [name, output] => (*name, *output, None),
+            [name, output, w, h] => {
+                let parse = |v: &str| {
+                    v.parse::<i32>()
+                        .ok()
+                        .filter(|n| (100..=8000).contains(n))
+                        .ok_or_else(|| format!("invalid size {v:?} (100..=8000)"))
+                };
+                (*name, *output, Some((parse(w)?, parse(h)?)))
+            }
+            [] => return Err("missing screen name".into()),
+            _ => return Err("expected <screen> <out.png> [width height]".into()),
+        };
+        let screen = find_screen(name)?;
+        Mode::Render {
+            screen,
+            output: PathBuf::from(output),
+            size: size.unwrap_or(screen.size),
+            lang: parse_lang(lang.unwrap_or("en"))?,
+        }
     };
-    let screen = SCREENS.iter().find(|s| s.name == name).ok_or_else(|| {
-        let names: Vec<_> = SCREENS.iter().map(|s| s.name).collect();
-        format!("unknown screen {name:?}; available: {}", names.join(", "))
-    })?;
-    Ok(Options {
-        screen,
-        output: PathBuf::from(output),
-        size: size.unwrap_or(screen.size),
-        dark,
-        scale,
-        lang,
-    })
+    Ok(Options { mode, dark, scale })
 }
 
 /// Private temporary directory, removed (by its recorded path) on drop.
@@ -1497,7 +1761,7 @@ impl Drop for TempDir {
 
 /// Everything a window needs before it is built. The returned directory
 /// must outlive the window.
-fn init_ui(dark: bool, lang: &str) -> Result<TempDir, String> {
+fn init_ui(dark: bool, lang: Language) -> Result<TempDir, String> {
     // glyph_font::install stages fonts under $XDG_CACHE_HOME; keep that
     // out of the user's real cache.
     let cache = TempDir::new()?;
@@ -1516,7 +1780,7 @@ fn init_ui(dark: bool, lang: &str) -> Result<TempDir, String> {
         adw::ColorScheme::ForceLight
     });
 
-    dev_snapshot::set_language(lang);
+    dev_snapshot::set_language(lang.tag());
     dev_snapshot::init(BuildInfo {
         local_commit: *FAKE_COMMIT,
         version: env!("CARGO_PKG_VERSION"),
@@ -1532,7 +1796,7 @@ fn init_ui(dark: bool, lang: &str) -> Result<TempDir, String> {
 /// frame clock's before-paint to its after-paint: the pointer handling
 /// (with the preview for each new cell), layout, and drawing.
 fn measure_drag(frames: usize) -> Result<(), String> {
-    let _cache = init_ui(false, "en")?;
+    let _cache = init_ui(false, Language::En)?;
     let window = canvas_window(many_devices(15));
     window.set_default_size(900, 580);
     window.set_focusable(false);
@@ -1628,12 +1892,14 @@ fn measure_drag(frames: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn render(options: &Options) -> Result<(), String> {
-    if let Some(parent) = options
-        .output
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-    {
+fn render(
+    screen: &Screen,
+    lang: Language,
+    size: (i32, i32),
+    scale: f32,
+    output: &Path,
+) -> Result<(), String> {
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         if !parent.is_dir() {
             return Err(format!(
                 "output directory {} does not exist",
@@ -1641,29 +1907,59 @@ fn render(options: &Options) -> Result<(), String> {
             ));
         }
     }
-
-    let cache = init_ui(options.dark, &options.lang)?;
-
-    let window = (options.screen.build)();
-    window.set_default_size(options.size.0, options.size.1);
-    window.set_resizable(false);
-    window.set_focusable(false);
-    WidgetExt::realize(&window);
-    #[cfg(target_os = "macos")]
-    macos::make_invisible(&window)?;
-
-    let texture = capture(&window, options.scale)?;
+    let window = build(screen, lang);
+    show(&window, size)?;
+    let texture = capture(&window, scale)?;
     texture
-        .save_to_png(&options.output)
-        .map_err(|e| format!("cannot write {}: {e}", options.output.display()))?;
-    window.destroy();
-    drop(cache);
-    check_png(&options.output)
+        .save_to_png(output)
+        .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
+    discard(window);
+    check_png(output)
 }
 
-/// Present the window, wait for it to paint, then re-render its last
-/// frame offscreen at `scale`.
-fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
+fn build(screen: &Screen, lang: Language) -> gtk::Window {
+    // Also undoes the text direction the previous screen may have set.
+    dev_snapshot::set_language(lang.tag());
+    (screen.build)()
+}
+
+/// Destroy `window` and let that finish, so that it cannot affect the next.
+fn discard(window: gtk::Window) {
+    window.destroy();
+    drop(window);
+    let main_context = glib::MainContext::default();
+    for _ in 0..100 {
+        if !main_context.iteration(false) {
+            break;
+        }
+    }
+}
+
+/// Present the window invisibly and wait until it has settled.
+fn show(window: &gtk::Window, size: (i32, i32)) -> Result<(), String> {
+    window.set_default_size(size.0, size.1);
+    window.set_resizable(false);
+    window.set_focusable(false);
+    // The real pointer may be over the invisible window: no hover colours,
+    // no scrollbars that show up when it moves.
+    window.set_can_target(false);
+    WidgetExt::realize(window);
+    #[cfg(target_os = "macos")]
+    macos::make_invisible(window.upcast_ref())?;
+    // Popovers are native windows of their own.
+    #[cfg(target_os = "macos")]
+    for popover in descendants(window)
+        .into_iter()
+        .filter_map(|w| w.downcast::<gtk::Popover>().ok())
+    {
+        popover.set_can_target(false);
+        popover.connect_realize(|popover| {
+            if let Err(e) = macos::make_invisible(popover.upcast_ref()) {
+                eprintln!("ui_snapshot: popover: {e}");
+            }
+        });
+    }
+
     let main_context = glib::MainContext::default();
     let painted = Rc::new(Cell::new(0u32));
 
@@ -1713,7 +2009,12 @@ fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
         main_context.iteration(true);
     }
     frame_clock.disconnect(handler);
+    Ok(())
+}
 
+/// Re-render the last frame of a window that was shown, offscreen at
+/// `scale`.
+fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
     let paintable = gtk::WidgetPaintable::new(Some(window));
     let image = paintable.current_image();
     let (w, h) = (image.intrinsic_width(), image.intrinsic_height());
@@ -1752,21 +2053,11 @@ fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
 
 /// Visible popovers anywhere below `root`.
 fn open_popovers(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Popover> {
-    let mut found = Vec::new();
-    let mut stack = vec![root.as_ref().clone()];
-    while let Some(widget) = stack.pop() {
-        if let Some(popover) = widget.downcast_ref::<gtk::Popover>() {
-            if popover.is_visible() && popover.is_mapped() {
-                found.push(popover.clone());
-            }
-        }
-        let mut child = widget.first_child();
-        while let Some(c) = child {
-            child = c.next_sibling();
-            stack.push(c);
-        }
-    }
-    found
+    descendants(root)
+        .into_iter()
+        .filter_map(|w| w.downcast::<gtk::Popover>().ok())
+        .filter(|p| p.is_visible() && p.is_mapped())
+        .collect()
 }
 
 /// Top-left corner of `popover`'s widget in `window`'s widget coordinates.
@@ -1793,6 +2084,606 @@ fn check_png(path: &Path) -> Result<(), String> {
         return Err(format!("{} is blank ({w}x{h})", path.display()));
     }
     Ok(())
+}
+
+/// `--check-layout`: measures screens that are really laid out.
+///
+/// | rule | broken when |
+/// | --- | --- |
+/// | `ellipsis` | a text is cut short with "…", except names and addresses ([`may_ellipsize`]) |
+/// | `outside` | a text or control sticks out of its widget, a parent or the window |
+/// | `overlap` | two texts or controls cover each other |
+/// | `button-wrap` | the text of a button takes more than one line |
+/// | `size` | the window needs more room than it is designed for |
+/// | `glyph` | the fonts lack a character |
+/// | `mirror` | right-to-left: something is not mirrored, or the canvas is |
+/// | `canvas` | right-to-left: a tile is not where it is in English |
+mod layout {
+    use std::{collections::BTreeMap, time::Instant};
+
+    use adw::prelude::*;
+    use gtk::graphene::{Point, Rect};
+    use roamkey_i18n::{Language, translate_in};
+
+    use super::{Screen, build, descendants, discard, show};
+
+    /// Rounding of positions and font metrics.
+    const TOLERANCE: f32 = 1.5;
+
+    /// Rule, control, text, and what is wrong.
+    type Problem = (&'static str, String, String, String);
+
+    pub fn check(
+        langs: &[Language],
+        screens: &[&'static Screen],
+        stretch: &[(String, usize)],
+    ) -> Result<bool, String> {
+        let mut failed = 0usize;
+        for lang in langs {
+            let began = Instant::now();
+            // The same control is in many screens: report it once.
+            let mut problems: BTreeMap<Problem, Vec<&str>> = BTreeMap::new();
+            let mut passed = 0usize;
+            for screen in screens {
+                let found = check_screen(screen, *lang, stretch)
+                    .map_err(|e| format!("{} {}: {e}", lang.tag(), screen.name))?;
+                passed += usize::from(found.is_empty());
+                for problem in found {
+                    let names = problems.entry(problem).or_default();
+                    if names.last() != Some(&screen.name) {
+                        names.push(screen.name);
+                    }
+                }
+            }
+            for ((rule, path, text, detail), names) in &problems {
+                println!(
+                    "FAIL {} {rule} [{}] {path}: {text:?}: {detail}",
+                    lang.tag(),
+                    names.join(", ")
+                );
+            }
+            println!(
+                "layout {}: {passed} of {} screens passed, {:.0} s",
+                lang.tag(),
+                screens.len(),
+                began.elapsed().as_secs_f32()
+            );
+            failed += screens.len() - passed;
+        }
+        let total = langs.len() * screens.len();
+        println!("SUMMARY pass={} fail={failed}", total - failed);
+        Ok(failed == 0)
+    }
+
+    fn check_screen(
+        screen: &'static Screen,
+        lang: Language,
+        stretch: &[(String, usize)],
+    ) -> Result<Vec<Problem>, String> {
+        let window = build(screen, lang);
+        // The size in the app, -1 where the content decides. Screenshots of
+        // long windows are taller.
+        let design = window.default_size();
+        // `show` makes every window fixed.
+        let fixed = !window.is_resizable();
+        for (key, times) in stretch {
+            lengthen(&window, &translate_in(lang, key, None), *times);
+        }
+        show(&window, screen.size)?;
+
+        // One screen forces right-to-left on any language.
+        let rtl = gtk::Widget::default_direction() == gtk::TextDirection::Rtl;
+        let mut problems = Vec::new();
+        if lang.is_rtl() && !rtl {
+            problems.push(problem(
+                "mirror",
+                &window,
+                "the interface runs left to right",
+            ));
+        }
+        window_size(&window, design, fixed, &mut problems);
+        let widgets: Vec<_> = descendants(&window)
+            .into_iter()
+            .filter(|w| w.is_mapped())
+            .collect();
+        for widget in &widgets {
+            label_rules(widget, &mut problems);
+        }
+        places(&widgets, &mut problems);
+        order(&widgets, rtl, &mut problems);
+        let tiles = canvas_tiles(&widgets);
+        discard(window);
+
+        if lang.is_rtl() {
+            let english = build(screen, Language::En);
+            show(&english, screen.size)?;
+            let expected = canvas_tiles(&descendants(&english));
+            compare_tiles(&expected, &tiles, &mut problems);
+            discard(english);
+        }
+        Ok(problems)
+    }
+
+    /// Stand-in for a translation that is too long.
+    fn lengthen(window: &gtk::Window, text: &str, times: usize) {
+        for label in labels(window) {
+            if label.text() == text {
+                label.set_text(&vec![text; times].join(" "));
+            }
+        }
+    }
+
+    fn labels(root: &impl IsA<gtk::Widget>) -> impl Iterator<Item = gtk::Label> {
+        descendants(root)
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk::Label>().ok())
+    }
+
+    // ---- Describing a control ----
+
+    fn has_class_above(widget: &gtk::Widget, class: &str) -> bool {
+        above(widget).any(|w| w.has_css_class(class))
+    }
+
+    /// `widget`, its parent, and so on.
+    fn above(widget: &gtk::Widget) -> impl Iterator<Item = gtk::Widget> {
+        std::iter::successors(Some(widget.clone()), |w| w.parent())
+    }
+
+    fn describe(widget: &gtk::Widget) -> String {
+        let mut out = widget.type_().name().to_owned();
+        if let Some(id) = widget_id(widget) {
+            out.push('#');
+            out.push_str(&id);
+        }
+        for class in widget.css_classes() {
+            out.push('.');
+            out.push_str(&class);
+        }
+        out
+    }
+
+    /// The `id` in the `.ui` file.
+    fn widget_id(widget: &gtk::Widget) -> Option<String> {
+        let id = widget
+            .dynamic_cast_ref::<gtk::Buildable>()?
+            .buildable_id()?;
+        (!id.is_empty() && !id.starts_with("___")).then(|| id.to_string())
+    }
+
+    /// From the closest parent with an `id` in our own files down to
+    /// `widget`, after the window.
+    fn path(widget: &gtk::Widget) -> String {
+        let mut parts = Vec::new();
+        let mut top = widget.clone();
+        let mut named = false;
+        for w in above(widget) {
+            if !named {
+                parts.push(describe(&w));
+                named = widget_id(&w).is_some() && !w.type_().name().starts_with("Gdk");
+            }
+            top = w;
+        }
+        if top != *widget {
+            let name = top.type_().name().to_owned();
+            if parts.last().is_none_or(|last| !last.starts_with(&name)) {
+                parts.push(name);
+            }
+        }
+        parts.reverse();
+        parts.join(" > ")
+    }
+
+    /// The text of a label, or of the labels inside a control.
+    fn text_of(widget: &gtk::Widget) -> String {
+        if widget.is::<gtk::Window>() {
+            return String::new();
+        }
+        let texts: Vec<String> = labels(widget)
+            .filter(|l| l.is_mapped())
+            .map(|l| l.text().into())
+            .collect();
+        texts.join(" | ")
+    }
+
+    fn problem(
+        rule: &'static str,
+        widget: &impl IsA<gtk::Widget>,
+        detail: impl Into<String>,
+    ) -> Problem {
+        let widget = widget.as_ref();
+        (rule, path(widget), text_of(widget), detail.into())
+    }
+
+    // ---- Window size ----
+
+    fn window_size(
+        window: &gtk::Window,
+        (width, height): (i32, i32),
+        fixed: bool,
+        problems: &mut Vec<Problem>,
+    ) {
+        if width <= 0 {
+            return;
+        }
+        let needs_width = window.measure(gtk::Orientation::Horizontal, -1).0;
+        if needs_width > width {
+            problems.push(problem(
+                "size",
+                &widest(window.upcast_ref()),
+                format!("window needs a width of {needs_width}, designed for {width}"),
+            ));
+        }
+        if height <= 0 {
+            return;
+        }
+        let (min, natural, ..) = window.measure(gtk::Orientation::Vertical, width.max(needs_width));
+        // A fixed window cannot be made larger to see the rest.
+        let needs_height = if fixed { natural } else { min };
+        if needs_height > height {
+            problems.push(problem(
+                "size",
+                window,
+                format!("window needs a height of {needs_height}, designed for {height}"),
+            ));
+        }
+    }
+
+    /// What makes `root` as wide as it is: a single control, or a row of
+    /// several.
+    fn widest(root: &gtk::Widget) -> gtk::Widget {
+        let mut widget = root.clone();
+        loop {
+            let children: Vec<_> =
+                std::iter::successors(widget.first_child(), |c| c.next_sibling())
+                    .filter(|c| c.is_mapped() && !c.is::<gtk::Native>())
+                    .collect();
+            let row = widget
+                .downcast_ref::<gtk::Box>()
+                .is_some_and(|b| b.orientation() == gtk::Orientation::Horizontal);
+            let next = children
+                .into_iter()
+                .max_by_key(|c| c.measure(gtk::Orientation::Horizontal, -1).0);
+            match next {
+                Some(next) if !row || widget.observe_children().n_items() == 1 => widget = next,
+                _ => return widget,
+            }
+        }
+    }
+
+    // ---- Texts ----
+
+    /// Texts that are data of the user or the system, not translations, and
+    /// may be cut short:
+    ///
+    /// - `.tile-name`, `.tile-subtitle`: computer name; system and address
+    /// - `.computer-name`: this computer's name on the home and member screens
+    /// - `.approval-row`, `.host-choice`: computer name and address in the
+    ///   lists (their buttons are not exempt)
+    /// - `GtkListItemWidget` and `AdwComboRow#app_picker` of the clipboard
+    ///   privacy dialog: names of apps
+    fn may_ellipsize(label: &gtk::Widget) -> bool {
+        const NAMES: [&str; 3] = ["tile-name", "tile-subtitle", "computer-name"];
+        const ROWS: [&str; 2] = ["approval-row", "host-choice"];
+        if NAMES.iter().any(|class| label.has_css_class(class)) {
+            return true;
+        }
+        if button_of(label).is_some() {
+            return false;
+        }
+        ROWS.iter().any(|class| has_class_above(label, class)) || is_app_name(label)
+    }
+
+    fn is_app_name(label: &gtk::Widget) -> bool {
+        above(label).any(|w| widget_id(&w).as_deref() == Some("app_picker"))
+            && !label.has_css_class("title")
+    }
+
+    fn button_of(widget: &gtk::Widget) -> Option<gtk::Widget> {
+        above(widget).find(|w| w.is::<gtk::Button>() || w.type_().name() == "GtkModelButton")
+    }
+
+    /// Where the text of `label` is, in the label's coordinates.
+    fn text_rect(label: &gtk::Label) -> Rect {
+        let (x, y) = label.layout_offsets();
+        let logical = label.layout().pixel_extents().1;
+        Rect::new(
+            (x + logical.x()) as f32,
+            (y + logical.y()) as f32,
+            logical.width() as f32,
+            logical.height() as f32,
+        )
+    }
+
+    fn label_rules(widget: &gtk::Widget, problems: &mut Vec<Problem>) {
+        let Some(label) = widget.downcast_ref::<gtk::Label>() else {
+            return;
+        };
+        if label.text().is_empty() {
+            return;
+        }
+        let layout = label.layout();
+        if layout.is_ellipsized() && !may_ellipsize(widget) {
+            problems.push(problem("ellipsis", widget, "cut short"));
+        }
+        let lines = layout.line_count();
+        // The one button that contains a computer name is meant to wrap.
+        if lines > 1 && button_of(widget).is_some() && !has_class_above(widget, "reconnect") {
+            problems.push(problem("button-wrap", widget, format!("{lines} lines")));
+        }
+        if layout.unknown_glyphs_count() > 0 {
+            problems.push(problem("glyph", widget, "characters without a font"));
+        }
+    }
+
+    // ---- Places ----
+
+    /// `rect` of `widget` in the coordinates of `ancestor`.
+    fn place(widget: &gtk::Widget, rect: &Rect, ancestor: &gtk::Widget) -> Option<Rect> {
+        let corner = |x: f32, y: f32| widget.compute_point(ancestor, &Point::new(x, y));
+        let a = corner(rect.x(), rect.y())?;
+        let b = corner(rect.x() + rect.width(), rect.y() + rect.height())?;
+        Some(Rect::new(a.x(), a.y(), b.x() - a.x(), b.y() - a.y()))
+    }
+
+    /// How far `rect` sticks out of a box of this size, horizontally and
+    /// vertically.
+    fn excess(rect: &Rect, width: f32, height: f32) -> (f32, f32) {
+        (
+            (-rect.x()).max(rect.x() + rect.width() - width),
+            (-rect.y()).max(rect.y() + rect.height() - height),
+        )
+    }
+
+    /// Whether the user can bring hidden parts of the content into view,
+    /// horizontally and vertically.
+    fn scrolls(widget: &gtk::Widget) -> (bool, bool) {
+        if let Some(scroller) = widget.downcast_ref::<gtk::ScrolledWindow>() {
+            let (h, v) = scroller.policy();
+            return (h != gtk::PolicyType::Never, v != gtk::PolicyType::Never);
+        }
+        let canvas = widget.type_().name() == "RoamKeyArrangementCanvas";
+        (canvas, canvas)
+    }
+
+    /// Follow `rect` up to its window or popover. Returns the part that is
+    /// not scrolled away, or the parent it sticks out of.
+    fn visible_part(
+        widget: &gtk::Widget,
+        rect: Rect,
+    ) -> Result<Option<(gtk::Widget, Rect)>, (gtk::Widget, String)> {
+        let mut shown = rect;
+        let in_scale = widget.ancestor(gtk::Scale::static_type()).is_some();
+        for ancestor in above(widget) {
+            let Some(mut here) = place(widget, &shown, &ancestor) else {
+                return Ok(None);
+            };
+            let (w, h) = (ancestor.width() as f32, ancestor.height() as f32);
+            let (scroll_x, scroll_y) = scrolls(&ancestor);
+            if scroll_x || scroll_y {
+                let clip = Rect::new(
+                    if scroll_x { 0.0 } else { here.x() },
+                    if scroll_y { 0.0 } else { here.y() },
+                    if scroll_x { w } else { here.width() },
+                    if scroll_y { h } else { here.height() },
+                );
+                match here.intersection(&clip) {
+                    Some(part) => here = part,
+                    None => return Ok(None),
+                }
+                let back = ancestor.compute_point(widget, &Point::new(here.x(), here.y()));
+                let end = ancestor.compute_point(
+                    widget,
+                    &Point::new(here.x() + here.width(), here.y() + here.height()),
+                );
+                let (Some(a), Some(b)) = (back, end) else {
+                    return Ok(None);
+                };
+                shown = Rect::new(a.x(), a.y(), b.x() - a.x(), b.y() - a.y());
+            }
+            // GtkScale centres the texts of its first and last mark on its
+            // ends, so they reach into the margin around it. That is fine
+            // as long as they stay in the window and clear of others.
+            let marks = in_scale && !ancestor.is::<gtk::Native>();
+            // Larger than what is visible of it; its scrolled window decides.
+            let scrolled = ancestor.is::<gtk::Viewport>() || ancestor.is::<gtk::ListView>();
+            let (dx, dy) = excess(&here, w, h);
+            if !(marks || scrolled) && dx.max(dy) > TOLERANCE {
+                let side = if dx > dy { "sideways" } else { "vertically" };
+                return Err((ancestor.clone(), format!("by {:.0} px {side}", dx.max(dy))));
+            }
+            if ancestor.is::<gtk::Native>() {
+                return Ok(Some((ancestor, here)));
+            }
+        }
+        Ok(None)
+    }
+
+    fn is_control(widget: &gtk::Widget) -> bool {
+        widget.is::<gtk::Button>()
+            || widget.is::<gtk::Switch>()
+            || widget.is::<gtk::Entry>()
+            || widget.is::<gtk::Scale>()
+            || widget.is::<gtk::DropDown>()
+            || widget.is::<gtk::Image>()
+            || widget.type_().name() == "GtkModelButton"
+    }
+
+    /// Rules `outside` and `overlap`.
+    fn places(widgets: &[gtk::Widget], problems: &mut Vec<Problem>) {
+        // In a window that is too wide everything sticks out.
+        let too_wide = problems.iter().any(|p| p.0 == "size");
+        let mut placed = Vec::new();
+        let mut outside: Vec<&gtk::Widget> = Vec::new();
+        for widget in widgets {
+            let rect = match widget.downcast_ref::<gtk::Label>() {
+                Some(label) if label.text().is_empty() => continue,
+                Some(label) => text_rect(label),
+                None if is_control(widget) => {
+                    Rect::new(0.0, 0.0, widget.width() as f32, widget.height() as f32)
+                }
+                None => continue,
+            };
+            match visible_part(widget, rect) {
+                Ok(Some((root, rect))) => placed.push((widget, root, rect)),
+                Ok(None) => {}
+                // Along with a control goes what is in it.
+                Err(_) if too_wide || outside.iter().any(|o| widget.is_ancestor(*o)) => {}
+                Err((ancestor, how)) => {
+                    outside.push(widget);
+                    let detail = format!("sticks out of {} {how}", describe(&ancestor));
+                    problems.push(problem("outside", widget, detail));
+                }
+            }
+        }
+        for (i, (a, root, rect)) in placed.iter().enumerate() {
+            for (b, other_root, other) in &placed[i + 1..] {
+                if root != other_root || b.is_ancestor(*a) || may_cover(a, b) {
+                    continue;
+                }
+                let Some(common) = rect.intersection(other) else {
+                    continue;
+                };
+                if common.width() > TOLERANCE && common.height() > TOLERANCE {
+                    let detail = format!(
+                        "covers {} {:?} by {:.0}x{:.0} px",
+                        path(b),
+                        text_of(b),
+                        common.width(),
+                        common.height()
+                    );
+                    problems.push(problem("overlap", *a, detail));
+                }
+            }
+        }
+    }
+
+    /// Things that lie on top of others on purpose: a toast, and on the
+    /// canvas the tile being dragged and the "Fit to Window" button.
+    fn may_cover(a: &gtk::Widget, b: &gtk::Widget) -> bool {
+        let on_top = |w: &gtk::Widget| {
+            above(w).any(|w| {
+                w.type_().name() == "AdwToastWidget"
+                    || w.has_css_class("lifted")
+                    || w.has_css_class("arrangement-fit")
+            })
+        };
+        on_top(a) != on_top(b)
+    }
+
+    // ---- Right to left ----
+
+    /// The direction `widget` has to have; `None` if it follows from the
+    /// content: GTK aligns what is typed into an entry by its characters.
+    fn wanted_direction(widget: &gtk::Widget, rtl: bool) -> Option<gtk::TextDirection> {
+        // The canvas stands for the desk, so it is never mirrored. Keyboard
+        // shortcuts are written left to right in every language.
+        let shortcut = widget.is::<gtk::Label>()
+            && above(widget).any(|w| widget_id(&w).as_deref() == Some("release_shortcut_button"));
+        if shortcut || widget.type_().name() == "RoamKeyArrangementCanvas" {
+            return rtl.then_some(gtk::TextDirection::Ltr);
+        }
+        if widget.is::<gtk::Text>() {
+            return None;
+        }
+        Some(if rtl {
+            gtk::TextDirection::Rtl
+        } else {
+            gtk::TextDirection::Ltr
+        })
+    }
+
+    /// Every widget runs in the direction of the language, and the children
+    /// of a horizontal box are in that order.
+    fn order(widgets: &[gtk::Widget], rtl: bool, problems: &mut Vec<Problem>) {
+        for widget in widgets {
+            let direction = widget.direction();
+            if let Some(wanted) = wanted_direction(widget, rtl) {
+                if direction != wanted {
+                    let detail = format!("runs {direction:?}, expected {wanted:?}");
+                    problems.push(problem("mirror", widget, detail));
+                }
+            }
+            let horizontal = widget
+                .downcast_ref::<gtk::Box>()
+                .is_some_and(|b| b.orientation() == gtk::Orientation::Horizontal);
+            if !horizontal {
+                continue;
+            }
+            let children: Vec<_> =
+                std::iter::successors(widget.first_child(), |c| c.next_sibling())
+                    .filter(|c| c.is_mapped() && c.width() > 0 && !c.is::<gtk::Native>())
+                    .filter_map(|c| c.compute_bounds(widget))
+                    .collect();
+            let ordered = children.windows(2).all(|pair| {
+                if direction == gtk::TextDirection::Rtl {
+                    pair[0].x() >= pair[1].x()
+                } else {
+                    pair[0].x() <= pair[1].x()
+                }
+            });
+            if !ordered {
+                problems.push(problem("mirror", widget, "children in the wrong order"));
+            }
+        }
+    }
+
+    struct Tiles {
+        canvas: (i32, i32),
+        bounds: Vec<Rect>,
+    }
+
+    fn canvas_tiles(widgets: &[gtk::Widget]) -> Option<Tiles> {
+        let canvas = widgets
+            .iter()
+            .find(|w| w.is_mapped() && w.type_().name() == "RoamKeyArrangementCanvas")?;
+        let bounds = descendants(canvas)
+            .iter()
+            .filter(|w| w.is_mapped() && w.type_().name() == "RoamKeyDeviceTile")
+            .filter_map(|w| w.compute_bounds(canvas))
+            .collect();
+        Some(Tiles {
+            canvas: (canvas.width(), canvas.height()),
+            bounds,
+        })
+    }
+
+    /// Tiles come in the order of the devices in both. Texts below the
+    /// canvas may take more lines and leave it less room, which moves and
+    /// scales everything; then only the grid is compared.
+    fn compare_tiles(english: &Option<Tiles>, other: &Option<Tiles>, problems: &mut Vec<Problem>) {
+        let (Some(english), Some(other)) = (english, other) else {
+            return;
+        };
+        let same_size = english.canvas == other.canvas;
+        let place = |tiles: &Tiles, rect: &Rect| {
+            if same_size {
+                return (rect.x(), rect.y());
+            }
+            let first = &tiles.bounds[0];
+            (
+                (rect.x() - first.x()) / first.width() * 100.0,
+                (rect.y() - first.y()) / first.height() * 100.0,
+            )
+        };
+        let unequal = english.bounds.len() != other.bounds.len()
+            || english.bounds.iter().zip(&other.bounds).any(|(a, b)| {
+                let (a, b) = (place(english, a), place(other, b));
+                (a.0 - b.0).abs() > 1.0 || (a.1 - b.1).abs() > 1.0
+            });
+        if unequal {
+            let show = |tiles: &Tiles| -> Vec<(i32, i32)> {
+                let round = |r: &Rect| (r.x().round() as i32, r.y().round() as i32);
+                tiles.bounds.iter().map(round).collect()
+            };
+            problems.push((
+                "canvas",
+                "RoamKeyArrangementCanvas".into(),
+                String::new(),
+                format!("tiles at {:?}, in English {:?}", show(other), show(english)),
+            ));
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -1873,7 +2764,7 @@ mod macos {
         }
     }
 
-    fn native_window(window: &gtk::Window) -> Result<Id, String> {
+    fn native_window(window: &gtk::Native) -> Result<Id, String> {
         let surface = window
             .surface()
             .ok_or("window has no surface after realize")?;
@@ -1899,7 +2790,7 @@ mod macos {
     /// Resize the (invisible) native window directly afterwards so screens
     /// taller than the display can still be captured at their full size.
     pub fn force_size(window: &gtk::Window, width: i32, height: i32) -> Result<(), String> {
-        let ns_window = native_window(window)?;
+        let ns_window = native_window(window.upcast_ref())?;
         unsafe {
             let send: unsafe extern "C" fn(Id, Id, Rect, bool) =
                 std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
@@ -1914,10 +2805,10 @@ mod macos {
         Ok(())
     }
 
-    /// Fully transparent, click-through, never key: the window can be
+    /// Fully transparent, click-through, never key: the window or popover can be
     /// ordered in (GTK only paints mapped widgets) without anything
     /// visible or interactive appearing on screen.
-    pub fn make_invisible(window: &gtk::Window) -> Result<(), String> {
+    pub fn make_invisible(window: &gtk::Native) -> Result<(), String> {
         let ns_window = native_window(window)?;
         unsafe {
             let send_f64: unsafe extern "C" fn(Id, Id, f64) =

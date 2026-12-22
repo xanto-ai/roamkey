@@ -1633,7 +1633,10 @@ impl Service {
                 }
                 // The previous one if saving failed.
                 self.apply_ui_language();
-                self.notify_frontend(FrontendEvent::UiLanguage(self.config.ui_language()));
+                self.notify_frontend(FrontendEvent::UiLanguage {
+                    language: self.config.ui_language(),
+                    answer: true,
+                });
             }
             // Everything else is a host/member request (Q01–Q15, and
             // `UpdatePosition` on a host) for the group logic.
@@ -2910,7 +2913,10 @@ impl Service {
         let host_list = self.config.clipboard_suppression().host().clone();
         self.notify_frontend(FrontendEvent::SuppressedAppsUpdated(host_list));
         self.notify_frontend(FrontendEvent::LaunchAtLogin(self.config.launch_at_login()));
-        self.notify_frontend(FrontendEvent::UiLanguage(self.config.ui_language()));
+        self.notify_frontend(FrontendEvent::UiLanguage {
+            language: self.config.ui_language(),
+            answer: false,
+        });
         self.notify_frontend(FrontendEvent::LocalFileTransfer(
             local_file_transfer_supported(),
         ));
@@ -3533,12 +3539,13 @@ impl Service {
         }
     }
 
-    /// Have the frontend show `text` (V11). Without one it only goes to the log.
+    /// Have the frontend show `text` (V11). Without one it is dropped; the text
+    /// can contain file and computer names, so it is not logged.
     fn on_desktop_notice(&mut self, text: String) {
         if self.frontend_listener.connections() > 0 {
             self.notify_frontend(FrontendEvent::DesktopNotice(text));
         } else {
-            log::info!("{text}");
+            log::info!("desktop notice not shown: no frontend connected");
         }
     }
 

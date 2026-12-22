@@ -1,0 +1,308 @@
+键	英文	中文	译文	出现位置
+home-make-host	Make This the Host	设为主控端	設為主控端	Home screen, main button:
+home-hint	The host is the computer with the keyboard and mouse	主控端连接键盘和鼠标	主控端是連接鍵盤和滑鼠的電腦	Home screen, line under the main button explaining what a host is.
+home-status-waiting	Waiting for a host…	正在等待主控端…	正在等待主控端…	Home screen, status line while no host has connected yet.
+home-no-network	Not connected to a network	未连接网络	未連線到網路	Home and controlled screens, shown in place of this computer's IP address.
+home-discovering	Looking for nearby computers…	正在寻找附近的电脑…	正在尋找附近的電腦…	Host screen, status line while a search for computers is running.
+home-found-count	{ $n -> ⏎ [one] Found { $n } computer ⏎ *[other] Found { $n } computers	{ $n -> ⏎ *[other] 找到 { $n } 台电脑	{ $n -> ⏎ *[other] 找到 { $n } 台電腦	Host screen, status line after a search.
+home-found-awaiting	{ $n -> ⏎ [one] Found { $n } new computer waiting for you to allow it ⏎ *[other] Found { $n } new computers waiting for you to allow them	{ $n -> ⏎ *[other] 找到 { $n } 台新电脑，等待你允许	{ $n -> ⏎ *[other] 找到 { $n } 台新電腦，等待你允許	Host screen, status line after a search when every new computer needs the user's permission.
+home-found-some-awaiting	{ $m -> ⏎ [one] Found { $n } new computers, { $m } waiting for you to allow it ⏎ *[other] Found { $n } new computers, { $m } waiting for you to allow them	{ $n -> ⏎ *[other] 找到 { $n } 台新电脑，其中 { $m } 台等待你允许	{ $n -> ⏎ *[other] 找到 { $n } 台新電腦，其中 { $m } 台等待你允許	Host screen, status line after a search when only some of the new computers need the user's permission.
+home-none-new	No new computers nearby	附近没有新的电脑了	附近沒有新的電腦了	Host screen, status line after a search that found nothing new.
+home-troubleshoot-title	No other computers found	没有找到其他电脑	沒有找到其他電腦	Host screen, title of the tips shown when no computer was found at all.
+home-troubleshoot-1	Make sure they are on the same network as this computer	确认它们和这台电脑在同一个网络	確認它們和這台電腦在同一個網路	Host screen, first tip.
+home-troubleshoot-2	Make sure RoamKey is open on them	确认它们已经打开漫键	確認它們已經開啟漫鍵	Host screen, second tip.
+home-troubleshoot-3	You can also add one by IP address	也可以按 IP 手动添加	也可以依 IP 位址手動新增	Host screen, third tip; a button that opens the settings.
+home-discover-button	Discover	发现	搜尋	Host screen, button that searches for computers nearby.
+host-approval-title	New computers found	发现了新电脑	發現了新電腦	Host screen, title of the list of new computers that need the user's permission.
+host-approval-explain	Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.	允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。	允許後，它可以接收你的鍵盤和滑鼠操作，並與這台電腦共用剪貼簿和檔案。只允許你認得的電腦。	Host screen, explanation under that title.
+host-approval-allow	Allow	允许	允許	Host screen, button next to a new computer.
+host-approval-ignore	Ignore	忽略	忽略	Host screen, button next to a new computer; hides it for now.
+host-connected-count	{ $n } connected	已连接 { $n } 台	已連線 { $n } 台	Host screen, counter.
+host-stop	Stop Being the Host	退出主控端	不再當主控端	Host screen, button:
+host-badge	Host	主控端	主控端	Small badge on the tile of the computer that is the host.
+host-owner-line	{ $name } · { $addr }	{ $name } · { $addr }	{ $name } · { $addr }	Controlled screen, line that tells which host this computer belongs to.
+host-details	Details…	详情…	詳細資訊…	Item in a computer's menu; opens the settings of that connection.
+host-name-disambiguated	{ $name } ({ $suffix })	{ $name }（{ $suffix }）	{ $name }（{ $suffix }）	Name of a computer when several have the same one, e.g.
+controlled-status	Connected to the host	已连接到主控端	已連線到主控端	Controlled screen, title while the host is connected.
+controlled-hint	Keyboard, mouse, clipboard and files are shared	可共享键鼠、剪贴板和文件	可共用鍵盤、滑鼠、剪貼簿和檔案	Controlled screen, line under that title.
+controlled-host-offline	The host is offline	主控端已离线	主控端已離線	Controlled screen, title while the host cannot be reached.
+controlled-disconnect	Disconnect	断开	中斷連線	Controlled screen, button:
+choose-host-prompt	There are several hosts nearby. Choose one	附近有多台主控端，请选择一台	附近有多台主控端，請選擇一台	Home screen, title of a list of hosts to choose from.
+choose-join	Join	加入	加入	Button next to a host:
+stranger-host-prompt	“{ $name }” wants to control this computer. Join it instead?	“{ $name }”想控制这台电脑。要改为加入它吗？	「{ $name }」想控制這台電腦。要改為加入它嗎？	Question on the home and controlled screens.
+stranger-host-decline	Don't Join	不加入	不加入	Button below that question:
+reconnect-host	Reconnect to “{ $name }”	重新连接到“{ $name }”	重新連線到「{ $name }」	Home screen, button.
+settings-open	Settings	设置	設定	Title of the settings window, and tooltip of the button that opens it.
+settings-ask-before-join	Ask before joining a host	加入前需要我确认	加入前需要我確認	Settings window, title of a switch.
+settings-ask-before-join-hint	When on, this computer asks you before a host can control it	开启后，主控端要控制这台电脑时会先在这里询问	開啟後，主控端要控制這台電腦時會先在這裡詢問	Settings window, explanation under that switch.
+app-title	RoamKey	漫键	漫鍵	Title of the main window:
+device-status-connected	Connected	已连接	已連線	Status on a computer's tile.
+device-status-connecting	Connecting…	连接中…	連線中…	Status on a computer's tile.
+device-status-offline	Offline	离线	離線	Status on a computer's tile:
+device-status-disconnected	Disconnected	已断开	已中斷連線	Status on a computer's tile:
+device-status-waiting-confirm	Waiting for them to accept	等待对方确认	等待對方確認	Status on a computer's tile:
+controlled-connecting	Waiting for the host to connect	等待主控端连接	等待主控端連線	Controlled screen, title while the host is online but not connected yet.
+controlled-approve-hint	If “{ $name }” shows a prompt, click Allow there	如果“{ $name }”上出现了提示，请点“允许”	如果「{ $name }」上出現了提示，請點選「允許」	Controlled screen, line under the title.
+device-status-waiting-approval	Waiting for you to allow it	等待你允许	等待你允許	Status of a new computer:
+os-macos	macOS	macOS	macOS	Name of an operating system; not translated.
+os-windows	Windows	Windows	Windows	Name of an operating system; not translated.
+os-linux	Linux	Linux	Linux	Name of an operating system; not translated.
+tile-subtitle-os-addr	{ $os } · { $addr }	{ $os } · { $addr }	{ $os } · { $addr }	Line under a computer's name.
+arrange-hint	Drag the computers to match how they sit on your desk	拖动电脑，摆成和桌面上一样的位置	拖曳電腦，擺成和桌面上一樣的位置	Host screen, line above the canvas where the computers are arranged.
+arrange-step-left	Move Left	左移一格	左移一格	Item in a computer's menu:
+arrange-step-right	Move Right	右移一格	右移一格	Item in a computer's menu:
+arrange-step-up	Move Up	上移一格	上移一格	Item in a computer's menu:
+arrange-step-down	Move Down	下移一格	下移一格	Item in a computer's menu:
+arrange-identify	Identify	识别	識別	Item in a computer's menu:
+arrange-remove	Remove	移除	移除	Item in a computer's menu, and button that confirms the removal.
+arrange-no-room	There's no room on that side	这边没有可以放的位置	這一邊沒有可以放的位置	Message when a computer cannot be moved because that side is taken.
+arrange-fit	Fit to Window	适合窗口	符合視窗大小	Button on the canvas:
+arrange-remove-title	Remove “{ $name }”?	移除“{ $name }”？	移除「{ $name }」？	Title of the question before removing a computer.
+arrange-remove-explain	It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.	它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。	它會回到起始畫面。下次點選「搜尋」後它會再次出現，點選「允許」就能加回來。	Text of that question.
+arrange-remove-cancel	Cancel	取消	取消	Button that closes the question without removing.
+device-unreachable	A computer on the way is offline, so this one can't be reached right now	要经过的电脑离线，暂时到不了	途中的電腦已離線，暫時無法到達	On a computer's tile, when the pointer would have to pass through a computer that is offline.
+tile-label	{ $name }, { $position }, { $status }	{ $name }，在主控端{ $position }，{ $status }	{ $name }，在主控端{ $position }，{ $status }	Spoken by screen readers for a computer.
+tile-label-no-position	{ $name }, { $status }	{ $name }，{ $status }	{ $name }，{ $status }	Spoken by screen readers for a computer that has no place on the canvas yet.
+tile-label-host	{ $name }, Host	{ $name }，主控端	{ $name }，主控端	Spoken by screen readers for the host.
+tile-position-right-below	{ $n } right and { $m } down from the host	右侧 { $n } 格、下方 { $m } 格	{ $n -> ⏎ *[other] 右側 { $n } 格、下方 { $m } 格	Part of tile-label.
+tile-position-right-above	{ $n } right and { $m } up from the host	右侧 { $n } 格、上方 { $m } 格	{ $n -> ⏎ *[other] 右側 { $n } 格、上方 { $m } 格	Part of tile-label.
+tile-position-left-below	{ $n } left and { $m } down from the host	左侧 { $n } 格、下方 { $m } 格	{ $n -> ⏎ *[other] 左側 { $n } 格、下方 { $m } 格	Part of tile-label.
+tile-position-left-above	{ $n } left and { $m } up from the host	左侧 { $n } 格、上方 { $m } 格	{ $n -> ⏎ *[other] 左側 { $n } 格、上方 { $m } 格	Part of tile-label.
+tile-position-right	{ $n -> ⏎ [1] to the right of the host ⏎ *[other] { $n } to the right of the host	{ $n -> ⏎ [1] 右侧 ⏎ *[other] 右侧 { $n } 格	{ $n -> ⏎ [1] 右側 ⏎ *[other] 右側 { $n } 格	Part of tile-label.
+tile-position-left	{ $n -> ⏎ [1] to the left of the host ⏎ *[other] { $n } to the left of the host	{ $n -> ⏎ [1] 左侧 ⏎ *[other] 左侧 { $n } 格	{ $n -> ⏎ [1] 左側 ⏎ *[other] 左側 { $n } 格	Part of tile-label.
+tile-position-below	{ $n -> ⏎ [1] below the host ⏎ *[other] { $n } below the host	{ $n -> ⏎ [1] 下方 ⏎ *[other] 下方 { $n } 格	{ $n -> ⏎ [1] 下方 ⏎ *[other] 下方 { $n } 格	Part of tile-label.
+tile-position-above	{ $n -> ⏎ [1] above the host ⏎ *[other] { $n } above the host	{ $n -> ⏎ [1] 上方 ⏎ *[other] 上方 { $n } 格	{ $n -> ⏎ [1] 上方 ⏎ *[other] 上方 { $n } 格	Part of tile-label.
+takeover-button	Make This the Host Instead	改由这台电脑做主控端	改由這台電腦當主控端	Controlled screen, button:
+takeover-in-progress	Taking over…	正在接管…	正在接管…	Controlled screen, line under that button.
+takeover-failed-no-answer	Couldn't take over: the host didn't answer	接管失败：主控端没有回应	接管失敗：主控端沒有回應	Controlled screen, line under that button.
+takeover-failed-denied	Couldn't take over: the host declined	接管失败：主控端拒绝了	接管失敗：主控端拒絕了	Controlled screen, line under that button.
+takeover-host-offline	The host is offline. Disconnect first, then make this the host	主控端不在线。可以先断开，再设为主控端	主控端不在線上。可以先中斷連線，再設為主控端	Controlled screen, line under that button while it is disabled.
+takeover-host-too-old	The host runs an older version of RoamKey that can't hand over	主控端的漫键版本较旧，不支持接管	主控端的漫鍵版本較舊，不支援接管	Controlled screen, line under that button while it is disabled.
+takeover-busy	The host is handing over to another computer	主控端正在移交给另一台电脑	主控端正在移交給另一台電腦	Controlled screen, line under that button while it is disabled.
+follow-host-prompt	The host has handed over to “{ $name }”. Join it?	原主控端已交给“{ $name }”。要加入它吗？	原主控端已交給「{ $name }」。要加入它嗎？	Question on the controlled screen; the buttons are choose-join and stranger-host-decline.
+language-save-failed	Couldn't save the language setting	没能保存语言设置	無法儲存語言設定	Settings window, message shown for a few seconds when the language the user picked could not be saved; the interface goes back to the previous language.
+language-title	Language	语言	語言	Settings window, "General" group:
+language-follow-system	Same as System	跟随系统	跟隨系統	Settings window, first entry of the language list:
+settings-capture-status-title	Capture / Emulation Status	读取与执行键鼠操作的状态	讀取與執行鍵鼠操作的狀態	Title of the group of warnings shown while this computer cannot read or produce keyboard and mouse input.
+settings-capture-disabled-title	Input Capture Disabled	读取本机键鼠操作已停用	讀取本機鍵鼠操作已停用	Warning:
+settings-capture-disabled-hint	Required for outgoing and incoming connections.	由这台控制别的电脑，或由别的电脑控制这台的连接，都需要它。	由這台控制別的電腦，或由別的電腦控制這台的連線，都需要它。	Line under settings-capture-disabled-title.
+settings-emulation-disabled-title	Input Emulation Disabled	在本机执行键鼠操作已停用	在本機執行鍵鼠操作已停用	Warning:
+settings-emulation-disabled-hint	Required for incoming connections.	别的电脑控制这台电脑的连接需要它。	別的電腦控制這台電腦的連線需要它。	Line under settings-emulation-disabled-title.
+settings-reenable	Reenable	重新启用	重新啟用	Button next to the two warnings above:
+settings-relaunch-required-title	Relaunch Required	需要重启漫键	需要重新啟動漫鍵	macOS only.
+settings-relaunch-required-hint	Accessibility granted — restart to activate capture and emulation.	“辅助功能”权限已授予——重启漫键后，读取和执行键鼠操作才会生效。	已授予「輔助使用」權限——重新啟動漫鍵後，讀取和執行鍵鼠操作才會生效。	macOS only.
+settings-relaunch	Relaunch	重启	重新啟動	macOS only.
+settings-grant-hint	Grant accessibility permission to enable.	授予“辅助功能”权限后才能启用。	授予「輔助使用」權限後才能啟用。	macOS only.
+settings-grant	Grant	授予	授予	macOS only.
+settings-relaunch-manually	Quit RoamKey and open it again.	请退出漫键并重新打开。	請結束漫鍵並重新打開。	macOS only.
+settings-general-title	General	通用	一般	Title of the group.
+settings-hostname-port-title	Hostname & Port	主机名和端口	主機名稱與連接埠	Title of the row with the name of this computer on the network and the network port.
+settings-hostname-unknown	Could not determine hostname	无法确定主机名	無法判斷主機名稱	Shown in place of the name of this computer when the system does not tell it.
+settings-fingerprint-title	Certificate Fingerprint	证书指纹	憑證指紋	Title of the row with the fingerprint (a long hexadecimal code) that identifies this computer to others.
+settings-launch-at-login	Launch at login	登录时启动	登入時啟動	Title of a switch.
+settings-launch-at-login-hint	Start RoamKey in the background when you sign in	登录后在后台启动漫键	登入後在背景啟動漫鍵	Line under settings-launch-at-login.
+settings-port-failed	The port wasn't changed: { $detail }	端口没有改成：{ $detail }	連接埠沒有更改：{ $detail }	Message shown for a few seconds when the port the user entered could not be used.
+settings-auto-release-title	Outgoing Auto-Release	控制别的电脑时自动释放	控制別的電腦時自動釋放	Title of the group.
+settings-auto-release-hint	Fallback release when the peer can't tell us the cursor reached its edge — typically because the peer's screen is locked. No effect on peers that release themselves; the cursor-release keybind still works either way.	备用的释放方式：对方电脑无法告诉这台电脑光标已到它的屏幕边缘时（通常是因为对方屏幕已锁定）才会用到。对会自己释放的电脑没有影响；无论哪种情况，释放光标的快捷键都仍然有效。	備用的釋放方式：對方電腦無法告訴這台電腦游標已到它的螢幕邊緣時（通常是因為對方螢幕已鎖定）才會用到。對會自行釋放的電腦沒有影響；無論哪種情況，釋放游標的快速鍵都仍然有效。	Text under settings-auto-release-title.
+settings-release-threshold-title	Release Threshold	自动释放前的推动距离	自動釋放前的推動距離	Title of the slider that sets how far the pointer has to be pushed.
+settings-release-threshold-hint	Pixels of wall-press past the entry edge before auto-release fires.	光标进入对方屏幕后，一直往进入的那条边缘推多少像素，才会自动释放。	游標進入對方螢幕後，一直往進入的那條邊緣推多少像素，才會自動釋放。	Line under settings-release-threshold-title.
+settings-threshold-disabled	Disabled	已关闭	已關閉	Value of the slider when it is at 0:
+settings-threshold-px	{ $n } px	{ $n } px	{ $n } px	Value of the slider.
+settings-threshold-off	off	关闭	關閉	Mark below the left end of the slider, next to the marks 50, 100, 200 and 500; same meaning as settings-threshold-disabled.
+settings-outgoing-title	Outgoing Connections	控制别的电脑的连接	控制別的電腦的連線	Title of the group:
+settings-add	Add	添加	新增	Button next to settings-outgoing-title:
+settings-no-connections-title	No Connections	还没有连接	還沒有連線	Shown in place of the list while it is empty.
+settings-no-connections-hint	Add a new client via the + button.	点“+”按钮，添加一台要控制的电脑。	點選「+」按鈕，新增一台要控制的電腦。	Line under settings-no-connections-title.
+settings-incoming-title	Incoming Connections	别的电脑控制这台的连接	別的電腦控制這台的連線	Title of the group:
+settings-authorize	Authorize	授权	授權	Button next to settings-incoming-title, and in the window asking about an unknown computer:
+settings-no-devices-title	No Devices Registered	还没有登记的电脑	還沒有登記的電腦	Shown in place of the list while it is empty.
+settings-no-devices-hint	Authorize a new device via the "Authorize" button.	点“授权”按钮，授权一台新电脑。	點選「授權」按鈕，授權一台新電腦。	Line under settings-no-devices-title.
+settings-discovery-title	Network Discovery	网络发现	網路探索	Title of the group.
+settings-discovery-hint	Advertise (and consume) Bonjour records so peers can pick the OS-preferred interface on multi-homed hosts. Turn off on networks where mDNS multicast is firewalled.	广播（并读取）Bonjour 记录，让其他电脑能在有多个网络连接的电脑上选出系统首选的网络接口。如果网络里的防火墙拦截了 mDNS 多播，请关闭。	廣播（並讀取）Bonjour 記錄，讓其他電腦能在有多個網路連線的電腦上選出系統偏好的網路介面。如果網路中的防火牆擋掉了 mDNS 多點傳送，請關閉。	Text under settings-discovery-title.
+settings-mdns-title	mDNS Discovery	mDNS 发现	mDNS 探索	Title of a switch.
+settings-mdns-hint	Use _roamkey._udp.local. for service order hints.	用 _roamkey._udp.local. 提示服务顺序。	使用 _roamkey._udp.local. 提示服務順序。	Line under settings-mdns-title.
+settings-clipboard-privacy-title	Clipboard Privacy	剪贴板隐私	剪貼簿隱私	Title of the group, and of the window that opens from it.
+settings-clipboard-privacy-hint	Apps in this list never share their clipboard with peers — useful for password managers and other tools whose clipboard you don't want syncing.	这个列表里的应用，剪贴板永远不会与其他电脑共享，适合密码管理器等你不想同步剪贴板的工具。	這個列表中的 App，剪貼簿永遠不會與其他電腦共用，適合密碼管理工具等你不想同步剪貼簿的工具。	Text under settings-clipboard-privacy-title.
+settings-suppressed-apps	Suppressed Apps	不共享剪贴板的应用	不共用剪貼簿的 App	Title of the list of apps whose clipboard is never shared.
+settings-apps-count	{ $n -> ⏎ [one] { $n } app ⏎ *[other] { $n } apps	{ $n -> ⏎ *[other] { $n } 个应用	{ $n -> ⏎ *[other] { $n } 個 App	Line under settings-suppressed-apps.
+settings-manage	Manage	管理	管理	Button next to settings-suppressed-apps:
+shortcut-title	Release Shortcut	释放快捷键	釋放快速鍵	Title of the group.
+shortcut-hint	Hold this chord to release the cursor back to this host while another peer has captured it. Click the chip and press a new combination to change it.	另一台电脑正在控制键盘和鼠标时，按住这组快捷键，可以释放光标，交还给这台电脑。点一下显示快捷键的按钮，再按新的组合即可更改。	另一台電腦正在控制鍵盤和滑鼠時，按住這組快速鍵，可以釋放游標，交還給這台電腦。點一下顯示快速鍵的按鈕，再按新的組合即可更改。	Text under shortcut-title.
+shortcut-release-title	Release Mouse	释放鼠标	釋放滑鼠	Title of the row with the button that shows the keys.
+shortcut-release-hint	Default: Ctrl + Shift + Alt + Super.	默认：Ctrl + Shift + Alt + Super。	預設：Ctrl + Shift + Alt + Super。	Line under shortcut-release-title.
+shortcut-button-tooltip	Click and press a key combination to set the release chord. Escape cancels.	点击后按下一组按键，设置释放快捷键。按 Esc 取消。	點一下後按下一組按鍵，設定釋放快速鍵。按 Esc 取消。	Tooltip of the button that shows the keys.
+shortcut-click-to-set	Click to set	点击设置	點一下設定	On the button that shows the keys, while no shortcut is set.
+shortcut-press	Press a shortcut…	按下快捷键…	按下快速鍵…	On the same button after clicking it, while waiting for the new keys.
+settings-about-title	About	关于	關於	Title of the group.
+settings-version-title	Version	版本	版本	Title of the row with the version of the app.
+settings-version-value	{ $version } · build { $commit }	{ $version } · 构建 { $commit }	{ $version } · 建置 { $commit }	Value of that row.
+settings-copy-version-tooltip	Copy full version details	复制完整版本信息	拷貝完整版本資訊	Tooltip of the button next to the version.
+settings-built-title	Built	构建日期	建置日期	Title of the row with the date on which the app was built from its source code.
+settings-source-title	Source	源代码	原始碼	Title of the row with the web address of the source code.
+settings-mac-unlocked	Mac unlocked. Move across the configured screen edge to resume forwarding.	Mac 已解锁。把指针移过设置好的屏幕边缘，即可继续转发。	Mac 已解鎖。把游標移過設定好的螢幕邊緣，即可繼續轉送。	The other Mac, which could not be controlled while it was locked, was unlocked.
+settings-local-unsupported	{ $name } copied files, but this device doesn't support file transfer yet.	{ $name } 复制了文件，但这台电脑还不支持文件传输。	{ $name } 拷貝了檔案，但這台電腦還不支援檔案傳輸。	Files were copied on a computer, but this one cannot receive them.
+settings-local-unsupported-no-name	Another computer copied files, but this device doesn't support file transfer yet.	另一台电脑复制了文件，但这台电脑还不支持文件传输。	另一台電腦拷貝了檔案，但這台電腦還不支援檔案傳輸。	Same as settings-local-unsupported, when the name of that computer is not known.
+peer-no-hostname	No Hostname	没有主机名	沒有主機名稱	Title of the row while no host name or address has been entered.
+peer-enable-tooltip	Enable	启用	啟用	Tooltip of the switch that turns the connection on and off.
+peer-no-ip-tooltip	No IP addresses known for that computer	不知道对方电脑的 IP 地址	不知道對方電腦的 IP 位址	Tooltip of the button that looks up the computer's addresses, when none are known.
+peer-version-unknown	Peer version: unknown · Ours: { $local }	对方版本：未知 · 本机：{ $local }	對方版本：未知 · 本機：{ $local }	Line under the title.
+peer-version-matched	Peer version: { $peer } · matched	对方版本：{ $peer } · 一致	對方版本：{ $peer } · 相符	Line under the title:
+peer-version-differs	Peer version: { $peer } · Ours: { $local }	对方版本：{ $peer } · 本机：{ $local }	對方版本：{ $peer } · 本機：{ $local }	Line under the title:
+peer-hostname-title	Hostname	主机名	主機名稱	Title of a text field.
+peer-hostname-hint	IP address or DNS hostname	IP 地址或 DNS 主机名	IP 位址或 DNS 主機名稱	Line under peer-hostname-title:
+peer-port-title	Port	端口	連接埠	Title of a text field:
+peer-position-title	Position	位置	位置	Title of a list:
+peer-position-hint	Where this device sits relative to your screen.	对方电脑相对于你的屏幕所在的方位。	對方電腦相對於你的螢幕所在的方位。	Line under peer-position-title.
+peer-position-left	Left	左侧	左側	Entry of the list peer-position-title.
+peer-position-right	Right	右侧	右側	Entry of the list peer-position-title.
+peer-position-top	Top	上方	上方	Entry of the list peer-position-title:
+peer-position-bottom	Bottom	下方	下方	Entry of the list peer-position-title:
+peer-require-modifier-title	Require Modifier to Cross	按住修饰键才能越过边缘	按住輔助鍵才能越過邊緣	Title of a switch:
+peer-require-modifier-hint	Keep this edge local unless the selected modifier is held.	除非按住所选的修饰键，否则光标不会越过这条边缘，仍留在本机。	除非按住所選的輔助鍵，否則游標不會越過這條邊緣，仍留在本機。	Line under peer-require-modifier-title.
+peer-crossing-modifier-title	Crossing Modifier	越过边缘的修饰键	越過邊緣的輔助鍵	Title of a list:
+peer-crossing-modifier-hint	Either the left or right key will allow the crossing.	左右两个同名的键，按住任意一个都可以越过边缘。	左右兩個同名的按鍵，按住任一個都可以越過邊緣。	Line under peer-crossing-modifier-title.
+peer-modifier-control	Control	Control	Control	Entry of the list peer-crossing-modifier-title:
+peer-modifier-alt	Alt / Option	Alt / Option	Alt / Option	Entry of the list peer-crossing-modifier-title:
+peer-modifier-shift	Shift	Shift	Shift	Entry of the list peer-crossing-modifier-title:
+peer-modifier-super	Super / Command / Windows	Super / Command / Windows	Super / Command / Windows	Entry of the list peer-crossing-modifier-title:
+peer-address-title	Connection Address	连接地址	連線位址	Title of a list:
+peer-address-hint	Auto races all addresses; Fastest sticks to the lowest-latency one; or pin a specific address on this network.	“自动”会同时尝试所有地址；“最快”只用延迟最低的那个；也可以固定使用这个网络里的某个地址。	「自動」會同時嘗試所有位址；「最快」只使用延遲最低的那個；也可以固定使用這個網路中的某個位址。	Line under peer-address-title.
+peer-address-auto	Auto	自动	自動	Entry of the list peer-address-title:
+peer-address-fastest	Fastest	最快	最快	Entry of the list peer-address-title:
+peer-address-locked	{ $ip } — locked	{ $ip } — 已固定	{ $ip } — 已固定	Entry of the list peer-address-title:
+peer-address-entry	{ $marker }{ $ip } — { $detail }	{ $marker }{ $ip } — { $detail }	{ $marker }{ $ip } — { $detail }	Entry of the list peer-address-title.
+peer-address-detail	{ $kind } · { $latency }	{ $kind } · { $latency }	{ $kind } · { $latency }	Part of peer-address-entry.
+peer-iface-wired	Wired	有线	有線	Kind of network connection, part of peer-address-detail.
+peer-iface-wifi	Wi-Fi	Wi-Fi	Wi-Fi	Kind of network connection, part of peer-address-detail.
+peer-iface-other	Other	其他	其他	Kind of network connection, part of peer-address-detail:
+peer-latency-ms	{ $ms } ms	{ $ms } ms	{ $ms } ms	Time a signal takes to the peer and back, in milliseconds.
+peer-command-as-ctrl-title	Use Command as Control	把 Command 当作 Control 使用	把 Command 當作 Control 使用	macOS only.
+peer-command-as-ctrl-hint	Send Command as Control when this Mac controls this peer. Useful for Windows and Linux peers.	这台 Mac 控制那台电脑时，把 Command 当作 Control 发送过去。适用于 Windows 和 Linux 电脑。	這台 Mac 控制那台電腦時，把 Command 當作 Control 傳送過去。適用於 Windows 和 Linux 電腦。	macOS only.
+peer-share-clipboard-title	Share Clipboard With This Peer	与对方电脑共享剪贴板	與對方電腦共用剪貼簿	Title of a switch.
+peer-share-clipboard-hint	When you copy text on this device, send it to this peer.	在这台电脑上复制文字时，发送给对方电脑。	在這台電腦上拷貝文字時，傳送給對方電腦。	Line under peer-share-clipboard-title.
+peer-accept-clipboard-title	Accept Clipboard From This Peer	接受对方电脑的剪贴板	接受對方電腦的剪貼簿	Title of a switch; also in the row of a computer that may control this one.
+peer-accept-clipboard-hint-out	When this peer sends its copied text back over this connection, paste it into this device's clipboard. The peer must enable sending for this device.	对方电脑把它复制的文字发回来时，粘贴到这台电脑的剪贴板。对方电脑须先开启向这台电脑发送。	對方電腦把它拷貝的文字傳回來時，貼到這台電腦的剪貼簿。對方電腦須先開啟向這台電腦傳送。	Line under peer-accept-clipboard-title, for a computer this one connects to.
+peer-send-files-title	Send files	发送文件	傳送檔案	Title of a switch; also in the row of a computer that may control this one.
+peer-send-files-hint	Files you copy or drag on this device can be sent to this peer.	在这台电脑上复制或拖拽的文件，可以发送给对方电脑。	在這台電腦上拷貝或拖曳的檔案，可以傳送給對方電腦。	Line under peer-send-files-title.
+peer-receive-files-title	Receive files	接收文件	接收檔案	Title of a switch; also in the row of a computer that may control this one.
+peer-receive-files-hint	Files this peer copies or drags can be received on this device. Dropping files into other apps' windows is experimental.	对方电脑复制或拖拽的文件，可以在这台电脑上接收。把文件放入其他应用的窗口还处于实验阶段。	對方電腦拷貝或拖曳的檔案，可以在這台電腦上接收。把檔案放進其他 App 的視窗仍在實驗階段。	Line under peer-receive-files-title.
+peer-file-peer-unsupported	This peer doesn't support file transfer yet	对方电脑还不支持文件传输	對方電腦還不支援檔案傳輸	Shown in place of peer-send-files-hint and peer-receive-files-hint; the switches are disabled.
+peer-file-local-unsupported	This device doesn't support file transfer yet	这台电脑还不支持文件传输	這台電腦還不支援檔案傳輸	Shown in place of peer-send-files-hint and peer-receive-files-hint; the switches are disabled.
+peer-delete-title	Delete This Client	删除对方电脑	刪除對方電腦	Title of the last line, next to a button that removes the connection from the list.
+peer-not-connected	(not yet connected)	（尚未连接）	（尚未連線）	Line under the computer's name when it has never connected.
+peer-identity	{ $hostname } ({ $addr })	{ $hostname }（{ $addr }）	{ $hostname }（{ $addr }）	Line under the computer's name.
+peer-summary-natural	Natural	自然	自然	Short note at the end of the row:
+peer-summary-clipboard	Clipboard	剪贴板	剪貼簿	Short note at the end of the row, like peer-summary-natural:
+peer-fingerprint-title	Fingerprint	指纹	指紋	Title of a line showing the code that identifies the computer (a certificate fingerprint).
+peer-copy-fingerprint-tooltip	Copy fingerprint to clipboard	复制指纹到剪贴板	拷貝指紋到剪貼簿	Tooltip of the button next to the fingerprint.
+peer-natural-scrolling-title	Natural Scrolling	自然滚动	自然捲動	Title of a switch:
+peer-natural-scrolling-hint	Invert the direction of forwarded scroll events.	反转转发的滚动方向。	反轉轉送的捲動方向。	Line under peer-natural-scrolling-title.
+peer-sensitivity-title	Mouse Sensitivity	鼠标灵敏度	滑鼠靈敏度	Title of a number field:
+peer-sensitivity-hint	Adjust the speed of forwarded mouse movement.	调整转发的鼠标移动速度。	調整轉送的滑鼠移動速度。	Line under peer-sensitivity-title.
+peer-accept-clipboard-hint-in	Apply text this peer copies to your clipboard.	把对方电脑复制的文字放进你的剪贴板。	把對方電腦拷貝的文字放進你的剪貼簿。	Line under peer-accept-clipboard-title, for a computer that may control this one.
+peer-send-clipboard-back-title	Send Clipboard Back To This Peer	把剪贴板发回对方电脑	把剪貼簿傳回對方電腦	Title of a switch.
+peer-send-clipboard-back-hint	When you copy text on this device, send it to this peer over its incoming connection. The peer must accept clipboard from this device.	在这台电脑上复制文字时，沿着对方电脑控制这台电脑的连接发给它。对方电脑须接受这台电脑的剪贴板。	在這台電腦上拷貝文字時，沿著對方電腦控制這台電腦的連線傳給它。對方電腦須接受這台電腦的剪貼簿。	Line under peer-send-clipboard-back-title.
+peer-revoke-title	Revoke Authorization	撤销授权	撤銷授權	Title of the last line, next to a button:
+peer-revoke-tooltip	Revoke authorization	撤销授权	撤銷授權	Tooltip of the button next to peer-revoke-title.
+perm-title	Set Up RoamKey	设置漫键	設定漫鍵	Title of the permission guide window.
+perm-accessibility-title	Accessibility	辅助功能	輔助使用	Name of a macOS permission, in the list of the guide.
+perm-accessibility-hint	Lets RoamKey move the pointer and type on this Mac while you control it from another computer.	让漫键在你从另一台电脑控制这台 Mac 时，能移动指针并输入文字。	讓漫鍵在你從另一台電腦控制這台 Mac 時，能移動游標並輸入文字。	Line under perm-accessibility-title.
+perm-open-settings	Open Settings	打开设置	打開設定	Button next to a permission:
+perm-input-monitoring-title	Input Monitoring	输入监控	輸入監控	Name of a macOS permission, in the list of the guide.
+perm-input-monitoring-hint	Lets RoamKey follow this Mac's keyboard and mouse so they can move over to your other computers.	让漫键跟踪这台 Mac 的键盘和鼠标，以便把它们移到你的其他电脑上。	讓漫鍵追蹤這台 Mac 的鍵盤和滑鼠，以便把它們移到你的其他電腦上。	Line under perm-input-monitoring-title.
+perm-restart-explain	Accessibility is on, which is all RoamKey needs to work. Restart RoamKey to start using it; you can turn on Input Monitoring later.	“辅助功能”已开启，漫键只需要这一项就能工作。重启漫键即可开始使用；“输入监控”可以以后再开。	「輔助使用」已開啟，漫鍵只需要這一項就能運作。重新啟動漫鍵即可開始使用；「輸入監控」可以之後再開。	Shown with the button perm-restart when only Accessibility is on.
+perm-restart	Restart RoamKey	重启漫键	重新啟動漫鍵	Button:
+perm-headline-missing	{ $n -> ⏎ [one] RoamKey needs { $n } more permission ⏎ *[other] RoamKey needs { $n } more permissions	{ $n -> ⏎ *[other] 漫键还需要 { $n } 项权限	{ $n -> ⏎ *[other] 漫鍵還需要 { $n } 項權限	Headline while permissions are missing.
+perm-summary-waiting	macOS only lets you turn these on yourself. For each item that is not allowed yet, click Open Settings and switch RoamKey on.	macOS 只允许你自己开启这些权限。对每一项尚未允许的权限，点“打开设置”，然后打开漫键的开关。	macOS 只允許你自己開啟這些權限。對每一項尚未允許的權限，點選「打開設定」，然後打開漫鍵的開關。	Text under perm-headline-missing.
+perm-footer-waiting	This window updates by itself. When everything is allowed, RoamKey restarts on its own.	此窗口会自动更新。全部允许后，漫键会自动重启。	這個視窗會自動更新。全部允許後，漫鍵會自動重新啟動。	Small text at the bottom while permissions are missing.
+perm-headline-all-allowed	Everything is allowed	已全部允许	已全部允許	Headline when the guide re-checks and finds everything allowed.
+perm-summary-checking	Checking again…	正在再次检查…	正在再次檢查…	Text under perm-headline-all-allowed.
+perm-headline-all-set	All set	全部就绪	全部就緒	Headline when every permission is allowed and the app is about to restart, or has to be reopened by hand.
+perm-summary-relaunching	Every permission is allowed. RoamKey is restarting so they take effect…	所有权限都已允许。漫键正在重启，让它们生效…	所有權限都已允許。漫鍵正在重新啟動，讓它們生效…	Text under perm-headline-all-set:
+perm-headline-restarting	Restarting RoamKey	正在重启漫键	正在重新啟動漫鍵	Headline when only Accessibility is on and the app is restarting.
+perm-summary-relaunching-ax	Accessibility is on. RoamKey is restarting so it takes effect…	“辅助功能”已开启。漫键正在重启，让它生效…	「輔助使用」已開啟。漫鍵正在重新啟動，讓它生效…	Text under perm-headline-restarting.
+perm-summary-reopen-all	Every permission is allowed. Quit RoamKey and open it again so they take effect.	所有权限都已允许。请退出漫键并重新打开，让它们生效。	所有權限都已允許。請結束漫鍵並重新打開，讓它們生效。	Text under perm-headline-all-set when the app cannot restart by itself.
+perm-footer-cannot-restart	This copy of RoamKey can't restart itself.	这份漫键无法自己重启。	這份漫鍵無法自行重新啟動。	Small text at the bottom when the app cannot restart by itself.
+perm-headline-almost-done	Almost done	马上就好	快完成了	Headline when only Accessibility is on and the app cannot restart by itself.
+perm-summary-reopen-ax	Accessibility is on. Quit RoamKey and open it again so it takes effect.	“辅助功能”已开启。请退出漫键并重新打开，让它生效。	「輔助使用」已開啟。請結束漫鍵並重新打開，讓它生效。	Text under perm-headline-almost-done.
+perm-allowed	Allowed	已允许	已允許	Status of a permission that is on.
+perm-not-allowed	Not allowed	未允许	尚未允許	Status of a permission that is off.
+lock-hide	Hide	隐藏	隱藏	Button:
+lock-hide-tooltip	Hide this guidance; it does not change the Mac’s lock state	隐藏此说明；不会改变 Mac 的锁定状态	隱藏這段說明；不會改變 Mac 的鎖定狀態	Tooltip of lock-hide.
+lock-locked-title	Mac is locked	Mac 已锁定	Mac 已鎖定	Title of the window and headline when the Mac is locked.
+lock-locked-instructions	RoamKey paused forwarding and returned the keyboard to the Mac. Use the keyboard physically attached to the Mac: press Shift once to wake it without entering a character, then wait. If this window still says locked, type your Mac password and press Return.	漫键已暂停转发，并把键盘交还给了 Mac。请使用直接连在这台 Mac 上的键盘：按一下 Shift 唤醒屏幕（不会输入任何字符），然后稍等。如果此窗口仍显示已锁定，请用这个键盘输入 Mac 的密码，再按 Return。	漫鍵已暫停轉送，並把鍵盤交還給 Mac。請使用直接接在這台 Mac 上的鍵盤：按一下 Shift 喚醒螢幕（不會輸入任何字元），然後稍等。如果這個視窗仍顯示已鎖定，請用這個鍵盤輸入 Mac 的密碼，再按 Return。	Instructions while the Mac is locked.
+lock-locked-assurance	Nothing is entered here. RoamKey never reads, stores, or sends your password.	这里不会输入任何内容。漫键绝不会读取、保存或发送你的密码。	這裡不會輸入任何內容。漫鍵絕不會讀取、儲存或傳送你的密碼。	Reassurance under lock-locked-instructions.
+lock-locked-status	Waiting for confirmed unlock…	等待确认已解锁…	等待確認已解鎖…	Status line while the Mac is locked.
+lock-unavailable-title	Mac status unavailable	无法获取 Mac 状态	無法取得 Mac 狀態	Title of the window and headline when the state of the Mac is not known.
+lock-unavailable-instructions	RoamKey can no longer confirm the Mac’s lock state. Do not type your password while this message is shown. Switch the monitor to the Mac, use Touch ID or Apple Watch, or use your hardware input switch.	漫键已无法确认 Mac 的锁定状态。看到这条消息时，不要输入密码。请把显示器切换到 Mac，使用 Touch ID 或 Apple Watch，或使用你的硬件键鼠切换器。	漫鍵已無法確認 Mac 的鎖定狀態。看到這則訊息時，請不要輸入密碼。請把顯示器切換到 Mac，使用 Touch ID 或 Apple Watch，或使用你的硬體鍵鼠切換器。	Instructions when the state of the Mac is not known.
+lock-unavailable-assurance	RoamKey will never ask for or transmit your Mac password.	漫键绝不会索要或传输你的 Mac 密码。	漫鍵絕不會索取或傳輸你的 Mac 密碼。	Reassurance under lock-unavailable-instructions.
+lock-unavailable-status	Waiting for the Mac to reconnect…	等待 Mac 重新连接…	等待 Mac 重新連線…	Status line when the state of the Mac is not known.
+lock-unlocked-title	Mac is unlocked	Mac 已解锁	Mac 已解鎖	Title of the window and headline when the Mac is unlocked.
+lock-unlocked-instructions	Move the pointer across the configured screen edge to start a new forwarding session.	把指针移过设置好的屏幕边缘，即可开始新的转发。	把游標移過設定好的螢幕邊緣，即可開始新的轉送。	Instructions when the Mac is unlocked.
+lock-unlocked-assurance	The previous capture was not resumed automatically.	之前的转发没有自动恢复。	先前的轉送沒有自動恢復。	Line under lock-unlocked-instructions.
+lock-unlocked-status	Confirmed unlocked	已确认解锁	已確認解鎖	Status line when the Mac is unlocked.
+lock-peer-source	Authenticated status from { $addr }	来自 { $addr } 的已验证状态	來自 { $addr } 的已驗證狀態	Small text at the bottom:
+authorize-title	Unauthorized Device	未授权的电脑	未授權的電腦	Title of the window that asks whether to allow an unknown computer to connect.
+authorize-explain	An unauthorized Device is trying to connect. Do you want to authorize this Device?	有一台未授权的电脑正在尝试连接。要授权它吗？	有一台未授權的電腦正在嘗試連線。要授權它嗎？	Question in that window.
+fingerprint-sha256	SHA-256 Fingerprint	SHA-256 指纹	SHA-256 指紋	Label above the fingerprint, in the windows for adding and for authorizing a computer.
+fingerprint-title	Add Certificate Fingerprint	添加证书指纹	新增憑證指紋	Title of the window for adding a computer by its fingerprint.
+fingerprint-explain	The certificate fingerprint uniquely identifies a computer.	证书指纹是用来识别一台电脑的唯一标识。	憑證指紋是用來識別一台電腦的唯一識別碼。	First line of the window for adding a computer by its fingerprint.
+fingerprint-where	You can find it under the `General` section of the device you want to connect.	你可以在要连接的那台电脑的 `通用` 部分找到它。	你可以在要連線的那台電腦的 `一般` 部分找到它。	Second line of the window for adding a computer.
+fingerprint-description	Description	描述	說明	Label above the field where the user names the computer.
+fingerprint-confirm	Confirm	确认	確認	Button:
+privacy-suppressed-hint	When the frontmost app on this device matches an entry below, its clipboard contents will not be broadcast to peers.	当这台电脑最前面的应用与下面的某一项相符时，它的剪贴板内容不会发送给其他电脑。	當這台電腦最前方的 App 與下面的某一項相符時，它的剪貼簿內容不會傳送給其他電腦。	Line under settings-suppressed-apps in the window that lists apps whose clipboard is never shared.
+privacy-empty	No apps suppressed yet — add one below.	还没有不共享剪贴板的应用，请在下方添加。	還沒有不共用剪貼簿的 App，請在下方新增。	Shown in place of the list while it is empty.
+privacy-add-title	Add an App	添加应用	新增 App	Title of the group where an app is added to the list.
+privacy-add-button	Add to Suppression List	加入不共享名单	加入不共用名單	Button:
+privacy-app-picker-title	App	应用	應用程式	Title of the drop-down that lists the apps that are running now.
+privacy-pick-hint	Pick a running app to suppress.	选择一个正在运行的应用，不共享它的剪贴板。	選擇一個正在執行的 App，不共用它的剪貼簿。	Line under privacy-add-title.
+privacy-remove-tooltip	Remove from suppression list	从不共享名单中移除	從不共用名單中移除	Tooltip of the button that removes an app from the list.
+tray-open	Open RoamKey	打开漫键	打開漫鍵	Menu of the tray icon (Windows, Linux) or menu bar icon (macOS):
+tray-quit	Quit RoamKey	退出漫键	結束漫鍵	Menu of the tray icon or menu bar icon:
+menu-file	_File	文件	檔案	Title of the "File" menu in the macOS menu bar.
+menu-close-window	Close Window	关闭窗口	關閉視窗	Item of menu-file:
+menu-quit	Quit	退出	結束	Item of menu-file:
+toast-device-connected	Device connected: { $addr }	电脑已连接：{ $addr }	電腦已連線：{ $addr }	Another computer has connected to this one.
+toast-device-entered	Device entered: { $addr } ({ $pos })	另一台电脑的指针已移入：{ $addr }（{ $pos }）	另一台電腦的游標已移入：{ $addr }（{ $pos }）	The pointer of another computer has moved onto this one.
+toast-device-disconnected	{ $addr } disconnected	{ $addr } 已断开	{ $addr } 已中斷連線	Another computer has disconnected from this one.
+toast-position-left	left	左侧	左側	Side of this computer's screen, in parentheses in toast-device-entered.
+toast-position-right	right	右侧	右側	Like toast-position-left.
+toast-position-top	top	上方	上方	Like toast-position-left:
+toast-position-bottom	bottom	下方	下方	Like toast-position-left:
+macos-usage-input-monitoring	RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network.	漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。	漫鍵需要「輸入監控」權限，才能讀取鍵盤和滑鼠操作，並轉送給區域網路中的其他電腦。	macOS permission prompt for Input Monitoring.
+macos-usage-apple-events	RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.	漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。	漫鍵透過 Apple Events 把模擬的鍵盤和滑鼠操作交給系統。	macOS permission prompt for Apple Events.
+notify-receiving	{ $count -> ⏎ [0] Receiving the files from “{ $name }”… ⏎ [1] Receiving “{ $what }” from “{ $name }”… ⏎ *[other] Receiving { $count } items from “{ $name }”…	{ $count -> ⏎ [0] 正在接收来自“{ $name }”的文件… ⏎ [1] 正在接收来自“{ $name }”的“{ $what }”… ⏎ *[other] 正在接收来自“{ $name }”的 { $count } 个文件…	{ $count -> ⏎ [0] 正在接收來自「{ $name }」的檔案… ⏎ [1] 正在接收來自「{ $name }」的「{ $what }」… ⏎ *[other] 正在接收來自「{ $name }」的 { $count } 個檔案…	Files that were dragged here have been arriving for a while; there is more to come.
+notify-receiving-no-name	{ $count -> ⏎ [0] Receiving the files from another computer… ⏎ [1] Receiving “{ $what }” from another computer… ⏎ *[other] Receiving { $count } items from another computer…	{ $count -> ⏎ [0] 正在接收来自另一台电脑的文件… ⏎ [1] 正在接收来自另一台电脑的“{ $what }”… ⏎ *[other] 正在接收来自另一台电脑的 { $count } 个文件…	{ $count -> ⏎ [0] 正在接收來自另一台電腦的檔案… ⏎ [1] 正在接收來自另一台電腦的「{ $what }」… ⏎ *[other] 正在接收來自另一台電腦的 { $count } 個檔案…	Same as notify-receiving, when the name of that computer is not known.
+notify-receiving-sized	{ $count -> ⏎ [0] Receiving the files from “{ $name }” ({ $size })… ⏎ [1] Receiving “{ $what }” from “{ $name }” ({ $size })… ⏎ *[other] Receiving { $count } items from “{ $name }” ({ $size })…	{ $count -> ⏎ [0] 正在接收来自“{ $name }”的文件（{ $size }）… ⏎ [1] 正在接收来自“{ $name }”的“{ $what }”（{ $size }）… ⏎ *[other] 正在接收来自“{ $name }”的 { $count } 个文件（{ $size }）…	{ $count -> ⏎ [0] 正在接收來自「{ $name }」的檔案（{ $size }）… ⏎ [1] 正在接收來自「{ $name }」的「{ $what }」（{ $size }）… ⏎ *[other] 正在接收來自「{ $name }」的 { $count } 個檔案（{ $size }）…	Copied files are being fetched because the user pasted them; a large transfer that has just started.
+notify-receiving-sized-no-name	{ $count -> ⏎ [0] Receiving the files from another computer ({ $size })… ⏎ [1] Receiving “{ $what }” from another computer ({ $size })… ⏎ *[other] Receiving { $count } items from another computer ({ $size })…	{ $count -> ⏎ [0] 正在接收来自另一台电脑的文件（{ $size }）… ⏎ [1] 正在接收来自另一台电脑的“{ $what }”（{ $size }）… ⏎ *[other] 正在接收来自另一台电脑的 { $count } 个文件（{ $size }）…	{ $count -> ⏎ [0] 正在接收來自另一台電腦的檔案（{ $size }）… ⏎ [1] 正在接收來自另一台電腦的「{ $what }」（{ $size }）… ⏎ *[other] 正在接收來自另一台電腦的 { $count } 個檔案（{ $size }）…	Same as notify-receiving-sized, when the name of that computer is not known.
+notify-paste-ready	{ $count -> ⏎ [0] The files are ready. Press paste again to paste them ⏎ [1] “{ $what }” is ready. Press paste again to paste it ⏎ *[other] { $count } items are ready. Press paste again to paste them	{ $count -> ⏎ [0] 文件已准备好，再按一次粘贴快捷键即可粘贴 ⏎ [1] “{ $what }”已准备好，再按一次粘贴快捷键即可粘贴 ⏎ *[other] { $count } 个文件已准备好，再按一次粘贴快捷键即可粘贴	{ $count -> ⏎ [0] 檔案已準備好，再按一次貼上快速鍵即可貼上 ⏎ [1] 「{ $what }」已準備好，再按一次貼上快速鍵即可貼上 ⏎ *[other] { $count } 個檔案已準備好，再按一次貼上快速鍵即可貼上	Copied files have arrived, but too late to paste them by themselves.
+notify-failed-connection-lost	{ $count -> ⏎ [0] Did not receive the files: the connection to “{ $name }” was lost ⏎ [1] Did not receive “{ $what }”: the connection to “{ $name }” was lost ⏎ *[other] Did not receive { $count } items: the connection to “{ $name }” was lost	{ $count -> ⏎ [0] 没有收到文件：与“{ $name }”的连接中断了 ⏎ [1] 没有收到“{ $what }”：与“{ $name }”的连接中断了 ⏎ *[other] 没有收到 { $count } 个文件：与“{ $name }”的连接中断了	{ $count -> ⏎ [0] 沒有收到檔案：與「{ $name }」的連線中斷了 ⏎ [1] 沒有收到「{ $what }」：與「{ $name }」的連線中斷了 ⏎ *[other] 沒有收到 { $count } 個檔案：與「{ $name }」的連線中斷了	$count, $what:
+notify-failed-connection-lost-no-name	{ $count -> ⏎ [0] Did not receive the files: the connection to another computer was lost ⏎ [1] Did not receive “{ $what }”: the connection to another computer was lost ⏎ *[other] Did not receive { $count } items: the connection to another computer was lost	{ $count -> ⏎ [0] 没有收到文件：与另一台电脑的连接中断了 ⏎ [1] 没有收到“{ $what }”：与另一台电脑的连接中断了 ⏎ *[other] 没有收到 { $count } 个文件：与另一台电脑的连接中断了	{ $count -> ⏎ [0] 沒有收到檔案：與另一台電腦的連線中斷了 ⏎ [1] 沒有收到「{ $what }」：與另一台電腦的連線中斷了 ⏎ *[other] 沒有收到 { $count } 個檔案：與另一台電腦的連線中斷了	Same as notify-failed-connection-lost, when the name of that computer is not known.
+notify-failed-no-space	{ $count -> ⏎ [0] Did not receive the files: this computer is out of space ⏎ [1] Did not receive “{ $what }”: this computer is out of space ⏎ *[other] Did not receive { $count } items: this computer is out of space	{ $count -> ⏎ [0] 没有收到文件：这台电脑的空间不够 ⏎ [1] 没有收到“{ $what }”：这台电脑的空间不够 ⏎ *[other] 没有收到 { $count } 个文件：这台电脑的空间不够	{ $count -> ⏎ [0] 沒有收到檔案：這台電腦的空間不足 ⏎ [1] 沒有收到「{ $what }」：這台電腦的空間不足 ⏎ *[other] 沒有收到 { $count } 個檔案：這台電腦的空間不足	"This computer" is the one showing the notification:
+notify-failed-not-writable	Can't drop into this folder: no permission to write there	不能放到这个文件夹：没有写入权限	無法放進這個資料夾：沒有寫入權限	Files were dropped into a folder the user may not change.
+notify-failed-path-too-long	{ $count -> ⏎ [0] Did not receive the files: the destination path is too long ⏎ [1] Did not receive “{ $what }”: the destination path is too long ⏎ *[other] Did not receive { $count } items: the destination path is too long	{ $count -> ⏎ [0] 没有收到文件：目标位置的路径太长 ⏎ [1] 没有收到“{ $what }”：目标位置的路径太长 ⏎ *[other] 没有收到 { $count } 个文件：目标位置的路径太长	{ $count -> ⏎ [0] 沒有收到檔案：目的地的路徑太長 ⏎ [1] 沒有收到「{ $what }」：目的地的路徑太長 ⏎ *[other] 沒有收到 { $count } 個檔案：目的地的路徑太長	The full path of a file would be longer than the system allows.
+notify-failed-contains-link	{ $count -> ⏎ [0] Did not transfer the files: they contain symbolic links, which dragging can't carry. Use copy and paste instead ⏎ [1] Did not transfer “{ $what }”: it contains symbolic links, which dragging can't carry. Use copy and paste instead ⏎ *[other] Did not transfer { $count } items: they contain symbolic links, which dragging can't carry. Use copy and paste instead	{ $count -> ⏎ [0] 没有传输文件：里面有符号链接，拖拽不能传链接。可以改用复制粘贴 ⏎ [1] 没有传输“{ $what }”：里面有符号链接，拖拽不能传链接。可以改用复制粘贴 ⏎ *[other] 没有传输 { $count } 个文件：里面有符号链接，拖拽不能传链接。可以改用复制粘贴	{ $count -> ⏎ [0] 沒有傳輸檔案：裡面有符號連結，拖曳無法傳送連結。可以改用拷貝貼上 ⏎ [1] 沒有傳輸「{ $what }」：裡面有符號連結，拖曳無法傳送連結。可以改用拷貝貼上 ⏎ *[other] 沒有傳輸 { $count } 個檔案：裡面有符號連結，拖曳無法傳送連結。可以改用拷貝貼上	Dragged files contain symbolic links, or are links themselves; nothing was transferred.
+notify-failed-return-lost	{ $count -> ⏎ [0] Did not receive the files dragged back to this computer. Drag again, or use copy and paste ⏎ [1] Did not receive “{ $what }” dragged back to this computer. Drag again, or use copy and paste ⏎ *[other] Did not receive { $count } items dragged back to this computer. Drag again, or use copy and paste	{ $count -> ⏎ [0] 拖回这台电脑的文件没有收到。请再拖一次，或改用复制粘贴 ⏎ [1] 拖回这台电脑的“{ $what }”没有收到。请再拖一次，或改用复制粘贴 ⏎ *[other] 拖回这台电脑的 { $count } 个文件没有收到。请再拖一次，或改用复制粘贴	{ $count -> ⏎ [0] 拖回這台電腦的檔案沒有收到。請再拖曳一次，或改用拷貝貼上 ⏎ [1] 拖回這台電腦的「{ $what }」沒有收到。請再拖曳一次，或改用拷貝貼上 ⏎ *[other] 拖回這台電腦的 { $count } 個檔案沒有收到。請再拖曳一次，或改用拷貝貼上	The user dragged files from another computer back to this one and lost them on the way.
+notify-failed-not-sent	{ $count -> ⏎ [0] Did not send the files to “{ $name }”: that computer is not connected, or sending files to it is turned off ⏎ [1] Did not send “{ $what }” to “{ $name }”: that computer is not connected, or sending files to it is turned off ⏎ *[other] Did not send { $count } items to “{ $name }”: that computer is not connected, or sending files to it is turned off	{ $count -> ⏎ [0] 没有把文件发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件 ⏎ [1] 没有把“{ $what }”发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件 ⏎ *[other] 没有把 { $count } 个文件发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件	{ $count -> ⏎ [0] 沒有把檔案傳給「{ $name }」：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案 ⏎ [1] 沒有把「{ $what }」傳給「{ $name }」：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案 ⏎ *[other] 沒有把 { $count } 個檔案傳給「{ $name }」：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案	The user dragged files of this computer to another one and dropped them there.
+notify-failed-not-sent-no-name	{ $count -> ⏎ [0] Did not send the files to another computer: that computer is not connected, or sending files to it is turned off ⏎ [1] Did not send “{ $what }” to another computer: that computer is not connected, or sending files to it is turned off ⏎ *[other] Did not send { $count } items to another computer: that computer is not connected, or sending files to it is turned off	{ $count -> ⏎ [0] 没有把文件发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件 ⏎ [1] 没有把“{ $what }”发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件 ⏎ *[other] 没有把 { $count } 个文件发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件	{ $count -> ⏎ [0] 沒有把檔案傳給另一台電腦：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案 ⏎ [1] 沒有把「{ $what }」傳給另一台電腦：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案 ⏎ *[other] 沒有把 { $count } 個檔案傳給另一台電腦：那台電腦沒有連線，或這台電腦關閉了向它傳送檔案	Same as notify-failed-not-sent, when the name of that computer is not known.
+notify-send-failed	{ $count -> ⏎ [0] Did not send the files: a file could not be read, or it changed while being sent ⏎ [1] Did not send “{ $what }”: a file could not be read, or it changed while being sent ⏎ *[other] Did not send { $count } items: a file could not be read, or it changed while being sent	{ $count -> ⏎ [0] 没有发出文件：文件读不出来或在发送时被改动 ⏎ [1] 没有发出“{ $what }”：文件读不出来或在发送时被改动 ⏎ *[other] 没有发出 { $count } 个文件：有文件读不出来或在发送时被改动	{ $count -> ⏎ [0] 沒有傳出檔案：檔案讀取不到，或在傳送時被更改 ⏎ [1] 沒有傳出「{ $what }」：檔案讀取不到，或在傳送時被更改 ⏎ *[other] 沒有傳出 { $count } 個檔案：有檔案讀取不到，或在傳送時被更改	Shown on the computer the files come from, when a file cannot be read, or was changed by the user or a program while it was being sent.
+notify-failed-other	{ $count -> ⏎ [0] Did not receive the files: see the RoamKey log for details ⏎ [1] Did not receive “{ $what }”: see the RoamKey log for details ⏎ *[other] Did not receive { $count } items: see the RoamKey log for details	{ $count -> ⏎ [0] 没有收到文件，详情请查看漫键日志 ⏎ [1] 没有收到“{ $what }”，详情请查看漫键日志 ⏎ *[other] 没有收到 { $count } 个文件，详情请查看漫键日志	{ $count -> ⏎ [0] 沒有收到檔案，詳情請查看漫鍵記錄檔 ⏎ [1] 沒有收到「{ $what }」，詳情請查看漫鍵記錄檔 ⏎ *[other] 沒有收到 { $count } 個檔案，詳情請查看漫鍵記錄檔	Any other problem.
+notify-failed-cannot-drop	Files can't be dropped here. The files were saved to the receive folder	这里放不了文件，已保存到接收文件夹	這裡無法放入檔案，已儲存到接收資料夾	Files were dropped on something that does not take files.
+notify-failed-moved-away	The cursor left the drop position, so nothing was put into the app. The files were saved to the receive folder	光标已离开松手的位置，没有放入应用。文件已保存到接收文件夹	游標已離開放開的位置，沒有放入 App。檔案已儲存到接收資料夾	The files arrived, but the user had moved the cursor away before that.
+notify-failed-input-changed	A click, key press or window change happened during the transfer, so nothing was put into the app. The files were saved to the receive folder	传输期间有新的点击、按键或窗口切换，没有放入应用。文件已保存到接收文件夹	傳輸期間有新的點按、按鍵或視窗切換，沒有放入 App。檔案已儲存到接收資料夾	The user did something else before the files had arrived.
+notify-failed-not-accepted	The app did not confirm receiving the files. They were saved to the receive folder. Check the app, then drag them in again if needed	应用没有确认接收，文件已保存到接收文件夹。请先看看应用里有没有，需要时再拖入一次	App 沒有確認接收，檔案已儲存到接收資料夾。請先看看 App 裡有沒有，需要時再拖入一次	The app may or may not have taken the files; the user should look there first.
+notify-failed-elevated	This window runs as administrator and can't take a drop. The files were saved to the receive folder	这个窗口以管理员身份运行，不能直接放入。文件已保存到接收文件夹	這個視窗以系統管理員身分執行，無法直接放入。檔案已儲存到接收資料夾	Windows only:
+notify-discarded-moved-away	{ $count -> ⏎ [0] Did not put the files into the app: the app did not take them, and the cursor had left the drop position. Drag them in again ⏎ [1] Did not put “{ $what }” into the app: the app did not take it, and the cursor had left the drop position. Drag it in again ⏎ *[other] Did not put { $count } items into the app: the app did not take them, and the cursor had left the drop position. Drag them in again	{ $count -> ⏎ [0] 没有把文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次 ⏎ [1] 没有把“{ $what }”放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次 ⏎ *[other] 没有把 { $count } 个文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次	{ $count -> ⏎ [0] 沒有把檔案放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次 ⏎ [1] 沒有把「{ $what }」放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次 ⏎ *[other] 沒有把 { $count } 個檔案放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次	The user had moved the cursor away before the files arrived.
+notify-discarded-input-changed	{ $count -> ⏎ [0] Did not put the files into the app: a click, key press or window change happened during the transfer. Drag them in again ⏎ [1] Did not put “{ $what }” into the app: a click, key press or window change happened during the transfer. Drag it in again ⏎ *[other] Did not put { $count } items into the app: a click, key press or window change happened during the transfer. Drag them in again	{ $count -> ⏎ [0] 没有把文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次 ⏎ [1] 没有把“{ $what }”放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次 ⏎ *[other] 没有把 { $count } 个文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次	{ $count -> ⏎ [0] 沒有把檔案放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次 ⏎ [1] 沒有把「{ $what }」放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次 ⏎ *[other] 沒有把 { $count } 個檔案放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次	The user did something else before the files had arrived.
+notify-discarded-not-accepted	{ $count -> ⏎ [0] Did not put the files into the app: the app did not confirm receiving them. Check the app before you try again ⏎ [1] Did not put “{ $what }” into the app: the app did not confirm receiving it. Check the app before you try again ⏎ *[other] Did not put { $count } items into the app: the app did not confirm receiving them. Check the app before you try again	{ $count -> ⏎ [0] 没有把文件放入应用：应用没有确认接收。请先检查该应用，再重试 ⏎ [1] 没有把“{ $what }”放入应用：应用没有确认接收。请先检查该应用，再重试 ⏎ *[other] 没有把 { $count } 个文件放入应用：应用没有确认接收。请先检查该应用，再重试	{ $count -> ⏎ [0] 沒有把檔案放入 App：App 沒有確認接收。請先檢查該 App，再重試 ⏎ [1] 沒有把「{ $what }」放入 App：App 沒有確認接收。請先檢查該 App，再重試 ⏎ *[other] 沒有把 { $count } 個檔案放入 App：App 沒有確認接收。請先檢查該 App，再重試	The app may or may not have taken the files; the user should look there first.
+notify-links-skipped	{ $count -> ⏎ [one] { $count } link was not transferred (symbolic links can't be sent to Windows) ⏎ *[other] { $count } links were not transferred (symbolic links can't be sent to Windows)	{ $count -> ⏎ *[other] 有 { $count } 个链接没有传输（符号链接不能传到 Windows）	{ $count -> ⏎ *[other] 有 { $count } 個連結沒有傳輸（符號連結無法傳到 Windows）	Files copied on another computer were pasted on this Windows computer, and all of them were symbolic links.
+notify-links-skipped-rest	{ $count -> ⏎ [one] { $count } link was not transferred (symbolic links can't be sent to Windows); the other files were received ⏎ *[other] { $count } links were not transferred (symbolic links can't be sent to Windows); the other files were received	{ $count -> ⏎ *[other] 有 { $count } 个链接没有传输（符号链接不能传到 Windows），其余文件已收到	{ $count -> ⏎ *[other] 有 { $count } 個連結沒有傳輸（符號連結無法傳到 Windows），其餘檔案已收到	Same as notify-links-skipped, but there were other files too, and they arrived.
+notify-links-not-sent	{ $count -> ⏎ [one] { $count } link was not sent (symbolic links and junctions can't be sent to other computers) ⏎ *[other] { $count } links were not sent (symbolic links and junctions can't be sent to other computers)	{ $count -> ⏎ *[other] 有 { $count } 个链接没有发出（符号链接和目录联接不能传到别的电脑）	{ $count -> ⏎ *[other] 有 { $count } 個連結沒有傳出（符號連結和目錄連接點無法傳到別的電腦）	Files copied on this Windows computer were pasted on another computer, and all of them were links.
+notify-links-not-sent-rest	{ $count -> ⏎ [one] { $count } link was not sent (symbolic links and junctions can't be sent to other computers); the other files were sent ⏎ *[other] { $count } links were not sent (symbolic links and junctions can't be sent to other computers); the other files were sent	{ $count -> ⏎ *[other] 有 { $count } 个链接没有发出（符号链接和目录联接不能传到别的电脑），其余文件已发出	{ $count -> ⏎ *[other] 有 { $count } 個連結沒有傳出（符號連結和目錄連接點無法傳到別的電腦），其餘檔案已傳出	Same as notify-links-not-sent, but there were other files too, and they were sent.
+notify-renamed-head	{ $count -> ⏎ [one] { $count } name can't be used on this computer and was renamed: ⏎ *[other] { $count } names can't be used on this computer and were renamed:	{ $count -> ⏎ *[other] 有 { $count } 个名字在这台电脑上不能用，已自动改名：	{ $count -> ⏎ *[other] 有 { $count } 個名稱在這台電腦上無法使用，已自動改名：	First line of a notification that lists files which got another name because this system does not allow the original one.
+notify-renamed-item	{ $from } → { $to }	{ $from } → { $to }	{ $from } → { $to }	One line of that notification.
+notify-renamed-more	and { $count } more; see the RoamKey log for the full list	{ $count -> ⏎ *[other] 另有 { $count } 个，完整清单见漫键日志	{ $count -> ⏎ *[other] 另有 { $count } 個，完整清單請見漫鍵記錄檔	Last line of that notification, when not all files fit.
+notify-renamed-more-short	and { $count } more	{ $count -> ⏎ *[other] 另有 { $count } 个	{ $count -> ⏎ *[other] 另有 { $count } 個	Short form of notify-renamed-more, used when there is no room for the long one.
+notify-peer-unsupported	“{ $name }” doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working.	“{ $name }”还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。	「{ $name }」還不支援檔案傳輸。鍵盤、滑鼠和文字剪貼簿仍可正常使用。	System notification, and message shown for a few seconds in the settings window:
+notify-peer-unsupported-no-name	The other computer doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working.	另一台电脑还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。	另一台電腦還不支援檔案傳輸。鍵盤、滑鼠和文字剪貼簿仍可正常使用。	Same as notify-peer-unsupported, when the name of that computer is not known.
+notify-unnamed-files	File	文件	檔案	Label next to the cursor while something is dragged from another computer and its name is not known.

@@ -1,2 +1,161 @@
 # Simplified Chinese: system notifications sent by the background service.
-# status: pending
+
+## While files arrive
+notify-receiving =
+    { $count ->
+        [0] 正在接收来自“{ $name }”的文件…
+        [1] 正在接收来自“{ $name }”的“{ $what }”…
+       *[other] 正在接收来自“{ $name }”的 { $count } 个文件…
+    }
+notify-receiving-no-name =
+    { $count ->
+        [0] 正在接收来自另一台电脑的文件…
+        [1] 正在接收来自另一台电脑的“{ $what }”…
+       *[other] 正在接收来自另一台电脑的 { $count } 个文件…
+    }
+notify-receiving-sized =
+    { $count ->
+        [0] 正在接收来自“{ $name }”的文件（{ $size }）…
+        [1] 正在接收来自“{ $name }”的“{ $what }”（{ $size }）…
+       *[other] 正在接收来自“{ $name }”的 { $count } 个文件（{ $size }）…
+    }
+notify-receiving-sized-no-name =
+    { $count ->
+        [0] 正在接收来自另一台电脑的文件（{ $size }）…
+        [1] 正在接收来自另一台电脑的“{ $what }”（{ $size }）…
+       *[other] 正在接收来自另一台电脑的 { $count } 个文件（{ $size }）…
+    }
+notify-paste-ready =
+    { $count ->
+        [0] 文件已准备好，再按一次粘贴快捷键即可粘贴
+        [1] “{ $what }”已准备好，再按一次粘贴快捷键即可粘贴
+       *[other] { $count } 个文件已准备好，再按一次粘贴快捷键即可粘贴
+    }
+
+## Files that did not arrive
+notify-failed-connection-lost =
+    { $count ->
+        [0] 没有收到文件：与“{ $name }”的连接中断了
+        [1] 没有收到“{ $what }”：与“{ $name }”的连接中断了
+       *[other] 没有收到 { $count } 个文件：与“{ $name }”的连接中断了
+    }
+notify-failed-connection-lost-no-name =
+    { $count ->
+        [0] 没有收到文件：与另一台电脑的连接中断了
+        [1] 没有收到“{ $what }”：与另一台电脑的连接中断了
+       *[other] 没有收到 { $count } 个文件：与另一台电脑的连接中断了
+    }
+notify-failed-no-space =
+    { $count ->
+        [0] 没有收到文件：这台电脑的空间不够
+        [1] 没有收到“{ $what }”：这台电脑的空间不够
+       *[other] 没有收到 { $count } 个文件：这台电脑的空间不够
+    }
+notify-failed-not-writable = 不能放到这个文件夹：没有写入权限
+notify-failed-path-too-long =
+    { $count ->
+        [0] 没有收到文件：目标位置的路径太长
+        [1] 没有收到“{ $what }”：目标位置的路径太长
+       *[other] 没有收到 { $count } 个文件：目标位置的路径太长
+    }
+notify-failed-contains-link =
+    { $count ->
+        [0] 没有传输文件：里面有符号链接，拖拽不能传链接。可以改用复制粘贴
+        [1] 没有传输“{ $what }”：里面有符号链接，拖拽不能传链接。可以改用复制粘贴
+       *[other] 没有传输 { $count } 个文件：里面有符号链接，拖拽不能传链接。可以改用复制粘贴
+    }
+notify-failed-return-lost =
+    { $count ->
+        [0] 拖回这台电脑的文件没有收到。请再拖一次，或改用复制粘贴
+        [1] 拖回这台电脑的“{ $what }”没有收到。请再拖一次，或改用复制粘贴
+       *[other] 拖回这台电脑的 { $count } 个文件没有收到。请再拖一次，或改用复制粘贴
+    }
+notify-failed-not-sent =
+    { $count ->
+        [0] 没有把文件发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件
+        [1] 没有把“{ $what }”发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件
+       *[other] 没有把 { $count } 个文件发给“{ $name }”：那台电脑没有连接，或这台电脑关闭了向它发送文件
+    }
+notify-failed-not-sent-no-name =
+    { $count ->
+        [0] 没有把文件发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件
+        [1] 没有把“{ $what }”发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件
+       *[other] 没有把 { $count } 个文件发给另一台电脑：那台电脑没有连接，或这台电脑关闭了向它发送文件
+    }
+notify-send-failed =
+    { $count ->
+        [0] 没有发出文件：文件读不出来或在发送时被改动
+        [1] 没有发出“{ $what }”：文件读不出来或在发送时被改动
+       *[other] 没有发出 { $count } 个文件：有文件读不出来或在发送时被改动
+    }
+notify-failed-other =
+    { $count ->
+        [0] 没有收到文件，详情请查看漫键日志
+        [1] 没有收到“{ $what }”，详情请查看漫键日志
+       *[other] 没有收到 { $count } 个文件，详情请查看漫键日志
+    }
+
+## Files dropped on an app that did not take them; they are kept
+notify-failed-cannot-drop = 这里放不了文件，已保存到接收文件夹
+notify-failed-moved-away = 光标已离开松手的位置，没有放入应用。文件已保存到接收文件夹
+notify-failed-input-changed = 传输期间有新的点击、按键或窗口切换，没有放入应用。文件已保存到接收文件夹
+notify-failed-not-accepted = 应用没有确认接收，文件已保存到接收文件夹。请先看看应用里有没有，需要时再拖入一次
+notify-failed-elevated = 这个窗口以管理员身份运行，不能直接放入。文件已保存到接收文件夹
+
+## Files dropped on an app that did not take them; they are gone (macOS)
+notify-discarded-moved-away =
+    { $count ->
+        [0] 没有把文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
+        [1] 没有把“{ $what }”放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
+       *[other] 没有把 { $count } 个文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
+    }
+notify-discarded-input-changed =
+    { $count ->
+        [0] 没有把文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
+        [1] 没有把“{ $what }”放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
+       *[other] 没有把 { $count } 个文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
+    }
+notify-discarded-not-accepted =
+    { $count ->
+        [0] 没有把文件放入应用：应用没有确认接收。请先检查该应用，再重试
+        [1] 没有把“{ $what }”放入应用：应用没有确认接收。请先检查该应用，再重试
+       *[other] 没有把 { $count } 个文件放入应用：应用没有确认接收。请先检查该应用，再重试
+    }
+
+## Links that were left out
+notify-links-skipped =
+    { $count ->
+       *[other] 有 { $count } 个链接没有传输（符号链接不能传到 Windows）
+    }
+notify-links-skipped-rest =
+    { $count ->
+       *[other] 有 { $count } 个链接没有传输（符号链接不能传到 Windows），其余文件已收到
+    }
+notify-links-not-sent =
+    { $count ->
+       *[other] 有 { $count } 个链接没有发出（符号链接和目录联接不能传到别的电脑）
+    }
+notify-links-not-sent-rest =
+    { $count ->
+       *[other] 有 { $count } 个链接没有发出（符号链接和目录联接不能传到别的电脑），其余文件已发出
+    }
+
+## Files that were renamed
+notify-renamed-head =
+    { $count ->
+       *[other] 有 { $count } 个名字在这台电脑上不能用，已自动改名：
+    }
+notify-renamed-item = { $from } → { $to }
+notify-renamed-more =
+    { $count ->
+       *[other] 另有 { $count } 个，完整清单见漫键日志
+    }
+notify-renamed-more-short =
+    { $count ->
+       *[other] 另有 { $count } 个
+    }
+
+## Other
+notify-peer-unsupported = “{ $name }”还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。
+notify-peer-unsupported-no-name = 另一台电脑还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。
+notify-unnamed-files = 文件

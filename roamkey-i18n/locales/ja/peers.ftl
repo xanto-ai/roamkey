@@ -1,2 +1,67 @@
 # Japanese: details of each connection in the settings window.
-# status: pending
+
+## Settings window, row of a computer this one connects to
+peer-no-hostname = ホスト名なし
+peer-enable-tooltip = 有効にする
+peer-no-ip-tooltip = 相手のPCのIPアドレスは不明です
+peer-version-unknown = 相手のバージョン：不明 · こちら：{ $local }
+peer-version-matched = 相手のバージョン：{ $peer } · 一致
+peer-version-differs = 相手のバージョン：{ $peer } · こちら：{ $local }
+peer-hostname-title = ホスト名
+peer-hostname-hint = IPアドレスまたはDNSホスト名
+peer-port-title = ポート
+peer-position-title = 位置
+peer-position-hint = 相手のPCが、こちらの画面のどちら側にあるかを選びます。
+peer-position-left = 左
+peer-position-right = 右
+peer-position-top = 上
+peer-position-bottom = 下
+peer-require-modifier-title = 修飾キーを押したときだけ移動
+peer-require-modifier-hint = 選んだ修飾キーを押さない限り、この端ではポインタがこのPCにとどまります。
+peer-crossing-modifier-title = 移動に使う修飾キー
+peer-crossing-modifier-hint = 左右どちらのキーでも移動できます。
+peer-modifier-control = Control
+peer-modifier-alt = Alt / Option
+peer-modifier-shift = Shift
+peer-modifier-super = Super / Command / Windows
+peer-address-title = 接続先アドレス
+peer-address-hint = 「自動」はすべてのアドレスを同時に試し、「最速」は遅延が最も小さいアドレスを使い続けます。このネットワーク上の特定のアドレスを固定することもできます。
+peer-address-auto = 自動
+peer-address-fastest = 最速
+peer-address-locked = { $ip } — 固定中
+peer-address-entry = { $marker }{ $ip } — { $detail }
+peer-address-detail = { $kind } · { $latency }
+peer-iface-wired = 有線
+peer-iface-wifi = Wi-Fi
+peer-iface-other = その他
+peer-latency-ms = { $ms } ms
+peer-command-as-ctrl-title = CommandをControlとして使う
+peer-command-as-ctrl-hint = このMacから相手のPCを操作するとき、CommandをControlとして送ります。WindowsやLinuxのPCで便利です。
+peer-share-clipboard-title = 相手のPCとクリップボードを共有
+peer-share-clipboard-hint = このPCでテキストをコピーしたとき、相手のPCに送ります。
+peer-accept-clipboard-title = 相手のPCからクリップボードを受け取る
+peer-accept-clipboard-hint-out = 相手のPCがコピーしたテキストをこの接続で送り返してきたとき、このPCのクリップボードにペーストします。相手のPCでも、このPCへの送信をオンにする必要があります。
+peer-send-files-title = ファイルを送信
+peer-send-files-hint = このPCでコピーまたはドラッグしたファイルを、相手のPCに送れます。
+peer-receive-files-title = ファイルを受信
+peer-receive-files-hint = 相手のPCでコピーまたはドラッグしたファイルを、このPCで受信できます。ほかのアプリのウインドウへのドロップは試験的な機能です。
+peer-file-peer-unsupported = 相手のPCはまだファイル転送に対応していません
+peer-file-local-unsupported = このPCはまだファイル転送に対応していません
+peer-delete-title = 相手のPCを削除
+
+## Settings window, row of a computer that may control this one
+peer-not-connected = （まだ接続していません）
+peer-identity = { $hostname } ({ $addr })
+peer-summary-natural = ナチュラル
+peer-summary-clipboard = クリップボード
+peer-fingerprint-title = フィンガープリント
+peer-copy-fingerprint-tooltip = フィンガープリントをクリップボードにコピー
+peer-natural-scrolling-title = ナチュラルなスクロール
+peer-natural-scrolling-hint = 転送するスクロール操作の向きを反転します。
+peer-sensitivity-title = マウスの感度
+peer-sensitivity-hint = 転送するマウスの動きの速さを調整します。
+peer-accept-clipboard-hint-in = 相手のPCがコピーしたテキストを、このPCのクリップボードに反映します。
+peer-send-clipboard-back-title = 相手のPCにクリップボードを送り返す
+peer-send-clipboard-back-hint = このPCでテキストをコピーしたとき、相手のPCからの接続を使って送ります。相手のPC側でも、このPCからのクリップボードを受け取る設定が必要です。
+peer-revoke-title = 承認を取り消す
+peer-revoke-tooltip = 承認を取り消す

@@ -7,7 +7,6 @@
     <property name="resizable">False</property>
     <property name="width-request">280</property>
     <property name="default-width">460</property>
-    <property name="title" translatable="yes">Unauthorized Device</property>
     <property name="content">
       <object class="AdwToolbarView">
         <child type="top">
@@ -31,8 +30,7 @@
                 <property name="margin-top">12</property>
                 <property name="margin-bottom">12</property>
                 <child>
-                  <object class="GtkLabel">
-                    <property name="label">An unauthorized Device is trying to connect. Do you want to authorize this Device?</property>
+                  <object class="GtkLabel" id="explain_label">
                     <property name="wrap">True</property>
                     <property name="wrap-mode">word-char</property>
                     <property name="xalign">0</property>
@@ -43,8 +41,7 @@
                     <property name="orientation">vertical</property>
                     <property name="spacing">6</property>
                     <child>
-                      <object class="GtkLabel">
-                        <property name="label">SHA-256 Fingerprint</property>
+                      <object class="GtkLabel" id="fingerprint_label">
                         <property name="xalign">0</property>
                         <style>
                           <class name="heading"/>
@@ -68,7 +65,6 @@
                     <child>
                       <object class="GtkButton" id="cancel_button">
                         <signal name="clicked" handler="handle_cancel" swapped="true"/>
-                        <property name="label" translatable="yes">Cancel</property>
                         <property name="can-shrink">True</property>
                         <style>
                           <class name="pill"/>
@@ -78,7 +74,6 @@
                     <child>
                       <object class="GtkButton" id="confirm_button">
                         <signal name="clicked" handler="handle_confirm" swapped="true"/>
-                        <property name="label" translatable="yes">Authorize</property>
                         <property name="can-shrink">True</property>
                         <style>
                           <class name="pill"/>

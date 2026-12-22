@@ -75,9 +75,9 @@ pub const CAP_TRANSACTIONAL_HANDOVER: u32 = 1 << 1;
 /// Capabilities implemented completely by this protocol build.
 pub const CAP_FILE_DRAG_V1: u32 = 1 << 2;
 pub const CAP_DRAG_PREVIEW_V1: u32 = 1 << 3;
-/// 支持事件 32–34（`ExitEdges`、`ExitEdgesAck`、`EdgeExit`，多台串联穿越）。
+/// Supports events 32-34 (`ExitEdges`, `ExitEdgesAck`, `EdgeExit`; multi-hop crossing).
 pub const CAP_GRID_V1: u32 = 1 << 4;
-/// 支持事件 35、36（`GroupLayout` 排列推送与 `GroupControl` 编组通知）。
+/// Supports events 35 and 36 (`GroupLayout` layout push and `GroupControl` group notices).
 pub const CAP_GROUP_V1: u32 = 1 << 5;
 pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
 
@@ -95,23 +95,23 @@ const fn capabilities_for(file_drag: bool) -> u32 {
 }
 const FILE_DRAG_VERSION: u8 = 1;
 
-/// 事件 32–36 的版本字节（每帧第 2 个字节）。
+/// Version byte of events 32-36 (the 2nd byte of each frame).
 pub const GRID_VERSION: u8 = 1;
-/// [`ProtoEvent::ExitEdges`] 的 `host_side` 线上取值：主控端不与本机相邻。
+/// Wire value of `host_side` in [`ProtoEvent::ExitEdges`]: the host is not adjacent to this machine.
 const GRID_NO_SIDE: u8 = 0xFF;
-/// 一片 [`ProtoEvent::GroupLayout`] 最多携带的条目数。
+/// Maximum entries carried by one [`ProtoEvent::GroupLayout`] part.
 pub const GROUP_LAYOUT_MAX_ENTRIES: usize = 10;
-/// 排列条目与 `OwnerTransfer` 里设备名称的字节上限（与广播一致）。
+/// Byte limit for device names in layout entries and `OwnerTransfer` (same as the broadcast).
 pub const GROUP_NAME_MAX: usize = 63;
-/// `GroupLayout` 帧头：tag、ver、epoch、seq、part、parts、host_fp、count。
+/// `GroupLayout` header: tag, ver, epoch, seq, part, parts, host_fp, count.
 const GROUP_LAYOUT_HEADER_SIZE: usize = 47;
-/// 单条排列条目不含名称的长度：fp、x、y、os、name_len。
+/// Length of one layout entry without the name: fp, x, y, os, name_len.
 const GROUP_LAYOUT_ENTRY_FIXED_SIZE: usize = 38;
-/// 一片 `GroupLayout` 的最大长度：47 + 10 × (38 + 63) = 1057 字节。
+/// Maximum length of one `GroupLayout` part: 47 + 10 × (38 + 63) = 1057 bytes.
 pub const GROUP_LAYOUT_MAX_SIZE: usize = GROUP_LAYOUT_HEADER_SIZE
     + GROUP_LAYOUT_MAX_ENTRIES * (GROUP_LAYOUT_ENTRY_FIXED_SIZE + GROUP_NAME_MAX);
 const _: () = assert!(GROUP_LAYOUT_MAX_SIZE < 1200);
-/// `GroupControl` 帧头：tag、ver、op、id。
+/// `GroupControl` header: tag, ver, op, id.
 const GROUP_CONTROL_HEADER_SIZE: usize = 11;
 
 /// error type for protocol violations
@@ -160,7 +160,7 @@ pub enum ProtocolError {
     /// atomic handover serial zero is reserved for the legacy Enter/Ack flow
     #[error("atomic handover serial must be non-zero")]
     InvalidHandoverSerial,
-    #[error("文件拖拽协议版本不受支持或文件标识无效")]
+    #[error("unsupported file drag protocol version or invalid file ID")]
     InvalidFileDrag,
     /// optional-value discriminator is neither zero nor one
     #[error("invalid optional-value flag: {0}")]
@@ -174,10 +174,10 @@ pub enum ProtocolError {
     /// not enough bytes left in the buffer
     #[error("buffer too small for protocol payload")]
     BufferTooSmall,
-    /// 事件 32–36 的版本字节不受支持，携带收到的版本号
+    /// version byte of events 32-36 is unsupported; carries the received version
     #[error("unsupported grid/group event version: {0}")]
     InvalidGrid(u8),
-    /// 事件 32–36 的其他结构错误（越界、截断、多余字节等）
+    /// other structural errors in events 32-36 (out of range, truncated, extra bytes, etc.)
     #[error("invalid grid/group frame: {0}")]
     InvalidGroupFrame(&'static str),
 }
@@ -367,42 +367,42 @@ pub enum ProtoEvent {
     /// watchdog released held keys). The sender must release an exactly
     /// matching active capture instead of continuing to send into a void.
     OwnershipLost { serial: u32 },
-    /// 在当前交接的接收端落下文件。只发送随机标识，不发送源机路径。
+    /// Drop the file on the receiving side of the current handover. Only a random ID is sent, never the source path.
     FileDrop { serial: u32, offer_id: u64 },
-    /// 带文件返回控制端，同时释放交接，沿用 HandoverLeaveAck。
+    /// Return to the controller with the file and release the handover; reuses HandoverLeaveAck.
     FileReturn { serial: u32, offer_id: u64 },
-    /// 短期显示拖拽提示，不包含文件标识，也不允许下载。
+    /// Briefly show a drag hint; carries no file ID and does not allow download.
     FileHover { serial: u32 },
-    /// 携带拖影的经过或返回消息。只有返回消息带一次性文件标识。
+    /// Hover or return message carrying a drag preview. Only the return message carries a one-time file ID.
     FilePreview {
         serial: u32,
         return_offer: Option<std::num::NonZeroU64>,
         preview: input_event::DragPreview,
     },
-    /// 主控端 → 被控端：本次控制里被控端该在哪几侧建出口。`report_mask`
-    /// 按 `1 << Position 取值`（左 1、右 2、上 4、下 8）标出"只报告"的边，
-    /// `host_side` 是回程边（主控端所在的一侧），不得同时出现在掩码里。
-    /// `rev` 是主控端采集任务每次重建路由表加一的计数。
+    /// Host -> controlled: on which sides the controlled machine should build exits for this session. `report_mask`
+    /// uses `1 << Position` (left 1, right 2, top 4, bottom 8) to mark the "report only" edges;
+    /// `host_side` is the return edge (the side where the host is) and must not also appear in the mask.
+    /// `rev` is a counter the host capture task increments each time it rebuilds the routing table.
     ExitEdges {
         serial: u32,
         rev: u32,
         report_mask: u8,
         host_side: Option<Position>,
     },
-    /// 被控端 → 主控端：确认收到 `(serial, rev)` 对应的 [`ProtoEvent::ExitEdges`]。
+    /// Controlled -> host: acknowledges the [`ProtoEvent::ExitEdges`] for `(serial, rev)`.
     ExitEdgesAck { serial: u32, rev: u32 },
-    /// 被控端 → 主控端：光标碰到了出口边。`fraction` 是碰边点在本机桌面
-    /// 外接矩形那条边上的位置（0 为左端或上端），`None` 对应线上 present = 0。
+    /// Controlled -> host: the cursor hit an exit edge. `fraction` is the position of the hit point on that edge of this machine's desktop
+    /// bounding rectangle (0 is the left or top end); `None` maps to present = 0 on the wire.
     EdgeExit {
         serial: u32,
         side: Position,
         fraction: Option<f32>,
     },
-    /// 主控端 → 被控端：排列的一个分片。变长帧，走
-    /// [`encode_group_layout`] / [`decode_group_layout`]；定长编码器对它 panic。
+    /// Host -> controlled: one part of the layout. Variable-length frame, goes through
+    /// [`encode_group_layout`] / [`decode_group_layout`]; the fixed-length encoder panics on it.
     GroupLayout(GroupLayoutPart),
-    /// 双向编组通知。变长帧，走 [`encode_group_control`] /
-    /// [`decode_group_control`]；定长编码器对它 panic。
+    /// Bidirectional group notice. Variable-length frame, goes through [`encode_group_control`] /
+    /// [`decode_group_control`]; the fixed-length encoder panics on it.
     GroupControl(GroupControl),
 }
 
@@ -447,10 +447,10 @@ impl Display for ProtoEvent {
             ProtoEvent::GroupControl(control) => {
                 write!(f, "GroupControl(id={}, {})", control.id, control.op)
             }
-            ProtoEvent::FilePreview { serial, .. } => write!(f, "文件拖影({serial})"),
-            ProtoEvent::FileHover { serial } => write!(f, "拖拽经过({serial})"),
-            ProtoEvent::FileDrop { serial, .. } => write!(f, "文件落点({serial})"),
-            ProtoEvent::FileReturn { serial, .. } => write!(f, "携带文件返回({serial})"),
+            ProtoEvent::FilePreview { serial, .. } => write!(f, "file drag preview({serial})"),
+            ProtoEvent::FileHover { serial } => write!(f, "drag hover({serial})"),
+            ProtoEvent::FileDrop { serial, .. } => write!(f, "file drop({serial})"),
+            ProtoEvent::FileReturn { serial, .. } => write!(f, "return with file({serial})"),
             ProtoEvent::Enter(s) => write!(f, "Enter({s})"),
             ProtoEvent::Leave(s) => write!(f, "Leave({s})"),
             ProtoEvent::Ack(s) => write!(f, "Ack({s})"),
@@ -605,15 +605,15 @@ pub enum EventType {
     FileReturn,
     FileHover,
     FilePreview,
-    /// 32：主控端下发的出口规格（定长 12 字节）。
+    /// 32: exit spec sent by the host (fixed 12 bytes).
     ExitEdges,
-    /// 33：对 [`EventType::ExitEdges`] 的确认（定长 10 字节）。
+    /// 33: acknowledgement of [`EventType::ExitEdges`] (fixed 10 bytes).
     ExitEdgesAck,
-    /// 34：被控端报告光标碰到出口边（定长 12 字节）。
+    /// 34: controlled machine reports the cursor hit an exit edge (fixed 12 bytes).
     EdgeExit,
-    /// 35：变长排列分片，见 [`decode_group_layout`]。
+    /// 35: variable-length layout part, see [`decode_group_layout`].
     GroupLayout,
-    /// 36：变长编组通知，见 [`decode_group_control`]。
+    /// 36: variable-length group notice, see [`decode_group_control`].
     GroupControl,
 }
 
@@ -933,7 +933,7 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
                 let present = decode_u8(&mut buf)?;
                 let fraction = decode_f32(&mut buf)?;
                 let fraction = match present {
-                    // present = 0：比例字节写 0、读时忽略
+                    // present = 0: write 0 in the fraction byte, ignore it when reading
                     0 => None,
                     1 if fraction.is_finite() && (0.0..=1.0).contains(&fraction) => Some(fraction),
                     1 => return Err(ProtocolError::InvalidCrossFraction(fraction)),
@@ -949,13 +949,13 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
                     fraction,
                 })
             }
-            // 排列与编组帧是变长的，由 decode_group_layout / decode_group_control 解码。
+            // Layout and group frames are variable-length and decoded by decode_group_layout / decode_group_control.
             EventType::GroupLayout | EventType::GroupControl => Err(ProtocolError::BufferTooSmall),
         }
     }
 }
 
-/// 读事件 32–36 的版本字节；不是 [`GRID_VERSION`] 时报 `InvalidGrid(收到的版本)`。
+/// Read the version byte of events 32-36; if it is not [`GRID_VERSION`], report `InvalidGrid(received version)`.
 fn decode_grid_version(buf: &mut &[u8]) -> Result<(), ProtocolError> {
     match decode_u8(buf)? {
         GRID_VERSION => Ok(()),
@@ -1004,8 +1004,8 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
             )
         }
         EventType::HandoverAck => (bytes.len() == 6, "6 bytes"),
-        EventType::FileHover => (bytes.len() == 6, "6 字节"),
-        EventType::FileDrop | EventType::FileReturn => (bytes.len() == 14, "14 字节"),
+        EventType::FileHover => (bytes.len() == 6, "6 bytes"),
+        EventType::FileDrop | EventType::FileReturn => (bytes.len() == 14, "14 bytes"),
         EventType::HandoverLeave => (bytes.len() == 9, "9 bytes"),
         EventType::HandoverLeaveAck | EventType::OwnershipLost => (bytes.len() == 5, "5 bytes"),
         EventType::ExitEdges | EventType::EdgeExit => (bytes.len() == 12, "12 bytes"),
@@ -1171,7 +1171,9 @@ impl From<ProtoEvent> for ([u8; MAX_EVENT_SIZE], usize) {
                     encode_u32(buf, len, serial);
                     encode_u8(buf, len, warp as u8);
                 }
-                ProtoEvent::FilePreview { .. } => panic!("文件拖影需用变长编码"),
+                ProtoEvent::FilePreview { .. } => {
+                    panic!("file drag preview needs variable-length encoding")
+                }
                 ProtoEvent::FileHover { serial } => {
                     encode_u8(buf, len, FILE_DRAG_VERSION);
                     encode_u32(buf, len, serial);
@@ -1285,7 +1287,7 @@ encode_impl!(i32);
 encode_impl!(f32);
 encode_impl!(f64);
 
-/// 独立版本的变长帧。文件名上限保证单个数据包小于 1200 字节。
+/// Variable-length frame with its own version. The file name limit keeps one packet under 1200 bytes.
 pub fn encode_drag_preview(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
     let ProtoEvent::FilePreview {
         serial,
@@ -1654,29 +1656,29 @@ pub fn decode_clipboard_event(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
     })
 }
 
-/// 排列的一个分片（事件 35）。整份排列按 `(epoch, seq)` 拼装。
+/// One part of the layout (event 35). The whole layout is assembled by `(epoch, seq)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupLayoutPart {
     pub epoch: u32,
     pub seq: u32,
-    /// 从 0 起，必须小于 `parts`
+    /// starts at 0, must be less than `parts`
     pub part: u16,
-    /// 至少 1
+    /// at least 1
     pub parts: u16,
-    /// 主控端证书指纹的 32 个原始字节
+    /// the 32 raw bytes of the host certificate fingerprint
     pub host_fp: [u8; 32],
-    /// 1..=[`GROUP_LAYOUT_MAX_ENTRIES`] 条
+    /// 1..=[`GROUP_LAYOUT_MAX_ENTRIES`] entries
     pub entries: Vec<GroupLayoutEntry>,
 }
 
-/// 排列里的一台电脑。
+/// One computer in the layout.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupLayoutEntry {
     pub fp: [u8; 32],
     pub x: i16,
     pub y: i16,
     pub os: GroupOs,
-    /// 至多 [`GROUP_NAME_MAX`] 字节
+    /// at most [`GROUP_NAME_MAX`] bytes
     pub name: String,
 }
 
@@ -1689,8 +1691,8 @@ pub enum GroupOs {
     Linux = 3,
 }
 
-/// 编组通知（事件 36）。`id` 由请求方生成，各种确认原样带回；
-/// `LayoutAck` 例外，线上 `id` 固定为 0（见 [`encode_group_control`]）。
+/// Group notice (event 36). `id` is generated by the requester and echoed back by every acknowledgement;
+/// `LayoutAck` is the exception: its wire `id` is always 0 (see [`encode_group_control`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupControl {
     pub id: u64,
@@ -1699,25 +1701,25 @@ pub struct GroupControl {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GroupOp {
-    /// 1：主控端 → 被控端，显示识别窗口 `secs` 秒（1–30）
+    /// 1: host -> controlled, show the identify window for `secs` seconds (1-30)
     Identify { secs: u8 },
-    /// 2：被控端 → 主控端，确认 `(epoch, seq)` 那份排列
+    /// 2: controlled -> host, acknowledges the layout `(epoch, seq)`
     LayoutAck { epoch: u32, seq: u32 },
-    /// 3：被控端 → 主控端
+    /// 3: controlled -> host
     TakeoverRequest,
-    /// 4：主控端 → 被控端
+    /// 4: host -> controlled
     TakeoverGrant { epoch: u32 },
-    /// 5：被控端 → 主控端
+    /// 5: controlled -> host
     TakeoverGrantAck,
-    /// 6：主控端 → 被控端
+    /// 6: host -> controlled
     TakeoverDeny { reason: TakeoverDenyReason },
-    /// 7：主控端 → 被控端，`name` 至多 [`GROUP_NAME_MAX`] 字节
+    /// 7: host -> controlled, `name` is at most [`GROUP_NAME_MAX`] bytes
     OwnerTransfer { new_fp: [u8; 32], name: String },
-    /// 8：被控端 → 主控端
+    /// 8: controlled -> host
     OwnerTransferAck,
-    /// 9：主控端 → 被控端
+    /// 9: host -> controlled
     Dismiss { round: u32 },
-    /// 10：被控端 → 主控端
+    /// 10: controlled -> host
     DismissAck,
 }
 
@@ -1798,7 +1800,7 @@ fn group_take_fp(data: &mut &[u8]) -> Result<[u8; 32], ProtocolError> {
     Ok(group_take(data, 32)?.try_into().expect("32 bytes"))
 }
 
-/// 读 `name_len` 与名称：超过 [`GROUP_NAME_MAX`]、截断、非法 UTF-8 都报 `InvalidGroupFrame`。
+/// Read `name_len` and the name: exceeding [`GROUP_NAME_MAX`], truncation, or invalid UTF-8 all report `InvalidGroupFrame`.
 fn group_take_name(data: &mut &[u8]) -> Result<String, ProtocolError> {
     let len = usize::from(group_take_u8(data)?);
     if len > GROUP_NAME_MAX {
@@ -1821,7 +1823,7 @@ fn group_push_name(buf: &mut Vec<u8>, name: &str) -> Result<(), ProtocolError> {
     Ok(())
 }
 
-/// 读帧头的 tag 与版本。先查版本，未来版本即使长度不同也报 `InvalidGrid`。
+/// Read the header tag and version. The version is checked first; a future version reports `InvalidGrid` even if the length differs.
 fn group_frame_prefix(data: &mut &[u8], expected: EventType) -> Result<(), ProtocolError> {
     if group_take_u8(data)? != expected as u8 {
         return Err(ProtocolError::InvalidGroupFrame("unexpected event tag"));
@@ -1832,13 +1834,13 @@ fn group_frame_prefix(data: &mut &[u8], expected: EventType) -> Result<(), Proto
     }
 }
 
-/// 编码一片排列（事件 35）。
+/// Encode one layout part (event 35).
 ///
-/// 线上格式：`[tag=35][ver=1][epoch u32][seq u32][part u16][parts u16]
-/// [host_fp 32B][count u8]`，后接 `count` 条 `[fp 32B][x i16][y i16][os u8]
-/// [name_len u8][name]`，整数大端，单片至多 [`GROUP_LAYOUT_MAX_SIZE`] 字节。
-/// 违反解码端会拒绝的规则（片号、条目数、名称长度）时返回 `InvalidGroupFrame`。
-/// 传入的不是 [`ProtoEvent::GroupLayout`] 时 panic。
+/// Wire format: `[tag=35][ver=1][epoch u32][seq u32][part u16][parts u16]
+/// [host_fp 32B][count u8]`, followed by `count` entries `[fp 32B][x i16][y i16][os u8]
+/// [name_len u8][name]`; integers are big-endian; one part is at most [`GROUP_LAYOUT_MAX_SIZE`] bytes.
+/// Returns `InvalidGroupFrame` when a rule the decoder would reject is violated (part number, entry count, name length).
+/// Panics if the input is not [`ProtoEvent::GroupLayout`].
 pub fn encode_group_layout(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
     let ProtoEvent::GroupLayout(layout) = event else {
         panic!("encode_group_layout called on non-group-layout event");
@@ -1869,8 +1871,8 @@ pub fn encode_group_layout(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError>
     Ok(buf)
 }
 
-/// 解码 [`encode_group_layout`] 产生的一片排列。只做单片的结构检查；
-/// 指纹不重复、主控端在 `(0, 0)` 等整体检查由拼装方在收齐分片后做。
+/// Decode one layout part produced by [`encode_group_layout`]. Only checks the structure of a single part;
+/// whole-layout checks such as unique fingerprints and the host at `(0, 0)` are done by the assembler once all parts arrive.
 pub fn decode_group_layout(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
     let mut data = buf;
     group_frame_prefix(&mut data, EventType::GroupLayout)?;
@@ -1914,12 +1916,12 @@ pub fn decode_group_layout(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
     }))
 }
 
-/// 把整份排列切成每片至多 [`GROUP_LAYOUT_MAX_ENTRIES`] 条的分片，顺序不变。
-/// `entries` 应至少 1 条（含主控端自己）；为空时返回空列表（没有可推送的内容）。
+/// Split the whole layout into parts of at most [`GROUP_LAYOUT_MAX_ENTRIES`] entries each, keeping the order.
+/// `entries` should have at least 1 entry (including the host itself); when empty, returns an empty list (nothing to push).
 ///
 /// # Panics
 ///
-/// 片数超过 `u16::MAX`（条目超过 655350 条）时 panic。
+/// Panics if the part count exceeds `u16::MAX` (more than 655350 entries).
 pub fn split_group_layout(
     epoch: u32,
     seq: u32,
@@ -1943,13 +1945,14 @@ pub fn split_group_layout(
         .collect()
 }
 
-/// 编码一条编组通知（事件 36）。
+/// Encode one group notice (event 36).
 ///
-/// 线上格式：`[tag=36][ver=1][op u8][id u64]` 后接各 op 的内容（见
-/// contracts 5.4）。`LayoutAck` 确认的是没有 `id` 的 `GroupLayout`，线上 `id`
-/// 一律写 0，忽略结构体里的值。`Identify` 的 `secs` 不在 1–30、名称超过
-/// [`GROUP_NAME_MAX`] 字节时返回 `InvalidGroupFrame`。
-/// 传入的不是 [`ProtoEvent::GroupControl`] 时 panic。
+/// Wire format: `[tag=36][ver=1][op u8][id u64]` followed by the per-op content (see
+/// contracts 5.4). `LayoutAck` acknowledges a `GroupLayout`, which has no `id`, so the wire `id`
+/// is always written as 0, ignoring the struct value. Returns `InvalidGroupFrame`
+/// when `Identify` `secs` is outside 1-30 or a name exceeds
+/// [`GROUP_NAME_MAX`] bytes.
+/// Panics if the input is not [`ProtoEvent::GroupControl`].
 pub fn encode_group_control(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
     let ProtoEvent::GroupControl(control) = event else {
         panic!("encode_group_control called on non-group-control event");
@@ -1991,9 +1994,9 @@ pub fn encode_group_control(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError
     Ok(buf)
 }
 
-/// 解码 [`encode_group_control`] 产生的编组通知。版本不对报 `InvalidGrid`；
-/// 未知 op、长度与 op 不符（截断或多余字节）、`secs` 不在 1–30、未知
-/// `reason`、名称超长或非法 UTF-8 报 `InvalidGroupFrame`。`id` 取任何值都合法。
+/// Decode a group notice produced by [`encode_group_control`]. A wrong version reports `InvalidGrid`;
+/// an unknown op, a length that does not match the op (truncated or extra bytes), `secs` outside 1-30, an unknown
+/// `reason`, an over-long name, or invalid UTF-8 reports `InvalidGroupFrame`. Any `id` value is valid.
 pub fn decode_group_control(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
     let mut data = buf;
     group_frame_prefix(&mut data, EventType::GroupControl)?;
@@ -2625,7 +2628,7 @@ mod file_drag_tests {
                 preview: received,
             } = decode_drag_preview(&bytes).unwrap()
             else {
-                panic!("拖影往返失败")
+                panic!("drag preview round trip failed")
             };
             assert_eq!(id, return_offer);
             assert_eq!(received, preview);

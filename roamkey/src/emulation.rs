@@ -1280,7 +1280,7 @@ impl ListenTask {
                                         continue;
                                     }
                                     ProtoEvent::FileHover { .. } => {
-                                        preview.show(&input_event::DragPreview { name: "文件".into(), folder: false, count: 1 });
+                                        preview.show(&input_event::DragPreview::unnamed());
                                         continue;
                                     }
                                     ProtoEvent::FileDrop { offer_id, .. } => offer_id,

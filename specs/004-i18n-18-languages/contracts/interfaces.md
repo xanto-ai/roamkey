@@ -112,7 +112,7 @@ pub enum Choice { System, Fixed(Language) }
 
 | 前缀 | 用在 | 区域文件 |
 | --- | --- | --- |
-| `home-`、`host-`、`controlled-`、`choose-`、`stranger-`、`reconnect-`、`device-status-`、`canvas-`、`takeover-`、`identify-`、`os-`、`app-title` | 主窗口与画布（沿用 002 的键名，不改名） | `main.ftl` |
+| `home-`、`host-`、`controlled-`、`choose-`、`stranger-`、`reconnect-`、`device-`、`tile-`、`arrange-`、`follow-`、`takeover-`、`os-`、`app-title` | 主窗口与画布（沿用 002 的键名，不改名） | `main.ftl` |
 | `settings-`（除 `main.ftl` 里已有的三条）、`shortcut-`、`language-` | 设置窗口、释放快捷键、语言选项 | `settings.ftl` |
 | `peer-` | 连接详情 | `peers.ftl` |
 | `perm-`、`lock-`、`fingerprint-`、`authorize-`、`privacy-` | 各个小窗口 | `dialogs.ftl` |
@@ -300,7 +300,7 @@ fn usable_languages(covers: impl Fn(&str) -> bool) -> Vec<Language>;
 | 编号 | 名称 | 方向 | 内容 | 何时 |
 | --- | --- | --- | --- | --- |
 | Q16 | `FrontendRequest::SetUiLanguage(Option<String>)` | 界面 → 后台 | 代码；`None` 表示跟随系统 | 用户在设置里换语言 |
-| V12 | `FrontendEvent::UiLanguage(Option<String>)` | 后台 → 界面 | 配置里保存的值 | 同步时；处理完 Q16 后 |
+| V12 | `FrontendEvent::UiLanguage { language: Option<String>, answer: bool }` | 后台 → 界面 | 配置里保存的值；`answer` 为真表示这是对 Q16 的回答 | 同步时（`answer: false`）；处理完 Q16 后（`answer: true`） |
 
 - 用字符串而不是枚举：`roamkey-ipc` 不依赖 `roamkey-i18n`，新旧版本之间多出的代码也能原样传。
 - 界面进程里逐个列举 `FrontendEvent` 的地方（`roamkey-gtk/src/lib.rs` 的 `needs_settings_window`、`dispatch_event`，以 005 交付后的位置为准）都要处理 V12；后台逐个列举 `FrontendRequest` 的地方（`roamkey/src/service.rs` 的 `handle_frontend_request`）要处理 Q16。
@@ -374,23 +374,23 @@ ru = ["основн* компьютер*"]    # 空格两侧各自前缀匹配�
 
 ### 6.2 核心术语（固定译法）
 
-中英文是定稿；其余 16 种是 AI 初稿，由 T028 定稿时可以改，定稿后即为唯一译法（FR-014）。
+T028 定稿（2026-12-22），以 `roamkey-i18n/glossary.toml` 每条 `forms` 的第一项为准（共 36 条，下面只列最常用的 8 条）；译法由 AI 完成，没有母语者审读（FR-014）。
 
 | 概念（中文） | English | 繁體中文 | Español | العربية | Bahasa Indonesia | Português (Brasil) | Français | 日本語 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 主控端 | host | 主控端 | equipo principal | الجهاز الرئيسي | komputer utama | computador principal | ordinateur principal | ホスト |
-| 被控端 | controlled computer | 被控端 | equipo controlado | الجهاز المتحكَّم به | komputer yang dikendalikan | computador controlado | ordinateur contrôlé | クライアント |
+| 主控端 | host | 主控端 | equipo principal | الكمبيوتر الرئيسي | komputer utama | computador principal | ordinateur principal | メインPC |
+| 被控端 | controlled computer | 被控端 | equipo controlado | الكمبيوتر المتحكَّم به | komputer yang dikendalikan | computador controlado | ordinateur contrôlé | サブPC |
 | 允许 | Allow | 允許 | Permitir | السماح | Izinkan | Permitir | Autoriser | 許可 |
 | 忽略 | Ignore | 忽略 | Ignorar | تجاهل | Abaikan | Ignorar | Ignorer | 無視 |
-| 发现 | Discover | 搜尋 | Buscar | اكتشاف | Temukan | Procurar | Rechercher | 検出 |
+| 发现 | Discover | 搜尋 | Buscar | بحث | Temukan | Procurar | Rechercher | 検出 |
 | 剪贴板 | clipboard | 剪貼簿 | portapapeles | الحافظة | papan klip | área de transferência | presse-papiers | クリップボード |
 | 断开 | Disconnect | 中斷連線 | Desconectar | قطع الاتصال | Putuskan | Desconectar | Déconnecter | 切断 |
 | 设置 | Settings | 設定 | Configuración | الإعدادات | Pengaturan | Configurações | Réglages | 設定 |
 
 | 概念（中文） | Русский | Deutsch | Italiano | Nederlands | Polski | Türkçe | Tiếng Việt | 한국어 | हिन्दी |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 主控端 | основной компьютер | Hauptcomputer | computer principale | hoofdcomputer | komputer główny | ana bilgisayar | máy chính | 호스트 | मुख्य कंप्यूटर |
-| 被控端 | управляемый компьютер | gesteuerter Computer | computer controllato | bestuurde computer | komputer sterowany | kontrol edilen bilgisayar | máy được điều khiển | 클라이언트 | नियंत्रित कंप्यूटर |
+| 主控端 | основной компьютер | Hauptcomputer | computer principale | hoofdcomputer | komputer główny | ana bilgisayar | máy tính chính | 메인 PC | मुख्य कंप्यूटर |
+| 被控端 | управляемый компьютер | gesteuerter Computer | computer controllato | bestuurde computer | komputer sterowany | kontrol edilen bilgisayar | máy tính được điều khiển | 서브 PC | नियंत्रित कंप्यूटर |
 | 允许 | Разрешить | Erlauben | Consenti | Toestaan | Zezwól | İzin ver | Cho phép | 허용 | अनुमति दें |
 | 忽略 | Игнорировать | Ignorieren | Ignora | Negeren | Ignoruj | Yoksay | Bỏ qua | 무시 | अनदेखा करें |
 | 发现 | Найти | Suchen | Cerca | Zoeken | Wyszukaj | Bul | Tìm | 찾기 | खोजें |
@@ -401,8 +401,9 @@ ru = ["основн* компьютер*"]    # 空格两侧各自前缀匹配�
 说明：
 
 - 英文里"被控端"在现有文字中没有单独出现（例如 `controlled-status` 是 "Connected to the host"）；术语表照样收录，供以后的文字与其他语言使用。
-- 日语、韩语的"主控端 / 被控端"用"ホスト / クライアント""호스트 / 클라이언트"，是这两种语言软件里常见的说法；如果 T028 定稿时认为"メイン PC"之类更易懂，可以改，但要在两种语言里一起改。
-- 有词形变化的语言（俄语、波兰语、德语、阿拉伯语、土耳其语、印地语）在定稿时补上 `forms` 的变形或前缀写法。
+- 日语、韩语定稿时由"ホスト / クライアント""호스트 / 클라이언트"改为"メインPC / サブPC""메인 PC / 서브 PC"，两种语言一起改。
+- "电脑"在每种语言里只用一个词（例如阿拉伯语统一为 كمبيوتر）；"主控端"不用本语言里表示"服务器"的词。
+- 有词形变化的语言在 `forms` 后面列出可接受的变形；它们只用来放过正确的句子，不是可以任选的别的译法。
 
 ### 6.3 术语表定稿的产出格式
 
@@ -467,9 +468,17 @@ T028 交付 `roamkey-i18n/glossary.toml` 一个文件：每个术语一个 `[[te
 | --- | --- | --- | --- |
 | `language-title` | settings | Language | 语言 |
 | `language-follow-system` | settings | Same as System | 跟随系统 |
-| `language-font-missing` | settings | This computer has no font for this language | 这台电脑缺少显示这种语言的字体 |
 | `language-save-failed` | settings | Couldn't save the language setting | 没能保存语言设置 |
 | `macos-usage-input-monitoring` | shell | （沿用 `build-aux/macos-lsui-element.plist` 现有英文） RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network. | 漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。 |
 | `macos-usage-apple-events` | shell | （沿用现有英文） RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system. | 漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。 |
 
 旧界面（R02.1、R02.2）搬进 `.ftl` 时**英文原样照搬**，不借机改写；发现英文本身有问题（例如 "Hostname &amp; Port" 的转义），只修转义，不改措辞，并在交接说明里列出。
+
+## 10. 实现后回写（2026-12-22，托管推导，用户没有看过）
+
+以本节为准，前文与此不同的地方已被取代。
+
+- **4.7 缺字体的语言**：不列进语言列表，而不是灰掉并注明原因；`language-font-missing` 这个键不存在。配置里已经存着这种语言时才列出，用英文名显示。原因：`AdwComboRow` 的单项不能单独置灰，做一个假的灰项反而可以被选中。
+- **V12 带 `answer`**：同步也会广播旧值，若恰好在 Q16 之后、回答之前到达，会被误判为"没能保存"。只有 `answer: true` 才减少待答数、才能判定保存失败；有待答时忽略 `answer: false` 的值。
+- **第 8 节"英文原样照搬"的例外**：`fingerprint-explain`（原文让人以为要填本机的指纹）；`toast-device-connected`、`toast-device-entered`、`settings-hostname-unknown`（首字母大写）；`peer-no-ip-tooltip`（写明是对方电脑）；`settings-port-failed`（加上"端口没有改动"）；名字为空时各通知改用单独的整句；`notify-failed-not-accepted`、`notify-failed-not-sent`、`notify-failed-read`、`notify-discarded-*` 的措辞理顺，意思不变。
+- **提示条**：文字放不下时换行（原来末尾省略，英文也这样）。

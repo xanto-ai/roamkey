@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "RoamKey a besoin de l’accès « Surveillance de l’entrée » pour capturer les saisies du clavier et de la souris et les transmettre aux ordinateurs distants de votre réseau.";
+"NSAppleEventsUsageDescription" = "RoamKey utilise Apple Events pour transmettre au système des événements de clavier et de souris synthétisés.";

@@ -124,8 +124,8 @@ impl ObjectImpl for ArrangementCanvas {
         self.parent_constructed();
         let obj = self.obj();
         obj.add_css_class("arrangement-canvas");
-        // The grid is never mirrored (spec edge case); tiles get the
-        // default direction back so their text still follows the language.
+        // The grid is never mirrored (spec edge case). GTK does not pass this
+        // on to children: the tiles keep following the language.
         obj.set_direction(gtk::TextDirection::Ltr);
         obj.set_overflow(gtk::Overflow::Hidden);
         obj.set_hexpand(true);
@@ -401,8 +401,6 @@ impl ArrangementCanvas {
         };
         widget.add_css_class(CLASS_TILE);
         widget.set_focusable(true);
-        // Undo the canvas' forced left-to-right for the tile's own text.
-        widget.set_direction(gtk::Widget::default_direction());
         widget
     }
 

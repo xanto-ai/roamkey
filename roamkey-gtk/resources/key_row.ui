@@ -22,7 +22,6 @@
 		     button writes the fingerprint to the clipboard. -->
 		<child>
 			<object class="AdwActionRow" id="fingerprint_row">
-				<property name="title" translatable="yes">Fingerprint</property>
 				<property name="activatable">false</property>
 				<property name="subtitle-selectable">true</property>
 				<style>
@@ -32,7 +31,6 @@
 					<object class="GtkButton" id="copy_fingerprint_button">
 						<property name="valign">center</property>
 						<property name="icon-name">edit-copy-symbolic</property>
-						<property name="tooltip-text" translatable="yes">Copy fingerprint to clipboard</property>
 						<style>
 							<class name="flat"/>
 						</style>
@@ -42,9 +40,7 @@
 		</child>
 		<!-- natural-scroll toggle -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Natural Scrolling</property>
-				<property name="subtitle" translatable="yes">Invert the direction of forwarded scroll events.</property>
+			<object class="AdwActionRow" id="natural_scroll_row">
 				<!-- non-activatable so clicks don't bubble up and
 				     collapse the surrounding AdwExpanderRow. The inner
 				     GtkSwitch handles its own clicks just fine. -->
@@ -58,9 +54,7 @@
 		</child>
 		<!-- mouse-sensitivity numeric -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Mouse Sensitivity</property>
-				<property name="subtitle" translatable="yes">Adjust the speed of forwarded mouse movement.</property>
+			<object class="AdwActionRow" id="sensitivity_row">
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSpinButton" id="sensitivity_spin">
@@ -82,9 +76,7 @@
 		</child>
 		<!-- clipboard receive toggle -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Accept Clipboard From This Peer</property>
-				<property name="subtitle" translatable="yes">Apply text this peer copies to your clipboard.</property>
+			<object class="AdwActionRow" id="clipboard_receive_row">
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="clipboard_receive_switch">
@@ -95,9 +87,7 @@
 		</child>
 		<!-- clipboard send toggle (reverse direction) -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Send Clipboard Back To This Peer</property>
-				<property name="subtitle" translatable="yes">When you copy text on this device, send it to this peer over its incoming connection. The peer must accept clipboard from this device.</property>
+			<object class="AdwActionRow" id="clipboard_send_row">
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="clipboard_send_switch">
@@ -109,8 +99,6 @@
 		<!-- file send toggle -->
 		<child>
 			<object class="AdwActionRow" id="file_send_row">
-				<property name="title" translatable="yes">Send files</property>
-				<property name="subtitle" translatable="yes">Files you copy or drag on this device can be sent to this peer.</property>
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="file_send_switch">
@@ -122,8 +110,6 @@
 		<!-- file receive toggle -->
 		<child>
 			<object class="AdwActionRow" id="file_receive_row">
-				<property name="title" translatable="yes">Receive files</property>
-				<property name="subtitle" translatable="yes">Files this peer copies or drags can be received on this device. Dropping files into other apps' windows is experimental.</property>
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="file_receive_switch">
@@ -137,14 +123,12 @@
 		     hidden behind the expander to avoid fat-finger reaches) -->
 		<child>
 			<object class="AdwActionRow" id="delete_row">
-				<property name="title" translatable="yes">Revoke Authorization</property>
 				<property name="activatable">false</property>
 				<child>
 					<object class="GtkButton" id="delete_button">
 						<property name="icon-name">user-trash-symbolic</property>
 						<property name="valign">center</property>
 						<property name="halign">center</property>
-						<property name="tooltip-text" translatable="yes">Revoke authorization</property>
 						<style>
 							<class name="error"/>
 						</style>

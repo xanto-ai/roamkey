@@ -15,6 +15,7 @@ glib::wrapper! {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct RecoveryContent {
+    /// Message keys, not text: the window translates them when it shows them.
     pub title: &'static str,
     pub instructions: &'static str,
     pub assurance: &'static str,
@@ -25,24 +26,24 @@ pub(crate) struct RecoveryContent {
 pub(crate) fn recovery_content(state: RemoteHostState) -> RecoveryContent {
     match state {
         RemoteHostState::Locked => RecoveryContent {
-            title: "Mac is locked",
-            instructions: "RoamKey paused forwarding and returned the keyboard to the Mac. Use the keyboard physically attached to the Mac: press Shift once to wake it without entering a character, then wait. If this window still says locked, type your Mac password and press Return.",
-            assurance: "Nothing is entered here. RoamKey never reads, stores, or sends your password.",
-            status: "Waiting for confirmed unlock…",
+            title: "lock-locked-title",
+            instructions: "lock-locked-instructions",
+            assurance: "lock-locked-assurance",
+            status: "lock-locked-status",
             icon: "dialog-warning-symbolic",
         },
         RemoteHostState::Unavailable => RecoveryContent {
-            title: "Mac status unavailable",
-            instructions: "RoamKey can no longer confirm the Mac’s lock state. Do not type your password while this message is shown. Switch the monitor to the Mac, use Touch ID or Apple Watch, or use your hardware input switch.",
-            assurance: "RoamKey will never ask for or transmit your Mac password.",
-            status: "Waiting for the Mac to reconnect…",
+            title: "lock-unavailable-title",
+            instructions: "lock-unavailable-instructions",
+            assurance: "lock-unavailable-assurance",
+            status: "lock-unavailable-status",
             icon: "network-wired-disconnected-symbolic",
         },
         RemoteHostState::Unlocked => RecoveryContent {
-            title: "Mac is unlocked",
-            instructions: "Move the pointer across the configured screen edge to start a new forwarding session.",
-            assurance: "The previous capture was not resumed automatically.",
-            status: "Confirmed unlocked",
+            title: "lock-unlocked-title",
+            instructions: "lock-unlocked-instructions",
+            assurance: "lock-unlocked-assurance",
+            status: "lock-unlocked-status",
             icon: "emblem-ok-symbolic",
         },
     }
@@ -68,25 +69,28 @@ impl LockRecoveryWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{Language, translate_in};
+
+    fn en(key: &str) -> String {
+        translate_in(Language::En, key, None)
+    }
 
     #[test]
     fn locked_copy_routes_password_to_the_mac_attached_keyboard_only() {
         let content = recovery_content(RemoteHostState::Locked);
-        assert!(
-            content
-                .instructions
-                .contains("physically attached to the Mac")
-        );
-        assert!(content.instructions.contains("press Shift once"));
-        assert!(content.instructions.contains("Mac password"));
-        assert!(content.assurance.contains("Nothing is entered here"));
+        let instructions = en(content.instructions);
+        assert!(instructions.contains("physically attached to the Mac"));
+        assert!(instructions.contains("press Shift once"));
+        assert!(instructions.contains("Mac password"));
+        assert!(en(content.assurance).contains("Nothing is entered here"));
     }
 
     #[test]
     fn unavailable_copy_never_invites_blind_password_entry() {
         let content = recovery_content(RemoteHostState::Unavailable);
-        assert!(content.instructions.contains("Do not type your password"));
-        assert!(!content.instructions.contains("type your Mac password"));
+        let instructions = en(content.instructions);
+        assert!(instructions.contains("Do not type your password"));
+        assert!(!instructions.contains("type your Mac password"));
     }
 
     #[test]

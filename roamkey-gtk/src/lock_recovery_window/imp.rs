@@ -1,4 +1,7 @@
-use std::{cell::RefCell, net::SocketAddr};
+use std::{
+    cell::{Cell, RefCell},
+    net::SocketAddr,
+};
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
@@ -7,6 +10,7 @@ use gtk::{Button, CompositeTemplate, Image, Label, glib, template_callbacks};
 use roamkey_ipc::RemoteHostState;
 
 use super::recovery_content;
+use crate::i18n::{self, tr};
 
 #[derive(CompositeTemplate, Default)]
 #[template(resource = "/com/roamkey/RoamKey/lock_recovery_window.ui")]
@@ -23,7 +27,12 @@ pub struct LockRecoveryWindow {
     pub assurance_label: TemplateChild<Label>,
     #[template_child]
     pub peer_label: TemplateChild<Label>,
+    #[template_child]
+    pub hide_button: TemplateChild<Button>,
     pub fingerprint: RefCell<String>,
+    /// What is shown, so that a language change can show it again.
+    shown: Cell<Option<(SocketAddr, RemoteHostState)>>,
+    language_handle: RefCell<Option<i18n::ChangedHandle>>,
 }
 
 #[glib::object_subclass]
@@ -56,15 +65,18 @@ impl LockRecoveryWindow {
     }
 
     pub(super) fn set_state(&self, addr: SocketAddr, state: RemoteHostState) {
+        self.shown.set(Some((addr, state)));
         let content = recovery_content(state);
-        self.obj().set_title(Some(content.title));
+        let title = tr!(content.title);
+        self.obj().set_title(Some(&title));
         self.state_icon.set_icon_name(Some(content.icon));
-        self.title_label.set_label(content.title);
-        self.status_label.set_label(content.status);
-        self.instructions_label.set_label(content.instructions);
-        self.assurance_label.set_label(content.assurance);
+        self.title_label.set_label(&title);
+        self.status_label.set_label(&tr!(content.status));
+        self.instructions_label
+            .set_label(&tr!(content.instructions));
+        self.assurance_label.set_label(&tr!(content.assurance));
         self.peer_label
-            .set_label(&format!("Authenticated status from {addr}"));
+            .set_label(&tr!("lock-peer-source", addr = addr.to_string()));
     }
 }
 
@@ -73,6 +85,17 @@ impl ObjectImpl for LockRecoveryWindow {
         self.parent_constructed();
         let obj = self.obj();
         crate::modal_keys::wire_close_shortcuts(&*obj);
+        i18n::bind(&*self.hide_button, "label", "lock-hide");
+        i18n::bind(&*self.hide_button, "tooltip-text", "lock-hide-tooltip");
+        let weak = obj.downgrade();
+        self.language_handle
+            .replace(Some(i18n::connect_changed(move || {
+                if let Some(window) = weak.upgrade() {
+                    if let Some((addr, state)) = window.imp().shown.get() {
+                        window.imp().set_state(addr, state);
+                    }
+                }
+            })));
     }
 }
 

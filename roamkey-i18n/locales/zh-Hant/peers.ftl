@@ -1,2 +1,67 @@
 # Traditional Chinese: details of each connection in the settings window.
-# status: pending
+
+## Settings window, row of a computer this one connects to
+peer-no-hostname = 沒有主機名稱
+peer-enable-tooltip = 啟用
+peer-no-ip-tooltip = 不知道對方電腦的 IP 位址
+peer-version-unknown = 對方版本：未知 · 本機：{ $local }
+peer-version-matched = 對方版本：{ $peer } · 相符
+peer-version-differs = 對方版本：{ $peer } · 本機：{ $local }
+peer-hostname-title = 主機名稱
+peer-hostname-hint = IP 位址或 DNS 主機名稱
+peer-port-title = 連接埠
+peer-position-title = 位置
+peer-position-hint = 對方電腦相對於你的螢幕所在的方位。
+peer-position-left = 左側
+peer-position-right = 右側
+peer-position-top = 上方
+peer-position-bottom = 下方
+peer-require-modifier-title = 按住輔助鍵才能越過邊緣
+peer-require-modifier-hint = 除非按住所選的輔助鍵，否則游標不會越過這條邊緣，仍留在本機。
+peer-crossing-modifier-title = 越過邊緣的輔助鍵
+peer-crossing-modifier-hint = 左右兩個同名的按鍵，按住任一個都可以越過邊緣。
+peer-modifier-control = Control
+peer-modifier-alt = Alt / Option
+peer-modifier-shift = Shift
+peer-modifier-super = Super / Command / Windows
+peer-address-title = 連線位址
+peer-address-hint = 「自動」會同時嘗試所有位址；「最快」只使用延遲最低的那個；也可以固定使用這個網路中的某個位址。
+peer-address-auto = 自動
+peer-address-fastest = 最快
+peer-address-locked = { $ip } — 已固定
+peer-address-entry = { $marker }{ $ip } — { $detail }
+peer-address-detail = { $kind } · { $latency }
+peer-iface-wired = 有線
+peer-iface-wifi = Wi-Fi
+peer-iface-other = 其他
+peer-latency-ms = { $ms } ms
+peer-command-as-ctrl-title = 把 Command 當作 Control 使用
+peer-command-as-ctrl-hint = 這台 Mac 控制那台電腦時，把 Command 當作 Control 傳送過去。適用於 Windows 和 Linux 電腦。
+peer-share-clipboard-title = 與對方電腦共用剪貼簿
+peer-share-clipboard-hint = 在這台電腦上拷貝文字時，傳送給對方電腦。
+peer-accept-clipboard-title = 接受對方電腦的剪貼簿
+peer-accept-clipboard-hint-out = 對方電腦把它拷貝的文字傳回來時，貼到這台電腦的剪貼簿。對方電腦須先開啟向這台電腦傳送。
+peer-send-files-title = 傳送檔案
+peer-send-files-hint = 在這台電腦上拷貝或拖曳的檔案，可以傳送給對方電腦。
+peer-receive-files-title = 接收檔案
+peer-receive-files-hint = 對方電腦拷貝或拖曳的檔案，可以在這台電腦上接收。把檔案放進其他 App 的視窗仍在實驗階段。
+peer-file-peer-unsupported = 對方電腦還不支援檔案傳輸
+peer-file-local-unsupported = 這台電腦還不支援檔案傳輸
+peer-delete-title = 刪除對方電腦
+
+## Settings window, row of a computer that may control this one
+peer-not-connected = （尚未連線）
+peer-identity = { $hostname }（{ $addr }）
+peer-summary-natural = 自然
+peer-summary-clipboard = 剪貼簿
+peer-fingerprint-title = 指紋
+peer-copy-fingerprint-tooltip = 拷貝指紋到剪貼簿
+peer-natural-scrolling-title = 自然捲動
+peer-natural-scrolling-hint = 反轉轉送的捲動方向。
+peer-sensitivity-title = 滑鼠靈敏度
+peer-sensitivity-hint = 調整轉送的滑鼠移動速度。
+peer-accept-clipboard-hint-in = 把對方電腦拷貝的文字放進你的剪貼簿。
+peer-send-clipboard-back-title = 把剪貼簿傳回對方電腦
+peer-send-clipboard-back-hint = 在這台電腦上拷貝文字時，沿著對方電腦控制這台電腦的連線傳給它。對方電腦須接受這台電腦的剪貼簿。
+peer-revoke-title = 撤銷授權
+peer-revoke-tooltip = 撤銷授權

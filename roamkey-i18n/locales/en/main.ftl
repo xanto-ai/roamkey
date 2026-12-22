@@ -15,6 +15,7 @@
 ## Home screen
 
 # Home screen, main button: makes this computer the host.
+# max-chars: 30
 home-make-host = Make This the Host
 
 # Home screen, line under the main button explaining what a host is.
@@ -88,13 +89,19 @@ host-approval-ignore = Ignore
 
 # Host screen, counter. $n: number of computers connected to this host.
 # plural: n
+# max-chars: 40
 host-connected-count = { $n } connected
 
 # Host screen, button: this computer stops being the host.
 host-stop = Stop Being the Host
 
 # Small badge on the tile of the computer that is the host.
+# max-chars: 22
 host-badge = Host
+
+# Controlled screen, line that tells which host this computer belongs to.
+# $name: name of the host; $addr: its IP address.
+host-owner-line = { $name } · { $addr }
 
 # Item in a computer's menu; opens the settings of that connection.
 host-details = Details…
@@ -115,6 +122,7 @@ controlled-hint = Keyboard, mouse, clipboard and files are shared
 controlled-host-offline = The host is offline
 
 # Controlled screen, button: stop being controlled by the host.
+# max-chars: 16
 controlled-disconnect = Disconnect
 
 ## Choosing and joining a host
@@ -123,12 +131,14 @@ controlled-disconnect = Disconnect
 choose-host-prompt = There are several hosts nearby. Choose one
 
 # Button next to a host: let that host control this computer.
+# max-chars: 12
 choose-join = Join
 
 # Question on the home and controlled screens. $name: name of the computer that is a host.
 stranger-host-prompt = “{ $name }” wants to control this computer. Join it instead?
 
 # Button below that question: refuse. The other button is choose-join.
+# max-chars: 18
 stranger-host-decline = Don't Join
 
 # Home screen, button. $name: name of the host this computer was connected to before.
@@ -151,18 +161,23 @@ settings-ask-before-join-hint = When on, this computer asks you before a host ca
 app-title = RoamKey
 
 # Status on a computer's tile.
+# max-chars: 20
 device-status-connected = Connected
 
 # Status on a computer's tile.
+# max-chars: 20
 device-status-connecting = Connecting…
 
 # Status on a computer's tile: it cannot be found on the network.
+# max-chars: 20
 device-status-offline = Offline
 
 # Status on a computer's tile: the user of that computer ended the connection.
+# max-chars: 20
 device-status-disconnected = Disconnected
 
 # Status on a computer's tile: a question is open on that computer.
+# max-chars: 27
 device-status-waiting-confirm = Waiting for them to accept
 
 # Controlled screen, title while the host is online but not connected yet.
@@ -173,6 +188,7 @@ controlled-connecting = Waiting for the host to connect
 controlled-approve-hint = If “{ $name }” shows a prompt, click Allow there
 
 # Status of a new computer: a question is open on this computer.
+# max-chars: 27
 device-status-waiting-approval = Waiting for you to allow it
 
 # Name of an operating system; not translated.
@@ -183,6 +199,9 @@ os-windows = Windows
 
 # Name of an operating system; not translated.
 os-linux = Linux
+
+# Line under a computer's name. $os: one of the os-* names; $addr: its IP address.
+tile-subtitle-os-addr = { $os } · { $addr }
 
 ## Arrangement canvas
 
@@ -206,6 +225,7 @@ arrange-step-down = Move Down
 arrange-identify = Identify
 
 # Item in a computer's menu, and button that confirms the removal.
+# max-chars: 16
 arrange-remove = Remove
 
 # Message when a computer cannot be moved because that side is taken.
@@ -222,9 +242,11 @@ arrange-remove-title = Remove “{ $name }”?
 arrange-remove-explain = It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.
 
 # Button that closes the question without removing.
+# max-chars: 16
 arrange-remove-cancel = Cancel
 
 # On a computer's tile, when the pointer would have to pass through a computer that is offline.
+# max-chars: 72
 device-unreachable = A computer on the way is offline, so this one can't be reached right now
 
 ## Canvas tiles, for screen readers
@@ -232,6 +254,10 @@ device-unreachable = A computer on the way is offline, so this one can't be reac
 # Spoken by screen readers for a computer. $name: its name; $position: one of the
 # tile-position-* texts; $status: one of the device-status-* texts or device-unreachable.
 tile-label = { $name }, { $position }, { $status }
+
+# Spoken by screen readers for a computer that has no place on the canvas yet. $name: its
+# name; $status: one of the device-status-* texts.
+tile-label-no-position = { $name }, { $status }
 
 # Spoken by screen readers for the host. $name: its name.
 tile-label-host = { $name }, Host
@@ -284,6 +310,7 @@ tile-position-above =
 ## Taking over as host
 
 # Controlled screen, button: this computer becomes the host in place of the current one.
+# max-chars: 40
 takeover-button = Make This the Host Instead
 
 # Controlled screen, line under that button.

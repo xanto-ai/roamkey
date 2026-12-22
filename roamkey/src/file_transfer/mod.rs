@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use roamkey_i18n::Language;
 use roamkey_ipc::ClientHandle;
 use roamkey_ipc::group::normalize_fingerprint;
 use roamkey_proto::{CAP_FILE_DRAG_V1, FileOffer, PROTOCOL_CAPABILITIES};
@@ -57,7 +58,7 @@ use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 use webrtc_dtls::crypto::Certificate;
 
 use self::archive::{Progress, Unpacked};
-use self::failure::FailureKind;
+use self::failure::{FailureKind, Subject};
 use self::tls::AuthorizedPeers;
 use crate::notify::{TestRecord, notify, test_log};
 
@@ -951,12 +952,11 @@ fn conclude_download(
     TransferEvent::Staged { offer_id, files }
 }
 
-/// "“name”" for a single copied entry, "N items" for more.
-fn offer_subject(offer: &FileOffer) -> String {
+fn offer_subject(offer: &FileOffer) -> Subject {
     match offer.names.as_slice() {
-        [] => UNKNOWN_SUBJECT.to_owned(),
-        [name] => quoted(name),
-        names => format!("{} items", names.len()),
+        [] => Subject::Unknown,
+        [name] => named(name),
+        names => Subject::Count(names.len() as u32),
     }
 }
 
@@ -1079,26 +1079,23 @@ pub(crate) fn notify_return_lost() {
     notices.failed(&failure::error(failure::Reason::ReturnLost));
 }
 
-/// Subject of a notice when the contents aren't known (yet).
-const UNKNOWN_SUBJECT: &str = "the files";
-
-/// "“name”" for one received entry, "N items" for more.
-fn subject_of(paths: &[PathBuf]) -> String {
+fn subject_of(paths: &[PathBuf]) -> Subject {
     match paths {
-        [path] => quoted(&path.file_name().unwrap_or_default().to_string_lossy()),
-        _ => format!("{} items", paths.len()),
+        [] => Subject::Unknown,
+        [path] => named(&path.file_name().unwrap_or_default().to_string_lossy()),
+        _ => Subject::Count(paths.len() as u32),
     }
 }
 
-/// `name` in quotes, shortened: notices are cut at the end, where they say
+/// The entry `name`, shortened: notices are cut at the end, where they say
 /// what went wrong.
-fn quoted(name: &str) -> String {
+fn named(name: &str) -> Subject {
     const MAX_CHARS: usize = 40;
     if name.chars().count() > MAX_CHARS {
         let short: String = name.chars().take(MAX_CHARS - 1).collect();
-        format!("\u{201c}{short}\u{2026}\u{201d}")
+        Subject::Named(format!("{short}\u{2026}"))
     } else {
-        format!("\u{201c}{name}\u{201d}")
+        Subject::Named(name.to_owned())
     }
 }
 
@@ -1117,9 +1114,21 @@ pub(crate) enum Output {
 pub(crate) struct Captured {
     pub(crate) texts: Vec<String>,
     pub(crate) records: Vec<TestRecord>,
+    /// Stands in for the current language; English unless set.
+    pub(crate) lang: Option<Language>,
 }
 
 impl Output {
+    /// Language of the next notice. Tests don't use the process-wide one,
+    /// which follows the system they run on.
+    fn language(&self) -> Language {
+        match self {
+            Self::Desktop => roamkey_i18n::current_language(),
+            #[cfg(test)]
+            Self::Captured(seen) => seen.lock().unwrap().lang.unwrap_or(Language::En),
+        }
+    }
+
     fn text(&self, text: &str) {
         match self {
             Self::Desktop => notify(text),
@@ -1149,7 +1158,7 @@ impl Output {
 pub(crate) struct Notices {
     /// Display name of the computer the files come from; may be empty.
     peer: String,
-    subject: Mutex<String>,
+    subject: Mutex<Subject>,
     out: Output,
 }
 
@@ -1157,7 +1166,7 @@ impl Notices {
     fn new(peer: String, out: Output) -> Self {
         Self {
             peer,
-            subject: Mutex::new(UNKNOWN_SUBJECT.to_owned()),
+            subject: Mutex::default(),
             out,
         }
     }
@@ -1169,11 +1178,11 @@ impl Notices {
     }
 
     /// What a failure from now on is about.
-    fn set_subject(&self, subject: String) {
+    fn set_subject(&self, subject: Subject) {
         *self.subject.lock().expect("lock") = subject;
     }
 
-    fn subject(&self) -> String {
+    fn subject(&self) -> Subject {
         self.subject.lock().expect("lock").clone()
     }
 
@@ -1181,58 +1190,75 @@ impl Notices {
         self.out.record(record);
     }
 
-    fn notice(&self, kind: &'static str, text: &str) {
+    fn notice(&self, kind: &'static str, text: impl FnOnce(Language) -> String) {
         self.counted(kind, None, text);
     }
 
-    fn counted(&self, kind: &'static str, count: Option<u32>, text: &str) {
-        self.out.text(text);
+    /// `text` is in the language in use right now, however long ago the
+    /// transfer started.
+    fn counted(
+        &self,
+        kind: &'static str,
+        count: Option<u32>,
+        text: impl FnOnce(Language) -> String,
+    ) {
+        let lang = self.out.language();
+        self.out.text(&text(lang));
         self.record(TestRecord::Notice {
             kind,
             count,
             listed: None,
             more: None,
+            lang: lang.tag(),
         });
     }
 
     /// A large transfer has started. `arriving` is what can be told about
     /// its contents if they weren't known beforehand.
-    fn receiving(&self, arriving: Option<String>, bytes: Option<u64>) {
+    fn receiving(&self, arriving: Option<Subject>, bytes: Option<u64>) {
         self.record(TestRecord::Receiving);
-        let subject = Some(self.subject())
-            .filter(|known| known != UNKNOWN_SUBJECT)
-            .or(arriving)
-            .unwrap_or_else(|| UNKNOWN_SUBJECT.to_owned());
-        let text = failure::receiving_text(&self.peer, &subject, bytes);
-        self.notice("receiving", &text);
+        let subject = match self.subject() {
+            Subject::Unknown => arriving.unwrap_or_default(),
+            known => known,
+        };
+        self.notice("receiving", |lang| {
+            failure::receiving_text(&self.peer, &subject, bytes, lang)
+        });
     }
 
     fn paste_ready(&self) {
-        self.notice("paste_ready", &failure::paste_ready_text(&self.subject()));
+        self.notice("paste_ready", |lang| {
+            failure::paste_ready_text(&self.subject(), lang)
+        });
     }
 
     /// On the computer the files come from.
     fn send_failed(&self) {
-        self.notice("send_failed", &failure::send_failed_text(&self.subject()));
+        self.notice("send_failed", |lang| {
+            failure::send_failed_text(&self.subject(), lang)
+        });
     }
 
     /// On the computer the files come from.
     fn links_not_sent(&self, count: u32, others: bool) {
-        let text = failure::links_not_sent_text(count, others);
-        self.counted("links_not_sent", Some(count), &text);
+        self.counted("links_not_sent", Some(count), |lang| {
+            failure::links_not_sent_text(count, others, lang)
+        });
     }
 
     fn renamed(&self, renames: &[names::Rename]) {
         if renames.is_empty() {
             return;
         }
-        let (text, listed, more) = failure::renamed_text(renames, failure::notice_limit());
+        let lang = self.out.language();
+        let (text, listed, more) = failure::renamed_text(renames, failure::notice_limit(), lang);
         self.out.text(&text);
         self.record(TestRecord::Notice {
             kind: "renamed",
             count: None,
             listed: Some(listed),
             more: Some(more),
+            lang: lang.tag(),
         });
     }
 
@@ -1244,8 +1270,9 @@ impl Notices {
         });
         self.renamed(renames);
         if skipped_links > 0 {
-            let text = failure::links_skipped_text(skipped_links, count > 0);
-            self.counted("links_skipped", Some(skipped_links), &text);
+            self.counted("links_skipped", Some(skipped_links), |lang| {
+                failure::links_skipped_text(skipped_links, count > 0, lang)
+            });
         }
     }
 
@@ -1255,8 +1282,9 @@ impl Notices {
             kind: kind.name(),
             reason: reason.map(failure::Reason::name),
         });
-        let text = failure::failure_text(e, &self.peer, &self.subject());
-        self.notice("failed", &text);
+        self.notice("failed", |lang| {
+            failure::failure_text(e, &self.peer, &self.subject(), lang)
+        });
     }
 }
 
@@ -2203,12 +2231,16 @@ mod tests {
                     kind: "renamed",
                     count: None,
                     listed: Some(1),
-                    more: Some(0)
+                    more: Some(0),
+                    lang: "en"
                 }
             ]
         );
         let long = subject_of(&["长".repeat(100).into()]);
-        assert_eq!(long.chars().count(), 42);
+        let Subject::Named(long) = long else {
+            panic!("{long:?}")
+        };
+        assert_eq!(long.chars().count(), 40);
     }
 
     const SHORT: IdleLimits = IdleLimits {
@@ -2359,6 +2391,54 @@ mod tests {
             count: None,
             listed: None,
             more: None,
+            lang: "en",
+        }
+    }
+
+    #[test]
+    fn a_notice_is_in_the_language_of_the_moment_it_is_sent() {
+        let (notices, seen) = Notices::captured("mac");
+        // Sent from whatever thread the transfer runs on.
+        std::thread::scope(|s| {
+            for lang in Language::ALL {
+                seen.lock().unwrap().lang = Some(lang);
+                s.spawn(|| notices.failed(&io::ErrorKind::StorageFull.into()))
+                    .join()
+                    .unwrap();
+                let mut seen = seen.lock().unwrap();
+                let text = failure::failure_text(
+                    &io::ErrorKind::StorageFull.into(),
+                    "mac",
+                    &Subject::Unknown,
+                    lang,
+                );
+                assert_eq!(seen.texts.pop(), Some(text));
+                let Some(TestRecord::Notice { lang: tag, .. }) = seen.records.last() else {
+                    panic!("{:?}", seen.records)
+                };
+                assert_eq!(*tag, lang.tag());
+            }
+        });
+    }
+
+    #[test]
+    fn what_arrives_names_a_transfer_that_was_not_known_before() {
+        let (notices, seen) = Notices::captured("mac");
+        notices.receiving(None, None);
+        notices.receiving(Some(named("a.txt")), None);
+        notices.set_subject(Subject::Count(2));
+        notices.receiving(Some(named("a.txt")), None);
+        for (text, what) in
+            seen.lock()
+                .unwrap()
+                .texts
+                .iter()
+                .zip(["the files", "\u{201c}a.txt\u{201d}", "2 items"])
+        {
+            assert_eq!(
+                *text,
+                format!("Receiving {what} from \u{201c}mac\u{201d}\u{2026}")
+            );
         }
     }
 
@@ -2446,6 +2526,7 @@ mod tests {
             count: Some(2),
             listed: None,
             more: None,
+            lang: "en",
         };
         assert!(matches!(records[0], TestRecord::Delivered { count: 0, .. }));
         assert_eq!(records[1..], [links]);

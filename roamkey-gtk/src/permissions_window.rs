@@ -19,6 +19,7 @@ use adw::prelude::*;
 use glib::Object;
 use gtk::{gio, glib, subclass::prelude::ObjectSubclassIsExt};
 
+use crate::i18n::tr;
 use crate::macos_privacy::{self, Permission, PermissionStatus, RelaunchDecision};
 use crate::macos_status_item;
 
@@ -56,6 +57,7 @@ impl PermissionsWindow {
     /// the waiting phase also withdraws the restart offer.
     pub(crate) fn show_state(&self, status: PermissionStatus, phase: GuidePhase) {
         let imp = self.imp();
+        imp.shown.set(Some((status, phase)));
         set_item(
             status.is_granted(Permission::Accessibility),
             &imp.accessibility_icon,
@@ -73,44 +75,39 @@ impl PermissionsWindow {
         let all = missing == 0;
         let (headline, summary, footer) = match phase {
             GuidePhase::Waiting if missing > 0 => (
-                if missing == 1 {
-                    "RoamKey needs 1 more permission".to_string()
-                } else {
-                    format!("RoamKey needs {missing} more permissions")
-                },
-                "macOS only lets you turn these on yourself. For each item that is \
-                 not allowed yet, click Open Settings and switch RoamKey on.",
-                "This window updates by itself. When everything is allowed, RoamKey \
-                 restarts on its own.",
+                tr!("perm-headline-missing", n = missing as i64),
+                tr!("perm-summary-waiting"),
+                tr!("perm-footer-waiting"),
             ),
-            GuidePhase::Waiting => ("Everything is allowed".to_string(), "Checking again…", ""),
+            GuidePhase::Waiting => (
+                tr!("perm-headline-all-allowed"),
+                tr!("perm-summary-checking"),
+                String::new(),
+            ),
             GuidePhase::Relaunching if all => (
-                "All set".to_string(),
-                "Every permission is allowed. RoamKey is restarting so they take \
-                 effect…",
-                "",
+                tr!("perm-headline-all-set"),
+                tr!("perm-summary-relaunching"),
+                String::new(),
             ),
             GuidePhase::Relaunching => (
-                "Restarting RoamKey".to_string(),
-                "Accessibility is on. RoamKey is restarting so it takes effect…",
-                "",
+                tr!("perm-headline-restarting"),
+                tr!("perm-summary-relaunching-ax"),
+                String::new(),
             ),
             GuidePhase::ReopenManually if all => (
-                "All set".to_string(),
-                "Every permission is allowed. Quit RoamKey and open it again so they \
-                 take effect.",
-                "This copy of RoamKey can't restart itself.",
+                tr!("perm-headline-all-set"),
+                tr!("perm-summary-reopen-all"),
+                tr!("perm-footer-cannot-restart"),
             ),
             GuidePhase::ReopenManually => (
-                "Almost done".to_string(),
-                "Accessibility is on. Quit RoamKey and open it again so it takes \
-                 effect.",
-                "This copy of RoamKey can't restart itself.",
+                tr!("perm-headline-almost-done"),
+                tr!("perm-summary-reopen-ax"),
+                tr!("perm-footer-cannot-restart"),
             ),
         };
         imp.headline.set_label(&headline);
-        imp.summary.set_label(summary);
-        imp.footer.set_label(footer);
+        imp.summary.set_label(&summary);
+        imp.footer.set_label(&footer);
         imp.footer.set_visible(!footer.is_empty());
         if phase != GuidePhase::Waiting {
             self.set_restart_offered(false);
@@ -120,17 +117,17 @@ impl PermissionsWindow {
 
 fn set_item(granted: bool, icon: &gtk::Image, status: &gtk::Label, button: &gtk::Button) {
     let (icon_name, text, add, remove) = if granted {
-        ("emblem-ok-symbolic", "Allowed", "success", "warning")
+        ("emblem-ok-symbolic", "perm-allowed", "success", "warning")
     } else {
         (
             "dialog-warning-symbolic",
-            "Not allowed",
+            "perm-not-allowed",
             "warning",
             "success",
         )
     };
     icon.set_icon_name(Some(icon_name));
-    status.set_label(text);
+    status.set_label(&tr!(text));
     for widget in [icon.upcast_ref::<gtk::Widget>(), status.upcast_ref()] {
         widget.remove_css_class(remove);
         widget.add_css_class(add);

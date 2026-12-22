@@ -1,2 +1,67 @@
 # Polish: details of each connection in the settings window.
-# status: pending
+
+## Settings window, row of a computer this one connects to
+peer-no-hostname = Brak nazwy w sieci
+peer-enable-tooltip = Włącz
+peer-no-ip-tooltip = Nie są znane żadne adresy IP tamtego komputera
+peer-version-unknown = Wersja po drugiej stronie: nieznana · tutaj: { $local }
+peer-version-matched = Wersja po drugiej stronie: { $peer } · zgodna
+peer-version-differs = Wersja po drugiej stronie: { $peer } · tutaj: { $local }
+peer-hostname-title = Nazwa w sieci
+peer-hostname-hint = Adres IP lub nazwa DNS
+peer-port-title = Port
+peer-position-title = Położenie
+peer-position-hint = Gdzie znajduje się tamten komputer względem Twojego ekranu.
+peer-position-left = Po lewej
+peer-position-right = Po prawej
+peer-position-top = U góry
+peer-position-bottom = U dołu
+peer-require-modifier-title = Przechodzenie tylko z klawiszem modyfikującym
+peer-require-modifier-hint = Wskaźnik nie przejdzie przez tę krawędź ekranu, dopóki nie przytrzymasz wybranego klawisza modyfikującego.
+peer-crossing-modifier-title = Klawisz przejścia
+peer-crossing-modifier-hint = Działa zarówno lewy, jak i prawy klawisz.
+peer-modifier-control = Control
+peer-modifier-alt = Alt / Option
+peer-modifier-shift = Shift
+peer-modifier-super = Super / Command / Windows
+peer-address-title = Adres połączenia
+peer-address-hint = „Automatycznie” próbuje wszystkich adresów naraz i wybiera ten, który odpowie pierwszy; „Najszybszy” trzyma się adresu o najmniejszym opóźnieniu; możesz też przypiąć konkretny adres w tej sieci.
+peer-address-auto = Automatycznie
+peer-address-fastest = Najszybszy
+peer-address-locked = { $ip } — przypięty
+peer-address-entry = { $marker }{ $ip } — { $detail }
+peer-address-detail = { $kind } · { $latency }
+peer-iface-wired = Sieć przewodowa
+peer-iface-wifi = Wi-Fi
+peer-iface-other = Inna sieć
+peer-latency-ms = { $ms } ms
+peer-command-as-ctrl-title = Używaj Command jako Control
+peer-command-as-ctrl-hint = Gdy ten Mac steruje tamtym komputerem, zamiast Command wysyłany jest Control. Przydatne w przypadku komputerów z systemem Windows lub Linux.
+peer-share-clipboard-title = Udostępniaj schowek tamtemu komputerowi
+peer-share-clipboard-hint = Gdy kopiujesz tekst na tym komputerze, wysyłaj go do tamtego komputera.
+peer-accept-clipboard-title = Przyjmuj schowek z tamtego komputera
+peer-accept-clipboard-hint-out = Gdy tamten komputer odsyła przez to połączenie skopiowany na nim tekst, umieszczaj go w schowku tego komputera. Na tamtym komputerze musi być włączone wysyłanie do tego komputera.
+peer-send-files-title = Wysyłaj pliki
+peer-send-files-hint = Pliki, które kopiujesz lub przeciągasz na tym komputerze, można wysyłać do tamtego komputera.
+peer-receive-files-title = Odbieraj pliki
+peer-receive-files-hint = Pliki kopiowane lub przeciągane na tamtym komputerze można odbierać na tym komputerze. Upuszczanie plików w oknach innych aplikacji to funkcja eksperymentalna.
+peer-file-peer-unsupported = Tamten komputer nie obsługuje jeszcze przesyłania plików
+peer-file-local-unsupported = Ten komputer nie obsługuje jeszcze przesyłania plików
+peer-delete-title = Usuń komputer z listy
+
+## Settings window, row of a computer that may control this one
+peer-not-connected = (jeszcze się nie połączył)
+peer-identity = { $hostname } ({ $addr })
+peer-summary-natural = Naturalne
+peer-summary-clipboard = Schowek
+peer-fingerprint-title = Odcisk certyfikatu
+peer-copy-fingerprint-tooltip = Skopiuj odcisk do schowka
+peer-natural-scrolling-title = Przewijanie naturalne
+peer-natural-scrolling-hint = Odwracaj kierunek przewijania odbieranego z tamtego komputera.
+peer-sensitivity-title = Czułość myszy
+peer-sensitivity-hint = Dostosuj szybkość ruchów myszy odbieranych z tamtego komputera.
+peer-accept-clipboard-hint-in = Umieszczaj tekst skopiowany na tamtym komputerze w swoim schowku.
+peer-send-clipboard-back-title = Odsyłaj schowek do tamtego komputera
+peer-send-clipboard-back-hint = Gdy kopiujesz tekst na tym komputerze, wysyłaj go do tamtego komputera przez jego połączenie przychodzące. Na tamtym komputerze musi być włączone przyjmowanie schowka z tego komputera.
+peer-revoke-title = Cofnij autoryzację
+peer-revoke-tooltip = Cofnij autoryzację

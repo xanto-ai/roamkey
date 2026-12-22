@@ -75,12 +75,6 @@ impl File {
         }
     }
 
-    /// Not translated yet: missing messages are not reported.
-    // 004-R3
-    fn is_pending(&self) -> bool {
-        self.source.lines().any(|l| l.trim() == "# status: pending")
-    }
-
     fn at(&self, key: &str) -> String {
         format!("{}/{}.ftl: {key}", self.lang.tag(), self.area)
     }
@@ -382,10 +376,6 @@ fn k02_same_keys(catalog: &Catalog) -> Problems {
         for key in own.difference(&english) {
             problems.push(format!("{}: not in the English file", file.at(key)));
         }
-        // 004-R3
-        if file.is_pending() {
-            continue;
-        }
         for key in english.difference(&own) {
             problems.push(format!("{}: missing", file.at(key)));
         }
@@ -524,6 +514,38 @@ fn k05_same_variables(catalog: &Catalog) -> Problems {
         }
         for kind in own.unsupported {
             problems.push(format!("{at}: not allowed here: {kind}"));
+        }
+        // What every English branch shows, every branch shows. Numbers may be
+        // spelled out, see `numbers_appear`.
+        let mark = |v: &str| format!("{{{v}}}");
+        let shown_in_all = |texts: &[String], v: &str| texts.iter().all(|t| t.contains(&mark(v)));
+        let (texts, originals) = (expand(message, &mark), expand(english, &mark));
+        let quantities = quantities(english);
+        for variable in wanted.variables.intersection(&own.variables) {
+            if !quantities.contains(variable)
+                && shown_in_all(&originals, variable)
+                && !shown_in_all(&texts, variable)
+            {
+                problems.push(format!("{at}: ${variable} is missing in a branch"));
+            }
+        }
+    }
+    problems
+}
+
+/// Part of K05: `tr!` passes the variables the English message uses.
+fn passed_variables(catalog: &Catalog, uses: &source::Uses) -> Problems {
+    let mut problems = vec![];
+    for (key, passed, place) in &uses.calls {
+        // An unknown key is reported by K03.
+        let Some(english) = catalog.find(Language::En, key) else {
+            continue;
+        };
+        let wanted = parts(english).variables;
+        if !passed.iter().map(String::as_str).eq(wanted.iter().copied()) {
+            problems.push(format!(
+                "{place}: \"{key}\" gets variables {passed:?}, the message uses {wanted:?}"
+            ));
         }
     }
     problems
@@ -831,22 +853,7 @@ const USAGE_TEXTS: [(&str, &str); 2] = [
 /// `read` returns the contents of `<tag>.lproj/InfoPlist.strings`.
 fn k13_usage_texts(catalog: &Catalog, read: impl Fn(Language) -> Option<String>) -> Problems {
     let mut problems = vec![];
-    // 004-R3: nothing to compare until the English texts are written.
-    if USAGE_TEXTS
-        .iter()
-        .all(|(_, key)| catalog.find(Language::En, key).is_none())
-    {
-        return problems;
-    }
     for lang in Language::ALL {
-        // 004-R3
-        if catalog
-            .0
-            .iter()
-            .any(|f| f.lang == lang && f.area == "shell" && f.is_pending())
-        {
-            continue;
-        }
         let place = format!("{}.lproj/InfoPlist.strings", lang.tag());
         let Some(strings) = read(lang) else {
             problems.push(format!("{place}: missing"));
@@ -869,6 +876,33 @@ fn k13_usage_texts(catalog: &Catalog, read: impl Fn(Language) -> Option<String>)
         }
     }
     problems
+}
+
+/// Part of K13: `CFBundleLocalizations` in the property list has exactly the
+/// languages there are.
+fn bundle_languages(plist: &str) -> Problems {
+    let array = plist
+        .split_once("<key>CFBundleLocalizations</key>")
+        .and_then(|(_, rest)| rest.trim_start().strip_prefix("<array>"))
+        .and_then(|rest| rest.split_once("</array>"));
+    let Some((array, _)) = array else {
+        return vec!["CFBundleLocalizations: missing".into()];
+    };
+    let mut listed: Vec<&str> = array
+        .split("<string>")
+        .skip(1)
+        .filter_map(|s| s.split_once("</string>"))
+        .map(|(tag, _)| tag.trim())
+        .collect();
+    let mut wanted = Language::ALL.map(Language::tag);
+    listed.sort_unstable();
+    wanted.sort_unstable();
+    if listed == wanted {
+        return vec![];
+    }
+    vec![format!(
+        "CFBundleLocalizations: has {listed:?}, the languages are {wanted:?}"
+    )]
 }
 
 /// `"name" = "text";`
@@ -995,10 +1029,6 @@ fn numbers_appear(catalog: &Catalog) -> Problems {
 
 /// Texts left in a `.ui` file.
 fn k11_ui_file(name: &str, source: &str) -> Problems {
-    // 004-R3: only the files whose texts have been moved already.
-    if !source.contains("<!-- i18n: bound -->") {
-        return vec![];
-    }
     source::ui_texts(source)
         .into_iter()
         .map(|problem| format!("{name}: {problem}"))
@@ -1017,14 +1047,14 @@ fn assert_none(problems: Problems) {
 }
 
 /// The workspace, or `None` when the test program runs on another computer
-/// than the one it was built on.
+/// than the one it was built on, or from the published package alone.
 fn workspace() -> Option<PathBuf> {
-    let package = Path::new(env!("CARGO_MANIFEST_DIR"));
-    if !package.exists() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?;
+    if !root.join("roamkey-gtk").is_dir() {
         eprintln!("skipped: no source code here");
         return None;
     }
-    package.parent().map(Path::to_owned)
+    Some(root.to_owned())
 }
 
 fn code_uses() -> Option<source::Uses> {
@@ -1071,6 +1101,14 @@ fn k04_every_key_is_used() {
 #[test]
 fn k05_variables_match() {
     assert_none(k05_same_variables(&Catalog::shipped()));
+}
+
+#[test]
+fn k05_code_passes_the_variables() {
+    if let Some(uses) = code_uses() {
+        assert!(uses.calls.iter().any(|(_, passed, _)| !passed.is_empty()));
+        assert_none(passed_variables(&Catalog::shipped(), &uses));
+    }
 }
 
 #[test]
@@ -1131,6 +1169,13 @@ fn k13_macos_usage_texts_match() {
 }
 
 #[test]
+fn k13_bundle_lists_the_languages() {
+    let Some(root) = workspace() else { return };
+    let plist = std::fs::read_to_string(root.join("build-aux/macos-lsui-element.plist")).unwrap();
+    assert_none(bundle_languages(&plist));
+}
+
+#[test]
 fn k14_english_is_explained() {
     assert_none(k14_comments(&Catalog::shipped()));
 }
@@ -1180,12 +1225,6 @@ mod examples {
                 "de/main.ftl: c: not in the English file",
                 "de/main.ftl: b: missing",
             ],
-        );
-        // 004-R3
-        let pending = "# German.\n# status: pending\n\na = x\n";
-        assert_finds(
-            k02_same_keys(&Catalog::example(&[(En, en), (De, pending)])),
-            &[],
         );
         assert_finds(
             key_names(&Catalog::example(&[(
@@ -1250,6 +1289,53 @@ mod examples {
         assert_finds(
             k05_same_variables(&Catalog::example(&[(En, en), (De, de)])),
             &["de/main.ftl: a: uses", "de/main.ftl: b: not allowed"],
+        );
+    }
+
+    #[test]
+    fn k05_branches() {
+        // English shows $name in every branch of `a`, in one of `b`.
+        let en = "a = { $n ->\n [0] { $name }\n *[other] { $n } { $name }\n }\n\
+                  b = { $n ->\n [0] { $name }\n *[other] { $n }\n }\n";
+        let check = |text: &str| k05_same_variables(&Catalog::example(&[(En, en), (De, text)]));
+        assert_finds(check(en), &[]);
+        // Numbers may be missing in a branch.
+        assert_finds(
+            check(
+                "a = { $n ->\n [0] { $name }\n [one] { $name }\n *[other] { $n } { $name }\n }\n",
+            ),
+            &[],
+        );
+        assert_finds(
+            check("a = { $n ->\n [0] { $name }\n [one] x\n *[other] { $n } { $name }\n }\n"),
+            &["de/main.ftl: a: $name is missing in a branch"],
+        );
+    }
+
+    #[test]
+    fn k05_passed() {
+        let en = "a = A\nb = { $n } { $name }\n";
+        let code = r#"
+            fn f() {
+                tr!("a");
+                tr!("b", n = g(1, 2), name = "x",);
+                tr!(if x { "b" } else { "a" }, n = 1, name = x == y);
+                tr!("b", count = 3, name = "x");
+                tr!("b", n = 3);
+                tr!("b");
+                tr!(key, n = 3);
+                translate("b", Some(&args));
+                tr!("gone", n = 3);
+            }
+        "#;
+        assert_finds(
+            passed_variables(&Catalog::example(&[(En, en)]), &uses(code)),
+            &[
+                "a.rs:5: \"a\" gets variables {\"n\", \"name\"}, the message uses {}",
+                "a.rs:6: \"b\" gets variables {\"count\", \"name\"}",
+                "a.rs:7: \"b\" gets variables {\"n\"}",
+                "a.rs:8: \"b\" gets variables {}",
+            ],
         );
     }
 
@@ -1392,7 +1478,8 @@ mod examples {
     #[test]
     fn k08_glossary() {
         let shipped = Glossary::shipped();
-        assert_finds(shipped.problems(&BTreeSet::new())[..1].to_vec(), &["skip"]);
+        let problems = shipped.problems(&BTreeSet::new());
+        assert!(problems.iter().any(|p| p.contains("skip: unknown key")));
         let glossary = Glossary::parse(
             "[same_as_english]\na = [\"xx\"]\n[[term]]\nid = \"t\"\nnote = \"\"\nen = [\"t\"]\n[term.forms]\n",
         );
@@ -1441,7 +1528,7 @@ mod examples {
 
     #[test]
     fn k11() {
-        let ui = r#"<interface><!-- i18n: bound -->
+        let ui = r#"<interface>
             <property name="label">4252</property>
             <property name="label">…</property>
             <property name="placeholder-text">192.0.2.1</property>
@@ -1463,8 +1550,6 @@ mod examples {
                 "line 10: \"Two lines\"",
             ],
         );
-        // 004-R3
-        assert_finds(k11_ui_file("a.ui", &ui.replace("i18n: bound", "")), &[]);
     }
 
     #[test]
@@ -1486,21 +1571,49 @@ mod examples {
     #[test]
     fn k13() {
         let en = "macos-usage-input-monitoring = Say \"hi\"\nmacos-usage-apple-events = B\n";
-        let mut files = Language::ALL.map(|lang| File::parse(lang, "shell", "# status: pending\n"));
-        files[0] = File::parse(En, "shell", en);
+        let files = Language::ALL.map(|lang| File::parse(lang, "shell", en));
         let catalog = Catalog(files.into());
         let good = "\"NSInputMonitoringUsageDescription\" = \"Say \\\"hi\\\"\";\n\
                     \"NSAppleEventsUsageDescription\" = \"B\";\n";
         assert_finds(k13_usage_texts(&catalog, |_| Some(good.into())), &[]);
         assert_finds(
-            k13_usage_texts(&catalog, |_| None),
+            k13_usage_texts(&catalog, |lang| (lang != En).then(|| good.into())),
             &["en.lproj/InfoPlist.strings: missing"],
         );
         assert_finds(
-            k13_usage_texts(&catalog, |_| {
-                Some(good.replace("\"B\"", "\"C\"") + "junk\n")
+            k13_usage_texts(&catalog, |lang| {
+                Some(if lang == En {
+                    good.replace("\"B\"", "\"C\"") + "junk\n"
+                } else {
+                    good.into()
+                })
             }),
             &["must be two lines", "NSAppleEventsUsageDescription differs"],
+        );
+    }
+
+    #[test]
+    fn k13_languages() {
+        let plist = |tags: &[&str]| {
+            let tags: String = tags
+                .iter()
+                .map(|t| format!("<string>{t}</string>\n"))
+                .collect();
+            format!(
+                "<key>A</key><true/>\n<key>CFBundleLocalizations</key>\n<array>\n{tags}</array>\n"
+            )
+        };
+        let mut tags = Language::ALL.map(Language::tag).to_vec();
+        assert_finds(bundle_languages(&plist(&tags)), &[]);
+        tags.push("xx");
+        assert_finds(bundle_languages(&plist(&tags)), &["\"xx\""]);
+        assert_finds(
+            bundle_languages(&plist(&tags[1..18])),
+            &["CFBundleLocalizations: has"],
+        );
+        assert_finds(
+            bundle_languages("<dict/>"),
+            &["CFBundleLocalizations: missing"],
         );
     }
 

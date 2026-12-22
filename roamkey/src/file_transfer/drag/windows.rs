@@ -114,7 +114,7 @@ pub(super) async fn resolve_target(point: DropPoint) -> io::Result<Target> {
     let (helper, target) = match found.await {
         Ok(found) => found,
         Err(e) => {
-            log::warn!("无法确定落点，{e}");
+            log::warn!("cannot find out where the files were dropped: {e}");
             return Ok(Target::Unsupported(Reason::CannotDropHere));
         }
     };
@@ -129,13 +129,13 @@ pub(super) async fn resolve_target(point: DropPoint) -> io::Result<Target> {
             if dir.is_absolute() && tokio::fs::metadata(&dir).await.is_ok_and(|m| m.is_dir()) {
                 Ok(Target::Folder(dir))
             } else {
-                log::warn!("落点不是可用的文件夹");
+                log::warn!("the drop position is not a usable folder");
                 Ok(Target::Unsupported(Reason::CannotDropHere))
             }
         }
         HelperTarget::NoDrop(why) => {
             helper.finish(Duration::ZERO);
-            log::info!("这里放不了文件，{why:?}");
+            log::info!("files can't be dropped here: {why:?}");
             Ok(Target::Unsupported(Reason::CannotDropHere))
         }
     }
@@ -154,12 +154,12 @@ pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io
     } else {
         match helper.session.deliver(dir, DELIVER_LIMIT).await {
             Ok(result) => {
-                log::info!("向应用投放文件，{result:?}");
+                log::info!("dropped the files on the app: {result:?}");
                 helper_proto::reason_of(result)
             }
             Err(e) => {
                 // The app may or may not have the files. Never try twice.
-                log::warn!("向应用投放文件失败，{e}");
+                log::warn!("failed to drop the files on the app: {e}");
                 usable = false;
                 Some(Reason::NotAccepted)
             }
@@ -175,7 +175,7 @@ pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io
     } else {
         drop(helper);
         if let Err(e) = reveal(roots).await {
-            log::warn!("无法显示接收文件夹，{e}");
+            log::warn!("cannot show the receive folder: {e}");
         }
     }
     Err(failure::error(reason))
@@ -327,7 +327,7 @@ pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or_else(|| io::Error::other("无效文件名"))?;
+        .ok_or_else(|| io::Error::other("invalid file name"))?;
     let mut longest = None;
     for index in 0..1000 {
         let dest = if index == 0 {
@@ -352,7 +352,7 @@ pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
             Err(e) => return Err(e),
         }
     }
-    Err(io::Error::other("同名文件过多"))
+    Err(io::Error::other("too many files with the same name"))
 }
 
 pub(super) fn native_drop() -> i32 {
