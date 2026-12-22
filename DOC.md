@@ -347,6 +347,57 @@ itself. Before registering, the total TXT size is estimated (each entry counts
 the total would pass 900 bytes (`TXT_BUDGET` in `roamkey/src/discovery.rs`).
 Nothing else is ever dropped, because peers draw a gradient tile without `wp`.
 
+**Sharp wallpaper picture.** The `wp` blocks are only the fallback. A host shows
+the real wallpaper from a separate, private picture (JPEG, longest side at most
+640 pixels, at most 512 KB, sRGB, rotated upright; `roamkey-ipc/src/picture.rs`,
+contracts V13, 5.2 and 5.8, research R16). It comes from the same decode as the
+blocks (JPEG quality 80, lower only when the result is over the size limit) and
+never goes into the announcement, a log or a file. Its id is the FNV-1a 64-bit
+hash of the bytes (0 becomes 1).
+
+- *Request.* File channel (TLS over TCP, same port number as the input
+  connection), request kind `REQ_WALLPAPER_V1 = 4`; the header is the usual
+  `STREAM_MAGIC`, kind `u8`, id `u64`, the id being the `Picture::id` the host
+  holds (0 for none). Answers: `STATUS_DENIED`; `STATUS_OK` + `0` (no
+  wallpaper); `STATUS_OK` + `1` (unchanged); `STATUS_OK` + `2` + length `u32`
+  big-endian + JPEG. The requester refuses a length over `PICTURE_MAX_BYTES`
+  without reading it, discards a picture that does not decode completely or
+  is over 1024 pixels on a side, and gives up after 15 s. One request at a
+  time per computer.
+- *Capability.* `CAP_WALLPAPER_V1 = 1 << 6` in the Hello, set on every
+  platform. A host only asks a computer that announced it; an older build drops
+  the connection on an unknown request kind, so the bit has to be checked
+  first.
+- *Who is refused.* The server side answers only a peer whose certificate is
+  authorized **and** that has an established incoming session with this
+  computer right now (the service keeps that list and removes the peer when the
+  session ends). Certificates that are not authorized (a computer waiting for
+  **Allow**, controlled computers among themselves) already fail the TLS
+  handshake; an authorized peer that is not connected gets `STATUS_DENIED`. `file_send` and `clipboard_send` do not apply.
+- *When the host asks* (`roamkey/src/pictures.rs`). Only a host with at least
+  one frontend connected, and only a computer whose session announced the
+  capability. On connect, when a frontend connects, when the computer's `wp`
+  blocks change, and otherwise every 30 s (the id of the held picture goes
+  along, so "unchanged" costs two bytes). One failure is logged, repeats are
+  not; the old picture stays and the next try follows in 30 s. The held picture
+  is dropped when the computer is removed from the arrangement, when it answers
+  "no wallpaper", and when this computer stops being the host; it is kept while
+  the computer is offline.
+- *Frontend.* `FrontendEvent::WallpaperPicture { fingerprint, picture }` (V13)
+  is sent on Sync (this computer's own and every one held) and whenever one
+  changes; `None` makes the tile fall back to the blocks or the gradient. Only
+  the main window takes it. The picture is processed once, in
+  `roamkey-gtk/src/wallpaper_art.rs`, away from the main thread: cropped to the
+  tile's aspect ratio, scaled to 2x the tile, a blurred copy made from it, and
+  the darkness of the text shade computed per row (white text keeps a contrast
+  of at least 4.5:1). A frame then only pastes textures; hovering fades the
+  blurred copy in over 200 ms (`adw::TimedAnimation`, which jumps to the end
+  when the system turns animations off).
+- *Frontend socket.* `roamkey-ipc/src/listen.rs` gives every frontend its own
+  write task and queue; `broadcast` only queues and no longer waits. A frontend
+  more than 16 MB behind (`MAX_BACKLOG`) is disconnected and can connect again.
+  A full Sync with the pictures of 20 computers is about 2 MB.
+
 **Re-announcing.** Besides the usual "only when the content changed" rule, a new
 wallpaper forces two more registrations 20 s and 40 s after the change, even if
 the content is the same. The service looks at the wallpaper source (path plus
@@ -1117,7 +1168,7 @@ act when set, and they are for verification only: do not set them in normal use.
 | `ROAMKEY_DUMMY_LOG` | File the dummy emulation backend appends every received event to |
 | `ROAMKEY_NO_CLIPBOARD` | Any non-empty value: the system clipboard is neither watched nor written, and file offers from peers are ignored. The log shows `clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)` |
 | `ROAMKEY_WALLPAPER_FILE` | Use this image as this computer's wallpaper (several instances on one computer can each use their own). Changing the file counts as a new wallpaper. Takes precedence over `ROAMKEY_NO_WALLPAPER` |
-| `ROAMKEY_NO_WALLPAPER` | Behave as if no wallpaper can be read: no `wp` in the announcement |
+| `ROAMKEY_NO_WALLPAPER` | Behave as if no wallpaper can be read: no `wp` in the announcement and no sharp picture to hosts |
 | `ROAMKEY_DUMMY_SCREEN` | Virtual desktop of the dummy backends, `<width>x<height>`; several screens are separated by `;` and carry an origin, for example `1920x1080` or `1920x1080@0,0;1280x800@1920,0`. A single screen may omit the origin; origins may be negative; screens must not overlap; spaces around the parts are ignored. An invalid value logs a warning and counts as not set. **Without it the whole virtual desktop is off** and the dummy backends behave as before |
 | `ROAMKEY_DUMMY_LOG_CURSOR` | `1`: the dummy emulation backend also logs a `cursor` line after every movement. Only acts together with `ROAMKEY_DUMMY_SCREEN` |
 
@@ -1219,6 +1270,11 @@ screens, all languages) and prints one `FAIL` line per problem; the exit code is
 one. Its rules are `ellipsis` (text cut short with "…"), `outside`, `overlap`, `button-wrap`,
 `size`, `glyph` (missing font character), `mirror` and `canvas` (right to left). `--stretch`
 repeats the text of one message to show that the check notices it.
+
+The screens whose names contain `picture` (for example `host-pictures`, `host-pictures-hover`)
+show wallpaper tiles with pictures painted by the program itself. To see one of your own instead,
+set `UI_SNAPSHOT_PICTURE` to a JPEG of at most 640 pixels on a side; keep such screenshots out of
+the repository.
 
 **UI self-test.** `cargo run -p roamkey-gtk --example ui_selftest [-- --only GROUP]` drives the real
 widgets of the main and settings windows with fake data and checks the requests that come out.

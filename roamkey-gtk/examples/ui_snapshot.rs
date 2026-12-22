@@ -28,6 +28,11 @@
 //! ordered in. The rendered frame is then re-rendered offscreen with the
 //! window's own GSK renderer and saved with `gdk::Texture::save_to_png`.
 //!
+//! The real wallpapers on the `*-picture*` screens are painted by this
+//! program. To see one of your own instead, name a JPEG of at most 640
+//! pixels in `UI_SNAPSHOT_PICTURE`; keep such screenshots out of the
+//! repository.
+//!
 //! Adding a screen: write a `fn my_screen() -> gtk::Window` that builds the
 //! UI with fake data (use `roamkey_gtk::dev_snapshot` for crate-private
 //! widgets), then add one line to [`SCREENS`].
@@ -43,14 +48,18 @@ use std::{
 };
 
 use adw::prelude::*;
-use gtk::{gdk, glib, graphene, gsk};
-use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+use gtk::{gdk, gdk_pixbuf, glib, graphene, gsk};
+use roamkey_gtk::{
+    BuildInfo, dev_snapshot,
+    dev_snapshot::{DeviceTile, MainWindow},
+};
 use roamkey_i18n::Language;
 use roamkey_ipc::{
     ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FileTransferNotice,
     FrontendEvent, HostInfo, IncomingPeerConfig, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus,
     Position, RemoteHostState, Role, RunningApp, TakeOverBlock, TakeOverFailure, TakeOverStatus,
     arrangement::{Arrangement, Cell as GridCell},
+    picture::{PICTURE_MAX_SIDE, Picture},
     thumb::Thumb,
 };
 
@@ -209,6 +218,72 @@ const SCREENS: &[Screen] = &[
         about: "Arrangement canvas: white, busy, warm, cool, green and missing wallpapers",
         size: (900, 580),
         build: host_wallpapers,
+    },
+    Screen {
+        name: "host-pictures",
+        about: "Arrangement canvas with real wallpapers: forest, shore, dusk, white and busy",
+        size: (900, 580),
+        build: host_pictures,
+    },
+    Screen {
+        name: "host-pictures-hover",
+        about: "The same with the pointer on the forest: that tile is frosted glass",
+        size: (900, 580),
+        build: host_pictures_hover,
+    },
+    Screen {
+        name: "host-pictures-halfway",
+        about: "The same halfway through the transition",
+        size: (900, 580),
+        build: host_pictures_halfway,
+    },
+    Screen {
+        name: "host-pictures-extreme",
+        about: "White and busy wallpapers: clear on top, frosted below",
+        size: (900, 580),
+        build: host_pictures_extreme,
+    },
+    Screen {
+        name: "host-pictures-mixed",
+        about: "Real wallpapers next to one that is still missing (colour blocks) and none (gradient)",
+        size: (900, 580),
+        build: host_pictures_mixed,
+    },
+    Screen {
+        name: "host-pictures-unreachable",
+        about: "Real wallpapers: one computer offline, two (white, forest) behind it cannot be reached",
+        size: (900, 580),
+        build: host_pictures_unreachable,
+    },
+    Screen {
+        name: "host-pictures-sixteen",
+        about: "16 computers with real wallpapers",
+        size: (900, 580),
+        build: host_pictures_sixteen,
+    },
+    Screen {
+        name: "home-picture",
+        about: "Home screen with this computer's real wallpaper",
+        size: (400, 500),
+        build: home_picture,
+    },
+    Screen {
+        name: "home-picture-hover",
+        about: "Home screen with the pointer on the wallpaper: frosted glass",
+        size: (400, 500),
+        build: home_picture_hover,
+    },
+    Screen {
+        name: "member-picture",
+        about: "Member screen with this computer's real wallpaper",
+        size: (400, 500),
+        build: member_picture,
+    },
+    Screen {
+        name: "member-picture-hover",
+        about: "Member screen with the pointer on the wallpaper: frosted glass",
+        size: (400, 500),
+        build: member_picture_hover,
     },
     Screen {
         name: "host-rtl",
@@ -1031,6 +1106,320 @@ fn host_wallpapers() -> gtk::Window {
     canvas_window(devices).upcast()
 }
 
+// ---- Real wallpapers (V13) ----
+
+const SCENE_SIZE: (u32, u32) = (PICTURE_MAX_SIDE, 400);
+
+/// Painted stand-ins for photos; `x` and `y` run from 0 to 1.
+#[derive(Clone, Copy)]
+enum Scene {
+    /// Dark woods with two sunlit trunks.
+    Forest,
+    /// Sky, sea and sand.
+    Shore,
+    /// Hills under an evening sky.
+    Dusk,
+    White,
+    /// Small shapes in loud colours.
+    Busy,
+}
+
+impl Scene {
+    fn paint(self, x: f32, y: f32) -> [f32; 3] {
+        let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
+            let t = t.clamp(0.0, 1.0);
+            [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * t)
+        };
+        // Cheap value noise, stretched by the caller.
+        let hash = |i: i32, j: i32| {
+            let n = i.wrapping_mul(374_761_393) ^ j.wrapping_mul(668_265_263);
+            let n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
+            ((n ^ (n >> 16)) & 0xffff) as f32 / 65535.0
+        };
+        let noise = |x: f32, y: f32| {
+            let (i, j) = (x.floor(), y.floor());
+            let (u, v) = (x - i, y - j);
+            let (i, j) = (i as i32, j as i32);
+            let top = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * u;
+            let bottom = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * u;
+            top + (bottom - top) * v
+        };
+        match self {
+            Scene::Forest => {
+                let leaves = noise(x * 90.0, y * 60.0) * noise(x * 25.0, y * 18.0);
+                let mut colour = mix([14.0, 26.0, 16.0], [120.0, 135.0, 50.0], leaves);
+                for (centre, width, sun) in [
+                    (0.07, 0.03, 0.15),
+                    (0.22, 0.05, 0.2),
+                    (0.43, 0.15, 1.0),
+                    (0.6, 0.02, 0.1),
+                    (0.8, 0.27, 0.35),
+                ] {
+                    let across = (x - centre) / width + 0.5;
+                    if (0.0..1.0).contains(&across) {
+                        let bark = noise(x * 160.0, y * 6.0) * 0.6 + noise(x * 60.0, y * 3.0) * 0.4;
+                        let dark = mix([34.0, 20.0, 14.0], [92.0, 56.0, 36.0], bark);
+                        let lit = mix([170.0, 105.0, 65.0], [255.0, 215.0, 175.0], bark);
+                        colour = mix(dark, lit, sun * (1.3 - across * 1.6));
+                    }
+                }
+                colour
+            }
+            Scene::Shore => {
+                if y < 0.42 {
+                    mix([70.0, 145.0, 220.0], [205.0, 230.0, 245.0], y / 0.42)
+                } else if y < 0.68 + 0.03 * (x * 9.0).sin() {
+                    let foam = noise(x * 30.0, y * 160.0).powi(4);
+                    let sea = mix([20.0, 95.0, 140.0], [70.0, 190.0, 190.0], (y - 0.42) / 0.3);
+                    mix(sea, [255.0; 3], foam)
+                } else {
+                    let grain = noise(x * 300.0, y * 200.0);
+                    mix([214.0, 188.0, 140.0], [244.0, 226.0, 188.0], grain)
+                }
+            }
+            Scene::Dusk => {
+                let ridge = |base: f32, height: f32, rate: f32| {
+                    base - height * noise(x * rate, base * 50.0)
+                };
+                if y > ridge(0.98, 0.22, 5.0) {
+                    [18.0, 16.0, 34.0]
+                } else if y > ridge(0.78, 0.25, 3.5) {
+                    [58.0, 38.0, 78.0]
+                } else {
+                    mix([52.0, 48.0, 110.0], [255.0, 160.0, 110.0], y / 0.7)
+                }
+            }
+            Scene::White => [255.0; 3],
+            Scene::Busy => {
+                let (i, j) = ((x * 40.0) as i32, (y * 25.0) as i32);
+                let loud = [
+                    [255.0, 235.0, 0.0],
+                    [0.0, 0.0, 0.0],
+                    [255.0, 255.0, 255.0],
+                    [230.0, 0.0, 90.0],
+                    [0.0, 240.0, 255.0],
+                ];
+                loud[(hash(i, j) * 4.99) as usize]
+            }
+        }
+    }
+
+    fn picture(self) -> Picture {
+        if let Some(path) = std::env::var_os("UI_SNAPSHOT_PICTURE") {
+            let jpeg = std::fs::read(&path).expect("read UI_SNAPSHOT_PICTURE");
+            return Picture::new(jpeg).expect("UI_SNAPSHOT_PICTURE is a small JPEG");
+        }
+        let (w, h) = SCENE_SIZE;
+        let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let colour = self.paint(x as f32 / w as f32, y as f32 / h as f32);
+                rgb.extend(colour.map(|c| c.round() as u8));
+            }
+        }
+        let jpeg = gdk_pixbuf::Pixbuf::from_bytes(
+            &glib::Bytes::from_owned(rgb),
+            gdk_pixbuf::Colorspace::Rgb,
+            false,
+            8,
+            w as i32,
+            h as i32,
+            w as i32 * 3,
+        )
+        .save_to_bufferv("jpeg", &[("quality", "80")])
+        .expect("encode the sample picture");
+        Picture::new(jpeg).expect("the sample picture is small enough")
+    }
+}
+
+/// Send V13 for each computer and wait until the tiles show the pictures.
+fn send_pictures(window: &MainWindow, pictures: &[(&str, Scene)]) {
+    for (fingerprint, scene) in pictures {
+        window.handle_event(&FrontendEvent::WallpaperPicture {
+            fingerprint: (*fingerprint).into(),
+            picture: Some(scene.picture()),
+        });
+    }
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while pictures
+        .iter()
+        .flat_map(|(fingerprint, _)| tiles_of(window, fingerprint))
+        .any(|tile| !tile.shows_picture())
+    {
+        assert!(std::time::Instant::now() < deadline, "pictures never came");
+        glib::MainContext::default().iteration(true);
+    }
+}
+
+/// The tiles that show the computer with this fingerprint: on the canvas,
+/// or for this computer also the big ones of the home and member screens.
+fn tiles_of(window: &MainWindow, fingerprint: &str) -> Vec<DeviceTile> {
+    let canvas = window.arrangement_canvas();
+    let on_canvas = canvas.tile(fingerprint);
+    let big = descendants(window)
+        .into_iter()
+        .filter(|w| fingerprint == FP_LOCAL && w.has_css_class("hero"));
+    on_canvas
+        .into_iter()
+        .chain(big)
+        .filter_map(|w| w.downcast().ok())
+        .collect()
+}
+
+fn pin_frost(window: &MainWindow, fingerprint: &str, frost: f64) {
+    for tile in tiles_of(window, fingerprint) {
+        tile.pin_frost(frost);
+    }
+}
+
+/// The host and four computers around it.
+fn pictures_window() -> MainWindow {
+    let window = canvas_window(four_devices());
+    send_pictures(
+        &window,
+        &[
+            (FP_LOCAL, Scene::Dusk),
+            (FP_1, Scene::Forest),
+            (FP_2, Scene::Shore),
+            (FP_3, Scene::White),
+            (FP_4, Scene::Busy),
+        ],
+    );
+    window
+}
+
+fn host_pictures() -> gtk::Window {
+    pictures_window().upcast()
+}
+
+fn host_pictures_hover() -> gtk::Window {
+    let window = pictures_window();
+    pin_frost(&window, FP_1, 1.0);
+    window.upcast()
+}
+
+fn host_pictures_halfway() -> gtk::Window {
+    let window = pictures_window();
+    pin_frost(&window, FP_1, 0.5);
+    window.upcast()
+}
+
+/// Four tiles of the same size, whatever else is on the canvas.
+fn host_pictures_extreme() -> gtk::Window {
+    let mut devices = four_devices();
+    for (device, (name, cell)) in devices.iter_mut().zip([
+        ("sample-white", (1, 0)),
+        ("sample-white-hover", (1, 1)),
+        ("sample-busy", (2, 0)),
+        ("sample-busy-hover", (2, 1)),
+    ]) {
+        device.name = name.into();
+        device.cell = Some(GridCell::new(cell.0, cell.1));
+    }
+    let window = canvas_window(devices);
+    send_pictures(
+        &window,
+        &[
+            (FP_LOCAL, Scene::Forest),
+            (FP_1, Scene::White),
+            (FP_2, Scene::White),
+            (FP_3, Scene::Busy),
+            (FP_4, Scene::Busy),
+        ],
+    );
+    pin_frost(&window, FP_2, 1.0);
+    pin_frost(&window, FP_4, 1.0);
+    window.upcast()
+}
+
+fn host_pictures_mixed() -> gtk::Window {
+    let mut devices = four_devices();
+    devices[1].wallpaper = Some(sample_wallpaper("wallpaper-warm.jpg"));
+    let window = canvas_window(devices);
+    send_pictures(
+        &window,
+        &[
+            (FP_LOCAL, Scene::Dusk),
+            (FP_1, Scene::Forest),
+            (FP_4, Scene::Shore),
+        ],
+    );
+    window.upcast()
+}
+
+fn host_pictures_unreachable() -> gtk::Window {
+    let mut devices = four_devices();
+    devices.truncate(3);
+    devices[0].status = DeviceStatus::Offline;
+    devices[0].cell = Some(GridCell::new(1, 0));
+    devices[1].cell = Some(GridCell::new(1, 1));
+    devices[2].cell = Some(GridCell::new(2, 0));
+    for device in &mut devices {
+        device.reachable = false;
+    }
+    let window = canvas_window(devices);
+    send_pictures(
+        &window,
+        &[
+            (FP_LOCAL, Scene::Dusk),
+            (FP_1, Scene::Shore),
+            (FP_2, Scene::White),
+            (FP_3, Scene::Forest),
+        ],
+    );
+    window.upcast()
+}
+
+/// [`many_devices`], all of them with a real wallpaper.
+fn many_pictures_window(count: u8) -> MainWindow {
+    let devices = many_devices(count);
+    let keys: Vec<String> = devices.iter().map(|d| d.key.clone()).collect();
+    let window = canvas_window(devices);
+    let scenes = [
+        Scene::Forest,
+        Scene::Shore,
+        Scene::Dusk,
+        Scene::Busy,
+        Scene::White,
+    ];
+    let pictures: Vec<(&str, Scene)> = std::iter::once(FP_LOCAL)
+        .chain(keys.iter().map(String::as_str))
+        .zip(scenes.into_iter().cycle())
+        .collect();
+    send_pictures(&window, &pictures);
+    window
+}
+
+fn host_pictures_sixteen() -> gtk::Window {
+    many_pictures_window(15).upcast()
+}
+
+fn own_picture(window: MainWindow, frost: Option<f64>) -> gtk::Window {
+    send_pictures(&window, &[(FP_LOCAL, Scene::Forest)]);
+    if let Some(frost) = frost {
+        pin_frost(&window, FP_LOCAL, frost);
+    }
+    window.upcast()
+}
+
+fn home_picture() -> gtk::Window {
+    own_picture(main_window_in(Role::Standby, None, test_net(10)), None)
+}
+
+fn home_picture_hover() -> gtk::Window {
+    own_picture(main_window_in(Role::Standby, None, test_net(10)), Some(1.0))
+}
+
+fn member_picture() -> gtk::Window {
+    let window = member_with(OwnerStatus::Connected, TakeOverStatus::Available);
+    own_picture(window, None)
+}
+
+fn member_picture_hover() -> gtk::Window {
+    let window = member_with(OwnerStatus::Connected, TakeOverStatus::Available);
+    own_picture(window, Some(1.0))
+}
+
 fn host_rtl() -> gtk::Window {
     gtk::Widget::set_default_direction(gtk::TextDirection::Rtl);
     let mut devices = three_in_a_row();
@@ -1791,13 +2180,13 @@ fn init_ui(dark: bool, lang: Language) -> Result<TempDir, String> {
     Ok(cache)
 }
 
-/// SC-003: drag one of 16 tiles in a circle around the host, moving it on
+/// SC-003: drag one of 16 tiles, all with real wallpapers, in a circle around the host, moving it on
 /// every frame, and print how long the frames take. Measured from the
 /// frame clock's before-paint to its after-paint: the pointer handling
 /// (with the preview for each new cell), layout, and drawing.
 fn measure_drag(frames: usize) -> Result<(), String> {
     let _cache = init_ui(false, Language::En)?;
-    let window = canvas_window(many_devices(15));
+    let window = many_pictures_window(15);
     window.set_default_size(900, 580);
     window.set_focusable(false);
     WidgetExt::realize(&window);

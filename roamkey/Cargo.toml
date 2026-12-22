@@ -131,14 +131,30 @@ objc2-foundation = { version = "0.3", features = [
     "NSArray",
     "NSData",
     "NSDictionary",
+    "NSError",
+    "NSPropertyList",
     "NSString",
     "NSURL",
 ] }
-objc2-app-kit = { version = "0.3", features = [
-    "NSBitmapImageRep",
-    "NSImageRep",
-    "NSScreen",
-    "NSWorkspace",
+objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSWorkspace"] }
+objc2-core-foundation = { version = "0.3", features = [
+    "CFData",
+    "CFDictionary",
+    "CFNumber",
+    "CFString",
+] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "std",
+    "CGBitmapContext",
+    "CGColorSpace",
+    "CGContext",
+    "CGImage",
+] }
+objc2-image-io = { version = "0.3", default-features = false, features = [
+    "std",
+    "CGImageProperties",
+    "CGImageSource",
+    "objc2-core-graphics",
 ] }
 
 [features]

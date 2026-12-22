@@ -1,6 +1,6 @@
 use crate::file_transfer::{
-    FileTransfer, RemoteOffer, TransferEvent, Upstream, local_file_transfer_supported,
-    peer_supports_file_transfer,
+    FileTransfer, RemoteOffer, TransferEvent, Upstream, WallpaperAnswer,
+    local_file_transfer_supported, peer_supports_file_transfer,
 };
 use crate::{
     capture::{Capture, CaptureType, ICaptureEvent, PeerSettings},
@@ -22,8 +22,9 @@ use crate::{
         IncomingCloser, ListenerCreationError, ListenerSession, RoamKeyListener, is_authorized,
     },
     network::NetworkSnapshot,
+    pictures::{Link, Outcome, Peer, Pictures},
     route::{ALL_SIDES, ExitSpec, Node, RouteTable},
-    wallpaper::{self, WallpaperWatcher},
+    wallpaper::{self, Wallpaper, WallpaperWatcher},
 };
 use futures::StreamExt;
 use input_capture::clipboard::{ClipboardMonitor, SuppressionList};
@@ -39,11 +40,11 @@ use roamkey_ipc::{
     IpcListenerCreationError, LocalIdentity, Position, RemoteHostState, Role, Status,
     arrangement::{Arrangement, Cell},
     group::normalize_fingerprint,
-    thumb::Thumb,
+    picture::Picture,
 };
 use roamkey_proto::{
-    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload,
-    GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, ProtoEvent,
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, CAP_WALLPAPER_V1,
+    ClipboardPayload, GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, ProtoEvent,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -266,8 +267,14 @@ pub struct Service {
     sent_routes: Option<RouteSource>,
     /// Parts of the arrangement the host is sending this computer.
     layout_parts: LayoutAssembler,
-    /// This computer's wallpaper colour blocks, whenever they change.
-    wallpaper_rx: Receiver<Option<Thumb>>,
+    /// This computer's wallpaper, whenever it changes.
+    wallpaper_rx: Receiver<Option<Wallpaper>>,
+    /// This computer's wallpaper picture as last read.
+    own_picture: Option<Picture>,
+    /// Wallpaper pictures of the other computers, while this one is the host.
+    pictures: Pictures,
+    /// The session on which a client last announced `CAP_WALLPAPER_V1`.
+    picture_sessions: HashMap<ClientHandle, ConnectionSession>,
 }
 
 /// What `Service::new` reads off the runtime before anything starts.
@@ -459,6 +466,11 @@ impl IncomingPeers {
             .filter(|(_, (_, fp))| normalize_fingerprint(fp).as_deref() == Some(fingerprint))
             .map(|(addr, _)| *addr)
             .collect()
+    }
+
+    /// Fingerprints of the peers with at least one session.
+    fn fingerprints(&self) -> impl Iterator<Item = &str> {
+        self.0.values().map(|(_, fingerprint)| fingerprint.as_str())
     }
 
     fn disconnected(&mut self, addr: SocketAddr, session: ListenerSession) -> Option<Input> {
@@ -705,13 +717,13 @@ fn entry_barriers(
 /// Watch the wallpaper in a task of its own: looking it up belongs on this
 /// (the main) thread on macOS, but reading and decoding it takes too long
 /// to await in the main loop. Must be called within the `LocalSet`.
-fn watch_wallpaper() -> Receiver<Option<Thumb>> {
+fn watch_wallpaper() -> Receiver<Option<Wallpaper>> {
     let (tx, rx) = channel();
     tokio::task::spawn_local(async move {
         let mut watcher = WallpaperWatcher::new();
         loop {
-            if let Some(thumb) = watcher.poll().await {
-                if tx.send(thumb).is_err() {
+            if let Some(wallpaper) = watcher.poll().await {
+                if tx.send(wallpaper).is_err() {
                     return;
                 }
             }
@@ -1247,6 +1259,9 @@ impl Service {
             sent_routes: None,
             layout_parts: LayoutAssembler::default(),
             wallpaper_rx: watch_wallpaper(),
+            own_picture: None,
+            pictures: Pictures::default(),
+            picture_sessions: HashMap::new(),
         };
         Ok(service)
     }
@@ -1333,7 +1348,7 @@ impl Service {
         loop {
             tokio::select! {
                 request = self.frontend_listener.next() => self.handle_frontend_request(request).await,
-                _ = self.frontend_event_pending.notified() => self.handle_frontend_pending().await,
+                _ = self.frontend_event_pending.notified() => self.handle_frontend_pending(),
                 event = self.emulation.event() => self.handle_emulation_event(event).await,
                 event = self.capture.event() => match event {
                     ICaptureEvent::ClientClipboard { handle, addr, from_fingerprint, content } => {
@@ -1343,6 +1358,7 @@ impl Service {
                         self.on_member_frame(handle, msg).await
                     }
                     ICaptureEvent::PeerCaps { handle, capabilities } => {
+                        self.note_picture_support(handle, capabilities);
                         if let Some(fingerprint) = self.verified_fingerprint(handle) {
                             self.on_peer_caps(fingerprint, capabilities).await;
                         }
@@ -1380,7 +1396,9 @@ impl Service {
                 text = recv_desktop_notice(&mut self.desktop_notices) => {
                     self.on_desktop_notice(text)
                 }
-                thumb = recv_wallpaper(&mut self.wallpaper_rx) => self.on_wallpaper(thumb).await,
+                wallpaper = recv_wallpaper(&mut self.wallpaper_rx) => {
+                    self.on_wallpaper(wallpaper).await
+                }
                 handle = self.conn.fingerprint_mismatch() => {
                     self.group_input(Input::ClientFingerprintMismatch { handle }).await
                 }
@@ -1397,6 +1415,10 @@ impl Service {
         self.resolver.terminate().await;
         log::debug!("terminating latency prober ...");
         self.latency.terminate().await;
+        // Events sent just before the stop signal still reach the frontends.
+        self.frontend_listener
+            .flush(Duration::from_millis(500))
+            .await;
 
         Ok(())
     }
@@ -1966,9 +1988,9 @@ impl Service {
         self.sync_frontend();
     }
 
-    async fn handle_frontend_pending(&mut self) {
+    fn handle_frontend_pending(&mut self) {
         while let Some(event) = self.pending_frontend_events.pop_front() {
-            self.frontend_listener.broadcast(event).await;
+            self.frontend_listener.broadcast(event);
         }
     }
 
@@ -2001,6 +2023,9 @@ impl Service {
                         self.layout_parts.forget(&fp);
                     }
                     if let Some(input) = self.incoming_peers.disconnected(addr, session) {
+                        // First: the wallpaper is only for connected peers.
+                        self.file_transfer
+                            .set_connected_peers(self.incoming_peers.fingerprints());
                         self.group_input(input).await;
                     }
                 }
@@ -2069,7 +2094,10 @@ impl Service {
                 if let Some(recovery) = self.remote_host_states.get_mut(&fingerprint) {
                     recovery.addr = addr;
                 }
-                for input in self.incoming_peers.connected(addr, session, &fingerprint) {
+                let inputs = self.incoming_peers.connected(addr, session, &fingerprint);
+                self.file_transfer
+                    .set_connected_peers(self.incoming_peers.fingerprints());
+                for input in inputs {
                     self.group_input(input).await;
                 }
                 self.notify_frontend(FrontendEvent::DeviceConnected { addr, fingerprint });
@@ -2429,6 +2457,10 @@ impl Service {
                 }
                 self.file_transfer.publish(files);
             }
+            TransferEvent::Wallpaper {
+                fingerprint,
+                result,
+            } => self.on_wallpaper_answer(fingerprint, result),
         }
     }
 
@@ -2943,6 +2975,19 @@ impl Service {
                 other => log::warn!("unexpected group action on sync: {other:?}"),
             }
         }
+        // V13, and see whether any of them changed since.
+        let own = (
+            self.public_key_fingerprint.clone(),
+            self.own_picture.clone(),
+        );
+        let held = self.pictures.held();
+        let pictures: Vec<_> = std::iter::once(own)
+            .chain(held.map(|(fp, picture)| (fp.to_owned(), Some(picture.clone()))))
+            .collect();
+        for (fingerprint, picture) in pictures {
+            self.show_picture(fingerprint, picture);
+        }
+        self.pictures.frontend_joined();
     }
 
     // ----- host / member state logic (feature 002) --------------------
@@ -3001,6 +3046,7 @@ impl Service {
         self.run_group_actions(actions).await;
         self.sync_barriers();
         self.keep_clients_connected().await;
+        self.refresh_pictures();
     }
 
     /// The clients or their connections changed: let the group logic know
@@ -3397,14 +3443,111 @@ impl Service {
         }
     }
 
-    /// This computer's wallpaper changed: advertise and show it.
-    async fn on_wallpaper(&mut self, thumb: Option<Thumb>) {
+    /// This computer's wallpaper changed: advertise its colours, keep the
+    /// picture for connected hosts and show it.
+    async fn on_wallpaper(&mut self, wallpaper: Option<Wallpaper>) {
+        let (thumb, picture) = wallpaper.map(|w| (w.thumb, w.picture)).unzip();
+        if picture != self.own_picture {
+            self.own_picture.clone_from(&picture);
+            self.file_transfer.set_wallpaper(picture.clone());
+            self.show_picture(self.public_key_fingerprint.clone(), picture);
+        }
         log::info!(
             "publishing the wallpaper colours: {}",
             if thumb.is_some() { "yes" } else { "none" }
         );
         self.discovery.set_wallpaper(thumb.clone());
         self.group_input(Input::Wallpaper(thumb)).await;
+    }
+
+    /// V13.
+    fn show_picture(&mut self, fingerprint: String, picture: Option<Picture>) {
+        self.notify_frontend(FrontendEvent::WallpaperPicture {
+            fingerprint,
+            picture,
+        });
+    }
+
+    /// The Hello on the current session with client `handle` arrived.
+    fn note_picture_support(&mut self, handle: ClientHandle, capabilities: u32) {
+        let session = self.conn.current_session(handle);
+        match session.filter(|_| capabilities & CAP_WALLPAPER_V1 != 0) {
+            Some(session) => self.picture_sessions.insert(handle, session),
+            None => self.picture_sessions.remove(&handle),
+        };
+    }
+
+    /// The computers this one has connections for, as [`Pictures`] sees
+    /// them. A picture belongs to the certificate the session presented.
+    fn picture_peers(&self) -> Vec<Peer> {
+        let known = self.client_manager.known_clients().into_iter();
+        known
+            .filter_map(|client| {
+                let presented = client
+                    .peer_fingerprint
+                    .as_deref()
+                    .and_then(normalize_fingerprint);
+                let session = self
+                    .conn
+                    .current_session(client.handle)
+                    .filter(|s| self.picture_sessions.get(&client.handle) == Some(s));
+                let addr = self.client_manager.active_addr(client.handle);
+                let link = match (session, addr) {
+                    (Some(session), Some(addr)) if client.connected && presented.is_some() => {
+                        Some(Link { session, addr })
+                    }
+                    _ => None,
+                };
+                let fingerprint =
+                    presented.or_else(|| normalize_fingerprint(&client.fingerprint?))?;
+                let thumb = self.group.advertised_wallpaper(&fingerprint).cloned();
+                Some(Peer {
+                    fingerprint,
+                    link,
+                    thumb,
+                })
+            })
+            .collect()
+    }
+
+    /// Drop the pictures this computer should no longer have and ask for
+    /// those that are due. Only starts requests, on the transfer runtime.
+    fn refresh_pictures(&mut self) {
+        let peers = self.picture_peers();
+        let plan = self.pictures.plan(
+            self.group_now(),
+            self.group.role() == Role::Host,
+            self.frontend_listener.connections() > 0,
+            &peers,
+        );
+        for fingerprint in plan.dropped {
+            self.show_picture(fingerprint, None);
+        }
+        for ask in plan.ask {
+            self.file_transfer
+                .fetch_wallpaper(ask.addr, ask.fingerprint, ask.known);
+        }
+    }
+
+    fn on_wallpaper_answer(&mut self, fingerprint: String, result: io::Result<WallpaperAnswer>) {
+        // The computer may have been removed, or this one may have stopped
+        // being the host, since the request was made.
+        self.refresh_pictures();
+        let (answer, error) = match result {
+            Ok(answer) => (Some(answer), None),
+            Err(e) => (None, Some(e)),
+        };
+        match self.pictures.answered(&fingerprint, answer) {
+            Outcome::Same => {}
+            Outcome::Changed(picture) => {
+                log::info!("wallpaper of {fingerprint}: {picture:?}");
+                self.show_picture(fingerprint, picture);
+            }
+            Outcome::Failed => log::info!(
+                "could not get the wallpaper of {fingerprint}: {}; will keep trying",
+                error.map(|e| e.to_string()).unwrap_or_default()
+            ),
+        }
     }
 
     const ENTER_HANDLE_BEGIN: u64 = u64::MAX / 2 + 1;
@@ -3873,9 +4016,9 @@ async fn recv_identity(task: &mut Option<JoinHandle<LocalState>>) -> Option<Loca
 
 /// `tokio::select!` arm helper for the wallpaper watcher. Pends forever
 /// once its task has ended.
-async fn recv_wallpaper(rx: &mut Receiver<Option<Thumb>>) -> Option<Thumb> {
+async fn recv_wallpaper(rx: &mut Receiver<Option<Wallpaper>>) -> Option<Wallpaper> {
     match rx.recv().await {
-        Some(thumb) => thumb,
+        Some(wallpaper) => wallpaper,
         None => std::future::pending().await,
     }
 }
@@ -4173,6 +4316,28 @@ mod tests {
             [(false, b)]
         );
         assert!(peers.disconnected(addr, 3).is_none());
+    }
+
+    /// These are the peers that get this computer's wallpaper.
+    #[test]
+    fn a_peer_counts_as_connected_until_its_last_session_ends() {
+        let addr = |last| SocketAddr::new(ip(last), 4252);
+        let (a, b) = (sample_fp(0xaa), sample_fp(0xbb));
+        let now = |peers: &IncomingPeers| -> HashSet<String> {
+            peers.fingerprints().map(str::to_owned).collect()
+        };
+        let mut peers = IncomingPeers::default();
+        assert!(now(&peers).is_empty());
+        // It reconnects from another address before the old session ends.
+        let _ = peers.connected(addr(1), 1, &a);
+        let _ = peers.connected(addr(2), 2, &a);
+        let _ = peers.disconnected(addr(1), 1);
+        assert_eq!(now(&peers), HashSet::from([a.clone()]));
+        // Another computer takes over the address.
+        let _ = peers.connected(addr(2), 3, &b);
+        assert_eq!(now(&peers), HashSet::from([b]));
+        let _ = peers.disconnected(addr(2), 3);
+        assert!(now(&peers).is_empty());
     }
 
     #[test]

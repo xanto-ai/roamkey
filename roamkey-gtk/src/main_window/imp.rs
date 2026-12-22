@@ -10,7 +10,7 @@ use glib::subclass::{InitializingObject, Signal};
 use gtk::{CompositeTemplate, glib, prelude::*};
 use roamkey_ipc::{
     DeviceTile as TileData, FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, Role,
-    TakeOverStatus,
+    TakeOverStatus, picture::Picture,
 };
 
 use crate::arrangement_canvas::ArrangementCanvas;
@@ -115,13 +115,16 @@ pub struct MainWindow {
     #[template_child]
     pub member_card_slot: TemplateChild<gtk::Box>,
 
-    // State mirrored from the daemon (V01–V07, V09).
+    // State mirrored from the daemon (V01–V07, V09, V13).
     pub identity: RefCell<Option<LocalIdentity>>,
     pub role: Cell<Role>,
     pub owner: RefCell<Option<OwnerInfo>>,
     pub hosts: RefCell<Vec<HostInfo>>,
     pub prompt: RefCell<JoinPrompt>,
     pub devices: RefCell<Vec<TileData>>,
+    /// Real wallpapers by normalised fingerprint, this computer's own
+    /// included (V13). In memory only.
+    pub pictures: RefCell<HashMap<String, Picture>>,
     pub discovering: Cell<bool>,
     /// New devices reported by the last finished round, until the next
     /// round starts or the role changes.

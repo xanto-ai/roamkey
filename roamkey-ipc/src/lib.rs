@@ -19,12 +19,14 @@ use serde::{Deserialize, Serialize};
 pub use input_event::{CrossingModifier, scancode};
 
 use arrangement::Cell;
+use picture::Picture;
 
 pub mod arrangement;
 mod connect;
 mod connect_async;
 pub mod group;
 mod listen;
+pub mod picture;
 pub mod thumb;
 
 pub use group::{
@@ -872,6 +874,15 @@ pub enum FrontendEvent {
         language: Option<String>,
         /// Whether this is the reply, not a Sync.
         answer: bool,
+    },
+    /// V13: the wallpaper picture of the computer with this certificate
+    /// `fingerprint` (the local one for this computer's own). `None` means
+    /// there is no picture, so its tile falls back to the colour blocks or
+    /// the gradient. Sent on Sync, one per picture at hand, and whenever
+    /// one changes. Private: neither logged nor written to disk.
+    WallpaperPicture {
+        fingerprint: String,
+        picture: Option<Picture>,
     },
 }
 

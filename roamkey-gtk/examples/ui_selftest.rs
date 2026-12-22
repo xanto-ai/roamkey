@@ -34,13 +34,17 @@ mod selftest {
         path::PathBuf,
         process::ExitCode,
         rc::Rc,
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     use adw::prelude::*;
-    use gtk::{gio, glib};
-    use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+    use gtk::{gdk_pixbuf, gio, glib};
+    use roamkey_gtk::{
+        BuildInfo, dev_snapshot,
+        dev_snapshot::{DeviceTile, MainWindow},
+    };
     use roamkey_ipc::arrangement::Cell as GridCell;
+    use roamkey_ipc::picture::Picture;
     use roamkey_ipc::{
         ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
         FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
@@ -417,6 +421,7 @@ mod selftest {
             approval_checks(&mut report, &mut daemon, &settings);
             settings_checks(&mut report, &mut daemon, &settings);
             page_checks(&mut report, &settings);
+            picture_checks(&mut report, &settings);
         }
         if only != Some(Group::Requests) {
             let settings = switch::settings();
@@ -1081,6 +1086,220 @@ mod selftest {
                 },
             );
         }
+    }
+
+    // ---- Real wallpapers (V13) and frosted glass ----
+
+    fn sample_picture(shade: u8) -> Picture {
+        let rgb: Vec<u8> = (0..64 * 40 * 3).map(|i| (i % 200) as u8 ^ shade).collect();
+        let jpeg = gdk_pixbuf::Pixbuf::from_bytes(
+            &glib::Bytes::from_owned(rgb),
+            gdk_pixbuf::Colorspace::Rgb,
+            false,
+            8,
+            64,
+            40,
+            64 * 3,
+        )
+        .save_to_bufferv("jpeg", &[])
+        .expect("encode a sample picture");
+        Picture::new(jpeg).expect("a small JPEG")
+    }
+
+    /// Let pictures that are being prepared finish: until `done`, or for a
+    /// while when that never comes.
+    fn wait_until(done: impl Fn() -> bool) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        // Wakes the loop up even when nothing else happens.
+        let tick =
+            glib::timeout_add_local(Duration::from_millis(20), || glib::ControlFlow::Continue);
+        while !done() && Instant::now() < deadline {
+            glib::MainContext::default().iteration(true);
+        }
+        tick.remove();
+        done()
+    }
+
+    /// Long enough for a sample picture, for checking that none appears.
+    fn wait_a_moment() {
+        let start = Instant::now();
+        wait_until(|| start.elapsed() > Duration::from_millis(700));
+    }
+
+    fn pointer(tile: &DeviceTile, enters: bool) {
+        let controllers = tile.observe_controllers();
+        for controller in controllers.iter::<glib::Object>().flatten() {
+            if let Ok(motion) = controller.downcast::<gtk::EventControllerMotion>() {
+                if enters {
+                    motion.emit_by_name::<()>("enter", &[&5.0f64, &5.0f64]);
+                } else {
+                    motion.emit_by_name::<()>("leave", &[]);
+                }
+            }
+        }
+    }
+
+    fn picture_checks(report: &mut Report, settings: &gtk::Window) {
+        let main = main_in(settings, Role::Standby, None, vec![]);
+        let send = |event| dev_snapshot::dispatch_event(&main, settings, event);
+        let picture = |fingerprint: &str, picture: Option<Picture>| {
+            send(FrontendEvent::WallpaperPicture {
+                fingerprint: fingerprint.into(),
+                picture,
+            })
+        };
+        let canvas = main.arrangement_canvas();
+        let on_canvas = |key: &str| canvas.tile(key).and_downcast::<DeviceTile>();
+        let shown = |key: &str| on_canvas(key).is_some_and(|t| t.shows_picture());
+        let big: Vec<DeviceTile> = descendants(&main)
+            .into_iter()
+            .filter(|w| w.has_css_class("hero"))
+            .filter_map(|w| w.downcast().ok())
+            .collect();
+        let state = |tile: &DeviceTile| (tile.shows_picture(), tile.frost());
+        let expect_state = |what: &str, tile: &DeviceTile, want: (bool, f64)| {
+            expect(what, state(tile) == want, || {
+                format!("(picture, frost) is {:?}, expected {want:?}", state(tile))
+            })
+        };
+
+        // The home and member screens' own tiles.
+        let own = expect("big tiles", big.len() == 2, || big.len().to_string())
+            .and_then(|()| {
+                pointer(&big[0], true);
+                expect_state("hover without a picture", &big[0], (false, 0.0))
+            })
+            .and_then(|()| {
+                pointer(&big[0], false);
+                picture(FP_LOCAL, Some(sample_picture(0)));
+                expect(
+                    "own picture on both",
+                    wait_until(|| big.iter().all(DeviceTile::shows_picture)),
+                    || "not shown".into(),
+                )
+            });
+        report.check(
+            "pictures: V13 of this computer reaches home and member",
+            own,
+        );
+        if big.len() != 2 {
+            return;
+        }
+        let hover = expect_state("before", &big[0], (true, 0.0))
+            .and_then(|()| {
+                pointer(&big[0], true);
+                expect_state("pointer on it", &big[0], (true, 1.0))
+            })
+            .and_then(|()| expect_state("the other tile", &big[1], (true, 0.0)))
+            .and_then(|()| {
+                pointer(&big[0], false);
+                expect_state("pointer gone", &big[0], (true, 0.0))
+            });
+        report.check(
+            "pictures: the pointer turns a tile into frosted glass",
+            hover,
+        );
+
+        // The picture comes first, the computer after it.
+        send(FrontendEvent::Role {
+            role: Role::Host,
+            owner: None,
+        });
+        picture(FP_PC, Some(sample_picture(1)));
+        let devices = || {
+            FrontendEvent::Devices(vec![
+                tile(1, FP_PC, "sample-pc", (1, 0)),
+                tile(2, FP_MAC, "sample-mac", (-1, 0)),
+            ])
+        };
+        send(devices());
+        let early = expect("picture", wait_until(|| shown(FP_PC)), || "missing".into())
+            .and_then(|()| expect("host", wait_until(|| shown(FP_LOCAL)), || "missing".into()))
+            .and_then(|()| expect("other tile", !shown(FP_MAC), || "has a picture".into()));
+        report.check(
+            "pictures: one that comes before the device list is kept",
+            early,
+        );
+        let Some(pc) = on_canvas(FP_PC) else { return };
+
+        // Dragging: the canvas marks the tile it holds.
+        let drag = {
+            pointer(&pc, true);
+            expect_state("hover", &pc, (true, 1.0))
+                .and_then(|()| {
+                    pc.add_css_class("lifted");
+                    expect_state("while dragged", &pc, (true, 0.0))
+                })
+                .and_then(|()| {
+                    pc.remove_css_class("lifted");
+                    expect_state("dropped", &pc, (true, 1.0))
+                })
+        };
+        report.check("pictures: a dragged tile stays clear", drag);
+
+        // The pointer is still on the tile here.
+        send(devices());
+        let repeated = expect_state("same list", &pc, (true, 1.0));
+        report.check("pictures: a new device list changes nothing", repeated);
+
+        picture(FP_PC, None);
+        let none = expect_state("after None", &pc, (false, 0.0));
+        report.check(
+            "pictures: V13 without a picture brings the colours back",
+            none,
+        );
+        pointer(&pc, false);
+
+        // Gone again before it was ready, and one that cannot be decoded.
+        picture(FP_PC, Some(sample_picture(2)));
+        picture(FP_PC, None);
+        let broken = Picture::new(vec![0xff, 0xd8, 0xff, 0, 1, 2]).expect("looks like a JPEG");
+        picture(FP_MAC, Some(broken));
+        wait_a_moment();
+        let late = expect("withdrawn", !shown(FP_PC), || "still appeared".into())
+            .and_then(|()| expect("damaged", !shown(FP_MAC), || "appeared".into()));
+        report.check("pictures: withdrawn and damaged ones never appear", late);
+
+        // The daemon says when a picture is gone and does not repeat one it
+        // still has: a gap in the list or in the role must not lose any.
+        picture(FP_PC, Some(sample_picture(3)));
+        let arrived = wait_until(|| shown(FP_PC));
+        send(FrontendEvent::Devices(vec![]));
+        send(devices());
+        let listed = expect("before", arrived, || "missing".into()).and_then(|()| {
+            expect("back in the list", wait_until(|| shown(FP_PC)), || {
+                "lost".into()
+            })
+        });
+        for role in [Role::Standby, Role::Host] {
+            send(FrontendEvent::Role { role, owner: None });
+        }
+        let kept = listed.and_then(|()| {
+            let back = wait_until(|| shown(FP_PC) && shown(FP_LOCAL));
+            expect("host again", back, || "lost".into())
+        });
+        report.check("pictures: a gap in the list or role loses none", kept);
+        send(FrontendEvent::Devices(vec![]));
+        picture(FP_PC, None);
+        send(devices());
+        wait_a_moment();
+        let gone = expect("removed", !shown(FP_PC), || "still there".into());
+        report.check("pictures: a removed computer leaves none behind", gone);
+
+        dev_snapshot::forget_pictures(&main);
+        let restarted = expect(
+            "after a restart",
+            !shown(FP_LOCAL) && !big.iter().any(DeviceTile::shows_picture),
+            || "still there".into(),
+        )
+        .and_then(|()| {
+            picture(FP_LOCAL, Some(sample_picture(0)));
+            expect("sent again", wait_until(|| shown(FP_LOCAL)), || {
+                "missing".into()
+            })
+        });
+        report.check("pictures: a restarted daemon starts over", restarted);
+        main.destroy();
     }
 
     // ---- Changing the language ----
