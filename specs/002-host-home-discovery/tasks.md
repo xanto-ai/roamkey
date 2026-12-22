@@ -129,7 +129,8 @@ description: "极简首屏与主控端自动发现 的任务清单"
 - [x] T042 [US4] 验证 US4 场景 3：从未加入过、同时有两台主控端时列出来让用户选，不自动加入；记录到 `specs/002-host-home-discovery/acceptance.md`
 - [x] T043 [US4] 验证 US4 场景 4：点"断开"后主控端立刻无法控制，主控端显示已断开，被控端回到首屏且不自动恢复；记录到 `specs/002-host-home-discovery/acceptance.md`
 - [x] T044 [US4] 验证 US4 场景 5：开启"加入前需要我确认"后先询问、同意后才加入；记录到 `specs/002-host-home-discovery/acceptance.md`
-- [ ] T045 [US4] 验证 US4 场景 6：自动加入建立的连接是加密的，保护程度不低于升级前手动授权的连接；记录到 `specs/002-host-home-discovery/acceptance.md` **依据代码与单元测试，没有抓包，见 `acceptance.md` 第 9 节**
+- [x] T045 [US4] 验证 US4 场景 6：自动加入建立的连接是加密的，保护程度不低于升级前手动授权的连接；记录到 `specs/002-host-home-discovery/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 第 14 节
 
 **Checkpoint**: 默认开启自动加入是安全的
 
@@ -159,7 +160,8 @@ description: "极简首屏与主控端自动发现 的任务清单"
 - [x] T050 [US6] 修改 `roamkey-gtk/src/window/imp.rs`："加入前需要我确认"的模板子控件与信号
 - [x] T051 [US6] 修改 `roamkey-gtk/src/window.rs`：Q07 的发送与 V07 的显示；从主窗口打开时展开指定电脑的那一行
 - [ ] T052 [US6] 验证 US6 场景 1：用上一版配置好的电脑升级后打开，原有连接继续可用，窗口直接进入对应的主控端或被控端状态；记录到 `specs/002-host-home-discovery/acceptance.md` **部分：用样本配置测过，真机上用真实旧配置升级没有测，见 `acceptance.md` 第 9、11 节**
-- [ ] T053 [US6] 验证 US6 场景 2：端口、指纹、灵敏度、释放快捷键、网络锁、剪贴板隐私名单都能在"设置"里找到且作用不变；记录到 `specs/002-host-home-discovery/acceptance.md` **部分：设置项都在（截图），没有逐项操作，见 `acceptance.md` 第 9 节**
+- [x] T053 [US6] 验证 US6 场景 2：端口、指纹、灵敏度、释放快捷键、网络锁、剪贴板隐私名单都能在"设置"里找到且作用不变；记录到 `specs/002-host-home-discovery/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 第 14 节；查出改端口重启后不保持，原来就有，未改
 - [x] T054 [US6] 验证 US6 场景 3：自动发现找不到时按 IP 手动添加，那台电脑出现在主控窗口里并可以使用；记录到 `specs/002-host-home-discovery/acceptance.md`
 
 **Checkpoint**: 存量用户无感升级

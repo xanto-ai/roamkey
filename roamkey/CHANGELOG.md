@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+First release under the name RoamKey (漫键). Computers running an earlier
+Mousehop or lan-mouse version need to be updated together.
+
+### Added
+
+- *(gtk)* one small first screen on every computer: its name and address, and a button to make it the host
+- *(discovery)* the host finds the other computers by itself and asks to allow or ignore each new one
+- *(gtk)* arrange the computers like displays, with their blurred wallpapers; any number of computers, on any side
+- *(crossing)* move from one computer straight to the next, and hand the host role to another computer
+- *(windows)* drag and paste files to and from Windows
+- *(i18n)* the whole interface in 18 languages, switchable at any time
+- *(packaging)* a Windows installer, and signed packages for macOS and Windows
+
+### Changed
+
+- clipboard sharing and file transfer are on from the start
+
+### Fixed
+
+- *(macos)* tell local input from remote-control input by its event source
+- the background service no longer misses a stop signal while it is busy
+
 ## [0.17.1](https://github.com/jondkinney/mousehop/compare/v0.17.0...v0.17.1) - 2026-09-05
 
 ### Fixed

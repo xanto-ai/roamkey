@@ -296,7 +296,8 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 在主控端对一台被控端点"识别"，观察那台电脑的屏幕
 
-- [ ] T082 [US6] 验证 US6 场景 1：点"识别"后那台电脑的真实屏幕上显示它的计算机名，几秒后自动消失，不影响正在进行的操作；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：事件送达测过，屏幕上的画面与是否抢焦点还没有人看过，见 `acceptance.md` 第 5 节**
+- [x] T082 [US6] 验证 US6 场景 1：点"识别"后那台电脑的真实屏幕上显示它的计算机名，几秒后自动消失，不影响正在进行的操作；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：Mac 上通过，见 `acceptance.md` 第 9 节；Windows 上的画面没有测
 
 ---
 
