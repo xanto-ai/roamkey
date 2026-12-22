@@ -94,6 +94,7 @@ pub(crate) fn peer_text(
 /// X07: files were dragged towards a peer without file transfer. Raised by
 /// systems that can start a file drag. `peer` may be empty.
 #[cfg(any(target_os = "macos", windows, test))]
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub(crate) fn peer_unsupported_message(peer: &str) -> String {
     peer_unsupported_in(roamkey_i18n::current_language(), peer)
 }
