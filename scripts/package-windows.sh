@@ -102,9 +102,9 @@ python3 -I scripts/packaging/windows_layout.py "$CACHE/build/$TARGET/release/roa
     "$GTK" "$CACHE/packages.txt" "$PWD" "$CACHE/RoamKey" "$CACHE/files.nsh"
 [[ -z "$SIGN" ]] || "$SIGN" "$CACHE/RoamKey/roamkey.exe"
 # Without a UTF-8 locale makensis crashes on the installer texts.
-LC_ALL=en_US.UTF-8 makensis -V2 -WX -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DOUT="$CACHE/setup.exe" -DICON="$CACHE/roamkey.ico" \
+LC_ALL=en_US.UTF-8 makensis -V2 -WX -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DOUT="$CACHE/$NAME.exe" -DICON="$CACHE/roamkey.ico" \
     -DFILES_NSH="$CACHE/files.nsh" -DSIZE_KB="$(du -sk "$CACHE/RoamKey" | cut -f1)" \
     ${SIGN:+-DSIGN="$SIGN"} scripts/packaging/windows-installer.nsi
-[[ -z "$SIGN" ]] || "$SIGN" "$CACHE/setup.exe"
-mv "$CACHE/setup.exe" "$OUT"
+[[ -z "$SIGN" ]] || "$SIGN" "$CACHE/$NAME.exe"
+mv "$CACHE/$NAME.exe" "$OUT"
 shasum -a 256 "$OUT"
