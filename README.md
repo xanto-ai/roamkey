@@ -219,8 +219,8 @@ the pointer inside the screen. The pointer can cross several computers in a row
 host's keyboard and mouse. A computer with several monitors counts as one tile;
 the pointer crosses at the outer edge of its whole desktop. Clipboard text is
 shared with computers that are not next to the host as well, under the usual
-switches; copying files works between Macs only (see
-[Copying files (macOS)](#copying-files-macos)).
+switches; copying and dragging files works between Macs and Windows computers (see
+[Copying files](#copying-files)).
 
 If a computer on the way is offline, the pointer passes over it in a straight
 line to the next online computer. A computer that can be reached only by going
@@ -1153,7 +1153,7 @@ runtime state and are not persisted.
 
 ## Clipboard Sync
 
-Bi-directional clipboard sync between paired peers: text everywhere, and files and folders on macOS (see [Copying files](#copying-files-macos)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
+Bi-directional clipboard sync between paired peers: text everywhere, and files and folders on macOS and Windows (see [Copying files](#copying-files)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
 
 ### Per-pair gates
 
@@ -1192,32 +1192,53 @@ file_receive = true        # files: device → controller
 
 The controller applies the text and forwards it to its other clipboard peers, so all devices converge. Copies on the controlled device are only sent while the controller is connected; a copy made while disconnected is not queued.
 
-### Copying files (macOS)
+### Copying files
 
-Files and folders copied in Finder (one or many, any size) can be pasted on another device. File copying and dragging a file across the screen edge are governed by the per-pair **Send files** (`file_send`) and **Receive files** (`file_receive`) switches, which are independent of the clipboard text switches. Files route the same way as text, including through a controller that relays between two controlled devices.
+Files and folders copied in Finder (macOS) or File Explorer (Windows), one or many and of any size, can be pasted on another device. File copying and dragging a file across the screen edge are governed by the per-pair **Send files** (`file_send`) and **Receive files** (`file_receive`) switches, which are independent of the clipboard text switches. Files route the same way as text, including through a controller that relays between two controlled devices.
 
-Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** on the receiving device:
+Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** (macOS) or **Ctrl+V** (Windows) on the receiving device. On macOS:
 
 1. RoamKey holds back the ⌘V and downloads the files into `~/Library/Caches/RoamKey/received/`.
 2. It puts them on the pasteboard as regular file URLs, then sends the ⌘V on to the app, so Finder (or any app that accepts pasted files) copies them to the destination.
 3. If the download takes longer than 15 seconds, it doesn't paste automatically. Instead it shows a notification; press ⌘V again to paste.
 
+Windows works the same way with Ctrl+V: files are downloaded into `%LOCALAPPDATA%\RoamKey\Cache\received\`, put on the clipboard as a file list, and then Ctrl+V is sent on to the program.
+
 A download over 50 MB shows a notification when it starts. Failures also show a notification and are written to the log.
 
 Details:
 
-- **Shortcut**: only plain ⌘V is held back. ⌘⇧V and Edit → Paste in a menu behave as usual.
+- **Shortcut**: only plain ⌘V (macOS) or Ctrl+V (Windows) is held back. ⌘⇧V, Ctrl+Shift+V and Edit → Paste in a menu behave as usual.
 - **Transport**: files go over TLS on **TCP**, on the same port number as the UDP input traffic (`4252` by default). The device that dials the input connection also opens the TCP connection, so no extra pairing is needed. The connection is authenticated with the same certificates; the server certificate must match the one seen on the live input session.
 - **Relaying**: a device in the middle streams the files straight through without writing them to its disk.
 - **Size and performance**: files are streamed in chunks, so their size doesn't affect memory use. Transfers run on their own threads, so input stays responsive during a large copy.
-- **Received files**: they stay in the cache until the next download or a restart, so pasting the same files again works without downloading them twice.
+- **Received files**: the last two downloads stay in the cache until a restart, so pasting the same files again works without downloading them twice.
 - **Availability**: the source device must still be connected and still hold the copied files when you paste.
-- **Platforms**: only macOS supports file transfer at the moment. A peer announces this when it connects. Other platforms do not take part in file offers or drags; keyboard, mouse and text clipboard work as usual.
-- **Peers without file transfer**: the settings window greys out **Send files** and **Receive files** for such a peer and says "This peer doesn't support file transfer yet" (or "This device doesn't support file transfer yet" when this computer is the one that cannot). Dragging files towards a peer that cannot take them shows a macOS notification, and a file copy announced by a peer to a computer that cannot take files shows a note in the settings window. The switch values are not changed.
+- **Platforms**: macOS and Windows support file transfer, in every combination. A peer announces this when it connects. Linux does not take part in file offers or drags, and neither does a Windows computer running a version from before this feature; keyboard, mouse and text clipboard work as usual.
+- **Peers without file transfer**: the settings window greys out **Send files** and **Receive files** for such a peer and says "This peer doesn't support file transfer yet" (or "This device doesn't support file transfer yet" when this computer is the one that cannot). Dragging files towards a peer that cannot take them shows a notification (a macOS notification, or a tray balloon on Windows), and a file copy announced by a peer to a computer that cannot take files shows a note in the settings window. The switch values are not changed.
+
+### Windows
+
+File copying and dragging on Windows is new. It has been built and unit-tested, and the parts shared with macOS have been exercised there, but the Windows code has **not yet been run end to end on a real Windows desktop**. Expect rough edges and please report what you find.
+
+- **Dragging**: select files or folders in File Explorer or on the desktop, hold the left button and cross the configured screen edge. A small icon with the name and count follows the pointer on the other computer. Let go over a File Explorer window or the desktop and the files are copied there; press Esc before letting go to cancel. The source files stay where they are and the clipboard is not touched. It works in both directions, between Windows and macOS and between two Windows computers.
+- **Dropping into a program window** (a browser upload area, a chat window) is **experimental**. RoamKey hands the files over once they have all arrived, so keep the window and the pointer where you let go (within a few pixels): a new click, key press or scroll, a different window in front, or a pointer that has moved away cancels the hand-over. The files are then kept in `%LOCALAPPDATA%\RoamKey\Cache\drops\` and shown in File Explorer; folders there are cleaned up after a day. Programs running as administrator cannot be dropped into either. The same happens when you let go over the taskbar or another place that cannot take files.
+- **File names**: names that Windows does not allow are changed on arrival (forbidden characters become `_`, reserved names such as `CON` get a `_`, trailing spaces and dots are removed, over-long names are shortened), and a name that already exists gets a number (`report (1).txt`). A notice lists what was renamed. If the final path would be longer than 259 characters the transfer fails and says so.
+- **Symbolic links** (and junctions) are not transferred. A dragged folder that contains a link is not transferred at all and a notice says why; when pasting, the links are left out and the rest arrives with a notice.
+
+### Windows limitations
+
+- **Notices need the window or tray icon.** Windows notices are tray balloons shown by the RoamKey app. With only the background service running (`roamkey daemon`) they are written to the log and not shown.
+- **Controlled folder access.** If Windows Security's *Controlled folder access* is turned on (it is off by default), Windows may block RoamKey from writing to the Desktop or Documents and show its own prompt. Not tested.
+- **Explorer tabs and special places.** Dropping into a File Explorer window with tabs (Windows 11) works only when RoamKey can tell which tab is under the pointer; if it cannot, or if the window shows Home, This PC, a library, the Recycle Bin, search results or the inside of a zip, the files go to the receive folder (`%LOCALAPPDATA%\RoamKey\Cache\drops\`) and are shown in File Explorer. Let go over a subfolder icon and the files go into the folder the window is showing, not into the subfolder. Icons dropped on the desktop are placed by Windows, not at the pointer.
+- **Pointer must stay put for program windows** (see above); on macOS the pointer may be moved away after letting go, on Windows it may not.
+- **Not next to the host.** Dragging files from a controlled computer that is not next to the host towards the host (the pointer would have to pass another controlled computer) is not supported, on any system. Copy and paste instead.
+- **Slow first data.** A transfer that receives nothing for 30 seconds is treated as a lost connection (this now applies between Macs too); the first data of a transfer may take up to 2 minutes, to leave time for the system to ask for access. Files that exist only in the cloud (OneDrive, iCloud) and take longer than that to be downloaded by the system may be reported as a lost connection.
+- **Large drops** show the "receiving" notice once 50 MB have arrived, without the total size.
 
 ### Limitations
 
-- **Text and files only** (files on macOS only; see Platforms above). No images, RTF/HTML, or multi-format pasteboard.
+- **Text and files only** (files on macOS and Windows only; see Platforms above). No images, RTF/HTML, or multi-format pasteboard.
 - **4 KiB max text payload** (originator fingerprint + content + length prefixes, conservative against typical UDP MTU). Larger copies are dropped at the sender with a debug log; the local clipboard is unaffected.
 - **UTF-8 only**. Invalid byte sequences are rejected.
 - Polling-based change detection (no native pasteboard event API exists on macOS), so very rapid recopies within a single poll tick may be coalesced.
@@ -1261,7 +1282,8 @@ The wire frame carries the originator's TLS certificate fingerprint. The Service
 - [ ] Latency measurement and visualization
 - [ ] Bandwidth usage measurement and visualization
 - [x] Clipboard support (text, per-pair, with app-source suppression)
-- [x] Clipboard file copy/paste (macOS, lazy transfer on paste)
+- [x] Clipboard file copy/paste (macOS and Windows, lazy transfer on paste)
+- [x] Dragging files across the screen edge (macOS and Windows; Windows is new and not yet verified on a real desktop)
 - [x] Screen arrangement canvas (drag to arrange, any number of computers, crossing several in a row, wallpaper tiles)
 
 

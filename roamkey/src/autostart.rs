@@ -417,9 +417,9 @@ mod tests {
     impl Scratch {
         fn new(tag: &str) -> Self {
             let dir = std::env::temp_dir().join(format!(
-                "roamkey-autostart-{tag}-{}-{:?}",
+                "roamkey-autostart-{tag}-{}-{:016x}",
                 std::process::id(),
-                std::time::SystemTime::now()
+                crate::file_transfer::tls::random_u64()
             ));
             fs::create_dir(&dir).expect("create scratch dir");
             Scratch(dir)

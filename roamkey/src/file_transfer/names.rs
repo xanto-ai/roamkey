@@ -136,7 +136,7 @@ impl NameMapper {
     }
 
     /// Number of rewritten names.
-    #[allow(dead_code)] // 005-R3
+    #[cfg(test)]
     pub(crate) fn renamed(&self) -> u32 {
         self.renames.len() as u32
     }
@@ -284,7 +284,7 @@ fn escape_device(name: &str) -> String {
 
 /// Name for a file whose own name is taken: `报告 (1).txt`, `资料 (2)`.
 /// Same scheme as the macOS drag publisher, shortened to fit locally.
-#[allow(dead_code)] // 005-R3
+#[cfg(any(windows, test))]
 pub(crate) fn numbered(name: &str, n: u32) -> String {
     numbered_with(name, n, NameRules::local())
 }

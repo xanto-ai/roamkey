@@ -46,13 +46,13 @@ impl Progress for () {
 }
 
 /// Runs a callback once, when the total first reaches a limit.
-#[allow(dead_code)] // 005-R3
+#[cfg(any(target_os = "macos", windows, test))]
 pub(crate) struct OnceAt<F> {
     remaining: u64,
     callback: Option<F>,
 }
 
-#[allow(dead_code)] // 005-R3
+#[cfg(any(target_os = "macos", windows, test))]
 impl<F: FnOnce() + Send> OnceAt<F> {
     pub(crate) fn new(limit: u64, callback: F) -> Self {
         Self {
@@ -62,6 +62,7 @@ impl<F: FnOnce() + Send> OnceAt<F> {
     }
 }
 
+#[cfg(any(target_os = "macos", windows, test))]
 impl<F: FnOnce() + Send> Progress for OnceAt<F> {
     fn advance(&mut self, bytes: u64) {
         self.remaining = self.remaining.saturating_sub(bytes);
@@ -77,13 +78,17 @@ impl<F: FnOnce() + Send> Progress for OnceAt<F> {
 /// which the standard library reports as symlinks too).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LinkMode {
-    /// Send a link entry. The receiver decides; drags are refused.
+    /// Send a link entry with its target. The receiver decides.
     Emit,
+    /// Send a link entry without its target, which may be a full path here:
+    /// receivers of drags refuse any link before they read the target.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+    Mark,
     /// Leave the link out and count it.
     Skip,
 }
 
-/// Mode for copy and paste. Drags always use [`LinkMode::Emit`].
+/// Mode for copy and paste. Drags always use [`LinkMode::Mark`].
 pub(crate) fn paste_link_mode() -> LinkMode {
     if cfg!(windows) {
         LinkMode::Skip
@@ -95,7 +100,8 @@ pub(crate) fn paste_link_mode() -> LinkMode {
 /// Result of [`write_archive`].
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Packed {
-    #[allow(dead_code)] // 005-R3
+    /// Entries written.
+    pub(crate) entries: u64,
     pub(crate) skipped_links: u32,
 }
 
@@ -105,7 +111,6 @@ pub(crate) struct Unpacked {
     /// Top-level entries in stream order. Empty if all of them were links
     /// that got skipped.
     pub(crate) roots: Vec<PathBuf>,
-    #[allow(dead_code)] // 005-R3
     pub(crate) renames: Vec<names::Rename>,
     /// Only ever non-zero when pasting on Windows.
     pub(crate) skipped_links: u32,
@@ -173,6 +178,24 @@ async fn write_header<W: AsyncWrite + Unpin>(
     w.write_u32(mode).await
 }
 
+/// Make the system ask now, if it is going to, whether this program may read
+/// the folders that `roots` are in. The answer can take the user a while.
+async fn await_access(roots: &[PathBuf]) {
+    let mut seen = HashSet::new();
+    for root in roots {
+        if seen.contains(&root.parent()) {
+            continue;
+        }
+        // Whatever goes wrong here goes wrong again when sending.
+        match tokio::fs::symlink_metadata(root).await {
+            Ok(meta) if meta.is_dir() => drop(tokio::fs::read_dir(root).await),
+            Ok(meta) if meta.is_file() => drop(tokio::fs::File::open(root).await),
+            _ => continue,
+        }
+        seen.insert(root.parent());
+    }
+}
+
 /// Write `roots` (each sent under its own file name) to `w`. Links are
 /// never followed, whatever `links` says.
 pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
@@ -182,6 +205,9 @@ pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
     links: LinkMode,
 ) -> io::Result<Packed> {
     let mut packed = Packed::default();
+    // Before the first byte: from then on the receiver takes a long silence
+    // for a lost connection.
+    await_access(roots).await;
     w.write_all(MAGIC).await?;
     let mut buf = vec![0u8; CHUNK];
     for root in roots {
@@ -197,14 +223,19 @@ pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
                     packed.skipped_links += 1;
                     continue;
                 }
-                let target = tokio::fs::read_link(&path).await?;
+                let target = match links {
+                    LinkMode::Mark => PathBuf::new(),
+                    _ => tokio::fs::read_link(&path).await?,
+                };
                 let target = target
                     .to_str()
                     .ok_or_else(|| invalid(format!("non-UTF-8 link {}", path.display())))?;
+                packed.entries += 1;
                 write_header(w, KIND_SYMLINK, &rel, mode).await?;
                 w.write_u32(target.len() as u32).await?;
                 w.write_all(target.as_bytes()).await?;
             } else if meta.is_dir() {
+                packed.entries += 1;
                 write_header(w, KIND_DIR, &rel, mode).await?;
                 let mut children = Vec::new();
                 let mut dir = tokio::fs::read_dir(&path).await?;
@@ -221,6 +252,7 @@ pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
                 stack.extend(children);
             } else if meta.is_file() {
                 let size = meta.len();
+                packed.entries += 1;
                 write_header(w, KIND_FILE, &rel, mode).await?;
                 w.write_u64(size).await?;
                 let mut file = tokio::fs::File::open(&path).await?;
@@ -313,7 +345,6 @@ async fn read_paste<R: AsyncRead + Unpin>(
 /// `final_dir` is where the entries will be moved afterwards, if known; its
 /// path length counts towards the local limit.
 #[cfg(any(target_os = "macos", windows))]
-#[allow(dead_code)] // 005-R3
 pub(crate) async fn read_drag_archive<R: AsyncRead + Unpin>(
     r: &mut R,
     dest: &Path,
@@ -484,11 +515,10 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "roamkey-archive-{name}-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
+            "roamkey-archive-{name}-{:016x}",
+            crate::file_transfer::tls::random_u64()
         ));
-        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir(&dir).unwrap();
         dir
     }
 
@@ -765,6 +795,43 @@ mod tests {
                 let _ = std::fs::remove_dir_all(dest);
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dragged_links_are_refused_without_revealing_their_target() {
+        let src = scratch("mark-src");
+        let secret = src.join("secret-target");
+        std::fs::write(&secret, b"x").unwrap();
+        std::fs::create_dir(src.join("d")).unwrap();
+        std::fs::write(src.join("d/a"), b"x").unwrap();
+        std::os::unix::fs::symlink(&secret, src.join("d/link")).unwrap();
+        std::os::unix::fs::symlink(&secret, src.join("top")).unwrap();
+        for root in ["d", "top"] {
+            let pack = |mode| {
+                let mut wire = Vec::new();
+                let roots = [src.join(root)];
+                rt().block_on(write_archive(&roots, &mut wire, &mut (), mode))
+                    .unwrap();
+                wire
+            };
+            let contains = |wire: &[u8], text: &str| {
+                wire.windows(text.len()).any(|part| part == text.as_bytes())
+            };
+            let wire = pack(LinkMode::Mark);
+            assert!(!contains(&wire, "secret-target"));
+            assert!(!contains(&wire, src.to_str().unwrap()));
+            // Pasting still carries the target.
+            assert!(contains(&pack(LinkMode::Emit), secret.to_str().unwrap()));
+            for rules in [NameRules::Windows, NameRules::MacOs] {
+                let dest = scratch("mark-dest");
+                let err = drag(&wire, &dest, None, rules).unwrap_err();
+                assert_eq!(failure::reason_of(&err), Some(Reason::ContainsLink));
+                assert!(tree(&dest).is_empty());
+                let _ = std::fs::remove_dir_all(dest);
+            }
+        }
+        let _ = std::fs::remove_dir_all(src);
     }
 
     #[test]

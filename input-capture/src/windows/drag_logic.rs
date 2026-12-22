@@ -353,6 +353,128 @@ pub(crate) fn edge_action(tracked: bool, down: bool, crossing: Option<&Crossing>
     }
 }
 
+// ---- what the system believes about the primary button --------------------
+
+/// How long the source of a native drag gets to act on the injected Esc. A
+/// release it sees any earlier could still drop the files on this computer.
+pub(crate) const CANCEL_GRACE: Duration = Duration::from_millis(200);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum DragCancel {
+    #[default]
+    None,
+    /// Requested, but the Esc is not sent yet.
+    Posted,
+    Sent(Instant),
+    /// The native drag may still be alive: never release the button for the
+    /// user, that would drop the files here.
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Settle {
+    Nothing,
+    /// Ask again after this long.
+    Wait(Duration),
+    /// Release the button on behalf of the user.
+    Release,
+}
+
+/// Compares the primary button as the system knows it with what the user did.
+/// They differ when the press reached the system but its release was
+/// swallowed; the release is then owed to the system.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PrimaryButton {
+    /// The last press let through was not followed by a release let through.
+    system: bool,
+    /// The button of the tracked press is held.
+    user: bool,
+    /// The tracked press was replayed for the controlling computer.
+    replay: bool,
+    cancel: DragCancel,
+}
+
+impl PrimaryButton {
+    pub(crate) fn down(&mut self, replay: bool, captured: bool) {
+        self.system |= !captured;
+        self.user = true;
+        self.replay = replay;
+        if self.cancel == DragCancel::Failed {
+            self.cancel = DragCancel::None;
+        }
+    }
+
+    /// Whether a release ends the tracked press. A replayed one says nothing
+    /// about a button held on this computer.
+    pub(crate) fn owns_release(&self, replay: bool) -> bool {
+        !(replay && self.user && !self.replay)
+    }
+
+    /// Account for a release and tell whether the system may see it.
+    /// `consumed`: it dropped or gave up carried files.
+    pub(crate) fn up(
+        &mut self,
+        replay: bool,
+        captured: bool,
+        consumed: bool,
+        now: Instant,
+    ) -> bool {
+        let held_back = match self.cancel {
+            DragCancel::None => false,
+            DragCancel::Posted | DragCancel::Failed => true,
+            DragCancel::Sent(at) => now.saturating_duration_since(at) < CANCEL_GRACE,
+        };
+        let pass = !held_back && (replay || !(captured || consumed));
+        if self.owns_release(replay) {
+            self.user = false;
+        }
+        if pass {
+            self.system = false;
+        }
+        pass
+    }
+
+    pub(crate) fn cancel_posted(&mut self) {
+        self.cancel = DragCancel::Posted;
+    }
+
+    /// `sent`: when the Esc went out, `None` if it did not.
+    pub(crate) fn cancel_done(&mut self, sent: Option<Instant>) {
+        self.cancel = sent.map_or(DragCancel::Failed, DragCancel::Sent);
+    }
+
+    /// What to do about an owed release once nothing is captured any more.
+    pub(crate) fn settle(&self, now: Instant) -> Settle {
+        if !self.system || self.user {
+            return Settle::Nothing;
+        }
+        match self.cancel {
+            DragCancel::Posted | DragCancel::Failed => Settle::Nothing,
+            DragCancel::None => Settle::Release,
+            DragCancel::Sent(at) => {
+                match CANCEL_GRACE.saturating_sub(now.saturating_duration_since(at)) {
+                    Duration::ZERO => Settle::Release,
+                    left => Settle::Wait(left),
+                }
+            }
+        }
+    }
+
+    /// The system no longer considers the button down.
+    pub(crate) fn settled(&mut self) {
+        self.system = false;
+    }
+
+    /// The session is locked: a button still held may be released unseen, but
+    /// a release swallowed before stays owed.
+    pub(crate) fn locked(&mut self) {
+        if self.user {
+            self.user = false;
+            self.system = false;
+        }
+    }
+}
+
 // ---- local Ctrl+V --------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -705,6 +827,136 @@ mod tests {
     fn swapped_buttons_check_the_other_physical_key() {
         assert_eq!(primary_button_key(false), VK_LBUTTON);
         assert_eq!(primary_button_key(true), VK_RBUTTON);
+    }
+
+    fn after(ms: u64, t0: Instant) -> Instant {
+        t0 + Duration::from_millis(ms)
+    }
+
+    /// Files dragged across an edge by a local press, Esc sent at `t0`.
+    fn dragged_out(t0: Instant, replay: bool) -> PrimaryButton {
+        let mut button = PrimaryButton::default();
+        button.down(replay, false);
+        button.cancel_posted();
+        button.cancel_done(Some(t0));
+        button
+    }
+
+    #[test]
+    fn a_swallowed_release_is_made_up_for_once() {
+        let t0 = Instant::now();
+        let mut button = dragged_out(t0, false);
+        assert!(!button.up(false, true, true, after(1000, t0)));
+        assert_eq!(button.settle(after(1001, t0)), Settle::Release);
+        button.settled();
+        assert_eq!(button.settle(after(1002, t0)), Settle::Nothing);
+        // The same without files, and on this computer after the grab ended.
+        for (captured, consumed) in [(true, false), (false, true)] {
+            let mut button = PrimaryButton::default();
+            button.down(false, false);
+            assert!(!button.up(false, captured, consumed, t0));
+            assert_eq!(button.settle(t0), Settle::Release);
+        }
+    }
+
+    #[test]
+    fn a_release_waits_until_the_drag_was_withdrawn() {
+        let t0 = Instant::now();
+        let mut button = PrimaryButton::default();
+        button.down(false, false);
+        button.cancel_posted();
+        assert!(!button.up(false, true, true, t0));
+        assert_eq!(button.settle(after(5000, t0)), Settle::Nothing);
+        button.cancel_done(Some(t0));
+        assert_eq!(
+            button.settle(after(50, t0)),
+            Settle::Wait(CANCEL_GRACE - Duration::from_millis(50))
+        );
+        assert_eq!(button.settle(t0 + CANCEL_GRACE), Settle::Release);
+    }
+
+    #[test]
+    fn a_drag_that_was_not_withdrawn_is_never_released() {
+        let t0 = Instant::now();
+        for replay in [false, true] {
+            let mut button = PrimaryButton::default();
+            button.down(replay, false);
+            button.cancel_posted();
+            button.cancel_done(None);
+            assert!(!button.up(replay, true, !replay, after(5000, t0)));
+            assert_eq!(button.settle(after(9000, t0)), Settle::Nothing);
+            // The next click is the user's own and works normally.
+            button.down(false, false);
+            assert!(button.up(false, false, false, after(9001, t0)));
+        }
+    }
+
+    #[test]
+    fn a_button_still_held_is_left_to_its_real_release() {
+        let t0 = Instant::now();
+        let mut button = dragged_out(t0, false);
+        assert_eq!(button.settle(after(1000, t0)), Settle::Nothing);
+        assert!(button.up(false, false, false, after(1001, t0)));
+        assert_eq!(button.settle(after(1002, t0)), Settle::Nothing);
+        // Pressed again on the peer, and held while the grab ends.
+        let mut button = dragged_out(t0, false);
+        button.up(false, true, true, after(1000, t0));
+        button.down(false, true);
+        assert_eq!(button.settle(after(1100, t0)), Settle::Nothing);
+        button.up(false, true, false, after(1200, t0));
+        assert_eq!(button.settle(after(1201, t0)), Settle::Release);
+    }
+
+    #[test]
+    fn clicks_on_the_peer_owe_nothing() {
+        let t0 = Instant::now();
+        let mut button = PrimaryButton::default();
+        button.down(false, true);
+        assert!(!button.up(false, true, false, t0));
+        assert_eq!(button.settle(t0), Settle::Nothing);
+        // Files that came back, dropped here.
+        button.down(false, true);
+        assert!(!button.up(false, false, true, t0));
+        assert_eq!(button.settle(t0), Settle::Nothing);
+    }
+
+    #[test]
+    fn a_replayed_release_passes_a_grab_but_not_an_unfinished_cancel() {
+        let t0 = Instant::now();
+        let mut button = dragged_out(t0, true);
+        assert!(button.up(true, true, false, t0 + CANCEL_GRACE));
+        assert_eq!(button.settle(after(1000, t0)), Settle::Nothing);
+        // Too early: swallowed, and made up for later.
+        let mut button = dragged_out(t0, true);
+        assert!(!button.up(true, true, false, after(10, t0)));
+        assert!(matches!(button.settle(after(10, t0)), Settle::Wait(_)));
+        assert_eq!(button.settle(after(1000, t0)), Settle::Release);
+    }
+
+    #[test]
+    fn a_replayed_release_does_not_end_a_local_press() {
+        let t0 = Instant::now();
+        let mut button = PrimaryButton::default();
+        button.down(false, true);
+        assert!(!button.owns_release(true) && button.owns_release(false));
+        assert!(button.up(true, true, false, t0));
+        assert!(!button.owns_release(true), "still held");
+        assert!(!button.up(false, true, false, t0));
+        assert_eq!(button.settle(t0), Settle::Nothing);
+        button.down(true, false);
+        assert!(button.owns_release(true));
+    }
+
+    #[test]
+    fn locking_forgets_a_held_button_but_not_an_owed_release() {
+        let t0 = Instant::now();
+        let mut held = dragged_out(t0, false);
+        held.locked();
+        assert_eq!(held.settle(after(1000, t0)), Settle::Nothing);
+        let mut owed = dragged_out(t0, false);
+        owed.up(false, true, true, after(500, t0));
+        owed.locked();
+        assert_eq!(owed.settle(after(1000, t0)), Settle::Release);
     }
 
     #[test]

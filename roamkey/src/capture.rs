@@ -35,7 +35,7 @@ pub(crate) struct Capture {
     event_rx: Receiver<ICaptureEvent>,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) enum DropTarget {
     Local(f64, f64),
     Peer(CaptureHandle, ConnectionSession, u32),
@@ -53,7 +53,7 @@ pub(crate) enum ICaptureEvent {
         /// desktop (as in `CaptureEvent::Begin`). A controlled computer
         /// turns it into the fraction of its return `EdgeExit`.
         normalized_cursor: Option<(f32, f32)>,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         returning_files: Option<input_capture::file_drag::Selection>,
     },
     /// A report-only barrier (`CaptureType::ExitReport`) of this
@@ -72,14 +72,14 @@ pub(crate) enum ICaptureEvent {
         handle: CaptureHandle,
         msg: ProtoEvent,
     },
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     FileDrop {
         files: input_capture::file_drag::Files,
         target: DropTarget,
     },
     /// Files were dropped on the client `handle`, whose peer does not
     /// support file transfer. Service tells the user (E04).
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     FileDragUnsupported(CaptureHandle),
     /// capture disabled
     CaptureDisabled,
@@ -219,8 +219,10 @@ impl Capture {
             command_ctrl_mapper: Default::default(),
             pending_input: Default::default(),
             pending_handover: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             pending_drop: None,
+            #[cfg(any(target_os = "macos", windows))]
+            settled_returns: Default::default(),
             pending_cross: None,
             pending_leaves: Default::default(),
             active_handover_serial: None,
@@ -923,8 +925,12 @@ struct CaptureTask {
     pending_input: PendingInput,
     /// Exact Enter transaction being retried until the matching Ack arrives.
     pending_handover: Option<PendingHandover>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pending_drop: Option<input_capture::file_drag::Files>,
+    /// Last crossing of each session whose returned files were dealt with;
+    /// peers repeat the frame until it is acknowledged.
+    #[cfg(any(target_os = "macos", windows))]
+    settled_returns: HashMap<(CaptureHandle, ConnectionSession), u32>,
     /// A backend has grabbed an edge, but its authoritative held-modifier
     /// snapshot has not arrived yet. No peer Enter is sent until the selected
     /// modifier is confirmed.
@@ -981,6 +987,18 @@ struct PendingLeave {
     session: ConnectionSession,
     serial: u32,
     mode: u32,
+}
+
+/// What became of files a peer handed back to this computer.
+#[cfg(any(target_os = "macos", windows))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FileReturnOutcome {
+    /// Releasing the button on this computer drops them here.
+    Armed,
+    /// Nobody will fetch them, and the peer already withdrew its own drag.
+    Lost(&'static str),
+    /// A repeated frame, or one of an older crossing arriving late.
+    Repeated,
 }
 
 fn negotiated_capture_session(
@@ -1750,7 +1768,7 @@ impl CaptureTask {
             self.clear_failed_session(handle, session);
             capture.release().await?;
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let Some(files) = self.pending_drop.take() {
             self.deliver_drop(handle, files);
         }
@@ -1969,7 +1987,7 @@ impl CaptureTask {
         user_activity_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut lock_recovery_tick = tokio::time::interval(Duration::from_secs(2));
         lock_recovery_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         let mut preview = crate::file_transfer::drag::Preview::default();
         let mut handover_retry_tick = tokio::time::interval(Duration::from_millis(100));
         handover_retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -1986,7 +2004,7 @@ impl CaptureTask {
                     let _ = self.retry_lock_recovery().await;
                 },
                 _ = handover_retry_tick.tick() => {
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     if let Some(image) = input_capture::file_drag::preview() {
                         match (self.active_client, self.active_session, self.active_handover_serial) {
                             (None, _, _) => preview.show(&image),
@@ -2040,7 +2058,7 @@ impl CaptureTask {
                 event = capture.next() => match event {
                     Some(event) => {
                         let event = event?;
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", windows))]
                         if matches!(event.1, CaptureEvent::FileDrop { .. } | CaptureEvent::Begin { .. }
                             | CaptureEvent::AutoRelease | CaptureEvent::HostInputState(_)) {
                             preview.hide();
@@ -2074,6 +2092,8 @@ impl CaptureTask {
                         }
                         RoamKeyConnectionEvent::Disconnected { handle, session } => {
                             self.peer_capabilities.remove(&(handle, session));
+                            #[cfg(any(target_os = "macos", windows))]
+                            self.settled_returns.remove(&(handle, session));
                             // The connect side cleared the peer's commit and
                             // file-transfer support; let Service push the
                             // updated client state to the GUI.
@@ -2225,14 +2245,13 @@ impl CaptureTask {
                             );
                         }
                         ProtoEvent::FileReturn { serial, .. } | ProtoEvent::FilePreview { serial, return_offer: Some(_), .. } => {
-                            #[cfg(target_os="macos")]
-                            if self.active_client == Some(handle)
-                                && self.active_session == Some(session)
-                                && self.active_handover_serial == Some(serial)
-                                && self.peer_capabilities.get(&(handle, session))
-                                    .is_some_and(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 != 0)
+                            #[cfg(any(target_os = "macos", windows))]
+                            if let Some(caps) = self
+                                .peer_capabilities
+                                .get(&(handle, session))
+                                .copied()
+                                .filter(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 != 0)
                             {
-                                let caps = self.peer_capabilities[&(handle, session)];
                                 let returned = match event {
                                     ProtoEvent::FileReturn { offer_id, .. } => Some((offer_id, None)),
                                     ProtoEvent::FilePreview { return_offer: Some(id), preview, .. }
@@ -2241,22 +2260,27 @@ impl CaptureTask {
                                         }
                                     _ => None,
                                 };
-                                if let Some((offer_id, image)) = returned.filter(|_| self.conn.may_receive_drag(handle)) {
-                                    // The return drop lands on the grab edge, so only
-                                    // the computer entered through it can carry files
-                                    // back; from farther away it is a plain return.
-                                    match self.grab_pos().filter(|_| self.grid.grab_handle == Some(handle)) {
-                                        Some(pos) => {
+                                let owns_capture = self.active_client == Some(handle)
+                                    && self.active_session == Some(session)
+                                    && self.active_handover_serial == Some(serial);
+                                let outcome = self.settle_file_return(
+                                    (handle, session, serial),
+                                    self.conn.may_receive_drag(handle),
+                                    |pos| {
+                                        returned.is_some_and(|(offer_id, image)| {
                                             input_capture::file_drag::arm_return(
                                                 pos, handle, session, offer_id, image,
-                                            );
-                                        }
-                                        None => log::info!(
-                                            "files returned by client {handle} away from the grab edge; releasing without them"
-                                        ),
-                                    }
+                                            )
+                                        })
+                                    },
+                                );
+                                if let FileReturnOutcome::Lost(reason) = outcome {
+                                    log::warn!("files returned by client {handle} are lost: {reason}");
+                                    crate::file_transfer::notify_return_lost();
                                 }
-                                self.release_capture(capture).await?;
+                                if owns_capture {
+                                    self.release_capture(capture).await?;
+                                }
                             }
                             let _ = self.conn.send_on_session(
                                 ProtoEvent::HandoverLeaveAck { serial }, handle, session,
@@ -2491,7 +2515,48 @@ impl CaptureTask {
         Ok(())
     }
 
-    #[cfg(target_os = "macos")]
+    /// Decide what happens to files the peer of `crossing` handed back. To be
+    /// called before the capture is released. `arm` attaches them to the
+    /// button held at the given edge; `false` when it is no longer held.
+    #[cfg(any(target_os = "macos", windows))]
+    fn settle_file_return(
+        &mut self,
+        crossing: (CaptureHandle, ConnectionSession, u32),
+        allowed: bool,
+        arm: impl FnOnce(Position) -> bool,
+    ) -> FileReturnOutcome {
+        let (handle, session, serial) = crossing;
+        let last = self.settled_returns.get(&(handle, session));
+        // Not after `last`, allowing for serials that wrapped around.
+        if last.is_some_and(|last| last.wrapping_sub(serial) <= u32::MAX / 2) {
+            return FileReturnOutcome::Repeated;
+        }
+        self.settled_returns.insert((handle, session), serial);
+        if self.active_client != Some(handle)
+            || self.active_session != Some(session)
+            || self.active_handover_serial != Some(serial)
+        {
+            return FileReturnOutcome::Lost("it is no longer being controlled");
+        }
+        if !allowed {
+            return FileReturnOutcome::Lost("receiving files from it is turned off");
+        }
+        // The return drop lands on the grab edge, so only the computer
+        // entered through it can carry files back.
+        let Some(pos) = self
+            .grab_pos()
+            .filter(|_| self.grid.grab_handle == Some(handle))
+        else {
+            return FileReturnOutcome::Lost("it was not entered from this computer");
+        };
+        if arm(pos) {
+            FileReturnOutcome::Armed
+        } else {
+            FileReturnOutcome::Lost("the button is not held any more")
+        }
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
     fn deliver_drop(&mut self, handle: CaptureHandle, files: input_capture::file_drag::Files) {
         if self.active_client != Some(handle) {
             return;
@@ -2577,7 +2642,7 @@ impl CaptureTask {
 
         // 回放鼠标从受控机拖回控制端。即使同一屏幕边缘还注册了出站连接，
         // 也只能沿原入站交接返回，不能再开启一次反向交接。
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let CaptureEvent::Begin {
             returning_files: Some(paths),
             normalized_cursor,
@@ -2679,11 +2744,12 @@ impl CaptureTask {
         }
 
         let registration = self.registration(barrier);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         if let CaptureEvent::FileDrop { files, local_point } = event {
+            // Every barrier at the edge gets the event; act on it once.
+            let returned_here = registration.is_some_and(|r| matches!(&files, input_capture::file_drag::Files::Peer { handle: source, .. } if *source == r.handle));
             if let Some(point) = local_point {
-                if registration.is_some_and(|r| matches!(&files, input_capture::file_drag::Files::Peer { handle: source, .. } if *source == r.handle))
-                {
+                if returned_here {
                     let _ = self.event_tx.send(ICaptureEvent::FileDrop {
                         files,
                         target: DropTarget::Local(point.0, point.1),
@@ -2695,11 +2761,16 @@ impl CaptureTask {
                 if let Some(target) = self.active_client {
                     self.deliver_drop(target, files);
                 }
+            } else if returned_here && self.active_client.is_none() {
+                // Released in the instant between arming the return and the
+                // end of the grab: there is no point to drop at.
+                log::warn!("returned files are lost: the button went up during the release");
+                crate::file_transfer::notify_return_lost();
             }
             return Ok(());
         }
         if capture.keys_pressed(&self.release_bind.borrow()) {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             input_capture::file_drag::cancel();
             log::info!("releasing capture: release-bind pressed");
             return self.release_capture(capture).await;
@@ -2710,7 +2781,7 @@ impl CaptureTask {
         // Drive the same teardown path as the release-bind chord so
         // the peer gets a Leave + key-up flush.
         if matches!(event, CaptureEvent::AutoRelease) {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             input_capture::file_drag::cancel();
             log::info!("releasing capture: backend auto-release");
             return self.release_capture(capture).await;
@@ -2732,7 +2803,7 @@ impl CaptureTask {
                     handle,
                     handover,
                     normalized_cursor: *normalized_cursor,
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     returning_files: None,
                 })
                 .expect("channel closed");
@@ -2819,7 +2890,7 @@ impl CaptureTask {
             }
             self.start_user_activity();
             self.state = State::WaitingForAck;
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             {
                 self.pending_drop = None;
             }
@@ -3062,7 +3133,7 @@ impl CaptureTask {
 
         match state {
             HostInputState::Locked => {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 input_capture::file_drag::cancel();
                 // Prefer the peer being controlled at the instant of lock. An
                 // active handle can survive a send failure while that peer is
@@ -3132,14 +3203,14 @@ impl CaptureTask {
             return false;
         }
 
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         input_capture::file_drag::cancel();
         self.stop_user_activity();
         self.active_client = None;
         self.active_session = None;
         self.active_handover_serial = None;
         self.modeling_disabled_for = None;
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         {
             self.pending_drop = None;
         }
@@ -3194,7 +3265,7 @@ impl CaptureTask {
 
     async fn notify_peer_of_leave(&mut self) {
         self.stop_user_activity();
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         {
             self.pending_drop = None;
         }
@@ -3513,9 +3584,9 @@ impl CaptureTask {
         let decision = {
             let routable = self.routable_set();
             let now = Instant::now();
-            #[cfg(target_os = "macos")]
-            let host_file_drag = input_capture::file_drag::preview().is_some();
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(any(target_os = "macos", windows))]
+            let host_file_drag = input_capture::file_drag::carrying();
+            #[cfg(not(any(target_os = "macos", windows)))]
             let host_file_drag = false;
             let routable = |h| routable.contains(&h);
             let cooling = |h| self.cooling(h, now);
@@ -3731,8 +3802,10 @@ mod command_ctrl_tests {
             command_ctrl_mapper: Default::default(),
             pending_input: Default::default(),
             pending_handover: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             pending_drop: None,
+            #[cfg(any(target_os = "macos", windows))]
+            settled_returns: Default::default(),
             pending_cross: None,
             pending_leaves: Default::default(),
             active_handover_serial: None,
@@ -3759,7 +3832,7 @@ mod command_ctrl_tests {
         })
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn dropping_files_on_a_peer_without_file_transfer_is_reported() {
         use futures::FutureExt;
@@ -3787,7 +3860,7 @@ mod command_ctrl_tests {
         ));
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn file_release_waits_for_exact_peer_and_clears_on_disconnect() {
         let mut task = capture_task(Some(7));
@@ -5209,5 +5282,102 @@ mod multihop_tests {
         assert!(buttons.contains(&0x110));
         update_peer_pressed_buttons(&mut buttons, &button(0));
         assert!(buttons.is_empty());
+    }
+
+    /// Files B drags back to the host: only B's current crossing through the
+    /// grab edge, with the button still held, can deliver them. Every other
+    /// return is reported exactly once however often the frame is repeated.
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn returned_files_are_armed_or_reported_lost_once() {
+        use FileReturnOutcome::{Armed, Lost, Repeated};
+        let crossing = (B, B_SESSION, B_SERIAL);
+
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        let mut armed = None;
+        let outcome = task.settle_file_return(crossing, true, |pos| {
+            armed = Some(pos);
+            true
+        });
+        assert_eq!((outcome, armed), (Armed, Some(Position::Right)));
+        let never = |_| -> bool { panic!("must not arm") };
+        // The repeats come after the release and must not report a loss.
+        assert!(task.clear_failed_session(B, B_SESSION));
+        assert_eq!(task.settle_file_return(crossing, true, never), Repeated);
+
+        let lost_once = |task: &mut CaptureTask, crossing, allowed, held| {
+            let outcome = task.settle_file_return(crossing, allowed, |_| held);
+            assert!(matches!(outcome, Lost(_)), "{outcome:?}");
+            assert_eq!(task.settle_file_return(crossing, true, never), Repeated);
+        };
+        // Button already up, or receiving files turned off.
+        for (allowed, held) in [(true, false), (false, true)] {
+            let (mut task, _events) = sending_to_b(Some(row_table()));
+            lost_once(&mut task, crossing, allowed, held);
+        }
+        // An older crossing.
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        lost_once(&mut task, (B, B_SESSION, B_SERIAL - 1), true, true);
+        // C, entered through B: the grab edge belongs to B.
+        task.active_client = Some(C);
+        task.active_session = Some(C_SESSION);
+        lost_once(&mut task, (C, C_SESSION, B_SERIAL), true, true);
+        // A later crossing of the same session is judged anew.
+        task.grid.grab_handle = Some(C);
+        task.active_handover_serial = Some(B_SERIAL + 1);
+        let next = (C, C_SESSION, B_SERIAL + 1);
+        assert_eq!(task.settle_file_return(next, true, |_| true), Armed);
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn late_repeats_of_older_returns_are_ignored() {
+        use FileReturnOutcome::{Lost, Repeated};
+        let (mut task, _events) = sending_to_b(Some(row_table()));
+        let mut settle = |session, serial| {
+            task.settle_file_return((B, session, serial), true, |_| panic!("must not arm"))
+        };
+        let lost = |outcome| matches!(outcome, Lost(_));
+        assert!(lost(settle(C_SESSION, 5)) && lost(settle(C_SESSION, 7)));
+        for serial in [5, 6, 7, 1] {
+            assert_eq!(settle(C_SESSION, serial), Repeated);
+        }
+        assert!(lost(settle(C_SESSION, 8)));
+        // Another session counts for itself.
+        assert!(lost(settle(C_SESSION + 1, 1)));
+        // Serials wrap around, leaving out 0.
+        assert!(lost(settle(C_SESSION + 2, u32::MAX - 1)));
+        assert!(lost(settle(C_SESSION + 2, 1)));
+        for serial in [u32::MAX, u32::MAX - 1, 1] {
+            assert_eq!(settle(C_SESSION + 2, serial), Repeated);
+        }
+        assert!(lost(settle(C_SESSION + 2, 2)));
+    }
+
+    /// Going through B on the way to C keeps the files the user carries: a
+    /// drop queued before the acknowledgement goes to the computer entered.
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn a_drop_after_a_retarget_goes_to_the_new_target() {
+        let (mut task, mut events) = sending_to_b(Some(row_table()));
+        task.peer_capabilities.insert(
+            (C, C_SESSION),
+            ROUTABLE_CAPABILITIES | roamkey_proto::CAP_FILE_DRAG_V1,
+        );
+        retarget_to_c(&mut task, Instant::now());
+        while next_event(&mut events).is_some() {}
+        let files = input_capture::file_drag::Files::Local(vec!["/example".into()]);
+        task.deliver_drop(C, files.clone());
+        assert_eq!(task.pending_drop, Some(files.clone()));
+        task.state = State::Sending;
+        task.pending_drop = None;
+        task.deliver_drop(C, files);
+        assert!(matches!(
+            next_event(&mut events),
+            Some(ICaptureEvent::FileDrop {
+                target: DropTarget::Peer(C, C_SESSION, _),
+                ..
+            })
+        ));
     }
 }

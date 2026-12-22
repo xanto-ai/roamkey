@@ -455,7 +455,7 @@ pub(crate) enum EmulationEvent {
         fingerprint: String,
         state: HostInputState,
     },
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     FileDrop {
         addr: SocketAddr,
         session: ListenerSession,
@@ -839,9 +839,9 @@ impl ListenTask {
         let mut exit_specs: HashMap<(SocketAddr, ListenerSession), StoredExits> = HashMap::new();
         let mut edge_limiters: HashMap<(SocketAddr, ListenerSession), EdgeReportLimiter> =
             HashMap::new();
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         let mut seen_drops = std::collections::VecDeque::new();
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         let mut preview = crate::file_transfer::drag::Preview::default();
         // Distinguish topology counters across daemon/peer restarts. A queued
         // datagram from an old same-address read loop can otherwise establish
@@ -1141,7 +1141,7 @@ impl ListenTask {
                                     HandoverDisposition::Reack | HandoverDisposition::DropStale => {}
                                 }
                                 if revoke {
-                                    #[cfg(target_os="macos")]
+                                    #[cfg(any(target_os = "macos", windows))]
                                     preview.hide();
                                     self.emulation_proxy.remove(addr);
                                     self.paste_filters.remove(&addr);
@@ -1255,23 +1255,21 @@ impl ListenTask {
                                     self.consume_input(event, addr);
                                 }
                             }
-                            #[cfg(target_os = "macos")]
+                            #[cfg(any(target_os = "macos", windows))]
                             ProtoEvent::FileHover { serial } | ProtoEvent::FileDrop { serial, .. }
                             | ProtoEvent::FilePreview { serial, return_offer: None, .. } => {
-                                if classify_transactional_input(
+                                let owned = classify_transactional_input(
                                     &self.locked_hosts, &input_owner_sessions, addr, session, serial,
-                                ) != TransactionalInputDisposition::Consume
-                                    || peer_capabilities.get(&(addr, session))
-                                        .is_none_or(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 == 0)
-                                    || self.addr_to_fingerprint.get(&addr)
-                                        .and_then(|fp| self.incoming_peers.get(fp))
-                                        .is_none_or(|peer| !peer.file_receive)
-                                {
-                                    continue;
-                                }
+                                ) == TransactionalInputDisposition::Consume;
+                                let capable = peer_capabilities.get(&(addr, session))
+                                    .is_some_and(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 != 0);
+                                let allowed = self.addr_to_fingerprint.get(&addr)
+                                    .and_then(|fp| self.incoming_peers.get(fp))
+                                    .is_some_and(|peer| peer.file_receive);
                                 // 松手可能早于最后一帧拖影到达，已结束的交接不能重显。
                                 let key = (addr, session, serial);
-                                if seen_drops.contains(&key) {
+                                let current = owned && capable && !seen_drops.contains(&key);
+                                if !accepts_file_frame(&event, current, allowed) {
                                     continue;
                                 }
                                 let offer_id = match event {
@@ -1295,11 +1293,11 @@ impl ListenTask {
                                 seen_drops.push_back(key);
                                 // 等前面排队的移动处理完再读取落点。
                                 self.emulation_proxy.refresh_display_layout().await;
-                                if self.session_is_current(addr, session) {
-                                    let _ = self.event_tx.send(EmulationEvent::FileDrop {
-                                        addr, session, offer_id,
-                                    });
-                                }
+                                // The service checks the session and the
+                                // permission, and tells the user.
+                                let _ = self.event_tx.send(EmulationEvent::FileDrop {
+                                    addr, session, offer_id,
+                                });
                             }
                             ProtoEvent::HandoverInput { serial, event } => {
                                 if classify_transactional_input(
@@ -1563,7 +1561,7 @@ impl ListenTask {
                             // cleanup depend on another lossy datagram and lets
                             // stale input race the new local capture.
                             let serial = input_owner_sessions.remove(&(addr, session));
-                            #[cfg(target_os="macos")]
+                            #[cfg(any(target_os = "macos", windows))]
                             if serial.is_some() {preview.hide();}
                             legacy_enter_ready.remove(&(addr, session));
                             self.emulation_proxy.remove(addr);
@@ -1744,7 +1742,7 @@ impl ListenTask {
                     }
                 }
                 _ = leave_retry_interval.tick() => {
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     preview.expire();
                     let retries: Vec<_> = pending_leaves
                         .iter()
@@ -1883,6 +1881,8 @@ impl EmulationProxy {
             event_tx,
             handles: Default::default(),
             next_id: 0,
+            #[cfg(windows)]
+            peer_buttons: Default::default(),
         };
         let task = spawn_local(emulation_task.run());
         Self {
@@ -2007,6 +2007,68 @@ impl EmulationProxy {
     }
 }
 
+/// Whether to act on a frame about dragged files. `current`: it belongs to the
+/// crossing in progress and that one has had no drop yet. With receiving
+/// turned off (not `allowed`) only the drop itself counts, to be refused
+/// visibly.
+#[cfg(any(target_os = "macos", windows))]
+fn accepts_file_frame(event: &ProtoEvent, current: bool, allowed: bool) -> bool {
+    current && (allowed || matches!(event, ProtoEvent::FileDrop { .. }))
+}
+
+/// Mouse buttons each peer holds down on this computer. The Windows backend
+/// does not release them with the handle as the macOS one does, and the
+/// button-up of files dragged back never arrives: the host keeps it. A button
+/// left down would keep the cursor from leaving this computer again.
+#[cfg(any(windows, test))]
+#[derive(Default)]
+struct PeerButtons(HashMap<SocketAddr, HashSet<u32>>);
+
+#[cfg(any(windows, test))]
+impl PeerButtons {
+    fn track(&mut self, addr: SocketAddr, event: &Event) {
+        let Event::Pointer(input_event::PointerEvent::Button { button, state, .. }) = event else {
+            return;
+        };
+        let held = self.0.entry(addr).or_default();
+        if *state == 0 {
+            held.remove(button);
+        } else {
+            held.insert(*button);
+        }
+    }
+
+    /// Forget `addr`; the events that release what it still held.
+    fn release(&mut self, addr: SocketAddr) -> Vec<Event> {
+        let held = self.0.remove(&addr).unwrap_or_default();
+        held.into_iter()
+            .map(|button| {
+                Event::Pointer(input_event::PointerEvent::Button {
+                    time: 0,
+                    button,
+                    state: 0,
+                })
+            })
+            .collect()
+    }
+
+    /// Forget everyone; the events that release what they still held.
+    fn release_all(
+        &mut self,
+        handles: &HashMap<SocketAddr, EmulationHandle>,
+    ) -> Vec<(EmulationHandle, Event)> {
+        let peers: Vec<SocketAddr> = self.0.keys().copied().collect();
+        let mut events = Vec::new();
+        for addr in peers {
+            let held = self.release(addr);
+            if let Some(&handle) = handles.get(&addr) {
+                events.extend(held.into_iter().map(|event| (handle, event)));
+            }
+        }
+        events
+    }
+}
+
 struct EmulationTask {
     backend: Option<input_emulation::Backend>,
     exit_requested: Rc<Cell<bool>>,
@@ -2025,6 +2087,8 @@ struct EmulationTask {
     event_tx: Sender<EmulationEvent>,
     handles: HashMap<SocketAddr, EmulationHandle>,
     next_id: EmulationHandle,
+    #[cfg(windows)]
+    peer_buttons: PeerButtons,
 }
 
 impl EmulationTask {
@@ -2119,6 +2183,12 @@ impl EmulationTask {
         }
 
         let res = self.do_emulation_session(&mut emulation).await;
+        #[cfg(windows)]
+        for (handle, event) in self.peer_buttons.release_all(&self.handles) {
+            if let Err(e) = emulation.consume(event, handle).await {
+                log::warn!("failed to release a mouse button: {e}");
+            }
+        }
         // FIXME replace with async drop when stabilized
         emulation.terminate().await;
         res
@@ -2206,10 +2276,16 @@ impl EmulationTask {
                                 handle
                             }
                         };
+                        #[cfg(windows)]
+                        self.peer_buttons.track(addr, &event);
                         emulation.consume(event, handle).await?;
                     },
                     ProxyRequest::Remove(addr) => {
                         if let Some(handle) = self.handles.remove(&addr) {
+                            #[cfg(windows)]
+                            for event in self.peer_buttons.release(addr) {
+                                emulation.consume(event, handle).await?;
+                            }
                             emulation.destroy(handle).await;
                         }
                         // Intentionally keep `post_processing[addr]`
@@ -2233,6 +2309,10 @@ impl EmulationTask {
                             &mut self.post_processing,
                             addr,
                         ) {
+                            #[cfg(windows)]
+                            for event in self.peer_buttons.release(addr) {
+                                emulation.consume(event, handle).await?;
+                            }
                             emulation.destroy(handle).await;
                         }
                     }
@@ -2973,5 +3053,72 @@ mod exit_edges_tests {
             ),
             ProtoEvent::FilePreview { serial: 41, .. }
         ));
+    }
+}
+
+#[cfg(test)]
+mod peer_button_tests {
+    use super::*;
+    use input_event::{BTN_LEFT, BTN_RIGHT, PointerEvent};
+
+    fn button(button: u32, state: u32) -> Event {
+        Event::Pointer(PointerEvent::Button {
+            time: 0,
+            button,
+            state,
+        })
+    }
+
+    #[test]
+    fn leaving_releases_only_what_the_peer_still_holds() {
+        let a: SocketAddr = "127.0.0.1:1".parse().unwrap();
+        let b: SocketAddr = "127.0.0.1:2".parse().unwrap();
+        let mut buttons = PeerButtons::default();
+        buttons.track(a, &button(BTN_LEFT, 1));
+        buttons.track(a, &button(BTN_RIGHT, 1));
+        buttons.track(a, &button(BTN_RIGHT, 0));
+        buttons.track(b, &button(BTN_RIGHT, 1));
+        assert_eq!(buttons.release(a), [button(BTN_LEFT, 0)]);
+        assert_eq!(buttons.release(a), []);
+        assert_eq!(buttons.release(b), [button(BTN_RIGHT, 0)]);
+    }
+
+    #[test]
+    fn ending_the_session_releases_the_buttons_of_every_peer() {
+        let [a, b, c] = [1, 2, 3].map(|port| SocketAddr::from(([127, 0, 0, 1], port)));
+        let handles = HashMap::from([(a, 10), (b, 20), (c, 30)]);
+        let mut buttons = PeerButtons::default();
+        buttons.track(a, &button(BTN_LEFT, 1));
+        buttons.track(b, &button(BTN_LEFT, 1));
+        buttons.track(b, &button(BTN_RIGHT, 1));
+        buttons.track(c, &button(BTN_LEFT, 1));
+        buttons.track(c, &button(BTN_LEFT, 0));
+        let released = buttons.release_all(&handles);
+        assert_eq!(released.len(), 3);
+        for expected in [
+            (10, button(BTN_LEFT, 0)),
+            (20, button(BTN_LEFT, 0)),
+            (20, button(BTN_RIGHT, 0)),
+        ] {
+            assert!(released.contains(&expected), "{expected:?}");
+        }
+        assert_eq!(buttons.release_all(&handles), []);
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn a_refused_drop_is_passed_on_once_and_previews_are_not() {
+        let drop = ProtoEvent::FileDrop {
+            serial: 1,
+            offer_id: 2,
+        };
+        let hover = ProtoEvent::FileHover { serial: 1 };
+        assert!(accepts_file_frame(&drop, true, false));
+        assert!(!accepts_file_frame(&hover, true, false));
+        assert!(accepts_file_frame(&hover, true, true));
+        // Repeated, or of an earlier crossing.
+        for allowed in [true, false] {
+            assert!(!accepts_file_frame(&drop, false, allowed));
+        }
     }
 }

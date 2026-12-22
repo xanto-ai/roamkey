@@ -142,7 +142,7 @@ pub(super) async fn resolve_target(point: DropPoint) -> io::Result<Target> {
 }
 
 /// Drop the files staged in `dir` on the app. On failure the user is shown
-/// the files, which therefore have to stay; the error says why.
+/// the files, which therefore have to stay ([`failure::files_kept`]).
 pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io::Result<()> {
     let AppTarget {
         mut helper,
@@ -187,19 +187,6 @@ pub(super) async fn reveal(paths: &[PathBuf]) -> io::Result<()> {
     helper.session.reveal(paths, REVEAL_LIMIT).await?;
     helper.finish(Duration::ZERO);
     Ok(())
-}
-
-/// `%LOCALAPPDATA%\RoamKey\Cache`.
-fn cache_root() -> Option<PathBuf> {
-    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    base.is_absolute()
-        .then(|| base.join("RoamKey").join("Cache"))
-}
-
-/// Receive folder for files that didn't make it to where they were dropped,
-/// and for files handed to apps.
-pub(super) fn drops_root() -> Option<PathBuf> {
-    Some(cache_root()?.join("drops"))
 }
 
 fn pending() -> Option<&'static Pending> {

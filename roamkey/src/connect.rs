@@ -451,12 +451,12 @@ impl RoamKeyConnection {
         self.sessions.current(handle)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn may_send_drag(&self, handle: ClientHandle) -> bool {
         self.client_manager.file_send_enabled(handle)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn may_receive_drag(&self, handle: ClientHandle) -> bool {
         self.client_manager.file_receive_enabled(handle)
     }
@@ -1684,7 +1684,7 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn drag_permissions_follow_the_file_gates() {
         let cert = webrtc_dtls::crypto::Certificate::generate_self_signed([

@@ -18,7 +18,6 @@ static FRONTEND_SINK: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender
 /// Windows: route notifications to the frontend (V11). A later call
 /// replaces the sink, e.g. after the service restarts.
 #[cfg(windows)]
-#[allow(dead_code)] // 005-R3
 pub(crate) fn set_frontend_sink(tx: tokio::sync::mpsc::UnboundedSender<String>) {
     *FRONTEND_SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
 }
@@ -73,7 +72,6 @@ fn osascript_args(message: &str) -> [&str; 8] {
 /// X07: files were dragged towards a peer without file transfer. Raised by
 /// systems that can start a file drag.
 #[cfg(any(target_os = "macos", windows, test))]
-#[allow(dead_code)] // 005-R3 (Windows has no caller before the capture side lands)
 pub(crate) fn peer_unsupported_message(peer: &str) -> String {
     format!(
         "\u{201c}{peer}\u{201d} doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
@@ -83,12 +81,14 @@ pub(crate) fn peer_unsupported_message(peer: &str) -> String {
 /// One L11 milestone (contracts 7.3). Fields hold categories and counts
 /// only: never a path, file name or peer name.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[allow(dead_code)] // 005-R3
 pub(crate) enum TestRecord {
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     PreviewShown {
         count: u32,
     },
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     PreviewHidden,
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     DropTarget {
         kind: &'static str,
     },
@@ -161,7 +161,6 @@ impl TestRecord {
 
 /// L11: append `record` to the file named by `ROAMKEY_TEST_FILE_LOG`, if
 /// set. Failures are logged at debug level and otherwise ignored.
-#[allow(dead_code)] // 005-R3
 pub(crate) fn test_log(record: &TestRecord) {
     static START: OnceLock<Instant> = OnceLock::new();
     let Some(path) = std::env::var_os("ROAMKEY_TEST_FILE_LOG").filter(|p| !p.is_empty()) else {

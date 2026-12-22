@@ -6,7 +6,7 @@ use std::default::Default;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc::Sender;
 use tokio::sync::mpsc::error::TrySendError;
 use windows::Win32::Foundation::{FALSE, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -44,8 +44,9 @@ use super::{
     file_drag, paste,
 };
 use crate::drag_logic::{
-    EdgeAction, LocalPaste, OTHER_MODIFIERS, PROBE_TIMEOUT, ProbeResult, Source, VK_CONTROL,
-    classify_local_paste, edge_action, primary_button_key, source_of, still_swallowing,
+    CANCEL_GRACE, EdgeAction, LocalPaste, OTHER_MODIFIERS, PROBE_TIMEOUT, PrimaryButton,
+    ProbeResult, Settle, Source, VK_CONTROL, classify_local_paste, edge_action, primary_button_key,
+    source_of, still_swallowing,
 };
 
 pub(crate) struct EventThread {
@@ -118,6 +119,8 @@ enum RequestType {
     /// Withdraw the native drag of this computer. Posted by the mouse hook,
     /// which must not inject input itself.
     CancelDrag = 3,
+    /// A release was swallowed while nothing is captured, see `settle_button`.
+    SettleButton = 4,
 }
 
 enum ClientUpdate {
@@ -131,6 +134,8 @@ enum ClientUpdate {
 const HOOK_WATCHDOG_TIMER: usize = 1;
 /// How often the watchdog checks that the hooks are still live.
 const HOOK_WATCHDOG_INTERVAL_MS: u32 = 3000;
+/// `SetTimer` id for a postponed `settle_button`.
+const SETTLE_TIMER: usize = 2;
 
 fn try_send_event(
     pos: Position,
@@ -177,6 +182,10 @@ thread_local! {
     /// The hook saw the primary button go down and not up again. Compare with
     /// `edge_action` for why that alone is not trusted.
     static LEFT_DOWN: Cell<bool> = const { Cell::new(false) };
+    /// Whether the system still waits for a release that was swallowed.
+    static BUTTON: Cell<PrimaryButton> = Cell::new(PrimaryButton::default());
+    /// Window of this thread that receives its timers.
+    static MSG_WINDOW: Cell<Option<HWND>> = const { Cell::new(None) };
     /// Access to the drop probe; empty while the hooks are not running.
     static PROBE: RefCell<Option<Arc<ProbeHandle>>> = const { RefCell::new(None) };
     /// Where the probe window was last asked for.
@@ -299,6 +308,7 @@ fn start_routine(
         )
         .expect("CreateWindowExW")
     };
+    MSG_WINDOW.set(Some(msg_window));
 
     /* register for WM_WTSSESSION_CHANGE notifications so we can
      * detect lock/unlock and suppress crossings while locked. Failure
@@ -339,6 +349,7 @@ fn start_routine(
                 x if x == RequestType::Exit as usize => break,
                 x if x == RequestType::Release as usize => {
                     ACTIVE_CLIENT.take();
+                    settle_button();
                 }
                 x if x == RequestType::ClientUpdate as usize => {
                     let requests = {
@@ -353,8 +364,15 @@ fn start_routine(
                     for request in requests {
                         update_clients(request)
                     }
+                    /* destroying the active client ends the capture */
+                    settle_button();
                 }
-                x if x == RequestType::CancelDrag as usize => paste::inject_cancel_escape(),
+                x if x == RequestType::CancelDrag as usize => {
+                    let sent = paste::inject_cancel_escape().then(Instant::now);
+                    update_button(|button| button.cancel_done(sent));
+                    settle_button();
+                }
+                x if x == RequestType::SettleButton as usize => settle_button(),
                 _ => {}
             }
         } else {
@@ -370,9 +388,11 @@ fn start_routine(
      * before the window/thread goes away. */
     unsafe {
         let _ = KillTimer(Some(msg_window), HOOK_WATCHDOG_TIMER);
+        let _ = KillTimer(Some(msg_window), SETTLE_TIMER);
         let _ = WTSUnRegisterSessionNotification(msg_window);
     }
     uninstall_hooks();
+    settle_button_on_exit();
     abandon_press();
     PROBE.take();
     /* may wait a moment, so only now that no hook is left to stall */
@@ -436,17 +456,81 @@ pub(super) fn probed_files() -> Option<file_drag::Selection> {
 /// Have the message loop withdraw the native drag. `false`, and nothing is
 /// sent, on any thread but the capture thread.
 pub(super) fn post_cancel_drag() -> bool {
-    PROBE.with_borrow(Option::is_some)
-        && unsafe {
-            // SAFETY: the calling thread runs the message loop handling this.
-            PostThreadMessageW(
-                GetCurrentThreadId(),
-                WM_USER,
-                WPARAM(RequestType::CancelDrag as usize),
-                LPARAM(0),
-            )
+    let posted = PROBE.with_borrow(Option::is_some) && post_to_self(RequestType::CancelDrag);
+    if posted {
+        update_button(PrimaryButton::cancel_posted);
+    }
+    posted
+}
+
+/// Defer work out of a hook procedure to the message loop of this thread.
+fn post_to_self(request: RequestType) -> bool {
+    // SAFETY: only posts a message without pointers to the calling thread.
+    unsafe {
+        PostThreadMessageW(
+            GetCurrentThreadId(),
+            WM_USER,
+            WPARAM(request as usize),
+            LPARAM(0),
+        )
+    }
+    .is_ok()
+}
+
+fn update_button<T>(update: impl FnOnce(&mut PrimaryButton) -> T) -> T {
+    let mut button = BUTTON.get();
+    let result = update(&mut button);
+    BUTTON.set(button);
+    result
+}
+
+/// Release the primary button for the system if it saw the press but not the
+/// release, and nothing is captured. Injects input, so it must not be called
+/// from a hook procedure.
+fn settle_button() {
+    if ACTIVE_CLIENT.get().is_some() || HOST_LOCKED.get() {
+        return;
+    }
+    match BUTTON.get().settle(Instant::now()) {
+        Settle::Nothing => {}
+        Settle::Wait(left) => settle_button_in(left),
+        Settle::Release => release_button(),
+    }
+}
+
+fn settle_button_in(delay: Duration) {
+    /* rounded up, or the timer could come too early */
+    let millis = delay.as_millis() as u32 + 1;
+    // SAFETY: the window belongs to this thread and handles the timer.
+    if unsafe { SetTimer(MSG_WINDOW.get(), SETTLE_TIMER, millis, None) } == 0 {
+        log::warn!("SetTimer failed, the left button may appear held until the next click");
+    }
+}
+
+/// Last chance to settle: the hooks are gone, so waiting stalls nobody.
+fn settle_button_on_exit() {
+    if HOST_LOCKED.get() {
+        return;
+    }
+    if let Settle::Wait(left) = BUTTON.get().settle(Instant::now()) {
+        thread::sleep(left);
+    }
+    if BUTTON.get().settle(Instant::now()) == Settle::Release {
+        release_button();
+    }
+}
+
+fn release_button() {
+    let button = physical_primary_button();
+    /* the system has the last word: never release what is not down */
+    if paste::key_down(button) {
+        if let Err(e) = paste::inject_button_up(button) {
+            log::warn!("could not release the left button: {e}");
+            return;
         }
-        .is_ok()
+        log::debug!("released the left button for the system");
+    }
+    update_button(PrimaryButton::settled);
 }
 
 /// Ask what is being dragged, or keep the probe window under the cursor while
@@ -485,10 +569,14 @@ fn reject_press() {
     });
 }
 
-fn primary_button_down() -> bool {
+fn physical_primary_button() -> u16 {
     // SAFETY: a query without preconditions.
     let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
-    paste::key_down(primary_button_key(swapped))
+    primary_button_key(swapped)
+}
+
+fn primary_button_down() -> bool {
+    paste::key_down(physical_primary_button())
 }
 
 /// Watchdog tick (`WM_TIMER`). When a capture is active but no hook
@@ -509,6 +597,8 @@ fn hook_watchdog_tick() {
          * drop it if the hooks really were gone */
         if !uninstall_hooks() {
             abandon_press();
+            /* nobody knows whether the button is held now */
+            BUTTON.take();
         }
         match install_hooks() {
             Ok(()) => log::warn!("re-installed low-level input hooks"),
@@ -669,19 +759,41 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
     ret
 }
 
-/// Follow a press of the primary button. Returns `true` when the event must
-/// be swallowed because the files it dropped belong to us.
-fn track_primary_button(wparam: WPARAM, event: &MSLLHOOKSTRUCT) -> bool {
+/// What becomes of a release of the primary button.
+struct ButtonUp {
+    /// It ended a press with files; the peer must not see it.
+    consumed: bool,
+    /// The local system gets to see it.
+    pass: bool,
+}
+
+/// Follow a press of the primary button. `None` unless it was released.
+fn track_primary_button(wparam: WPARAM, event: &MSLLHOOKSTRUCT) -> Option<ButtonUp> {
     let active = ACTIVE_CLIENT.get();
+    let replay = source_of(event.dwExtraInfo) == Source::Replay;
     if wparam.0 == WM_LBUTTONDOWN as usize {
         end_probe();
         LEFT_DOWN.set(true);
-        file_drag::down(active, source_of(event.dwExtraInfo) == Source::Replay);
-        return false;
+        update_button(|button| button.down(replay, active.is_some()));
+        file_drag::down(active, replay);
+        return None;
     }
     if wparam.0 != WM_LBUTTONUP as usize {
-        return false;
+        return None;
     }
+    let consumed = BUTTON.get().owns_release(replay) && finish_press(active, event);
+    let pass =
+        update_button(|button| button.up(replay, active.is_some(), consumed, Instant::now()));
+    /* during a capture this happens when it ends */
+    if !pass && active.is_none() && !post_to_self(RequestType::SettleButton) {
+        log::warn!("could not request the release of the left button");
+    }
+    Some(ButtonUp { consumed, pass })
+}
+
+/// The tracked press ended. Returns `true` when it carried files, which are
+/// dropped now unless they were given up before.
+fn finish_press(active: Option<Position>, event: &MSLLHOOKSTRUCT) -> bool {
     end_probe();
     LEFT_DOWN.set(false);
     match file_drag::up() {
@@ -706,39 +818,47 @@ fn track_primary_button(wparam: WPARAM, event: &MSLLHOOKSTRUCT) -> bool {
 
 unsafe extern "system" fn mouse_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     HOOK_FIRED.store(true, Ordering::Relaxed);
-    if matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_LBUTTONUP) {
-        // SAFETY: the system passes a valid MSLLHOOKSTRUCT with every event.
-        let event = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        /* before the capture check: files that came back are dropped on this
-         * computer, when nothing is captured */
-        if track_primary_button(wparam, event) {
-            return LRESULT(1);
-        }
-    }
-    let active = check_client_activation(wparam, lparam);
-
-    /* no client was active */
-    if !active {
+    // SAFETY: the system passes a valid MSLLHOOKSTRUCT with every event.
+    let event = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+    let source = source_of(event.dwExtraInfo);
+    /* the release injected by `release_button` is for the system only */
+    if source == Source::Own {
         return CallNextHookEx(None, ncode, wparam, lparam);
     }
-
-    /* get active client if any */
-    let Some(pos) = ACTIVE_CLIENT.get() else {
-        return LRESULT(1);
+    /* before the capture check: files that came back are dropped on this
+     * computer, when nothing is captured */
+    let button_up = track_primary_button(wparam, event);
+    let consumed = button_up.as_ref().is_some_and(|up| up.consumed);
+    let captured = !consumed && check_client_activation(wparam, lparam);
+    let pass = match button_up {
+        Some(up) => up.pass,
+        /* the press was replayed to the local system before the capture began,
+         * so its release must get there as well */
+        None => !captured || (source == Source::Replay && is_button_up(wparam)),
     };
 
-    /* convert to roamkey event */
-    let Some(pointer_event) = to_mouse_event(wparam, lparam) else {
-        return LRESULT(1);
-    };
-
-    /* notify mainthread (drop events if sending too fast) */
-    if let Err(e) = try_send_event(pos, CaptureEvent::Input(Event::Pointer(pointer_event))) {
-        log::warn!("e: {e}");
+    if captured {
+        /* notify mainthread (drop events if sending too fast) */
+        if let Some((pos, event)) = ACTIVE_CLIENT.get().zip(to_mouse_event(wparam, lparam)) {
+            if let Err(e) = try_send_event(pos, CaptureEvent::Input(Event::Pointer(event))) {
+                log::warn!("e: {e}");
+            }
+        }
     }
 
-    /* don't pass event to applications */
-    LRESULT(1)
+    if pass {
+        CallNextHookEx(None, ncode, wparam, lparam)
+    } else {
+        /* don't pass event to applications */
+        LRESULT(1)
+    }
+}
+
+fn is_button_up(wparam: WPARAM) -> bool {
+    matches!(
+        wparam.0 as u32,
+        WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP
+    )
 }
 
 unsafe extern "system" fn kybrd_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -810,7 +930,7 @@ fn swallow_local_paste(down: bool) -> bool {
 }
 
 unsafe extern "system" fn window_proc(
-    _hwnd: HWND,
+    hwnd: HWND,
     uint: u32,
     wparam: WPARAM,
     _lparam: LPARAM,
@@ -821,6 +941,10 @@ unsafe extern "system" fn window_proc(
     } else if uint == WM_TIMER {
         if wparam.0 == HOOK_WATCHDOG_TIMER {
             hook_watchdog_tick();
+        } else if wparam.0 == SETTLE_TIMER {
+            // SAFETY: a timer of this very window.
+            let _ = unsafe { KillTimer(Some(hwnd), SETTLE_TIMER) };
+            settle_button();
         }
     } else if uint == WM_WTSSESSION_CHANGE {
         match wparam.0 as u32 {
@@ -828,6 +952,7 @@ unsafe extern "system" fn window_proc(
                 HOST_LOCKED.set(true);
                 HOST_MODIFIERS.with_borrow_mut(HashSet::clear);
                 abandon_press();
+                update_button(PrimaryButton::locked);
                 if let Some(pos) = ACTIVE_CLIENT.take() {
                     log::info!("host session locked mid-capture; releasing");
                     let _ = try_send_event(pos, CaptureEvent::AutoRelease);
@@ -837,6 +962,8 @@ unsafe extern "system" fn window_proc(
             }
             WTS_SESSION_UNLOCK => {
                 HOST_LOCKED.set(false);
+                /* the desktop may not be back yet */
+                settle_button_in(CANCEL_GRACE);
                 log::info!("host session unlocked");
             }
             _ => {}

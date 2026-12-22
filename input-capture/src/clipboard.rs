@@ -256,8 +256,10 @@ impl ClipboardMonitor {
                 // since last tick. This is the canonical clipboard-
                 // monitor optimization (Maccy / Alfred / Paste all
                 // do it). Single integer compare per idle tick.
+                // L10: the fake has its own change marker below, so the real
+                // pasteboard counter must not gate (or even be read) then.
                 #[cfg(target_os = "macos")]
-                if !pasteboard_change_count_advanced() {
+                if fake.is_none() && !pasteboard_change_count_advanced() {
                     continue;
                 }
 
@@ -313,7 +315,7 @@ impl ClipboardMonitor {
                             if let Ok(text) = read_text(&mut clipboard, fake) {
                                 *last_content_clone2.lock().unwrap() = Some(text);
                             }
-                            if is_concealed_clipboard() {
+                            if concealed_clipboard(fake.is_some()) {
                                 log::debug!(
                                     "clipboard file change suppressed (concealed pasteboard type)"
                                 );
@@ -367,7 +369,7 @@ impl ClipboardMonitor {
                         last_change_elapsed,
                     );
                     let (concealed, suppressed) = if needs_decision {
-                        let concealed = is_concealed_clipboard();
+                        let concealed = concealed_clipboard(fake.is_some());
                         let suppressed = if concealed {
                             None
                         } else {
@@ -403,6 +405,7 @@ impl ClipboardMonitor {
                         *last_content = Some(current_text.clone());
                         *last_change = Some(Instant::now());
                     }
+                    let completed = decision.completes_poll();
                     match decision {
                         PollDecision::Unchanged => {}
                         PollDecision::Debounced => {
@@ -427,7 +430,7 @@ impl ClipboardMonitor {
                             let _ = event_tx_clone2.blocking_send(event);
                         }
                     }
-                    true
+                    completed
                 })
                 .await
                 .unwrap_or(false);
@@ -490,11 +493,34 @@ impl ClipboardMonitor {
 
 /// Resolve symlinks (e.g. `/var` → `/private/var`) so file lists we
 /// wrote compare equal to what the pasteboard hands back.
+#[cfg(not(windows))]
 fn canonical_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     paths
         .into_iter()
         .map(|p| p.canonicalize().unwrap_or(p))
         .collect()
+}
+
+/// Resolve the folders only: a copied symlink or junction must stay the link
+/// itself instead of turning into its target.
+#[cfg(windows)]
+fn canonical_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let resolved = path
+                .parent()
+                .zip(path.file_name())
+                .and_then(|(parent, name)| Some(parent.canonicalize().ok()?.join(name)));
+            resolved.unwrap_or(path)
+        })
+        .collect()
+}
+
+/// Concealed-type probe that never reads the real pasteboard while the L10
+/// fake clipboard is active (the fake has no concealed types).
+fn concealed_clipboard(fake_active: bool) -> bool {
+    !fake_active && is_concealed_clipboard()
 }
 
 /// macOS password managers stamp `org.nspasteboard.ConcealedType`
@@ -636,6 +662,16 @@ impl PollDecision {
         }
     }
 
+    /// False when the change marker (Windows sequence number, fake file
+    /// stamp) must stay uncommitted so the next tick reads again. A debounced
+    /// change is not consumed yet; committing the marker would lose it. On
+    /// macOS the change count is consumed before the read, so this only
+    /// affects Windows and the fake clipboard; `last_content` is untouched
+    /// by `Debounced`, so the retry emits at most once.
+    fn completes_poll(self) -> bool {
+        !matches!(self, Self::Debounced)
+    }
+
     /// True when this decision must advance `last_content` /
     /// `last_change` in the caller. Both `Suppressed` and `Emit`
     /// are state-changing — the focus-race fix lives here.
@@ -647,6 +683,53 @@ impl PollDecision {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn copied_links_keep_their_own_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::create_dir(root.join("target")).unwrap();
+        std::fs::write(root.join("target").join("a.txt"), "a").unwrap();
+        // Relative names, because `cmd` does not take `\\?\` paths. Junctions
+        // need no administrator.
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J", "link", "target"])
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+
+        let copied = ["target", "link", r"link\a.txt"].map(|name| dir.path().join(name));
+        let paths = canonical_paths(copied.to_vec());
+        assert_eq!(paths[0], root.join("target"));
+        assert_eq!(paths[1], root.join("link"), "not its target");
+        assert_eq!(paths[2], root.join("target").join("a.txt"));
+        // Stable, or our own clipboard writes would be offered back.
+        assert_eq!(canonical_paths(paths.clone()), paths);
+        std::fs::remove_dir(root.join("link")).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_root_stays_as_it_is() {
+        let root = vec![PathBuf::from(r"C:\")];
+        assert_eq!(canonical_paths(root.clone()), root);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn copied_links_are_resolved_on_macos() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("target");
+        std::fs::write(&target, "a").unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert_eq!(
+            canonical_paths(vec![link]),
+            [target.canonicalize().unwrap()]
+        );
+    }
 
     #[test]
     fn classify_unchanged_when_text_matches_last_content() {
@@ -727,6 +810,18 @@ mod tests {
     /// the caller to advance `last_content`. If this assert
     /// fails, the regression we hit live (1Password password
     /// leaks on Ghostty alt-tab after copy) is back.
+    #[test]
+    fn only_debounced_leaves_the_change_marker_uncommitted() {
+        assert!(!PollDecision::Debounced.completes_poll());
+        for d in [
+            PollDecision::Unchanged,
+            PollDecision::Suppressed,
+            PollDecision::Emit,
+        ] {
+            assert!(d.completes_poll());
+        }
+    }
+
     #[test]
     fn suppressed_decision_advances_state() {
         let d = PollDecision::classify(
@@ -871,6 +966,12 @@ mod fake_clipboard_tests {
         ));
         assert!(slot.is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fake_clipboard_is_never_reported_concealed() {
+        // Must hold on every platform, whatever the real pasteboard holds.
+        assert!(!concealed_clipboard(true));
     }
 
     #[test]

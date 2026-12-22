@@ -37,6 +37,16 @@ pub(crate) enum Source {
     Relay { offer_id: u64, upstream: Upstream },
 }
 
+impl Source {
+    /// What a notice calls it, if known.
+    pub(crate) fn subject(&self) -> Option<String> {
+        match self {
+            Self::Local(paths) => Some(subject_of(paths)),
+            Self::Relay { .. } => None,
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Offers(VecDeque<(u64, Instant, String, Source)>);
 impl Offers {
@@ -80,21 +90,10 @@ impl FileTransfer {
         true
     }
 
-    /// Without the peer's name; goes away once the service passes it.
-    pub(crate) fn receive_drop(
-        &self,
-        id: u64,
-        upstream: Upstream,
-        expected: Option<String>,
-        local_point: Option<(f64, f64)>,
-    ) {
-        self.receive_drop_named(id, upstream, expected, local_point, String::new());
-    }
-
     /// Fetch dropped files and put them where the button was released:
     /// `local_point` if the release happened here, else the cursor.
     /// `peer_name` is only shown to the user.
-    pub(crate) fn receive_drop_named(
+    pub(crate) fn receive_drop(
         &self,
         id: u64,
         upstream: Upstream,
@@ -102,20 +101,52 @@ impl FileTransfer {
         local_point: Option<(f64, f64)>,
         peer_name: String,
     ) {
+        let ctx = self.ctx.clone();
+        let notices = self.drop_notices(peer_name, None);
         // L09 comes first: a test instance must not look at the real desktop.
         let place = match test_drop_dir() {
             Some(dir) => Place::Test(dir),
             None => match platform::drop_point(local_point) {
                 Some(point) => Place::Point(point),
-                None => return,
+                None => {
+                    let e = io::Error::other("cannot read the cursor position");
+                    return conclude(Err(e), &notices);
+                }
             },
         };
-        let ctx = self.ctx.clone();
         self.rt().spawn(async move {
-            let notices = Notices::new(peer_name);
             let result = receive(&ctx, id, &upstream, expected, place, &notices).await;
             conclude(result, &notices);
         });
+    }
+
+    /// The user dropped files of the computer called `peer_name` here, but
+    /// they can't be fetched: it is no longer `connected`, or receiving files
+    /// from it is turned off.
+    pub(crate) fn drop_refused(&self, connected: bool, peer_name: String) {
+        let e = if connected {
+            io::Error::other("receiving files from this computer is turned off")
+        } else {
+            io::Error::new(io::ErrorKind::NotConnected, "the computer disconnected")
+        };
+        conclude(Err(e), &self.drop_notices(peer_name, None));
+    }
+
+    /// The user dropped files on the computer called `peer_name`, which did
+    /// not get to know. `subject` as from [`Source::subject`].
+    pub(crate) fn drop_not_sent(&self, subject: Option<String>, peer_name: String) {
+        let e = failure::error(Reason::NotSent);
+        conclude(Err(e), &self.drop_notices(peer_name, subject));
+    }
+
+    /// Notices about one drop, named after its preview if need be.
+    fn drop_notices(&self, peer_name: String, subject: Option<String>) -> Notices {
+        let notices = self.ctx.notices(peer_name);
+        let shown = SHOWN.take();
+        if let Some(subject) = subject.or(shown) {
+            notices.set_subject(subject);
+        }
+        notices
     }
 }
 
@@ -139,7 +170,8 @@ pub(super) async fn serve<W: AsyncWrite + Unpin>(
 ) -> io::Result<()> {
     match source {
         Source::Local(paths) => {
-            archive::write_archive(&paths, out, &mut (), archive::LinkMode::Emit).await?;
+            // Links have to be sent for the receiver to refuse them.
+            send_local(ctx, &paths, out, &mut (), archive::LinkMode::Mark).await?;
         }
         Source::Relay { offer_id, upstream } => {
             let mut stream = open_stream(ctx, &upstream, offer_id, REQ_DRAG_FETCH_V1, None).await?;
@@ -171,6 +203,32 @@ fn test_drop_dir() -> Option<PathBuf> {
     Some(std::path::absolute(&dir).unwrap_or(dir))
 }
 
+/// What the preview showed last. A drop says nothing about its contents, but
+/// it ends the drag whose preview was just being refreshed.
+static SHOWN: Shown = Shown(Mutex::new(None));
+
+struct Shown(Mutex<Option<(String, Instant)>>);
+
+impl Shown {
+    const VALID: Duration = Duration::from_secs(3);
+
+    fn set(&self, image: &DragPreview) {
+        // How a drag without a preview is shown, see `file_drag::preview`.
+        let placeholder = image.count == 1 && !image.folder && image.name == "文件";
+        let subject = match image.count {
+            _ if placeholder => None,
+            1 => Some(quoted(&image.name)),
+            count => Some(format!("{count} items")),
+        };
+        *self.0.lock().unwrap() = subject.map(|subject| (subject, Instant::now()));
+    }
+
+    fn take(&self) -> Option<String> {
+        let (subject, at) = self.0.lock().unwrap().take()?;
+        (at.elapsed() < Self::VALID).then_some(subject)
+    }
+}
+
 /// The icon and name that follow the cursor, drawn by a child process.
 #[derive(Default)]
 pub(crate) struct Preview {
@@ -184,6 +242,7 @@ pub(crate) struct Preview {
 
 impl Preview {
     pub(crate) fn show(&mut self, image: &DragPreview) {
+        SHOWN.set(image);
         // Test instances (L09, dummy capture) must not draw on the real desktop.
         let isolated = test_drop_dir().is_some() || input_capture::dummy_backend_active();
         self.show_with(image, isolated);
@@ -307,8 +366,8 @@ async fn receive(
 
 /// Fetch offer `id` into a staging directory and hand it to `target`.
 /// Whatever goes wrong, the target folder keeps only complete entries and
-/// the staging directory goes away, unless the error carries a reason that
-/// says the files were saved instead.
+/// the staging directory goes away, unless the error says that the files
+/// were kept ([`failure::files_kept`]).
 pub(super) async fn receive_into(
     ctx: &Arc<Ctx>,
     id: u64,
@@ -343,7 +402,7 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
         Target::App(_) | Target::Unsupported(_) => None,
     };
     let mut progress = OnceAt::new(NOTIFY_START_BYTES, || {
-        notices.receiving(&arriving(&dir), None);
+        notices.receiving(arriving(&dir), None);
     });
     let unpacked = tokio::time::timeout(
         Duration::from_secs(3600),
@@ -355,7 +414,7 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
         return Err(io::Error::other("没有可投递的文件"));
     }
     let count = roots.len();
-    notices.set_subject(&roots);
+    notices.set_subject(subject_of(&roots));
     match target {
         Target::Folder(dir) => {
             let (left, result) =
@@ -363,21 +422,20 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
             if let Err(e) = result {
                 // What is out already is complete and stays there.
                 log::warn!("只放好了 {count} 项中的 {} 项", count - left.len());
-                notices.set_subject(&left);
+                notices.set_subject(subject_of(&left));
                 return Err(e);
             }
         }
         Target::App(app) => {
             let result = platform::deliver(app, &dir, &roots).await;
-            // 浏览器和聊天软件可能在拖放结束后才开始读取文件。
-            if result.is_ok() {
-                staging.keep();
-            } else if result
-                .as_ref()
-                .is_err_and(|e| failure::reason_of(e).is_some())
-            {
-                staging.keep();
-                notices.renamed(&renames);
+            match &result {
+                // 浏览器和聊天软件可能在拖放结束后才开始读取文件。
+                Ok(()) => staging.keep(),
+                Err(e) if failure::files_kept(e) => {
+                    staging.keep();
+                    notices.renamed(&renames);
+                }
+                Err(_) => {}
             }
             result?;
         }
@@ -395,15 +453,21 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
     Ok(Delivered { count, renames })
 }
 
+/// Receive folder for files that didn't make it to where they were dropped,
+/// and for files handed to apps.
+fn drops_root() -> Option<PathBuf> {
+    Some(cache_root()?.join("drops"))
+}
+
 /// Name for a transfer still running: archives don't announce their
 /// contents, so go by what has arrived in `staging`.
-fn arriving(staging: &Path) -> String {
+fn arriving(staging: &Path) -> Option<String> {
     let entries: Vec<PathBuf> = std::fs::read_dir(staging)
         .map(|dir| dir.flatten().map(|entry| entry.path()).collect())
         .unwrap_or_default();
     match entries.as_slice() {
-        [only] => subject_of(std::slice::from_ref(only)),
-        _ => UNKNOWN_SUBJECT.to_owned(),
+        [only] => Some(subject_of(std::slice::from_ref(only))),
+        _ => None,
     }
 }
 
@@ -433,7 +497,7 @@ impl Staging {
 
     /// Directory in the receive folder.
     async fn in_drops() -> io::Result<Self> {
-        let root = platform::drops_root().ok_or_else(|| io::Error::other("没有缓存目录"))?;
+        let root = drops_root().ok_or_else(|| io::Error::other("没有缓存目录"))?;
         let create = async {
             tokio::fs::create_dir_all(&root).await?;
             let pruned = root.clone();
@@ -650,7 +714,12 @@ mod tests {
     #[tokio::test]
     async fn test_folder_replaces_the_desktop_and_stays_clean_on_failure() {
         let cert = Certificate::generate_self_signed(["x".to_owned()]).unwrap();
-        let (ctx, _events) = Ctx::new(cert, Default::default());
+        let (ctx, _events) = Ctx::new(
+            cert,
+            Default::default(),
+            Default::default(),
+            Output::captured().0,
+        );
         let dir = tempfile::tempdir().unwrap();
         // Bound but not accepting transfers: closed right away.
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -730,7 +799,7 @@ mod tests {
             &[src.path().to_owned()],
             &mut data,
             &mut (),
-            archive::LinkMode::Emit,
+            archive::LinkMode::Mark,
         )
         .await
         .unwrap();
@@ -786,5 +855,29 @@ mod tests {
         kept.keep();
         drop(kept);
         assert_eq!(entries(dir.path()).len(), 1);
+    }
+
+    #[test]
+    fn the_last_preview_names_the_drop_once() {
+        let shown = Shown(Mutex::default());
+        let show = |name: &str, folder, count| {
+            shown.set(&DragPreview {
+                name: name.into(),
+                folder,
+                count,
+            });
+        };
+        show("a.txt", false, 1);
+        assert_eq!(shown.take().unwrap(), "\u{201c}a.txt\u{201d}");
+        assert_eq!(shown.take(), None);
+        show("a.txt", false, 3);
+        assert_eq!(shown.take().unwrap(), "3 items");
+        // Stands for "unknown", and hides what was there before.
+        show("a.txt", false, 1);
+        show("文件", false, 1);
+        assert_eq!(shown.take(), None);
+        show("文件", true, 1);
+        shown.0.lock().unwrap().as_mut().unwrap().1 -= Shown::VALID;
+        assert_eq!(shown.take(), None);
     }
 }

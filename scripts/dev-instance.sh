@@ -44,6 +44,10 @@ usage() {
                     可选，传给实例：把这张图当作本机壁纸（仅供测试）。
   ROAMKEY_NO_WALLPAPER
                     可选，传给实例：当作取不到壁纸，广播里不带壁纸色块（仅供测试）。
+  ROAMKEY_TEST_DROP_DIR / ROAMKEY_FAKE_CLIPBOARD / ROAMKEY_TEST_FILE_LOG
+                    可选，原样传给实例（L09、L10、L11）。设了 ROAMKEY_FAKE_CLIPBOARD 时不加
+                    ROAMKEY_NO_CLIPBOARD=1，start 改为在日志里确认假剪贴板那一句，
+                    没出现就停掉实例；与 ROAMKEY_DEV_REAL_CLIPBOARD=1 同时设置时拒绝启动。
   以上变量（含 ROAMKEY_DEVICE_NAME）没设置（或为空）就不传给实例。
   ROAMKEY_DEV_REAL_CLIPBOARD
                     默认不设置。实例默认带 ROAMKEY_NO_CLIPBOARD=1：不监视、不写入系统剪贴板，
@@ -112,8 +116,13 @@ import socket, sys
 p = int(sys.argv[1])
 for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
     s = socket.socket(socket.AF_INET, kind)
+    if kind == socket.SOCK_STREAM:
+        # 与程序自己的监听一致：刚关闭的连接（TIME_WAIT）不算占用，仍在监听的照样算
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("0.0.0.0", p))
+        if kind == socket.SOCK_STREAM:
+            s.listen(1)
     except OSError:
         sys.exit(0)
     finally:
@@ -123,9 +132,12 @@ PY
 }
 
 # 确认实例日志里有剪贴板隔离生效的那条 info 日志；没有就停掉实例并报错。
+# 设了 ROAMKEY_FAKE_CLIPBOARD（L10）时查的是假剪贴板那一句。
 # 日志级别被调到 warn 以上时 info 不会出现，无法检查，只给提示。
 check_isolation() {
     local name=$1 pid=$2 marker='clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)'
+    [ -n "${ROAMKEY_FAKE_CLIPBOARD:-}" ] \
+        && marker='clipboard replaced by ROAMKEY_FAKE_CLIPBOARD (test isolation)'
     local i
     for i in $(seq 1 30); do   # 日志可能稍晚才写入，最多约 3 秒
         grep -qF "$marker" "$LOG" && return 0
@@ -159,6 +171,10 @@ cmd_start() {
     [ -x "$bin" ] || die "找不到可执行文件：$bin。请先自行构建（cargo build -p roamkey），或用 ROAMKEY_BIN 指定"
     command -v python3 >/dev/null || die "需要 python3 检查端口"
 
+    if [ -n "${ROAMKEY_FAKE_CLIPBOARD:-}" ] && [ "${ROAMKEY_DEV_REAL_CLIPBOARD:-}" = 1 ]; then
+        die "ROAMKEY_FAKE_CLIPBOARD 与 ROAMKEY_DEV_REAL_CLIPBOARD=1 互相矛盾，拒绝启动"
+    fi
+
     local old
     old=$(read_pid || true)
     if alive "$old" && pid_is_instance "$old"; then
@@ -188,13 +204,15 @@ cmd_start() {
     local v
     for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
         ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
-        ROAMKEY_LOG_LEVEL; do
+        ROAMKEY_LOG_LEVEL ROAMKEY_TEST_DROP_DIR ROAMKEY_FAKE_CLIPBOARD ROAMKEY_TEST_FILE_LOG; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done
     # 默认隔离系统剪贴板；只有明确要求才放开
     local isolated=1
     if [ "${ROAMKEY_DEV_REAL_CLIPBOARD:-}" = 1 ]; then
         isolated=0
+    elif [ -n "${ROAMKEY_FAKE_CLIPBOARD:-}" ]; then
+        :   # L10 replaces the clipboard itself; ROAMKEY_NO_CLIPBOARD would override it
     else
         extra_env+=("ROAMKEY_NO_CLIPBOARD=1")
     fi

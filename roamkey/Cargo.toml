@@ -72,6 +72,8 @@ if-watch = { version = "3.2", features = ["tokio"] }
 mdns-sd = "0.19"
 netdev = "0.43"
 hostname = "0.4"
+# Dual-stack file-transfer listener (IPV6_V6ONLY off); same major as tokio's.
+socket2 = "0.6"
 # NFC for received file names (src/file_transfer/names.rs).
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # Wallpaper thumbnail decoding (src/wallpaper.rs). WebP is left out on
