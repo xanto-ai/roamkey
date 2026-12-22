@@ -1,3 +1,5 @@
+#[allow(dead_code)] // 003-R3
+mod arrangement_canvas;
 mod authorization_window;
 mod client_object;
 mod client_row;
@@ -6,6 +8,8 @@ mod device_tile;
 mod fingerprint_window;
 mod glyph_font;
 mod i18n;
+#[allow(dead_code)] // 003-R3
+mod identify_overlay;
 mod key_object;
 mod key_row;
 #[cfg(target_os = "linux")]

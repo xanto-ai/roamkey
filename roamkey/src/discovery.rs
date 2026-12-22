@@ -30,11 +30,14 @@ use std::{
     collections::{BTreeMap, HashMap},
     net::{IpAddr, Ipv4Addr},
     rc::Rc,
+    time::Duration,
 };
 
 use local_channel::mpsc::Sender;
 use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo};
-use roamkey_ipc::{DeviceOs, IfaceKind, LocalIdentity, Role, group::normalize_fingerprint};
+use roamkey_ipc::{
+    DeviceOs, IfaceKind, LocalIdentity, Role, group::normalize_fingerprint, thumb::Thumb,
+};
 use tokio::task::{JoinHandle, spawn_local};
 
 use crate::{
@@ -58,9 +61,20 @@ const TXT_OS_KEY: &str = "os";
 const TXT_ROLE_KEY: &str = "role";
 const TXT_OWNER_KEY: &str = "owner";
 const TXT_JOIN_KEY: &str = "join";
-/// RFC 6763 caps one TXT string (`key=value`) at 255 bytes; stay one
-/// under so neither reading of the library's limit can truncate it.
-const TXT_ENTRY_MAX: usize = 254;
+/// Wallpaper colour blocks (`Thumb::to_wp`, contracts 4.1).
+const TXT_WP_KEY: &str = "wp";
+/// Discovery round of a host (data-model E04), decimal `u32`.
+const TXT_ROUND_KEY: &str = "r";
+/// `name` is cut to this many bytes in the advertisement (contracts 4.2).
+const TXT_NAME_MAX: usize = 63;
+/// Estimated TXT size above which `wp` is left out, so the whole
+/// advertisement stays well under one Ethernet frame (contracts 4.2).
+const TXT_BUDGET: usize = 900;
+/// After the wallpaper changes, the service is re-registered anyway this
+/// long after the change, and again twice as long after (contracts 4.3):
+/// the library announces only twice per registration, and a lost
+/// multicast packet would otherwise leave peers with the old wallpaper.
+const WALLPAPER_REANNOUNCE_MS: [u64; 2] = [20_000, 40_000];
 /// Number of fingerprint hex digits in the instance name.
 const INSTANCE_FP_DIGITS: usize = 8;
 
@@ -324,12 +338,11 @@ fn build_registration(
     }
     let instance = match published {
         Some(p) => {
-            let name_budget = TXT_ENTRY_MAX - TXT_NAME_KEY.len() - 1;
             props.insert(TXT_VERSION_KEY.to_string(), ADVERT_VERSION.to_string());
             props.insert(TXT_FP_KEY.to_string(), p.fingerprint.clone());
             props.insert(
                 TXT_NAME_KEY.to_string(),
-                truncate_to_boundary(&p.name, name_budget).to_string(),
+                truncate_to_boundary(&p.name, TXT_NAME_MAX).to_string(),
             );
             props.insert(TXT_OS_KEY.to_string(), os_str(p.os).to_string());
             props.insert(
@@ -344,6 +357,10 @@ fn build_registration(
                 TXT_JOIN_KEY.to_string(),
                 join_str(p.content.join).to_string(),
             );
+            // Only a host has a discovery round to announce.
+            if let (Role::Host, Some(round)) = (p.content.role, p.content.round) {
+                props.insert(TXT_ROUND_KEY.to_string(), round.to_string());
+            }
             instance_name(host, &p.fingerprint)
         }
         None => host.to_string(),
@@ -375,13 +392,14 @@ fn plan_registration(
     port: u16,
     published: Option<&Published>,
     network: Option<&NetworkSnapshot>,
+    wallpaper: Option<&Thumb>,
 ) -> Result<Registration, NotReady> {
     let network = network.ok_or(NotReady::NoSnapshot)?;
     let primary = choose_primary(published, network.default_ipv4).ok_or(NotReady::NoPrimary)?;
     // Advertise *every* physical-interface address (so a dual-homed
     // peer surfaces all of them via discovery, no hand-pinning), each
     // tagged with its interface kind in a `if_<ip>` TXT key.
-    Ok(build_registration(
+    let mut reg = build_registration(
         host,
         port,
         primary,
@@ -389,7 +407,83 @@ fn plan_registration(
         network.kinds.clone(),
         network.default_kind.unwrap_or(IfaceKind::Other),
         published,
-    ))
+    );
+    // Legacy content (no fingerprint yet) never carries a wallpaper.
+    if let (Some(_), Some(wallpaper)) = (published, wallpaper) {
+        add_wallpaper(&mut reg.props, wallpaper);
+    }
+    Ok(reg)
+}
+
+/// Estimated size of the TXT record: each entry is `1 + len(key) + 1 +
+/// len(value)` bytes (length byte, `key=value`).
+fn txt_size(props: &BTreeMap<String, String>) -> usize {
+    props.iter().map(|(k, v)| 1 + k.len() + 1 + v.len()).sum()
+}
+
+/// Add `wp` unless the record would then exceed [`TXT_BUDGET`]; returns
+/// whether it was added. Nothing else is ever dropped: the wallpaper is
+/// the only optional entry, peers draw a gradient without it.
+fn add_wallpaper(props: &mut BTreeMap<String, String>, wallpaper: &Thumb) -> bool {
+    let value = wallpaper.to_wp();
+    if txt_size(props) + 1 + TXT_WP_KEY.len() + 1 + value.len() > TXT_BUDGET {
+        return false;
+    }
+    props.insert(TXT_WP_KEY.to_string(), value);
+    true
+}
+
+/// When to re-register by force after a wallpaper change. Pure: the
+/// caller passes the time (milliseconds since the change).
+#[derive(Debug, Default)]
+struct ForcedReannounce {
+    /// How many of [`WALLPAPER_REANNOUNCE_MS`] have been served.
+    done: usize,
+}
+
+impl ForcedReannounce {
+    /// When the next forced re-register is due, if any are left.
+    fn next_due(&self) -> Option<u64> {
+        WALLPAPER_REANNOUNCE_MS.get(self.done).copied()
+    }
+
+    /// Whether to re-register now; if so it counts as done. Arriving
+    /// late past several due times yields one re-register, not a burst.
+    fn poll(&mut self, since_change_ms: u64) -> bool {
+        let due = WALLPAPER_REANNOUNCE_MS
+            .iter()
+            .filter(|&&at| since_change_ms >= at)
+            .count();
+        let fire = due > self.done;
+        self.done = self.done.max(due);
+        fire
+    }
+}
+
+/// Re-register the latest service at the forced times. A local task, so
+/// nothing blocks; it ends after the last one.
+fn spawn_reannounce(
+    daemon: ServiceDaemon,
+    latest: Rc<RefCell<Option<ServiceInfo>>>,
+) -> JoinHandle<()> {
+    spawn_local(async move {
+        let start = tokio::time::Instant::now();
+        let mut schedule = ForcedReannounce::default();
+        while let Some(due) = schedule.next_due() {
+            tokio::time::sleep_until(start + Duration::from_millis(due)).await;
+            let elapsed = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            if !schedule.poll(elapsed) {
+                continue;
+            }
+            let info = latest.borrow().clone();
+            if let Some(info) = info {
+                log::debug!("mdns: re-announcing after a wallpaper change");
+                if let Err(e) = daemon.register(info) {
+                    log::warn!("mdns: forced re-register failed: {e}");
+                }
+            }
+        }
+    })
 }
 
 /// Whether `new` has to be (re-)registered: only when it differs from
@@ -558,10 +652,33 @@ fn classify(obs: &ObservedService, own_fp: Option<&str>) -> Observed {
         addresses: order_addresses(primary, &obs.addresses),
         port: obs.port,
         disputed: false,
-        // `wp` and `r` are parsed with T033.
-        wallpaper: None,
-        round: None,
+        wallpaper: parse_wallpaper(&obs.txt),
+        round: parse_round(&obs.txt),
     }))
+}
+
+/// `wp` of a peer; absent or unusable reads as no wallpaper. Peers can
+/// send anything, so the value is only handed to the strict decoder.
+fn parse_wallpaper(txt: &HashMap<String, String>) -> Option<Thumb> {
+    let raw = txt.get(TXT_WP_KEY)?;
+    let thumb = Thumb::from_wp(raw);
+    if thumb.is_none() {
+        log::debug!("mdns: ignoring unusable wp ({} bytes)", raw.len());
+    }
+    thumb
+}
+
+/// `r` of a peer: plain decimal digits that fit a `u32`. Anything else
+/// reads as no round (the group treats that like round 0).
+fn parse_round(txt: &HashMap<String, String>) -> Option<u32> {
+    let raw = txt.get(TXT_ROUND_KEY)?;
+    let round = (!raw.is_empty() && raw.len() <= 10 && raw.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| raw.parse::<u32>().ok())
+        .flatten();
+    if round.is_none() {
+        log::debug!("mdns: ignoring unusable r ({} bytes)", raw.len());
+    }
+    round
 }
 
 // ===== who claims which fingerprint (pure) =============================
@@ -787,6 +904,17 @@ pub(crate) struct Discovery {
     /// Latest interface snapshot, taken off the runtime by the service
     /// ([`Self::set_network`]). Nothing is registered before the first.
     network: Option<NetworkSnapshot>,
+    /// Wallpaper colour blocks of this computer, published as `wp`.
+    wallpaper: Option<Thumb>,
+    /// The "wallpaper left out: too large" message was logged already
+    /// (reset once it fits again), so periodic refreshes don't repeat it.
+    wp_skip_logged: bool,
+    /// The service as last registered; the forced re-registers after a
+    /// wallpaper change send this, never an older copy.
+    latest_info: Rc<RefCell<Option<ServiceInfo>>>,
+    /// Timer task for the forced re-registers; aborted on a new change
+    /// and on shutdown.
+    reannounce_task: Option<JoinHandle<()>>,
     /// Background task that consumes browse events. Aborted when
     /// discovery is disabled or torn down.
     browse_task: Option<JoinHandle<()>>,
@@ -817,7 +945,7 @@ impl Discovery {
             own_fp: Rc::new(RefCell::new(None)),
             claims: Rc::new(RefCell::new(ClaimBook::default())),
         };
-        Self::inert(port, ctx, None, None)
+        Self::inert(port, ctx, None, None, None)
     }
 
     /// Start the daemon, browse, and register what is already known.
@@ -826,6 +954,7 @@ impl Discovery {
         ctx: BrowseCtx,
         published: Option<Published>,
         network: Option<NetworkSnapshot>,
+        wallpaper: Option<Thumb>,
     ) -> Self {
         match ServiceDaemon::new() {
             Ok(daemon) => {
@@ -836,6 +965,10 @@ impl Discovery {
                     last_registration: None,
                     published,
                     network,
+                    wallpaper,
+                    wp_skip_logged: false,
+                    latest_info: Rc::new(RefCell::new(None)),
+                    reannounce_task: None,
                     browse_task,
                     port,
                     ctx,
@@ -845,7 +978,7 @@ impl Discovery {
             }
             Err(e) => {
                 log::warn!("mdns ServiceDaemon::new failed: {e}; discovery disabled");
-                Self::inert(port, ctx, published, network)
+                Self::inert(port, ctx, published, network, wallpaper)
             }
         }
     }
@@ -855,6 +988,7 @@ impl Discovery {
         ctx: BrowseCtx,
         published: Option<Published>,
         network: Option<NetworkSnapshot>,
+        wallpaper: Option<Thumb>,
     ) -> Self {
         Self {
             daemon: None,
@@ -862,6 +996,10 @@ impl Discovery {
             last_registration: None,
             published,
             network,
+            wallpaper,
+            wp_skip_logged: false,
+            latest_info: Rc::new(RefCell::new(None)),
+            reannounce_task: None,
             browse_task: None,
             port,
             ctx,
@@ -884,6 +1022,7 @@ impl Discovery {
             self.port,
             self.published.as_ref(),
             self.network.as_ref(),
+            self.wallpaper.as_ref(),
         ) {
             Ok(reg) => reg,
             Err(NotReady::NoSnapshot) => {
@@ -898,6 +1037,7 @@ impl Discovery {
                 return;
             }
         };
+        self.log_wallpaper_budget(&reg);
         if !needs_reregister(self.last_registration.as_ref(), &reg) {
             return;
         }
@@ -925,8 +1065,9 @@ impl Discovery {
                 let _ = daemon.unregister(old);
             }
         }
-        match daemon.register(info) {
+        match daemon.register(info.clone()) {
             Ok(()) => {
+                *self.latest_info.borrow_mut() = Some(info);
                 log::info!(
                     "mdns: registered {fullname} on {addresses:?}:{port} (primary {primary})",
                     addresses = reg.addresses,
@@ -937,6 +1078,41 @@ impl Discovery {
                 self.last_registration = Some(reg);
             }
             Err(e) => log::warn!("mdns register failed: {e}"),
+        }
+    }
+
+    /// Log (once per episode) that the wallpaper did not fit the budget.
+    fn log_wallpaper_budget(&mut self, reg: &Registration) {
+        let skipped = self.wallpaper.is_some()
+            && self.published.is_some()
+            && !reg.props.contains_key(TXT_WP_KEY);
+        if skipped && !self.wp_skip_logged {
+            log::warn!(
+                "mdns: advertisement over {TXT_BUDGET} bytes ({} without wallpaper); \
+                 publishing without the wallpaper",
+                txt_size(&reg.props)
+            );
+        }
+        self.wp_skip_logged = skipped;
+    }
+
+    /// Set (or clear) this computer's wallpaper colour blocks, published
+    /// as `wp`. Registers at once when the content changed, and forces a
+    /// re-registration 20 s and 40 s later even if nothing else changed
+    /// (contracts 4.3). A no-op when the wallpaper is the same.
+    // 003-R3: T044 calls this from the 20 s wallpaper check.
+    #[allow(dead_code)] // 003-R3
+    pub(crate) fn set_wallpaper(&mut self, wallpaper: Option<Thumb>) {
+        if self.wallpaper == wallpaper {
+            return;
+        }
+        self.wallpaper = wallpaper;
+        self.register();
+        if let Some(task) = self.reannounce_task.take() {
+            task.abort();
+        }
+        if let Some(daemon) = self.daemon.clone() {
+            self.reannounce_task = Some(spawn_reannounce(daemon, self.latest_info.clone()));
         }
     }
 
@@ -1048,6 +1224,7 @@ impl Discovery {
                 self.ctx.clone(),
                 self.published.clone(),
                 self.network.clone(),
+                self.wallpaper.clone(),
             );
         } else {
             self.shutdown();
@@ -1062,6 +1239,10 @@ impl Discovery {
             let _ = daemon.shutdown();
         }
         self.last_registration = None;
+        *self.latest_info.borrow_mut() = None;
+        if let Some(task) = self.reannounce_task.take() {
+            task.abort();
+        }
         if let Some(task) = self.browse_task.take() {
             task.abort();
         }
@@ -1595,7 +1776,7 @@ mod tests {
             ],
         );
         let p = published("Sample Desk");
-        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net), None).unwrap();
         let get = |k: &str| reg.props.get(k).map(String::as_str);
         assert_eq!(get("primary"), Some("192.0.2.10"));
         assert_eq!(get("if_192.0.2.10"), Some("wired"));
@@ -1610,7 +1791,7 @@ mod tests {
     fn nothing_is_registered_before_the_first_snapshot() {
         let p = published("Sample Desk");
         assert_eq!(
-            plan_registration("sample-host", 4331, Some(&p), None),
+            plan_registration("sample-host", 4331, Some(&p), None, None),
             Err(NotReady::NoSnapshot)
         );
     }
@@ -1619,14 +1800,14 @@ mod tests {
     fn no_default_route_skips_unless_a_lan_address_is_published() {
         let net = snapshot(None, &[("192.0.2.11", IfaceKind::WiFi)]);
         assert_eq!(
-            plan_registration("sample-host", 4331, None, Some(&net)),
+            plan_registration("sample-host", 4331, None, Some(&net), None),
             Err(NotReady::NoPrimary)
         );
         let p = Published {
             address: Some(Ipv4Addr::new(192, 0, 2, 11)),
             ..published("Sample Desk")
         };
-        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        let reg = plan_registration("sample-host", 4331, Some(&p), Some(&net), None).unwrap();
         assert_eq!(
             reg.props.get("primary").map(String::as_str),
             Some("192.0.2.11")
@@ -1637,9 +1818,10 @@ mod tests {
     fn only_a_changed_snapshot_or_content_reregisters() {
         let p = published("Sample Desk");
         let net = snapshot(Some("192.0.2.10"), &[("192.0.2.10", IfaceKind::Wired)]);
-        let first = plan_registration("sample-host", 4331, Some(&p), Some(&net)).unwrap();
+        let first = plan_registration("sample-host", 4331, Some(&p), Some(&net), None).unwrap();
         // Same snapshot and content (e.g. the periodic refresh): nothing.
-        let again = plan_registration("sample-host", 4331, Some(&p), Some(&net.clone())).unwrap();
+        let again =
+            plan_registration("sample-host", 4331, Some(&p), Some(&net.clone()), None).unwrap();
         assert!(!needs_reregister(Some(&first), &again));
         // A new address on the network: re-register, same instance.
         let grown = snapshot(
@@ -1649,13 +1831,14 @@ mod tests {
                 ("192.0.2.12", IfaceKind::WiFi),
             ],
         );
-        let moved = plan_registration("sample-host", 4331, Some(&p), Some(&grown)).unwrap();
+        let moved = plan_registration("sample-host", 4331, Some(&p), Some(&grown), None).unwrap();
         assert!(needs_reregister(Some(&first), &moved));
         assert_eq!(moved.instance, first.instance);
         // A role change with the same snapshot: re-register.
         let mut standby = p.clone();
         standby.content.role = Role::Standby;
-        let role = plan_registration("sample-host", 4331, Some(&standby), Some(&net)).unwrap();
+        let role =
+            plan_registration("sample-host", 4331, Some(&standby), Some(&net), None).unwrap();
         assert!(needs_reregister(Some(&first), &role));
     }
 
@@ -2102,5 +2285,388 @@ mod tests {
         ));
         // Removal is case-insensitive like the library's names.
         assert!(single(book.removed(&FAKE.to_uppercase())).is_none());
+    }
+
+    // ----- wallpaper, round and size budget (T033) -----------------------
+
+    fn thumb(seed: u8) -> Thumb {
+        let mut px = [0u8; 120];
+        for (i, b) in px.iter_mut().enumerate() {
+            *b = seed.wrapping_add(i as u8);
+        }
+        Thumb::new(px)
+    }
+
+    fn net_with(addrs: &[(&str, IfaceKind)]) -> NetworkSnapshot {
+        snapshot(Some("192.0.2.10"), addrs)
+    }
+
+    fn plan(p: &Published, wp: Option<&Thumb>) -> Registration {
+        let net = net_with(&[("192.0.2.10", IfaceKind::Wired)]);
+        plan_registration("sample-host", 4331, Some(p), Some(&net), wp).unwrap()
+    }
+
+    fn host_published(round: Option<u32>) -> Published {
+        let mut p = published("Sample Desk");
+        p.content.role = Role::Host;
+        p.content.round = round;
+        p
+    }
+
+    #[test]
+    fn without_wallpaper_and_round_the_keys_are_exactly_the_old_ones() {
+        // Same content as before this change: no `wp`, no `r`, and the
+        // short name is untouched.
+        let reg = plan(&host_published(None), None);
+        let keys: Vec<&str> = reg.props.keys().map(String::as_str).collect();
+        assert_eq!(
+            keys,
+            vec![
+                "fp",
+                "if_192.0.2.10",
+                "join",
+                "name",
+                "os",
+                "owner",
+                "primary",
+                "role",
+                "v"
+            ]
+        );
+        assert_eq!(reg, registration_via_build(&host_published(None)));
+        // A wallpaper with legacy content (nothing published yet) is not
+        // written either.
+        let net = net_with(&[("192.0.2.10", IfaceKind::Wired)]);
+        let legacy = plan_registration("h", 1, None, Some(&net), Some(&thumb(1))).unwrap();
+        let keys: Vec<&str> = legacy.props.keys().map(String::as_str).collect();
+        assert_eq!(keys, vec!["if_192.0.2.10", "primary"]);
+    }
+
+    fn registration_via_build(p: &Published) -> Registration {
+        let mut kinds = HashMap::new();
+        kinds.insert(ip("192.0.2.10"), IfaceKind::Wired);
+        build_registration(
+            "sample-host",
+            4331,
+            Ipv4Addr::new(192, 0, 2, 10),
+            vec![ip("192.0.2.10")],
+            kinds,
+            IfaceKind::Wired,
+            Some(p),
+        )
+    }
+
+    #[test]
+    fn wallpaper_is_published_as_wp() {
+        let t = thumb(3);
+        let reg = plan(&host_published(None), Some(&t));
+        let wp = reg.props.get("wp").unwrap();
+        assert_eq!(wp.len(), 161);
+        assert_eq!(Thumb::from_wp(wp), Some(t.clone()));
+        // Any role publishes it.
+        let mut member = host_published(None);
+        member.content.role = Role::Member;
+        assert!(plan(&member, Some(&t)).props.contains_key("wp"));
+        // A different wallpaper is different content: re-registered.
+        let first = plan(&host_published(None), Some(&t));
+        assert!(needs_reregister(
+            Some(&first),
+            &plan(&host_published(None), Some(&thumb(4)))
+        ));
+        assert!(!needs_reregister(
+            Some(&first),
+            &plan(&host_published(None), Some(&t))
+        ));
+    }
+
+    #[test]
+    fn round_is_published_only_by_a_host() {
+        let reg = plan(&host_published(Some(7)), None);
+        assert_eq!(reg.props.get("r").map(String::as_str), Some("7"));
+        let reg = plan(&host_published(Some(u32::MAX)), None);
+        assert_eq!(reg.props.get("r").map(String::as_str), Some("4294967295"));
+        let mut member = host_published(Some(7));
+        member.content.role = Role::Member;
+        assert!(!plan(&member, None).props.contains_key("r"));
+        let mut standby = host_published(Some(7));
+        standby.content.role = Role::Standby;
+        assert!(!plan(&standby, None).props.contains_key("r"));
+        assert!(!plan(&host_published(None), None).props.contains_key("r"));
+    }
+
+    #[test]
+    fn name_is_cut_to_63_bytes_on_a_char_boundary() {
+        for name in [
+            "漫".repeat(100),
+            "😀".repeat(40),
+            "é".repeat(60),
+            "a".repeat(200),
+        ] {
+            let reg = registration(Some(&published(&name)));
+            let cut = reg.props.get("name").unwrap();
+            assert!(cut.len() <= 63, "{} bytes", cut.len());
+            assert!(name.starts_with(cut.as_str()));
+            assert!(cut.len() >= 60, "cut too early: {} bytes", cut.len());
+        }
+        // 4-byte characters: 15 fit (60 bytes), not 16 (64).
+        let reg = registration(Some(&published(&"😀".repeat(40))));
+        assert_eq!(reg.props["name"].len(), 60);
+        // Exactly 63 bytes is kept whole; short names are untouched.
+        let exact = "a".repeat(63);
+        assert_eq!(registration(Some(&published(&exact))).props["name"], exact);
+        assert_eq!(
+            registration(Some(&published("Sample Desk"))).props["name"],
+            "Sample Desk"
+        );
+    }
+
+    /// The largest legal content outside the interfaces (research R10).
+    fn worst_case_published() -> Published {
+        Published {
+            fingerprint: fp(1),
+            name: "x".repeat(200),
+            os: DeviceOs::Windows,
+            address: None,
+            content: AdvertContent {
+                role: Role::Member,
+                owner: Some(fp(9)),
+                join: JoinMode::Ask,
+                round: Some(u32::MAX),
+            },
+        }
+    }
+
+    fn many_v6(n: usize) -> Vec<(String, IfaceKind)> {
+        (0..n)
+            .map(|i| {
+                (
+                    format!("2001:0db8:85a3:0000:0000:8a2e:0370:{:04x}", 0x7000 + i),
+                    IfaceKind::WiFi,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn wallpaper_is_left_out_when_the_record_exceeds_900_bytes() {
+        let p = worst_case_published();
+        let t = thumb(5);
+        // Few interfaces: fits, and the total is within the budget.
+        let reg = plan(&p, Some(&t));
+        assert!(reg.props.contains_key("wp"));
+        assert!(txt_size(&reg.props) <= TXT_BUDGET);
+        // Many interfaces with 49-byte IPv6 entries: without `wp` the
+        // record is already large, `wp` is dropped, nothing else is.
+        let owned = many_v6(20);
+        let addrs: Vec<(&str, IfaceKind)> = owned.iter().map(|(a, k)| (a.as_str(), *k)).collect();
+        let net = net_with(&addrs);
+        let big = plan_registration("sample-host", 1, Some(&p), Some(&net), Some(&t)).unwrap();
+        let bare = plan_registration("sample-host", 1, Some(&p), Some(&net), None).unwrap();
+        assert!(!big.props.contains_key("wp"));
+        assert_eq!(big, bare);
+        assert!(txt_size(&big.props) + 165 > TXT_BUDGET);
+    }
+
+    #[test]
+    fn the_budget_boundary_is_exact() {
+        let t = thumb(6);
+        let mut props = BTreeMap::new();
+        // 165 bytes for `wp` itself; fill the rest up to exactly 900.
+        props.insert("k".to_string(), "v".repeat(900 - 165 - 3));
+        assert_eq!(txt_size(&props), 900 - 165);
+        assert!(add_wallpaper(&mut props.clone(), &t));
+        props.insert("k".to_string(), "v".repeat(900 - 165 - 3 + 1));
+        assert!(!add_wallpaper(&mut props, &t));
+        assert!(!props.contains_key("wp"));
+    }
+
+    #[test]
+    fn worst_case_without_interfaces_is_about_510_bytes() {
+        // research R10: everything but the interfaces, `wp` included,
+        // is at most 510 bytes (our own `name` is capped at 63 now).
+        let p = worst_case_published();
+        let reg = plan(&p, Some(&thumb(7)));
+        let without_if: usize = reg
+            .props
+            .iter()
+            .filter(|(k, _)| !k.starts_with("if_"))
+            .map(|(k, v)| 1 + k.len() + 1 + v.len())
+            .sum();
+        assert!(without_if <= 510, "{without_if}");
+    }
+
+    #[test]
+    fn five_dual_stack_interfaces_fit_with_the_wallpaper() {
+        // The budget's design point: 5 interfaces, one IPv4 and one IPv6
+        // each, worst-case other content, wallpaper still fits.
+        let mut owned: Vec<(String, IfaceKind)> = (0..5)
+            .map(|i| (format!("198.51.100.{}", 100 + i), IfaceKind::Wired))
+            .collect();
+        owned.extend((0..5).map(|i| {
+            (
+                format!("2001:0db8:85a3:0000:0000:8a2e:0370:{:04x}", 0x7000 + i),
+                IfaceKind::Wired,
+            )
+        }));
+        let addrs: Vec<(&str, IfaceKind)> = owned.iter().map(|(a, k)| (a.as_str(), *k)).collect();
+        let net = net_with(&addrs);
+        let mut p = worst_case_published();
+        p.name = "x".repeat(63);
+        let reg =
+            plan_registration("sample-host", 1, Some(&p), Some(&net), Some(&thumb(8))).unwrap();
+        assert!(reg.props.contains_key("wp"));
+        assert!(txt_size(&reg.props) <= TXT_BUDGET);
+    }
+
+    #[test]
+    fn forced_reannounce_fires_at_20_and_40_seconds() {
+        let mut r = ForcedReannounce::default();
+        assert_eq!(r.next_due(), Some(20_000));
+        assert!(!r.poll(0));
+        assert!(!r.poll(19_999));
+        assert!(r.poll(20_000));
+        assert!(!r.poll(20_001), "once per due time");
+        assert_eq!(r.next_due(), Some(40_000));
+        assert!(!r.poll(39_999));
+        assert!(r.poll(40_000));
+        assert_eq!(r.next_due(), None);
+        assert!(!r.poll(100_000));
+    }
+
+    #[test]
+    fn a_late_poll_fires_once_not_twice() {
+        let mut r = ForcedReannounce::default();
+        assert!(r.poll(45_000));
+        assert!(!r.poll(45_001));
+        assert_eq!(r.next_due(), None);
+    }
+
+    #[test]
+    fn forced_reannounce_bypasses_the_unchanged_content_check() {
+        // `needs_reregister` says no for identical content; the forced
+        // path does not consult it (it re-sends the stored service).
+        let a = plan(&host_published(None), Some(&thumb(1)));
+        let b = plan(&host_published(None), Some(&thumb(1)));
+        assert!(!needs_reregister(Some(&a), &b));
+        let code = include_str!("discovery.rs")
+            .split(concat!("#[cfg(", "test)]"))
+            .next()
+            .unwrap();
+        let task = code
+            .split("fn spawn_reannounce")
+            .nth(1)
+            .and_then(|s| s.split("\n}\n").next())
+            .unwrap();
+        assert!(!task.contains("needs_reregister"));
+    }
+
+    fn txt_with(extra: &[(&str, &str)]) -> ObservedService {
+        let mut txt = v1_txt(&fp(2));
+        txt.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        observed_v1(txt)
+    }
+
+    fn advert_of(obs: &ObservedService) -> Advert {
+        match classify(obs, None) {
+            Observed::V1(a) => *a,
+            other => panic!("expected v1, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn wp_and_r_are_read_from_the_advertisement() {
+        let t = thumb(9);
+        let a = advert_of(&txt_with(&[("wp", &t.to_wp()), ("r", "12")]));
+        assert_eq!(a.wallpaper, Some(t));
+        assert_eq!(a.round, Some(12));
+        // Absent: none, and the rest is unaffected.
+        let a = advert_of(&observed_v1(v1_txt(&fp(2))));
+        assert_eq!(a.wallpaper, None);
+        assert_eq!(a.round, None);
+        assert_eq!(a.name, "Sample Desk");
+    }
+
+    #[test]
+    fn unusable_wp_reads_as_none_and_keeps_the_rest() {
+        let good = thumb(9).to_wp();
+        let bad_chars = good.replace('A', "!");
+        let wrong_version = format!("2{}", &good[1..]);
+        let non_ascii = format!("1{}", "é".repeat(80)); // 161 bytes, not ASCII
+        let huge = "A".repeat(100_000);
+        let cases = [
+            "",
+            "1",
+            &good[..160],
+            &format!("{good}A"),
+            &bad_chars,
+            &wrong_version,
+            &non_ascii,
+            &huge,
+        ];
+        for bad in cases {
+            let a = advert_of(&txt_with(&[("wp", bad), ("r", "3")]));
+            assert_eq!(a.wallpaper, None, "{:?}", bad.get(..8));
+            assert_eq!(a.round, Some(3));
+            assert_eq!(a.name, "Sample Desk");
+            assert_eq!(a.role, Role::Member);
+            assert_eq!(a.addresses, vec![ip("192.0.2.20"), ip("192.0.2.10")]);
+        }
+    }
+
+    #[test]
+    fn unusable_r_reads_as_none_and_keeps_the_rest() {
+        let t = thumb(9);
+        let huge = "9".repeat(100_000);
+        for bad in [
+            "",
+            "x",
+            "-1",
+            "+5",
+            " 5",
+            "5 ",
+            "1.5",
+            "4294967296",
+            "0x10",
+            "٣",
+            &huge,
+        ] {
+            let a = advert_of(&txt_with(&[("r", bad), ("wp", &t.to_wp())]));
+            assert_eq!(a.round, None, "{:?}", bad.get(..8));
+            assert_eq!(a.wallpaper, Some(t.clone()));
+        }
+        assert_eq!(advert_of(&txt_with(&[("r", "0")])).round, Some(0));
+        assert_eq!(
+            advert_of(&txt_with(&[("r", "4294967295")])).round,
+            Some(u32::MAX)
+        );
+        assert_eq!(advert_of(&txt_with(&[("r", "007")])).round, Some(7));
+    }
+
+    #[test]
+    fn wallpaper_and_round_do_not_make_claims_disputed() {
+        let mut book = ClaimBook::default();
+        let a = advert_of(&txt_with(&[("r", "1")]));
+        let mut b = a.clone();
+        b.wallpaper = Some(thumb(1));
+        b.round = Some(2);
+        book.resolved("one._roamkey._udp.local.", a);
+        book.resolved("two._roamkey._udp.local.", b);
+        let view = book.view(&fp(2)).unwrap();
+        assert!(!view.disputed);
+    }
+
+    #[test]
+    fn published_wp_and_r_round_trip_through_the_parser() {
+        let t = thumb(11);
+        let reg = plan(&host_published(Some(5)), Some(&t));
+        let txt: Vec<(&str, &str)> = reg
+            .props
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
+        let a = advert_of(&observed(&txt));
+        assert_eq!(a.wallpaper, Some(t));
+        assert_eq!(a.round, Some(5));
+        assert_eq!(a.role, Role::Host);
     }
 }

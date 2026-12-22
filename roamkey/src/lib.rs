@@ -33,6 +33,8 @@ pub mod roles;
 #[allow(dead_code)] // 003-R3
 mod route;
 pub mod service;
+#[allow(dead_code)] // 003-R3
+mod wallpaper;
 #[cfg(windows)]
 pub mod windows_console;
 

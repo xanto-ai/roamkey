@@ -72,6 +72,13 @@ if-watch = { version = "3.2", features = ["tokio"] }
 mdns-sd = "0.19"
 netdev = "0.43"
 hostname = "0.4"
+# Wallpaper thumbnail decoding (src/wallpaper.rs). WebP is left out on
+# purpose: only the formats system wallpapers actually use.
+image = { version = "0.25", default-features = false, features = [
+    "jpeg",
+    "png",
+    "bmp",
+] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.148"
@@ -85,11 +92,28 @@ windows = { version = "0.61.2", features = [
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tempfile = "3"
 core-graphics = { version = "0.25.0", features = ["highsierra"] }
+# Wallpaper lookup and decoding (src/wallpaper/macos.rs). Same versions
+# input-capture and roamkey-gtk already use.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = [
+    "NSArray",
+    "NSData",
+    "NSDictionary",
+    "NSString",
+    "NSURL",
+] }
+objc2-app-kit = { version = "0.3", features = [
+    "NSBitmapImageRep",
+    "NSImageRep",
+    "NSScreen",
+    "NSWorkspace",
+] }
 
 [features]
 default = [

@@ -13,7 +13,7 @@
 - 实例脚本默认给实例设置 `ROAMKEY_NO_CLIPBOARD=1`，实例不读写系统剪贴板。白天不得关掉这个隔离；每次验证开始前先看实例日志确认它生效。
 - 需要填地址时用默认路由所在网卡的地址，不要用隧道网卡的地址。
 - 界面不启动应用本体，用 `cargo run -p roamkey-gtk --example ui_snapshot -- <画面名> <输出.png>` 出图。
-- 实例的壁纸：每份用 `ROAMKEY_WALLPAPER_FILE` 指向 `specs/003-screen-arrangement/acceptance/` 下的一张样本图（自己生成的色块图或公开授权的风景图，不用用户的照片）；要测"取不到"时用 `ROAMKEY_NO_WALLPAPER=1`。
+- 实例的壁纸：每份用 `ROAMKEY_WALLPAPER_FILE` 指向 `specs/003-screen-arrangement/acceptance/` 下的一张样本图（自己生成的色块图或公开授权的风景图，不用用户的照片）；要测"取不到"时用 `ROAMKEY_NO_WALLPAPER=1`。样本图是 `wallpaper-warm.jpg`、`wallpaper-cool.png`、`wallpaper-busy.png`（很花）、`wallpaper-white.png`（纯白）、`wallpaper-green.bmp`，都由代码画出。**先把要用的样本拷到实例目录（`$ROAMKEY_DEV_BASE` 下）再让变量指过去**：macOS 上取壁纸不读外接卷、"桌面""文稿""下载"、iCloud 等位置，测试用的变量同样受这条规则约束（T035），仓库放在外接卷上时直接指向仓库里的文件会被判为取不到；拷出来的那一份也正好用来测"换壁纸"（覆盖它）。
 - 实例的虚拟桌面：每份用 `ROAMKEY_DUMMY_SCREEN` 指定尺寸；要核对比例时各份取不同的分辨率（例如 `1920x1080`、`2560x1440`、`1280x800`）。
 - 质量门：`cargo fmt --all -- --check` 无差异；`cargo clippy --workspace --all-targets --all-features` 相对 T001 记录的基线不新增告警；`cargo build --workspace`、`cargo test --workspace` 通过。三种 Windows 编译检查（做法与 `specs/002-host-home-discovery/acceptance.md` 第 1 节相同）：
   - `cargo check --target x86_64-pc-windows-msvc -p roamkey-input-event -p roamkey-proto -p roamkey-ipc -p roamkey-input-capture -p roamkey-input-emulation`

@@ -3,7 +3,7 @@ use crate::emulation_test::TestEmulationArgs;
 use clap::{Parser, Subcommand, ValueEnum};
 use notify::{EventKind, RecommendedWatcher, Watcher};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env::{self, VarError};
 use std::fmt::Display;
 use std::fs::{self, File};
@@ -16,12 +16,14 @@ use toml;
 use toml_edit::{self, DocumentMut};
 
 use roamkey_cli::CliArgs;
+use roamkey_ipc::arrangement::{Arrangement, Cell};
+use roamkey_ipc::group::normalize_fingerprint;
 use roamkey_ipc::{
-    ClipboardSuppression, ConnectionMode, CrossingModifier, DEFAULT_PORT, IncomingPeerConfig,
-    Position, Role,
+    ClipboardSuppression, ConnectionMode, CrossingModifier, DEFAULT_PORT, DeviceOs,
+    IncomingPeerConfig, Position, Role,
 };
 
-use crate::group::GroupSettings;
+use crate::group::{GroupSettings, GroupStore, MemberInfo, StoredArrangement};
 
 use input_event::scancode::{
     self,
@@ -228,6 +230,51 @@ struct ConfigToml {
     /// The user disconnected from the host; no automatic joining until
     /// they act. Absent means no; only `true` is written.
     suspended: Option<bool>,
+    /// Host: computers removed, ignored or deleted in the settings; not
+    /// listed until the next discovery round (data-model E04). Absent
+    /// when empty.
+    #[serde(default)]
+    dismissed: Option<Vec<String>>,
+    /// Host: discovery round. Absent means 0.
+    #[serde(default)]
+    discover_round: Option<u32>,
+    /// Member: host fingerprint -> the round in which it removed this
+    /// computer. Absent when empty.
+    #[serde(default)]
+    declined_rounds: Option<BTreeMap<String, u32>>,
+    /// Old host: fingerprint of the new host while a hand-over runs.
+    #[serde(default)]
+    handover_to: Option<String>,
+    /// New host: members inherited with the hand-over that count as
+    /// allowed until their connection exists. Absent when empty.
+    #[serde(default)]
+    handover_approved: Option<Vec<String>>,
+    /// The screen arrangement (data-model E01). Absent when there is none.
+    #[serde(default)]
+    arrangement: Option<TomlArrangement>,
+}
+
+/// `[arrangement]` (data-model E01).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+struct TomlArrangement {
+    #[serde(default)]
+    epoch: u32,
+    #[serde(default)]
+    seq: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    cell: Vec<TomlCell>,
+}
+
+/// `[[arrangement.cell]]` (data-model E02).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct TomlCell {
+    fp: String,
+    x: i32,
+    y: i32,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    os: Option<DeviceOs>,
 }
 
 /// Role of a configuration without a `role` key (research R02): outgoing
@@ -272,6 +319,192 @@ impl ConfigToml {
         self.owner_name = settings.owner_name.filter(|n| !n.is_empty());
         self.require_join_confirm = settings.require_join_confirm.then_some(true);
         self.suspended = settings.suspended.then_some(true);
+    }
+}
+
+/// Key prefix for connections without fingerprint while an arrangement is
+/// computed (data-model E02); never written to `[arrangement]`.
+const LEGACY_KEY_PREFIX: &str = "legacy:";
+
+/// Normalize fingerprints, dropping (and logging) the malformed ones.
+fn normalized_set<'a>(items: impl IntoIterator<Item = &'a String>) -> BTreeSet<String> {
+    items
+        .into_iter()
+        .filter_map(|raw| {
+            let norm = normalize_fingerprint(raw);
+            if norm.is_none() {
+                log::warn!("config file: ignoring a malformed fingerprint");
+            }
+            norm
+        })
+        .collect()
+}
+
+/// The side of the host whose neighbouring cell is `cell`, if any.
+fn host_side(cell: Cell) -> Option<Position> {
+    [
+        Position::Left,
+        Position::Right,
+        Position::Top,
+        Position::Bottom,
+    ]
+    .into_iter()
+    .find(|side| Cell::ORIGIN.step(*side) == cell)
+}
+
+impl ConfigToml {
+    /// The persisted part of the feature 003 state. Malformed fingerprints
+    /// are dropped.
+    fn group_store(&self) -> GroupStore {
+        let arrangement = self.arrangement.as_ref().map(|a| {
+            let mut info = BTreeMap::new();
+            let mut cells = Vec::new();
+            for c in &a.cell {
+                let Some(fp) = normalize_fingerprint(&c.fp) else {
+                    log::warn!(
+                        "config file: ignoring an arrangement cell with a malformed fingerprint"
+                    );
+                    continue;
+                };
+                if !c.name.is_empty() || c.os.is_some() {
+                    info.insert(
+                        fp.clone(),
+                        MemberInfo {
+                            name: c.name.clone(),
+                            os: c.os,
+                        },
+                    );
+                }
+                cells.push((fp, Cell::new(c.x, c.y)));
+            }
+            StoredArrangement {
+                epoch: a.epoch,
+                seq: a.seq,
+                cells: cells.into_iter().collect(),
+                info,
+            }
+        });
+        GroupStore {
+            arrangement,
+            dismissed: normalized_set(self.dismissed.iter().flatten()),
+            discover_round: self.discover_round.unwrap_or(0),
+            declined_rounds: self
+                .declined_rounds
+                .iter()
+                .flatten()
+                .filter_map(|(k, r)| normalize_fingerprint(k).map(|k| (k, *r)))
+                .collect(),
+            handover_to: self.handover_to.as_deref().and_then(normalize_fingerprint),
+            handover_approved: normalized_set(self.handover_approved.iter().flatten()),
+        }
+    }
+
+    /// Replace the feature 003 keys; keys at their default are not written.
+    fn set_group_store(&mut self, store: GroupStore) {
+        self.arrangement = store.arrangement.map(|a| TomlArrangement {
+            epoch: a.epoch,
+            seq: a.seq,
+            cell: a
+                .cells
+                .iter()
+                .map(|(fp, cell)| {
+                    let info = a.info.get(fp);
+                    TomlCell {
+                        fp: fp.to_string(),
+                        x: cell.x,
+                        y: cell.y,
+                        name: info.map(|i| i.name.clone()).unwrap_or_default(),
+                        os: info.and_then(|i| i.os),
+                    }
+                })
+                .collect(),
+        });
+        self.dismissed =
+            (!store.dismissed.is_empty()).then(|| store.dismissed.into_iter().collect());
+        self.discover_round = (store.discover_round != 0).then_some(store.discover_round);
+        self.declined_rounds = (!store.declined_rounds.is_empty()).then_some(store.declined_rounds);
+        self.handover_to = store.handover_to;
+        self.handover_approved = (!store.handover_approved.is_empty())
+            .then(|| store.handover_approved.into_iter().collect());
+    }
+
+    /// Build the arrangement of a host configuration that predates it
+    /// (data-model section 4). Returns whether anything changed.
+    ///
+    /// Runs only for a host without `[arrangement]` and with at least one
+    /// connection; writing `[arrangement]` (even holding just the host) is
+    /// what makes it happen once. Connections with a fingerprint go into
+    /// `[arrangement]`, the others get their own `cell`; `position` is set
+    /// to the host side a connection touches, and kept otherwise.
+    fn migrate_legacy_arrangement(&mut self, host: &str) -> bool {
+        if self.arrangement.is_some() || self.group_settings().role != Role::Host {
+            return false;
+        }
+        let Some(host) = normalize_fingerprint(host) else {
+            log::warn!("config file: cannot build the arrangement without the host fingerprint");
+            return false;
+        };
+        let Some(clients) = self.clients.as_mut().filter(|c| !c.is_empty()) else {
+            return false;
+        };
+
+        // One key per connection; repeated fingerprints and the host's own
+        // are left alone (`from_legacy_sides` ignores them as well).
+        let mut seen = BTreeSet::from([host.clone()]);
+        let mut keyed: Vec<(usize, String)> = Vec::new();
+        for (i, client) in clients.iter().enumerate() {
+            let key = match client.fingerprint.as_deref().map(normalize_fingerprint) {
+                Some(Some(fp)) => fp,
+                _ => format!("{LEGACY_KEY_PREFIX}{i}"),
+            };
+            if seen.insert(key.clone()) {
+                keyed.push((i, key));
+            }
+        }
+        let sides: Vec<(String, Position)> = keyed
+            .iter()
+            .map(|(i, key)| (key.clone(), clients[*i].position.unwrap_or_default()))
+            .collect();
+        let full = Arrangement::from_legacy_sides(&host, &sides);
+
+        // Only fingerprints are stored in `[arrangement]`, as computed: it may
+        // be split until the manual connections are placed back (E03), the
+        // same as `GroupState` saves it. Those keep their cell in their entry.
+        let stored: Arrangement = full
+            .iter()
+            .filter(|(key, _)| !key.starts_with(LEGACY_KEY_PREFIX))
+            .map(|(key, cell)| (key.to_string(), cell))
+            .collect();
+
+        for (i, key) in &keyed {
+            let client = &mut clients[*i];
+            let Some(cell) = full.get(key) else { continue };
+            if key.starts_with(LEGACY_KEY_PREFIX) {
+                client.cell = Some([cell.x, cell.y]);
+            }
+            match host_side(cell) {
+                Some(side) if client.position.unwrap_or_default() != side => {
+                    client.position = Some(side);
+                }
+                _ => {}
+            }
+        }
+
+        self.arrangement = Some(TomlArrangement {
+            epoch: 0,
+            seq: 1,
+            cell: stored
+                .iter()
+                .map(|(fp, cell)| TomlCell {
+                    fp: fp.to_string(),
+                    x: cell.x,
+                    y: cell.y,
+                    name: String::new(),
+                    os: None,
+                })
+                .collect(),
+        });
+        true
     }
 }
 
@@ -333,6 +566,11 @@ struct TomlClient {
     /// only `true` is written.
     #[serde(default)]
     entered: Option<bool>,
+    /// Grid cell `[x, y]` of an old manual connection without fingerprint
+    /// (data-model E03). Connections with a fingerprint live in
+    /// `[arrangement]`.
+    #[serde(default)]
+    cell: Option<[i32; 2]>,
 }
 
 impl ConfigToml {
@@ -595,6 +833,8 @@ pub struct ConfigClient {
     pub managed: bool,
     /// See [`roamkey_ipc::ClientConfig::entered`].
     pub entered: bool,
+    /// Grid cell of an old manual connection without fingerprint.
+    pub cell: Option<Cell>,
 }
 
 impl From<TomlClient> for ConfigClient {
@@ -619,6 +859,7 @@ impl From<TomlClient> for ConfigClient {
         let fingerprint = toml.fingerprint;
         let managed = toml.managed.unwrap_or(false);
         let entered = toml.entered.unwrap_or(false);
+        let cell = toml.cell.map(|[x, y]| Cell::new(x, y));
         Self {
             ips,
             hostname,
@@ -638,6 +879,7 @@ impl From<TomlClient> for ConfigClient {
             fingerprint,
             managed,
             entered,
+            cell,
         }
     }
 }
@@ -694,6 +936,7 @@ impl From<ConfigClient> for TomlClient {
         let fingerprint = client.fingerprint;
         let managed = client.managed.then_some(true);
         let entered = client.entered.then_some(true);
+        let cell = client.cell.map(|c| [c.x, c.y]);
         Self {
             hostname,
             host_name,
@@ -714,6 +957,7 @@ impl From<ConfigClient> for TomlClient {
             fingerprint,
             managed,
             entered,
+            cell,
         }
     }
 }
@@ -900,6 +1144,38 @@ impl Config {
         self.config_toml
             .get_or_insert_with(Default::default)
             .set_group_settings(settings);
+    }
+
+    /// Arrangement, dismissed computers, rounds and hand-over marks
+    /// (contracts section 7). Defaults when nothing is stored.
+    #[allow(dead_code)] // 003-R3
+    pub fn group_store(&self) -> GroupStore {
+        self.config_toml
+            .as_ref()
+            .map(ConfigToml::group_store)
+            .unwrap_or_default()
+    }
+
+    /// Store everything [`Self::group_store`] reads. Keys at their default
+    /// are not written. Does not touch the file; call [`Self::write_back`].
+    #[allow(dead_code)] // 003-R3
+    pub fn set_group_store(&mut self, store: GroupStore) {
+        self.config_toml
+            .get_or_insert_with(Default::default)
+            .set_group_store(store);
+    }
+
+    /// First start of a host configuration without `[arrangement]`: build
+    /// it from the connections' `position` (data-model section 4).
+    /// `host` is this computer's fingerprint. Returns whether the
+    /// configuration changed, in which case the caller saves it right
+    /// away. Later calls return false because `[arrangement]` exists.
+    /// Nothing is written to disk here.
+    #[allow(dead_code)] // 003-R3
+    pub fn migrate_legacy_arrangement(&mut self, host: &str) -> bool {
+        self.config_toml
+            .as_mut()
+            .is_some_and(|c| c.migrate_legacy_arrangement(host))
     }
 
     /// public key fingerprints authorized for connection, with each
@@ -1150,6 +1426,7 @@ mod connection_mode_tests {
             fingerprint: None,
             managed: false,
             entered: false,
+            cell: None,
         }
     }
 
@@ -2111,5 +2388,468 @@ mod legacy_import_tests {
             fs::read_to_string(new_dir.join(CERT_FILE_NAME)).unwrap(),
             LEGACY_CERT
         );
+    }
+}
+
+#[cfg(test)]
+mod arrangement_config_tests {
+    use super::*;
+
+    /// A well-formed fake fingerprint: 32 bytes counting up from `n`.
+    fn fp(n: u8) -> String {
+        (0..32u8)
+            .map(|i| format!("{:02x}", n.wrapping_add(i)))
+            .collect::<Vec<_>>()
+            .join(":")
+    }
+
+    fn parse(text: &str) -> ConfigToml {
+        toml::from_str(text).expect("parse config.toml")
+    }
+
+    /// Serialize the way `Config::write_back` does and parse it again.
+    fn save_and_reload(config: &ConfigToml) -> (String, ConfigToml) {
+        let text = toml_edit::ser::to_string_pretty(config).expect("serialize config");
+        let reloaded = parse(&text);
+        (text, reloaded)
+    }
+
+    fn client(position: &str, fingerprint: Option<String>) -> String {
+        let mut text = format!(
+            "[[clients]]\nhostname = \"sample-{position}.local\"\nposition = \"{position}\"\n"
+        );
+        if let Some(fp) = fingerprint {
+            text.push_str(&format!("fingerprint = \"{fp}\"\n"));
+        }
+        text
+    }
+
+    fn host() -> String {
+        fp(200)
+    }
+
+    fn full_store() -> GroupStore {
+        GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 3,
+                seq: 41,
+                cells: [
+                    (host(), Cell::new(0, 0)),
+                    (fp(1), Cell::new(1, 0)),
+                    (fp(2), Cell::new(-1, 0)),
+                ]
+                .into_iter()
+                .collect(),
+                info: BTreeMap::from([(
+                    fp(1),
+                    MemberInfo {
+                        name: "sample-mini".into(),
+                        os: Some(DeviceOs::Macos),
+                    },
+                )]),
+            }),
+            dismissed: BTreeSet::from([fp(5), fp(6)]),
+            discover_round: 7,
+            declined_rounds: BTreeMap::from([(fp(8), 7)]),
+            handover_to: Some(fp(9)),
+            handover_approved: BTreeSet::from([fp(1), fp(2)]),
+        }
+    }
+
+    #[test]
+    fn defaults_are_not_written_and_old_config_is_unchanged() {
+        let mut config = ConfigToml::default();
+        config.set_group_store(GroupStore::default());
+        let (text, reloaded) = save_and_reload(&config);
+        for key in [
+            "arrangement",
+            "dismissed",
+            "discover_round",
+            "declined_rounds",
+            "handover_to",
+            "handover_approved",
+            "cell",
+        ] {
+            assert!(!text.contains(key), "{key} written: {text}");
+        }
+        assert_eq!(reloaded, ConfigToml::default());
+        assert_eq!(reloaded.group_store(), GroupStore::default());
+
+        // An old configuration passes through read and write untouched.
+        let old = parse(&format!(
+            "{}\n{}",
+            client("left", None),
+            client("right", None)
+        ));
+        let mut again = old.clone();
+        let store = again.group_store();
+        again.set_group_store(store);
+        assert_eq!(again, old);
+        let (text, _) = save_and_reload(&old);
+        assert!(!text.contains("cell"), "{text}");
+    }
+
+    #[test]
+    fn all_new_keys_roundtrip() {
+        let mut config = ConfigToml::default();
+        config.set_group_store(full_store());
+        let (text, reloaded) = save_and_reload(&config);
+        assert!(text.contains("[arrangement]"), "{text}");
+        assert!(text.contains("[[arrangement.cell]]"), "{text}");
+        assert!(text.contains("[declined_rounds]"), "{text}");
+        assert!(text.contains("handover_approved"), "{text}");
+        assert_eq!(reloaded, config);
+        assert_eq!(reloaded.group_store(), full_store());
+
+        // Written again after reading, the file does not change.
+        let mut second = reloaded.clone();
+        second.set_group_store(reloaded.group_store());
+        assert_eq!(save_and_reload(&second).0, text);
+    }
+
+    #[test]
+    fn arrangement_without_epoch_and_seq_reads_zero_and_zero_is_written() {
+        let text = format!(
+            "[arrangement]\n[[arrangement.cell]]\nfp = \"{}\"\nx = 0\ny = 0\n",
+            host()
+        );
+        let store = parse(&text).group_store();
+        let stored = store.arrangement.expect("arrangement");
+        assert_eq!((stored.epoch, stored.seq), (0, 0));
+        assert!(stored.info.is_empty());
+
+        // Epoch and seq are meaningful at 0 once there is an arrangement.
+        let mut config = ConfigToml::default();
+        config.set_group_store(GroupStore {
+            arrangement: Some(StoredArrangement {
+                cells: [(host(), Cell::ORIGIN)].into_iter().collect(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let (written, _) = save_and_reload(&config);
+        assert!(
+            written.contains("epoch = 0") && written.contains("seq = 0"),
+            "{written}"
+        );
+    }
+
+    #[test]
+    fn dismissed_ignored_computer_survives_restart() {
+        let mut config = ConfigToml::default();
+        let mut store = config.group_store();
+        store.dismissed.insert(fp(40));
+        config.set_group_store(store);
+        let (text, reloaded) = save_and_reload(&config);
+        assert!(text.contains("dismissed"), "{text}");
+        assert!(reloaded.group_store().dismissed.contains(&fp(40)));
+
+        // Clearing it (a new discovery round) removes the key again.
+        let mut store = reloaded.group_store();
+        store.dismissed.clear();
+        store.discover_round += 1;
+        let mut cleared = reloaded;
+        cleared.set_group_store(store);
+        let (text, reloaded) = save_and_reload(&cleared);
+        assert!(!text.contains("dismissed"), "{text}");
+        assert_eq!(reloaded.group_store().discover_round, 1);
+    }
+
+    #[test]
+    fn uppercase_and_malformed_fingerprints_are_normalized_or_dropped() {
+        let upper = fp(40).to_uppercase();
+        let config = parse(&format!(
+            "dismissed = [\"{upper}\", \"not-a-fingerprint\"]\nhandover_to = \"bogus\"\n"
+        ));
+        let store = config.group_store();
+        assert_eq!(store.dismissed, BTreeSet::from([fp(40)]));
+        assert_eq!(store.handover_to, None);
+    }
+
+    #[test]
+    fn older_release_reads_the_new_config() {
+        // What a release without these keys deserializes: a few of the
+        // old keys, no `deny_unknown_fields`.
+        #[derive(Deserialize, Debug)]
+        #[allow(dead_code)]
+        struct OldClient {
+            hostname: Option<String>,
+            position: Option<Position>,
+            fingerprint: Option<String>,
+        }
+        #[derive(Deserialize, Debug)]
+        #[allow(dead_code)]
+        struct OldConfig {
+            port: Option<u16>,
+            clients: Option<Vec<OldClient>>,
+        }
+
+        let mut config = parse(&format!(
+            "port = 4300\n{}\n{}",
+            client("right", Some(fp(1))),
+            client("left", None)
+        ));
+        config.clients.as_mut().unwrap()[1].cell = Some([-1, 0]);
+        config.set_group_store(full_store());
+        let (text, _) = save_and_reload(&config);
+        assert!(text.contains("cell = ["), "{text}");
+        let old: OldConfig = toml::from_str(&text).expect("old release parses new config");
+        assert_eq!(old.port, Some(4300));
+        let clients = old.clients.expect("clients");
+        assert_eq!(clients.len(), 2);
+        assert_eq!(clients[0].position, Some(Position::Right));
+    }
+
+    #[test]
+    fn manual_connection_cell_roundtrips_through_client() {
+        let text = format!("{}cell = [2, -1]\n", client("right", None));
+        let parsed = parse(&text).clients.unwrap().remove(0);
+        assert_eq!(parsed.cell, Some([2, -1]));
+        let config: ConfigClient = parsed.into();
+        assert_eq!(config.cell, Some(Cell::new(2, -1)));
+        let back: TomlClient = config.into();
+        assert_eq!(back.cell, Some([2, -1]));
+    }
+
+    fn stored_cells(config: &ConfigToml) -> BTreeMap<String, Cell> {
+        config
+            .group_store()
+            .arrangement
+            .expect("arrangement")
+            .cells
+            .iter()
+            .map(|(k, c)| (k.to_string(), c))
+            .collect()
+    }
+
+    fn positions(config: &ConfigToml) -> Vec<Position> {
+        config
+            .clients
+            .iter()
+            .flatten()
+            .map(|c| c.position.unwrap_or_default())
+            .collect()
+    }
+
+    #[test]
+    fn migration_places_one_computer_per_side() {
+        let text: String = [
+            ("left", fp(1)),
+            ("right", fp(2)),
+            ("top", fp(3)),
+            ("bottom", fp(4)),
+        ]
+        .into_iter()
+        .map(|(side, fp)| client(side, Some(fp)))
+        .collect::<Vec<_>>()
+        .join("\n");
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+
+        let cells = stored_cells(&config);
+        assert_eq!(cells[&host()], Cell::new(0, 0));
+        assert_eq!(cells[&fp(1)], Cell::new(-1, 0));
+        assert_eq!(cells[&fp(2)], Cell::new(1, 0));
+        assert_eq!(cells[&fp(3)], Cell::new(0, -1));
+        assert_eq!(cells[&fp(4)], Cell::new(0, 1));
+        assert_eq!(cells.len(), 5);
+        let stored = config.group_store().arrangement.unwrap();
+        assert_eq!((stored.epoch, stored.seq), (0, 1));
+        assert!(stored.cells.is_valid(&host()));
+        // `position` and `cell` of the connections are as they were.
+        assert_eq!(
+            positions(&config),
+            [
+                Position::Left,
+                Position::Right,
+                Position::Top,
+                Position::Bottom
+            ]
+        );
+        assert!(config.clients.iter().flatten().all(|c| c.cell.is_none()));
+    }
+
+    #[test]
+    fn migration_places_a_second_computer_on_one_side_by_auto_placement() {
+        let text = format!(
+            "{}\n{}",
+            client("right", Some(fp(1))),
+            client("right", Some(fp(2)))
+        );
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+        let cells = stored_cells(&config);
+        assert_eq!(cells[&fp(1)], Cell::new(1, 0));
+        // Contracts 1.3.1: the first free cell touching a computer.
+        assert_eq!(cells[&fp(2)], Cell::new(-1, 0));
+        // It touches the host now, so `position` follows the cell.
+        assert_eq!(positions(&config), [Position::Right, Position::Left]);
+    }
+
+    #[test]
+    fn migration_keeps_position_when_the_computer_does_not_touch_the_host() {
+        let text: String = ["left", "right", "top", "bottom", "right"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, side)| client(side, Some(fp(i as u8 + 1))))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+        let cells = stored_cells(&config);
+        let fifth = cells[&fp(5)];
+        assert!(host_side(fifth).is_none(), "{fifth:?} touches the host");
+        assert_eq!(positions(&config)[4], Position::Right);
+    }
+
+    #[test]
+    fn migration_keeps_computers_without_fingerprint_in_their_own_entry() {
+        let text = format!(
+            "{}\n{}\n{}",
+            client("left", None),
+            client("right", Some(fp(1))),
+            client("left", None)
+        );
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+        let cells = stored_cells(&config);
+        assert_eq!(cells.len(), 2, "only the host and the one fingerprint");
+        assert_eq!(cells[&fp(1)], Cell::new(1, 0));
+        let clients = config.clients.as_ref().unwrap();
+        assert_eq!(clients[0].cell, Some([-1, 0]));
+        assert_eq!(clients[1].cell, None);
+        // The second one on the left is placed next to something: not on
+        // top of the stored computers.
+        let second = clients[2].cell.expect("cell");
+        assert!(![[0, 0], [1, 0], [-1, 0]].contains(&second), "{second:?}");
+        assert_eq!(clients[2].position, Some(Position::Bottom));
+    }
+
+    #[test]
+    fn migration_happens_once() {
+        let mut config = parse(&client("left", Some(fp(1))));
+        assert!(config.migrate_legacy_arrangement(&host()));
+        let after_first = config.clone();
+        assert!(!config.migrate_legacy_arrangement(&host()));
+        assert_eq!(config, after_first);
+
+        // Through a save and a reload as well, and even when the file was
+        // edited to a different connection list.
+        let (_, mut reloaded) = save_and_reload(&after_first);
+        reloaded.clients = parse(&client("right", Some(fp(2)))).clients;
+        assert!(!reloaded.migrate_legacy_arrangement(&host()));
+        assert!(stored_cells(&reloaded).contains_key(&fp(1)));
+
+        // A host with only manual connections is marked as migrated too.
+        let mut manual = parse(&client("left", None));
+        assert!(manual.migrate_legacy_arrangement(&host()));
+        assert!(!manual.migrate_legacy_arrangement(&host()));
+        assert_eq!(stored_cells(&manual).len(), 1);
+    }
+
+    #[test]
+    fn migration_skips_members_standby_and_hosts_without_connections() {
+        let host = host();
+        let mut member = parse("[authorized_fingerprints]\n\"0a:1b\" = \"sample\"\n");
+        assert!(!member.migrate_legacy_arrangement(&host));
+        assert_eq!(member.arrangement, None);
+
+        let mut standby = ConfigToml::default();
+        assert!(!standby.migrate_legacy_arrangement(&host));
+        assert_eq!(standby, ConfigToml::default());
+
+        let mut explicit_member = parse(&format!("role = \"member\"\n{}", client("left", None)));
+        assert!(!explicit_member.migrate_legacy_arrangement(&host));
+        assert_eq!(explicit_member.arrangement, None);
+
+        let mut host_no_clients = parse("role = \"host\"\n");
+        assert!(!host_no_clients.migrate_legacy_arrangement(&host));
+        assert_eq!(host_no_clients.arrangement, None);
+
+        // No usable host fingerprint: nothing changes.
+        let mut config = parse(&client("left", Some(fp(1))));
+        let before = config.clone();
+        assert!(!config.migrate_legacy_arrangement("not-a-fingerprint"));
+        assert_eq!(config, before);
+    }
+
+    #[test]
+    fn migrated_config_survives_save_and_reload() {
+        let text = format!("{}\n{}", client("left", Some(fp(1))), client("right", None));
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+        let (written, reloaded) = save_and_reload(&config);
+        assert!(written.contains("seq = 1"), "{written}");
+        assert_eq!(reloaded, config);
+        assert_eq!(reloaded.clients.unwrap()[1].cell, Some([1, 0]));
+    }
+
+    #[test]
+    fn migration_split_by_manual_connections_equals_from_legacy_sides() {
+        // Four manual connections take every side of the host, so the two
+        // computers with fingerprints that repeat a side land diagonally,
+        // touching only manual connections: `[arrangement]` alone is split.
+        let positions_in = ["left", "right", "top", "bottom", "right", "right"];
+        let text: String = positions_in
+            .iter()
+            .enumerate()
+            .map(|(i, side)| client(side, (i >= 4).then(|| fp(i as u8))))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut config = parse(&text);
+        assert!(config.migrate_legacy_arrangement(&host()));
+
+        let sides: Vec<(String, Position)> = positions_in
+            .iter()
+            .enumerate()
+            .map(|(i, side)| {
+                let key = if i >= 4 {
+                    fp(i as u8)
+                } else {
+                    format!("legacy:{i}")
+                };
+                (
+                    key,
+                    parse(&client(side, None)).clients.unwrap()[0]
+                        .position
+                        .unwrap(),
+                )
+            })
+            .collect();
+        let expected = Arrangement::from_legacy_sides(&host(), &sides);
+
+        let stored = config.group_store().arrangement.expect("arrangement");
+        let clients = config.clients.as_ref().unwrap();
+        let mut merged: Vec<(String, Cell)> = stored
+            .cells
+            .iter()
+            .map(|(k, c)| (k.to_string(), c))
+            .collect();
+        for (i, c) in clients.iter().enumerate().take(4) {
+            let [x, y] = c.cell.expect("manual connection keeps its cell");
+            merged.push((format!("legacy:{i}"), Cell::new(x, y)));
+        }
+        let merged: Arrangement = merged.into_iter().collect();
+        assert_eq!(merged, expected);
+        assert_eq!(merged.len(), 7, "no two on one cell");
+        assert!(merged.is_valid(&host()));
+        assert!(!stored.cells.is_valid(&host()), "split on its own");
+        assert_eq!((stored.epoch, stored.seq), (0, 1));
+
+        // `position`: the host side the cell touches, else the original.
+        for (i, (key, original)) in sides.iter().enumerate() {
+            let cell = expected.get(key).expect("placed");
+            assert_eq!(
+                clients[i].position,
+                Some(host_side(cell).unwrap_or(*original)),
+                "{key} at {cell:?}"
+            );
+        }
+
+        // Saved and read again, it is not migrated a second time.
+        let (_, mut reloaded) = save_and_reload(&config);
+        assert_eq!(reloaded, config);
+        assert!(!reloaded.migrate_legacy_arrangement(&host()));
+        assert_eq!(reloaded, config);
     }
 }

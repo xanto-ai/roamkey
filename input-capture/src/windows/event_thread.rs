@@ -6,6 +6,7 @@ use std::default::Default;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
+use std::time::Instant;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::mpsc::error::TrySendError;
 use windows::Win32::Foundation::{FALSE, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -72,6 +73,11 @@ impl EventThread {
         self.client_update(ClientUpdate::SetCrossingModifier(pos, modifier));
     }
 
+    /// Switch an already created edge between grabbing and report-only.
+    pub(crate) fn set_report_only(&self, pos: Position, on: bool) {
+        self.client_update(ClientUpdate::SetReportOnly(pos, on));
+    }
+
     fn exit(&self) {
         self.signal(RequestType::Exit);
     }
@@ -107,6 +113,7 @@ enum ClientUpdate {
     Create(Position),
     Destroy(Position),
     SetCrossingModifier(Position, Option<CrossingModifier>),
+    SetReportOnly(Position, bool),
 }
 
 /// `SetTimer` id for the low-level-hook watchdog.
@@ -148,6 +155,10 @@ thread_local! {
     /// Optional per-edge preflight. An absent entry preserves immediate edge
     /// capture without adding any modifier check.
     static CROSSING_MODIFIERS: RefCell<HashMap<Position, CrossingModifier>> = RefCell::new(HashMap::new());
+    /// Edges that only report being hit (`EdgeReport`) and never grab.
+    static REPORT_ONLY: RefCell<HashSet<Position>> = RefCell::new(HashSet::new());
+    /// When each report-only edge last reported, for rate limiting.
+    static LAST_EDGE_REPORT: RefCell<HashMap<Position, Instant>> = RefCell::new(HashMap::new());
     /// Handles to the installed low-level hooks. Kept so the
     /// watchdog can unhook the stale handle before re-installing.
     static MOUSE_HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
@@ -425,6 +436,37 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
         return ret;
     }
 
+    /* report-only edge: never take ownership (no active client, input keeps
+     * flowing to local applications), just report the hit, rate limited.
+     * The host decides whether a crossing modifier is required, so the
+     * modifier preflight below is skipped. */
+    if REPORT_ONLY.with_borrow(|edges| edges.contains(&pos)) {
+        let clamped = DISPLAYS.with_borrow(|(displays, _)| {
+            display_util::clamp_to_display_bounds(displays, prev_pos, curr_pos)
+        });
+        /* Remember an in-bounds point so that continued pushing against the
+         * edge is detected as a fresh crossing (rate limited below). */
+        PREV_POS.replace(Some(clamped));
+        let now = Instant::now();
+        let due = LAST_EDGE_REPORT.with_borrow_mut(|last| {
+            let due = display_util::edge_report_due(last.get(&pos).copied(), now);
+            if due {
+                last.insert(pos, now);
+            }
+            due
+        });
+        if due {
+            let normalized_cursor = DISPLAYS
+                .with_borrow(|(displays, _)| display_util::normalized_cursor(displays, clamped));
+            log::debug!("report-only edge {pos:?} hit @ {clamped:?}");
+            /* advisory and re-sent on the next push: never block the hook */
+            if let Err(e) = try_send_event(pos, CaptureEvent::EdgeReport { normalized_cursor }) {
+                log::debug!("forwarding channel full — dropped edge report: {e}");
+            }
+        }
+        return ret;
+    }
+
     if CROSSING_MODIFIERS.with_borrow(|modifiers| {
         modifiers
             .get(&pos)
@@ -439,6 +481,8 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
         display_util::clamp_to_display_bounds(displays, prev_pos, curr_pos)
     });
     ENTRY_POINT.replace(entry_point);
+    let normalized_cursor = DISPLAYS
+        .with_borrow(|(displays, _)| display_util::normalized_cursor(displays, entry_point));
 
     /* notify main thread. This runs inside the WH_MOUSE_LL hook
      * proc, so it must not block: a blocked low-level hook freezes
@@ -453,7 +497,7 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
         active,
         CaptureEvent::Begin {
             cursor: None,
-            normalized_cursor: None,
+            normalized_cursor,
         },
     ) {
         log::error!("forwarding channel full — dropped capture-begin event: {e}");
@@ -715,6 +759,24 @@ fn update_clients(request: ClientUpdate) {
             }
             CLIENTS.with_borrow_mut(|clients| clients.remove(&pos));
             CROSSING_MODIFIERS.with_borrow_mut(|modifiers| modifiers.remove(&pos));
+            /* a destroyed edge loses its report-only mode */
+            REPORT_ONLY.with_borrow_mut(|edges| edges.remove(&pos));
+            LAST_EDGE_REPORT.with_borrow_mut(|last| last.remove(&pos));
+        }
+        ClientUpdate::SetReportOnly(pos, on) => {
+            if !CLIENTS.with_borrow(|clients| clients.contains(&pos)) {
+                log::warn!("set_report_only({pos}, {on}) ignored: no capture created at {pos}");
+                return;
+            }
+            REPORT_ONLY.with_borrow_mut(|edges| {
+                if on {
+                    edges.insert(pos);
+                } else {
+                    edges.remove(&pos);
+                }
+            });
+            /* a mode switch starts a fresh rate-limit window */
+            LAST_EDGE_REPORT.with_borrow_mut(|last| last.remove(&pos));
         }
         ClientUpdate::SetCrossingModifier(pos, modifier) => {
             CROSSING_MODIFIERS.with_borrow_mut(|modifiers| {

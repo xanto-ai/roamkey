@@ -1001,6 +1001,7 @@ mod tests {
             fingerprint: None,
             managed: false,
             entered: false,
+            cell: None,
         });
         (cm, handle)
     }
@@ -1127,6 +1128,7 @@ mod tests {
             fingerprint: None,
             managed: false,
             entered: false,
+            cell: None,
         })
     }
 

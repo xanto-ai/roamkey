@@ -45,6 +45,11 @@ impl Capture for WindowsInputCapture {
         Ok(())
     }
 
+    async fn set_report_only(&mut self, pos: Position, on: bool) -> Result<bool, CaptureError> {
+        self.event_thread.set_report_only(pos, on);
+        Ok(true)
+    }
+
     async fn terminate(&mut self) -> Result<(), CaptureError> {
         Ok(())
     }
