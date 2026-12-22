@@ -160,8 +160,8 @@ description: "极简首屏与主控端自动发现 的任务清单"
 - [x] T050 [US6] 修改 `roamkey-gtk/src/window/imp.rs`："加入前需要我确认"的模板子控件与信号
 - [x] T051 [US6] 修改 `roamkey-gtk/src/window.rs`：Q07 的发送与 V07 的显示；从主窗口打开时展开指定电脑的那一行
 - [ ] T052 [US6] 验证 US6 场景 1：用上一版配置好的电脑升级后打开，原有连接继续可用，窗口直接进入对应的主控端或被控端状态；记录到 `specs/002-host-home-discovery/acceptance.md` **部分：用样本配置测过，真机上用真实旧配置升级没有测，见 `acceptance.md` 第 9、11 节**
-- [x] T053 [US6] 验证 US6 场景 2：端口、指纹、灵敏度、释放快捷键、网络锁、剪贴板隐私名单都能在"设置"里找到且作用不变；记录到 `specs/002-host-home-discovery/acceptance.md`
-  - 状态（2026-12-22）：通过，见 `acceptance.md` 第 14 节；查出改端口重启后不保持，原来就有，未改
+- [ ] T053 [US6] 验证 US6 场景 2：端口、指纹、灵敏度、释放快捷键、网络锁、剪贴板隐私名单都能在"设置"里找到且作用不变；记录到 `specs/002-host-home-discovery/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 第 14 节；查出改端口重启后不保持，原来就有，未改；正式签名的 Mac 版上隐私名单不起作用，改好并复测前不算完成
 - [x] T054 [US6] 验证 US6 场景 3：自动发现找不到时按 IP 手动添加，那台电脑出现在主控窗口里并可以使用；记录到 `specs/002-host-home-discovery/acceptance.md`
 
 **Checkpoint**: 存量用户无感升级
