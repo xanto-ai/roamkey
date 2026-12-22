@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- the log file no longer records which keys are pressed while controlling another computer, nor the copied text
+
+### Fixed
+
+- copying longer text in Chinese and other non-Latin scripts no longer crashes the background service
+- *(macos)* signed packages can ask which app is in front, which the clipboard privacy list needs
+
 ## [0.18.0] - 2026-12-22
 
 First release under the name RoamKey (漫键). Computers running an earlier

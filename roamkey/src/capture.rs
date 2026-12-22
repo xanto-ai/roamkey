@@ -2788,7 +2788,8 @@ impl CaptureTask {
         }
 
         let Some(registration) = registration else {
-            log::debug!("ignoring {event} from removed barrier {barrier}");
+            // Not the event itself: it may be a key press.
+            log::debug!("ignoring an event from removed barrier {barrier}");
             return Ok(());
         };
         let handle = registration.handle;
