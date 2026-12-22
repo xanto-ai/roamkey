@@ -848,6 +848,9 @@ fn kde_locate() -> Result<PathBuf, Unavailable> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
+    // The parent imports it only off Windows.
+    #[cfg(windows)]
+    use std::collections::BTreeMap;
 
     /// A scratch directory under the system temp dir, removed on drop.
     struct Scratch(PathBuf);
@@ -1389,6 +1392,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     const KDE_IMAGE: &str = "\
 [ActionPlugins][0]
 RightButton;NoModifier=org.kde.contextmenu

@@ -14,14 +14,19 @@
 //! END    := kind 0
 //! ```
 //!
-//! Paths are relative, `/`-separated and validated on receipt: no absolute
-//! paths, `..`, or writes through a symlink received earlier in the stream.
+//! Paths are relative, `/`-separated and go through [`NameMapper`] on
+//! receipt: no absolute paths, `..`, or writes through a symlink received
+//! earlier in the stream, and names the local system cannot hold are
+//! rewritten.
 
 use std::collections::HashSet;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+
+use super::failure::{self, Reason};
+use super::names::{self, NameMapper, NameRules};
 
 const MAGIC: &[u8; 8] = b"MHFILES1";
 const KIND_END: u8 = 0;
@@ -38,6 +43,72 @@ pub(crate) trait Progress: Send {
 
 impl Progress for () {
     fn advance(&mut self, _: u64) {}
+}
+
+/// Runs a callback once, when the total first reaches a limit.
+#[allow(dead_code)] // 005-R3
+pub(crate) struct OnceAt<F> {
+    remaining: u64,
+    callback: Option<F>,
+}
+
+#[allow(dead_code)] // 005-R3
+impl<F: FnOnce() + Send> OnceAt<F> {
+    pub(crate) fn new(limit: u64, callback: F) -> Self {
+        Self {
+            remaining: limit,
+            callback: Some(callback),
+        }
+    }
+}
+
+impl<F: FnOnce() + Send> Progress for OnceAt<F> {
+    fn advance(&mut self, bytes: u64) {
+        self.remaining = self.remaining.saturating_sub(bytes);
+        if self.remaining == 0 {
+            if let Some(callback) = self.callback.take() {
+                callback();
+            }
+        }
+    }
+}
+
+/// What the sender does with symlinks (and Windows directory junctions,
+/// which the standard library reports as symlinks too).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LinkMode {
+    /// Send a link entry. The receiver decides; drags are refused.
+    Emit,
+    /// Leave the link out and count it.
+    Skip,
+}
+
+/// Mode for copy and paste. Drags always use [`LinkMode::Emit`].
+pub(crate) fn paste_link_mode() -> LinkMode {
+    if cfg!(windows) {
+        LinkMode::Skip
+    } else {
+        LinkMode::Emit
+    }
+}
+
+/// Result of [`write_archive`].
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Packed {
+    #[allow(dead_code)] // 005-R3
+    pub(crate) skipped_links: u32,
+}
+
+/// Result of reading an archive.
+#[derive(Debug, Default)]
+pub(crate) struct Unpacked {
+    /// Top-level entries in stream order. Empty if all of them were links
+    /// that got skipped.
+    pub(crate) roots: Vec<PathBuf>,
+    #[allow(dead_code)] // 005-R3
+    pub(crate) renames: Vec<names::Rename>,
+    /// Only ever non-zero when pasting on Windows.
+    pub(crate) skipped_links: u32,
 }
 
 /// Size summary of a set of roots, used for the offer metadata.
@@ -102,12 +173,15 @@ async fn write_header<W: AsyncWrite + Unpin>(
     w.write_u32(mode).await
 }
 
-/// Write `roots` (each sent under its own file name) to `w`.
+/// Write `roots` (each sent under its own file name) to `w`. Links are
+/// never followed, whatever `links` says.
 pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
     roots: &[PathBuf],
     w: &mut W,
     progress: &mut dyn Progress,
-) -> io::Result<()> {
+    links: LinkMode,
+) -> io::Result<Packed> {
+    let mut packed = Packed::default();
     w.write_all(MAGIC).await?;
     let mut buf = vec![0u8; CHUNK];
     for root in roots {
@@ -118,6 +192,11 @@ pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
             let meta = tokio::fs::symlink_metadata(&path).await?;
             let mode = mode_of(&meta);
             if meta.file_type().is_symlink() {
+                if links == LinkMode::Skip {
+                    log::debug!("leaving out link {}", path.display());
+                    packed.skipped_links += 1;
+                    continue;
+                }
                 let target = tokio::fs::read_link(&path).await?;
                 let target = target
                     .to_str()
@@ -167,19 +246,8 @@ pub(crate) async fn write_archive<W: AsyncWrite + Unpin>(
         }
     }
     w.write_u8(KIND_END).await?;
-    w.flush().await
-}
-
-/// Validate a wire path and turn it into a relative `PathBuf`.
-fn sanitize(rel: &str) -> io::Result<PathBuf> {
-    if rel.is_empty() || rel.contains('\0') || rel.contains('\\') {
-        return Err(invalid(format!("invalid path {rel:?}")));
-    }
-    let path = PathBuf::from(rel);
-    if !path.components().all(|c| matches!(c, Component::Normal(_))) {
-        return Err(invalid(format!("path escapes staging dir: {rel:?}")));
-    }
-    Ok(path)
+    w.flush().await?;
+    Ok(packed)
 }
 
 async fn read_string<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<String> {
@@ -205,65 +273,163 @@ async fn set_mode(path: &Path, mode: u32) {
 #[cfg(not(unix))]
 async fn set_mode(_: &Path, _: u32) {}
 
+/// What the receiver does with a link entry.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkPolicy {
+    /// Recreate it (where the system has POSIX symlinks).
+    Create,
+    /// Leave it out and count it.
+    Skip,
+    /// Fail the whole transfer with [`Reason::ContainsLink`].
+    Refuse,
+}
+
 /// Read a stream written by [`write_archive`] into `dest` (which must
-/// exist and be empty). Returns the top-level entries, in stream order.
+/// exist and be empty). On failure everything created is removed again;
+/// `dest` itself is left to the caller.
 pub(crate) async fn read_archive<R: AsyncRead + Unpin>(
     r: &mut R,
     dest: &Path,
     progress: &mut dyn Progress,
-) -> io::Result<Vec<PathBuf>> {
-    unpack(r, dest, progress, true).await
+) -> io::Result<Unpacked> {
+    read_paste(r, dest, progress, NameRules::local()).await
+}
+
+async fn read_paste<R: AsyncRead + Unpin>(
+    r: &mut R,
+    dest: &Path,
+    progress: &mut dyn Progress,
+    rules: NameRules,
+) -> io::Result<Unpacked> {
+    let links = match rules {
+        NameRules::Windows => LinkPolicy::Skip,
+        NameRules::MacOs => LinkPolicy::Create,
+    };
+    unpack(r, dest, None, progress, links, rules).await
 }
 
 /// 应用可能自动打开或上传接收的文件，禁止拖放包引用接收机上的其他路径。
-#[cfg(target_os = "macos")]
+///
+/// `final_dir` is where the entries will be moved afterwards, if known; its
+/// path length counts towards the local limit.
+#[cfg(any(target_os = "macos", windows))]
+#[allow(dead_code)] // 005-R3
 pub(crate) async fn read_drag_archive<R: AsyncRead + Unpin>(
     r: &mut R,
     dest: &Path,
-) -> io::Result<Vec<PathBuf>> {
-    unpack(r, dest, &mut (), false).await
+    final_dir: Option<&Path>,
+    progress: &mut dyn Progress,
+) -> io::Result<Unpacked> {
+    let rules = NameRules::local();
+    unpack(r, dest, final_dir, progress, LinkPolicy::Refuse, rules).await
 }
 
 async fn unpack<R: AsyncRead + Unpin>(
     r: &mut R,
     dest: &Path,
+    final_dir: Option<&Path>,
     progress: &mut dyn Progress,
-    allow_links: bool,
-) -> io::Result<Vec<PathBuf>> {
+    links: LinkPolicy,
+    rules: NameRules,
+) -> io::Result<Unpacked> {
+    let mut out = Unpacked::default();
+    let mut mapper = NameMapper::new(rules);
+    let result = unpack_entries(
+        r,
+        dest,
+        final_dir,
+        progress,
+        links,
+        rules,
+        &mut mapper,
+        &mut out,
+    );
+    if let Err(e) = result.await {
+        for root in &out.roots {
+            remove_partial(root).await;
+        }
+        return Err(e);
+    }
+    for rename in mapper.renames() {
+        // Debug-quoted: the names are remote input and must stay on one line.
+        log::info!("renamed {:?} → {:?}", rename.from, rename.to);
+    }
+    if out.skipped_links > 0 {
+        log::info!("left out {} link(s)", out.skipped_links);
+    }
+    out.renames = mapper.renames().to_vec();
+    Ok(out)
+}
+
+/// Remove a top-level entry this module created, without following links.
+async fn remove_partial(path: &Path) {
+    let result = match tokio::fs::symlink_metadata(path).await {
+        Ok(meta) if meta.is_dir() => tokio::fs::remove_dir_all(path).await,
+        Ok(_) => tokio::fs::remove_file(path).await,
+        Err(e) => Err(e),
+    };
+    if let Err(e) = result {
+        log::warn!("failed to remove partial {}: {e}", path.display());
+    }
+}
+
+/// Entries are added to `out.roots` only once created, so that a failed
+/// transfer never removes something that was there before.
+#[allow(clippy::too_many_arguments)]
+async fn unpack_entries<R: AsyncRead + Unpin>(
+    r: &mut R,
+    dest: &Path,
+    final_dir: Option<&Path>,
+    progress: &mut dyn Progress,
+    links: LinkPolicy,
+    rules: NameRules,
+    mapper: &mut NameMapper,
+    out: &mut Unpacked,
+) -> io::Result<()> {
     let mut magic = [0u8; 8];
     r.read_exact(&mut magic).await?;
     if &magic != MAGIC {
         return Err(invalid("not a roamkey file stream"));
     }
-    let mut roots = Vec::new();
-    let mut seen: HashSet<PathBuf> = HashSet::new();
-    let mut symlinks: HashSet<PathBuf> = HashSet::new();
+    // Wire paths of all links, created or not.
+    let mut symlinks: HashSet<String> = HashSet::new();
     let mut buf = vec![0u8; CHUNK];
     loop {
         let kind = r.read_u8().await?;
         if kind == KIND_END {
-            return Ok(roots);
+            return Ok(());
         }
-        let rel = sanitize(&read_string(r).await?)?;
+        let wire = read_string(r).await?;
         let mode = r.read_u32().await?;
         // Never write through a symlink that the stream itself created.
-        if rel.ancestors().skip(1).any(|a| symlinks.contains(a)) {
-            return Err(invalid(format!("{} is inside a symlink", rel.display())));
+        if wire
+            .match_indices('/')
+            .any(|(at, _)| symlinks.contains(&wire[..at]))
+        {
+            return Err(invalid(format!("{wire:?} is inside a symlink")));
         }
-        if !seen.insert(rel.clone()) {
-            return Err(invalid(format!("duplicate entry {}", rel.display())));
-        }
-        if let Some(parent) = rel.parent().filter(|p| !p.as_os_str().is_empty()) {
-            if !seen.contains(parent) {
-                return Err(invalid(format!("{} precedes its directory", rel.display())));
+        if kind == KIND_SYMLINK && links != LinkPolicy::Create {
+            mapper.skip(&wire)?;
+            if links == LinkPolicy::Refuse {
+                return Err(failure::error(Reason::ContainsLink));
             }
-        } else {
-            roots.push(dest.join(&rel));
+            read_string(r).await?;
+            out.skipped_links += 1;
+            symlinks.insert(wire);
+            continue;
+        }
+        let rel = mapper.map(&wire, kind == KIND_DIR)?;
+        if final_dir.is_some_and(|dir| names::path_too_long(&dir.join(&rel), rules)) {
+            return Err(failure::error(Reason::PathTooLong));
         }
         let target = dest.join(&rel);
+        let is_root = !wire.contains('/');
         match kind {
             KIND_DIR => {
                 tokio::fs::create_dir(&target).await?;
+                if is_root {
+                    out.roots.push(target.clone());
+                }
                 set_mode(&target, mode | 0o700).await;
             }
             KIND_FILE => {
@@ -273,6 +439,9 @@ async fn unpack<R: AsyncRead + Unpin>(
                     .create_new(true)
                     .open(&target)
                     .await?;
+                if is_root {
+                    out.roots.push(target.clone());
+                }
                 let mut remaining = size;
                 while remaining > 0 {
                     let want = remaining.min(CHUNK as u64) as usize;
@@ -291,14 +460,18 @@ async fn unpack<R: AsyncRead + Unpin>(
                 drop(file);
                 set_mode(&target, mode).await;
             }
-            KIND_SYMLINK if !allow_links => return Err(invalid("跨机拖放不支持符号链接")),
             KIND_SYMLINK => {
                 let link = read_string(r).await?;
                 #[cfg(unix)]
-                tokio::fs::symlink(&link, &target).await?;
+                {
+                    tokio::fs::symlink(&link, &target).await?;
+                    if is_root {
+                        out.roots.push(target);
+                    }
+                }
                 #[cfg(not(unix))]
-                log::warn!("skipping symlink {} -> {link}", rel.display());
-                symlinks.insert(rel);
+                log::warn!("skipping symlink {wire:?} -> {link:?}");
+                symlinks.insert(wire);
             }
             other => return Err(invalid(format!("unknown entry kind {other}"))),
         }
@@ -343,11 +516,12 @@ mod tests {
 
         let rt = rt();
         let mut wire = Vec::new();
-        rt.block_on(write_archive(&roots, &mut wire, &mut ()))
+        rt.block_on(write_archive(&roots, &mut wire, &mut (), LinkMode::Emit))
             .unwrap();
         let got = rt
             .block_on(read_archive(&mut wire.as_slice(), &dest, &mut ()))
-            .unwrap();
+            .unwrap()
+            .roots;
 
         assert_eq!(got, vec![dest.join("a.txt"), dest.join("dir")]);
         assert_eq!(std::fs::read(dest.join("a.txt")).unwrap(), b"hello");
@@ -373,11 +547,78 @@ mod tests {
         v
     }
 
+    fn dir(path: &str) -> Vec<u8> {
+        entry(KIND_DIR, path)
+    }
+
+    fn file(path: &str, body: &[u8]) -> Vec<u8> {
+        let mut v = entry(KIND_FILE, path);
+        v.extend_from_slice(&(body.len() as u64).to_be_bytes());
+        v.extend_from_slice(body);
+        v
+    }
+
+    fn link(path: &str, target: &str) -> Vec<u8> {
+        let mut v = entry(KIND_SYMLINK, path);
+        v.extend_from_slice(&(target.len() as u32).to_be_bytes());
+        v.extend_from_slice(target.as_bytes());
+        v
+    }
+
+    fn stream(entries: impl IntoIterator<Item = Vec<u8>>) -> Vec<u8> {
+        let mut v = MAGIC.to_vec();
+        v.extend(entries.into_iter().flatten());
+        v.push(KIND_END);
+        v
+    }
+
+    fn paste(stream: &[u8], dest: &Path, rules: NameRules) -> io::Result<Unpacked> {
+        rt().block_on(read_paste(&mut &stream[..], dest, &mut (), rules))
+    }
+
+    fn drag(
+        stream: &[u8],
+        dest: &Path,
+        final_dir: Option<&Path>,
+        rules: NameRules,
+    ) -> io::Result<Unpacked> {
+        rt().block_on(unpack(
+            &mut &stream[..],
+            dest,
+            final_dir,
+            &mut (),
+            LinkPolicy::Refuse,
+            rules,
+        ))
+    }
+
+    /// Everything below `dir`, `/`-separated and sorted.
+    fn tree(dir: &Path) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(at) = stack.pop() {
+            for entry in std::fs::read_dir(at).unwrap() {
+                let entry = entry.unwrap();
+                let rel = entry.path().strip_prefix(dir).unwrap().to_owned();
+                let parts: Vec<_> = rel.iter().map(|p| p.to_str().unwrap()).collect();
+                found.push(parts.join("/"));
+                if entry.file_type().unwrap().is_dir() {
+                    stack.push(entry.path());
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
     fn reject(stream: Vec<u8>) {
-        let dest = scratch("reject");
-        let res = rt().block_on(read_archive(&mut stream.as_slice(), &dest, &mut ()));
-        assert!(res.is_err(), "stream should be rejected");
-        let _ = std::fs::remove_dir_all(dest);
+        for rules in [NameRules::local(), NameRules::Windows] {
+            let dest = scratch("reject");
+            let res = paste(&stream, &dest, rules);
+            assert!(res.is_err(), "stream should be rejected");
+            assert!(tree(&dest).is_empty(), "partial files left behind");
+            let _ = std::fs::remove_dir_all(dest);
+        }
     }
 
     #[test]
@@ -404,9 +645,14 @@ mod tests {
             stream.extend_from_slice(b"/tmp");
             stream.push(KIND_END);
             let err = rt()
-                .block_on(read_drag_archive(&mut stream.as_slice(), dest.path()))
+                .block_on(read_drag_archive(
+                    &mut stream.as_slice(),
+                    dest.path(),
+                    None,
+                    &mut (),
+                ))
                 .unwrap_err();
-            assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(failure::reason_of(&err), Some(Reason::ContainsLink));
             assert!(!dest.path().join(link).is_symlink());
         }
     }
@@ -436,5 +682,209 @@ mod tests {
         short.extend_from_slice(&10u64.to_be_bytes());
         short.extend_from_slice(b"abc");
         reject(short);
+    }
+
+    #[test]
+    fn windows_rules_rename_and_keep_the_structure() {
+        let dest = scratch("win-names");
+        let wire = stream([
+            dir("a:b"),
+            file("a:b/CON", b"1"),
+            dir("a:b/sub."),
+            file("a:b/sub./x", b"2"),
+            dir("a?b"),
+            file("a?b/x", b"3"),
+            file("A_B", b"4"),
+            file(r"..\..\evil", b"5"),
+        ]);
+        let got = paste(&wire, &dest, NameRules::Windows).unwrap();
+        assert_eq!(
+            got.roots,
+            ["a_b", "a_b (1)", "A_B (2)", ".._.._evil"].map(|n| dest.join(n))
+        );
+        assert_eq!(
+            tree(&dest),
+            [
+                ".._.._evil",
+                "A_B (2)",
+                "a_b",
+                "a_b (1)",
+                "a_b (1)/x",
+                "a_b/CON_",
+                "a_b/sub",
+                "a_b/sub/x",
+            ]
+        );
+        assert_eq!(std::fs::read(dest.join("a_b/sub/x")).unwrap(), b"2");
+        assert_eq!(std::fs::read(dest.join("a_b (1)/x")).unwrap(), b"3");
+        let renames: Vec<_> = got
+            .renames
+            .iter()
+            .map(|r| (r.from.as_str(), r.to.as_str()))
+            .collect();
+        assert_eq!(
+            renames,
+            [
+                ("a:b", "a_b"),
+                ("a:b/CON", "a_b/CON_"),
+                ("a:b/sub.", "a_b/sub"),
+                ("a?b", "a_b (1)"),
+                ("A_B", "A_B (2)"),
+                (r"..\..\evil", ".._.._evil"),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(dest);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_accepts_every_name_the_volume_can_hold() {
+        let dest = scratch("mac-names");
+        let names = ["汉".repeat(255), "CON".into(), "a:b?".into(), "x. ".into()];
+        let wire = stream(names.iter().map(|n| file(n, b"")));
+        let got = rt()
+            .block_on(read_archive(&mut wire.as_slice(), &dest, &mut ()))
+            .unwrap();
+        assert_eq!(got.roots, names.map(|n| dest.join(n)));
+        assert!(got.renames.is_empty());
+        let _ = std::fs::remove_dir_all(dest);
+    }
+
+    #[test]
+    fn drag_refuses_links_wherever_they_come() {
+        for rules in [NameRules::Windows, NameRules::MacOs] {
+            for entries in [
+                vec![link("l", "/tmp")],
+                vec![dir("d"), link("d/l", "/tmp")],
+                vec![file("f", b"x"), dir("d"), file("d/g", b"y"), link("l", "f")],
+            ] {
+                let dest = scratch("drag-link");
+                let err = drag(&stream(entries), &dest, None, rules).unwrap_err();
+                assert_eq!(failure::reason_of(&err), Some(Reason::ContainsLink));
+                assert!(tree(&dest).is_empty());
+                let _ = std::fs::remove_dir_all(dest);
+            }
+        }
+    }
+
+    #[test]
+    fn windows_paste_skips_and_counts_links() {
+        let dest = scratch("win-link");
+        let wire = stream([
+            link("top", "/tmp"),
+            dir("d"),
+            link("d/l:", "x"),
+            file("d/l_", b"x"),
+            file("TOP", b"y"),
+        ]);
+        let got = paste(&wire, &dest, NameRules::Windows).unwrap();
+        assert_eq!(got.skipped_links, 2);
+        assert!(got.renames.is_empty(), "skipped links take no name");
+        assert_eq!(got.roots, ["d", "TOP"].map(|n| dest.join(n)));
+        assert_eq!(tree(&dest), ["TOP", "d", "d/l_"]);
+        let _ = std::fs::remove_dir_all(dest);
+
+        // Both forms of writing below a skipped link.
+        reject(stream([
+            file("ok", b"x"),
+            link("l", "/tmp"),
+            file("l/x", b""),
+        ]));
+        reject(stream([link("l", "/tmp"), dir("l"), file("l/x", b"")]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sender_emits_or_skips_links_without_following() {
+        let src = scratch("links-src");
+        std::fs::create_dir_all(src.join("d/real")).unwrap();
+        std::fs::write(src.join("d/real/f"), b"x").unwrap();
+        std::os::unix::fs::symlink("real", src.join("d/to_dir")).unwrap();
+        std::os::unix::fs::symlink("d", src.join("top")).unwrap();
+        let roots = [src.join("d"), src.join("top")];
+
+        for (mode, skipped, want) in [
+            (
+                LinkMode::Emit,
+                0,
+                &["d", "d/real", "d/real/f", "d/to_dir", "top"][..],
+            ),
+            (LinkMode::Skip, 2, &["d", "d/real", "d/real/f"][..]),
+        ] {
+            let mut wire = Vec::new();
+            let packed = rt()
+                .block_on(write_archive(&roots, &mut wire, &mut (), mode))
+                .unwrap();
+            assert_eq!(packed.skipped_links, skipped);
+            let dest = scratch("links-dest");
+            paste(&wire, &dest, NameRules::MacOs).unwrap();
+            assert_eq!(tree(&dest), want);
+            let _ = std::fs::remove_dir_all(dest);
+        }
+        let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[test]
+    fn final_path_length_is_limited_on_windows() {
+        // "/" + 154 + "/" + 103 = 259 units.
+        let final_dir = PathBuf::from(format!("/{}", "汉".repeat(154)));
+        let fits = stream([file(&"a".repeat(103), b"")]);
+        let long = stream([file("first", b"x"), file(&"a".repeat(104), b"")]);
+        let dest = scratch("long");
+        drag(&fits, &dest, Some(&final_dir), NameRules::Windows).unwrap();
+        let _ = std::fs::remove_dir_all(&dest);
+
+        let dest = scratch("too-long");
+        let err = drag(&long, &dest, Some(&final_dir), NameRules::Windows).unwrap_err();
+        assert_eq!(failure::reason_of(&err), Some(Reason::PathTooLong));
+        assert!(tree(&dest).is_empty());
+        drag(&long, &dest, Some(&final_dir), NameRules::MacOs).unwrap();
+        let _ = std::fs::remove_dir_all(dest);
+    }
+
+    #[test]
+    fn progress_callback_fires_once_at_fifty_megabytes() {
+        const LIMIT: u64 = 50 * 1024 * 1024;
+        let run = |size: u64| {
+            let mut head = MAGIC.to_vec();
+            head.extend(entry(KIND_FILE, "big"));
+            head.extend_from_slice(&size.to_be_bytes());
+            let mut wire = head
+                .as_slice()
+                .chain(tokio::io::repeat(7).take(size))
+                .chain(&[KIND_END][..]);
+            let dest = scratch("progress");
+            let mut fired = 0;
+            rt().block_on(read_archive(
+                &mut wire,
+                &dest,
+                &mut OnceAt::new(LIMIT, || fired += 1),
+            ))
+            .unwrap();
+            let _ = std::fs::remove_dir_all(dest);
+            fired
+        };
+        assert_eq!(run(LIMIT - 1), 0);
+        assert_eq!(run(LIMIT), 1);
+        assert_eq!(run(LIMIT + 3 * CHUNK as u64), 1);
+    }
+
+    #[test]
+    fn failure_removes_only_what_the_transfer_created() {
+        let dest = scratch("cleanup");
+        std::fs::write(dest.join("mine"), b"keep").unwrap();
+        let mut wire = stream([dir("d"), file("d/f", b"x"), file("mine", b"evil")]);
+        let err = paste(&wire, &dest, NameRules::local()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(tree(&dest), ["mine"]);
+        assert_eq!(std::fs::read(dest.join("mine")).unwrap(), b"keep");
+
+        // Cut off in the middle of a file.
+        wire = stream([dir("d"), file("d/f", b"x"), file("g", b"0123456789")]);
+        wire.truncate(wire.len() - 5);
+        let err = paste(&wire, &dest, NameRules::local()).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::UnexpectedEof);
+        assert_eq!(tree(&dest), ["mine"]);
+        let _ = std::fs::remove_dir_all(dest);
     }
 }

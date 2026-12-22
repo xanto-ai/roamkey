@@ -41,6 +41,11 @@ pub const BTN_FORWARD: u32 = 0x114;
 /// forwards them to a peer. The hexadecimal bytes spell `ROAMKEY1`.
 pub const MACOS_KEEP_AWAKE_EVENT_TAG: i64 = 0x524f_414d_4b45_5931;
 
+/// `dwExtraInfo` written on every `SendInput` event RoamKey's Windows
+/// emulation injects (the bytes spell `RKEMUL\0\0`). Capture uses it to
+/// tell RoamKey's own injected input from the user's.
+pub const WINDOWS_EMULATION_TAG: usize = 0x524B_454D_554C_0000;
+
 /// Modifier family that may gate an outgoing edge crossing. Either physical
 /// side satisfies the requirement; platform UIs label these as Control,
 /// Alt/Option, Shift, and Super/Command/Windows.

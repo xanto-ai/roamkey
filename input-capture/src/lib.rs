@@ -4,6 +4,7 @@ use std::{
     future::Future,
     mem::swap,
     pin::Pin,
+    sync::atomic::{AtomicBool, Ordering},
     task::{Poll, ready},
     time::Duration,
 };
@@ -25,7 +26,7 @@ pub mod clipboard;
 #[cfg(all(unix, not(target_os = "macos")))]
 pub mod desktop_entries;
 pub mod error;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub mod file_drag;
 pub mod frontmost_app;
 pub mod paste_hook;
@@ -49,6 +50,15 @@ mod x11;
 
 /// fallback input capture (does not produce events)
 mod dummy;
+
+static DUMMY_BACKEND_USED: AtomicBool = AtomicBool::new(false);
+
+/// Whether this process captures through the dummy backend. It is only ever
+/// chosen explicitly, so this marks a test instance that must not show
+/// anything on the real desktop. Stays `false` until capture first starts.
+pub fn dummy_backend_active() -> bool {
+    DUMMY_BACKEND_USED.load(Ordering::Relaxed)
+}
 
 pub type CaptureHandle = u64;
 
@@ -77,7 +87,7 @@ pub enum CaptureEvent {
     Begin {
         cursor: Option<(i32, i32)>,
         normalized_cursor: Option<(f32, f32)>,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         returning_files: Option<file_drag::Selection>,
     },
     /// input event coming from capture handle
@@ -87,7 +97,7 @@ pub enum CaptureEvent {
     /// at the host-adjacent edge of the guest and kept pushing). The
     /// capture loop should treat this like a release-bind chord.
     AutoRelease,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     FileDrop {
         files: file_drag::Files,
         local_point: Option<(f64, f64)>,
@@ -117,7 +127,7 @@ impl Display for CaptureEvent {
                 ..
             } => write!(f, "begin capture @ ({x}, {y})"),
             CaptureEvent::Input(e) => write!(f, "{e}"),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             CaptureEvent::FileDrop { .. } => write!(f, "文件落下"),
             CaptureEvent::AutoRelease => write!(f, "auto-release"),
             CaptureEvent::HostInputState(state) => write!(f, "host input {state:?}"),
@@ -1484,7 +1494,10 @@ async fn create_backend(
         Backend::Windows => Ok(Box::new(windows::WindowsInputCapture::new())),
         #[cfg(target_os = "macos")]
         Backend::MacOs => Ok(Box::new(macos::MacOSInputCapture::new().await?)),
-        Backend::Dummy => Ok(Box::new(dummy::DummyInputCapture::new())),
+        Backend::Dummy => {
+            DUMMY_BACKEND_USED.store(true, Ordering::Relaxed);
+            Ok(Box::new(dummy::DummyInputCapture::new()))
+        }
     }
 }
 
@@ -1624,7 +1637,7 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((-1000, 500)),
                 normalized_cursor: Some(normalized),
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 returning_files: None,
             },
         );
@@ -1763,7 +1776,7 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 returning_files: None,
             },
         );
@@ -1787,7 +1800,7 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 returning_files: None,
             },
         );
@@ -1811,7 +1824,7 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 returning_files: None,
             },
         );
@@ -1856,7 +1869,7 @@ mod tests {
             &CaptureEvent::Begin {
                 cursor: Some((100, 100)),
                 normalized_cursor: None,
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 returning_files: None,
             },
         );
@@ -1910,7 +1923,7 @@ mod tests {
                 CaptureEvent::Begin {
                     cursor: None,
                     normalized_cursor: Some(normalized_cursor),
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", windows))]
                     returning_files: None,
                 }
             };
@@ -2097,6 +2110,7 @@ mod tests {
         let mut dummy = InputCapture::new(Some(Backend::Dummy))
             .await
             .expect("dummy capture");
+        assert!(super::dummy_backend_active());
         dummy.create(6, Position::Left).await.unwrap();
         assert!(!dummy.set_report_only(Position::Left, true).await);
     }

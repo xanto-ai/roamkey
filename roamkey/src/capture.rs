@@ -2959,7 +2959,7 @@ impl CaptureTask {
                     (self.scoped_input(mapped), Some(mapper_before))
                 }
             },
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             CaptureEvent::FileDrop { .. } => unreachable!(),
             CaptureEvent::AutoRelease => unreachable!("handled in early return above"),
             CaptureEvent::HostInputState(_) => {
