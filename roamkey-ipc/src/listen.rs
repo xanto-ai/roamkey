@@ -91,6 +91,12 @@ impl AsyncFrontendListener {
         Ok(adapter)
     }
 
+    /// Number of frontends connected right now. A closed connection stops
+    /// counting once this stream was polled after it closed.
+    pub fn connections(&self) -> usize {
+        self.line_streams.len()
+    }
+
     pub async fn broadcast(&mut self, notify: FrontendEvent) {
         // encode event
         let mut json = serde_json::to_string(&notify).unwrap();

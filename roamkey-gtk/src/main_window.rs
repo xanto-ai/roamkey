@@ -1,10 +1,10 @@
-//! The main window of feature 002: one window that shows the home
-//! (standby) screen, the host screen or the member screen depending on
-//! this computer's role.
+//! The main window (features 002 and 003): one window that shows the home
+//! (standby) screen, the host screen with the arrangement canvas, or the
+//! member screen depending on this computer's role.
 //!
-//! The window only displays what the daemon reports (events V01–V07) and
-//! turns user actions into requests (Q01–Q06, Q08, Q14, Q15) handed to the closure
-//! set with [`MainWindow::connect_request`]. It never talks to the daemon
+//! The window only displays what the daemon reports (events V01–V07, V09,
+//! V10) and turns user actions into requests (Q01–Q06, Q09–Q15) handed to
+//! the closure set with [`MainWindow::connect_request`]. It never talks to the daemon
 //! itself.
 
 mod imp;
@@ -22,14 +22,14 @@ use adw::subclass::prelude::*;
 use gtk::{gdk, glib};
 use roamkey_ipc::{
     DeviceStatus, DeviceTile as TileData, FrontendEvent, FrontendRequest, HostInfo, JoinPrompt,
-    LocalIdentity, OwnerInfo, OwnerStatus, Position, Role,
+    LocalIdentity, OwnerInfo, OwnerStatus, Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
+    thumb::color_seed,
 };
 
-use crate::device_tile::{
-    self, DeviceTile, GRID_TILE_SIZE, MENU_SIDES, STATUS_CSS_CLASSES, TileInfo, TileVariant,
-    color_seed,
-};
+use crate::arrangement_canvas::{ArrangementCanvas, CanvasEntry, CanvasItem, on_canvas};
+use crate::device_tile::{self, DeviceTile, STATUS_CSS_CLASSES, TileInfo, TileMenu, TileVariant};
 use crate::i18n::tr;
+use crate::modal_keys::wire_close_shortcuts;
 
 /// Which screen the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,25 +95,8 @@ pub fn disambiguate(entries: &[(&str, Option<IpAddr>)]) -> Vec<String> {
         .collect()
 }
 
-/// Where each computer of the host's list goes on the canvas.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Arrangement {
-    /// One computer per side: (side, index into the list).
-    pub sides: Vec<(Position, usize)>,
-    /// Shown below the grid, in list order: computers without a side and
-    /// any second claimant of a side that is already taken.
-    pub below: Vec<usize>,
-}
-
-impl Arrangement {
-    pub fn occupied(&self) -> Vec<Position> {
-        self.sides.iter().map(|(side, _)| *side).collect()
-    }
-}
-
 /// Computers waiting for the user's Allow/Ignore decision; they live in
-/// their own section, never in the grid or the "waiting to be arranged"
-/// row.
+/// their own section, never on the canvas.
 pub fn awaiting_approval(tiles: &[TileData]) -> Vec<usize> {
     tiles
         .iter()
@@ -123,35 +106,44 @@ pub fn awaiting_approval(tiles: &[TileData]) -> Vec<usize> {
         .collect()
 }
 
-/// `Arrangement` indices refer to `tiles`; computers waiting for approval
-/// are skipped.
-pub fn arrange(tiles: &[TileData]) -> Arrangement {
-    let mut result = Arrangement::default();
-    for (idx, tile) in tiles.iter().enumerate() {
-        if tile.status == DeviceStatus::WaitingApproval {
-            continue;
-        }
-        match tile.side {
-            Some(side) if !result.sides.iter().any(|(s, _)| *s == side) => {
-                result.sides.push((side, idx));
-            }
-            _ => result.below.push(idx),
-        }
-    }
-    result
+/// Computers listed below the canvas without a decision to make: those
+/// that have not accepted yet (they have no cell).
+pub fn waiting_below(tiles: &[TileData]) -> Vec<usize> {
+    tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| !on_canvas(t) && t.status != DeviceStatus::WaitingApproval)
+        .map(|(idx, _)| idx)
+        .collect()
 }
 
-/// Sides offered by "Move to …" for a computer on `side`. A placed
-/// computer may go anywhere else (an occupied side swaps the two); one
-/// without a side may only take a free side (research T11).
-pub fn movable_sides(side: Option<Position>, occupied: &[Position]) -> Vec<Position> {
-    MENU_SIDES
-        .into_iter()
-        .filter(|target| match side {
-            Some(current) => *target != current,
-            None => !occupied.contains(target),
-        })
-        .collect()
+/// The "make this the host instead" part of the member screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TakeOverView {
+    pub clickable: bool,
+    /// Text key of the line under the button.
+    pub line: Option<&'static str>,
+    pub is_error: bool,
+}
+
+/// `None` hides the button: nothing known yet, or not a member.
+pub fn takeover_view(status: Option<TakeOverStatus>) -> Option<TakeOverView> {
+    use TakeOverStatus::*;
+    let (clickable, line, is_error) = match status? {
+        Available => (true, None, false),
+        Unavailable(TakeOverBlock::NotMember) => return None,
+        Unavailable(TakeOverBlock::HostOffline) => (false, Some("takeover-host-offline"), false),
+        Unavailable(TakeOverBlock::HostTooOld) => (false, Some("takeover-host-too-old"), false),
+        Unavailable(TakeOverBlock::Busy) => (false, Some("takeover-busy"), false),
+        InProgress => (false, Some("takeover-in-progress"), false),
+        Failed(TakeOverFailure::NoAnswer) => (true, Some("takeover-failed-no-answer"), true),
+        Failed(TakeOverFailure::Denied) => (true, Some("takeover-failed-denied"), true),
+    };
+    Some(TakeOverView {
+        clickable,
+        line,
+        is_error,
+    })
 }
 
 pub fn connected_count(tiles: &[TileData]) -> usize {
@@ -161,7 +153,7 @@ pub fn connected_count(tiles: &[TileData]) -> usize {
         .count()
 }
 
-/// Line under the host's grid.
+/// Line under the host's canvas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiscoveryMessage {
     /// No round has run yet (e.g. the window opened on an existing host).
@@ -318,20 +310,16 @@ impl MainWindow {
         imp.troubleshoot_tip3.set_label(&tr!("home-troubleshoot-3"));
         imp.approval_title.set_text(&tr!("host-approval-title"));
         imp.approval_explain.set_text(&tr!("host-approval-explain"));
-        imp.waiting_title.set_text(&tr!("host-waiting-arrange"));
-        imp.waiting_reason.set_text(&tr!("host-waiting-reason"));
+        imp.arrange_hint.set_text(&tr!("arrange-hint"));
+        imp.canvas.set_fit_label(&tr!("arrange-fit"));
         imp.member_hint.set_text(&tr!("controlled-hint"));
         imp.disconnect_button
             .set_label(&tr!("controlled-disconnect"));
+        imp.takeover_button.set_label(&tr!("takeover-button"));
 
         imp.home_tile.set_variant(TileVariant::Hero);
         imp.member_tile.set_variant(TileVariant::Hero);
-        imp.radar.set_anchor(&*imp.host_tile);
-        imp.canvas.set_measure_overlay(&*imp.canvas_content, true);
-        // Empty sides keep their cell so the host stays in the middle.
-        for slot in self.slots() {
-            slot.set_size_request(GRID_TILE_SIZE.0, GRID_TILE_SIZE.1);
-        }
+        self.setup_canvas();
 
         imp.settings_button.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
@@ -348,6 +336,7 @@ impl MainWindow {
             (&imp.exit_host_button, FrontendRequest::ExitHost),
             (&imp.discover_button, FrontendRequest::Discover),
             (&imp.disconnect_button, FrontendRequest::DisconnectFromHost),
+            (&imp.takeover_button, FrontendRequest::TakeOverHost),
         ] {
             button.connect_clicked(glib::clone!(
                 #[weak(rename_to = window)]
@@ -359,33 +348,123 @@ impl MainWindow {
         self.refresh_all();
     }
 
-    fn slots(&self) -> [&gtk::Box; 4] {
-        let imp = self.imp();
-        [
-            &imp.slot_top,
-            &imp.slot_left,
-            &imp.slot_right,
-            &imp.slot_bottom,
-        ]
+    /// The canvas asks, the daemon decides (Q09–Q12); only "Remove" is
+    /// confirmed here first.
+    fn setup_canvas(&self) {
+        let canvas = &self.imp().canvas;
+        canvas.set_tile_factory(|_| DeviceTile::new(TileVariant::Grid).upcast());
+        canvas.connect_arrange_drop(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, key, cell| window.send(FrontendRequest::ArrangeDrop {
+                key: key.to_owned(),
+                cell,
+            })
+        ));
+        canvas.connect_arrange_step(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, key, dir| window.send(FrontendRequest::ArrangeStep {
+                key: key.to_owned(),
+                dir,
+            })
+        ));
+        canvas.connect_identify_device(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, key| window.send(FrontendRequest::IdentifyDevice {
+                key: key.to_owned(),
+            })
+        ));
+        canvas.connect_show_details(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, key| {
+                if let Some(handle) = window.handle_of(key) {
+                    window.emit_by_name::<()>("open-device-settings", &[&handle]);
+                }
+            }
+        ));
+        canvas.connect_remove_device(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, key| window.remove_dialog(key).present()
+        ));
     }
 
-    fn slot(&self, side: Position) -> gtk::Box {
-        let imp = self.imp();
-        match side {
-            Position::Top => imp.slot_top.get(),
-            Position::Left => imp.slot_left.get(),
-            Position::Right => imp.slot_right.get(),
-            Position::Bottom => imp.slot_bottom.get(),
+    /// "Remove “X”?" for a computer on the canvas; Remove sends Q11.
+    #[doc(hidden)]
+    pub fn remove_dialog(&self, key: &str) -> adw::Window {
+        let name = self
+            .imp()
+            .canvas
+            .tile(key)
+            .and_downcast::<DeviceTile>()
+            .map(|t| t.name())
+            .unwrap_or_default();
+        let dialog = adw::Window::builder()
+            .transient_for(self)
+            .modal(true)
+            .destroy_with_parent(true)
+            .resizable(false)
+            .default_width(360)
+            .build();
+        wire_close_shortcuts(&dialog);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        content.add_css_class("confirm-dialog");
+        content.set_valign(gtk::Align::Center);
+        for (text, class) in [
+            (tr!("arrange-remove-title", name = name), "title-3"),
+            (tr!("arrange-remove-explain"), "body"),
+        ] {
+            let label = gtk::Label::new(Some(&text));
+            label.add_css_class(class);
+            label.set_wrap(true);
+            label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            label.set_max_width_chars(36);
+            label.set_justify(gtk::Justification::Center);
+            content.append(&label);
         }
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        buttons.set_homogeneous(true);
+        buttons.set_margin_top(10);
+        let cancel = gtk::Button::with_label(&tr!("arrange-remove-cancel"));
+        cancel.connect_clicked(glib::clone!(
+            #[weak]
+            dialog,
+            move |_| dialog.close()
+        ));
+        let remove = gtk::Button::with_label(&tr!("arrange-remove"));
+        remove.add_css_class("destructive-action");
+        let key = key.to_owned();
+        remove.connect_clicked(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[weak]
+            dialog,
+            move |_| {
+                dialog.close();
+                window.send(FrontendRequest::RemoveDevice { key: key.clone() });
+            }
+        ));
+        buttons.append(&cancel);
+        buttons.append(&remove);
+        content.append(&buttons);
+        // No title bar: the whole dialog can be dragged instead.
+        let handle = gtk::WindowHandle::new();
+        handle.set_child(Some(&content));
+        dialog.set_content(Some(&handle));
+        gtk::prelude::GtkWindowExt::set_focus(&dialog, Some(&cancel));
+        dialog
     }
 
     // ---- Outgoing: requests and signals ----
 
     /// Install the receiver of every request the window wants sent to the
     /// daemon: `BecomeHost`, `ExitHost`, `Discover`, `JoinHost`,
-    /// `DeclineHost`, `DisconnectFromHost`, `MoveDevice`, `AllowDevice` and
-    /// `IgnoreDevice`. Replaces any
-    /// previous receiver.
+    /// `DeclineHost`, `DisconnectFromHost`, `AllowDevice`, `IgnoreDevice`,
+    /// `ArrangeDrop`, `ArrangeStep`, `RemoveDevice`, `IdentifyDevice` and
+    /// `TakeOverHost`. Replaces any previous receiver.
     pub fn connect_request<F: Fn(&Self, FrontendRequest) + 'static>(&self, f: F) {
         self.imp().request_handler.replace(Some(Rc::new(f)));
     }
@@ -430,7 +509,7 @@ impl MainWindow {
 
     // ---- Incoming: daemon events ----
 
-    /// Apply one of the events V01–V07. Returns `false` (and does
+    /// Apply one of the events V01–V07, V09 and V10. Returns `false` (and does
     /// nothing) for any other event.
     pub fn handle_event(&self, event: &FrontendEvent) -> bool {
         match event {
@@ -446,6 +525,8 @@ impl MainWindow {
                 awaiting_approval,
             } => self.discovery_finished(*new_devices, *awaiting_approval),
             FrontendEvent::RequireJoinConfirm(on) => self.set_require_join_confirm(*on),
+            FrontendEvent::TakeOver(status) => self.set_takeover(*status),
+            FrontendEvent::ArrangeRejected { .. } => self.arrange_rejected(),
             _ => return false,
         }
         true
@@ -515,6 +596,17 @@ impl MainWindow {
         self.imp().require_join_confirm.get()
     }
 
+    /// V09: whether this member can become the host.
+    pub fn set_takeover(&self, status: TakeOverStatus) {
+        self.imp().takeover.set(Some(status));
+        self.refresh_takeover();
+    }
+
+    /// V10: a computer could not be moved in the direction asked for.
+    pub fn arrange_rejected(&self) {
+        self.add_toast(adw::Toast::new(&tr!("arrange-no-room")));
+    }
+
     /// Current role as last reported by the daemon.
     pub fn role(&self) -> Role {
         self.imp().role.get()
@@ -543,15 +635,6 @@ impl MainWindow {
         if self.default_size() != (w, h) {
             self.set_default_size(w, h);
         }
-    }
-
-    fn local_name(&self) -> String {
-        self.imp()
-            .identity
-            .borrow()
-            .as_ref()
-            .map(|i| i.name.clone())
-            .unwrap_or_default()
     }
 
     fn refresh_local(&self) {
@@ -619,6 +702,28 @@ impl MainWindow {
         }
     }
 
+    fn refresh_takeover(&self) {
+        let imp = self.imp();
+        let view = takeover_view(imp.takeover.get());
+        // A decision card needs the room in the fixed-size window, and
+        // comes first.
+        let shown = view.filter(|_| !imp.member_card_slot.get_visible());
+        imp.takeover_box.set_visible(shown.is_some());
+        let Some(view) = shown else { return };
+        imp.takeover_button.set_sensitive(view.clickable);
+        let line = view.line.map(|key| tr!(key));
+        imp.takeover_status
+            .set_text(line.as_deref().unwrap_or_default());
+        imp.takeover_status.set_visible(line.is_some());
+        let (add, remove) = if view.is_error {
+            ("error", "dim-label")
+        } else {
+            ("dim-label", "error")
+        };
+        imp.takeover_status.add_css_class(add);
+        imp.takeover_status.remove_css_class(remove);
+    }
+
     fn refresh_devices(&self) {
         let imp = self.imp();
         let devices = imp.devices.borrow().clone();
@@ -632,101 +737,66 @@ impl MainWindow {
         entries.extend(devices.iter().map(|d| (d.name.as_str(), d.address)));
         let names = disambiguate(&entries);
 
-        imp.host_tile.set_info(&TileInfo {
-            seed: color_seed(
-                identity.as_ref().map(|i| i.fingerprint.as_str()),
-                None,
-                &self.local_name(),
-            ),
-            name: names[0].clone(),
-            subtitle: device_tile::subtitle(
-                identity.as_ref().map(|i| i.os),
-                identity.as_ref().and_then(|i| i.address),
-            ),
-            status: None,
-            is_host: true,
-        });
-
-        let arrangement = arrange(&devices);
-        let occupied = arrangement.occupied();
-
-        // Drop tiles of computers that left the list.
-        let mut tiles = imp.tiles.borrow_mut();
-        tiles.retain(|key, tile| {
-            // Computers waiting for approval have no tile here.
-            let keep = devices
-                .iter()
-                .any(|d| &d.key == key && d.status != DeviceStatus::WaitingApproval);
-            if !keep {
-                detach(tile);
-            }
-            keep
-        });
-
-        let placed = arrangement
-            .sides
-            .iter()
-            .map(|(side, idx)| (*idx, Some(*side)));
-        let below = arrangement.below.iter().map(|idx| (*idx, None));
-        let mut previous_below: Option<DeviceTile> = None;
-        for (idx, side) in placed.chain(below) {
-            let data = &devices[idx];
-            let tile = tiles
-                .entry(data.key.clone())
-                .or_insert_with(|| self.new_device_tile(&data.key))
-                .clone();
-            let variant = if side.is_some() {
-                TileVariant::Grid
-            } else {
-                TileVariant::Compact
+        // Computers waiting for approval or for the other side to accept
+        // get no tile; the lists below the canvas show them (T15).
+        imp.canvas.set_devices(identity.as_ref(), &devices);
+        for item in imp.canvas.items() {
+            let Some(tile) = imp.canvas.tile(&item.key).and_downcast::<DeviceTile>() else {
+                continue;
             };
-            if tile.variant() != variant {
-                tile.set_variant(variant);
-            }
-            tile.set_info(&TileInfo {
-                seed: color_seed(data.fingerprint.as_deref(), data.handle, &data.name),
-                name: names[idx + 1].clone(),
-                subtitle: device_tile::subtitle(data.os, data.address),
-                status: Some(data.status),
-                is_host: false,
-            });
-            match data.handle {
-                Some(_) => tile.set_menu(&movable_sides(data.side, &occupied), true),
-                None => tile.set_menu(&[], false),
-            }
-
-            let target = match side {
-                Some(side) => self.slot(side),
-                None => imp.waiting_list.get(),
+            let name = match item.device() {
+                None => names[0].clone(),
+                Some(d) => devices
+                    .iter()
+                    .position(|other| other.key == d.key)
+                    .map(|idx| names[idx + 1].clone())
+                    .unwrap_or_default(),
             };
-            if tile.parent().as_ref() != Some(target.upcast_ref()) {
-                detach(&tile);
-                target.append(&tile);
-            }
-            if side.is_none() {
-                imp.waiting_list
-                    .reorder_child_after(&tile, previous_below.as_ref());
-                previous_below = Some(tile);
-            }
+            let (info, menu) = canvas_tile(&item, name);
+            tile.set_info(&info);
+            tile.set_menu(&menu);
         }
-        drop(tiles);
+        if let Some(tile) = imp.canvas.host_tile() {
+            imp.radar.set_anchor(&tile);
+        }
+        imp.arrange_hint.set_visible(devices.iter().any(on_canvas));
 
-        let below_any = !arrangement.below.is_empty();
-        let waiting_arrangement = arrangement
-            .below
-            .iter()
-            .any(|idx| devices[*idx].status == DeviceStatus::WaitingArrangement);
-        imp.waiting_box.set_visible(below_any);
-        imp.waiting_title.set_visible(waiting_arrangement);
-        imp.waiting_reason.set_visible(waiting_arrangement);
-
+        self.refresh_waiting(&devices, &names);
         self.refresh_approvals(&devices, &names);
+        // `get_visible`: `is_visible` is always false inside a hidden parent.
+        imp.pending_scroller
+            .set_visible(imp.approval_box.get_visible() || imp.waiting_list.get_visible());
 
         let n = connected_count(&devices);
         imp.connected_label
             .set_text(&tr!("host-connected-count", n = n));
         imp.radar.queue_draw();
         self.refresh_discovery();
+    }
+
+    /// The tiles of computers that have not accepted yet, below the canvas.
+    fn refresh_waiting(&self, devices: &[TileData], names: &[String]) {
+        let list = &self.imp().waiting_list;
+        while let Some(child) = list.first_child() {
+            list.remove(&child);
+        }
+        let waiting = waiting_below(devices);
+        for idx in &waiting {
+            let data = &devices[*idx];
+            let tile = DeviceTile::new(TileVariant::Compact);
+            tile.set_info(&TileInfo {
+                seed: color_seed(data.fingerprint.as_deref(), data.handle, &data.name),
+                name: names[idx + 1].clone(),
+                subtitle: device_tile::subtitle(data.os, data.address),
+                status: Some(data.status),
+                wallpaper: data.wallpaper.clone(),
+                ..TileInfo::default()
+            });
+            list.insert(&tile, -1);
+        }
+        // Empty columns would push the tiles off centre.
+        list.set_max_children_per_line(waiting.len().clamp(1, 4) as u32);
+        list.set_visible(!waiting.is_empty());
     }
 
     /// The "new computers found" section: one row per computer waiting for
@@ -844,31 +914,6 @@ impl MainWindow {
         });
     }
 
-    fn new_device_tile(&self, key: &str) -> DeviceTile {
-        let tile = DeviceTile::new(TileVariant::Grid);
-        let key_for_move = key.to_owned();
-        tile.connect_move_to(glib::clone!(
-            #[weak(rename_to = window)]
-            self,
-            move |_, side| {
-                if let Some(handle) = window.handle_of(&key_for_move) {
-                    window.send(FrontendRequest::MoveDevice(handle, side));
-                }
-            }
-        ));
-        let key_for_details = key.to_owned();
-        tile.connect_details(glib::clone!(
-            #[weak(rename_to = window)]
-            self,
-            move |_| {
-                if let Some(handle) = window.handle_of(&key_for_details) {
-                    window.emit_by_name::<()>("open-device-settings", &[&handle]);
-                }
-            }
-        ));
-        tile
-    }
-
     fn handle_of(&self, key: &str) -> Option<u64> {
         self.imp()
             .devices
@@ -944,7 +989,10 @@ impl MainWindow {
         let card = match prompt {
             JoinPrompt::None => None,
             JoinPrompt::Choose => Some(self.choose_card()),
-            JoinPrompt::Confirm { fingerprint } => Some(self.confirm_card(&fingerprint)),
+            JoinPrompt::Confirm {
+                fingerprint,
+                handed_over,
+            } => Some(self.confirm_card(&fingerprint, handed_over)),
             JoinPrompt::Reconnect { fingerprint } => Some(self.reconnect_card(&fingerprint)),
         };
         // The big tile makes room for the card in the fixed-size window.
@@ -953,6 +1001,7 @@ impl MainWindow {
             slot.append(&card);
             slot.set_visible(true);
         }
+        self.refresh_takeover();
     }
 
     fn set_hero_visible(&self, visible: bool) {
@@ -1040,12 +1089,13 @@ impl MainWindow {
         card
     }
 
-    /// "“X” wants to control this computer. Join it instead?"
-    fn confirm_card(&self, fingerprint: &str) -> gtk::Box {
+    /// "“X” wants to control this computer. Join it instead?", or, after a
+    /// hand-over, "The host has handed over to “X”. Join it?"
+    fn confirm_card(&self, fingerprint: &str, handed_over: bool) -> gtk::Box {
         let card = self.card();
         let name = self.host_name(fingerprint);
         card.append(&Self::prompt_label(&tr!(
-            "stranger-host-prompt",
+            confirm_prompt_key(handed_over),
             name = name
         )));
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -1103,10 +1153,16 @@ impl MainWindow {
         self.imp().radar.set_frozen_phase(Some(phase));
     }
 
+    /// The canvas, for the examples that drive a drag or a zoom.
+    #[doc(hidden)]
+    pub fn arrangement_canvas(&self) -> ArrangementCanvas {
+        self.imp().canvas.get()
+    }
+
     /// Open the menu of the tile with this key once the window is shown.
     #[doc(hidden)]
     pub fn popup_device_menu_when_shown(&self, key: &str) {
-        let Some(tile) = self.imp().tiles.borrow().get(key).cloned() else {
+        let Some(tile) = self.imp().canvas.tile(key).and_downcast::<DeviceTile>() else {
             log::warn!("main window: no tile {key}");
             return;
         };
@@ -1128,24 +1184,75 @@ impl MainWindow {
     }
 }
 
-/// Remove a tile from whichever box holds it.
-fn detach(tile: &DeviceTile) {
-    if let Some(parent) = tile.parent().and_downcast::<gtk::Box>() {
-        parent.remove(tile);
+/// What the tile of `item` shows and offers; `name` is already told apart
+/// from other computers with the same name.
+fn canvas_tile(item: &CanvasItem, name: String) -> (TileInfo, TileMenu) {
+    match &item.entry {
+        // The host can be moved like any other, but not removed.
+        CanvasEntry::Host(local) => {
+            let local = local.as_ref();
+            (
+                TileInfo {
+                    seed: color_seed(local.map(|i| i.fingerprint.as_str()), None, &name),
+                    subtitle: device_tile::subtitle(
+                        local.map(|i| i.os),
+                        local.and_then(|i| i.address),
+                    ),
+                    name,
+                    is_host: true,
+                    wallpaper: local.and_then(|i| i.wallpaper.clone()),
+                    ..TileInfo::default()
+                },
+                TileMenu {
+                    key: item.key.clone(),
+                    identify: false,
+                    details: false,
+                    remove: false,
+                },
+            )
+        }
+        CanvasEntry::Device(data) => (
+            TileInfo {
+                seed: color_seed(data.fingerprint.as_deref(), data.handle, &data.name),
+                name,
+                subtitle: device_tile::subtitle(data.os, data.address),
+                status: Some(data.status),
+                is_host: false,
+                wallpaper: data.wallpaper.clone(),
+                unreachable: item.is_unreachable(),
+                cell: Some(item.cell),
+            },
+            TileMenu {
+                key: item.key.clone(),
+                identify: data.group,
+                details: data.handle.is_some(),
+                // The daemon ignores Q11 for a connection without a
+                // fingerprint (it is deleted in the settings window).
+                remove: data.fingerprint.is_some(),
+            },
+        ),
+    }
+}
+
+/// Text key of the question on a confirm card.
+fn confirm_prompt_key(handed_over: bool) -> &'static str {
+    if handed_over {
+        "follow-host-prompt"
+    } else {
+        "stranger-host-prompt"
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Position::*;
-    use roamkey_ipc::DeviceOs;
+    use roamkey_ipc::{DeviceOs, arrangement::Cell as GridCell};
 
     fn ip(s: &str) -> Option<IpAddr> {
         Some(s.parse().unwrap())
     }
 
-    fn tile(key: &str, side: Option<Position>, status: DeviceStatus) -> TileData {
+    fn tile(key: &str, cell: Option<(i32, i32)>, status: DeviceStatus) -> TileData {
         TileData {
             key: key.into(),
             handle: Some(1),
@@ -1153,13 +1260,18 @@ mod tests {
             name: format!("sample-{key}"),
             os: Some(DeviceOs::Macos),
             address: ip("192.0.2.10"),
-            side,
             status,
-            cell: None,
+            cell: cell.map(|(x, y)| GridCell::new(x, y)),
             wallpaper: None,
-            reachable: false,
-            group: false,
+            reachable: true,
+            group: true,
         }
+    }
+
+    #[test]
+    fn confirm_card_text_depends_on_how_the_host_came_about() {
+        assert_eq!(confirm_prompt_key(false), "stranger-host-prompt");
+        assert_eq!(confirm_prompt_key(true), "follow-host-prompt");
     }
 
     #[test]
@@ -1194,19 +1306,106 @@ mod tests {
     }
 
     #[test]
-    fn arrange_puts_one_computer_per_side_and_the_rest_below() {
+    fn computers_without_a_cell_are_listed_below_the_canvas() {
         let tiles = vec![
-            tile("a", Some(Right), DeviceStatus::Connected),
-            tile("b", Some(Left), DeviceStatus::Offline),
-            tile("c", None, DeviceStatus::WaitingArrangement),
-            tile("d", Some(Right), DeviceStatus::Connected),
-            tile("e", Some(Top), DeviceStatus::Connecting),
+            tile("a", Some((1, 0)), DeviceStatus::Connected),
+            tile("b", None, DeviceStatus::WaitingApproval),
+            tile("c", None, DeviceStatus::WaitingConfirm),
+            tile("d", Some((2, 0)), DeviceStatus::Offline),
+            tile("e", None, DeviceStatus::WaitingApproval),
         ];
-        let a = arrange(&tiles);
-        assert_eq!(a.sides, vec![(Right, 0), (Left, 1), (Top, 4)]);
-        assert_eq!(a.below, vec![2, 3]);
-        assert_eq!(a.occupied(), vec![Right, Left, Top]);
-        assert_eq!(arrange(&[]), Arrangement::default());
+        assert_eq!(awaiting_approval(&tiles), vec![1, 4]);
+        assert_eq!(waiting_below(&tiles), vec![2]);
+        // Nobody is lost and nobody shown twice.
+        let on = tiles.iter().filter(|t| on_canvas(t)).count();
+        assert_eq!(on + 2 + 1, tiles.len());
+    }
+
+    #[test]
+    fn canvas_tiles_offer_what_applies() {
+        let mut data = tile("b", Some((2, -1)), DeviceStatus::Connected);
+        data.fingerprint = Some("sample-fingerprint".into());
+        let item = |data: &TileData| CanvasItem {
+            key: "b".into(),
+            cell: GridCell::new(2, -1),
+            entry: CanvasEntry::Device(data.clone()),
+        };
+        let (info, menu) = canvas_tile(&item(&data), "sample-b (.10)".into());
+        assert_eq!(info.name, "sample-b (.10)");
+        assert_eq!(info.cell, Some(GridCell::new(2, -1)));
+        assert!(!info.unreachable && !info.is_host);
+        assert!(menu.identify && menu.details && menu.remove);
+        // An older version behind an offline computer.
+        data.group = false;
+        data.reachable = false;
+        let (info, menu) = canvas_tile(&item(&data), String::new());
+        assert!(info.unreachable && !menu.identify && menu.remove);
+        // A legacy manual connection has no fingerprint: not removable here.
+        data.fingerprint = None;
+        let (_, menu) = canvas_tile(&item(&data), String::new());
+        assert!(!menu.remove);
+
+        let host = CanvasItem {
+            key: "h".into(),
+            cell: GridCell::ORIGIN,
+            entry: CanvasEntry::Host(None),
+        };
+        let (info, menu) = canvas_tile(&host, "sample-h".into());
+        assert!(info.is_host && info.status.is_none());
+        assert!(!menu.identify && !menu.details && !menu.remove);
+    }
+
+    #[test]
+    fn takeover_view_covers_every_status() {
+        use TakeOverStatus::*;
+        assert_eq!(takeover_view(None), None);
+        assert_eq!(
+            takeover_view(Some(Unavailable(TakeOverBlock::NotMember))),
+            None
+        );
+        for (status, clickable, line, is_error) in [
+            (Available, true, None, false),
+            (
+                Unavailable(TakeOverBlock::HostOffline),
+                false,
+                Some("takeover-host-offline"),
+                false,
+            ),
+            (
+                Unavailable(TakeOverBlock::HostTooOld),
+                false,
+                Some("takeover-host-too-old"),
+                false,
+            ),
+            (
+                Unavailable(TakeOverBlock::Busy),
+                false,
+                Some("takeover-busy"),
+                false,
+            ),
+            (InProgress, false, Some("takeover-in-progress"), false),
+            (
+                Failed(TakeOverFailure::NoAnswer),
+                true,
+                Some("takeover-failed-no-answer"),
+                true,
+            ),
+            (
+                Failed(TakeOverFailure::Denied),
+                true,
+                Some("takeover-failed-denied"),
+                true,
+            ),
+        ] {
+            assert_eq!(
+                takeover_view(Some(status)),
+                Some(TakeOverView {
+                    clickable,
+                    line,
+                    is_error
+                })
+            );
+        }
     }
 
     #[test]
@@ -1251,20 +1450,6 @@ mod tests {
     }
 
     #[test]
-    fn arrange_skips_computers_waiting_for_approval() {
-        let tiles = vec![
-            tile("a", Some(Right), DeviceStatus::Connected),
-            tile("b", None, DeviceStatus::WaitingApproval),
-            tile("c", None, DeviceStatus::WaitingArrangement),
-            tile("d", None, DeviceStatus::WaitingApproval),
-        ];
-        let a = arrange(&tiles);
-        assert_eq!(a.sides, vec![(Right, 0)]);
-        assert_eq!(a.below, vec![2]);
-        assert_eq!(awaiting_approval(&tiles), vec![1, 3]);
-    }
-
-    #[test]
     fn member_hint_depends_on_the_owner_state() {
         let owner = |status| OwnerInfo {
             fingerprint: "fp".into(),
@@ -1301,23 +1486,11 @@ mod tests {
     }
 
     #[test]
-    fn movable_sides_follow_the_swap_rules() {
-        // A placed computer can go to any other side (swap when taken).
-        assert_eq!(
-            movable_sides(Some(Right), &[Right, Left]),
-            vec![Left, Top, Bottom]
-        );
-        // An unplaced one only to a free side (T11).
-        assert_eq!(movable_sides(None, &[Right, Left]), vec![Top, Bottom]);
-        assert!(movable_sides(None, &[Right, Left, Top, Bottom]).is_empty());
-    }
-
-    #[test]
     fn connected_count_counts_only_connected() {
         let tiles = vec![
-            tile("a", Some(Right), DeviceStatus::Connected),
-            tile("b", Some(Left), DeviceStatus::Offline),
-            tile("c", Some(Top), DeviceStatus::Connected),
+            tile("a", Some((1, 0)), DeviceStatus::Connected),
+            tile("b", Some((-1, 0)), DeviceStatus::Offline),
+            tile("c", Some((0, -1)), DeviceStatus::Connected),
             tile("d", None, DeviceStatus::WaitingConfirm),
         ];
         assert_eq!(connected_count(&tiles), 2);

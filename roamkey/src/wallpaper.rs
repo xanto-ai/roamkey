@@ -16,17 +16,19 @@
 //! [`resolve_readable`].
 //!
 //! Linux-only parsing (GNOME `gsettings`, KDE config) is plain code
-//! compiled everywhere and selected at run time (contracts 9.6), so it
-//! is unit-tested on every host.
+//! compiled everywhere except Windows and selected at run time
+//! (contracts 9.6), so it is unit-tested on macOS and Linux hosts.
 
 use std::{
-    collections::BTreeMap,
     ffi::OsString,
     fs,
     io::{self, Read},
     path::{Component, Path, PathBuf},
     time::{Duration, SystemTime},
 };
+
+#[cfg(not(windows))]
+use std::collections::BTreeMap;
 
 use roamkey_ipc::thumb::Thumb;
 
@@ -48,12 +50,14 @@ pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(20);
 const MAX_FILE_BYTES: u64 = 64 << 20;
 /// Per-side pixel limit for decoding.
 const MAX_SIDE: u32 = 16_384;
-/// Total pixel limit; a 6K×6K dynamic wallpaper is about 36 M pixels.
-const MAX_PIXELS: u64 = 48_000_000;
+/// Total pixel limit; a 6K×6K dynamic wallpaper is about 36 M pixels, a
+/// 48-megapixel phone photo (8064×6048) slightly more than 48 M.
+const MAX_PIXELS: u64 = 50_000_000;
 /// Decoder allocation limit passed to `image`.
 const MAX_DECODE_ALLOC: u64 = 256 << 20;
 /// Symlink hops followed while resolving a path.
 const MAX_SYMLINK_HOPS: usize = 32;
+#[cfg(not(windows))]
 /// Text files read on Linux (KDE config) and macOS (`.madesktop`).
 const MAX_TEXT_BYTES: u64 = 1 << 20;
 
@@ -71,6 +75,7 @@ pub(crate) enum Unavailable {
     /// cloud file (T8), or a location we cannot judge.
     Protected,
     /// macOS: the lookup was not made on the main thread.
+    #[cfg(target_os = "macos")]
     NotMainThread,
     /// The system lookup failed.
     LookupFailed,
@@ -168,11 +173,6 @@ impl WallpaperWatcher {
             overrides: Overrides::from_env(),
             ..Self::default()
         }
-    }
-
-    /// The thumbnail from the last poll; `None` when unavailable.
-    pub(crate) fn current(&self) -> Option<&Thumb> {
-        self.thumb.as_ref()
     }
 
     /// Check the wallpaper source. Returns `Some(new value)` on the first
@@ -595,9 +595,11 @@ fn transcoded_wallpaper_path(appdata: Option<OsString>) -> Option<PathBuf> {
 }
 
 // ---------------------------------------------------------------------
-// Linux: parsing compiled everywhere, lookup only called on Linux
+// Linux: parsing compiled on every non-Windows host, lookup only called
+// on Linux
 // ---------------------------------------------------------------------
 
+#[cfg(not(windows))]
 /// Parse one `gsettings get` string value (`'text'`, optionally typed as
 /// `@s 'text'`). `None` for anything that is not a non-empty string.
 fn parse_gsettings_string(output: &str) -> Option<String> {
@@ -617,6 +619,7 @@ fn parse_gsettings_string(output: &str) -> Option<String> {
     (!value.is_empty()).then_some(value)
 }
 
+#[cfg(not(windows))]
 /// GNOME uses `picture-uri-dark` when the colour scheme prefers dark and
 /// that key is set; otherwise `picture-uri`.
 fn choose_gnome_uri(
@@ -633,11 +636,13 @@ fn choose_gnome_uri(
     light.filter(|l| !l.is_empty())
 }
 
+#[cfg(not(windows))]
 /// `picture-options` of `'none'` means a solid colour desktop.
 fn gnome_shows_picture(picture_options: Option<&str>) -> bool {
     picture_options != Some("none")
 }
 
+#[cfg(not(windows))]
 /// A `file://` URI (percent-decoded) or an absolute path. Other schemes
 /// and relative paths yield `None`.
 fn path_from_uri(uri: &str) -> Option<PathBuf> {
@@ -666,6 +671,7 @@ fn path_from_uri(uri: &str) -> Option<PathBuf> {
     String::from_utf8(out).ok().map(PathBuf::from)
 }
 
+#[cfg(not(windows))]
 /// The picture KDE Plasma shows on the primary screen's desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum KdeWallpaper {
@@ -677,6 +683,7 @@ enum KdeWallpaper {
     NotSet,
 }
 
+#[cfg(not(windows))]
 /// Parse `plasma-org.kde.plasma.desktop-appletsrc`: among desktop
 /// containments (those with `wallpaperplugin`), take the one on the
 /// lowest screen number; read its `org.kde.image` setting.
@@ -736,6 +743,7 @@ fn parse_kde_appletsrc(text: &str) -> KdeWallpaper {
     }
 }
 
+#[cfg(not(windows))]
 /// In a KDE wallpaper package (`contents/images/<W>x<H>.<ext>`), the
 /// raster file with the largest area.
 fn pick_kde_package_image(names: &[String]) -> Option<String> {
@@ -757,6 +765,7 @@ fn pick_kde_package_image(names: &[String]) -> Option<String> {
         .map(|(_, name)| name.clone())
 }
 
+#[cfg(not(windows))]
 /// Linux lookup: KDE Plasma by config file, otherwise GNOME settings.
 fn linux_locate() -> Located {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP")
@@ -776,6 +785,7 @@ fn linux_locate() -> Located {
     }
 }
 
+#[cfg(not(windows))]
 fn gsettings(schema: &str, key: &str) -> Option<String> {
     let out = std::process::Command::new("gsettings")
         .args(["get", schema, key])
@@ -788,6 +798,7 @@ fn gsettings(schema: &str, key: &str) -> Option<String> {
     parse_gsettings_string(&String::from_utf8_lossy(&out.stdout))
 }
 
+#[cfg(not(windows))]
 fn gnome_locate() -> Result<PathBuf, Unavailable> {
     const BG: &str = "org.gnome.desktop.background";
     if !gnome_shows_picture(gsettings(BG, "picture-options").as_deref()) {
@@ -803,6 +814,7 @@ fn gnome_locate() -> Result<PathBuf, Unavailable> {
     path_from_uri(&uri).ok_or(Unavailable::UnsupportedKind)
 }
 
+#[cfg(not(windows))]
 fn kde_locate() -> Result<PathBuf, Unavailable> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
@@ -1136,6 +1148,8 @@ mod tests {
             Some(Unavailable::TooLarge)
         );
         assert!(decode_with_image(&bytes, &Limits::DEFAULT).is_ok());
+        assert!(Limits::DEFAULT.check(8064, 6048).is_ok(), "D16");
+        assert!(Limits::DEFAULT.check(8192, 8192).is_err());
     }
 
     #[test]
@@ -1194,7 +1208,7 @@ mod tests {
             .set_modified(mtime)
             .unwrap();
         assert_eq!(w.poll().await, None);
-        assert_eq!(w.current(), first.as_ref());
+        assert_eq!(w.thumb.as_ref(), first.as_ref());
 
         // A new mtime means "wallpaper changed": decoded again.
         let later = mtime + Duration::from_secs(5);
@@ -1205,7 +1219,7 @@ mod tests {
             .set_modified(later)
             .unwrap();
         assert_eq!(w.poll().await, Some(None));
-        assert_eq!(w.current(), None);
+        assert_eq!(w.thumb.as_ref(), None);
 
         fs::write(&path, encode(48, 30, image::ImageFormat::Bmp)).unwrap();
         let again = later + Duration::from_secs(5);
@@ -1295,6 +1309,7 @@ mod tests {
 
     // --- Linux parsing -------------------------------------------------
 
+    #[cfg(not(windows))]
     #[test]
     fn gsettings_strings_are_parsed() {
         assert_eq!(
@@ -1312,6 +1327,7 @@ mod tests {
         assert_eq!(parse_gsettings_string("'unterminated"), None);
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn gnome_picks_dark_uri_only_when_dark_is_preferred() {
         let light = || Some("file:///l.jpg".to_string());
@@ -1336,6 +1352,7 @@ mod tests {
         assert!(gnome_shows_picture(None));
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn file_uris_become_paths() {
         assert_eq!(
@@ -1356,6 +1373,7 @@ mod tests {
         assert_eq!(path_from_uri("relative.jpg"), None);
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn gnome_slideshow_and_svg_are_unavailable() {
         for uri in [
@@ -1402,6 +1420,7 @@ Image=file:///home/a/My%20Pictures/first.png
 SlidePaths=/usr/share/wallpapers/
 ";
 
+    #[cfg(not(windows))]
     #[test]
     fn kde_config_yields_primary_screen_image() {
         assert_eq!(
@@ -1410,6 +1429,7 @@ SlidePaths=/usr/share/wallpapers/
         );
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn kde_slideshow_or_missing_image_is_unavailable() {
         let slideshow = KDE_IMAGE.replace(
@@ -1426,6 +1446,7 @@ SlidePaths=/usr/share/wallpapers/
         );
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn kde_package_picks_largest_raster() {
         let names: Vec<String> = [

@@ -10,8 +10,10 @@ use glib::subclass::{InitializingObject, Signal};
 use gtk::{CompositeTemplate, glib, prelude::*};
 use roamkey_ipc::{
     DeviceTile as TileData, FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, Role,
+    TakeOverStatus,
 };
 
+use crate::arrangement_canvas::ArrangementCanvas;
 use crate::device_tile::DeviceTile;
 use crate::radar::Radar;
 
@@ -48,21 +50,11 @@ pub struct MainWindow {
 
     // Host
     #[template_child]
-    pub canvas: TemplateChild<gtk::Overlay>,
-    #[template_child]
-    pub canvas_content: TemplateChild<gtk::Box>,
+    pub canvas: TemplateChild<ArrangementCanvas>,
     #[template_child]
     pub radar: TemplateChild<Radar>,
     #[template_child]
-    pub host_tile: TemplateChild<DeviceTile>,
-    #[template_child]
-    pub slot_top: TemplateChild<gtk::Box>,
-    #[template_child]
-    pub slot_left: TemplateChild<gtk::Box>,
-    #[template_child]
-    pub slot_right: TemplateChild<gtk::Box>,
-    #[template_child]
-    pub slot_bottom: TemplateChild<gtk::Box>,
+    pub arrange_hint: TemplateChild<gtk::Label>,
     #[template_child]
     pub discovery_label: TemplateChild<gtk::Label>,
     #[template_child]
@@ -83,14 +75,12 @@ pub struct MainWindow {
     pub approval_explain: TemplateChild<gtk::Label>,
     #[template_child]
     pub approval_list: TemplateChild<gtk::Box>,
+    /// Holds the two lists below; scrolls when there are many computers.
     #[template_child]
-    pub waiting_box: TemplateChild<gtk::Box>,
+    pub pending_scroller: TemplateChild<gtk::ScrolledWindow>,
+    /// Computers that have not accepted yet.
     #[template_child]
-    pub waiting_title: TemplateChild<gtk::Label>,
-    #[template_child]
-    pub waiting_reason: TemplateChild<gtk::Label>,
-    #[template_child]
-    pub waiting_list: TemplateChild<gtk::Box>,
+    pub waiting_list: TemplateChild<gtk::FlowBox>,
     #[template_child]
     pub connected_label: TemplateChild<gtk::Label>,
     #[template_child]
@@ -116,9 +106,15 @@ pub struct MainWindow {
     #[template_child]
     pub disconnect_button: TemplateChild<gtk::Button>,
     #[template_child]
+    pub takeover_box: TemplateChild<gtk::Box>,
+    #[template_child]
+    pub takeover_button: TemplateChild<gtk::Button>,
+    #[template_child]
+    pub takeover_status: TemplateChild<gtk::Label>,
+    #[template_child]
     pub member_card_slot: TemplateChild<gtk::Box>,
 
-    // State mirrored from the daemon (V01–V07).
+    // State mirrored from the daemon (V01–V07, V09).
     pub identity: RefCell<Option<LocalIdentity>>,
     pub role: Cell<Role>,
     pub owner: RefCell<Option<OwnerInfo>>,
@@ -137,10 +133,8 @@ pub struct MainWindow {
     /// next list drops the row.
     pub answered: RefCell<HashMap<String, std::time::Instant>>,
     pub require_join_confirm: Cell<bool>,
-
-    /// Tile widgets of other computers, keyed by `TileData::key`, reused
-    /// across updates so an open menu survives a status change.
-    pub tiles: RefCell<HashMap<String, DeviceTile>>,
+    /// `None` until the daemon reported it (V09).
+    pub takeover: Cell<Option<TakeOverStatus>>,
     pub request_handler: RefCell<Option<RequestHandler>>,
 }
 
@@ -154,6 +148,7 @@ impl ObjectSubclass for MainWindow {
     fn class_init(klass: &mut Self::Class) {
         DeviceTile::ensure_type();
         Radar::ensure_type();
+        ArrangementCanvas::ensure_type();
         klass.bind_template();
     }
 

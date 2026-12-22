@@ -21,8 +21,8 @@ use roamkey_ipc::{
 
 use super::{
     ACTION_GROUP, CLASS_HOST, CLASS_LIFTED, CLASS_OFFLINE, CLASS_TILE, CLASS_UNREACHABLE,
-    CanvasItem, DROP_FALLBACK_MS, GridBounds, Rect, Slide, TILE_SIZE, TileFactory, TileUpdater,
-    View, arrow_step, cell_pos, clamp_view, dragged_pos, exceeds_drag_threshold, fit_view,
+    CanvasItem, DROP_FALLBACK_MS, GridBounds, Rect, SLIDE_MS, Slide, TILE_SIZE, TileFactory, View,
+    arrow_step, cell_pos, clamp_view, dragged_pos, exceeds_drag_threshold, fit_view, glide_view,
     hit_test, model_arrangement, preview, seam_rects, tile_center, zoom_allowed, zoom_view,
 };
 
@@ -38,13 +38,14 @@ pub struct Tile {
 struct Drag {
     /// The pressed tile; `None` pans the (zoomed) view.
     key: Option<String>,
-    start_px: (f64, f64),
     delta: (f64, f64),
     active: bool,
     /// Top-left (grid units) of the pressed tile at the press.
     start_pos: (f64, f64),
     /// The view is frozen for the whole drag.
     start_view: View,
+    /// The tile's own cursor, replaced while it is held.
+    cursor: Option<gtk::gdk::Cursor>,
     target: Option<Cell>,
 }
 
@@ -61,6 +62,9 @@ pub struct ArrangementCanvas {
     view: StdCell<View>,
     /// `Some` after the user zoomed or panned.
     pub user_view: StdCell<Option<View>>,
+    /// The view the canvas is gliding away from (towards the fitted one)
+    /// and since when, so that a new arrangement does not make it jump.
+    glide: StdCell<Option<(View, i64)>>,
     size: StdCell<(f64, f64)>,
     drag: RefCell<Option<Drag>>,
     /// Bumped on every V04; a pending drop's fallback timer checks it.
@@ -71,9 +75,7 @@ pub struct ArrangementCanvas {
     drag_gesture: OnceCell<gtk::GestureDrag>,
     zoom_start: StdCell<Option<View>>,
     factory: RefCell<Option<Rc<TileFactory>>>,
-    updater: RefCell<Option<Rc<TileUpdater>>>,
     tick: RefCell<Option<gtk::TickCallbackId>>,
-    pub animated: StdCell<bool>,
 }
 
 #[glib::object_subclass]
@@ -121,7 +123,6 @@ impl ObjectImpl for ArrangementCanvas {
     fn constructed(&self) {
         self.parent_constructed();
         let obj = self.obj();
-        self.animated.set(true);
         obj.add_css_class("arrangement-canvas");
         // The grid is never mirrored (spec edge case); tiles get the
         // default direction back so their text still follows the language.
@@ -324,6 +325,10 @@ impl ArrangementCanvas {
         }
         let fit = self.fit();
         match self.user_view.get() {
+            None => match self.glide.get() {
+                Some((from, start)) => glide_view(from, fit, glib::monotonic_time() - start),
+                None => fit,
+            },
             Some(v) if zoom_allowed(&fit) => {
                 let (w, h) = self.size.get();
                 clamp_view(v, self.bounds(), w, h)
@@ -339,8 +344,15 @@ impl ArrangementCanvas {
                 ));
                 fit
             }
-            None => fit,
         }
+    }
+
+    /// Glide from `from` to wherever the automatic view is now.
+    fn glide_from(&self, from: View) {
+        let animate = self.obj().is_mapped();
+        let glide = animate && self.user_view.get().is_none() && from != self.fit();
+        self.glide
+            .set(glide.then(|| (from, glib::monotonic_time())));
     }
 
     pub fn set_user_view(&self, view: Option<View>) {
@@ -378,15 +390,6 @@ impl ArrangementCanvas {
         }
         if !items.is_empty() {
             self.set_items(items);
-        }
-    }
-
-    pub fn set_updater(&self, updater: Option<Rc<TileUpdater>>) {
-        self.updater.replace(updater.clone());
-        if let Some(update) = updater {
-            for tile in self.tiles.borrow().values() {
-                update(&tile.widget, &tile.item);
-            }
         }
     }
 
@@ -433,6 +436,7 @@ impl ArrangementCanvas {
             if let Some(v) = self.user_view.get() {
                 self.user_view.set(Some(move_view(v)));
             }
+            self.view.set(move_view(self.view.get()));
             if let Some(d) = self.drag.borrow_mut().as_mut() {
                 d.start_pos = (d.start_pos.0 + shift.0, d.start_pos.1 + shift.1);
                 d.start_view = move_view(d.start_view);
@@ -454,10 +458,8 @@ impl ArrangementCanvas {
             }
         }
 
-        let updater = self.updater.borrow().clone();
         for item in &items {
             let existing = self.tiles.borrow().get(&item.key).map(|t| t.widget.clone());
-            let created = existing.is_none();
             let widget = match existing {
                 Some(w) => w,
                 None => {
@@ -477,17 +479,8 @@ impl ArrangementCanvas {
             set_class(&widget, CLASS_HOST, item.is_host());
             set_class(&widget, CLASS_OFFLINE, item.is_offline());
             set_class(&widget, CLASS_UNREACHABLE, item.is_unreachable());
-            let changed = {
-                let mut tiles = self.tiles.borrow_mut();
-                let tile = tiles.get_mut(&item.key).expect("inserted above");
-                let changed = tile.item != *item;
+            if let Some(tile) = self.tiles.borrow_mut().get_mut(&item.key) {
                 tile.item = item.clone();
-                changed
-            };
-            if changed || created {
-                if let Some(update) = &updater {
-                    update(&widget, item);
-                }
             }
         }
         self.reorder_for_focus(&items);
@@ -512,7 +505,10 @@ impl ArrangementCanvas {
                     self.motion(delta);
                 }
             }
-            _ => self.show(model),
+            _ => {
+                self.glide_from(self.view.get());
+                self.show(model);
+            }
         }
         obj.queue_resize();
     }
@@ -536,7 +532,7 @@ impl ArrangementCanvas {
     /// Slide every tile to its place in `cells`.
     fn show(&self, cells: Arrangement) {
         let now = glib::monotonic_time();
-        let animate = self.animated.get() && self.obj().is_mapped();
+        let animate = self.obj().is_mapped();
         let lifted = self.lifted_key();
         for (key, tile) in self.tiles.borrow_mut().iter_mut() {
             let Some(cell) = cells.get(key) else { continue };
@@ -586,7 +582,15 @@ impl ArrangementCanvas {
             let imp = canvas.imp();
             canvas.queue_allocate();
             let now = glib::monotonic_time();
-            let busy = imp.tiles.borrow().values().any(|t| !t.slide.done(now));
+            if imp
+                .glide
+                .get()
+                .is_some_and(|(_, start)| now - start >= SLIDE_MS * 1000)
+            {
+                imp.glide.set(None);
+            }
+            let busy = imp.glide.get().is_some()
+                || imp.tiles.borrow().values().any(|t| !t.slide.done(now));
             if busy {
                 glib::ControlFlow::Continue
             } else {
@@ -630,11 +634,11 @@ impl ArrangementCanvas {
         drop(tiles);
         self.drag.replace(Some(Drag {
             key,
-            start_px: p,
             delta: (0.0, 0.0),
             active: false,
             start_pos,
             start_view: view,
+            cursor: None,
             target: None,
         }));
         true
@@ -657,12 +661,13 @@ impl ArrangementCanvas {
             {
                 tile.add_css_class(CLASS_LIFTED);
                 tile.grab_focus();
-            }
-            self.obj().set_cursor_from_name(Some(if d.key.is_some() {
-                "grabbing"
+                // The pointer is over the tile, whose cursor would win over
+                // the canvas'.
+                d.cursor = tile.cursor();
+                tile.set_cursor_from_name(Some("grabbing"));
             } else {
-                "move"
-            }));
+                self.obj().set_cursor_from_name(Some("move"));
+            }
         }
         if !d.active {
             self.drag.replace(Some(d));
@@ -708,12 +713,14 @@ impl ArrangementCanvas {
         if !d.active {
             return;
         }
+        // The window may have been resized while the view was frozen.
+        self.glide_from(d.start_view);
         let Some(key) = d.key else { return };
         let now = glib::monotonic_time();
         let pos = dragged_pos(&d.start_view, d.start_pos, d.delta);
         let target = d.target;
         let own = self.model.borrow().get(&key);
-        let animate = self.animated.get() && self.obj().is_mapped();
+        let animate = self.obj().is_mapped();
         if let Some(tile) = self.tiles.borrow_mut().get_mut(&key) {
             let to = self.display.borrow().get(&key).map(cell_pos).unwrap_or(pos);
             tile.slide = if animate {
@@ -748,6 +755,7 @@ impl ArrangementCanvas {
             if let Some(tile) = self.tiles.borrow_mut().get_mut(key) {
                 tile.slide = Slide::still(pos);
             }
+            self.glide_from(d.start_view);
             self.show(self.model.borrow().clone());
         }
         if let Some(g) = self.drag_gesture.get() {
@@ -762,6 +770,9 @@ impl ArrangementCanvas {
             .and_then(|k| self.tiles.borrow().get(k).map(|t| t.widget.clone()))
         {
             tile.remove_css_class(CLASS_LIFTED);
+            if d.active {
+                tile.set_cursor(d.cursor.as_ref());
+            }
         }
         if let Some(b) = self.drop_box.get() {
             b.set_child_visible(false);
@@ -904,6 +915,10 @@ impl ArrangementCanvas {
             }
         ));
         obj.add_controller(keys);
+    }
+
+    pub fn zoom_by(&self, factor: f64, anchor: (f64, f64)) {
+        self.zoom_to(self.view.get(), factor, anchor);
     }
 
     fn zoom_to(&self, start: View, factor: f64, anchor: (f64, f64)) {

@@ -15,6 +15,7 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 
 - 生成日期：2026-12-21（共 85 条；复核后加了 T084、T085）。`plan.md` 的 13 条设计取舍（C1–C13）已由主 Agent 于 2026-12-21 全部按起草者的建议确认；同日经过一次独立复核，改动见 `plan.md` 末尾"复核记录"。
 - 本 feature 在 003 **全部轮次提交、验收记录写完之后**开始。003 改过或还要大改 `input-capture/src/windows/event_thread.rs`、`windows.rs`、`windows/display_util.rs`、`input-capture/src/lib.rs`、`dummy.rs`、`roamkey-proto/src/lib.rs`、`roamkey/src/capture.rs`、`emulation.rs`、`service.rs`；本文件的行号写成"约 N 行"，以 2026-12-21 的工作区（提交 `5ec4077` 加未提交改动）为准，开工前由 T002 对照 003 交付后的代码复查，复查没做完不开第 1 轮。
+- 2026-12-21 开工前复查（T002）已做，结果与主 Agent 的决定在 `specs/005-windows-file-transfer/kickoff.md`：现在的行号、`cfg` 逐行清单、7 处要先改的安排（K1–K7）、各任务容易踩的坑。**任务原文与它不同时以它为准**；第 1 轮改为三组：A（T006→T004→T005）、B（T007→T008→T014→T013）、C（T009→T010→T011 与 T012 一起）。
 - 未单列的生成文件：`Cargo.lock`（随 T006、T015、T023 的依赖特性变化，不新增包）；`specs/005-windows-file-transfer/acceptance/` 下的样本摘要与日志（由验证任务产出）。
 - 执行者：实现任务由子代理完成（见 `plan.md` 的"实施编排"），本文件只由主 Agent 修改。
 - 只对会在 macOS 上被编译检查到的代码负责：Windows 代码用三种 Windows 编译检查与交叉编译的测试程序把关；Linux 不改。

@@ -94,7 +94,7 @@ pub struct JoinContext<'a> {
     /// Fingerprints in the arrangement saved on this computer (normalized).
     pub arrangement_members: &'a BTreeSet<String>,
     /// Discovery round (`r`) each host in `hosts` advertises; a host
-    /// missing here advertises none and counts as round 0.
+    /// missing here advertises none, which is never a new round.
     pub host_rounds: &'a BTreeMap<String, u32>,
     /// Hosts that removed this computer, with their round at the time
     /// (data-model E04).
@@ -157,13 +157,22 @@ impl JoinDecision {
 pub fn removed_this_round(ctx: &JoinContext<'_>, host: &str) -> bool {
     ctx.declined_rounds
         .get(host)
-        .is_some_and(|round| *round == ctx.host_rounds.get(host).copied().unwrap_or(0))
+        .is_some_and(|round| !newer_round(ctx.host_rounds.get(host).copied(), *round))
+}
+
+/// Whether a host advertising round `seen` started a new one since
+/// `recorded`. An older round is an advertisement from before the removal.
+/// Rounds wrap, so they compare like serial numbers.
+pub fn newer_round(seen: Option<u32>, recorded: u32) -> bool {
+    seen.is_some_and(|seen| (1..=u32::MAX / 2).contains(&seen.wrapping_sub(recorded)))
 }
 
 /// S08: the owner `from` told this computer (over its own session) that
 /// `new_host` is the host now. Followed when `from` is the owner, the new
 /// host is in the saved arrangement and the user has not disconnected;
-/// asked about instead when "ask before joining" is on.
+/// asked about instead when "ask before joining" is on. An earlier removal
+/// by the new host (S10) does not matter: it takes over a group this
+/// computer is part of, and its new round may not have been seen yet.
 pub fn follow_transfer(ctx: &JoinContext<'_>, from: &str, new_host: &str) -> Follow {
     if ctx.owner != Some(from) {
         return Follow::No;
@@ -182,7 +191,7 @@ pub fn follow_offline(ctx: &JoinContext<'_>) -> Follow {
     else {
         return Follow::No;
     };
-    if !ctx.hosts.iter().any(|h| h.fingerprint == new_host) {
+    if !ctx.hosts.iter().any(|h| h.fingerprint == new_host) || removed_this_round(ctx, new_host) {
         return Follow::No;
     }
     follow_to(ctx, new_host)
@@ -196,7 +205,6 @@ fn follow_to(ctx: &JoinContext<'_>, new_host: &str) -> Follow {
         || ctx.suspended
         || new_host == owner
         || !ctx.arrangement_members.contains(new_host)
-        || removed_this_round(ctx, new_host)
     {
         return Follow::No;
     }
@@ -299,6 +307,7 @@ pub fn decide_join(ctx: &JoinContext<'_>) -> JoinDecision {
             [only] if ctx.declined.contains(&only.fingerprint) => Verdict::Idle,
             [only] if ctx.require_confirm || seen_several => Verdict::Prompt(JoinPrompt::Confirm {
                 fingerprint: only.fingerprint.clone(),
+                handed_over: false,
             }),
             [only] => Verdict::AutoJoin {
                 fingerprint: only.fingerprint.clone(),
@@ -338,6 +347,7 @@ fn stranger_verdict(ctx: &JoinContext<'_>, strangers: &[&HostSighting]) -> Verdi
         [] => Verdict::Idle,
         [one] => Verdict::Prompt(JoinPrompt::Confirm {
             fingerprint: one.fingerprint.clone(),
+            handed_over: false,
         }),
         _ => Verdict::Prompt(JoinPrompt::Choose),
     }
@@ -556,7 +566,8 @@ mod tests {
         assert_eq!(
             d.verdict,
             Verdict::Prompt(JoinPrompt::Confirm {
-                fingerprint: X.into()
+                fingerprint: X.into(),
+                handed_over: false
             })
         );
     }
@@ -574,7 +585,8 @@ mod tests {
         assert_eq!(
             d.verdict,
             Verdict::Prompt(JoinPrompt::Confirm {
-                fingerprint: B.into()
+                fingerprint: B.into(),
+                handed_over: false
             })
         );
     }
@@ -597,7 +609,8 @@ mod tests {
                 assert_eq!(
                     d.verdict,
                     Verdict::Prompt(JoinPrompt::Confirm {
-                        fingerprint: X.into()
+                        fingerprint: X.into(),
+                        handed_over: false
                     })
                 );
             }
@@ -657,7 +670,8 @@ mod tests {
         assert_eq!(
             d.verdict,
             Verdict::Prompt(JoinPrompt::Confirm {
-                fingerprint: A.into()
+                fingerprint: A.into(),
+                handed_over: false
             })
         );
     }
@@ -733,7 +747,8 @@ mod tests {
             assert_eq!(
                 d.verdict,
                 Verdict::Prompt(JoinPrompt::Confirm {
-                    fingerprint: A.into()
+                    fingerprint: A.into(),
+                    handed_over: false
                 })
             );
         }
@@ -1010,7 +1025,8 @@ mod tests {
         assert_eq!(
             c3.decide().verdict,
             Verdict::Prompt(JoinPrompt::Confirm {
-                fingerprint: X.into()
+                fingerprint: X.into(),
+                handed_over: false
             })
         );
     }
@@ -1024,7 +1040,7 @@ mod tests {
             ..Case::default()
         };
         assert!(is_auto_join(&c.decide()));
-        // A missing round counts as 0.
+        // An older or missing round is no new one.
         let c = Case {
             hosts: vec![seen(A, 0)],
             declined_rounds: BTreeMap::from([(A.to_string(), 0)]),
@@ -1033,20 +1049,24 @@ mod tests {
         assert_eq!(c.decide(), JoinDecision::idle());
         let c = Case {
             hosts: vec![seen(A, 0)],
+            rounds: BTreeMap::from([(A.to_string(), 2)]),
             declined_rounds: BTreeMap::from([(A.to_string(), 3)]),
             ..Case::default()
         };
-        assert!(is_auto_join(&c.decide()));
+        assert_eq!(c.decide(), JoinDecision::idle());
+        assert!(newer_round(Some(0), u32::MAX), "rounds wrap");
+        assert!(!newer_round(Some(u32::MAX), 0));
     }
 
     #[test]
-    fn removed_host_is_not_followed_in_the_same_round() {
+    fn adverts_do_not_lead_back_to_a_host_that_removed_this_computer() {
         let c = Case {
             rounds: BTreeMap::from([(B.to_string(), 2)]),
             declined_rounds: BTreeMap::from([(B.to_string(), 2)]),
             ..handed_over()
         };
-        assert_eq!(c.transfer(A, B), Follow::No);
         assert_eq!(c.offline(), Follow::No);
+        // The owner's own notice does.
+        assert_eq!(c.transfer(A, B), joins(B));
     }
 }

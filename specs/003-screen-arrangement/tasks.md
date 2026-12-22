@@ -24,6 +24,8 @@ description: "屏幕排列画布 的任务清单"
 - 002 验收记录里留给 003 评估的两件事（鼠标碰到边缘时连接恰好没有就绪就放弃这次进入；采集在普通释放时不通知后台）**不并入 T013**：它们不在本 feature 的需求里，T013 的改动已经很大。第 3 轮后台接线（T044）时再定要不要做；要做的话先补进需求文档的托管推导。
 - 2026-12-21 回归中查出一处原有缺陷（不是 003 引入的，开发前的基线 `3ee6f5b` 里已经是这种写法）：后台的主循环每转一圈才重新登记一次"停止信号"的监听，信号如果在它正忙着处理别的事情时到达，就被吞掉、进程不退出。证据：失败那次里被停掉的实例日志没有退出记录（其余各份都有），测试脚本等 10 秒后只能强制结束它，于是它没有发出下线广播，主控端按广播的有效期（120 秒）才会把它去掉；诊断脚本在实例忙于处理请求时发停止信号，20 次里 8 次第一发没有反应、补发第二次后 0.03 秒内正常退出，不加压时 60 次全部一次退出。失败那一次是不是正好撞上这个窗口没有直接证据，只能说与之相符。002 验收记录 12.5 里"已停掉的电脑偶尔还留在列表里"当时推断是"退出时没等告别广播发完"，现在看更可能是同一个原因。修复单独提交（见 002 的 `tasks.md`），不并入本轮。
 - 2026-12-21 第 2b 轮的编排（主 Agent 的决定）：六个包并行。`roamkey` 包里的三个（配置、广播、取壁纸）只用不带界面特性的命令自测，免得被界面包的半成品挡住；两行 `mod` 声明改为各包自己加（T037）。壁纸样本图 `specs/003-screen-arrangement/acceptance/wallpaper-*.{jpg,png,bmp}` 五张由主 Agent 用代码画出（渐变与色块，不含任何用户图片），供第 3 轮的多实例验证与截图使用。
+- 2026-12-21 第 2b 轮代码（`fc67166`）的三套回归结果（两份以上隔离实例，dummy 后端，剪贴板隔离开着）：边界 30 项全过；补充 12 项全过；002 主脚本 140 项中 135 项通过、5 项失败。主脚本中途因会话中断停在"位置"一步，之后从这一步起补跑，两段合计。5 项失败里 4 项是第 2a 轮已写明的过渡期或设计变化（第 5 台有连接编号；重启后第 5 台不再问；腾出一侧后不自动连上；旧配置第一次启动时写一次盘），第 3 轮之后按 003 的行为改写。余下 1 项"发现结束时报告新增 1 台，其中 1 台等待允许"实际报告了新增 1、等待允许 0：新电脑启动后先观察 3 秒才广播自己归属哪台主控端，而发现在看到新电脑 4 秒后就收尾，那一次新电脑启动稍慢，主控端先收了尾，约 1 秒后才出现等待允许的提示。单独重跑 3 次都通过，看代码也与第 2b 轮的改动无关，是 002 就有的时序缺陷。修复并入 T044 的执行者（`roamkey/src/group.rs` 的 `update_round`，先补能复现的单元测试）。
+- 2026-12-21 晚用户补充：后续开发任务可以给 Opus 5.6 与 Sonnet 5.6；全部做完后要打安装包（原话「对 最后肯定要打包」）。每个 feature 的提交仍只到本地分支。
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -163,23 +165,40 @@ description: "屏幕排列画布 的任务清单"
 
 **Purpose**: 依赖第 2b 轮全部完成。后台包（T043、T044）与界面包（T045–T056）并行；界面包的 T054–T056 在 T044 合并之后做。
 
-- [ ] T043 [P] [US3] 修改 `roamkey/src/client.rs`（以 002 修订后的代码为起点，开工前复查行号；`add_managed_connection` 已多了参数 `entered`）：把"启用（保持连接）"与"本机屏幕边缘上的边界"分开（`plan.md` 增补 7）——新增每条连接的本机边界位置（可空），`client_at` 按边界位置查；启用的连接无论是否与主控端相邻都保持连接（002 的 T12 只对启用的连接拨号）；`send_targets_for` 的对象是"已启用、且通过 002 数据门槛（`awaits_first_entry` 为假）"的连接，单元测试确认不相邻但启用且进入过的成员在其中、不相邻且从未进入的自动连接不在其中、停用的不在其中、不相邻且以 `entered = true` 新建（点了"允许"或换主控端继承）的成员在其中（R09、托管推导 T13、T14）；旧手动连接的 `cell` 读写，`KnownClient.cell` 填真实值（替换 T027 的 `None`）
-- [ ] T044 [US1] 修改 `roamkey/src/service.rs`（以 002 修订后的代码为起点，开工前复查行号）：按 contracts 9.5 执行组状态的新动作，替换 T027 的临时接法——`CreateClient` 沿用 002 修订的 `entered = true`（含换主控端继承的成员，S12）；`DeleteClient` 照常删除连接（即撤销允许）；`ArrangementChanged` 时重建路由表发 `SetRoutes`、只给与主控端相邻且在线的电脑建本机边界（按差异增删、不释放当前控制，`PeerRemoved` 只在用户停用或移除时发）、排上推送；`GroupLayout` 分片拼装与 500 毫秒重发；按 S06、S07 过滤后把 `ICaptureEvent::Group`、`EmulationEvent::Group` 交给组状态；被控端一侧按 `Entered.exits` 与 `ExitEdgesChanged` 增删边界（`exit_edges::diff_barriers`），`EdgeReport` 转给 `emulation.report_edge`；`send_leave_event` 传 `CaptureBegin.normalized_cursor` 换算出的 `side`、`fraction`；`ClientEntered`（含换目标进入）照 002 打 `entered` 标记；`Hello` 的能力位交给组状态（`PeerCaps`）；识别（V08 或系统通知）；后台每 20 秒检查壁纸来源并把色块交给广播与 V01；`r` 交给广播；`UpdatePosition` 改走排列；`ConfigClient.cell` 填真实值；写配置仍在阻塞线程池。最后把 `handle_frontend_request` 里交给组状态的那一支改为不逐个列举（`request => match Request::from_frontend(&request) { … }`），不再提到 `MoveDevice`（`plan.md` 增补 5）；改完后 002 修订加进这一支的 `AllowDevice`、`IgnoreDevice` 仍交给组状态。每一步都记日志。用两份实例回归 002 的直接相邻穿越
-- [ ] T045 [P] [US2] 修改 `roamkey-gtk/src/device_tile.rs`（以 002 修订后的代码为起点，开工前复查行号；`WaitingApproval` 的状态文字、状态点与"发现了新电脑"一栏用的 `TileVariant::Swatch` 小方块保留）：颜色改为调用 `roamkey_ipc::thumb` 并删掉本地那份算法；有壁纸时把 `upscale_blurred` 的结果做成贴图缓存（只在色块变化时重建），每帧只裁圆角贴图；按 `overlay_alpha` 画压暗蒙层与底部渐变，标签加阴影；主控端标记；离线变灰并标"离线"；"到不了"提示；菜单改为左移、右移、上移、下移一格、识别（只在 `group` 为真时）、详情、移除；无障碍标签（名称、相对位置、状态），移动后更新
-- [ ] T046 [US1] 修改 `roamkey-gtk/resources/main_window.ui`（以 002 修订后的代码为起点，开工前复查行号）：主控端页面的"中间一格加四侧加等待排列列表"换成画布容器与画布下方的待命列表、画布提示语；002 修订加的"发现了新电脑"一栏（标题、后果句、各行的盒子）**保留**，挪到画布外面、画布下方（托管推导 T15）；被控端页面加"改由这台电脑做主控端"一行与它的状态文字
-- [ ] T047 [US1] 修改 `roamkey-gtk/src/main_window/imp.rs`（以 002 修订后的代码为起点）：与 T046 对应的模板子控件与信号；"发现了新电脑"一栏的子控件保留
-- [ ] T048 [US1] 修改 `roamkey-gtk/src/main_window.rs`（以 002 修订后的代码为起点，开工前复查行号）：V04 交给画布（本机方块用 V01；`WaitingApproval` 与 `WaitingConfirm` 的项不交给画布）；画布信号发 Q09–Q12，移除前先确认；V10 显示提示；被控端按 V09 显示接管按钮的可用、进行中、失败与原因，点击发 Q13；删除 `arrange`、`movable_sides` 等四侧逻辑；**保留** 002 修订画"发现了新电脑"一栏的代码及其"允许""忽略"两个按钮（发 Q14、Q15）、V06 的 `awaiting_approval` 结果文字、被控端"等待主控端连接"的提示行；同名补尾号要把画布上的方块与这一栏一起判断；发现动画以画布上的主控端方块为中心
-- [ ] T049 [US6] 修改 `roamkey-gtk/src/lib.rs`：分发 V08（调用 `identify_overlay::show`）、V09、V10，替换 T027 的空分支；确认 `needs_settings_window` 把 V08–V10 排除在设置窗口之外（只给主窗口）；同步时补发的 V09 送到主窗口
-- [ ] T050 [P] [US1] 修改 `roamkey-gtk/resources/i18n/en.ftl`（以 002 修订后的代码为起点）：contracts 第 10 节的英文文字（含修订后的移除确认说明）；删除 002 的四侧与等待排列文字；002 修订新增的"允许""忽略"等文字保留（contracts 第 10 节末尾）
-- [ ] T051 [P] [US1] 修改 `roamkey-gtk/resources/i18n/zh-CN.ftl`（以 002 修订后的代码为起点）：同一批文字的简体中文；删除同一批键，保留同一批 002 修订的键
-- [ ] T052 [US1] 修改 `roamkey-gtk/examples/ui_snapshot.rs`（以 002 修订后的代码为起点，开工前复查行号）：新增 `quickstart.md` 第 4 节的全部画面（含从右到左的文字方向，含画布下方"发现了新电脑"一栏有一台、两台等待允许）；删除 `host-four-devices`、`host-waiting-arrangement` 等四侧画面或改为画布画面；002 修订新增的等待允许画面改为"画布加画布下方这一栏"的样子，不删；新增测量入口：16 台的画布在拖动状态下连续重绘若干帧（例如 120 帧，每帧移动被拖方块），输出每帧耗时的平均值、95 分位与最大值（SC-003）
-- [ ] T053 [US7] 修改 `roamkey-gtk/examples/ui_selftest.rs`（以 002 修订后的代码为起点，开工前复查行号）：四侧菜单的自测（约 454、471 行发 `MoveDevice`）改为画布方块菜单发 `ArrangeStep`；新增"上移一格"发 `ArrangeStep{key, Top}` 的自测；002 修订的"点'允许''忽略'发 Q14、Q15"自测保留并在画布画面上照样通过。`DeviceTile` 字面量里的 `side` 此时还要保留（字段由 T054 删除）
-- [ ] T054 [US1] 修改 `roamkey-ipc/src/group.rs`（在 T044 与 T045–T053 都合并之后）：删除 `DeviceTile.side`、`DeviceStatus::WaitingArrangement`、`next_free_side`、`move_to_side` 及其测试；`DeviceStatus::WaitingApproval`（002 修订）不删。同一任务删掉其他地方对它们的引用，否则编译不过（2026-12-21 的位置，002 修订之后会变，以 `grep` 为准；002 修订让 `WaitingApproval` 的项也用到了 `side: None`，一并删掉）：`roamkey-ipc/src/lib.rs` 测试里的 `side`（约 1442 行）；`roamkey-gtk/src/device_tile.rs` 的 `WaitingArrangement` 分支（约 56、68、767 行，T045 之后若仍在）；`roamkey-gtk/src/main_window.rs` 测试里的 `side` 与 `WaitingArrangement`（约 930、979 行）；`roamkey-gtk/examples/ui_snapshot.rs` 的 `side` 与 `WaitingArrangement`（约 516、617 行）；`roamkey-gtk/examples/ui_selftest.rs` 的 `side`（约 269、277 行）。`roamkey/src/group.rs` 里的引用由 T056 删，T054–T056 改完一起合并
-- [ ] T055 [US1] 修改 `roamkey-ipc/src/lib.rs`（接 T054）：删除 `FrontendRequest::MoveDevice` 及其测试
-- [ ] T056 [US1] 修改 `roamkey/src/group.rs`（接 T055）：删除 `Request::MoveDevice` 的映射、`move_device` 与过渡期给 `side` 填值的代码（约 1168、1186–1187 行，002 修订与 T026 之后会变，以 `grep` 为准）及相关测试；`Request::AllowDevice`、`IgnoreDevice` 不动
-- [ ] T057 3 收口（串行，在 T043–T056 全部合并之后，一名执行者）：`grep -rn "003-R3"` 找出中间轮次加的 `#[allow(dead_code)]` 并全部删除（预计在 `roamkey/src/lib.rs`、`roamkey-gtk/src/lib.rs`、`roamkey/src/capture.rs`、`emulation.rs`、`config.rs`、`discovery.rs`）；删后 clippy 报出的未使用代码要么接上、要么删掉，在交接结果里逐条写明
+- [x] T043 [P] [US3] 修改 `roamkey/src/client.rs`（以 002 修订后的代码为起点，开工前复查行号；`add_managed_connection` 已多了参数 `entered`）：把"启用（保持连接）"与"本机屏幕边缘上的边界"分开（`plan.md` 增补 7）——新增每条连接的本机边界位置（可空），`client_at` 按边界位置查；启用的连接无论是否与主控端相邻都保持连接（002 的 T12 只对启用的连接拨号）；`send_targets_for` 的对象是"已启用、且通过 002 数据门槛（`awaits_first_entry` 为假）"的连接，单元测试确认不相邻但启用且进入过的成员在其中、不相邻且从未进入的自动连接不在其中、停用的不在其中、不相邻且以 `entered = true` 新建（点了"允许"或换主控端继承）的成员在其中（R09、托管推导 T13、T14）；旧手动连接的 `cell` 读写，`KnownClient.cell` 填真实值（替换 T027 的 `None`）
+  - 结果（2026-12-21）：已实现（Opus），主 Agent 读过全部改动。边界另存一张表，`client_at` 按它查；启用的连接不相邻也保持连接；`send_targets_for` 仍受 `awaits_first_entry` 约束；没有指纹的旧连接把格子存在自己条目里。2 条新单元测试。
+- [x] T044 [US1] 修改 `roamkey/src/service.rs`（以 002 修订后的代码为起点，开工前复查行号）：按 contracts 9.5 执行组状态的新动作，替换 T027 的临时接法——`CreateClient` 沿用 002 修订的 `entered = true`（含换主控端继承的成员，S12）；`DeleteClient` 照常删除连接（即撤销允许）；`ArrangementChanged` 时重建路由表发 `SetRoutes`、只给与主控端相邻且在线的电脑建本机边界（按差异增删、不释放当前控制，`PeerRemoved` 只在用户停用或移除时发）、排上推送；`GroupLayout` 分片拼装与 500 毫秒重发；按 S06、S07 过滤后把 `ICaptureEvent::Group`、`EmulationEvent::Group` 交给组状态；被控端一侧按 `Entered.exits` 与 `ExitEdgesChanged` 增删边界（`exit_edges::diff_barriers`），`EdgeReport` 转给 `emulation.report_edge`；`send_leave_event` 传 `CaptureBegin.normalized_cursor` 换算出的 `side`、`fraction`；`ClientEntered`（含换目标进入）照 002 打 `entered` 标记；`Hello` 的能力位交给组状态（`PeerCaps`）；识别（V08 或系统通知）；后台每 20 秒检查壁纸来源并把色块交给广播与 V01；`r` 交给广播；`UpdatePosition` 改走排列；`ConfigClient.cell` 填真实值；写配置仍在阻塞线程池。最后把 `handle_frontend_request` 里交给组状态的那一支改为不逐个列举（`request => match Request::from_frontend(&request) { … }`），不再提到 `MoveDevice`（`plan.md` 增补 5）；改完后 002 修订加进这一支的 `AllowDevice`、`IgnoreDevice` 仍交给组状态。每一步都记日志。用两份实例回归 002 的直接相邻穿越
+  - 结果（2026-12-21）：已实现（Opus），主 Agent 读过 `service.rs` 的非测试改动、S06 与 S07 的过滤和 `group.rs` 的主要改动。与本行不同或额外做的：壁纸在独立的本地任务里轮询，不占主循环；`group.rs` 用对方的广播补判"移交或移除已完成"（确认帧可能随会话关闭丢失），刚跟随新主控端的 10 秒内不受它的旧广播影响，跟随后不再因新主控端排列版本较低而拒收；`emulation.rs` 加 `flush`（上限 200 毫秒），关会话前先把确认发出去；`capture.rs` 在采集后端没有运行时仍转交编组帧；停用连接时真正断开会话（以前仍显示"已连接"）。自测中查出并修好 3 处：移除后没有再存盘；被移除的电脑以"等待确认"留在列表；"加入前需要我确认"的成员过早点同意时同意被丢掉。附带修复：发现提前结束漏报"等待允许"（新电脑出现满 7 秒前不因安静而结束，总上限仍 15 秒；代价是遇到永远不决定去向的电脑时，发现由 4 秒变 7 秒）。已知限制：识别只看"本次运行见过界面"，界面之后退出时不会改走系统通知；运行中手改配置的 `[arrangement]` 不生效；主控端的配置被重置、排列版本变低时，成员会忽略它推来的排列。
+- [x] T045 [P] [US2] 修改 `roamkey-gtk/src/device_tile.rs`（以 002 修订后的代码为起点，开工前复查行号；`WaitingApproval` 的状态文字、状态点与"发现了新电脑"一栏用的 `TileVariant::Swatch` 小方块保留）：颜色改为调用 `roamkey_ipc::thumb` 并删掉本地那份算法；有壁纸时把 `upscale_blurred` 的结果做成贴图缓存（只在色块变化时重建），每帧只裁圆角贴图；按 `overlay_alpha` 画压暗蒙层与底部渐变，标签加阴影；主控端标记；离线变灰并标"离线"；"到不了"提示；菜单改为左移、右移、上移、下移一格、识别（只在 `group` 为真时）、详情、移除；无障碍标签（名称、相对位置、状态），移动后更新
+  - 结果（2026-12-21）：已实现（Opus，T045–T053 同一执行者）。主 Agent 看过截图。
+- [x] T046 [US1] 修改 `roamkey-gtk/resources/main_window.ui`（以 002 修订后的代码为起点，开工前复查行号）：主控端页面的"中间一格加四侧加等待排列列表"换成画布容器与画布下方的待命列表、画布提示语；002 修订加的"发现了新电脑"一栏（标题、后果句、各行的盒子）**保留**，挪到画布外面、画布下方（托管推导 T15）；被控端页面加"改由这台电脑做主控端"一行与它的状态文字
+  - 结果（2026-12-21）：已实现。等待允许与等待确认的两栏放进一个可滚动的盒子，挪到画布下方。
+- [x] T047 [US1] 修改 `roamkey-gtk/src/main_window/imp.rs`（以 002 修订后的代码为起点）：与 T046 对应的模板子控件与信号；"发现了新电脑"一栏的子控件保留
+  - 结果（2026-12-21）：已实现。
+- [x] T048 [US1] 修改 `roamkey-gtk/src/main_window.rs`（以 002 修订后的代码为起点，开工前复查行号）：V04 交给画布（本机方块用 V01；`WaitingApproval` 与 `WaitingConfirm` 的项不交给画布）；画布信号发 Q09–Q12，移除前先确认；V10 显示提示；被控端按 V09 显示接管按钮的可用、进行中、失败与原因，点击发 Q13；删除 `arrange`、`movable_sides` 等四侧逻辑；**保留** 002 修订画"发现了新电脑"一栏的代码及其"允许""忽略"两个按钮（发 Q14、Q15）、V06 的 `awaiting_approval` 结果文字、被控端"等待主控端连接"的提示行；同名补尾号要把画布上的方块与这一栏一起判断；发现动画以画布上的主控端方块为中心
+  - 结果（2026-12-21）：已实现，主 Agent 读过全部改动。移除前有确认框，默认焦点在"取消"。
+- [x] T049 [US6] 修改 `roamkey-gtk/src/lib.rs`：分发 V08（调用 `identify_overlay::show`）、V09、V10，替换 T027 的空分支；确认 `needs_settings_window` 把 V08–V10 排除在设置窗口之外（只给主窗口）；同步时补发的 V09 送到主窗口
+  - 结果（2026-12-21）：已实现；V08 不需要窗口，直接交给识别窗口。
+- [x] T050 [P] [US1] 修改 `roamkey-gtk/resources/i18n/en.ftl`（以 002 修订后的代码为起点）：contracts 第 10 节的英文文字（含修订后的移除确认说明）；删除 002 的四侧与等待排列文字；002 修订新增的"允许""忽略"等文字保留（contracts 第 10 节末尾）
+  - 结果（2026-12-21）：已实现；新增与删除的键两份一致（有测试把关）。
+- [x] T051 [P] [US1] 修改 `roamkey-gtk/resources/i18n/zh-CN.ftl`（以 002 修订后的代码为起点）：同一批文字的简体中文；删除同一批键，保留同一批 002 修订的键
+  - 结果（2026-12-21）：已实现。
+- [x] T052 [US1] 修改 `roamkey-gtk/examples/ui_snapshot.rs`（以 002 修订后的代码为起点，开工前复查行号）：新增 `quickstart.md` 第 4 节的全部画面（含从右到左的文字方向，含画布下方"发现了新电脑"一栏有一台、两台等待允许）；删除 `host-four-devices`、`host-waiting-arrangement` 等四侧画面或改为画布画面；002 修订新增的等待允许画面改为"画布加画布下方这一栏"的样子，不删；新增测量入口：16 台的画布在拖动状态下连续重绘若干帧（例如 120 帧，每帧移动被拖方块），输出每帧耗时的平均值、95 分位与最大值（SC-003）
+  - 结果（2026-12-21）：已实现，quickstart 第 4 节的画面都出过图并逐张看过。第一次真正显示画布时查出并修掉的问题：待命两栏完全不显示（误用 `is_visible`）；离线方块与新版 libadwaita 的样式类重名而被淡化；更新排列时整个画布跳一格；接缝与蒙层的瑕疵。
+- [x] T053 [US7] 修改 `roamkey-gtk/examples/ui_selftest.rs`（以 002 修订后的代码为起点，开工前复查行号）：四侧菜单的自测（约 454、471 行发 `MoveDevice`）改为画布方块菜单发 `ArrangeStep`；新增"上移一格"发 `ArrangeStep{key, Top}` 的自测；002 修订的"点'允许''忽略'发 Q14、Q15"自测保留并在画布画面上照样通过。`DeviceTile` 字面量里的 `side` 此时还要保留（字段由 T054 删除）
+  - 结果（2026-12-21）：已实现；`ui_selftest` 由 37 项变为 52 项，全过。真实的鼠标拖动、触控板缩放、键盘焦点没有试过，留到夜里真机。
+- [x] T054 [US1] 修改 `roamkey-ipc/src/group.rs`（在 T044 与 T045–T053 都合并之后）：删除 `DeviceTile.side`、`DeviceStatus::WaitingArrangement`、`next_free_side`、`move_to_side` 及其测试；`DeviceStatus::WaitingApproval`（002 修订）不删。同一任务删掉其他地方对它们的引用，否则编译不过（2026-12-21 的位置，002 修订之后会变，以 `grep` 为准；002 修订让 `WaitingApproval` 的项也用到了 `side: None`，一并删掉）：`roamkey-ipc/src/lib.rs` 测试里的 `side`（约 1442 行）；`roamkey-gtk/src/device_tile.rs` 的 `WaitingArrangement` 分支（约 56、68、767 行，T045 之后若仍在）；`roamkey-gtk/src/main_window.rs` 测试里的 `side` 与 `WaitingArrangement`（约 930、979 行）；`roamkey-gtk/examples/ui_snapshot.rs` 的 `side` 与 `WaitingArrangement`（约 516、617 行）；`roamkey-gtk/examples/ui_selftest.rs` 的 `side`（约 269、277 行）。`roamkey/src/group.rs` 里的引用由 T056 删，T054–T056 改完一起合并
+  - 结果（2026-12-21）：已实现（Sonnet），主 Agent 审过。四侧的字段、状态与两个函数连同测试都已删除
+- [x] T055 [US1] 修改 `roamkey-ipc/src/lib.rs`（接 T054）：删除 `FrontendRequest::MoveDevice` 及其测试
+  - 结果（2026-12-21）：已实现（Sonnet）
+- [x] T056 [US1] 修改 `roamkey/src/group.rs`（接 T055）：删除 `Request::MoveDevice` 的映射、`move_device` 与过渡期给 `side` 填值的代码（约 1168、1186–1187 行，002 修订与 T026 之后会变，以 `grep` 为准）及相关测试；`Request::AllowDevice`、`IgnoreDevice` 不动
+  - 结果（2026-12-21）：已实现（Sonnet）
+- [x] T057 3 收口（串行，在 T043–T056 全部合并之后，一名执行者）：`grep -rn "003-R3"` 找出中间轮次加的 `#[allow(dead_code)]` 并全部删除（预计在 `roamkey/src/lib.rs`、`roamkey-gtk/src/lib.rs`、`roamkey/src/capture.rs`、`emulation.rs`、`config.rs`、`discovery.rs`）；删后 clippy 报出的未使用代码要么接上、要么删掉，在交接结果里逐条写明
+  - 结果（2026-12-21）：已实现（Sonnet）。`grep 003-R3` 无结果；只有 Linux 用到的函数改为只在非 Windows 上编译；没有用上的代码已删或接上
 
 **Checkpoint**（T057 之后）：全工作区可以编译、全部测试通过，`grep 003-R3` 无结果；主 Agent 运行质量门；`quickstart.md` 第 3 节第 1 项（三份实例串联穿越）跑通
+
+**Checkpoint 结果（2026-12-21，主 Agent 实测）**：质量门通过（测试 944 项、0 失败，clippy 代码告警 0 条，三种 Windows 编译检查只有原有的一条告警）；`grep 003-R3` 无结果；多份实例验证与 002 的回归见 `acceptance.md` 第 2、3 节。
 
 ---
 
@@ -189,12 +208,12 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 主控端连着两到三台电脑，拖动方块后立刻用鼠标验证穿越方向
 
-- [ ] T058 [US1] 验证 US1 场景 1：把默认在右侧的 B 拖到主控端左边，对齐左侧宫格，鼠标改从左边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T059 [US1] 验证 US1 场景 2：拖到上方或下方后鼠标从上边缘或下边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T060 [US1] 验证 US1 场景 3：三台电脑，拖到另一台上松手后两台交换位置；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T061 [US1] 验证 US1 场景 4：拖动中虚线框实时标出落点，松手后方块落在这个位置；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T062 [US1] 验证 US1 场景 5：拖到离所有电脑都很远的空白处松手，落在最近的紧挨其他电脑的位置；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T063 [US1] 验证 US1 场景 6："主控端–B–C"一排，把 B 拖走后 C 自动补位，所有电脑仍连成一片；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T058 [US1] 验证 US1 场景 1：把默认在右侧的 B 拖到主控端左边，对齐左侧宫格，鼠标改从左边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T059 [US1] 验证 US1 场景 2：拖到上方或下方后鼠标从上边缘或下边缘进入 B；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T060 [US1] 验证 US1 场景 3：三台电脑，拖到另一台上松手后两台交换位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T061 [US1] 验证 US1 场景 4：拖动中虚线框实时标出落点，松手后方块落在这个位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：截图与单元测试有，真实鼠标拖动还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T062 [US1] 验证 US1 场景 5：拖到离所有电脑都很远的空白处松手，落在最近的紧挨其他电脑的位置；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：只有单元测试，真实鼠标拖动还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T063 [US1] 验证 US1 场景 6："主控端–B–C"一排，把 B 拖走后 C 自动补位，所有电脑仍连成一片；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
 
 ---
 
@@ -204,11 +223,14 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 给两台电脑设不同的壁纸，检查主控端画布上的方块
 
-- [ ] T064 [US2] 验证 US2 场景 1：B 的方块背景是它壁纸的虚化效果，显示 B 的计算机名；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T065 [US2] 验证 US2 场景 2：主控端自己的方块带有明确的"主控端"标记；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T066 [US2] 验证 US2 场景 3：B 换壁纸后不超过 1 分钟，主控端画布上的方块更新；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T067 [US2] 验证 US2 场景 4：取不到壁纸时显示专属渐变色和计算机名，不出现空白或报错；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T068 [US2] 验证 US2 场景 5：很亮、很花的壁纸上计算机名仍然清晰可读；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T064 [US2] 验证 US2 场景 1：B 的方块背景是它壁纸的虚化效果，显示 B 的计算机名；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用样本图测过，真实桌面壁纸的联测还没有做，见 `acceptance.md` 第 5 节**
+- [x] T065 [US2] 验证 US2 场景 2：主控端自己的方块带有明确的"主控端"标记；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：截图通过，见 `acceptance.md` 第 5 节
+- [ ] T066 [US2] 验证 US2 场景 3：B 换壁纸后不超过 1 分钟，主控端画布上的方块更新；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用样本图换图测过（18.6 秒），真实更换桌面壁纸还没有测，见 `acceptance.md` 第 5 节**
+- [x] T067 [US2] 验证 US2 场景 4：取不到壁纸时显示专属渐变色和计算机名，不出现空白或报错；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例与截图通过，见 `acceptance.md` 第 5 节
+- [x] T068 [US2] 验证 US2 场景 5：很亮、很花的壁纸上计算机名仍然清晰可读；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：截图通过，见 `acceptance.md` 第 5 节
 
 ---
 
@@ -218,12 +240,13 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 三台电脑排成一排，鼠标从第一台一路移到第三台再返回
 
-- [ ] T069 [US3] 验证 US3 场景 1：A、B、C 一排，鼠标从 A 进入 B 再越过 B 的右边缘进入 C，可以用主控端的键鼠操作 C；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T070 [US3] 验证 US3 场景 2：在 C 上向左依次越过 C、B 的左边缘回到 B、A；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T071 [US3] 验证 US3 场景 3：几行几列时越过共用的边进入相邻电脑，进入位置与离开位置按比例对应；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T072 [US3] 验证 US3 场景 4：没有相邻电脑的一侧，鼠标停在屏幕内；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T073 [US3] 验证 US3 场景 5：连接 8 台时画布自动缩放到全部可见、仍可拖动、不出现"已发现，等待排列"；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T074 [US3] 验证 US3 场景 6：A、B、C 一排，在 C 上复制文字、回到 A 粘贴出同一段文字；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T069 [US3] 验证 US3 场景 1：A、B、C 一排，鼠标从 A 进入 B 再越过 B 的右边缘进入 C，可以用主控端的键鼠操作 C；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T070 [US3] 验证 US3 场景 2：在 C 上向左依次越过 C、B 的左边缘回到 B、A；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T071 [US3] 验证 US3 场景 3：几行几列时越过共用的边进入相邻电脑，进入位置与离开位置按比例对应；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [ ] T072 [US3] 验证 US3 场景 4：没有相邻电脑的一侧，鼠标停在屏幕内；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [x] T073 [US3] 验证 US3 场景 5：连接 8 台时画布自动缩放到全部可见、仍可拖动、不出现"已发现，等待排列"；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例（8 台）与截图通过，见 `acceptance.md` 第 5 节
+- [ ] T074 [US3] 验证 US3 场景 6：A、B、C 一排，在 C 上复制文字、回到 A 粘贴出同一段文字；记录到 `specs/003-screen-arrangement/acceptance.md` **未测：要用系统剪贴板，安排在夜里真机，见 `acceptance.md` 第 5 节**
 
 ---
 
@@ -233,10 +256,13 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 排好后重启主控端应用，再把一台被控端关机后开机
 
-- [ ] T075 [US4] 验证 US4 场景 1：主控端应用或电脑重启后排列完全一致；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T076 [US4] 验证 US4 场景 2：被控端离线时方块变灰标"离线"、位置保留，鼠标不进入它；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T077 [US4] 验证 US4 场景 3：离线电脑重新上线后回到原位置并恢复可用，无需操作；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T078 [US4] 验证 US4 场景 4：移除一台后位置释放、其余仍连成一片，被移除的回到首屏，下次点"发现"之前不再出现；点"发现"后它出现为"等待你允许"、不在画布上，点"允许"后才加回并自动落位；另验证"忽略"的电脑在主控端重启后仍不提示（托管推导 T16）；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T075 [US4] 验证 US4 场景 1：主控端应用或电脑重启后排列完全一致；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：应用重启测过，整机重启没有测，见 `acceptance.md` 第 5 节**
+- [x] T076 [US4] 验证 US4 场景 2：被控端离线时方块变灰标"离线"、位置保留，鼠标不进入它；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例通过，见 `acceptance.md` 第 5 节
+- [x] T077 [US4] 验证 US4 场景 3：离线电脑重新上线后回到原位置并恢复可用，无需操作；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例通过，见 `acceptance.md` 第 5 节
+- [x] T078 [US4] 验证 US4 场景 4：移除一台后位置释放、其余仍连成一片，被移除的回到首屏，下次点"发现"之前不再出现；点"发现"后它出现为"等待你允许"、不在画布上，点"允许"后才加回并自动落位；另验证"忽略"的电脑在主控端重启后仍不提示（托管推导 T16）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例通过（含忽略在重启后仍有效），见 `acceptance.md` 第 5 节
 
 ---
 
@@ -246,9 +272,11 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 三台排好位置的电脑，在一台被控端上接管主控，检查排列和穿越
 
-- [ ] T079 [US5] 验证 US5 场景 1：在 B 上点"改由这台电脑做主控端"后 B 成为主控端、A 变为被控端，三台相对位置不变；B 上 A、C 不出现"等待你允许"、直接连上且 `entered` 为真（托管推导 T14）；之后新起的一台在 B 上照常为"等待你允许"；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T080 [US5] 验证 US5 场景 2：用 B 的鼠标越过与 A、C 相邻的边缘，进入并操作 A 和 C；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T081 [US5] 验证 US5 场景 3：A 的窗口显示"已连接到主控端"和 B 的名称；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [x] T079 [US5] 验证 US5 场景 1：在 B 上点"改由这台电脑做主控端"后 B 成为主控端、A 变为被控端，三台相对位置不变；B 上 A、C 不出现"等待你允许"、直接连上且 `entered` 为真（托管推导 T14）；之后新起的一台在 B 上照常为"等待你允许"；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例通过，见 `acceptance.md` 第 5 节
+- [ ] T080 [US5] 验证 US5 场景 2：用 B 的鼠标越过与 A、C 相邻的边缘，进入并操作 A 和 C；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用多份实例与模拟键鼠测过，真实鼠标还没有测，见 `acceptance.md` 第 5 节**
+- [x] T081 [US5] 验证 US5 场景 3：A 的窗口显示"已连接到主控端"和 B 的名称；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：多实例与截图通过，见 `acceptance.md` 第 5 节
 
 ---
 
@@ -258,7 +286,7 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 在主控端对一台被控端点"识别"，观察那台电脑的屏幕
 
-- [ ] T082 [US6] 验证 US6 场景 1：点"识别"后那台电脑的真实屏幕上显示它的计算机名，几秒后自动消失，不影响正在进行的操作；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T082 [US6] 验证 US6 场景 1：点"识别"后那台电脑的真实屏幕上显示它的计算机名，几秒后自动消失，不影响正在进行的操作；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：事件送达测过，屏幕上的画面与是否抢焦点还没有人看过，见 `acceptance.md` 第 5 节**
 
 ---
 
@@ -268,19 +296,24 @@ description: "屏幕排列画布 的任务清单"
 
 **Independent Test**: 只用键盘把一台电脑从右侧移到上方
 
-- [ ] T083 [US7] 验证 US7 场景 1：选中方块后按方向键或选菜单"左移 / 右移 / 上移 / 下移一格"，移动一格或与那一格的电脑交换，效果与拖动相同并立即生效；另验证独立测试"只有两台时只用键盘把 B 从右侧移到上方"；记录到 `specs/003-screen-arrangement/acceptance.md`
+- [ ] T083 [US7] 验证 US7 场景 1：选中方块后按方向键或选菜单"左移 / 右移 / 上移 / 下移一格"，移动一格或与那一格的电脑交换，效果与拖动相同并立即生效；另验证独立测试"只有两台时只用键盘把 B 从右侧移到上方"；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：移动一格的请求与菜单测过，真实按键没有测，见 `acceptance.md` 第 5 节**
 
 ---
 
 ## Phase 13: 第 4 轮与收尾
 
-- [ ] T084 [P] 修改 `README.md`（以 002 修订后的 README 为起点）：画布的用法（拖动、方向键、识别、移除）；新电脑要先在画布下方的"New computers found"一栏点"Allow"才上画布，按允许的先后自动落位，"Ignore"的电脑重启后也不再提示、到下次 Discover 为止；被移除的电脑下次 Discover 后要重新 Allow；多台串联、换主控端（含原主控端离线时怎么办；换主控端后其余电脑不用重新 Allow，之后新出现的照常要 Allow）、壁纸只以 40 个色块离开本机、从 002 升级与回滚到旧版后的表现、已知限制（被控端之间拖文件、按着鼠标键时不越到另一台被控端、Linux 未测）
-- [ ] T085 [P] 修改 `DOC.md`：能力位与事件 32–36 的说明（含版本字节与长度 12、10、12）、重发规则、与旧版本共存；广播新增的 `wp`、`r` 与体积预算；配置新键里 `dismissed` 同时装"移除"与"忽略"、`handover_approved` 的含义（换主控端继承的"已允许"）；测试用环境变量 L05–L08、dummy 脚本与日志的新增内容
-- [ ] T086 验证 spec 的边界情形与成功标准中本机能做到的（多显示器算一格、分辨率不同按比例、拖动中掉线仍完成落位、排列改变时鼠标留在当前电脑、30 台放大与平移、同名补尾号、界面为从右到左书写的语言时画布不镜像（截图）、壁纸隐私；SC-001–SC-007 能在本机做的部分，其中 SC-003 用 T052 的测量入口记下 16 台时每帧重绘耗时，16 台用隔离实例与截图工具的假数据并注明，真机手感夜里补看）；记录到 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T087 把研究记录未确认事项 U1–U11 的实际结论（夜里真机、Windows、本机各自看到的）逐条写入 `specs/003-screen-arrangement/acceptance.md`；与 FR-019 的出入（如果文件拖拽换目标做不到）在这里如实写明并告知用户
-- [ ] T088 质量门：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features`（相对 T001 的基线不新增告警）、`cargo build --workspace`、`cargo test --workspace`、三种 Windows 编译检查；结果写入 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T089 由未参与实施的子代理（Opus）做只读复核：对照 `spec.md` 的 25 条功能需求、26 条验收场景、7 条成功标准与 `acceptance.md` 逐条核对，重点看换目标时有没有卡键的路径、换主控端与跟随有没有绕过信任规则的路径（含 002 的粘性记忆与数据门槛）、有没有不经"允许"就进排列、建连接或共享数据的路径（含移除后再发现、换主控端继承的 `handover_approved`、在设置里删掉连接）、旧版本对端是否照旧可用；结论写入 `specs/003-screen-arrangement/acceptance.md`
-- [ ] T090 提交到当前分支 `fix/macos-stale-modifiers-double-click`，不推送、不打安装包；提交前扫一遍改动与验收记录，确认没有真实的主机名、地址、账号、指纹
+- [x] T084 [P] 修改 `README.md`（以 002 修订后的 README 为起点）：画布的用法（拖动、方向键、识别、移除）；新电脑要先在画布下方的"New computers found"一栏点"Allow"才上画布，按允许的先后自动落位，"Ignore"的电脑重启后也不再提示、到下次 Discover 为止；被移除的电脑下次 Discover 后要重新 Allow；多台串联、换主控端（含原主控端离线时怎么办；换主控端后其余电脑不用重新 Allow，之后新出现的照常要 Allow）、壁纸只以 40 个色块离开本机、从 002 升级与回滚到旧版后的表现、已知限制（被控端之间拖文件、按着鼠标键时不越到另一台被控端、Linux 未测）
+  - 结果（2026-12-21）：已写，主 Agent 审过
+- [x] T085 [P] 修改 `DOC.md`：能力位与事件 32–36 的说明（含版本字节与长度 12、10、12）、重发规则、与旧版本共存；广播新增的 `wp`、`r` 与体积预算；配置新键里 `dismissed` 同时装"移除"与"忽略"、`handover_approved` 的含义（换主控端继承的"已允许"）；测试用环境变量 L05–L08、dummy 脚本与日志的新增内容
+  - 结果（2026-12-21）：已写，主 Agent 审过
+- [ ] T086 验证 spec 的边界情形与成功标准中本机能做到的（多显示器算一格、分辨率不同按比例、拖动中掉线仍完成落位、排列改变时鼠标留在当前电脑、30 台放大与平移、同名补尾号、界面为从右到左书写的语言时画布不镜像（截图）、壁纸隐私；SC-001–SC-007 能在本机做的部分，其中 SC-003 用 T052 的测量入口记下 16 台时每帧重绘耗时，16 台用隔离实例与截图工具的假数据并注明，真机手感夜里补看）；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：本机能做的已做，依赖真实指针与真人操作的没有测，见 `acceptance.md` 第 5 节**
+- [ ] T087 把研究记录未确认事项 U1–U11 的实际结论（夜里真机、Windows、本机各自看到的）逐条写入 `specs/003-screen-arrangement/acceptance.md`；与 FR-019 的出入（如果文件拖拽换目标做不到）在这里如实写明并告知用户 **部分：白天能得出的结论已写在 `acceptance.md` 第 7 节，其余等夜里真机**
+- [x] T088 质量门：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features`（相对 T001 的基线不新增告警）、`cargo build --workspace`、`cargo test --workspace`、三种 Windows 编译检查；结果写入 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：全部通过，见 `acceptance.md` 第 2 节
+- [x] T089 由未参与实施的子代理（Opus）做只读复核：对照 `spec.md` 的 25 条功能需求、26 条验收场景、7 条成功标准与 `acceptance.md` 逐条核对，重点看换目标时有没有卡键的路径、换主控端与跟随有没有绕过信任规则的路径（含 002 的粘性记忆与数据门槛）、有没有不经"允许"就进排列、建连接或共享数据的路径（含移除后再发现、换主控端继承的 `handover_approved`、在设置里删掉连接）、旧版本对端是否照旧可用；结论写入 `specs/003-screen-arrangement/acceptance.md`
+  - 结果（2026-12-21）：做了两次。第一次查出 16 处并全部修复，第二次结论为可以提交、另有 3 处也已修复；见 `acceptance.md` 第 6 节
+- [x] T090 提交到当前分支 `fix/macos-stale-modifiers-double-click`，不推送、不打安装包；提交前扫一遍改动与验收记录，确认没有真实的主机名、地址、账号、指纹
+  - 结果（2026-12-21）：随本次提交完成
 
 ---
 

@@ -269,12 +269,55 @@ struct TomlArrangement {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct TomlCell {
     fp: String,
-    x: i32,
-    y: i32,
+    x: i64,
+    y: i64,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// An unknown value (hand-edited, or from a later release) reads as
+    /// none rather than making the whole file unreadable.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_os"
+    )]
     os: Option<DeviceOs>,
+}
+
+fn known_os<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<DeviceOs>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Os {
+        Known(DeviceOs),
+        Unknown(serde::de::IgnoredAny),
+    }
+    Ok(match Os::deserialize(de)? {
+        Os::Known(os) => Some(os),
+        Os::Unknown(_) => {
+            log::warn!("config file: ignoring an unknown os in the arrangement");
+            None
+        }
+    })
+}
+
+/// Farthest cell taken from the file, in either direction. Everybody in an
+/// arrangement touches somebody, so a group is nowhere near this; a damaged
+/// value must not overflow, and closing a gap this wide is still quick (the
+/// search grows with its square: tens of thousands would stall the start).
+const MAX_CELL_DISTANCE: i64 = 256;
+
+fn cell_from_file(x: i64, y: i64) -> Option<Cell> {
+    let coordinate = |v: i64| {
+        (-MAX_CELL_DISTANCE..=MAX_CELL_DISTANCE)
+            .contains(&v)
+            .then_some(v as i32)
+    };
+    let cell = coordinate(x)
+        .zip(coordinate(y))
+        .map(|(x, y)| Cell::new(x, y));
+    if cell.is_none() {
+        log::warn!("config file: ignoring the cell ({x}, {y}): too far away");
+    }
+    cell
 }
 
 /// Role of a configuration without a `role` key (research R02): outgoing
@@ -366,6 +409,9 @@ impl ConfigToml {
                     );
                     continue;
                 };
+                let Some(cell) = cell_from_file(c.x, c.y) else {
+                    continue;
+                };
                 if !c.name.is_empty() || c.os.is_some() {
                     info.insert(
                         fp.clone(),
@@ -375,7 +421,7 @@ impl ConfigToml {
                         },
                     );
                 }
-                cells.push((fp, Cell::new(c.x, c.y)));
+                cells.push((fp, cell));
             }
             StoredArrangement {
                 epoch: a.epoch,
@@ -411,8 +457,8 @@ impl ConfigToml {
                     let info = a.info.get(fp);
                     TomlCell {
                         fp: fp.to_string(),
-                        x: cell.x,
-                        y: cell.y,
+                        x: cell.x.into(),
+                        y: cell.y.into(),
                         name: info.map(|i| i.name.clone()).unwrap_or_default(),
                         os: info.and_then(|i| i.os),
                     }
@@ -480,7 +526,7 @@ impl ConfigToml {
             let client = &mut clients[*i];
             let Some(cell) = full.get(key) else { continue };
             if key.starts_with(LEGACY_KEY_PREFIX) {
-                client.cell = Some([cell.x, cell.y]);
+                client.cell = Some([cell.x.into(), cell.y.into()]);
             }
             match host_side(cell) {
                 Some(side) if client.position.unwrap_or_default() != side => {
@@ -497,8 +543,8 @@ impl ConfigToml {
                 .iter()
                 .map(|(fp, cell)| TomlCell {
                     fp: fp.to_string(),
-                    x: cell.x,
-                    y: cell.y,
+                    x: cell.x.into(),
+                    y: cell.y.into(),
                     name: String::new(),
                     os: None,
                 })
@@ -570,7 +616,7 @@ struct TomlClient {
     /// (data-model E03). Connections with a fingerprint live in
     /// `[arrangement]`.
     #[serde(default)]
-    cell: Option<[i32; 2]>,
+    cell: Option<[i64; 2]>,
 }
 
 impl ConfigToml {
@@ -859,7 +905,7 @@ impl From<TomlClient> for ConfigClient {
         let fingerprint = toml.fingerprint;
         let managed = toml.managed.unwrap_or(false);
         let entered = toml.entered.unwrap_or(false);
-        let cell = toml.cell.map(|[x, y]| Cell::new(x, y));
+        let cell = toml.cell.and_then(|[x, y]| cell_from_file(x, y));
         Self {
             ips,
             hostname,
@@ -936,7 +982,7 @@ impl From<ConfigClient> for TomlClient {
         let fingerprint = client.fingerprint;
         let managed = client.managed.then_some(true);
         let entered = client.entered.then_some(true);
-        let cell = client.cell.map(|c| [c.x, c.y]);
+        let cell = client.cell.map(|c| [c.x.into(), c.y.into()]);
         Self {
             hostname,
             host_name,
@@ -1148,7 +1194,6 @@ impl Config {
 
     /// Arrangement, dismissed computers, rounds and hand-over marks
     /// (contracts section 7). Defaults when nothing is stored.
-    #[allow(dead_code)] // 003-R3
     pub fn group_store(&self) -> GroupStore {
         self.config_toml
             .as_ref()
@@ -1158,7 +1203,6 @@ impl Config {
 
     /// Store everything [`Self::group_store`] reads. Keys at their default
     /// are not written. Does not touch the file; call [`Self::write_back`].
-    #[allow(dead_code)] // 003-R3
     pub fn set_group_store(&mut self, store: GroupStore) {
         self.config_toml
             .get_or_insert_with(Default::default)
@@ -1171,7 +1215,6 @@ impl Config {
     /// configuration changed, in which case the caller saves it right
     /// away. Later calls return false because `[arrangement]` exists.
     /// Nothing is written to disk here.
-    #[allow(dead_code)] // 003-R3
     pub fn migrate_legacy_arrangement(&mut self, host: &str) -> bool {
         self.config_toml
             .as_mut()
@@ -1387,10 +1430,7 @@ impl Config {
             if let Some(p) = path.parent() {
                 fs::create_dir_all(p)?;
             }
-            let mut f = File::create(&path)?;
-            f.write_all(new_config.as_bytes())?;
-            f.sync_all()?;
-            Ok(())
+            replace_file(&path, new_config.as_bytes())
         })
         .await
         .expect("config write task panicked");
@@ -1398,6 +1438,179 @@ impl Config {
         let _ = self.watch();
 
         res
+    }
+}
+
+/// Where writing to `path` ends up: symbolic links are followed (also one
+/// whose target does not exist yet), so the link itself stays.
+fn link_target(path: &Path) -> PathBuf {
+    if let Ok(real) = fs::canonicalize(path) {
+        return real;
+    }
+    let mut target = path.to_path_buf();
+    for _ in 0..32 {
+        let Ok(next) = fs::read_link(&target) else {
+            break;
+        };
+        target = match target.parent() {
+            Some(dir) => dir.join(next),
+            None => next,
+        };
+    }
+    target
+}
+
+/// Replace the content of `path` so that a crash or power loss leaves
+/// either the old or the new content: written and synced next to it, then
+/// renamed over it (which also replaces an existing file on Windows). Keeps
+/// the permissions of the existing file.
+fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
+    let target = link_target(path);
+    let mut name = std::ffi::OsString::from(".");
+    name.push(target.file_name().unwrap_or("config".as_ref()));
+    name.push(format!(".{}.tmp", std::process::id()));
+    let temp = target.with_file_name(name);
+
+    let write = |file: &Path| -> io::Result<()> {
+        let mut f = File::create(file)?;
+        f.write_all(content)?;
+        f.sync_all()
+    };
+    let prepared = (|| {
+        let mut f = File::create(&temp)?;
+        if let Ok(meta) = fs::metadata(&target) {
+            // Before the content, so it is never readable more widely.
+            f.set_permissions(meta.permissions())?;
+        }
+        f.write_all(content)?;
+        f.sync_all()
+    })();
+    if let Err(e) = prepared {
+        let _ = fs::remove_file(&temp);
+        // Only the file itself may be writable here. With any other error
+        // (a full disk) the old content has to stay as it is.
+        if matches!(
+            e.kind(),
+            io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+        ) {
+            log::warn!("cannot create a file next to {target:?} ({e}); writing it in place");
+            return write(&target);
+        }
+        return Err(e);
+    }
+    if let Err(e) = fs::rename(&temp, &target) {
+        // E.g. a file mounted on its own, which cannot be replaced.
+        log::warn!("cannot replace {target:?} ({e}); writing it in place");
+        let written = write(&target);
+        if written.is_ok() {
+            let _ = fs::remove_file(&temp);
+        } else {
+            log::error!("the configuration was saved as {temp:?} instead");
+        }
+        return written;
+    }
+    #[cfg(unix)]
+    if let Some(dir) = target.parent() {
+        // Makes the rename itself durable; not every file system can.
+        let _ = File::open(dir).and_then(|d| d.sync_all());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod replace_file_tests {
+    use super::*;
+
+    struct Dir(PathBuf);
+
+    impl Dir {
+        fn new(name: &str) -> Self {
+            let dir =
+                env::temp_dir().join(format!("roamkey-replace-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn names(&self) -> Vec<String> {
+            let mut names: Vec<_> = fs::read_dir(&self.0)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        }
+    }
+
+    impl Drop for Dir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn creates_and_replaces_without_leaving_anything_behind() {
+        let dir = Dir::new("plain");
+        let path = dir.0.join("config.toml");
+        replace_file(&path, b"first, longer").unwrap();
+        replace_file(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(dir.names(), ["config.toml"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn d11_the_old_file_is_replaced_not_emptied() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Dir::new("open");
+        let path = dir.0.join("config.toml");
+        fs::write(&path, "old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut old = File::open(&path).unwrap();
+        replace_file(&path, b"new").unwrap();
+        // Whoever has the old file open still sees all of it: it was never
+        // truncated.
+        let mut content = String::new();
+        old.read_to_string(&mut content).unwrap();
+        assert_eq!(content, "old");
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_stays_and_its_target_is_written() {
+        use std::os::unix::fs::symlink;
+        let dir = Dir::new("link");
+        let elsewhere = Dir::new("link-target");
+        let real = elsewhere.0.join("real.toml");
+        let link = dir.0.join("config.toml");
+        symlink(&real, &link).unwrap();
+        // First a link to nothing, then to an existing file.
+        for content in ["one", "two"] {
+            replace_file(&link, content.as_bytes()).unwrap();
+            assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+            assert_eq!(fs::read_to_string(&real).unwrap(), content);
+        }
+        assert_eq!(dir.names(), ["config.toml"]);
+        assert_eq!(elsewhere.names(), ["real.toml"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_writable_file_in_a_read_only_directory_is_still_saved() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Dir::new("readonly");
+        let path = dir.0.join("config.toml");
+        fs::write(&path, "old").unwrap();
+        fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o500)).unwrap();
+        let saved = replace_file(&path, b"new");
+        fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o700)).unwrap();
+        saved.unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(dir.names(), ["config.toml"]);
     }
 }
 
@@ -2601,6 +2814,59 @@ mod arrangement_config_tests {
     }
 
     #[test]
+    fn d10_cells_out_of_range_are_dropped() {
+        let entry = |n: u8, x: i64, y: i64| {
+            format!(
+                "[[arrangement.cell]]\nfp = \"{}\"\nx = {x}\ny = {y}\n",
+                fp(n)
+            )
+        };
+        let text = format!(
+            "{}cell = [{}, 0]\n[arrangement]\n{}{}{}{}",
+            client("right", None),
+            i64::from(i32::MAX),
+            entry(1, 1, 0),
+            entry(2, i64::MAX, 0),
+            entry(3, 0, i64::from(i32::MIN)),
+            // Fits the wire, but healing from there would take minutes.
+            entry(4, i64::from(i16::MAX), 0),
+        );
+        let config = parse(&text);
+        assert_eq!(
+            stored_cells(&config),
+            BTreeMap::from([(fp(1), Cell::new(1, 0))])
+        );
+        let manual: ConfigClient = config.clients.unwrap().remove(0).into();
+        assert_eq!(manual.cell, None);
+        // The farthest one accepted heals quickly.
+        let mut far: Arrangement = [
+            (host(), Cell::ORIGIN),
+            (fp(1), cell_from_file(256, -256).unwrap()),
+        ]
+        .into_iter()
+        .collect();
+        far.heal(&host());
+        assert!(far.is_valid(&host()));
+    }
+
+    #[test]
+    fn d15_an_unknown_os_does_not_lose_the_file() {
+        for (os, expected) in [
+            ("\"macos\"", Some(DeviceOs::Macos)),
+            ("\"haiku\"", None),
+            ("7", None),
+        ] {
+            let config = parse(&format!(
+                "port = 4300\n[[arrangement.cell]]\nfp = \"{}\"\nx = 0\ny = 0\nname = \"sample\"\nos = {os}\n",
+                host()
+            ));
+            assert_eq!(config.port, Some(4300));
+            let store = config.group_store().arrangement.unwrap();
+            assert_eq!(store.info[&host()].os, expected);
+        }
+    }
+
+    #[test]
     fn manual_connection_cell_roundtrips_through_client() {
         let text = format!("{}cell = [2, -1]\n", client("right", None));
         let parsed = parse(&text).clients.unwrap().remove(0);
@@ -2827,7 +3093,7 @@ mod arrangement_config_tests {
             .collect();
         for (i, c) in clients.iter().enumerate().take(4) {
             let [x, y] = c.cell.expect("manual connection keeps its cell");
-            merged.push((format!("legacy:{i}"), Cell::new(x, y)));
+            merged.push((format!("legacy:{i}"), cell_from_file(x, y).expect("near")));
         }
         let merged: Arrangement = merged.into_iter().collect();
         assert_eq!(merged, expected);

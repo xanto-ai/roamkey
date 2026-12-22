@@ -137,6 +137,16 @@ Each change takes effect at once, is written to `config.toml`, and is echoed bac
 as the client's state or the authorized-peers table. The text switches keep
 their own requests (`SetClientClipboardSend` and friends).
 
+The arrangement canvas adds these requests, all handled by the host's group state
+(`roamkey/src/group.rs`): `AllowDevice(fingerprint)` and `IgnoreDevice(fingerprint)`
+for a computer in `WaitingApproval`; `ArrangeDrop { key, cell }` (a tile was dropped
+on a cell; the daemon checks the cell again against the allowed drop targets);
+`ArrangeStep { key, dir }` (one cell by arrow key or tile menu; answered with the new
+arrangement, or with a "no room" notice); `RemoveDevice { key }`;
+`IdentifyDevice { key }`; and, on a controlled computer, `TakeOverHost`. A
+manual connection without a fingerprint cannot be removed this way (the daemon
+ignores the request); it is deleted in Settings.
+
 Events (`FrontendEvent`), daemon to frontend:
 
 | Event | Meaning |
@@ -211,7 +221,30 @@ these TXT keys. `primary` and `if_<ip>` existed before; the rest are new.
 | `role` | `standby`, `host` or `member` |
 | `owner` | Fingerprint of the host this computer belongs to, empty when none. A host always announces it empty |
 | `join` | `auto` (may join automatically), `ask` (**Ask before joining a host** is on), `off` (the user pressed **Disconnect**) |
+| `wp` | Wallpaper colour blocks: 161 characters, a format character `1` followed by 160 base64url characters for 8 x 5 sRGB blocks (120 bytes, row by row, R, G, B). Any role writes it. Left out when the wallpaper cannot be read or when the record would exceed the budget below; a reader that cannot parse it treats it as absent |
+| `r` | Discovery round of a host, decimal `u32` (see [Discovery rounds](#discovery-rounds)). Only a host writes it, and only once a round number exists. A reader that cannot parse it reads 0 |
 | `primary`, `if_<ip>` | Addresses. With `v` present, `primary` is the local-network address described under [Name and address](#the-name-and-address-shown-on-this-computer) |
+
+`v` stays `1`: `wp` and `r` are optional keys and readers ignore keys they do not
+know. `name` is cut to 63 bytes in the announcement, again at a valid character
+boundary.
+
+**Size budget.** An announcement over about 1500 bytes is split at the IP layer,
+and split multicast is often dropped whole on Wi-Fi, which would break discovery
+itself. Before registering, the total TXT size is estimated (each entry counts
+`1 + len(key) + 1 + len(value)` bytes) and `wp` is left out, with a log line, when
+the total would pass 900 bytes (`TXT_BUDGET` in `roamkey/src/discovery.rs`).
+Nothing else is ever dropped, because peers draw a gradient tile without `wp`.
+
+**Re-announcing.** Besides the usual "only when the content changed" rule, a new
+wallpaper forces two more registrations 20 s and 40 s after the change, even if
+the content is the same. The service looks at the wallpaper source (path plus
+modification time) every 20 s and decodes only when it changed, so a new
+wallpaper reaches the host in about 20 s. The wallpaper is never read from the
+Desktop, Documents or Downloads folders, iCloud, other apps' containers or
+volumes under `/Volumes` and `/Network`, so that macOS does not show a
+permission prompt (`wallpaper::resolve_readable`); such a computer announces no
+`wp`.
 
 The instance name is the host name plus the first 8 characters of the
 fingerprint, so two computers with the same host name, or two instances on one
@@ -313,18 +346,21 @@ Two frontend requests act on it, both keyed by the normalized fingerprint:
 
 - `AllowDevice(fingerprint)` (Q14). Only for a fingerprint currently in
   `WaitingApproval`. It creates the automatic connection with `entered = true`
-  (`ClientManager::add_managed_connection` takes an `entered` argument), picks the
-  first free side, enables it, saves the configuration, and the tile goes
-  Connecting, then Connected. With all four sides taken the computer shows
-  "waiting to be arranged"; the allowance is then only in memory, so a restart
-  before a side frees up asks again. While the claims for that fingerprint are
+  (`ClientManager::add_managed_connection` takes an `entered` argument), inserts
+  it into the arrangement at the free cell nearest to the host that touches a
+  computer already there (`Arrangement::insert`; computers allowed one after the
+  other land in that order), enables it, saves the configuration, and the tile
+  goes Connecting, then Connected. There is no "waiting to be arranged" state any
+  more and no limit on the number of computers. While the claims for that fingerprint are
   disputed (see [Offline](#offline)) it can be allowed, but no connection is made
   until the dispute ends.
 - `IgnoreDevice(fingerprint)` (Q15). Only for a fingerprint currently in
-  `WaitingApproval`. It adds the fingerprint to `Group::dismissed`, the in-memory
-  set that also holds computers whose connection the user deleted; the entry
-  leaves the device list. The set is cleared by **Discover** and by becoming a
-  host, and by a restart. It is not written to the configuration.
+  `WaitingApproval`. It adds the fingerprint to `Group::dismissed`, the set that
+  also holds computers the user removed from the canvas or whose connection the
+  user deleted; the entry leaves the device list and nothing is sent to that
+  computer. The set is cleared by **Discover** and by becoming a host (both start
+  a round), and it is written to the configuration (`dismissed`), so it survives a
+  restart.
 
 A waiting entry survives a short withdrawal of the computer's announcement. The
 rows without a connection (`WaitingApproval`, `WaitingConfirm`) and
@@ -393,9 +429,9 @@ What follows describes a computer that has been allowed:
 - The connection takes its address and port from the announcement and follows
   them when they change. A computer is recognised by fingerprint, so a new
   address keeps the same tile, side and settings.
-- A new computer gets the first free side in the order right, left, bottom, top
-  (manual connections occupy theirs). When none is free it gets no connection
-  and is listed as waiting to be arranged.
+- A new computer is placed by the arrangement rules (see
+  [Arrangement and crossing several computers](#arrangement-and-crossing-several-computers)),
+  not on a side.
 - `join = off`, or an announcement that now names another owner or the host role,
   switches that connection off and the tile reads Disconnected.
 - A manual connection that has no fingerprint is claimed rather than duplicated:
@@ -409,11 +445,11 @@ What follows describes a computer that has been allowed:
   unconnected connection to dial in the background, under the usual back-off
   (before, the dial happened on the first event sent). Other roles keep the old behaviour, and a computer that is
   not a host switches its automatic connections off.
-- A connection the user deleted is not re-created by the host until
-  **Discover** is pressed or the computer becomes a host again
-  (`Group::dismissed`, kept in memory, so a restart clears it too). After that
-  it waits for the user's **Allow** again, because deleting the connection
-  withdrew the allowance.
+- A connection the user deleted (in Settings, in the file, or by **Remove** on
+  the canvas) is not re-created by the host until **Discover** is pressed or the
+  computer becomes a host again (`Group::dismissed`, saved as `dismissed`, so a
+  restart does not clear it). After that it waits for the user's **Allow**
+  again, because deleting the connection withdrew the allowance.
 - Announcements are reduced per fingerprint by `discovery::ClaimBook` (see
   [Offline](#offline)). When the claims for one fingerprint disagree, the
   advertisement carries `Advert.disputed = true`. `reconcile_host` skips such a
@@ -501,8 +537,11 @@ A round re-sends the mDNS query and ends after 15 seconds
 not in the list when the round started. A host that was already a host at start-up
 does not begin a round by itself.
 
-A round starts by clearing the host's ignore set, so ignored computers are
-prompted again. When it finishes, `FrontendEvent::DiscoveryFinished` carries
+A round starts by clearing the host's ignore set (`dismissed`), so ignored and
+removed computers are prompted again, and by adding one to the round counter
+(`discover_round`, announced as `r`). A computer that was removed remembers the
+round in which it was removed (`declined_rounds`) and does not join that host
+again until the host announces a different `r`. When it finishes, `FrontendEvent::DiscoveryFinished` carries
 `new_devices` and `awaiting_approval` (the latter `#[serde(default)]`).
 `new_devices` counts the computers that first appeared in this round and are
 still listed when it ends; one that was ignored or left meanwhile is not counted. If
@@ -516,6 +555,177 @@ afterwards; it hides "No new computers nearby" while rows are waiting
 clickable again after five seconds if the daemon's list still has the row
 (`approval_clickable`), so a request the daemon dropped can be repeated.
 
+## Arrangement and crossing several computers
+
+The arrangement is the set of grid cells the computers occupy: `Arrangement` in
+`roamkey-ipc/src/arrangement.rs` (pure rules: automatic placement ring by ring
+around the host, one-cell moves, swaps, closing gaps, `seams`), the host and
+member state in `roamkey/src/group.rs`, the routing table and hop decisions in
+`roamkey/src/route.rs`, and the exit edges a controlled computer builds in
+`roamkey/src/exit_edges.rs`. The host is always at cell `(0, 0)`. The arrangement
+belongs to the whole group: the host pushes it to every member (`GroupLayout`),
+so after a change of host nothing has to be arranged again. A controlled
+computer keeps the received copy in its `[arrangement]` table.
+
+### Capabilities and events 32–36
+
+Protocol id `ROAMKEY1` and all existing events are unchanged; new events are only
+appended. An older peer skips an event number it does not know, without closing
+the connection. Two bits are appended to the capability word of `Hello`, and
+`PROTOCOL_CAPABILITIES` sets both on every system (`roamkey-proto/src/lib.rs`):
+
+| Bit | Name | Meaning |
+|---|---|---|
+| `1 << 4` | `CAP_GRID_V1` | Events 32–34: crossing several computers |
+| `1 << 5` | `CAP_GROUP_V1` | Events 35 and 36: arrangement push and group notices |
+
+Bits 0–3 are the earlier ones (`CAP_ATOMIC_HANDOVER`, `CAP_TRANSACTIONAL_HANDOVER`,
+`CAP_FILE_DRAG_V1`, `CAP_DRAG_PREVIEW_V1`). All integers are big-endian. In every
+new event the second byte is a version byte, currently `1` (`GRID_VERSION`); another
+value is rejected with `ProtocolError::InvalidGrid(version)` and only that datagram
+is skipped. `Position` values are left 0, right 1, top 2, bottom 3; an edge mask has
+bit `1 << Position`.
+
+| Tag | Event | Direction | Length | Content after the tag and version byte |
+|---|---|---|---|---|
+| 32 | `ExitEdges` | host to controlled | 12 | `serial u32` (not 0), `rev u32`, `report_mask u8` (low 4 bits), `host_side u8` (0–3, or `0xFF` for none; not also in the mask) |
+| 33 | `ExitEdgesAck` | controlled to host | 10 | `serial u32` (not 0), `rev u32` (copied from the `ExitEdges` it confirms) |
+| 34 | `EdgeExit` | controlled to host | 12 | `serial u32` (not 0), `side u8` (0–3), `present u8` (0 or 1), `fraction f32` (finite, 0–1 when `present` is 1; zero and ignored otherwise) |
+| 35 | `GroupLayout` | host to controlled | 47 + entries, at most 1057 | Variable frame, see below |
+| 36 | `GroupControl` | both ways | 11 + body | Variable frame, see below |
+
+Events 32–34 use the fixed-size encoder (`MAX_EVENT_SIZE` = 26 bytes; the length
+table in `decode_fixed_event` is 12, 10, 12). Events 35 and 36 are variable frames,
+like `DisplayLayout`, with their own functions (`encode_group_layout`,
+`decode_group_layout`, `encode_group_control`, `decode_group_control`); the fixed
+encoder panics on them and the fixed decoder answers `BufferTooSmall`. Both the
+dialling side (`connect.rs`) and the listening side (`listen.rs`) dispatch on the
+first byte, and both frames are sent even when the peer has input emulation off
+(`sendable_without_emulation`). A frame that fails structural checks (truncated,
+bytes left over, a field out of range, a name that is not UTF-8 or longer than 63
+bytes) is rejected with `InvalidGroupFrame` and skipped; the length and serial
+checks of events 32–34 reuse `InvalidEventLength`, `InvalidHandoverSerial` and
+`InvalidCrossFraction`.
+
+**`ExitEdges`, `ExitEdgesAck`, `EdgeExit`.** With `ExitEdges` the host tells a
+controlled computer which of its edges lead to another controlled computer
+(`report_mask`: the computer only reports that the pointer hit that edge) and
+on which side the host is (`host_side`: the return edge, which hands the pointer
+back at once). The controlled computer then builds exactly those boundaries. The
+`rev` is a counter of the host's capture task, raised each time it rebuilds the
+routing table; it is independent of the arrangement's `seq`, otherwise a change of
+the exit edges during control (a computer going offline) would look like an old
+message. A controlled computer takes an `ExitEdges` only when both sides have
+`CAP_GRID_V1`, it is a transactional session, and `serial` is newer than what it
+holds, or equal with a newer `rev`. `EdgeExit` carries the side hit and where on
+that edge (`fraction` of the edge of its whole desktop, 0 = left or top); the host
+looks the neighbour up in its routing table and either hands the pointer to the
+next computer (`HandoverEnter` with the matching edge and fraction, plus a new
+`ExitEdges`) or takes it back.
+
+**`GroupLayout`** (host to controlled): a 47-byte header, `epoch u32`, `seq u32`,
+`part u16`, `parts u16`, the host's fingerprint (32 bytes) and `count u8` (1–10),
+then `count` entries of 38 bytes plus the name: fingerprint (32), `x i16`, `y i16`,
+`os u8` (0 unknown, 1 macOS, 2 Windows, 3 Linux), `name_len u8` (0–63), name. At most
+10 entries go in one frame, so one frame is at most 1057 bytes, below the 1200-byte
+budget of the other variable frames, and an arrangement of any size is cut into
+parts (`split_group_layout`). The host's own entry is always included, at `(0, 0)`.
+The receiver assembles by `(epoch, seq)`, drops an unfinished older version when a
+newer one starts, and only then checks the whole (no duplicate fingerprint, the
+host at `(0, 0)`, the arrangement rules); an invalid arrangement is dropped without
+an answer.
+
+**`GroupControl`**: header `[tag 36][ver 1][op u8][id u64]`, then the body of the `op`:
+
+| op | Name | Direction | Body | Length |
+|---|---|---|---|---|
+| 1 | `Identify` | host to controlled | `secs u8` (1–30; the host sends 4) | 12 |
+| 2 | `LayoutAck` | controlled to host | `epoch u32`, `seq u32`; `id` is always 0 | 19 |
+| 3 | `TakeoverRequest` | controlled to host | none | 11 |
+| 4 | `TakeoverGrant` | host to controlled | `epoch u32` | 15 |
+| 5 | `TakeoverGrantAck` | controlled to host | none | 11 |
+| 6 | `TakeoverDeny` | host to controlled | `reason u8` (0 other, 1 not the host, 2 not a member, 3 busy) | 12 |
+| 7 | `OwnerTransfer` | host to controlled | `new_fp` (32 bytes), `name_len u8` (0–63), name | 44 + `name_len` |
+| 8 | `OwnerTransferAck` | controlled to host | none | 11 |
+| 9 | `Dismiss` | host to controlled | `round u32` | 15 |
+| 10 | `DismissAck` | controlled to host | none | 11 |
+
+`id` is chosen by the sender and copied by the answer; a repeated request (same `id`)
+is answered again but carried out once. An unknown `op`, a length that does not match
+the `op`, `secs` outside 1–30 or `reason` above 3 is rejected with
+`InvalidGroupFrame`.
+
+### Resending
+
+Every message that needs an answer is repeated until it is confirmed; nothing is
+repeated forever.
+
+| Message | Repeated | Until |
+|---|---|---|
+| `ExitEdges` | on the existing 100 ms timer, sent whenever a `HandoverEnter` goes out and again with a higher `rev` when the exit edges of the current target change | an `ExitEdgesAck` with the same `serial` and `rev` |
+| `EdgeExit` toward the host (the return edge) | on the 100 ms leave timer | the host's `HandoverLeave` or `HandoverLeaveAck` for that `serial`; if all are lost, the host's next input gets `OwnershipLost` and it releases itself |
+| `EdgeExit` for a report-only edge | not repeated; at most one per `(serial, edge)` per 150 ms, and pushing again reports again | none |
+| `GroupLayout` | every 500 ms, all parts | a `LayoutAck` with the same `(epoch, seq)`; stops when the session ends and starts again on reconnect or after the next change |
+| `TakeoverRequest` | every 500 ms | a grant or a refusal; failure after 3 s |
+| `TakeoverGrant` | every 500 ms | a `TakeoverGrantAck`, or the new host announcing the host role; handover is withdrawn after 5 s |
+| `OwnerTransfer`, `Dismiss` | every 500 ms | the matching ack, or 5 s |
+| `Identify` | not repeated | none |
+
+The host accepts `ExitEdgesAck` and `EdgeExit` only for its current target and
+current `serial`; those from any other computer are dropped. `GroupLayout` and
+`GroupControl` are let through from computers that are not the current target
+(otherwise a `LayoutAck` or `TakeoverRequest` would be lost while the pointer is on
+another computer). A controlled computer accepts `GroupLayout` and the host's
+`GroupControl` only from the session of its owner; the host accepts `GroupControl`
+only from dialled sessions whose fingerprint was checked and that are in the
+arrangement, and drops any `GroupLayout` that arrives on a dialled session.
+
+Hop timing on the host (`route.rs`): a hop to the next computer that is not
+acknowledged within 600 ms is undone (back to the previous computer, with the
+same fraction), and the computer that failed is not tried again for 5 s. A
+crossing is ignored when a mouse button is held, except for a file drag that
+started on the host, and when the required crossing modifier of the target is not
+held.
+
+### Mixing with older versions
+
+| Host | Controlled | Behaviour |
+|---|---|---|
+| new | old (no `CAP_GRID_V1`) | The host sends no event 32, 35 or 36. The old computer builds the return edge on the edge it was entered through, as before, so it can be entered only when it touches the host, and it is never an exit toward another computer. Its tile has no **Identify**, and it can neither take over nor be taken over |
+| old | new | The new computer sees no `CAP_GRID_V1` in `Hello` and builds the return edge on the edge it was entered through, as before |
+| new | new | The controlled computer builds its boundaries only from `ExitEdges`; the host sends one on each entry |
+| new | manual connection without a fingerprint, new version | Can be entered and used as an exit (by capability bit), but gets no arrangement push and takes no part in a change of host. Its cell is stored in its `[[clients]]` entry (`cell`) |
+
+A peer counts as routable when it has a session, has sent `Hello`, and the `Hello`
+has `CAP_ATOMIC_HANDOVER`, `CAP_TRANSACTIONAL_HANDOVER` and `CAP_GRID_V1`.
+
+### Changing the host and removing a computer
+
+The state machine of `group.rs` for **Make This the Host Instead**: the
+controlled computer B sends `TakeoverRequest`; the old host A, when the conditions
+hold (it is the host, B is an online member, no other handover is running), writes `handover_to` and raises `epoch`, answers
+`TakeoverGrant` and waits for the `TakeoverGrantAck` (or B announcing the host
+role). B writes the arrangement with itself as the origin, `epoch` from the grant,
+`seq = 0`, and puts every other computer of it into `handover_approved`. A then
+sends `OwnerTransfer` to every online member; each member answers with
+`OwnerTransferAck` first and then joins B (it follows without asking if the sender
+is its owner, B is in its saved arrangement and it was not disconnected by the user;
+with **Ask before joining a host** on it asks). A then becomes a member of B, and B
+removes its authorization of A once A announces itself as a member of B. A member
+that was offline follows on return when A announces "member, owner is B", B
+announces the host role and B is in its saved arrangement. `handover_approved` is
+what keeps B from asking the user about computers that were already allowed on A: B
+needs an allowance to create a connection, and only those listed there get one
+without a prompt. Each entry leaves the list when its connection exists.
+
+A removal sends `Dismiss{round}` to the computer (repeated every 500 ms for at most
+5 s); the computer returns to the home screen, drops the authorization of the host
+and records `declined_rounds[host] = round`. The host deletes the computer's
+connection, adds it to `dismissed` and closes the gap in the arrangement. If the
+computer is offline the host still removes it; the computer then shows "Waiting for
+the host to connect". After the next **Discover** (`r` changes) the computer is a
+candidate again and appears under **New computers found**.
+
 ## Roles and joining configuration keys
 
 The following keys are in `config.toml`. They are read and written by RoamKey;
@@ -528,6 +738,13 @@ stop RoamKey before editing them by hand.
 | `owner_name` | top level | Computer name of `owner`, so the name can be shown while the host is offline | none | Together with `owner` |
 | `require_join_confirm` | top level | **Ask before joining a host**: new hosts are asked about first | `false` | Only `true` is written |
 | `suspended` | top level | The user pressed **Disconnect**; nothing joins automatically until the user acts on this computer | `false` | Only `true` is written. Cleared by **Join**/**Reconnect** and by making the computer a host |
+| `dismissed` | top level | List of fingerprints. On a host: computers that are not to be prompted or connected until the next **Discover** (or until this computer becomes a host again). It holds three kinds of entry without telling them apart: computers removed from the canvas, computers **Ignore**d, and computers whose connection was deleted in Settings or in the file | none | Only when not empty |
+| `discover_round` | top level | Discovery round counter of a host, announced as `r` (see [Discovery rounds](#discovery-rounds)) | `0` | Only when not 0 |
+| `declined_rounds` | `[declined_rounds]` table | On a controlled or standby computer: host fingerprint = the round `r` in which that host removed this computer. While that host still announces the same `r`, it is not treated as a candidate and is not asked about | none | Only when not empty |
+| `handover_to` | top level | On the old host: fingerprint of the computer it is handing the host role over to; present only while the handover is in progress, so it can be completed after a restart | none | Only during a handover |
+| `handover_approved` | top level | On the new host: fingerprints of the computers that were in the arrangement it received when it took over, and that have no connection yet. They count as already allowed (`approved`), so they connect without a prompt and with `entered = true`. A fingerprint leaves the list when its connection exists. Nothing else writes to this list: a computer that becomes host through **Disconnect** and **Make This the Host** does not get one | none | Only when not empty |
+| `[arrangement]` | table | `epoch` and `seq` (`u32`; the version of the arrangement) and one `[[arrangement.cell]]` per computer, with `fp`, `x`, `y` (grid cell; a cell outside the `i16` range is kept in the file but the arrangement is then not pushed to the others, with a warning), `name` (absent when empty) and `os` (`macos`, `windows`, `linux`; absent when unknown). Written by hosts and controlled computers alike; the host is at `(0, 0)` | none | When an arrangement exists. A controlled computer keeps the copy it received. Not read again while RoamKey runs, and overwritten at the next save |
+| `cell` | `[[clients]]` | `[x, y]`: the cell of a manual connection that has no fingerprint (it cannot be listed in `[arrangement]`) | none | Only on such connections |
 | `fingerprint` | `[[clients]]` | Certificate fingerprint the peer must present. Required for an automatic connection | none (manual connections are not verified) | When the connection is created automatically, or when an old connection is claimed |
 | `managed` | `[[clients]]` | The connection was created by discovery | `false` | Only `true` is written |
 | `entered` | `[[clients]]` | `bool`. Clipboard text and files are shared with this computer. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Written as `true` when the connection is created by the user's **Allow**; on a connection from an earlier version, set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
@@ -665,7 +882,7 @@ directory is too long). `ROAMKEY_BIN` selects the binary (default `target/debug/
 With `ROAMKEY_DEV_DEFAULT_CONFIG=1` no `--config` is passed, so the program looks in the
 instance's default location, which is how the Mousehop import is exercised.
 
-**Test-only environment variables.** Four variables exist so that several
+**Test-only environment variables.** These variables exist so that several
 instances on one computer can be exercised without real input devices. They only
 act when set, and they are for verification only: do not set them in normal use.
 
@@ -675,6 +892,10 @@ act when set, and they are for verification only: do not set them in normal use.
 | `ROAMKEY_DUMMY_SCRIPT` | File the dummy capture backend reads instructions from |
 | `ROAMKEY_DUMMY_LOG` | File the dummy emulation backend appends every received event to |
 | `ROAMKEY_NO_CLIPBOARD` | Any non-empty value: the system clipboard is neither watched nor written, and file offers from peers are ignored. The log shows `clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)` |
+| `ROAMKEY_WALLPAPER_FILE` | Use this image as this computer's wallpaper (several instances on one computer can each use their own). Changing the file counts as a new wallpaper. Takes precedence over `ROAMKEY_NO_WALLPAPER` |
+| `ROAMKEY_NO_WALLPAPER` | Behave as if no wallpaper can be read: no `wp` in the announcement |
+| `ROAMKEY_DUMMY_SCREEN` | Virtual desktop of the dummy backends, `<width>x<height>`; several screens are separated by `;` and carry an origin, for example `1920x1080` or `1920x1080@0,0;1280x800@1920,0`. A single screen may omit the origin; origins may be negative; screens must not overlap; spaces around the parts are ignored. An invalid value logs a warning and counts as not set. **Without it the whole virtual desktop is off** and the dummy backends behave as before |
+| `ROAMKEY_DUMMY_LOG_CURSOR` | `1`: the dummy emulation backend also logs a `cursor` line after every movement. Only acts together with `ROAMKEY_DUMMY_SCREEN` |
 
 Without `ROAMKEY_DUMMY_SCRIPT` the dummy capture backend fires one "begin capture"
 on the left edge at its first poll and then emits a motion event every
@@ -686,11 +907,19 @@ empty script.
 ```text
 wait <ms>                       # wait; the clock starts when the backend is created
 begin <left|right|top|bottom>   # edge hit: start capturing on that edge
+begin <side> <fraction>         # same, with the position along the edge, 0 to 1
+waitfile <path>                 # wait until the file exists, then restart the script clock
 move <dx> <dy>                  # relative pointer motion
 key <code> <down|up>            # decimal scancode from input-event
 button <code> <down|up>         # pointer button code
 release                         # the backend ends the capture itself
 ```
+
+With `begin <side> <fraction>` the normalized pointer position of the event is left
+`(0, f)`, right `(1, f)`, top `(f, 0)` and bottom `(f, 1)`. `waitfile` looks for
+the file every 20 ms (the path is one word, with no spaces and no `#`); once it
+exists the script clock starts again from that moment, so a following `wait 300`
+counts from there. It is how a script is synchronized with a test.
 
 `move`, `key`, `button` and `release` are skipped while not capturing: before
 the first `begin`, and after a `release` (from the script or from the layer
@@ -713,9 +942,28 @@ created), `handle` (`null` for `terminate`) and `kind`:
 | `modifiers` | `depressed`, `latched`, `locked`, `group` |
 | `clipboard_text` | `len` (bytes only, never the text) |
 | `clipboard_files` | `count` (never the paths) |
+| `warp` | `x`, `y` (position on the virtual desktop); `handle` is `null`. Written when the host puts the pointer at an entry point |
+| `edge` | `side` (`left`, `right`, `top`, `bottom`), `fraction` (0 to 1 along the bounds of the whole desktop). Written after the `motion` that pushed the virtual pointer into the desktop boundary; while the pointer keeps being pushed, every motion writes another one |
+| `cursor` | `x`, `y`. Written after `motion` and `edge`, only with `ROAMKEY_DUMMY_LOG_CURSOR=1` |
+| `capture_release` | `x`, `y` (landing point, both `null` when there is none); `handle` is `null`. Written by the capture side when the backend really releases, not for the script's own `release` |
 
-`scripts/dev-instance.sh` passes `ROAMKEY_DEVICE_NAME`, `ROAMKEY_DUMMY_SCRIPT` and
-`ROAMKEY_DUMMY_LOG` to the instance when they are set and non-empty. It sets
+`warp`, `edge`, `cursor` and `capture_release` only appear when `ROAMKEY_DUMMY_SCREEN`
+is set. Capture and emulation write the same file from one process, one appended
+line at a time, with the same `t_ms` origin.
+
+With `ROAMKEY_DUMMY_SCREEN` set, the dummy emulation backend keeps a virtual pointer
+and the dummy capture backend reports that desktop and supports report-only edges. A
+boundary hit on an edge that was created becomes `EdgeReport` when the edge is
+report-only, and a `Begin` with the fraction otherwise; a hit on an edge that was
+never created is dropped. An instance with a virtual desktop but without a script
+stays silent instead of playing the demo motion. The code is in
+`input-event/src/dummy_desktop.rs` (`parse_screen_spec`, `configured_layout`,
+`apply_motion`, `EdgeQueue`).
+
+`scripts/dev-instance.sh` passes `ROAMKEY_DEVICE_NAME`, `ROAMKEY_DUMMY_SCRIPT`,
+`ROAMKEY_DUMMY_LOG`, `ROAMKEY_WALLPAPER_FILE`, `ROAMKEY_NO_WALLPAPER`,
+`ROAMKEY_DUMMY_SCREEN`, `ROAMKEY_DUMMY_LOG_CURSOR` and `ROAMKEY_LOG_LEVEL` to the
+instance when they are set and non-empty. It sets
 `ROAMKEY_NO_CLIPBOARD=1` for every instance by default: instances on one
 computer share its clipboard and, because new connections have clipboard and file
 sharing on, they would otherwise forward whatever you copy to each other and write
