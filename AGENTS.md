@@ -8,7 +8,7 @@ RoamKey is an open-source Software KVM sharing mouse/keyboard input across local
 
 - **Scope discipline.** Only implement what was requested; describe follow-up work instead of absorbing it.
 - **Clarify OS behavior.** Ask when requirements touch OS-specific capture/emulation (they differ significantly).
-- **Docs stay current.** Update [README.md](README.md) or [DOC.md](DOC.md) when touching public APIs or platform support.
+- **Docs stay current.** Update [docs/GUIDE.md](docs/GUIDE.md) (and [README.md](README.md) when the overview changes) or [DOC.md](DOC.md) when touching public APIs or platform support.
 - **Rust idioms.** Use `Result`/`Option`, `thiserror` for errors, descriptive logs, and concise comments for non-obvious invariants.
 
 ## Terminology

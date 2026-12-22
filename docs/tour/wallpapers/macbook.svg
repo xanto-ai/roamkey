@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Ridges in morning mist: the wallpaper of "MacBook". Drawn for these animations. -->
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ddd0"/><stop offset=".6" stop-color="#f3ecd2"/></linearGradient></defs>
+  <rect width="640" height="400" fill="url(#s)"/>
+  <circle cx="176" cy="112" r="34" fill="#fff8e2"/>
+  <path d="M0 190 L70 150 L130 184 L214 118 L300 188 L372 146 L460 196 L548 128 L640 186 V400 H0Z" fill="#a3c4b0"/>
+  <path d="M0 236 L96 190 L176 240 L270 176 L356 236 L440 196 L530 246 L640 188 V400 H0Z" fill="#6e9f88"/>
+  <path d="M0 292 L84 244 L190 300 L300 226 L402 298 L506 240 L640 296 V400 H0Z" fill="#3a725f"/>
+  <path d="M0 340 L120 296 L240 348 L362 290 L490 346 L640 306 V400 H0Z" fill="#1c4a42"/>
+</svg>

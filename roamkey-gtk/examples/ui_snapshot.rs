@@ -37,6 +37,8 @@
 //! UI with fake data (use `roamkey_gtk::dev_snapshot` for crate-private
 //! widgets), then add one line to [`SCREENS`].
 
+mod support;
+
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
@@ -44,13 +46,13 @@ use std::{
     path::{Path, PathBuf},
     process::ExitCode,
     rc::Rc,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use adw::prelude::*;
-use gtk::{gdk, gdk_pixbuf, glib, graphene, gsk};
+use gtk::{gdk, gdk_pixbuf, glib};
 use roamkey_gtk::{
-    BuildInfo, dev_snapshot,
+    dev_snapshot,
     dev_snapshot::{DeviceTile, MainWindow},
 };
 use roamkey_i18n::Language;
@@ -62,6 +64,9 @@ use roamkey_ipc::{
     picture::{PICTURE_MAX_SIDE, Picture},
     thumb::Thumb,
 };
+#[cfg(target_os = "macos")]
+use support::macos;
+use support::{FAKE_COMMIT, capture, descendants, init_ui, thumb_of};
 
 /// One renderable screen.
 struct Screen {
@@ -551,12 +556,8 @@ const SCREENS: &[Screen] = &[
     },
 ];
 
-/// Fake commit used for both the local build and the matching peer, so
-/// the version indicator renders in its "matched" state.
-const FAKE_COMMIT: &[u8; 8] = b"33c9312a";
-
 fn main_window() -> gtk::Window {
-    let lan = |last: u8| IpAddr::V4(Ipv4Addr::new(192, 168, 1, last));
+    let lan = |last: u8| IpAddr::V4(Ipv4Addr::new(192, 0, 2, last));
 
     let studio_ip = lan(20);
     let studio = (
@@ -566,6 +567,8 @@ fn main_window() -> gtk::Window {
             pos: Position::Right,
             clipboard_send: true,
             clipboard_receive: true,
+            file_send: true,
+            file_receive: true,
             ..ClientConfig::default()
         },
         ClientState {
@@ -575,6 +578,7 @@ fn main_window() -> gtk::Window {
             ips: HashSet::from([studio_ip]),
             latencies: HashMap::from([(studio_ip, Some(1_800))]),
             peer_commit: Some(*FAKE_COMMIT),
+            file_transfer_supported: Some(true),
             ..ClientState::default()
         },
     );
@@ -613,6 +617,12 @@ fn main_window() -> gtk::Window {
         "my-mac.local",
         "a7:42:1c:e9:5b:03:f8:6d:92:b4:17:c0:3e:a5:48:d1:6f:2b:90:e3:c7:58:0a:14:bd:66:f1:29:83:4e:d7:c5",
     );
+    dev_snapshot::set_launch_at_login(&window, true);
+    dev_snapshot::dispatch_event(
+        &MainWindow::default(),
+        &window,
+        FrontendEvent::MdnsDiscovery(true),
+    );
     expand_first(&window, "ClientRow");
     window
 }
@@ -626,7 +636,7 @@ fn file_gates_window(
     incoming_support: Option<bool>,
     local_supported: bool,
 ) -> gtk::Window {
-    let ip = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
+    let ip = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 20));
     let client = (
         0,
         ClientConfig {
@@ -825,21 +835,9 @@ fn home_reconnect() -> gtk::Window {
 /// One of the sample pictures as wallpaper colour blocks.
 fn sample_wallpaper(file: &str) -> Thumb {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../specs/003-screen-arrangement/acceptance")
+        .join("examples/assets")
         .join(file);
-    let texture = gdk::Texture::from_filename(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-    let (w, h) = (texture.width() as usize, texture.height() as usize);
-    let mut bgra = vec![0u8; w * h * 4];
-    texture.download(&mut bgra, w * 4);
-    let rgb: Vec<u8> = bgra
-        .chunks_exact(4)
-        .flat_map(|p| {
-            let argb = u32::from_ne_bytes([p[0], p[1], p[2], p[3]]);
-            [(argb >> 16) as u8, (argb >> 8) as u8, argb as u8]
-        })
-        .collect();
-    Thumb::from_rgb(w, h, &rgb).expect("sample picture is large enough")
+    thumb_of(&path).unwrap_or_else(|e| panic!("{e}"))
 }
 
 const WALLPAPERS: [&str; 5] = [
@@ -1821,22 +1819,6 @@ fn clipboard_privacy_empty() -> gtk::Window {
     dev_snapshot::clipboard_privacy_window(Vec::new(), Vec::new())
 }
 
-/// `root` and everything below it, parents before children.
-fn descendants(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
-    let mut out = Vec::new();
-    let mut stack = vec![root.as_ref().clone()];
-    while let Some(widget) = stack.pop() {
-        // Push in reverse so the first child is visited first.
-        let mut child = widget.last_child();
-        while let Some(c) = child {
-            child = c.prev_sibling();
-            stack.push(c);
-        }
-        out.push(widget);
-    }
-    out
-}
-
 /// Expand the first descendant row whose GType name is `type_name`.
 fn expand_first(root: &impl IsA<gtk::Widget>, type_name: &str) {
     let row = descendants(root)
@@ -2121,65 +2103,6 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     Ok(Options { mode, dark, scale })
 }
 
-/// Private temporary directory, removed (by its recorded path) on drop.
-struct TempDir(PathBuf);
-
-impl TempDir {
-    fn new() -> Result<Self, String> {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or_default();
-        let path = std::env::temp_dir().join(format!(
-            "roamkey-ui-snapshot-{}-{nanos}",
-            std::process::id()
-        ));
-        // create_dir (not create_dir_all) fails if the path already exists,
-        // so we never adopt a directory we did not create.
-        std::fs::create_dir(&path)
-            .map_err(|e| format!("cannot create temp dir {}: {e}", path.display()))?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// Everything a window needs before it is built. The returned directory
-/// must outlive the window.
-fn init_ui(dark: bool, lang: Language) -> Result<TempDir, String> {
-    // glyph_font::install stages fonts under $XDG_CACHE_HOME; keep that
-    // out of the user's real cache.
-    let cache = TempDir::new()?;
-    // SAFETY: single-threaded at this point; nothing else reads the env yet.
-    unsafe { std::env::set_var("XDG_CACHE_HOME", &cache.0) };
-
-    #[cfg(target_os = "macos")]
-    let initialised = macos::init_without_dock_icon(adw::init);
-    #[cfg(not(target_os = "macos"))]
-    let initialised = adw::init();
-    initialised.map_err(|e| format!("cannot initialise GTK/libadwaita: {e}"))?;
-
-    adw::StyleManager::default().set_color_scheme(if dark {
-        adw::ColorScheme::ForceDark
-    } else {
-        adw::ColorScheme::ForceLight
-    });
-
-    dev_snapshot::set_language(lang.tag());
-    dev_snapshot::init(BuildInfo {
-        local_commit: *FAKE_COMMIT,
-        version: env!("CARGO_PKG_VERSION"),
-        build_time: "2026-12-21 00:00:00 +00:00",
-        rust_version: "rustc 1.95.0 (59807616e 2026-04-14)",
-        source_url: "https://github.com/xanto-ai/roamkey",
-    });
-    Ok(cache)
-}
-
 /// SC-003: drag one of 16 tiles, all with real wallpapers, in a circle around the host, moving it on
 /// every frame, and print how long the frames take. Measured from the
 /// frame clock's before-paint to its after-paint: the pointer handling
@@ -2399,63 +2322,6 @@ fn show(window: &gtk::Window, size: (i32, i32)) -> Result<(), String> {
     }
     frame_clock.disconnect(handler);
     Ok(())
-}
-
-/// Re-render the last frame of a window that was shown, offscreen at
-/// `scale`.
-fn capture(window: &gtk::Window, scale: f32) -> Result<gdk::Texture, String> {
-    let paintable = gtk::WidgetPaintable::new(Some(window));
-    let image = paintable.current_image();
-    let (w, h) = (image.intrinsic_width(), image.intrinsic_height());
-    if w <= 0 || h <= 0 {
-        return Err(format!("window rendered nothing ({w}x{h})"));
-    }
-    let snapshot = gtk::Snapshot::new();
-    snapshot.scale(scale, scale);
-    image.snapshot(&snapshot, w as f64, h as f64);
-    // Open popovers live on their own surfaces; draw them on top at the
-    // place they occupy relative to the window.
-    for popover in open_popovers(window) {
-        let Some(offset) = popover_offset(window, &popover) else {
-            continue;
-        };
-        let image = gtk::WidgetPaintable::new(Some(&popover)).current_image();
-        snapshot.save();
-        snapshot.translate(&graphene::Point::new(offset.0, offset.1));
-        image.snapshot(
-            &snapshot,
-            image.intrinsic_width() as f64,
-            image.intrinsic_height() as f64,
-        );
-        snapshot.restore();
-    }
-    let node = snapshot
-        .to_node()
-        .ok_or("window produced an empty render node")?;
-    let renderer = window
-        .renderer()
-        .ok_or("window has no renderer")?
-        .upcast::<gsk::Renderer>();
-    let viewport = graphene::Rect::new(0.0, 0.0, w as f32 * scale, h as f32 * scale);
-    Ok(renderer.render_texture(&node, Some(&viewport)))
-}
-
-/// Visible popovers anywhere below `root`.
-fn open_popovers(root: &impl IsA<gtk::Widget>) -> Vec<gtk::Popover> {
-    descendants(root)
-        .into_iter()
-        .filter_map(|w| w.downcast::<gtk::Popover>().ok())
-        .filter(|p| p.is_visible() && p.is_mapped())
-        .collect()
-}
-
-/// Top-left corner of `popover`'s widget in `window`'s widget coordinates.
-fn popover_offset(window: &gtk::Window, popover: &gtk::Popover) -> Option<(f32, f32)> {
-    let popup = popover.surface()?.downcast::<gdk::Popup>().ok()?;
-    let (px, py) = (popup.position_x() as f64, popup.position_y() as f64);
-    let (pop_dx, pop_dy) = popover.surface_transform();
-    let (win_dx, win_dy) = window.surface_transform();
-    Some(((px + pop_dx - win_dx) as f32, (py + pop_dy - win_dy) as f32))
 }
 
 /// Reject an output that is fully transparent or a single flat colour.
@@ -3072,143 +2938,5 @@ mod layout {
                 format!("tiles at {:?}, in English {:?}", show(other), show(english)),
             ));
         }
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod macos {
-    //! Minimal AppKit calls through the Objective-C runtime.
-
-    use std::ffi::{CStr, c_void};
-
-    use gtk::prelude::*;
-    use gtk::{gdk, glib::translate::ToGlibPtr};
-
-    type Id = *mut c_void;
-
-    #[link(name = "objc")]
-    unsafe extern "C" {
-        fn objc_getClass(name: *const std::ffi::c_char) -> Id;
-        fn sel_registerName(name: *const std::ffi::c_char) -> Id;
-        fn objc_msgSend();
-    }
-
-    #[link(name = "AppKit", kind = "framework")]
-    unsafe extern "C" {}
-
-    // Exported by libgtk-4 on macOS.
-    unsafe extern "C" {
-        fn gdk_macos_surface_get_native_window(surface: *mut c_void) -> Id;
-    }
-
-    fn sel(name: &CStr) -> Id {
-        unsafe { sel_registerName(name.as_ptr()) }
-    }
-
-    fn shared_app() -> Id {
-        unsafe {
-            let send: unsafe extern "C" fn(Id, Id) -> Id =
-                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            send(
-                objc_getClass(c"NSApplication".as_ptr()),
-                sel(c"sharedApplication"),
-            )
-        }
-    }
-
-    // `const GTestConfig *const g_test_config_vars` in GLib; the first
-    // field is `gboolean test_initialized`.
-    #[link(name = "glib-2.0")]
-    unsafe extern "C" {
-        static g_test_config_vars: *mut i32;
-    }
-
-    /// GTK's macOS backend turns an unbundled process into a regular
-    /// foreground app (`TransformProcessType`, i.e. a Dock icon) while
-    /// opening the display, unless GLib's test mode is flagged. Flag it
-    /// only for the duration of `init` and restore it right after.
-    pub fn init_without_dock_icon<T>(init: impl FnOnce() -> T) -> T {
-        unsafe {
-            let flag = g_test_config_vars;
-            let saved = *flag;
-            *flag = 1;
-            let result = init();
-            *flag = saved;
-            hide_from_dock();
-            result
-        }
-    }
-
-    /// NSApplicationActivationPolicyProhibited: no Dock icon, no menu
-    /// bar, and the app can never become active (so never takes focus).
-    fn hide_from_dock() {
-        unsafe {
-            let app = shared_app();
-            if app.is_null() {
-                return;
-            }
-            let send: unsafe extern "C" fn(Id, Id, isize) -> bool =
-                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            send(app, sel(c"setActivationPolicy:"), 2);
-        }
-    }
-
-    fn native_window(window: &gtk::Native) -> Result<Id, String> {
-        let surface = window
-            .surface()
-            .ok_or("window has no surface after realize")?;
-        let ns_window = unsafe {
-            let raw: *mut gdk::ffi::GdkSurface = surface.to_glib_none().0;
-            gdk_macos_surface_get_native_window(raw.cast())
-        };
-        if ns_window.is_null() {
-            return Err("no native NSWindow for the GDK surface".into());
-        }
-        Ok(ns_window)
-    }
-
-    #[repr(C)]
-    struct Rect {
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-    }
-
-    /// macOS clamps a window to the visible screen area when it is shown.
-    /// Resize the (invisible) native window directly afterwards so screens
-    /// taller than the display can still be captured at their full size.
-    pub fn force_size(window: &gtk::Window, width: i32, height: i32) -> Result<(), String> {
-        let ns_window = native_window(window.upcast_ref())?;
-        unsafe {
-            let send: unsafe extern "C" fn(Id, Id, Rect, bool) =
-                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            let frame = Rect {
-                x: 0.0,
-                y: 0.0,
-                width: width as f64,
-                height: height as f64,
-            };
-            send(ns_window, sel(c"setFrame:display:"), frame, false);
-        }
-        Ok(())
-    }
-
-    /// Fully transparent, click-through, never key: the window or popover can be
-    /// ordered in (GTK only paints mapped widgets) without anything
-    /// visible or interactive appearing on screen.
-    pub fn make_invisible(window: &gtk::Native) -> Result<(), String> {
-        let ns_window = native_window(window)?;
-        unsafe {
-            let send_f64: unsafe extern "C" fn(Id, Id, f64) =
-                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            let send_bool: unsafe extern "C" fn(Id, Id, bool) =
-                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-            send_f64(ns_window, sel(c"setAlphaValue:"), 0.0);
-            send_bool(ns_window, sel(c"setIgnoresMouseEvents:"), true);
-            send_bool(ns_window, sel(c"setHasShadow:"), false);
-            send_bool(ns_window, sel(c"setExcludedFromWindowsMenu:"), true);
-        }
-        Ok(())
     }
 }
