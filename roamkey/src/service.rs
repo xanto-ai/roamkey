@@ -3419,12 +3419,13 @@ impl Service {
         fingerprint: String,
         wanted: &[(Position, BarrierKind)],
     ) {
-        let same_session = self
+        let known = self
             .incoming
             .get(&addr)
-            .is_some_and(|i| i.session == session && i.fingerprint == fingerprint);
-        let same_side = self.incoming.get(&addr).is_some_and(|i| i.pos == pos);
-        if !(same_session && same_side) && self.incoming.contains_key(&addr) {
+            .map(|i| (i.session, i.fingerprint.as_str()));
+        let entry = Entry::of(known, session, &fingerprint);
+        let same_session = entry == Entry::Again;
+        if entry == Entry::Replaced {
             self.notify_frontend(FrontendEvent::IncomingDisconnected(addr));
         }
         if !same_session {
@@ -3448,7 +3449,7 @@ impl Service {
         }
         // The pointer was elsewhere until now: nothing to preserve.
         self.set_incoming_barriers(addr, wanted, false);
-        if !(same_session && same_side) {
+        if !same_session {
             self.notify_frontend(FrontendEvent::DeviceEntered {
                 fingerprint,
                 addr,
@@ -3889,6 +3890,32 @@ async fn recv_discovery(rx: &mut Receiver<DiscoveryEvent>) -> DiscoveryEvent {
     }
 }
 
+/// What a pointer moving in from another computer means for its connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Entry {
+    /// The first time on this connection.
+    First,
+    /// The same connection as before. A computer between two others is entered
+    /// from both sides in turn, so the side says nothing about the connection.
+    Again,
+    /// Another connection has taken over the address.
+    Replaced,
+}
+
+impl Entry {
+    fn of(
+        known: Option<(ListenerSession, &str)>,
+        session: ListenerSession,
+        fingerprint: &str,
+    ) -> Self {
+        match known {
+            None => Self::First,
+            Some(known) if known == (session, fingerprint) => Self::Again,
+            Some(_) => Self::Replaced,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4103,6 +4130,17 @@ mod tests {
         let entries = authorized_entries(&keys);
         let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["sample-a", "sample-b"]);
+    }
+
+    /// Passing through a computer in the middle used to show "disconnected" and
+    /// "moved in" on every crossing, although the connection never dropped.
+    #[test]
+    fn entering_again_is_not_a_reconnect() {
+        let (a, b) = (sample_fp(0xaa), sample_fp(0xbb));
+        assert_eq!(Entry::of(None, 1, &a), Entry::First);
+        assert_eq!(Entry::of(Some((1, &a)), 1, &a), Entry::Again);
+        assert_eq!(Entry::of(Some((1, &a)), 2, &a), Entry::Replaced);
+        assert_eq!(Entry::of(Some((1, &a)), 1, &b), Entry::Replaced);
     }
 
     #[test]
