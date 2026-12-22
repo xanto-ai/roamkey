@@ -1,0 +1,3 @@
+# Same line endings on every system. Without this, Git on Windows checks files
+# out with CRLF, and the tests that read the source text no longer match.
+* text=auto eol=lf
