@@ -32,6 +32,9 @@ MIN_MACOS=15.0
 mkdir -p "$CACHE" target/packages
 rm -f "$DMG"
 
+# The paths above assume it; the environment may point it elsewhere.
+export CARGO_TARGET_DIR="$PWD/target"
+
 # Keep this machine's paths out of the binary.
 export RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=$HOME=/build"
 export CFLAGS="-ffile-prefix-map=$PWD=/src -ffile-prefix-map=$HOME=/build"
