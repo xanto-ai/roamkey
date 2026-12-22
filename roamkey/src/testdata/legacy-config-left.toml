@@ -1,0 +1,10 @@
+release_bind = ["KeyA"]
+release_threshold_px = 50
+
+[authorized_fingerprints."48:0c:ae:ae:23:6e:f7:e5:91:60:db:ab:9f:5a:99:4b:38:c2:11:d7:81:a8:ba:5d:cf:d1:5f:db:d4:54:d9:69"]
+description = "sample-desc-3"
+natural_scroll = true
+mouse_sensitivity = 1.0
+last_addr = "192.0.2.3"
+clipboard_receive = true
+clipboard_send = true

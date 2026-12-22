@@ -13,6 +13,9 @@ concurrency:
 
 jobs:
   nix:
+    # Off until the roamkey cache and CACHIX_AUTH_TOKEN exist; set the
+    # repository variable CACHIX_ENABLED to `true` to turn it on.
+    if: vars.CACHIX_ENABLED == 'true'
     strategy:
       matrix:
         os:

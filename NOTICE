@@ -16,8 +16,11 @@ contributors, and are likewise licensed under the GNU General Public
 License, version 3 or any later version.
 
 RoamKey modifications: this is a modified version. It was forked from
-Mousehop and rebranded as "RoamKey" on 2026-12-21. Modifications for the
-RoamKey fork are Copyright (C) 2026 the RoamKey contributors, and are
+Mousehop v0.17.1 (commit 6b9a2733d6b8ca17f61f9d891a660ac295d95e28),
+modified from 2026-12-08 onwards and rebranded as "RoamKey" on 2026-12-21.
+The dated changes are listed in roamkey/CHANGELOG.md and in the commit
+history, which keeps every upstream commit. Modifications for the RoamKey
+fork are Copyright (C) 2026 the RoamKey contributors, and are
 likewise licensed under the GNU General Public License, version 3 or any
 later version. The complete corresponding source code is available at
 https://github.com/xanto-ai/roamkey.
