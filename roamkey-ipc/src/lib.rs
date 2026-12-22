@@ -860,6 +860,10 @@ pub enum FrontendEvent {
     /// V10: [`FrontendRequest::ArrangeStep`] found no place in that
     /// direction for `key`. One-off; not repeated on Sync.
     ArrangeRejected { key: String },
+    /// V11: a desktop notification text (already filled in) for the frontend
+    /// to show on platforms where the daemon cannot (Windows). One-off; not
+    /// repeated on Sync.
+    DesktopNotice(String),
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -1670,5 +1674,18 @@ mod tests {
         let decoded: ClientConfig = serde_json::from_str(&json).unwrap();
         assert!(decoded.require_crossing_modifier);
         assert_eq!(decoded.crossing_modifier, CrossingModifier::Super);
+    }
+
+    #[test]
+    fn desktop_notice_round_trips() {
+        for text in ["", "plain", "多字节 text \u{1F600}"] {
+            let original = FrontendEvent::DesktopNotice(text.to_string());
+            let s = serde_json::to_string(&original).expect("encode");
+            let decoded: FrontendEvent = serde_json::from_str(&s).expect("decode");
+            assert!(
+                matches!(&decoded, FrontendEvent::DesktopNotice(t) if t == text),
+                "{s}"
+            );
+        }
     }
 }

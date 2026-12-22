@@ -23,13 +23,13 @@ use windows::core::{PCWSTR, w};
 
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DispatchMessageW, EDD_GET_DEVICE_INTERFACE_NAME, GetMessageW,
-    HHOOK, KBDLLHOOKSTRUCT, KillTimer, LLKHF_EXTENDED, MSG, MSLLHOOKSTRUCT, PostThreadMessageW,
-    RegisterClassW, SetTimer, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    WH_KEYBOARD_LL, WH_MOUSE_LL, WINDOW_STYLE, WM_DISPLAYCHANGE, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_USER,
-    WM_WTSSESSION_CHANGE, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WNDPROC, WTS_SESSION_LOCK,
-    WTS_SESSION_UNLOCK,
+    GetSystemMetrics, HHOOK, KBDLLHOOKSTRUCT, KillTimer, LLKHF_EXTENDED, MSG, MSLLHOOKSTRUCT,
+    PostThreadMessageW, RegisterClassW, SM_SWAPBUTTON, SetTimer, SetWindowsHookExW,
+    TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WINDOW_STYLE,
+    WM_DISPLAYCHANGE, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
+    WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WM_USER, WM_WTSSESSION_CHANGE, WM_XBUTTONDOWN,
+    WM_XBUTTONUP, WNDCLASSW, WNDPROC, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
 };
 
 use input_event::{
@@ -38,7 +38,15 @@ use input_event::{
     scancode::{self, Linux},
 };
 
-use super::{CaptureEvent, Position, display_util};
+use super::{
+    CaptureEvent, Position, display_util,
+    drop_probe::{DropProbe, ProbeHandle},
+    file_drag, paste,
+};
+use crate::drag_logic::{
+    EdgeAction, LocalPaste, OTHER_MODIFIERS, PROBE_TIMEOUT, ProbeResult, Source, VK_CONTROL,
+    classify_local_paste, edge_action, primary_button_key, source_of, still_swallowing,
+};
 
 pub(crate) struct EventThread {
     request_buffer: Arc<Mutex<Vec<ClientUpdate>>>,
@@ -107,6 +115,9 @@ enum RequestType {
     ClientUpdate = 0,
     Release = 1,
     Exit = 2,
+    /// Withdraw the native drag of this computer. Posted by the mouse hook,
+    /// which must not inject input itself.
+    CancelDrag = 3,
 }
 
 enum ClientUpdate {
@@ -163,6 +174,15 @@ thread_local! {
     /// watchdog can unhook the stale handle before re-installing.
     static MOUSE_HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
     static KBD_HOOK: Cell<Option<HHOOK>> = const { Cell::new(None) };
+    /// The hook saw the primary button go down and not up again. Compare with
+    /// `edge_action` for why that alone is not trusted.
+    static LEFT_DOWN: Cell<bool> = const { Cell::new(false) };
+    /// Access to the drop probe; empty while the hooks are not running.
+    static PROBE: RefCell<Option<Arc<ProbeHandle>>> = const { RefCell::new(None) };
+    /// Where the probe window was last asked for.
+    static PROBE_POINT: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
+    /// Last press or repeat of a V that was swallowed and not released yet.
+    static SWALLOWED_V: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 /// Set true by either hook procedure whenever it runs; swapped back
@@ -229,6 +249,12 @@ fn start_routine(
         log::error!("failed to install low-level input hooks: {e:?} — capture disabled");
         return;
     }
+
+    /* does not wait for the probe thread, see `DropProbe::start` */
+    let drop_probe = DropProbe::start()
+        .inspect_err(|e| log::error!("no drop probe, files cannot be dragged out: {e}"))
+        .ok();
+    PROBE.set(drop_probe.as_ref().map(|probe| Arc::clone(probe.handle())));
 
     let instance = unsafe { GetModuleHandleW(None).unwrap() };
     let instance = instance.into();
@@ -328,6 +354,7 @@ fn start_routine(
                         update_clients(request)
                     }
                 }
+                x if x == RequestType::CancelDrag as usize => paste::inject_cancel_escape(),
                 _ => {}
             }
         } else {
@@ -346,6 +373,12 @@ fn start_routine(
         let _ = WTSUnRegisterSessionNotification(msg_window);
     }
     uninstall_hooks();
+    abandon_press();
+    PROBE.take();
+    /* may wait a moment, so only now that no hook is left to stall */
+    if let Some(probe) = drop_probe {
+        probe.stop();
+    }
 }
 
 /// Install the `WH_MOUSE_LL` / `WH_KEYBOARD_LL` hooks and stash
@@ -360,18 +393,102 @@ fn install_hooks() -> windows::core::Result<()> {
 }
 
 /// Remove the installed hooks, if any. Unhooking a handle the OS
-/// has already removed is a harmless no-op.
-fn uninstall_hooks() {
-    if let Some(h) = MOUSE_HOOK.take() {
-        unsafe {
-            let _ = UnhookWindowsHookEx(h);
-        }
+/// has already removed is a harmless no-op; it is reported as `false`.
+fn uninstall_hooks() -> bool {
+    let mut intact = true;
+    for hook in [MOUSE_HOOK.take(), KBD_HOOK.take()].into_iter().flatten() {
+        // SAFETY: a handle returned by `SetWindowsHookExW`; a stale one fails.
+        intact &= unsafe { UnhookWindowsHookEx(hook) }.is_ok();
     }
-    if let Some(h) = KBD_HOOK.take() {
-        unsafe {
-            let _ = UnhookWindowsHookEx(h);
+    intact
+}
+
+/// Input went unobserved (lock screen, lost hooks, end of the thread): the
+/// button and the keys may have been released meanwhile. Drops files being
+/// carried and everything remembered about the current press.
+fn abandon_press() {
+    file_drag::cancel();
+    LEFT_DOWN.set(false);
+    SWALLOWED_V.set(None);
+    end_probe();
+}
+
+/// Forget the probe result of the finished press and hide the probe window.
+/// Costs one atomic read for a press that never reached an edge.
+fn end_probe() {
+    PROBE.with_borrow(|probe| {
+        if let Some(probe) = probe.as_ref().filter(|probe| probe.cell().started()) {
+            probe.cell().reset();
+            probe.request_hide();
         }
+    });
+}
+
+/// Files of the native drag under the current press, if the probe found any.
+/// `None` on every thread but the capture thread.
+pub(super) fn probed_files() -> Option<file_drag::Selection> {
+    PROBE.with_borrow(|probe| match probe.as_ref()?.cell().snapshot() {
+        ProbeResult::Files(selection) => Some(selection),
+        _ => None,
+    })
+}
+
+/// Have the message loop withdraw the native drag. `false`, and nothing is
+/// sent, on any thread but the capture thread.
+pub(super) fn post_cancel_drag() -> bool {
+    PROBE.with_borrow(Option::is_some)
+        && unsafe {
+            // SAFETY: the calling thread runs the message loop handling this.
+            PostThreadMessageW(
+                GetCurrentThreadId(),
+                WM_USER,
+                WPARAM(RequestType::CancelDrag as usize),
+                LPARAM(0),
+            )
+        }
+        .is_ok()
+}
+
+/// Ask what is being dragged, or keep the probe window under the cursor while
+/// waiting for the answer. Only posts messages.
+fn probe_at(point: (i32, i32)) {
+    /* after Esc the press is no longer tracked and holds nothing */
+    if !file_drag::held() {
+        return;
     }
+    PROBE.with_borrow(|probe| {
+        let Some(probe) = probe else { return };
+        let generation = match probe.cell().snapshot() {
+            ProbeResult::NotStarted => probe.cell().begin(),
+            ProbeResult::Pending { since }
+                if since.elapsed() < PROBE_TIMEOUT && PROBE_POINT.get() != point =>
+            {
+                Some(probe.cell().generation())
+            }
+            _ => None,
+        };
+        let Some(generation) = generation else { return };
+        PROBE_POINT.set(point);
+        if !probe.request_show(generation, point.0, point.1) {
+            probe.cell().finish(generation, None);
+        }
+    });
+}
+
+/// Rule out files for the rest of the press.
+fn reject_press() {
+    PROBE.with_borrow(|probe| {
+        if let Some(probe) = probe {
+            probe.cell().reject();
+            probe.request_hide();
+        }
+    });
+}
+
+fn primary_button_down() -> bool {
+    // SAFETY: a query without preconditions.
+    let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    paste::key_down(primary_button_key(swapped))
 }
 
 /// Watchdog tick (`WM_TIMER`). When a capture is active but no hook
@@ -388,7 +505,11 @@ fn hook_watchdog_tick() {
         log::warn!(
             "no input-hook callbacks during active capture — hooks presumed removed by the OS; re-installing"
         );
-        uninstall_hooks();
+        /* a carried file held still for a while also looks like this; only
+         * drop it if the hooks really were gone */
+        if !uninstall_hooks() {
+            abandon_press();
+        }
         match install_hooks() {
             Ok(()) => log::warn!("re-installed low-level input hooks"),
             Err(e) => log::error!("failed to re-install low-level input hooks: {e:?}"),
@@ -475,11 +596,43 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
         return ret;
     }
 
-    /* update active client and entry point */
-    ACTIVE_CLIENT.replace(Some(pos));
     let entry_point = DISPLAYS.with_borrow(|(displays, _)| {
         display_util::clamp_to_display_bounds(displays, prev_pos, curr_pos)
     });
+
+    /* with the primary button held, only files may leave */
+    let mut returning_files = None;
+    if LEFT_DOWN.get() {
+        let crossing = file_drag::crossing();
+        let stay = match edge_action(true, primary_button_down(), crossing.as_ref()) {
+            EdgeAction::Cross => false,
+            EdgeAction::Stay => {
+                probe_at(entry_point);
+                true
+            }
+            EdgeAction::CrossWithFiles => {
+                let continued = crossing == Some(file_drag::Crossing::Continue);
+                returning_files = crossing.and_then(|crossing| file_drag::crossed(pos, crossing));
+                /* the native drag could not be withdrawn: leave it alone */
+                let refused = !continued && returning_files.is_none() && !file_drag::carrying();
+                if refused {
+                    log::warn!("cannot withdraw the local drag; not crossing");
+                    reject_press();
+                }
+                refused
+            }
+        };
+        if stay {
+            /* Remember an in-bounds point, or the next push against the edge
+             * would not be recognised as a crossing. */
+            PREV_POS.replace(Some(entry_point));
+            return ret;
+        }
+        end_probe();
+    }
+
+    /* update active client and entry point */
+    ACTIVE_CLIENT.replace(Some(pos));
     ENTRY_POINT.replace(entry_point);
     let normalized_cursor = DISPLAYS
         .with_borrow(|(displays, _)| display_util::normalized_cursor(displays, entry_point));
@@ -493,27 +646,75 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
      * be far worse than a logged drop. */
     log::debug!("ENTERED @ {prev_pos:?} -> {curr_pos:?}");
     let active = ACTIVE_CLIENT.get().expect("active client");
+    let returning = returning_files.is_some();
     if let Err(e) = try_send_event(
         active,
         CaptureEvent::Begin {
             cursor: None,
             normalized_cursor,
-            returning_files: None,
+            returning_files,
         },
     ) {
         log::error!("forwarding channel full — dropped capture-begin event: {e}");
     }
-    for event in host_modifier_snapshot() {
-        if let Err(e) = try_send_event(active, event) {
-            log::error!("forwarding channel full — dropped modifier snapshot: {e}");
+    /* returned files end the visit, there is nobody to send modifiers to */
+    if !returning {
+        for event in host_modifier_snapshot() {
+            if let Err(e) = try_send_event(active, event) {
+                log::error!("forwarding channel full — dropped modifier snapshot: {e}");
+            }
         }
     }
 
     ret
 }
 
+/// Follow a press of the primary button. Returns `true` when the event must
+/// be swallowed because the files it dropped belong to us.
+fn track_primary_button(wparam: WPARAM, event: &MSLLHOOKSTRUCT) -> bool {
+    let active = ACTIVE_CLIENT.get();
+    if wparam.0 == WM_LBUTTONDOWN as usize {
+        end_probe();
+        LEFT_DOWN.set(true);
+        file_drag::down(active, source_of(event.dwExtraInfo) == Source::Replay);
+        return false;
+    }
+    if wparam.0 != WM_LBUTTONUP as usize {
+        return false;
+    }
+    end_probe();
+    LEFT_DOWN.set(false);
+    match file_drag::up() {
+        file_drag::Release::Pass => false,
+        file_drag::Release::Swallow => true,
+        file_drag::Release::Drop(edge, files) => {
+            /* Back on this computer nothing is captured any more, and the
+             * drop belongs where the button was released. */
+            let local_point = active
+                .is_none()
+                .then(|| (f64::from(event.pt.x), f64::from(event.pt.y)));
+            if let Err(e) = try_send_event(
+                active.unwrap_or(edge),
+                CaptureEvent::FileDrop { files, local_point },
+            ) {
+                log::error!("forwarding channel full — dropped files: {e}");
+            }
+            true
+        }
+    }
+}
+
 unsafe extern "system" fn mouse_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     HOOK_FIRED.store(true, Ordering::Relaxed);
+    if matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_LBUTTONUP) {
+        // SAFETY: the system passes a valid MSLLHOOKSTRUCT with every event.
+        let event = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
+        /* before the capture check: files that came back are dropped on this
+         * computer, when nothing is captured */
+        if track_primary_button(wparam, event) {
+            return LRESULT(1);
+        }
+    }
     let active = check_client_activation(wparam, lparam);
 
     /* no client was active */
@@ -542,11 +743,31 @@ unsafe extern "system" fn mouse_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM)
 
 unsafe extern "system" fn kybrd_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     HOOK_FIRED.store(true, Ordering::Relaxed);
+    /* Our own injected keys are for the local programs only. This comes first
+     * so that they do not disturb the modifier state either. */
+    // SAFETY: the system passes a valid KBDLLHOOKSTRUCT with every event.
+    let source = source_of(unsafe { (*(lparam.0 as *const KBDLLHOOKSTRUCT)).dwExtraInfo });
+    if source == Source::Own {
+        return CallNextHookEx(None, ncode, wparam, lparam);
+    }
     /* convert to key event */
     let Some(key_event) = to_key_event(wparam, lparam) else {
         return CallNextHookEx(None, ncode, wparam, lparam);
     };
     update_host_modifier_state(&key_event);
+    if let KeyboardEvent::Key { key, state, .. } = &key_event {
+        let (key, down) = (*key, *state != 0);
+        if key == Linux::KeyEsc as u32 && down {
+            /* carried files are dropped; a native drag ends by itself */
+            file_drag::cancel();
+            if LEFT_DOWN.get() {
+                reject_press();
+            }
+        } else if key == Linux::KeyV as u32 && source != Source::Replay && swallow_local_paste(down)
+        {
+            return LRESULT(1);
+        }
+    }
 
     /* get active client if any */
     let Some(client) = ACTIVE_CLIENT.get() else {
@@ -559,6 +780,33 @@ unsafe extern "system" fn kybrd_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM)
 
     /* don't pass event to applications */
     LRESULT(1)
+}
+
+/// Whether this V belongs to a paste that has to wait for a peer's files.
+/// Lets the key through whenever in doubt. V typed by the controlling
+/// computer is judged by the emulation side and never gets here.
+fn swallow_local_paste(down: bool) -> bool {
+    let now = Instant::now();
+    let swallowing = still_swallowing(SWALLOWED_V.get(), now, down);
+    let armed = down && ACTIVE_CLIENT.get().is_none() && crate::paste_hook::is_armed();
+    let action = HOST_MODIFIERS
+        .with_borrow(|held| classify_local_paste(held, Linux::KeyV, down, armed, swallowing));
+    let swallow = match action {
+        LocalPaste::Pass => false,
+        LocalPaste::Swallow => true,
+        LocalPaste::Trigger => {
+            /* the tracked modifiers can be stale; a wrong guess here would eat
+             * a typed letter */
+            let ctrl_only =
+                paste::key_down(VK_CONTROL) && !OTHER_MODIFIERS.into_iter().any(paste::key_down);
+            ctrl_only && crate::paste_hook::trigger()
+        }
+    };
+    if swallow && action == LocalPaste::Trigger {
+        log::info!("intercepted Ctrl+V for pending clipboard file offer");
+    }
+    SWALLOWED_V.set((swallow && down).then_some(now));
+    swallow
 }
 
 unsafe extern "system" fn window_proc(
@@ -579,6 +827,7 @@ unsafe extern "system" fn window_proc(
             WTS_SESSION_LOCK => {
                 HOST_LOCKED.set(true);
                 HOST_MODIFIERS.with_borrow_mut(HashSet::clear);
+                abandon_press();
                 if let Some(pos) = ACTIVE_CLIENT.take() {
                     log::info!("host session locked mid-capture; releasing");
                     let _ = try_send_event(pos, CaptureEvent::AutoRelease);
@@ -755,6 +1004,7 @@ fn update_clients(request: ClientUpdate) {
         ClientUpdate::Destroy(pos) => {
             if let Some(active_pos) = ACTIVE_CLIENT.get() {
                 if pos == active_pos {
+                    file_drag::cancel();
                     let _ = ACTIVE_CLIENT.take();
                 }
             }

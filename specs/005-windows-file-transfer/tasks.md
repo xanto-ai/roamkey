@@ -75,25 +75,44 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 
 ## Phase 3: 第 2 轮——Windows 采集、回放标记、剪贴板、辅助进程、拖拽拆分、通知气泡
 
-- [ ] T015 [US2] Opus：改 `input-capture/Cargo.toml`——Windows 的 `windows` 加 `Win32_System_Ole`、`Win32_System_Com`、`Win32_System_SystemServices`、`Win32_UI_Shell`、`Win32_System_DataExchange`、`Win32_System_Memory`；msvc 五包检查通过
-- [ ] T016 [US2] Opus（接 T015）：新建 `input-capture/src/windows/drop_probe.rs`——试探窗口（分层、几乎透明、置顶、不抢焦点）与 `IDropTarget`（`windows-implement`），`DragEnter` 时读 `CF_HDROP` 得到路径列表，非文件返回"不是文件"，300 ms 超时（research R03、contracts 2.3）；开工时先在 `input-capture/src/windows.rs` 加 `mod drop_probe;`（否则新文件不参与编译）；**试探窗口放在单独的 STA 线程**（主 Agent 2026-12-21 决定，contracts 2.3）：本模块自带线程、`OleInitialize`、试探窗口与消息循环，钩子线程只经 `request_show`/`request_hide`（线程消息）与共享的 `ProbeCell`（原子量与只在读写时持有的锁）交换状态，`DragEnter` 不借用钩子线程的任何线程局部状态（data-model I9a）；`DROPFILES` 解析写成纯函数并测试
-- [ ] T017 [US3] Opus（接 T015）：新建 `input-capture/src/windows/paste.rs`——`CANCEL_TAG`、`PASTE_TAG` 常量；注入带标记的 Esc；重放带标记的 Ctrl+V；写 `CF_HDROP`（contracts 2.3、2.4）；开工时先在 `input-capture/src/windows.rs` 加 `pub(crate) mod paste;`；`DROPFILES` 构造写成纯函数，与 T016 的解析做往返测试
-- [ ] T018 [US2] Opus（接 T016、T017）：改 `input-capture/src/windows/event_thread.rs`——不调用 OLE；线程开头 `DropProbe::start()`、结束时 `stop()`；左键按下与抬起进入 `file_drag` 按压状态机（`dwExtraInfo` 是 `WINDOWS_EMULATION_TAG` 时记为 `replay`）；按着左键碰边时放出试探窗口（钩子过程里只调用 `request_show` 投递给试探线程，读结果只用 `ProbeCell::snapshot`），是文件才越界，越界后向本线程投递"撤销"消息、由消息循环注入撤销 Esc（不在钩子过程里 `SendInput`，contracts 2.1）；`replay` 的按压越界时 `Begin` 带 `returning_files`；带文件时吞掉左键抬起并发 `FileDrop`；Esc 在带文件时取消；本机 Ctrl+V 按 contracts 2.4 的拦截规则交给粘贴流程（带 `CANCEL_TAG`、`PASTE_TAG`、`WINDOWS_EMULATION_TAG` 的按键不拦）。按 T002 写下的 003 交付后结构接入（003 的只报告边界不走试探与文件逻辑）。三种 Windows 编译检查通过
-- [ ] T019 [US2] Opus（接 T018）：改 `input-capture/src/windows.rs`——实现 T009 的 trait（读拖拽内容走试探结果、取消走采集线程的"撤销"消息），替换 T009 的 Windows 临时实现；并在 `input-capture/src/lib.rs` 加一处 Windows 专用的公开出口，让 `roamkey` 能调用 `write_file_list`、`post_paste_shortcut`（`mod windows` 是私有的，contracts 2.3）
-- [ ] T020 [P] [US2] Sonnet：改 `input-emulation/src/windows.rs`——`SendInput` 的 `dwExtraInfo` 写 `WINDOWS_EMULATION_TAG`（`rel_mouse`、`mouse_button`、`scroll`、`key_event` 四处，约 268、304、321、345 行；`warp_cursor` 用的是 `SetCursorPos`，不涉及）；msvc 五包检查通过
-- [ ] T021 [P] [US3] Sonnet：改 `input-capture/src/clipboard.rs`——Windows 读文件列表（`arboard` 的 `file_list`）与 `GetClipboardSequenceNumber` 变化计数；L10 假剪贴板（读 `text` 与 `files`）；L10 的单元测试（临时目录，所有系统）
-- [ ] T022 [P] [US3] Sonnet：改 `input-emulation/src/clipboard.rs`——L10 时文字写进假剪贴板目录的 `text`，不碰系统剪贴板；单元测试
-- [ ] T023 [US6] Opus：改 `roamkey/Cargo.toml`——Windows 的 `windows` 加辅助进程与发布需要的特性（research R15 的表）；核对 `Cargo.lock` 不新增包
-- [ ] T024 [US1] Opus（接 T023）：实现 `roamkey/src/file_transfer/win_helper/mod.rs`——`main()` 入口（先写出空函数供 T030 引用）、Per-Monitor V2 DPI 感知、STA、读 stdin 的行协议（`helper_proto`）、会话循环与消息泵；声明 `overlay`、`target`、`deliver`
-- [ ] T025 [P] [US1] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/overlay.rs`——拖影窗口：图标（`SHGetFileInfoW`）、名称、多个时的数量，跟随光标、不抢焦点、不接收命中测试
-- [ ] T026 [P] [US5] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/target.rs`——落点判定：`WindowFromPoint` 取顶层窗口；`classify_class`（桌面、资源管理器、任务栏、其他程序）写成纯函数并测试；资源管理器经 `ShellWindows` / `IFolderView` / `GetCurFolder` / `SHGetPathFromIDList` 取文件夹，取不到（虚拟位置、标签页判不准）回到"这里放不了"；锁屏回到"这里放不了"；桌面取用户桌面文件夹
-- [ ] T027 [P] [US6] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/deliver.rs`——低级键盘与鼠标钩子只累计次数、一律放行、不记录内容，只在落点判为"程序窗口"后装上，投递结束、取消、会话结束或超时时卸下（C11、托管推导 D14）；目标进程令牌提升判断；自定义 `IDropSource` 的 `DoDragDrop` 投递；`SHOpenFolderAndSelectItems` 在资源管理器中显示
-- [ ] T028 [US1] Opus：改 `roamkey/src/file_transfer/drag.rs`——只留与系统无关的核心（一次性标识、拉取、收尾时按 `Delivered` 发改名清单提示；拿到 `Reason::ContainsLink` 时删暂存目录并发"拖拽里有链接"的失败通知（contracts 4.4、4.5）；`drag::serve` 调 `write_archive` 用 `LinkMode::Emit`、`receive_drop` 原签名保留并新增 `receive_drop_named(…, peer_name)`，plan 编排说明第 4 条）；声明 `#[cfg(target_os = "macos")] mod macos;`、`#[cfg(windows)] mod windows;`；顺带把 `roamkey/src/file_transfer/mod.rs` 里 `mod drag` 与 `REQ_DRAG_FETCH_V1` 相关的五处 `cfg` 放宽（`mod drag`、常量、`Ctx::drags` 字段与它的初始化、`serve_connection` 的分支，约 25、61、319、341、926 行；只改这五处）；`drag.rs` 顶部的 `std::os::unix::ffi::OsStrExt` 与 `core_graphics` 引用随 macOS 代码搬走
-- [ ] T029 [US1] Opus（接 T028）：新建 `roamkey/src/file_transfer/drag/macos.rs`——把原 `drag.rs` 里 macOS 的落点判定、`renamex_np` 发布、拖影子进程、拖入应用子进程原样搬来；macOS 现有测试结果不变
-- [ ] T030 [US1] Opus（接 T028）：新建 `roamkey/src/file_transfer/drag/windows.rs`——辅助进程客户端（`tokio::process`、行协议）；隐藏暂存目录与 `MoveFileExW` 不覆盖发布、重名用 `names::numbered` 加序号；接收文件夹 `%LOCALAPPDATA%\RoamKey\Cache\drops` 一天清理与 `pending-cleanup.txt`；L09 时不起辅助进程；`native_drop()` 调 `win_helper::main()`。发布与清理的 B 层测试（`#[cfg(windows)]`，临时目录）
-- [ ] T031 [P] [US5] Sonnet：改 `roamkey-ipc/src/lib.rs`——新增 `FrontendEvent::DesktopNotice(String)`（V11，contracts 5），序列化往返测试
-- [ ] T032 [US5] Sonnet（接 T031）：改 `roamkey-gtk/src/windows_tray.rs`——收到 V11 时用通知区域图标的气泡（`NIF_INFO`）显示
-- [ ] T033 [US5] Sonnet（接 T031）：改 `roamkey-gtk/src/lib.rs`——把 V11 分发给 `windows_tray`；其他系统忽略
+- [x] T015 [US2] Opus：改 `input-capture/Cargo.toml`——Windows 的 `windows` 加 `Win32_System_Ole`、`Win32_System_Com`、`Win32_System_SystemServices`、`Win32_UI_Shell`、`Win32_System_DataExchange`、`Win32_System_Memory`；msvc 五包检查通过
+  - 结果（2026-12-21）：已完成（Opus）。多加 `Win32_System_Com_StructuredStorage`、`Win32_UI_HiDpi` 两个特性与 `windows-core`；不新增包
+- [x] T016 [US2] Opus（接 T015）：新建 `input-capture/src/windows/drop_probe.rs`——试探窗口（分层、几乎透明、置顶、不抢焦点）与 `IDropTarget`（`windows-implement`），`DragEnter` 时读 `CF_HDROP` 得到路径列表，非文件返回"不是文件"，300 ms 超时（research R03、contracts 2.3）；开工时先在 `input-capture/src/windows.rs` 加 `mod drop_probe;`（否则新文件不参与编译）；**试探窗口放在单独的 STA 线程**（主 Agent 2026-12-21 决定，contracts 2.3）：本模块自带线程、`OleInitialize`、试探窗口与消息循环，钩子线程只经 `request_show`/`request_hide`（线程消息）与共享的 `ProbeCell`（原子量与只在读写时持有的锁）交换状态，`DragEnter` 不借用钩子线程的任何线程局部状态（data-model I9a）；`DROPFILES` 解析写成纯函数并测试
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过。窗口创建时隐藏，显示前必须先设好 300 毫秒定时器；只有编译与纯函数测试
+- [x] T017 [US3] Opus（接 T015）：新建 `input-capture/src/windows/paste.rs`——`CANCEL_TAG`、`PASTE_TAG` 常量；注入带标记的 Esc；重放带标记的 Ctrl+V；写 `CF_HDROP`（contracts 2.3、2.4）；开工时先在 `input-capture/src/windows.rs` 加 `pub(crate) mod paste;`；`DROPFILES` 构造写成纯函数，与 T016 的解析做往返测试
+  - 结果（2026-12-21）：已完成（Opus）。自己写 `CF_HDROP`，构造与解析做了往返测试；注入 Esc 前先松开还按着的修饰键
+- [x] T018 [US2] Opus（接 T016、T017）：改 `input-capture/src/windows/event_thread.rs`——不调用 OLE；线程开头 `DropProbe::start()`、结束时 `stop()`；左键按下与抬起进入 `file_drag` 按压状态机（`dwExtraInfo` 是 `WINDOWS_EMULATION_TAG` 时记为 `replay`）；按着左键碰边时放出试探窗口（钩子过程里只调用 `request_show` 投递给试探线程，读结果只用 `ProbeCell::snapshot`），是文件才越界，越界后向本线程投递"撤销"消息、由消息循环注入撤销 Esc（不在钩子过程里 `SendInput`，contracts 2.1）；`replay` 的按压越界时 `Begin` 带 `returning_files`；带文件时吞掉左键抬起并发 `FileDrop`；Esc 在带文件时取消；本机 Ctrl+V 按 contracts 2.4 的拦截规则交给粘贴流程（带 `CANCEL_TAG`、`PASTE_TAG`、`WINDOWS_EMULATION_TAG` 的按键不拦）。按 T002 写下的 003 交付后结构接入（003 的只报告边界不走试探与文件逻辑）。三种 Windows 编译检查通过
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过。没按左键时的穿越走原来的路径。**Windows 上一次也没有运行过**
+- [x] T019 [US2] Opus（接 T018）：改 `input-capture/src/windows.rs`——实现 T009 的 trait（读拖拽内容走试探结果、取消走采集线程的"撤销"消息），替换 T009 的 Windows 临时实现；并在 `input-capture/src/lib.rs` 加一处 Windows 专用的公开出口，让 `roamkey` 能调用 `write_file_list`、`post_paste_shortcut`（`mod windows` 是私有的，contracts 2.3）
+  - 结果（2026-12-21）：已完成（Opus）。公开出口为 `input_capture::windows_clipboard::{write_file_list, post_paste_shortcut}`
+- [x] T020 [P] [US2] Sonnet：改 `input-emulation/src/windows.rs`——`SendInput` 的 `dwExtraInfo` 写 `WINDOWS_EMULATION_TAG`（`rel_mouse`、`mouse_button`、`scroll`、`key_event` 四处，约 268、304、321、345 行；`warp_cursor` 用的是 `SetCursorPos`，不涉及）；msvc 五包检查通过
+  - 结果（2026-12-21）：已完成（Sonnet）
+- [x] T021 [P] [US3] Sonnet：改 `input-capture/src/clipboard.rs`——Windows 读文件列表（`arboard` 的 `file_list`）与 `GetClipboardSequenceNumber` 变化计数；L10 假剪贴板（读 `text` 与 `files`）；L10 的单元测试（临时目录，所有系统）
+  - 结果（2026-12-21）：已完成（Sonnet），主 Agent 审过
+- [x] T022 [P] [US3] Sonnet：改 `input-emulation/src/clipboard.rs`——L10 时文字写进假剪贴板目录的 `text`，不碰系统剪贴板；单元测试
+  - 结果（2026-12-21）：已完成（Sonnet）
+- [x] T023 [US6] Opus：改 `roamkey/Cargo.toml`——Windows 的 `windows` 加辅助进程与发布需要的特性（research R15 的表）；核对 `Cargo.lock` 不新增包
+  - 结果（2026-12-21）：已完成（Opus）。另加 `ToolHelp`、`RemoteDesktop` 两个特性；不新增包
+- [x] T024 [US1] Opus（接 T023）：实现 `roamkey/src/file_transfer/win_helper/mod.rs`——`main()` 入口（先写出空函数供 T030 引用）、Per-Monitor V2 DPI 感知、STA、读 stdin 的行协议（`helper_proto`）、会话循环与消息泵；声明 `overlay`、`target`、`deliver`
+  - 结果（2026-12-21）：已完成（Opus）。会话状态机写成纯函数，在本机测（4000 轮随机顺序）；只有编译保证
+- [x] T025 [P] [US1] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/overlay.rs`——拖影窗口：图标（`SHGetFileInfoW`）、名称、多个时的数量，跟随光标、不抢焦点、不接收命中测试
+  - 结果（2026-12-21）：已完成（Opus）。只有编译保证
+- [x] T026 [P] [US5] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/target.rs`——落点判定：`WindowFromPoint` 取顶层窗口；`classify_class`（桌面、资源管理器、任务栏、其他程序）写成纯函数并测试；资源管理器经 `ShellWindows` / `IFolderView` / `GetCurFolder` / `SHGetPathFromIDList` 取文件夹，取不到（虚拟位置、标签页判不准）回到"这里放不了"；锁屏回到"这里放不了"；桌面取用户桌面文件夹
+  - 结果（2026-12-21）：已完成（Opus）。分类与路径核对在本机测；系统调用只有编译保证
+- [x] T027 [P] [US6] Opus（接 T024）：新建 `roamkey/src/file_transfer/win_helper/deliver.rs`——低级键盘与鼠标钩子只累计次数、一律放行、不记录内容，只在落点判为"程序窗口"后装上，投递结束、取消、会话结束或超时时卸下（C11、托管推导 D14）；目标进程令牌提升判断；自定义 `IDropSource` 的 `DoDragDrop` 投递；`SHOpenFolderAndSelectItems` 在资源管理器中显示
+  - 结果（2026-12-21）：已完成（Opus）。钩子的全部卸下路径见 contracts 4.7 回写；只有编译保证
+- [x] T028 [US1] Opus：改 `roamkey/src/file_transfer/drag.rs`——只留与系统无关的核心（一次性标识、拉取、收尾时按 `Delivered` 发改名清单提示；拿到 `Reason::ContainsLink` 时删暂存目录并发"拖拽里有链接"的失败通知（contracts 4.4、4.5）；`drag::serve` 调 `write_archive` 用 `LinkMode::Emit`、`receive_drop` 原签名保留并新增 `receive_drop_named(…, peer_name)`，plan 编排说明第 4 条）；声明 `#[cfg(target_os = "macos")] mod macos;`、`#[cfg(windows)] mod windows;`；顺带把 `roamkey/src/file_transfer/mod.rs` 里 `mod drag` 与 `REQ_DRAG_FETCH_V1` 相关的五处 `cfg` 放宽（`mod drag`、常量、`Ctx::drags` 字段与它的初始化、`serve_connection` 的分支，约 25、61、319、341、926 行；只改这五处）；`drag.rs` 顶部的 `std::os::unix::ffi::OsStrExt` 与 `core_graphics` 引用随 macOS 代码搬走
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过。dummy 实例的拖影只写日志、不起子进程
+- [x] T029 [US1] Opus（接 T028）：新建 `roamkey/src/file_transfer/drag/macos.rs`——把原 `drag.rs` 里 macOS 的落点判定、`renamex_np` 发布、拖影子进程、拖入应用子进程原样搬来；macOS 现有测试结果不变
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 逐行对照过旧文件：只有约定的文字与返回值不同
+- [x] T030 [US1] Opus（接 T028）：新建 `roamkey/src/file_transfer/drag/windows.rs`——辅助进程客户端（`tokio::process`、行协议）；隐藏暂存目录与 `MoveFileExW` 不覆盖发布、重名用 `names::numbered` 加序号；接收文件夹 `%LOCALAPPDATA%\RoamKey\Cache\drops` 一天清理与 `pending-cleanup.txt`；L09 时不起辅助进程；`native_drop()` 调 `win_helper::main()`。发布与清理的 B 层测试（`#[cfg(windows)]`，临时目录）
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过清理清单与发布。待清理清单按不可信输入处理；只有编译保证
+- [x] T031 [P] [US5] Sonnet：改 `roamkey-ipc/src/lib.rs`——新增 `FrontendEvent::DesktopNotice(String)`（V11，contracts 5），序列化往返测试
+  - 结果（2026-12-21）：已完成（Sonnet）
+- [x] T032 [US5] Sonnet（接 T031）：改 `roamkey-gtk/src/windows_tray.rs`——收到 V11 时用通知区域图标的气泡（`NIF_INFO`）显示
+  - 结果（2026-12-21）：已完成（Sonnet）。只有编译保证
+- [x] T033 [US5] Sonnet（接 T031）：改 `roamkey-gtk/src/lib.rs`——把 V11 分发给 `windows_tray`；其他系统忽略
+  - 结果（2026-12-21）：已完成（Sonnet）
 
 **Checkpoint**: 主 Agent 合并后运行质量门，并在 Windows 编译检查之外交叉编译测试程序
 

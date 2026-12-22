@@ -107,6 +107,11 @@ FileDrop { files: file_drag::Files, local_point: Option<(f64, f64)> },
 
 ### 2.3 Windows 后端（`input-capture/src/windows/`）
 
+> 第 2 轮实现后回写（2026-12-21，主 Agent 采纳，用户没有看过）：
+>
+> - 显示与隐藏试探窗口用 `PostMessageW` 投给窗口（COM 等待期间线程消息会丢）；`CF_HDROP` 用自己写的解析代替 `DragQueryFileW`；300 毫秒只限制"等到 `DragEnter`"，之后读数据慢不算超时。
+> - 钩子重装时不一律取消正在带的文件：看门狗在 3 秒没有输入时就会重装，只有卸旧钩子失败（钩子真的丢了）才取消。
+
 | 文件 | 内容 |
 | --- | --- |
 | `windows/event_thread.rs` | 不调用任何 OLE 函数（试探窗口在单独的线程，见下）；线程开头启动试探线程（`DropProbe::start`），结束时让它退出；鼠标钩子记录左键按下与抬起并调用 `file_drag::down`/`up`；越界前调用 `file_drag::crossing()`，`None` 且按着左键时不越界并请求试探（第 3.1 节状态机）；越界后 `file_drag::crossed()`；抓取期间 `Release::Drop` 时吞掉抬起、发 `CaptureEvent::FileDrop`；键盘钩子：带 `CANCEL_TAG`、`PASTE_TAG` 的注入事件直接放行；Esc 按下调用 `file_drag::cancel()`；未抓取且已布防时拦截 Ctrl+V（第 2.4 节） |
@@ -297,6 +302,11 @@ pub(crate) fn send_failed_text(subject: &str) -> String;
 
 ### 4.4 拖拽核心（`roamkey/src/file_transfer/drag.rs`，改；拆出 `drag/macos.rs`、`drag/windows.rs`）
 
+> 第 2 轮实现后回写（2026-12-21，主 Agent 决定，用户没有看过）：
+>
+> - Mac 上拖进程序时，若有新操作、窗口变了或光标已移开，现有行为是删掉文件，与下面"已保存到接收文件夹"的文字不符。行为不改（FR-026），给 Mac 另写一套不提"已保存"的文字（T034）。
+> - 一批文件发布到一半失败时，已放好的保留，其余删掉，通知只说没放成的那几项（research R09 第 5 条）。
+
 `drag.rs` 留与系统无关的部分，在文件传输平台上编译：
 
 ```rust
@@ -399,6 +409,13 @@ pub(crate) const MOVE_TOLERANCE_PX: f64 = 8.0;
 - 后台对辅助进程 `kill_on_drop(true)`；辅助进程在标准输入关闭、父进程退出或 3750 秒后退出。
 
 ### 4.7 Windows 辅助进程（`roamkey/src/file_transfer/win_helper/`，新，`#[cfg(windows)]`）
+
+> 第 2 轮实现后回写（2026-12-21，主 Agent 采纳，用户没有看过）：
+>
+> - `--preview` 的标准输入关闭表示名称写完，不表示停止；拖影在父进程退出、被父进程结束或 121 秒后消失。
+> - 纯函数（会话状态机、窗口分类、路径核对）放在 `helper_proto/rules.rs`，在所有系统上测；`deliver`、`run_preview`、`resolve` 的内部签名以代码为准。
+> - 目标权限更高时不装钩子。投放前除 3 次 `S_OK` 外还要悬停至少 200 毫秒；对方暂时不接收时最多等 1.5 秒。
+> - 钩子在这些时候卸下：投递有结果（含 4.5 秒强制超时）、收到 `end` 或 `reveal`、标准输入关闭或坏行、父进程退出、会话到期、只装上一个。
 
 | 文件 | 内容 |
 | --- | --- |

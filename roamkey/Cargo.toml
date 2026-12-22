@@ -87,15 +87,33 @@ libc = "0.2.148"
 
 # Reattaching a GUI-subsystem build to the launching console (see
 # src/windows_console.rs). `Win32_Security` is what `CreateFileW` is
-# gated behind, not a capability we use directly.
+# gated behind. The GDI/Shell/Ole/HiDpi/StationsAndDesktops group serves
+# the native-drop helper process (src/file_transfer/win_helper).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61.2", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# `#[implement]` expands to `::windows_core` paths; must match the version
+# `windows` 0.61 uses.
+windows-core = "0.61"
 
 # Staging directories for received drags.
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]

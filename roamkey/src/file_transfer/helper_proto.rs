@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 
 use super::failure::Reason;
 
+/// The helper's decisions as pure functions (contracts 4.7), kept here so
+/// they are tested on every system.
+pub(crate) mod rules;
+
 /// Pointer movement (physical pixels) that still counts as "same place".
 pub(crate) const MOVE_TOLERANCE_PX: f64 = 8.0;
 /// Longest accepted line, including the terminator.

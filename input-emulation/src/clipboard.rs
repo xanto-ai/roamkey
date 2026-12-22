@@ -1,5 +1,6 @@
 use arboard::Clipboard;
 use input_event::ClipboardEvent;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use thiserror::Error;
 use tokio::task::spawn_blocking;
@@ -24,6 +25,33 @@ pub fn clipboard_disabled_by_env() -> bool {
     disabled
 }
 
+const FAKE_CLIPBOARD_ENV: &str = "ROAMKEY_FAKE_CLIPBOARD";
+
+/// Test seam (L10): `ROAMKEY_FAKE_CLIPBOARD=<dir>` replaces the system
+/// clipboard with files in that directory. Empty value means unset.
+fn fake_clipboard_dir_from(value: Option<&str>) -> Option<PathBuf> {
+    value.filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// The L10 directory, if configured. L04 takes priority, so callers check
+/// [`clipboard_disabled_by_env`] first. Logs once per process; test scripts
+/// look for this line.
+fn fake_clipboard_dir() -> Option<PathBuf> {
+    let dir = fake_clipboard_dir_from(std::env::var(FAKE_CLIPBOARD_ENV).ok().as_deref())?;
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| log::info!("clipboard replaced by ROAMKEY_FAKE_CLIPBOARD (test isolation)"));
+    Some(dir)
+}
+
+fn write_fake_text(dir: &std::path::Path, text: &str) -> Result<(), ClipboardError> {
+    std::fs::create_dir_all(dir).map_err(|e| ClipboardError::Set(format!("{e}")))?;
+    std::fs::write(dir.join("text"), text).map_err(|e| ClipboardError::Set(format!("{e}")))
+}
+
+fn read_fake_text(dir: &std::path::Path) -> Result<String, ClipboardError> {
+    std::fs::read_to_string(dir.join("text")).map_err(|e| ClipboardError::Access(format!("{e}")))
+}
+
 #[derive(Debug, Error)]
 pub enum ClipboardError {
     #[error("clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)")]
@@ -39,12 +67,21 @@ pub enum ClipboardError {
 pub struct ClipboardEmulation {
     // Use Arc<Mutex<>> to share clipboard across threads
     clipboard: Arc<Mutex<Option<Clipboard>>>,
+    /// L10 fake clipboard directory; when set, `clipboard` is never used.
+    fake: Option<PathBuf>,
 }
 
 impl ClipboardEmulation {
     pub fn new() -> Result<Self, ClipboardError> {
         if clipboard_disabled_by_env() {
             return Err(ClipboardError::Disabled);
+        }
+        // Decided before any `Clipboard::new()`: the fake never touches the system.
+        if let Some(dir) = fake_clipboard_dir() {
+            return Ok(Self {
+                clipboard: Arc::new(Mutex::new(None)),
+                fake: Some(dir),
+            });
         }
         // Try to create initial clipboard instance
         let clipboard = match Clipboard::new() {
@@ -57,6 +94,7 @@ impl ClipboardEmulation {
 
         Ok(Self {
             clipboard: Arc::new(Mutex::new(clipboard)),
+            fake: None,
         })
     }
 
@@ -64,6 +102,11 @@ impl ClipboardEmulation {
     pub async fn set(&self, event: ClipboardEvent) -> Result<(), ClipboardError> {
         match event {
             ClipboardEvent::Text(text) => {
+                if let Some(dir) = self.fake.clone() {
+                    return spawn_blocking(move || write_fake_text(&dir, &text))
+                        .await
+                        .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?;
+                }
                 let clipboard_arc = self.clipboard.clone();
 
                 spawn_blocking(move || {
@@ -107,6 +150,11 @@ impl ClipboardEmulation {
 
     /// Get current clipboard content (for testing/verification)
     pub async fn get(&self) -> Result<String, ClipboardError> {
+        if let Some(dir) = self.fake.clone() {
+            return spawn_blocking(move || read_fake_text(&dir))
+                .await
+                .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?;
+        }
         let clipboard_arc = self.clipboard.clone();
 
         spawn_blocking(move || {
@@ -147,5 +195,49 @@ mod no_clipboard_tests {
         assert!(f(Some("true")));
         assert!(f(Some("yes")));
         assert!(f(Some("00")));
+    }
+}
+
+#[cfg(test)]
+mod fake_clipboard_tests {
+    use super::*;
+
+    #[test]
+    fn env_value_selects_fake_directory() {
+        assert_eq!(fake_clipboard_dir_from(None), None);
+        assert_eq!(fake_clipboard_dir_from(Some("")), None);
+        assert_eq!(
+            fake_clipboard_dir_from(Some("/tmp/x")),
+            Some(PathBuf::from("/tmp/x"))
+        );
+    }
+
+    #[test]
+    fn fake_text_round_trips_through_directory() {
+        let dir = std::env::temp_dir().join(format!("roamkey-fake-emu-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(read_fake_text(&dir).is_err());
+        // The directory is created on first write.
+        write_fake_text(&dir, "héllo\nworld").unwrap();
+        assert_eq!(read_fake_text(&dir).unwrap(), "héllo\nworld");
+        write_fake_text(&dir, "second").unwrap();
+        assert_eq!(read_fake_text(&dir).unwrap(), "second");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn set_and_get_use_fake_without_system_clipboard() {
+        let dir = std::env::temp_dir().join(format!("roamkey-fake-emu2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Built directly: `new()` reads the process environment.
+        let emu = ClipboardEmulation {
+            clipboard: Arc::new(Mutex::new(None)),
+            fake: Some(dir.clone()),
+        };
+        emu.set(ClipboardEvent::Text("abc".into())).await.unwrap();
+        assert_eq!(emu.get().await.unwrap(), "abc");
+        assert_eq!(std::fs::read_to_string(dir.join("text")).unwrap(), "abc");
+        assert!(emu.clipboard.lock().unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

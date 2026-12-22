@@ -9,10 +9,32 @@ use tokio::sync::mpsc::{Receiver, channel};
 
 use input_event::CrossingModifier;
 
-use super::{Capture, CaptureError, CaptureEvent, Position};
+use super::{Capture, CaptureError, CaptureEvent, Position, file_drag};
 
 mod display_util;
+mod drop_probe;
 mod event_thread;
+pub(crate) mod paste;
+
+/// The Windows answers to what `file_drag` asks. Both only work on the
+/// capture thread, inside its hook procedures, and neither blocks.
+pub(crate) struct NativeDrag;
+
+impl file_drag::Platform for NativeDrag {
+    /// Unused: the probe result is reset with every press instead.
+    fn generation(&self) -> isize {
+        0
+    }
+
+    fn probe(&self, _generation: isize, replay: bool) -> Option<file_drag::Crossing> {
+        let selection = event_thread::probed_files()?;
+        Some(file_drag::Crossing::New { selection, replay })
+    }
+
+    fn cancel_source(&self) -> bool {
+        event_thread::post_cancel_drag()
+    }
+}
 
 pub struct WindowsInputCapture {
     event_rx: Receiver<(Position, CaptureEvent)>,

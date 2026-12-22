@@ -668,9 +668,27 @@ fn main_window_of(app: &Application) -> Option<MainWindow> {
         .find_map(|w| w.downcast::<MainWindow>().ok())
 }
 
+/// The longest prefix of `text` that fits in `max_units` UTF-16 code units,
+/// never cutting a surrogate pair in half. Used for the Windows balloon text
+/// (`szInfo` holds 255 units plus the terminator).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn truncate_utf16_units(text: &str, max_units: usize) -> Vec<u16> {
+    let mut units = Vec::with_capacity(max_units.min(text.len()));
+    let mut buf = [0u16; 2];
+    for ch in text.chars() {
+        let encoded = ch.encode_utf16(&mut buf);
+        if units.len() + encoded.len() > max_units {
+            break;
+        }
+        units.extend_from_slice(encoded);
+    }
+    units
+}
+
 /// Whether the settings window also has to see `event`. The main window
 /// owns the grouping events V01–V06 and V08–V10; V07 (`RequireJoinConfirm`) is shown by
-/// both windows, and everything else is settings-only.
+/// both windows, V11 (`DesktopNotice`) is handled before either, and everything
+/// else is settings-only.
 fn needs_settings_window(event: &FrontendEvent) -> bool {
     !matches!(
         event,
@@ -683,15 +701,26 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::Identify { .. }
             | FrontendEvent::TakeOver(_)
             | FrontendEvent::ArrangeRejected { .. }
+            | FrontendEvent::DesktopNotice(_)
     )
 }
 
 /// Deliver one daemon event: the main window takes V01–V07, V09 and V10,
-/// V08 goes to the identify overlay (it needs no window), and the settings
-/// window gets V07 and everything else.
+/// V08 goes to the identify overlay (it needs no window), V11 to the Windows
+/// tray balloon (ignored elsewhere), and the settings window gets V07 and
+/// everything else.
 fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
     if let FrontendEvent::Identify { name, secs } = &notify {
         identify_overlay::show(name, u32::from(*secs));
+        return;
+    }
+    if let FrontendEvent::DesktopNotice(text) = &notify {
+        // V11: only Windows shows it; macOS shows its own notifications
+        // from the daemon.
+        #[cfg(windows)]
+        windows_tray::show_notice(text);
+        #[cfg(not(windows))]
+        let _ = text;
         return;
     }
     main_window.handle_event(&notify);
@@ -778,7 +807,8 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::DiscoveryFinished { .. }
         | FrontendEvent::Identify { .. }
         | FrontendEvent::TakeOver(_)
-        | FrontendEvent::ArrangeRejected { .. } => {}
+        | FrontendEvent::ArrangeRejected { .. }
+        | FrontendEvent::DesktopNotice(_) => {}
     }
 }
 
@@ -1041,7 +1071,7 @@ fn show_permissions_guide(
 mod tests {
     use roamkey_ipc::{FrontendEvent, JoinPrompt, Role, TakeOverStatus};
 
-    use super::{needs_settings_window, show_main_window_at_startup};
+    use super::{needs_settings_window, show_main_window_at_startup, truncate_utf16_units};
 
     #[test]
     fn grouping_events_stay_in_the_main_window() {
@@ -1073,6 +1103,44 @@ mod tests {
         assert!(!needs_settings_window(&FrontendEvent::ArrangeRejected {
             key: "sample-key".into(),
         }));
+    }
+
+    #[test]
+    fn desktop_notice_is_handled_before_both_windows() {
+        assert!(!needs_settings_window(&FrontendEvent::DesktopNotice(
+            "sample".into()
+        )));
+    }
+
+    #[test]
+    fn truncation_keeps_short_text_whole() {
+        let units = truncate_utf16_units("hello", 255);
+        assert_eq!(units, "hello".encode_utf16().collect::<Vec<_>>());
+        assert!(truncate_utf16_units("", 255).is_empty());
+        assert!(truncate_utf16_units("abc", 0).is_empty());
+    }
+
+    #[test]
+    fn truncation_stops_at_the_unit_limit() {
+        let text = "a".repeat(300);
+        assert_eq!(truncate_utf16_units(&text, 255).len(), 255);
+        assert_eq!(truncate_utf16_units(&text, 255), vec![b'a' as u16; 255]);
+    }
+
+    #[test]
+    fn truncation_never_splits_a_surrogate_pair() {
+        // U+1F600 takes two UTF-16 units.
+        let text = format!("{}\u{1F600}tail", "a".repeat(254));
+        let units = truncate_utf16_units(&text, 255);
+        // 254 + 2 > 255: the whole pair is dropped, not half of it.
+        assert_eq!(units.len(), 254);
+        assert!(String::from_utf16(&units).is_ok());
+        // With room for the pair it is kept whole.
+        let units = truncate_utf16_units(&text, 256);
+        assert_eq!(units.len(), 256);
+        assert!(String::from_utf16(&units).is_ok());
+        // Multi-byte BMP characters count as one unit each.
+        assert_eq!(truncate_utf16_units(&"多".repeat(300), 255).len(), 255);
     }
 
     #[test]

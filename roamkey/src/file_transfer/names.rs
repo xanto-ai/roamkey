@@ -5,6 +5,7 @@
 //! an ordinary name under the local rules (no separator, `..`, device name
 //! or `:` stream), and its parent is a directory the same archive created.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -105,7 +106,10 @@ impl NameMapper {
         } else {
             format!("{}/{local_name}", dir.local)
         };
-        if local_name != name {
+        if local_name != name && rules == NameRules::Windows && local_name == to_nfc(name) {
+            // Only composed: it reads the same, so nobody needs to be told.
+            log::info!("composed {wire:?} → {local:?}");
+        } else if local_name != name {
             self.renames.push(Rename {
                 from: wire.to_owned(),
                 to: local.clone(),
@@ -137,7 +141,8 @@ impl NameMapper {
         self.renames.len() as u32
     }
 
-    /// Rewritten names in the order they were received.
+    /// Rewritten names in the order they were received. Leaves out names that
+    /// only changed from decomposed to composed form, which look the same.
     pub(crate) fn renames(&self) -> &[Rename] {
         &self.renames
     }
@@ -212,8 +217,7 @@ fn fold(name: &str) -> String {
         let first = chars.next();
         first.filter(|_| chars.next().is_none())
     }
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(name)
+    to_nfc(name)
         .chars()
         .map(|c| {
             let lower = single(c.to_lowercase()).unwrap_or(c);
@@ -222,14 +226,17 @@ fn fold(name: &str) -> String {
         .collect()
 }
 
+fn to_nfc(name: &str) -> Cow<'_, str> {
+    ComposingNormalizerBorrowed::new_nfc().normalize(name)
+}
+
 /// Rewrite one component for `rules`. Returns the name and whether it
 /// changed.
 pub(crate) fn fix_component(name: &str, rules: NameRules) -> (String, bool) {
     let fixed = match rules {
         NameRules::MacOs => fit(name, "", rules),
         NameRules::Windows => {
-            let name: String = ComposingNormalizerBorrowed::new_nfc()
-                .normalize(name)
+            let name: String = to_nfc(name)
                 .chars()
                 .map(|c| match c {
                     '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' | '\0'..='\x1f' => '_',
@@ -525,6 +532,38 @@ mod tests {
                 ("A_.TXT", "A_ (2).TXT"),
                 ("a_ (1).txt", "a_ (1) (1).txt"),
                 ("e\u{301}", "\u{e9} (1)"),
+            ]
+        );
+    }
+
+    #[test]
+    fn composing_alone_is_not_reported_as_a_rename() {
+        let mut m = NameMapper::new(Windows);
+        for (wire, dir, want) in [
+            ("re\u{301}sume\u{301}", true, "r\u{e9}sum\u{e9}"),
+            // Below a composed directory: only its own name counts.
+            (
+                "re\u{301}sume\u{301}/a.txt",
+                false,
+                "r\u{e9}sum\u{e9}/a.txt",
+            ),
+            (
+                "re\u{301}sume\u{301}/e\u{301}",
+                false,
+                "r\u{e9}sum\u{e9}/\u{e9}",
+            ),
+        ] {
+            assert_eq!(m.map(wire, dir).unwrap(), PathBuf::from(want));
+        }
+        assert_eq!(m.renamed(), 0);
+        // Composed and changed otherwise, or numbered: reported in full.
+        m.map("e\u{301}?", false).unwrap();
+        m.map("re\u{301}sume\u{301}/\u{e9}", false).unwrap();
+        assert_eq!(
+            strs(&m),
+            [
+                ("e\u{301}?", "\u{e9}_"),
+                ("re\u{301}sume\u{301}/\u{e9}", "r\u{e9}sum\u{e9}/\u{e9} (1)")
             ]
         );
     }
