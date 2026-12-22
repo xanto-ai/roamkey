@@ -17,6 +17,9 @@
 //! message queue). [`show`] may be called from any thread; it hops onto
 //! the default `glib::MainContext` first.
 
+// The panel measurements are only used by the two native overlays.
+#![cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
