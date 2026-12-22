@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use objc2::{
-    MainThreadMarker,
+    AnyThread, MainThreadMarker,
     rc::{Retained, autoreleasepool},
     runtime::AnyObject,
 };
@@ -16,8 +16,9 @@ use objc2_core_graphics::{
     CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo, kCGColorSpaceSRGB,
 };
 use objc2_foundation::{
-    NSArray, NSData, NSDictionary, NSPropertyListMutabilityOptions, NSPropertyListSerialization,
-    NSString, ns_string,
+    NSArray, NSData, NSDataBase64DecodingOptions, NSDictionary, NSNumber,
+    NSPropertyListMutabilityOptions, NSPropertyListSerialization, NSString, NSURL, NSUserDefaults,
+    ns_string,
 };
 use objc2_image_io::{
     CGImageSource, kCGImagePropertyPixelHeight, kCGImagePropertyPixelWidth,
@@ -26,8 +27,8 @@ use objc2_image_io::{
 };
 
 use super::{
-    Decoder, Limits, Located, MAX_TEXT_BYTES, PICTURE_MAX_SIDE, RgbImage, Unavailable, guard,
-    read_limited,
+    Appearance, Decoder, Limits, Located, MAX_TEXT_BYTES, PICTURE_MAX_SIDE, RgbImage, Unavailable,
+    guard, has_extension, read_limited,
 };
 
 /// URL of the wallpaper on the screen with the menu bar (the first entry
@@ -55,9 +56,75 @@ pub(super) fn locate() -> Located {
     })
 }
 
+/// Which version of the wallpaper `path` (as [`locate`] names it) is on the
+/// desktop: the one the user fixed, else the one that goes with the system
+/// setting, for which `forced` is a stand-in (L12). Blocking.
+pub(super) fn appearance_of(path: &Path, forced: Option<Appearance>) -> Appearance {
+    let home = std::env::var_os("HOME").filter(|h| !h.is_empty());
+    let home = home.as_deref().map(Path::new);
+    appearance_in(path, forced, home, guard, system_appearance)
+}
+
+/// [`appearance_of`] with the home folder, the guard every file read goes
+/// through and the system setting.
+fn appearance_in(
+    path: &Path,
+    forced: Option<Appearance>,
+    home: Option<&Path>,
+    guard: impl Fn(&Path) -> Result<PathBuf, Unavailable>,
+    system: impl FnOnce() -> Appearance,
+) -> Appearance {
+    home.and_then(|home| guard(&home.join(INDEX)).ok())
+        .and_then(|index| read_limited(&index, MAX_TEXT_BYTES).ok())
+        .and_then(|index| fixed_in(&index, path))
+        .or(forced)
+        .unwrap_or_else(system)
+}
+
+fn system_appearance() -> Appearance {
+    autoreleasepool(|_| {
+        let defaults = NSUserDefaults::standardUserDefaults();
+        appearance_setting(|key| {
+            let value = defaults.stringForKey(&NSString::from_str(key))?;
+            Some(value.to_string())
+        })
+    })
+}
+
+/// The system setting, given how to read one of the user's preferences.
+fn appearance_setting(read: impl Fn(&str) -> Option<String>) -> Appearance {
+    // There is no value while it is light.
+    match read("AppleInterfaceStyle") {
+        Some(style) if style.eq_ignore_ascii_case("dark") => Appearance::Dark,
+        _ => Appearance::Light,
+    }
+}
+
+/// The file to read for the `.madesktop` file `path`. Next to the thumbnail
+/// it names, which is a blend of both, there may be one for light and one
+/// for dark. Each of them goes through `guard`. Blocking.
+pub(super) fn madesktop_source(
+    path: &Path,
+    appearance: Option<Appearance>,
+    guard: impl Fn(&Path) -> Result<PathBuf, Unavailable>,
+) -> Result<PathBuf, Unavailable> {
+    let target = madesktop_target(path).ok_or(Unavailable::Unreadable)?;
+    appearance
+        .and_then(|appearance| {
+            let suffix = match appearance {
+                Appearance::Light => "Light",
+                Appearance::Dark => "Dark",
+            };
+            let (stem, ext) = (target.file_stem()?.to_str()?, target.extension()?.to_str()?);
+            guard(&target.with_file_name(format!("{stem} {suffix}.{ext}"))).ok()
+        })
+        .filter(|version| version.is_file())
+        .map_or_else(|| guard(&target), Ok)
+}
+
 /// A `.madesktop` file is a property list naming a thumbnail image
 /// (`thumbnailPath`); return that path. Blocking.
-pub(super) fn madesktop_target(path: &Path) -> Option<PathBuf> {
+fn madesktop_target(path: &Path) -> Option<PathBuf> {
     // Size check first, so a huge file is never handed to Foundation.
     read_limited(path, MAX_TEXT_BYTES).ok()?;
     let path = NSString::from_str(path.to_str()?);
@@ -73,6 +140,9 @@ pub(super) fn madesktop_target(path: &Path) -> Option<PathBuf> {
         target.is_absolute().then_some(target)
     })
 }
+
+/// The user's wallpaper choices, in the home folder.
+const INDEX: &str = "Library/Application Support/com.apple.wallpaper/Store/Index.plist";
 
 /// Whether `path` is the system's stock wallpaper as `NSWorkspace` names
 /// it. It gives the same path when it cannot tell what is really shown.
@@ -100,7 +170,7 @@ fn default_source_in(
     guard: impl Fn(&Path) -> Result<PathBuf, Unavailable>,
 ) -> Result<PathBuf, Unavailable> {
     let support = home.join("Library/Application Support/com.apple.wallpaper");
-    let index = guard(&support.join("Store/Index.plist"))?;
+    let index = guard(&home.join(INDEX))?;
     let shown = match index.try_exists() {
         // Never touched, so the stock wallpaper is what is shown.
         Ok(false) => Shown::Stock,
@@ -180,33 +250,113 @@ fn desktop_choices(plist: &[u8]) -> Option<Vec<Choice>> {
     autoreleasepool(|_| {
         let root = parse_plist(plist)?.downcast::<Dict>().ok()?;
         let mut choices = Vec::new();
-        collect_choices(&root, 0, &mut choices);
+        each_desktop(&root, 0, &mut |desktop| match desktop.and_then(entries) {
+            Some(list) => choices.extend(list.iter().map(|entry| choice(&entry))),
+            None => choices.push(Choice::Other),
+        });
         Some(choices)
     })
 }
 
-fn collect_choices(dict: &Dict, depth: usize, out: &mut Vec<Choice>) {
+/// Call `found` for every dictionary with `Choices` for a desktop, and with
+/// `None` where the nesting is too deep to look.
+fn each_desktop(dict: &Dict, depth: usize, found: &mut dyn FnMut(Option<&Dict>)) {
     // The real nesting is about 6.
     if depth > 16 {
-        out.push(Choice::Other);
-        return;
+        return found(None);
     }
     let (keys, values) = dict.to_vecs();
     for (key, value) in keys.iter().zip(values) {
         let key = key.downcast_ref::<NSString>().map(ToString::to_string);
         match key.as_deref() {
             Some("Idle" | "SystemDefault") => {}
-            Some("Choices") => match value.downcast_ref::<NSArray>() {
-                Some(list) => out.extend(list.iter().map(|entry| choice(&entry))),
-                None => out.push(Choice::Other),
-            },
+            Some("Choices") => found(Some(dict)),
             _ => {
                 if let Some(inner) = value.downcast_ref::<Dict>() {
-                    collect_choices(inner, depth + 1, out);
+                    each_desktop(inner, depth + 1, found);
                 }
             }
         }
     }
+}
+
+fn entries(desktop: &Dict) -> Option<Retained<NSArray>> {
+    value(desktop, "Choices")?.downcast().ok()
+}
+
+/// The version of the wallpaper `path` the user fixed, going by the content
+/// of `Index.plist`. `None` if it is to follow the system, if nothing is
+/// known, or if desktops with this wallpaper differ.
+fn fixed_in(plist: &[u8], path: &Path) -> Option<Appearance> {
+    autoreleasepool(|_| {
+        let root = parse_plist(plist)?.downcast::<Dict>().ok()?;
+        let mut fixed = Vec::new();
+        each_desktop(&root, 0, &mut |desktop| {
+            let Some((desktop, list)) = desktop.and_then(|d| Some((d, entries(d)?))) else {
+                return;
+            };
+            for entry in list.iter() {
+                if let Some(entry) = entry.downcast_ref::<Dict>() {
+                    if is_choice_of(entry, path) {
+                        fixed.push(fixed_by(desktop, entry));
+                    }
+                }
+            }
+        });
+        let first = *fixed.first()?;
+        first.filter(|_| fixed.iter().all(|f| *f == first))
+    })
+}
+
+/// What the user picked for a wallpaper with two versions. The names and
+/// values are those the system's own `WallpaperTypes.DynamicOption` and
+/// `DynamicWallpaperChoiceConfiguration` are written with (macOS 26.5).
+fn fixed_by(desktop: &Dict, entry: &Dict) -> Option<Appearance> {
+    let picked = plist_in(desktop, "EncodedOptionValues").and_then(|options| {
+        let picked = dict(&options, &["values", "style", "picker", "_0"])?;
+        text(&picked, "id")
+    });
+    match picked.as_deref() {
+        Some("light") => Some(Appearance::Light),
+        Some("dark") => Some(Appearance::Dark),
+        Some(_) => None,
+        // The older form keeps it with the choice; 1 is "dynamic".
+        None => match plist_in(entry, "Configuration").and_then(|c| number(&c, "style")) {
+            Some(2) => Some(Appearance::Light),
+            Some(3) => Some(Appearance::Dark),
+            _ => None,
+        },
+    }
+}
+
+/// Whether `entry` is the choice of the wallpaper `path`.
+fn is_choice_of(entry: &Dict, path: &Path) -> bool {
+    let url = match text(entry, "Provider").as_deref() {
+        Some("default") => return is_default_desktop(path),
+        Some(IMAGE) => picture_url(
+            entry,
+            &["imageFile", "systemDesktopPicture"],
+            "backgroundColor",
+        ),
+        Some("com.apple.wallpaper.choice.dynamic") => {
+            picture_url(entry, &["systemDesktopPicture"], "style")
+        }
+        _ => None,
+    };
+    let chosen = url
+        .and_then(|url| NSURL::URLWithString(&NSString::from_str(&url)))
+        .and_then(|url| url.to_file_path());
+    let Some(chosen) = chosen else {
+        return false;
+    };
+    // The system names the downloaded picture of a `.madesktop` file.
+    let is_download = || {
+        path.parent()
+            .is_some_and(|dir| dir.ends_with("com.apple.mobileAssetDesktop"))
+            && has_extension(&chosen, &["madesktop"])
+            && path.file_stem() == chosen.file_stem()
+    };
+    chosen == path || is_download()
 }
 
 fn choice(entry: &AnyObject) -> Choice {
@@ -215,44 +365,37 @@ fn choice(entry: &AnyObject) -> Choice {
     };
     match text(entry, "Provider").as_deref() {
         Some("default") => Choice::Default,
-        Some("com.apple.wallpaper.choice.aerials") => configuration(entry)
+        Some("com.apple.wallpaper.choice.aerials") => plist_in(entry, "Configuration")
             .and_then(|config| text(&config, "assetID"))
             .filter(|id| is_asset_id(id))
             .map_or(Choice::Other, Choice::Aerial),
-        Some("com.apple.wallpaper.choice.image") if is_one_file(entry) => Choice::File,
+        // That kind also covers folders and shuffled photos, for which the
+        // system may name no file and fall back to the stock picture.
+        Some(IMAGE) if picture_url(entry, &["imageFile"], "backgroundColor").is_some() => {
+            Choice::File
+        }
         _ => Choice::Other,
     }
 }
 
-fn configuration(entry: &Dict) -> Option<Retained<Dict>> {
-    let config = entry.objectForKey(&NSString::from_str("Configuration"))?;
-    let config = config.downcast::<NSData>().ok()?;
-    parse_plist(&config.to_vec())?.downcast::<Dict>().ok()
-}
+const IMAGE: &str = "com.apple.wallpaper.choice.image";
 
-/// Whether a choice of the picture kind is a single file. That kind also
-/// covers folders and shuffled photos, for which the system may name no
-/// file and fall back to the stock picture.
-fn is_one_file(entry: &Dict) -> bool {
-    let Some(config) = configuration(entry) else {
-        return false;
-    };
-    let value = |dict: &Dict, key: &str| dict.objectForKey(&NSString::from_str(key));
+/// The address of the picture file `entry` chooses, if it is a choice of
+/// one of these `kinds` or in the older form. That does not tell the kind;
+/// it is recognized by the key `older`.
+fn picture_url(entry: &Dict, kinds: &[&str], older: &str) -> Option<String> {
+    let config = plist_in(entry, "Configuration")?;
     let url = if value(&config, "type").is_some() {
-        if text(&config, "type").as_deref() != Some("imageFile") {
-            return false;
-        }
-        value(&config, "url")
-    } else if value(&config, "backgroundColor").is_some() {
+        text(&config, "type").filter(|kind| kinds.contains(&kind.as_str()))?;
+        dict(&config, &["url"])?
+    } else if value(&config, older).is_some() {
         // The older form lists the file next to the configuration.
-        value(entry, "Files")
-            .and_then(|files| files.downcast::<NSArray>().ok())
-            .and_then(|files| files.firstObject())
+        let files = value(entry, "Files")?.downcast::<NSArray>().ok()?;
+        files.firstObject()?.downcast::<Dict>().ok()?
     } else {
-        None
+        return None;
     };
-    url.and_then(|url| text(url.downcast_ref::<Dict>()?, "relative"))
-        .is_some_and(|url| url.starts_with("file://") && !url.ends_with('/'))
+    text(&url, "relative").filter(|url| url.starts_with("file://") && !url.ends_with('/'))
 }
 
 /// It becomes part of a file name.
@@ -260,9 +403,33 @@ fn is_asset_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
+fn value(dict: &Dict, key: &str) -> Option<Retained<AnyObject>> {
+    dict.objectForKey(&NSString::from_str(key))
+}
+
+/// The dictionary found by following `keys` inwards.
+fn dict(outer: &Dict, keys: &[&str]) -> Option<Retained<Dict>> {
+    let (key, rest) = keys.split_first()?;
+    let inner = value(outer, key)?.downcast::<Dict>().ok()?;
+    if rest.is_empty() {
+        Some(inner)
+    } else {
+        dict(&inner, rest)
+    }
+}
+
 fn text(dict: &Dict, key: &str) -> Option<String> {
-    let value = dict.objectForKey(&NSString::from_str(key))?;
-    Some(value.downcast_ref::<NSString>()?.to_string())
+    Some(value(dict, key)?.downcast_ref::<NSString>()?.to_string())
+}
+
+fn number(dict: &Dict, key: &str) -> Option<i64> {
+    Some(value(dict, key)?.downcast_ref::<NSNumber>()?.as_i64())
+}
+
+/// The property list stored as data under `key`.
+fn plist_in(dict: &Dict, key: &str) -> Option<Retained<Dict>> {
+    let data = value(dict, key)?.downcast::<NSData>().ok()?;
+    parse_plist(&data.to_vec())?.downcast().ok()
 }
 
 /// Parse a property list in any of its formats. The caller limits the size.
@@ -281,19 +448,71 @@ fn parse_plist(bytes: &[u8]) -> Option<Retained<AnyObject>> {
 
 /// Decode with ImageIO (JPEG, PNG, HEIC, TIFF, …), scaled down to
 /// [`PICTURE_MAX_SIDE`], turned upright and converted to sRGB (most Mac
-/// wallpapers are Display P3). Transparent parts come out black. Blocking.
-pub(super) fn decode(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavailable> {
-    autoreleasepool(|_| reduced(bytes, limits))
+/// wallpapers are Display P3). Transparent parts come out black.
+///
+/// A dynamic wallpaper holds several pictures: this takes the one the file
+/// marks for `appearance`, or its main one if there is no usable mark.
+/// Blocking.
+pub(super) fn decode(
+    bytes: &[u8],
+    limits: &Limits,
+    appearance: Option<Appearance>,
+) -> Result<RgbImage, Unavailable> {
+    autoreleasepool(|_| {
+        let data = CFData::from_bytes(bytes);
+        // SAFETY: no options are passed.
+        let source = unsafe { CGImageSource::with_data(&data, None) };
+        let source = source.ok_or(Unavailable::DecodeFailed)?;
+        // SAFETY: plain query of a valid source.
+        let main = unsafe { source.primary_image_index() };
+        let index = appearance.and_then(|a| marked_picture(&source, a));
+        match index.filter(|index| *index != main) {
+            // Rather the other version than none.
+            Some(index) => reduced(&source, index, limits).or_else(|reason| {
+                log::debug!("wallpaper: picture {index} not usable: {reason:?}");
+                reduced(&source, main, limits)
+            }),
+            None => reduced(&source, main, limits),
+        }
+    })
 }
 
-fn reduced(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavailable> {
+/// The number of the picture for `appearance` in a file with several.
+fn marked_picture(source: &CGImageSource, appearance: Appearance) -> Option<usize> {
+    // SAFETY: plain queries of a valid source; no options are passed.
+    let (count, metadata) = unsafe { (source.count(), source.metadata_at_index(0, None)) };
+    let metadata = metadata.filter(|_| count > 1)?;
+    // By appearance, by time of day, by position of the sun.
+    ["apr", "h24", "solar"].iter().find_map(|kind| {
+        let path = CFString::from_str(&format!("apple_desktop:{kind}"));
+        // SAFETY: no parent is passed.
+        let mark = unsafe { metadata.string_value_with_path(None, &path) }?;
+        parse_mark(&mark.to_string(), appearance).filter(|index| *index < count)
+    })
+}
+
+/// A mark is a property list in base64. The numbers of the light (`l`) and
+/// the dark picture (`d`) are at the top (`apr`) or in `ap` (the others).
+fn parse_mark(mark: &str, appearance: Appearance) -> Option<usize> {
+    if mark.len() as u64 > MAX_TEXT_BYTES {
+        return None;
+    }
+    let plist = NSData::initWithBase64EncodedString_options(
+        NSData::alloc(),
+        &NSString::from_str(mark),
+        NSDataBase64DecodingOptions::IgnoreUnknownCharacters,
+    )?;
+    let root = parse_plist(&plist.to_vec())?.downcast::<Dict>().ok()?;
+    let numbers = dict(&root, &["ap"]).unwrap_or(root);
+    let key = match appearance {
+        Appearance::Light => "l",
+        Appearance::Dark => "d",
+    };
+    number(&numbers, key)?.try_into().ok()
+}
+
+fn reduced(source: &CGImageSource, index: usize, limits: &Limits) -> Result<RgbImage, Unavailable> {
     const FAILED: Unavailable = Unavailable::DecodeFailed;
-    let data = CFData::from_bytes(bytes);
-    // SAFETY: no options are passed.
-    let source = unsafe { CGImageSource::with_data(&data, None) }.ok_or(FAILED)?;
-    // A dynamic wallpaper holds several pictures.
-    // SAFETY: plain query of a valid source.
-    let index = unsafe { source.primary_image_index() };
     // Only reads the header, so an oversized picture is never decoded.
     // SAFETY: no options are passed.
     let properties = unsafe { source.properties_at_index(index, None) }.ok_or(FAILED)?;
@@ -363,6 +582,13 @@ fn reduced(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavailable> {
 mod tests {
     use super::super::tests::{halves, sideways_jpeg};
     use super::*;
+    use objc2_core_foundation::CFMutableData;
+    use objc2_foundation::NSDataBase64EncodingOptions;
+    use objc2_image_io::{CGImageDestination, CGMutableImageMetadata};
+
+    fn decode(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavailable> {
+        super::decode(bytes, limits, None)
+    }
 
     const P3_AS_SRGB: [u8; 3] = [215, 93, 31];
 
@@ -497,7 +723,7 @@ mod tests {
             return;
         }
         let bytes = read_limited(path, super::super::MAX_FILE_BYTES).unwrap();
-        let wallpaper = super::super::decode(&bytes, Decoder::System).unwrap();
+        let wallpaper = super::super::decode(&bytes, Decoder::System, None).unwrap();
         let jpeg = wallpaper.picture.jpeg();
         let back = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).unwrap();
         assert_eq!(back.width().max(back.height()), PICTURE_MAX_SIDE);
@@ -558,26 +784,41 @@ mod tests {
     }
 
     fn chosen(provider: &str, config: &str, files: &str) -> String {
-        let config = plist(&format!("<dict>{config}</dict>"));
-        // `<data>` holds base64; the serializer does the encoding.
-        let data = NSData::with_bytes(config.as_bytes());
-        // SAFETY: an NSData is a valid property list.
-        let wrapped = unsafe {
-            NSPropertyListSerialization::dataWithPropertyList_format_options_error(
-                &data,
-                objc2_foundation::NSPropertyListFormat::XMLFormat_v1_0,
-                0,
-            )
-        }
-        .unwrap()
-        .to_vec();
-        let wrapped = String::from_utf8(wrapped).unwrap();
-        let start = wrapped.find("<data>").unwrap();
-        let end = wrapped.find("</data>").unwrap() + "</data>".len();
+        let config = data(&format!("<dict>{config}</dict>"));
         format!(
-            "<dict><key>Configuration</key>{}<key>Files</key><array>{files}</array>\
-             <key>Provider</key><string>{provider}</string></dict>",
-            &wrapped[start..end]
+            "<dict><key>Configuration</key>{config}<key>Files</key><array>{files}</array>\
+             <key>Provider</key><string>{provider}</string></dict>"
+        )
+    }
+
+    /// A property list stored inside another one.
+    fn data(body: &str) -> String {
+        format!("<data>{}</data>", base64(plist(body).as_bytes()))
+    }
+
+    fn base64(bytes: &[u8]) -> String {
+        NSData::with_bytes(bytes)
+            .base64EncodedStringWithOptions(NSDataBase64EncodingOptions::empty())
+            .to_string()
+    }
+
+    /// Add the option values to an [`entry`], as the system writes them.
+    fn with_options(entry: &str, options: &str) -> String {
+        let options = data(&format!(
+            "<dict><key>values</key><dict>{options}</dict></dict>"
+        ));
+        let place = "<key>Shuffle</key>";
+        assert!(entry.contains(place));
+        entry.replace(
+            place,
+            &format!("<key>EncodedOptionValues</key>{options}{place}"),
+        )
+    }
+
+    fn style(id: &str) -> String {
+        format!(
+            "<key>style</key><dict><key>picker</key><dict><key>_0</key><dict>\
+             <key>id</key><string>{id}</string></dict></dict></dict>"
         )
     }
 
@@ -734,6 +975,486 @@ mod tests {
             default_source_in(url.clone(), &home, &root, refuse),
             Err(Unavailable::Protected)
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // --- light and dark --------------------------------------------------
+
+    use Appearance::{Dark, Light};
+
+    fn mark(l: &str, d: &str) -> String {
+        format!("<dict><key>l</key>{l}<key>d</key>{d}</dict>")
+    }
+
+    fn int(n: i64) -> String {
+        format!("<integer>{n}</integer>")
+    }
+
+    #[test]
+    fn marks_give_the_number_of_the_light_and_of_the_dark_picture() {
+        let parse = |body: &str| {
+            let mark = base64(plist(body).as_bytes());
+            [Light, Dark].map(|a| parse_mark(&mark, a))
+        };
+        let top = mark(&int(4), &int(7));
+        assert_eq!(parse(&top), [Some(4), Some(7)]);
+        // By time and by the sun: next to the list for the time of day.
+        let nested =
+            |list: &str| format!("<dict><key>{list}</key><array/><key>ap</key>{top}</dict>");
+        assert_eq!(parse(&nested("ti")), [Some(4), Some(7)]);
+        assert_eq!(parse(&nested("si")), [Some(4), Some(7)]);
+
+        for unusable in [
+            "<dict><key>si</key><array/></dict>",
+            "<dict><key>ap</key><string>x</string></dict>",
+            "<array/>",
+            &mark(&int(-1), &int(-9)),
+            &mark("<string>0</string>", "<array/>"),
+        ] {
+            assert_eq!(parse(unusable), [None; 2], "{unusable}");
+        }
+        for unusable in ["", "%%%", "AAAA", &base64(b"bplist00\xff\xff\xff")] {
+            assert_eq!(parse_mark(unusable, Dark), None, "{unusable}");
+        }
+        let huge = "A".repeat(MAX_TEXT_BYTES as usize + 1);
+        assert_eq!(parse_mark(&huge, Dark), None);
+        // The one in "Sonoma.heic".
+        let binary =
+            "YnBsaXN0MDDSAQIDBFFsUWQQABABCA0PERMAAAAAAAABAQAAAAAAAAAFAAAAAAAAAAAAAAAAAAAAFQ==";
+        assert_eq!(parse_mark(binary, Light), Some(0));
+        assert_eq!(parse_mark(binary, Dark), Some(1));
+    }
+
+    const RED: [u8; 3] = [200, 30, 30];
+    const BLUE: [u8; 3] = [30, 30, 200];
+
+    /// A file of `kind` with one-coloured pictures, the first of them the
+    /// main one, and a mark. `None` if this Mac cannot write that kind.
+    fn pictures(
+        kind: &str,
+        pictures: &[(u32, u32, [u8; 3])],
+        mark: Option<(&str, &str)>,
+    ) -> Option<Vec<u8>> {
+        let out = CFMutableData::new(None, 0).unwrap();
+        // SAFETY: valid objects of the documented types, no options.
+        unsafe {
+            let kind = CFString::from_str(kind);
+            let file = CGImageDestination::with_data(&out, &kind, pictures.len(), None)?;
+            for (n, (w, h, colour)) in pictures.iter().enumerate() {
+                let mut png = std::io::Cursor::new(Vec::new());
+                image::RgbImage::from_pixel(*w, *h, image::Rgb(*colour))
+                    .write_to(&mut png, image::ImageFormat::Png)
+                    .unwrap();
+                let png = CFData::from_bytes(png.get_ref());
+                let picture = CGImageSource::with_data(&png, None).unwrap();
+                let picture = picture.image_at_index(0, None).unwrap();
+                let metadata = CGMutableImageMetadata::new();
+                if let (0, Some((key, body))) = (n, mark) {
+                    let text = CFString::from_str(&base64(plist(body).as_bytes()));
+                    assert!(metadata.register_namespace_for_prefix(
+                        &CFString::from_str("http://ns.apple.com/namespace/1.0/"),
+                        &CFString::from_str("apple_desktop"),
+                        std::ptr::null_mut(),
+                    ));
+                    let path = CFString::from_str(&format!("apple_desktop:{key}"));
+                    assert!(metadata.set_value_with_path(None, &path, &text));
+                }
+                file.add_image_and_metadata(&picture, Some(&metadata), None);
+            }
+            file.finalize().then(|| out.to_vec())
+        }
+    }
+
+    #[test]
+    fn a_file_with_two_pictures_gives_the_one_marked_for_the_appearance() {
+        let both = [(64, 40, RED), (64, 40, BLUE)];
+        let usual = mark(&int(0), &int(1));
+        let swapped = mark(&int(1), &int(0));
+        let nested = format!("<dict><key>ap</key>{usual}</dict>");
+        let outside = mark(&int(2), &int(99));
+        let half = mark(&int(1), "<string>?</string>");
+        // The mark, and the colours for light and for dark.
+        let cases = [
+            (Some(("apr", usual.as_str())), RED, BLUE),
+            (Some(("apr", &swapped)), BLUE, RED),
+            (Some(("solar", &nested)), RED, BLUE),
+            (Some(("h24", &nested)), RED, BLUE),
+            // No mark, or none that can be used: the main picture.
+            (None, RED, RED),
+            (Some(("other", &usual)), RED, RED),
+            (Some(("apr", &outside)), RED, RED),
+            (Some(("apr", "<array/>")), RED, RED),
+            (Some(("apr", &half)), BLUE, RED),
+        ];
+        for kind in ["public.heic", "public.tiff"] {
+            for (mark, light, dark) in cases {
+                let Some(file) = pictures(kind, &both, mark) else {
+                    // Not every (virtual) Mac can write HEIC.
+                    assert_eq!(kind, "public.heic");
+                    continue;
+                };
+                for (appearance, expected) in
+                    [(Some(Light), light), (Some(Dark), dark), (None, RED)]
+                {
+                    let img = super::decode(&file, &Limits::DEFAULT, appearance).unwrap();
+                    close(&img.rgb[..3], expected, 12);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_size_limit_is_for_the_picture_taken_and_the_main_one_stands_in() {
+        let tight = Limits {
+            max_side: 100,
+            ..Limits::DEFAULT
+        };
+        let file = |first, second| {
+            let mark = mark(&int(0), &int(1));
+            pictures("public.tiff", &[first, second], Some(("apr", &mark))).unwrap()
+        };
+        let (small, large) = ((64, 40, RED), (160, 100, BLUE));
+        let take =
+            |file: &[u8], a| super::decode(file, &tight, Some(a)).map(|i| i.rgb[..3].to_vec());
+        // The main picture is too large, the one to take is not.
+        let img = take(&file(large, small), Dark).unwrap();
+        close(&img, RED, 12);
+        assert_eq!(take(&file(large, small), Light), Err(Unavailable::TooLarge));
+        // The other way round: better the main one than none.
+        let img = take(&file(small, large), Dark).unwrap();
+        close(&img, RED, 12);
+        assert_eq!(take(&file(large, large), Dark), Err(Unavailable::TooLarge));
+    }
+
+    /// Two pictures, the second for dark (macOS 14 to 26).
+    #[test]
+    fn sonoma_of_this_mac_is_darker_in_the_dark() {
+        let path = Path::new("/System/Library/Desktop Pictures/Sonoma.heic");
+        if !path.exists() {
+            return;
+        }
+        let bytes = read_limited(path, super::super::MAX_FILE_BYTES).unwrap();
+        let brightness = |appearance| {
+            let img = super::decode(&bytes, &Limits::DEFAULT, appearance).unwrap();
+            img.rgb.iter().map(|v| u64::from(*v)).sum::<u64>() / img.rgb.len() as u64
+        };
+        let [light, dark, main] = [Some(Light), Some(Dark), None].map(brightness);
+        assert!(dark + 20 < light, "{dark} and {light}");
+        assert_eq!(main, light);
+    }
+
+    #[test]
+    fn a_madesktop_file_leads_to_the_version_next_to_its_thumbnail() {
+        let dir = std::env::temp_dir().join(format!("rk-madesktop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The guard resolves links, and the temporary folder is behind one.
+        let dir = std::fs::canonicalize(dir).unwrap();
+        let thumbnail = dir.join("Lake.heic");
+        let pointer = dir.join("Lake.madesktop");
+        let text = format!(
+            "<dict><key>thumbnailPath</key><string>{}</string></dict>",
+            thumbnail.display()
+        );
+        std::fs::write(&pointer, plist(&text)).unwrap();
+        for name in ["Lake.heic", "Lake Light.heic"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let source = |appearance| madesktop_source(&pointer, appearance, guard);
+        assert_eq!(source(Some(Light)), Ok(dir.join("Lake Light.heic")));
+        // Without a dark version, or with something else of that name.
+        assert_eq!(source(Some(Dark)), Ok(thumbnail.clone()));
+        std::fs::create_dir(dir.join("Lake Dark.heic")).unwrap();
+        assert_eq!(source(Some(Dark)), Ok(thumbnail.clone()));
+        std::fs::remove_dir(dir.join("Lake Dark.heic")).unwrap();
+        std::fs::write(dir.join("Lake Dark.heic"), b"x").unwrap();
+        assert_eq!(source(Some(Dark)), Ok(dir.join("Lake Dark.heic")));
+        assert_eq!(source(None), Ok(thumbnail));
+        std::fs::write(&pointer, b"garbage").unwrap();
+        assert_eq!(source(Some(Dark)), Err(Unavailable::Unreadable));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn madesktop_versions_go_through_the_guard() {
+        let dir = std::env::temp_dir().join(format!("rk-madesktop2-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pointer = dir.join("Lake.madesktop");
+        let thumbnail = dir.join("Lake.heic");
+        let dark = dir.join("Lake Dark.heic");
+        let text = format!(
+            "<dict><key>thumbnailPath</key><string>{}</string></dict>",
+            thumbnail.display()
+        );
+        std::fs::write(&pointer, plist(&text)).unwrap();
+        // Both exist, so only the guard can keep them from being used.
+        std::fs::write(&thumbnail, b"x").unwrap();
+        std::fs::write(&dark, b"x").unwrap();
+        let source = |refused: &[&PathBuf]| {
+            madesktop_source(&pointer, Some(Dark), |path| {
+                if refused.iter().any(|r| *r == path) {
+                    Err(Unavailable::Protected)
+                } else {
+                    Ok(path.to_path_buf())
+                }
+            })
+        };
+        assert_eq!(source(&[]), Ok(dark.clone()));
+        assert_eq!(source(&[&dark]), Ok(thumbnail.clone()));
+        assert_eq!(source(&[&thumbnail]), Ok(dark.clone()));
+        assert_eq!(source(&[&dark, &thumbnail]), Err(Unavailable::Protected));
+        // What the guard resolved the path to is what is read.
+        let resolved = dir.join("elsewhere.heic");
+        std::fs::write(&resolved, b"x").unwrap();
+        assert_eq!(
+            madesktop_source(&pointer, Some(Dark), |_| Ok(resolved.clone())),
+            Ok(resolved.clone())
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Through [`check_source`]: from the pointer file to the picture.
+    #[test]
+    fn a_madesktop_file_shows_the_version_for_the_appearance() {
+        use super::super::{Check, check_source};
+
+        let dir = std::env::temp_dir().join(format!("rk-madesktop3-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pointer = dir.join("Lake.madesktop");
+        let text = format!(
+            "<dict><key>thumbnailPath</key><string>{}/Lake.heic</string></dict>",
+            dir.display()
+        );
+        std::fs::write(&pointer, plist(&text)).unwrap();
+        let both = [120, 120, 120];
+        for (name, colour) in [("Lake", both), ("Lake Light", RED), ("Lake Dark", BLUE)] {
+            // The decoder goes by the content, not by the name.
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::RgbImage::from_pixel(64, 40, image::Rgb(colour))
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            std::fs::write(dir.join(format!("{name}.heic")), png.get_ref()).unwrap();
+        }
+        for (forced, name, colour) in [
+            (Light, "Lake Light.heic", RED),
+            (Dark, "Lake Dark.heic", BLUE),
+        ] {
+            let located = Located::File {
+                path: pointer.clone(),
+                decoder: Decoder::System,
+            };
+            let Check::Updated { sig, wallpaper } = check_source(Some(located), None, Some(forced))
+            else {
+                panic!("nothing to compare with, so it has to be read");
+            };
+            assert!(sig.unwrap().path.ends_with(name));
+            close(&wallpaper.unwrap().thumb.rgb()[..3], colour, 2);
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_system_setting_is_dark_only_if_it_says_so() {
+        let setting = |stored: Option<&str>| {
+            appearance_setting(|key| match key {
+                "AppleInterfaceStyle" => stored.map(str::to_owned),
+                // Any other key would hold the opposite.
+                _ if stored.is_some_and(|s| s.eq_ignore_ascii_case("dark")) => None,
+                _ => Some("Dark".to_owned()),
+            })
+        };
+        assert_eq!(setting(Some("Dark")), Dark);
+        assert_eq!(setting(Some("dark")), Dark);
+        assert_eq!(setting(None), Light);
+        for other in ["", "Light", "Darker", "1"] {
+            assert_eq!(setting(Some(other)), Light, "{other}");
+        }
+    }
+
+    #[test]
+    fn a_fixed_version_goes_before_the_test_file_and_that_before_the_system() {
+        let home = std::env::temp_dir().join(format!("rk-fixed-{}", std::process::id()));
+        let file = home.join(INDEX);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let guard = |path: &Path| Ok(path.to_path_buf());
+        let choose =
+            |forced, system| appearance_in(Path::new(LAKE), forced, Some(&home), guard, || system);
+        let store = |options: &str| {
+            let photo = entry("Desktop", &image("imageFile", PHOTO));
+            std::fs::write(&file, index(&with_options(&photo, options), &[])).unwrap();
+        };
+
+        for (id, fixed, other) in [("dark", Dark, Light), ("light", Light, Dark)] {
+            store(&style(id));
+            assert_eq!(choose(Some(other), other), fixed);
+            assert_eq!(choose(None, other), fixed);
+        }
+        // Not read where the guard or the lack of a home folder forbids it.
+        store(&style("dark"));
+        let refuse = |_: &Path| Err(Unavailable::Protected);
+        let lake = Path::new(LAKE);
+        assert_eq!(
+            appearance_in(lake, None, Some(&home), refuse, || Light),
+            Light
+        );
+        assert_eq!(appearance_in(lake, None, None, guard, || Light), Light);
+
+        // Nothing fixed, then nothing stored at all.
+        store(&style("dynamic"));
+        for _ in 0..2 {
+            for (one, other) in [(Dark, Light), (Light, Dark)] {
+                assert_eq!(choose(Some(one), other), one);
+                assert_eq!(choose(None, one), one);
+            }
+            let _ = std::fs::remove_file(&file);
+        }
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    const LAKE: &str = "/Users/me/Pictures/a b.jpg";
+    const DYNAMIC: &str = "com.apple.wallpaper.choice.dynamic";
+
+    #[test]
+    fn a_fixed_version_counts_only_for_the_wallpaper_shown() {
+        let fixed = |choice: &str, options: &str, path: &str| {
+            let desktop = with_options(&entry("Desktop", choice), options);
+            fixed_in(&index(&desktop, &[]), Path::new(path))
+        };
+        let photo = image("imageFile", PHOTO);
+        for (id, expected) in [
+            ("light", Some(Light)),
+            ("dark", Some(Dark)),
+            ("dynamic", None),
+            ("automatic", None),
+            ("", None),
+        ] {
+            assert_eq!(fixed(&photo, &style(id), LAKE), expected, "{id}");
+            assert_eq!(fixed(&older_image(PHOTO), &style(id), LAKE), expected);
+        }
+        assert_eq!(fixed(&photo, "", LAKE), None);
+        assert_eq!(
+            fixed(&photo, "<key>style</key><string>dark</string>", LAKE),
+            None
+        );
+        // Another picture is shown.
+        assert_eq!(
+            fixed(&photo, &style("dark"), "/Users/me/Pictures/c.jpg"),
+            None
+        );
+        assert_eq!(
+            fixed(&image("imageFolder", PHOTO), &style("dark"), LAKE),
+            None
+        );
+
+        let stock_path = "/System/Library/CoreServices/DefaultDesktop.heic";
+        assert_eq!(fixed(&stock(), &style("dark"), stock_path), Some(Dark));
+        assert_eq!(fixed(&stock(), &style("dark"), LAKE), None);
+
+        // A picture of the system that is downloaded: the choice names the
+        // pointer file, the system the picture.
+        let dome = "<dict><key>relative</key>\
+             <string>file:///System/Library/Desktop%20Pictures/Dome.madesktop</string></dict>";
+        let config =
+            format!("<key>type</key><string>systemDesktopPicture</string><key>url</key>{dome}");
+        let newer = chosen(DYNAMIC, &config, "");
+        let older = |style| chosen(DYNAMIC, &format!("<key>style</key>{}", int(style)), dome);
+        let pointer = "/System/Library/Desktop Pictures/Dome.madesktop";
+        let downloaded =
+            "/Users/me/Library/Application Support/com.apple.mobileAssetDesktop/Dome.heic";
+        for path in [pointer, downloaded] {
+            assert_eq!(fixed(&newer, &style("dark"), path), Some(Dark));
+            assert_eq!(fixed(&newer, "", path), None);
+            // Before macOS 26 it was part of the choice.
+            assert_eq!(fixed(&older(1), "", path), None);
+            assert_eq!(fixed(&older(2), "", path), Some(Light));
+            assert_eq!(fixed(&older(3), "", path), Some(Dark));
+            assert_eq!(fixed(&older(3), &style("dynamic"), path), None);
+        }
+        for path in [
+            "/Users/me/Pictures/Dome.heic",
+            &downloaded.replace("Dome", "Peak"),
+        ] {
+            assert_eq!(fixed(&newer, &style("dark"), path), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn desktops_that_differ_leave_it_to_the_system() {
+        let photo =
+            |options: &str| with_options(&entry("Desktop", &image("imageFile", PHOTO)), options);
+        let fixed = |screens: &[String]| fixed_in(&index("", screens), Path::new(LAKE));
+        let (dark, light) = (photo(&style("dark")), photo(&style("light")));
+        assert_eq!(fixed(&[dark.clone(), dark.clone()]), Some(Dark));
+        assert_eq!(fixed(&[dark.clone(), light]), None);
+        assert_eq!(fixed(&[dark.clone(), photo("")]), None);
+        assert_eq!(fixed(&[photo(""), dark.clone()]), None);
+        // Desktops with other wallpapers have no say.
+        let other = with_options(&entry("Desktop", &stock()), &style("light"));
+        assert_eq!(fixed(&[other.clone(), dark.clone()]), Some(Dark));
+        assert_eq!(fixed(&[other]), None);
+        // Nor has the screen saver.
+        let idle = dark.replace("<key>Desktop</key>", "<key>Idle</key>");
+        assert_eq!(fixed(&[idle]), None);
+
+        for damaged in [&b"garbage"[..], b"", &index(&dark, &[])[..200]] {
+            assert_eq!(fixed_in(damaged, Path::new(LAKE)), None);
+        }
+        let damaged = dark.replace(
+            "<key>EncodedOptionValues</key><data>",
+            "<key>EncodedOptionValues</key><data>AAAA",
+        );
+        assert_eq!(fixed(&[damaged]), None);
+        assert_eq!(fixed(&[]), None);
+    }
+
+    /// Through the whole chain, with the test overrides L05 and L12.
+    #[tokio::test]
+    async fn a_change_of_appearance_is_noticed_and_reported_only_if_it_shows() {
+        use super::super::{Overrides, WallpaperWatcher};
+
+        let dir = std::env::temp_dir().join(format!("rk-appearance-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, setting) = (dir.join("wall.heic"), dir.join("setting"));
+        let mark = mark(&int(0), &int(1));
+        // Decided by the content, so a TIFF will do where HEIC cannot be written.
+        let write = |list: &[(u32, u32, [u8; 3])]| {
+            let marked = Some(("apr", mark.as_str()));
+            let bytes = pictures("public.heic", list, marked)
+                .or_else(|| pictures("public.tiff", list, marked));
+            std::fs::write(&file, bytes.unwrap()).unwrap();
+        };
+        let set = |text: &str| std::fs::write(&setting, text).unwrap();
+        let watcher = || WallpaperWatcher {
+            overrides: Overrides {
+                file: Some(file.clone()),
+                appearance: Some(setting.clone()),
+                ..Overrides::default()
+            },
+            ..WallpaperWatcher::default()
+        };
+        let first_pixel = |w: Option<Option<super::super::Wallpaper>>| {
+            w.unwrap().unwrap().thumb.rgb()[..3].to_vec()
+        };
+
+        write(&[(64, 40, RED), (64, 40, BLUE)]);
+        set("light");
+        let mut two = watcher();
+        close(&first_pixel(two.poll().await), RED, 12);
+        assert_eq!(two.poll().await, None);
+        set("dark");
+        close(&first_pixel(two.poll().await), BLUE, 12);
+        assert_eq!(two.poll().await, None);
+        set("light");
+        close(&first_pixel(two.poll().await), RED, 12);
+
+        write(&[(64, 40, RED)]);
+        let mut one = watcher();
+        close(&first_pixel(one.poll().await), RED, 12);
+        let before = one.sig.clone();
+        set("dark");
+        assert_eq!(one.poll().await, None);
+        // It was looked at again, with nothing to report.
+        assert_ne!(one.sig, before);
+        assert_eq!(one.sig.as_ref().unwrap().appearance, Some(Dark));
         let _ = std::fs::remove_dir_all(dir);
     }
 

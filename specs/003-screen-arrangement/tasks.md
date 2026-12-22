@@ -376,6 +376,27 @@ description: "屏幕排列画布 的任务清单"
 - [x] T117 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 状态（2026-12-22）：没有必须修的问题；建议修的两处已修，见 `acceptance.md` 11.6
 
+### 缺陷：深色模式下显示浅色那张（2026-12-22，spec US2 场景 8、FR-029）
+
+自检：作者文件 5 个（T119–T121、T125、T126），验收条件 1 条（T122），编号连续。
+
+- [x] T119 [US2] 按系统外观与用户的固定选择取浅色或深色那张，含单元测试，`roamkey/src/wallpaper/macos.rs`
+  - 状态（2026-12-22）：已实现（Opus），主 Agent 读过差异；按复核意见补了测试
+- [x] T120 [US2] 来源签名带上外观，KDE 壁纸包的深色图，L12 测试开关，含单元测试，`roamkey/src/wallpaper.rs`（依赖 T119）
+  - 状态（2026-12-22）：已实现（Opus），主 Agent 读过差异；按复核意见补了测试
+- [x] T121 [US2] 把 L12 传给隔离实例，`scripts/dev-instance.sh`
+  - 状态（2026-12-22）：已实现，隔离实例实测用到
+- [x] T122 [US2] 验证 US2 场景 8（两种外观各取对的那张，切换后 1 分钟内更新）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过：12.5 秒、14.0 秒更新，见 `acceptance.md` 12.1–12.3；用测试开关代替切换系统外观
+- [x] T123 质量门：`cargo fmt`、`cargo clippy`、`cargo test`、Windows 交叉检查；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 12.4
+- [x] T124 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：没有必须修的问题；建议修的两处测试缺口已补，见 `acceptance.md` 12.5
+- [x] T125 [P] [US2] 更新壁纸说明，`DOC.md`、`README.md`（同一处规则的两份说明）
+  - 状态（2026-12-22）：已更新
+- [x] T126 [P] [US2] 更新未发布一节，`roamkey/CHANGELOG.md`
+  - 状态（2026-12-22）：已更新
+
 ---
 
 ## Dependencies & Execution Order

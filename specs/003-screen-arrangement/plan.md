@@ -313,6 +313,17 @@ Windows 指用户提供的那台 Windows 11 电脑，它是用户的打包机：
 - 验证 T109–T115 由主 Agent 做，另请一个没有参与实施的子代理复核。
 - 同一目录里另有会话在改 `roamkey/src/service.rs`、`roamkey/CHANGELOG.md`：改动只加不挪，提交时只带自己的部分。
 
+### 补充：跟随浅色与深色外观（2026-12-22）
+
+| 文件 | 改动 | 任务 |
+| --- | --- | --- |
+| `roamkey/src/wallpaper/macos.rs` | 读系统外观、壁纸文件里的浅深标记、用户的固定选择 | T119 |
+| `roamkey/src/wallpaper.rs` | 签名带外观；KDE；测试开关 L12 | T120 |
+| `scripts/dev-instance.sh` | 传 L12 | T121 |
+| `DOC.md`、`README.md`、`roamkey/CHANGELOG.md` | 说明 | T125、T126 |
+
+网络与前后台格式都不变，主控端不用改：被控端换了图，走的是已有的更新路径。
+
 ## Complexity Tracking
 
 | 项目 | 为什么需要 | 更简单的做法为什么不行 |

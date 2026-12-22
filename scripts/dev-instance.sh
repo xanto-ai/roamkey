@@ -44,6 +44,9 @@ usage() {
                     可选，传给实例：把这张图当作本机壁纸（仅供测试）。
   ROAMKEY_NO_WALLPAPER
                     可选，传给实例：当作取不到壁纸，广播里不带壁纸色块（仅供测试）。
+  ROAMKEY_TEST_APPEARANCE
+                    可选，传给实例：一个文件的路径，内容是 light 或 dark，每次检查壁纸时重新读，
+                    代替系统外观（仅供测试，L12）。
   ROAMKEY_TEST_DROP_DIR / ROAMKEY_FAKE_CLIPBOARD / ROAMKEY_TEST_FILE_LOG
                     可选，原样传给实例（L09、L10、L11）。设了 ROAMKEY_FAKE_CLIPBOARD 时不加
                     ROAMKEY_NO_CLIPBOARD=1，start 改为在日志里确认假剪贴板那一句，
@@ -203,7 +206,7 @@ cmd_start() {
     local extra_env=()
     local v
     for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
-        ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
+        ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_TEST_APPEARANCE ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
         ROAMKEY_LOG_LEVEL ROAMKEY_TEST_DROP_DIR ROAMKEY_FAKE_CLIPBOARD ROAMKEY_TEST_FILE_LOG; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done

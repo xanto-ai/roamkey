@@ -5,9 +5,9 @@
 //!
 //! The service owns one [`WallpaperWatcher`] and calls
 //! [`WallpaperWatcher::poll`] every [`POLL_INTERVAL`]. A poll looks up
-//! where the wallpaper comes from, compares the source signature (path
-//! plus modification time) with the previous one, and only reads and
-//! decodes the file when it changed. Everything that touches the disk or
+//! where the wallpaper comes from, compares the source signature (path,
+//! modification time and light or dark) with the previous one, and only
+//! reads and decodes the file when it changed. Everything that touches the disk or
 //! decodes runs on the blocking pool.
 //!
 //! Privacy (managed derivation T8): on macOS, opening a file in the
@@ -45,6 +45,9 @@ mod windows;
 pub(crate) const WALLPAPER_FILE_ENV: &str = "ROAMKEY_WALLPAPER_FILE";
 /// Test-only: behave as if no wallpaper can be read (contracts L06).
 pub(crate) const NO_WALLPAPER_ENV: &str = "ROAMKEY_NO_WALLPAPER";
+/// Test-only: a file saying `light` or `dark`, read at every poll and used
+/// in place of the system setting (contracts L12).
+pub(crate) const TEST_APPEARANCE_ENV: &str = "ROAMKEY_TEST_APPEARANCE";
 
 /// How often the service should call [`WallpaperWatcher::poll`] (R10).
 pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(20);
@@ -103,18 +106,28 @@ pub(crate) enum Unavailable {
     DecodeFailed,
 }
 
+/// Which version of a wallpaper that has two is on the desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Appearance {
+    Light,
+    Dark,
+}
+
 /// Wallpaper source signature: when it is unchanged the file is not
 /// decoded again (R10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SourceSig {
     path: PathBuf,
     modified: Option<SystemTime>,
+    /// Set where one file may hold both versions.
+    appearance: Option<Appearance>,
 }
 
 /// Which decoder a located file goes through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Decoder {
-    /// `image` crate (JPEG, PNG, BMP): Windows, Linux and the L05 file.
+    /// `image` crate (JPEG, PNG, BMP): Windows, Linux and the L05 file
+    /// unless that is an HEIC on macOS.
     Image,
     /// The system decoder (macOS, includes HEIC).
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -133,6 +146,8 @@ enum Located {
 struct Overrides {
     file: Option<PathBuf>,
     disabled: bool,
+    /// The file named by L12.
+    appearance: Option<PathBuf>,
 }
 
 impl Overrides {
@@ -140,21 +155,36 @@ impl Overrides {
         Self::from_values(
             std::env::var_os(WALLPAPER_FILE_ENV),
             std::env::var_os(NO_WALLPAPER_ENV),
+            std::env::var_os(TEST_APPEARANCE_ENV),
         )
     }
 
     /// L05 wins over L06; empty values count as unset.
-    fn from_values(file: Option<OsString>, disabled: Option<OsString>) -> Self {
-        let file = file.filter(|v| !v.is_empty()).map(PathBuf::from);
+    fn from_values(
+        file: Option<OsString>,
+        disabled: Option<OsString>,
+        appearance: Option<OsString>,
+    ) -> Self {
+        let path = |v: Option<OsString>| v.filter(|v| !v.is_empty()).map(PathBuf::from);
+        let file = path(file);
         let disabled = file.is_none() && disabled.is_some_and(|v| !v.is_empty());
-        Self { file, disabled }
+        Self {
+            file,
+            disabled,
+            appearance: path(appearance),
+        }
     }
 
     fn located(&self) -> Option<Located> {
         if let Some(path) = &self.file {
+            let system = cfg!(target_os = "macos") && has_extension(path, &["heic", "heif"]);
             return Some(Located::File {
                 path: path.clone(),
-                decoder: Decoder::Image,
+                decoder: if system {
+                    Decoder::System
+                } else {
+                    Decoder::Image
+                },
             });
         }
         self.disabled
@@ -183,7 +213,7 @@ pub(crate) struct WallpaperWatcher {
 }
 
 impl WallpaperWatcher {
-    /// Reads the test overrides (L05, L06) once.
+    /// Reads the test overrides (L05, L06, L12) once.
     pub(crate) fn new() -> Self {
         Self {
             overrides: Overrides::from_env(),
@@ -202,26 +232,31 @@ impl WallpaperWatcher {
     pub(crate) async fn poll(&mut self) -> Option<Option<Wallpaper>> {
         let located = self.overrides.located().or_else(locate_on_caller_thread);
         let prev = self.sig.clone();
-        let check =
-            match tokio::task::spawn_blocking(move || check_source(located, prev.as_ref())).await {
-                Ok(check) => check,
-                Err(e) => {
-                    log::warn!("wallpaper: check task failed: {e}");
-                    return None;
-                }
-            };
+        let test_appearance = self.overrides.appearance.clone();
+        let check = tokio::task::spawn_blocking(move || {
+            let forced = test_appearance.as_deref().and_then(read_appearance);
+            check_source(located, prev.as_ref(), forced)
+        });
+        let check = match check.await {
+            Ok(check) => check,
+            Err(e) => {
+                log::warn!("wallpaper: check task failed: {e}");
+                return None;
+            }
+        };
         let first = !self.polled;
         self.polled = true;
         match check {
             Check::Unchanged => first.then(|| self.wallpaper.clone()),
             Check::Updated { sig, wallpaper } => {
+                let changed = first || wallpaper.as_ref().ok() != self.wallpaper.as_ref();
                 match &wallpaper {
+                    Ok(_) if !changed => log::debug!("wallpaper: read again, looks the same"),
                     Ok(w) => log::info!("wallpaper: updated, {:?}", w.picture),
                     Err(reason) => log::info!("wallpaper: not available ({reason:?})"),
                 }
                 self.sig = sig;
                 let wallpaper = wallpaper.ok();
-                let changed = first || wallpaper != self.wallpaper;
                 self.wallpaper = wallpaper;
                 changed.then(|| self.wallpaper.clone())
             }
@@ -240,33 +275,56 @@ fn locate_on_caller_thread() -> Option<Located> {
     None
 }
 
-/// The lookup that may block (runs on the blocking pool).
-fn locate_blocking() -> Located {
+/// The lookup that may block (runs on the blocking pool). `forced` replaces
+/// the system's light or dark setting (L12).
+fn locate_blocking(forced: Option<Appearance>) -> Located {
     #[cfg(windows)]
     {
+        // Windows has no wallpapers with two versions.
+        let _ = forced;
         windows::locate()
     }
     #[cfg(not(windows))]
     {
         if cfg!(target_os = "linux") {
-            linux_locate()
+            linux_locate(forced)
         } else {
             Located::None(Unavailable::LookupFailed)
         }
     }
 }
 
+/// The content of the L12 file; `None` if it is unusable. Blocking.
+fn read_appearance(path: &Path) -> Option<Appearance> {
+    let bytes = read_limited(path, 64).ok()?;
+    match std::str::from_utf8(&bytes).ok()?.trim() {
+        "light" => Some(Appearance::Light),
+        "dark" => Some(Appearance::Dark),
+        _ => None,
+    }
+}
+
 /// Blocking: resolve, guard, compare the signature and decode if needed.
-fn check_source(located: Option<Located>, prev: Option<&SourceSig>) -> Check {
+/// `forced` replaces the system's light or dark setting (L12).
+fn check_source(
+    located: Option<Located>,
+    prev: Option<&SourceSig>,
+    forced: Option<Appearance>,
+) -> Check {
     let unavailable = |reason| Check::Updated {
         sig: None,
         wallpaper: Err(reason),
     };
-    let (path, decoder) = match located.unwrap_or_else(locate_blocking) {
+    let (path, decoder) = match located.unwrap_or_else(|| locate_blocking(forced)) {
         Located::File { path, decoder } => (path, decoder),
         Located::None(reason) => return unavailable(reason),
     };
     log::debug!("wallpaper: source {}", path.display());
+    #[cfg(target_os = "macos")]
+    let appearance = (decoder == Decoder::System).then(|| macos::appearance_of(&path, forced));
+    // Elsewhere the two versions are separate files.
+    #[cfg(not(target_os = "macos"))]
+    let appearance = None;
     #[cfg(target_os = "macos")]
     let path = if decoder == Decoder::System && macos::is_default_desktop(&path) {
         // Also what the system names when it cannot tell the real picture.
@@ -284,24 +342,22 @@ fn check_source(located: Option<Located>, prev: Option<&SourceSig>) -> Check {
     #[cfg(target_os = "macos")]
     let path = if has_extension(&path, &["madesktop"]) {
         // A pointer file; the picture it names goes through the guard too.
-        match macos::madesktop_target(&path).ok_or(Unavailable::Unreadable) {
-            Ok(target) => match guard(&target) {
-                Ok(target) => target,
-                Err(reason) => return unavailable(reason),
-            },
+        match macos::madesktop_source(&path, appearance, guard) {
+            Ok(target) => target,
             Err(reason) => return unavailable(reason),
         }
     } else {
         path
     };
     let sig = match signature(&path) {
-        Ok(sig) => sig,
+        Ok(sig) => SourceSig { appearance, ..sig },
         Err(reason) => return unavailable(reason),
     };
     if prev == Some(&sig) {
         return Check::Unchanged;
     }
-    let wallpaper = read_limited(&path, MAX_FILE_BYTES).and_then(|bytes| decode(&bytes, decoder));
+    let wallpaper =
+        read_limited(&path, MAX_FILE_BYTES).and_then(|bytes| decode(&bytes, decoder, appearance));
     if let Err(reason) = &wallpaper {
         log::debug!("wallpaper: {} not usable: {reason:?}", path.display());
     }
@@ -335,11 +391,17 @@ fn guard(path: &Path) -> Result<PathBuf, Unavailable> {
     }
 }
 
-fn decode(bytes: &[u8], decoder: Decoder) -> Result<Wallpaper, Unavailable> {
+/// `appearance`: which version to take from a file that has two.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+fn decode(
+    bytes: &[u8],
+    decoder: Decoder,
+    appearance: Option<Appearance>,
+) -> Result<Wallpaper, Unavailable> {
     let image = match decoder {
         Decoder::Image => decode_with_image(bytes, &Limits::DEFAULT)?,
         #[cfg(target_os = "macos")]
-        Decoder::System => macos::decode(bytes, &Limits::DEFAULT)?,
+        Decoder::System => macos::decode(bytes, &Limits::DEFAULT, appearance)?,
         #[cfg(not(target_os = "macos"))]
         Decoder::System => return Err(Unavailable::DecodeFailed),
     };
@@ -469,6 +531,7 @@ fn signature(path: &Path) -> Result<SourceSig, Unavailable> {
     Ok(SourceSig {
         path: path.to_path_buf(),
         modified: meta.modified().ok(),
+        appearance: None,
     })
 }
 
@@ -833,13 +896,77 @@ fn pick_kde_package_image(names: &[String]) -> Option<String> {
 }
 
 #[cfg(not(windows))]
+/// The picture to use from the KDE wallpaper package `dir`: for a dark
+/// desktop one of `contents/images_dark` if there is any.
+fn kde_package_image(dir: &Path, appearance: Appearance) -> Result<PathBuf, Unavailable> {
+    let pick = |folder: &str| {
+        let folder = dir.join("contents").join(folder);
+        let names: Vec<String> = fs::read_dir(&folder)
+            .map_err(|_| Unavailable::Unreadable)?
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .collect();
+        pick_kde_package_image(&names)
+            .map(|name| folder.join(name))
+            .ok_or(Unavailable::UnsupportedKind)
+    };
+    match appearance {
+        Appearance::Dark => pick("images_dark").or_else(|_| pick("images")),
+        Appearance::Light => pick("images"),
+    }
+}
+
+#[cfg(not(windows))]
+/// Split off what recent versions of Plasma append to `Image=` for a
+/// package with two versions: `#light` or `#dark` for a fixed choice,
+/// `#day-night` for a change by time of day (treated as no choice).
+fn split_kde_variant(image: &str) -> (&str, Option<Appearance>) {
+    match image.rsplit_once('#') {
+        Some((image, "light")) => (image, Some(Appearance::Light)),
+        Some((image, "dark")) => (image, Some(Appearance::Dark)),
+        Some((image, "day-night")) => (image, None),
+        _ => (image, None),
+    }
+}
+
+#[cfg(not(windows))]
+/// Whether the colours in `kdeglobals` are dark, judged as Plasma does for
+/// wallpapers: the grey value (`qGray`) of the window background is below
+/// 192 (plasma-workspace, `wallpapers/image/plugin/utils/mediaproxy.cpp`,
+/// `MediaProxy::isDarkColorScheme`; the same in 5.27, 6.5 and master).
+/// Without colours in the file Plasma's own default applies, a light one.
+fn kde_appearance(kdeglobals: &str) -> Appearance {
+    let mut in_window_colours = false;
+    let mut background = None;
+    for line in kdeglobals.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_window_colours = line == "[Colors:Window]";
+        } else if let (true, Some((key, value))) = (in_window_colours, line.split_once('=')) {
+            if key.trim() == "BackgroundNormal" {
+                background = Some(value);
+            }
+        }
+    }
+    let rgb: Vec<u32> = background
+        .unwrap_or_default()
+        .split(',')
+        .map_while(|v| v.trim().parse::<u8>().ok())
+        .map(u32::from)
+        .collect();
+    match rgb[..] {
+        [r, g, b, ..] if (r * 11 + g * 16 + b * 5) / 32 < 192 => Appearance::Dark,
+        _ => Appearance::Light,
+    }
+}
+
+#[cfg(not(windows))]
 /// Linux lookup: KDE Plasma by config file, otherwise GNOME settings.
-fn linux_locate() -> Located {
+/// `forced` replaces KDE's light or dark setting (L12).
+fn linux_locate(forced: Option<Appearance>) -> Located {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
         .to_ascii_lowercase();
     let path = if desktop.contains("kde") {
-        kde_locate()
+        kde_locate(forced)
     } else {
         gnome_locate()
     };
@@ -882,12 +1009,18 @@ fn gnome_locate() -> Result<PathBuf, Unavailable> {
 }
 
 #[cfg(not(windows))]
-fn kde_locate() -> Result<PathBuf, Unavailable> {
+fn kde_locate(forced: Option<Appearance>) -> Result<PathBuf, Unavailable> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .ok_or(Unavailable::LookupFailed)?;
+    kde_locate_in(&config, forced)
+}
+
+#[cfg(not(windows))]
+/// [`kde_locate`] with the folder of the configuration files.
+fn kde_locate_in(config: &Path, forced: Option<Appearance>) -> Result<PathBuf, Unavailable> {
     let bytes = read_limited(
         &config.join("plasma-org.kde.plasma.desktop-appletsrc"),
         MAX_TEXT_BYTES,
@@ -897,18 +1030,18 @@ fn kde_locate() -> Result<PathBuf, Unavailable> {
         KdeWallpaper::Unsupported => return Err(Unavailable::UnsupportedKind),
         KdeWallpaper::NotSet => return Err(Unavailable::NotSet),
     };
-    let path = path_from_uri(&image).ok_or(Unavailable::UnsupportedKind)?;
+    let (image, fixed) = split_kde_variant(&image);
+    let path = path_from_uri(image).ok_or(Unavailable::UnsupportedKind)?;
     if !path.is_dir() {
         return Ok(path);
     }
-    let images = path.join("contents").join("images");
-    let names: Vec<String> = fs::read_dir(&images)
-        .map_err(|_| Unavailable::Unreadable)?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .collect();
-    pick_kde_package_image(&names)
-        .map(|name| images.join(name))
-        .ok_or(Unavailable::UnsupportedKind)
+    let appearance = fixed.or(forced).unwrap_or_else(|| {
+        read_limited(&config.join("kdeglobals"), MAX_TEXT_BYTES)
+            .map_or(Appearance::Light, |bytes| {
+                kde_appearance(&String::from_utf8_lossy(&bytes))
+            })
+    });
+    kde_package_image(&path, appearance)
 }
 
 #[cfg(test)]
@@ -936,6 +1069,10 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    fn decode(bytes: &[u8], decoder: Decoder) -> Result<Wallpaper, Unavailable> {
+        super::decode(bytes, decoder, None)
     }
 
     fn pixels(w: u32, h: u32) -> Vec<u8> {
@@ -1175,6 +1312,7 @@ mod tests {
                     path: PathBuf::new(),
                     decoder: Decoder::Image
                 }),
+                None,
                 None
             )
             .thumb_result(),
@@ -1376,7 +1514,7 @@ mod tests {
         WallpaperWatcher {
             overrides: Overrides {
                 file: Some(path.to_path_buf()),
-                disabled: false,
+                ..Overrides::default()
             },
             ..WallpaperWatcher::default()
         }
@@ -1458,6 +1596,11 @@ mod tests {
         let sa = signature(&a).unwrap();
         assert_eq!(signature(&a).unwrap(), sa);
         assert_ne!(signature(&b).unwrap(), sa);
+        let looks = [Appearance::Light, Appearance::Dark].map(|appearance| SourceSig {
+            appearance: Some(appearance),
+            ..sa.clone()
+        });
+        assert_ne!(looks[0], looks[1]);
         fs::File::options()
             .write(true)
             .open(&a)
@@ -1471,11 +1614,11 @@ mod tests {
 
     #[test]
     fn env_overrides_follow_contracts() {
-        let none = Overrides::from_values(None, None);
+        let none = Overrides::from_values(None, None, None);
         assert_eq!(none.located(), None);
-        let off = Overrides::from_values(None, Some("1".into()));
+        let off = Overrides::from_values(None, Some("1".into()), None);
         assert_eq!(off.located(), Some(Located::None(Unavailable::Disabled)));
-        let both = Overrides::from_values(Some("/tmp/w.png".into()), Some("1".into()));
+        let both = Overrides::from_values(Some("/tmp/w.png".into()), Some("1".into()), None);
         assert_eq!(
             both.located(),
             Some(Located::File {
@@ -1483,8 +1626,36 @@ mod tests {
                 decoder: Decoder::Image
             })
         );
-        let empty = Overrides::from_values(Some("".into()), Some("".into()));
+        let empty = Overrides::from_values(Some("".into()), Some("".into()), Some("".into()));
         assert_eq!(empty, Overrides::default());
+        // An HEIC needs the system decoder, which only macOS has.
+        for name in ["/tmp/w.heic", "/tmp/w.HEIF"] {
+            let heic = Overrides::from_values(Some(name.into()), None, None);
+            let decoder = if cfg!(target_os = "macos") {
+                Decoder::System
+            } else {
+                Decoder::Image
+            };
+            let path = name.into();
+            assert_eq!(heic.located(), Some(Located::File { path, decoder }));
+        }
+    }
+
+    #[test]
+    fn the_test_appearance_file_says_light_or_dark() {
+        let s = Scratch::new("appearance");
+        let path = s.0.join("appearance");
+        assert_eq!(read_appearance(&path), None);
+        for (text, expected) in [
+            ("light", Some(Appearance::Light)),
+            (" dark\n", Some(Appearance::Dark)),
+            ("", None),
+            ("blue", None),
+            (&"dark".repeat(100), None),
+        ] {
+            fs::write(&path, text).unwrap();
+            assert_eq!(read_appearance(&path), expected, "{text}");
+        }
     }
 
     // --- Windows helpers -----------------------------------------------
@@ -1663,5 +1834,144 @@ SlidePaths=/usr/share/wallpapers/
             Some("5120x2880.jpg")
         );
         assert_eq!(pick_kde_package_image(&["a.svg".to_string()]), None);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn kde_colours_are_dark_below_plasmas_limit() {
+        let colours = |window: &str| {
+            kde_appearance(&format!(
+                "[Colors:View]\nBackgroundNormal=1,1,1\n\n[Colors:Window]\n\
+                 BackgroundAlternate=1,1,1\nBackgroundNormal={window}\n\n\
+                 [Colors:Window][Inactive]\nBackgroundNormal=1,1,1\n[General]\nColorScheme=X\n"
+            ))
+        };
+        // Breeze Dark, just below the limit, with an opacity.
+        for dark in ["32,35,38", "191,191,191", "0, 0, 0", "32,35,38,255"] {
+            assert_eq!(colours(dark), Appearance::Dark, "{dark}");
+        }
+        // Breeze Light, at the limit, green counting most; unusable values.
+        for light in [
+            "239,240,241",
+            "192,192,192",
+            "150,255,150",
+            "",
+            "1,2",
+            "a,b,c",
+            "300,0,0",
+        ] {
+            assert_eq!(colours(light), Appearance::Light, "{light}");
+        }
+        for text in [
+            "",
+            "[Colors:Window]\n",
+            "BackgroundNormal=0,0,0",
+            "[[[\n=\n",
+        ] {
+            assert_eq!(kde_appearance(text), Appearance::Light, "{text}");
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn kde_packages_have_an_optional_dark_folder() {
+        let s = Scratch::new("kde");
+        let light = s.0.join("contents/images");
+        let dark = s.0.join("contents/images_dark");
+        let pick = |appearance| kde_package_image(&s.0, appearance);
+        assert_eq!(pick(Appearance::Dark), Err(Unavailable::Unreadable));
+        for (dir, names) in [
+            (&light, &["1920x1080.png", "3840x2160.png"][..]),
+            (&dark, &["readme.txt"][..]),
+        ] {
+            fs::create_dir_all(dir).unwrap();
+            for name in names {
+                fs::write(dir.join(name), b"x").unwrap();
+            }
+        }
+        // Nothing usable for the dark: the light one, as Plasma does.
+        assert_eq!(pick(Appearance::Dark), Ok(light.join("3840x2160.png")));
+        fs::write(dark.join("1920x1080.jpg"), b"x").unwrap();
+        fs::write(dark.join("2560x1440.jpg"), b"x").unwrap();
+        assert_eq!(pick(Appearance::Dark), Ok(dark.join("2560x1440.jpg")));
+        assert_eq!(pick(Appearance::Light), Ok(light.join("3840x2160.png")));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn kde_marks_a_fixed_version_behind_the_address() {
+        let uri = "file:///usr/share/wallpapers/Next/";
+        for (mark, expected) in [
+            ("", None),
+            ("#dark", Some(Appearance::Dark)),
+            ("#light", Some(Appearance::Light)),
+            ("#day-night", None),
+        ] {
+            let image = format!("{uri}{mark}");
+            assert_eq!(split_kde_variant(&image), (uri, expected));
+        }
+        let odd = "/home/a/pic #1.png";
+        assert_eq!(split_kde_variant(odd), (odd, None));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn kde_fixed_version_goes_before_the_test_file_and_that_before_the_colours() {
+        use Appearance::{Dark, Light};
+
+        let s = Scratch::new("kde-config");
+        let package = s.0.join("Next");
+        let [light, dark] = ["images", "images_dark"].map(|folder| {
+            let folder = package.join("contents").join(folder);
+            fs::create_dir_all(&folder).unwrap();
+            let image = folder.join("1920x1080.png");
+            fs::write(&image, b"x").unwrap();
+            image
+        });
+        let config = s.0.join("config");
+        fs::create_dir_all(&config).unwrap();
+        let locate = |image: &str, forced, colours: Option<&str>| {
+            fs::write(
+                config.join("plasma-org.kde.plasma.desktop-appletsrc"),
+                format!(
+                    "[Containments][1]\nlastScreen=0\nwallpaperplugin=org.kde.image\n\n\
+                     [Containments][1][Wallpaper][org.kde.image][General]\nImage={image}\n"
+                ),
+            )
+            .unwrap();
+            let kdeglobals = config.join("kdeglobals");
+            let _ = fs::remove_file(&kdeglobals);
+            if let Some(colours) = colours {
+                let text = format!("[Colors:Window]\nBackgroundNormal={colours}\n");
+                fs::write(&kdeglobals, text).unwrap();
+            }
+            kde_locate_in(&config, forced)
+        };
+        let next = format!("file://{}/", package.display());
+        let (light_colours, dark_colours) = (Some("239,240,241"), Some("32,35,38"));
+        for (mark, forced, colours, expected) in [
+            // Fixed: neither of the others has a say.
+            ("#dark", Some(Light), light_colours, &dark),
+            ("#dark", None, light_colours, &dark),
+            ("#light", Some(Dark), dark_colours, &light),
+            ("#light", None, dark_colours, &light),
+            // Not fixed.
+            ("", Some(Dark), light_colours, &dark),
+            ("", Some(Light), dark_colours, &light),
+            ("#day-night", Some(Dark), light_colours, &dark),
+            ("", None, dark_colours, &dark),
+            ("", None, light_colours, &light),
+            ("#day-night", None, dark_colours, &dark),
+            ("", None, None, &light),
+        ] {
+            assert_eq!(
+                locate(&format!("{next}{mark}"), forced, colours).as_ref(),
+                Ok(expected),
+                "{mark} {forced:?} {colours:?}"
+            );
+        }
+        // A plain picture has one version.
+        let plain = format!("file://{}", light.display());
+        assert_eq!(locate(&plain, Some(Dark), dark_colours), Ok(light));
     }
 }

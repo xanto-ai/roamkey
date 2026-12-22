@@ -400,13 +400,32 @@ hash of the bytes (0 becomes 1).
 
 **Re-announcing.** Besides the usual "only when the content changed" rule, a new
 wallpaper forces two more registrations 20 s and 40 s after the change, even if
-the content is the same. The service looks at the wallpaper source (path plus
-modification time) every 20 s and decodes only when it changed, so a new
-wallpaper reaches the host in about 20 s. The wallpaper is never read from the
+the content is the same. The service looks at the wallpaper source (path,
+modification time and light or dark) every 20 s and decodes only when it changed,
+so a new wallpaper reaches the host in about 20 s. The wallpaper is never read from the
 Desktop, Documents or Downloads folders, iCloud, other apps' containers or
 volumes under `/Volumes` and `/Network`, so that macOS does not show a
 permission prompt (`wallpaper::resolve_readable`); such a computer announces no
 `wp`.
+
+**Wallpapers with a light and a dark version.** The tile shows the version that is
+on the desktop, and follows a switch at the next look at the source.
+
+- *macOS.* The user's fixed choice from System Settings wins, otherwise the system
+  setting (`AppleInterfaceStyle`) decides. The choice is read from the wallpaper
+  `Index.plist`; if it cannot be read, or desktops with the same wallpaper differ,
+  the system setting is used. In an HEIC with several pictures the numbers of the
+  light and the dark one come from its `apple_desktop` metadata (`apr`, `h24`,
+  `solar`); without a usable mark the main picture is taken. For a `.madesktop`
+  file the `<name> Light` or `<name> Dark` picture next to its thumbnail is used if
+  there is one. Wallpapers that change with the time of day are not followed
+  through the day; only their light and dark pictures are used.
+- *KDE Plasma.* For a wallpaper package with `contents/images_dark`, a `#light` or
+  `#dark` at the end of the configured address wins; otherwise the window
+  background in `kdeglobals` decides, by the same rule as Plasma. Without colours
+  in that file it counts as light.
+- *GNOME* has a setting of its own for the dark picture, which is used. *Windows*
+  has no such wallpapers.
 
 The instance name is the host name plus the first 8 characters of the
 fingerprint, so two computers with the same host name, or two instances on one
@@ -1167,8 +1186,9 @@ act when set, and they are for verification only: do not set them in normal use.
 | `ROAMKEY_DUMMY_SCRIPT` | File the dummy capture backend reads instructions from |
 | `ROAMKEY_DUMMY_LOG` | File the dummy emulation backend appends every received event to |
 | `ROAMKEY_NO_CLIPBOARD` | Any non-empty value: the system clipboard is neither watched nor written, and file offers from peers are ignored. The log shows `clipboard disabled by ROAMKEY_NO_CLIPBOARD (test isolation)` |
-| `ROAMKEY_WALLPAPER_FILE` | Use this image as this computer's wallpaper (several instances on one computer can each use their own). Changing the file counts as a new wallpaper. Takes precedence over `ROAMKEY_NO_WALLPAPER` |
+| `ROAMKEY_WALLPAPER_FILE` | Use this image as this computer's wallpaper (several instances on one computer can each use their own). Changing the file counts as a new wallpaper. JPEG, PNG or BMP; on macOS also HEIC. Takes precedence over `ROAMKEY_NO_WALLPAPER` |
 | `ROAMKEY_NO_WALLPAPER` | Behave as if no wallpaper can be read: no `wp` in the announcement and no sharp picture to hosts |
+| `ROAMKEY_TEST_APPEARANCE` | Path of a file containing `light` or `dark`, read again at every look at the wallpaper and used in place of the system setting (macOS and KDE Plasma). A choice fixed by the user still wins; any other content is ignored |
 | `ROAMKEY_DUMMY_SCREEN` | Virtual desktop of the dummy backends, `<width>x<height>`; several screens are separated by `;` and carry an origin, for example `1920x1080` or `1920x1080@0,0;1280x800@1920,0`. A single screen may omit the origin; origins may be negative; screens must not overlap; spaces around the parts are ignored. An invalid value logs a warning and counts as not set. **Without it the whole virtual desktop is off** and the dummy backends behave as before |
 | `ROAMKEY_DUMMY_LOG_CURSOR` | `1`: the dummy emulation backend also logs a `cursor` line after every movement. Only acts together with `ROAMKEY_DUMMY_SCREEN` |
 
@@ -1237,7 +1257,7 @@ stays silent instead of playing the demo motion. The code is in
 
 `scripts/dev-instance.sh` passes `ROAMKEY_DEVICE_NAME`, `ROAMKEY_DUMMY_SCRIPT`,
 `ROAMKEY_DUMMY_LOG`, `ROAMKEY_WALLPAPER_FILE`, `ROAMKEY_NO_WALLPAPER`,
-`ROAMKEY_DUMMY_SCREEN`, `ROAMKEY_DUMMY_LOG_CURSOR` and `ROAMKEY_LOG_LEVEL` to the
+`ROAMKEY_TEST_APPEARANCE`, `ROAMKEY_DUMMY_SCREEN`, `ROAMKEY_DUMMY_LOG_CURSOR` and `ROAMKEY_LOG_LEVEL` to the
 instance when they are set and non-empty. It sets
 `ROAMKEY_NO_CLIPBOARD=1` for every instance by default: instances on one
 computer share its clipboard and, because new connections have clipboard and file
