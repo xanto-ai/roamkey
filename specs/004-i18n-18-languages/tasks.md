@@ -153,7 +153,7 @@ description: "界面支持 18 种语言 的任务清单"
 
 ## Phase 9: US4 验收——从右往左
 
-- [ ] T055 [US4] 场景 1（整体镜像）：G05；阿拉伯语全部截图逐张结论；U3 的结论
+- [x] T055 [US4] 场景 1（整体镜像）：G05；阿拉伯语全部截图逐张结论；U3 的结论
 - [ ] T056 [US4] 场景 2（画布不镜像、穿越方向一致）：G05 的横坐标比对；隔离实例（`quickstart.md` 第 4 节第 3 步）；三台 Mac 实测按用户安排与 003 一起做
 - [x] T057 [US4] 场景 3（计算机名与 IP 方向）：隔离符测试；阿拉伯语含名字的截图；U4、U5 的结论
 
@@ -176,7 +176,7 @@ description: "界面支持 18 种语言 的任务清单"
 - [x] T067 主 Agent 最终质量门（`quickstart.md` 第 1 节全部命令，含测试程序交叉编译与 `ui_selftest` 全部组），与 T001 的基线对比，写进 `acceptance.md`
 - [x] T068 Opus（未参与实施）：只读复核全部改动与 `acceptance.md`，重点是：`.ui` 搬家后有没有绑错控件或漏掉文字（对照 `text-inventory.tsv`）、英文是否一字未改、从右往左时画布与方向键、后台通知的语言、配置的读写与旧配置兼容、`cfg` 与告警；发现的问题列表交主 Agent
 - [x] T069 主 Agent：包体与清单——`wc -c roamkey-i18n/locales/*/*.ftl` 与 `build-aux/macos/*.lproj/InfoPlist.strings` 的合计写进 `acceptance.md`，与 research R14 的估算对比；核对 18 份 `acceptance/translations/*.tsv` 齐全、行数等于消息数
-- [ ] T070 主 Agent 提交：提交前扫描本次改动与 `specs/004-i18n-18-languages/` 有无真实主机名、电脑名、地址、指纹、账号（截图里只应有 `sample-*` 与 `192.0.2.x`）；只提交到当前分支，不推送、不打安装包（Q14）
+- [x] T070 主 Agent 提交：提交前扫描本次改动与 `specs/004-i18n-18-languages/` 有无真实主机名、电脑名、地址、指纹、账号（截图里只应有 `sample-*` 与 `192.0.2.x`）；只提交到当前分支，不推送、不打安装包（Q14）
 
 ---
 
