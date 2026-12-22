@@ -51,7 +51,16 @@ while ($true) {
     }
 }
 try {
-    Invoke-SignTool "sign /sha1 $($certs[0].Thumbprint) /fd sha256 /tr $timestamp /td sha256 /d `"$Description`" `"$Path`""
+    # The timestamp server fails now and then; a repeated attempt usually works.
+    for ($try = 1; ; $try++) {
+        try {
+            Invoke-SignTool "sign /sha1 $($certs[0].Thumbprint) /fd sha256 /tr $timestamp /td sha256 /d `"$Description`" `"$Path`""
+            break
+        } catch {
+            if ($try -ge 6 -or "$_" -match 'timed out') { throw }
+            Start-Sleep 10
+        }
+    }
 } finally {
     if ((Get-Content $lock -Raw -ErrorAction SilentlyContinue) -eq $content) { Remove-Item $lock }
 }
