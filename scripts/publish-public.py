@@ -20,7 +20,9 @@ import sys
 import tempfile
 
 BASE = "6b9a2733d6b8ca17f61f9d891a660ac295d95e28"  # Mousehop v0.17.1
-PUBLIC_URL = "https://github.com/xanto-ai/roamkey.git"
+# 带用户名是为了绕开本机把 https://github.com/ 改写到第三方代理的 git 设置：
+# 推送要直连 GitHub，凭据不能经过代理。
+PUBLIC_URL = "https://xanto-ai@github.com/xanto-ai/roamkey.git"
 AUTHOR = ("xanto-ai", "260198906+xanto-ai@users.noreply.github.com")
 EXCLUDE = [".specify", "specs", "docs/handoff", ".xanto", "scripts/publish-public.py"]
 # 去掉过程文档后，标题里不再对应的半句也一并去掉。
