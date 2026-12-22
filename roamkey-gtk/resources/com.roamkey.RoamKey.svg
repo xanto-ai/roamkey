@@ -1,26 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!--
-    roamkey app icon — a cursor at the head of a "hop" trail on a rounded
-    indigo tile. Self-contained: the SVG carries its own background and rounded
-    corners (rx 230 of 1024 ≈ 22.5%, the macOS Big Sur squircle proportion), so
+    RoamKey app icon: one keycap shared by two computers, with the pointer
+    crossing the seam between them and swapping colour as it goes.
+    Self-contained: the SVG carries its own background and rounded corners
+    (rx 230 of 1024, about 22.5%, the macOS Big Sur squircle proportion), so
     it works as-is as a Linux app icon and scripts/makeicns.sh renders it
-    straight into the macOS squircle. The tile-less variant for trays and
-    menu bars — this same mark, no background — is
-    resources/icons/roamkey-tray.svg.
+    straight into the macOS squircle. The one-colour variant for trays and
+    menu bars is resources/icons/roamkey-tray.svg.
+
+    roamkey/assets/com.roamkey.RoamKey.svg is a byte-identical copy, and
+    assets/icons/png/roamkey-512.png is this file rendered at 512 px:
+      rsvg-convert -w 512 -h 512 <this file> -o assets/icons/png/roamkey-512.png
 
     Keep this docstring inside <svg> — GdkPixbuf's SVG sniffer reads
     only the first ~256 bytes looking for the <svg tag, and Flatpak's
     icon validator (gdk-pixbuf-based) refuses the file as "Format not
     recognized" if the tag is pushed past that window.
   -->
-  <rect width="1024" height="1024" rx="230" fill="#4F46E5"/>
-  <!-- hop trail -->
-  <path d="M278 742 Q322 356 604 381" fill="none" stroke="#ffffff"
-        stroke-width="58" stroke-linecap="round"/>
-  <!-- cursor; the indigo keyline holds it apart where it crosses the trail -->
-  <g transform="translate(536,250) scale(2.85)">
-    <path d="M0 0 L0 104 L27 80 L45 122 L66 113 L48 72 L84 72 Z"
-          fill="#ffffff" stroke="#4F46E5" stroke-width="10" stroke-linejoin="round"/>
+  <defs>
+    <clipPath id="key"><rect width="1024" height="1024" rx="230"/></clipPath>
+    <clipPath id="face"><rect width="1024" height="932" rx="230"/></clipPath>
+    <clipPath id="left"><rect width="512" height="1024"/></clipPath>
+    <clipPath id="right"><rect x="512" width="512" height="1024"/></clipPath>
+  </defs>
+  <!-- keycap side -->
+  <g clip-path="url(#key)">
+    <rect width="512" height="1024" fill="#0B2A43"/>
+    <rect x="512" width="512" height="1024" fill="#D88700"/>
+  </g>
+  <!-- keycap face -->
+  <g clip-path="url(#face)">
+    <rect width="512" height="1024" fill="#17466B"/>
+    <rect x="512" width="512" height="1024" fill="#FFB020"/>
+  </g>
+  <!-- pointer -->
+  <g stroke-width="48" stroke-linejoin="round">
+    <path clip-path="url(#left)" d="M284 214 L790 418 L570 526 L466 752 Z" fill="#FFFFFF" stroke="#FFFFFF"/>
+    <path clip-path="url(#right)" d="M284 214 L790 418 L570 526 L466 752 Z" fill="#0B2A43" stroke="#0B2A43"/>
   </g>
 </svg>
