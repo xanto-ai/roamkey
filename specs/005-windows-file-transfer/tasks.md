@@ -247,7 +247,7 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 - [ ] T085 回归核对：Mac 与 Mac 之间复制粘贴遇到符号链接的行为与改动前相同（spec 边界情形第 4 条、FR-026）。按 `quickstart.md` 第 3 节第 9 步的粘贴部分，在两份本机实例之间粘贴 `sample-links/`：接收端建出了同样指向的链接、其余文件都在、L11 `delivered{skipped_links:0}`、没有 `links_skipped`/`links_not_sent`/`failed`；再经第三份实例中转一次（模拟主控端中转），结果相同；起不了第三份实例时，以现有单元测试 `pull_is_relayed_through_the_dialing_hub`（`mod.rs`）照常通过代替，并在验收记录里写明。第 2 节 `archive.rs` 的 `round_trips_files_dirs_and_symlinks` 不改断言、照常通过
   - 状态（2026-12-22）：两份实例之间直接粘贴已测，与改动前一致；经第三份实例中转的一条在本机测不了（各实例同一个 IP，主控端不转发），待夜间在三台 Mac 上测
 - [ ] T076 成功标准 SC-001–SC-007 逐条记录（次数、用时、比例）；SC-001、SC-002、SC-005 的磁盘写满、SC-006 涉及 Windows 桌面的部分在打包机上记"未测"并写明原因，SC-004 只记"Mac 实例 → Windows 实例"的用时作参考；SC-007 在三台 Mac 上按 `DOC.md` 的复测步骤全部重做（需停掉 Mousehop，按用户安排的时段），其中包含 D11 改变的 Mac 之间断网行为
-  - 状态（2026-12-22）：SC-003 通过；其余见 acceptance 第 8 节；SC-007 与 SC-004 的比较待夜间实测
+  - 状态（2026-12-22）：SC-003 通过；其余见 acceptance 第 8 节；SC-004 Mac 到 Windows 方向通过、反方向未测；SC-007 待夜间实测
 - [x] T077 `research.md` 未核实事项 U1–U14 逐条写结论：已确认、已否定（采用了哪条退路）、未测
   - 结果（2026-12-22）：见 acceptance 第 9 节
 - [x] T078 Windows 打包机 A、B 层：按 `quickstart.md` 第 4 节的前提与第 1 步，在本机交叉编译测试程序后拷到打包机的单独测试目录运行（进程级的 `TEMP`、`TMP`、`LOCALAPPDATA` 指向测试目录；用 `--skip` 排除一切会碰剪贴板或建窗口的测试），结果与收尾四项核对写进 `acceptance.md`

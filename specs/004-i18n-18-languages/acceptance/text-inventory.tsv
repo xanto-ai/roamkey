@@ -1,0 +1,304 @@
+建议键名	区域文件	出处	英文	变量说明	中文稿	中文稿出处	备注
+home-make-host	main	roamkey-gtk/resources/i18n/en.ftl:5；roamkey-gtk/src/main_window.rs:299	Make This the Host		设为主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:5	
+home-hint	main	roamkey-gtk/resources/i18n/en.ftl:6；roamkey-gtk/src/main_window.rs:300	The host is the computer with the keyboard and mouse		主控端连接键盘和鼠标	roamkey-gtk/resources/i18n/zh-CN.ftl:6	
+home-status-waiting	main	roamkey-gtk/resources/i18n/en.ftl:7；roamkey-gtk/src/main_window.rs:301	Waiting for a host…		正在等待主控端…	roamkey-gtk/resources/i18n/zh-CN.ftl:7	
+home-no-network	main	roamkey-gtk/resources/i18n/en.ftl:8；roamkey-gtk/src/main_window.rs:657	Not connected to a network		未连接网络	roamkey-gtk/resources/i18n/zh-CN.ftl:8	
+home-discovering	main	roamkey-gtk/resources/i18n/en.ftl:9；roamkey-gtk/src/main_window.rs:941	Looking for nearby computers…		正在寻找附近的电脑…	roamkey-gtk/resources/i18n/zh-CN.ftl:9	
+home-found-count	main	roamkey-gtk/resources/i18n/en.ftl:10；roamkey-gtk/src/main_window.rs:942	{ $n ->\n[one] Found { $n } computer\n*[other] Found { $n } computers\n}	$n 数量	{ $n ->\n*[other] 找到 { $n } 台电脑\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:10	按数量分支（现有）
+home-found-awaiting	main	roamkey-gtk/resources/i18n/en.ftl:15；roamkey-gtk/src/main_window.rs:943	{ $n ->\n[one] Found { $n } new computer waiting for you to allow it\n*[other] Found { $n } new computers waiting for you to allow them\n}	$n 数量	{ $n ->\n*[other] 找到 { $n } 台新电脑，等待你允许\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:14	按数量分支（现有）
+home-found-some-awaiting	main	roamkey-gtk/resources/i18n/en.ftl:20；roamkey-gtk/src/main_window.rs:945	{ $m ->\n[one] Found { $n } new computers, { $m } waiting for you to allow it\n*[other] Found { $n } new computers, { $m } waiting for you to allow them\n}	$m 第二个数量；$n 数量	{ $n ->\n*[other] 找到 { $n } 台新电脑，其中 { $m } 台等待你允许\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:18	按数量分支（现有）；英文按 $m 分支，中文按 $n 分支（N5）
+home-none-new	main	roamkey-gtk/resources/i18n/en.ftl:25；roamkey-gtk/src/main_window.rs:947	No new computers nearby		附近没有新的电脑了	roamkey-gtk/resources/i18n/zh-CN.ftl:22	
+home-troubleshoot-title	main	roamkey-gtk/resources/i18n/en.ftl:26；roamkey-gtk/src/main_window.rs:305	No other computers found		没有找到其他电脑	roamkey-gtk/resources/i18n/zh-CN.ftl:23	
+home-troubleshoot-1	main	roamkey-gtk/resources/i18n/en.ftl:27；roamkey-gtk/src/main_window.rs:307	Make sure they are on the same network as this computer		确认它们和这台电脑在同一个网络	roamkey-gtk/resources/i18n/zh-CN.ftl:24	
+home-troubleshoot-2	main	roamkey-gtk/resources/i18n/en.ftl:28；roamkey-gtk/src/main_window.rs:309	Make sure RoamKey is open on them		确认它们已经打开漫键	roamkey-gtk/resources/i18n/zh-CN.ftl:25	
+home-troubleshoot-3	main	roamkey-gtk/resources/i18n/en.ftl:29；roamkey-gtk/src/main_window.rs:310	You can also add one by IP address		也可以按 IP 手动添加	roamkey-gtk/resources/i18n/zh-CN.ftl:26	
+home-discover-button	main	roamkey-gtk/resources/i18n/en.ftl:30；roamkey-gtk/src/main_window.rs:302	Discover		发现	roamkey-gtk/resources/i18n/zh-CN.ftl:27	
+host-approval-title	main	roamkey-gtk/resources/i18n/en.ftl:33；roamkey-gtk/src/main_window.rs:311	New computers found		发现了新电脑	roamkey-gtk/resources/i18n/zh-CN.ftl:30	
+host-approval-explain	main	roamkey-gtk/resources/i18n/en.ftl:34；roamkey-gtk/src/main_window.rs:312	Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.		允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。	roamkey-gtk/resources/i18n/zh-CN.ftl:31	长文本，首屏/主控端宽度 400，需要版面检查
+host-approval-allow	main	roamkey-gtk/resources/i18n/en.ftl:35；roamkey-gtk/src/main_window.rs:864	Allow		允许	roamkey-gtk/resources/i18n/zh-CN.ftl:32	
+host-approval-ignore	main	roamkey-gtk/resources/i18n/en.ftl:36；roamkey-gtk/src/main_window.rs:863	Ignore		忽略	roamkey-gtk/resources/i18n/zh-CN.ftl:33	
+host-connected-count	main	roamkey-gtk/resources/i18n/en.ftl:37；roamkey-gtk/src/main_window.rs:772	{ $n } connected	$n 数量	已连接 { $n } 台	roamkey-gtk/resources/i18n/zh-CN.ftl:34	英文不分单复数，别的语言要分（N7，需 # plural 注释）
+host-stop	main	roamkey-gtk/resources/i18n/en.ftl:38；roamkey-gtk/src/main_window.rs:303	Stop Being the Host		退出主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:35	
+host-badge	main	roamkey-gtk/resources/i18n/en.ftl:39；roamkey-gtk/src/device_tile.rs:328	Host		主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:36	
+host-details	main	roamkey-gtk/resources/i18n/en.ftl:40；roamkey-gtk/src/device_tile.rs:249	Details…		详情…	roamkey-gtk/resources/i18n/zh-CN.ftl:37	
+host-name-disambiguated	main	roamkey-gtk/resources/i18n/en.ftl:42；roamkey-gtk/src/main_window.rs:89	{ $name } ({ $suffix })	$name 计算机名；$suffix 地址后缀	{ $name }（{ $suffix }）	roamkey-gtk/resources/i18n/zh-CN.ftl:39	括号内是地址最后一段
+controlled-status	main	roamkey-gtk/resources/i18n/en.ftl:45；roamkey-gtk/src/main_window.rs:231	Connected to the host		已连接到主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:42	
+controlled-hint	main	roamkey-gtk/resources/i18n/en.ftl:46；roamkey-gtk/src/main_window.rs:241	Keyboard, mouse, clipboard and files are shared		可共享键鼠、剪贴板和文件	roamkey-gtk/resources/i18n/zh-CN.ftl:43	
+controlled-host-offline	main	roamkey-gtk/resources/i18n/en.ftl:47；roamkey-gtk/src/main_window.rs:233	The host is offline		主控端已离线	roamkey-gtk/resources/i18n/zh-CN.ftl:44	
+controlled-disconnect	main	roamkey-gtk/resources/i18n/en.ftl:48；roamkey-gtk/src/main_window.rs:317	Disconnect		断开	roamkey-gtk/resources/i18n/zh-CN.ftl:45	
+choose-host-prompt	main	roamkey-gtk/resources/i18n/en.ftl:51；roamkey-gtk/src/main_window.rs:1043	There are several hosts nearby. Choose one		附近有多台主控端，请选择一台	roamkey-gtk/resources/i18n/zh-CN.ftl:48	
+choose-join	main	roamkey-gtk/resources/i18n/en.ftl:52；roamkey-gtk/src/main_window.rs:1075	Join		加入	roamkey-gtk/resources/i18n/zh-CN.ftl:49	
+stranger-host-prompt	main	roamkey-gtk/resources/i18n/en.ftl:53；roamkey-gtk/src/main_window.rs:1242	“{ $name }” wants to control this computer. Join it instead?	$name 计算机名	“{ $name }”想控制这台电脑。要改为加入它吗？	roamkey-gtk/resources/i18n/zh-CN.ftl:50	
+stranger-host-decline	main	roamkey-gtk/resources/i18n/en.ftl:54；roamkey-gtk/src/main_window.rs:1104	Don't Join		不加入	roamkey-gtk/resources/i18n/zh-CN.ftl:51	
+reconnect-host	main	roamkey-gtk/resources/i18n/en.ftl:55；roamkey-gtk/src/main_window.rs:1123	Reconnect to “{ $name }”	$name 计算机名	重新连接到“{ $name }”	roamkey-gtk/resources/i18n/zh-CN.ftl:52	
+settings-open	main	roamkey-gtk/resources/i18n/en.ftl:58；roamkey-gtk/src/main_window.rs:298；roamkey-gtk/src/window/imp.rs:400；roamkey-gtk/resources/window.ui:8	Settings		设置	roamkey-gtk/resources/i18n/zh-CN.ftl:55	同英文：window.ui 设置窗口标题共用此键；也是主窗口按钮提示
+settings-ask-before-join	main	roamkey-gtk/resources/i18n/en.ftl:59；roamkey-gtk/src/window/imp.rs:402	Ask before joining a host		加入前需要我确认	roamkey-gtk/resources/i18n/zh-CN.ftl:56	
+settings-ask-before-join-hint	main	roamkey-gtk/resources/i18n/en.ftl:60；roamkey-gtk/src/window/imp.rs:404	When on, this computer asks you before a host can control it		开启后，主控端要控制这台电脑时会先在这里询问	roamkey-gtk/resources/i18n/zh-CN.ftl:57	
+app-title	main	roamkey-gtk/resources/i18n/en.ftl:63；roamkey-gtk/src/main_window.rs:295	RoamKey		漫键	roamkey-gtk/resources/i18n/zh-CN.ftl:60	品牌名：简中“漫键”，繁中“漫鍵”，其余原样 RoamKey
+device-status-connected	main	roamkey-gtk/resources/i18n/en.ftl:64；roamkey-gtk/src/device_tile.rs:34	Connected		已连接	roamkey-gtk/resources/i18n/zh-CN.ftl:61	
+device-status-connecting	main	roamkey-gtk/resources/i18n/en.ftl:65；roamkey-gtk/src/device_tile.rs:35	Connecting…		连接中…	roamkey-gtk/resources/i18n/zh-CN.ftl:62	
+device-status-offline	main	roamkey-gtk/resources/i18n/en.ftl:66；roamkey-gtk/src/device_tile.rs:36	Offline		离线	roamkey-gtk/resources/i18n/zh-CN.ftl:63	
+device-status-disconnected	main	roamkey-gtk/resources/i18n/en.ftl:67；roamkey-gtk/src/device_tile.rs:37	Disconnected		已断开	roamkey-gtk/resources/i18n/zh-CN.ftl:64	
+device-status-waiting-confirm	main	roamkey-gtk/resources/i18n/en.ftl:68；roamkey-gtk/src/device_tile.rs:38	Waiting for them to accept		等待对方确认	roamkey-gtk/resources/i18n/zh-CN.ftl:65	
+controlled-connecting	main	roamkey-gtk/resources/i18n/en.ftl:69；roamkey-gtk/src/main_window.rs:232	Waiting for the host to connect		等待主控端连接	roamkey-gtk/resources/i18n/zh-CN.ftl:66	
+controlled-approve-hint	main	roamkey-gtk/resources/i18n/en.ftl:70；roamkey-gtk/src/main_window.rs:242	If “{ $name }” shows a prompt, click Allow there	$name 计算机名	如果“{ $name }”上出现了提示，请点“允许”	roamkey-gtk/resources/i18n/zh-CN.ftl:67	文中的“Allow”须与 host-approval-allow 一致
+device-status-waiting-approval	main	roamkey-gtk/resources/i18n/en.ftl:71；roamkey-gtk/src/device_tile.rs:39	Waiting for you to allow it		等待你允许	roamkey-gtk/resources/i18n/zh-CN.ftl:68	
+os-macos	main	roamkey-gtk/resources/i18n/en.ftl:72；roamkey-gtk/src/device_tile.rs:77	macOS		macOS	roamkey-gtk/resources/i18n/zh-CN.ftl:69	系统名，不译
+os-windows	main	roamkey-gtk/resources/i18n/en.ftl:73；roamkey-gtk/src/device_tile.rs:78	Windows		Windows	roamkey-gtk/resources/i18n/zh-CN.ftl:70	系统名，不译
+os-linux	main	roamkey-gtk/resources/i18n/en.ftl:74；roamkey-gtk/src/device_tile.rs:79	Linux		Linux	roamkey-gtk/resources/i18n/zh-CN.ftl:71	系统名，不译
+arrange-hint	main	roamkey-gtk/resources/i18n/en.ftl:77；roamkey-gtk/src/main_window.rs:313	Drag the computers to match how they sit on your desk		拖动电脑，摆成和桌面上一样的位置	roamkey-gtk/resources/i18n/zh-CN.ftl:74	
+arrange-step-left	main	roamkey-gtk/resources/i18n/en.ftl:78；roamkey-gtk/src/device_tile.rs:25	Move Left		左移一格	roamkey-gtk/resources/i18n/zh-CN.ftl:75	方向词指实际方位，阿拉伯语不镜像（D8）
+arrange-step-right	main	roamkey-gtk/resources/i18n/en.ftl:79；roamkey-gtk/src/device_tile.rs:26	Move Right		右移一格	roamkey-gtk/resources/i18n/zh-CN.ftl:76	方向词指实际方位（D8）
+arrange-step-up	main	roamkey-gtk/resources/i18n/en.ftl:80；roamkey-gtk/src/device_tile.rs:27	Move Up		上移一格	roamkey-gtk/resources/i18n/zh-CN.ftl:77	方向词指实际方位（D8）
+arrange-step-down	main	roamkey-gtk/resources/i18n/en.ftl:81；roamkey-gtk/src/device_tile.rs:28	Move Down		下移一格	roamkey-gtk/resources/i18n/zh-CN.ftl:78	方向词指实际方位（D8）
+arrange-identify	main	roamkey-gtk/resources/i18n/en.ftl:82；roamkey-gtk/src/device_tile.rs:246	Identify		识别	roamkey-gtk/resources/i18n/zh-CN.ftl:79	
+arrange-remove	main	roamkey-gtk/resources/i18n/en.ftl:83；roamkey-gtk/src/device_tile.rs:256；roamkey-gtk/src/main_window.rs:437	Remove		移除	roamkey-gtk/resources/i18n/zh-CN.ftl:80	
+arrange-no-room	main	roamkey-gtk/resources/i18n/en.ftl:84；roamkey-gtk/src/main_window.rs:607	There's no room on that side		这边没有可以放的位置	roamkey-gtk/resources/i18n/zh-CN.ftl:81	
+arrange-fit	main	roamkey-gtk/resources/i18n/en.ftl:85；roamkey-gtk/src/main_window.rs:314	Fit to Window		适合窗口	roamkey-gtk/resources/i18n/zh-CN.ftl:82	
+arrange-remove-title	main	roamkey-gtk/resources/i18n/en.ftl:86；roamkey-gtk/src/main_window.rs:417	Remove “{ $name }”?	$name 计算机名	移除“{ $name }”？	roamkey-gtk/resources/i18n/zh-CN.ftl:83	
+arrange-remove-explain	main	roamkey-gtk/resources/i18n/en.ftl:87；roamkey-gtk/src/main_window.rs:418	It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.		它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。	roamkey-gtk/resources/i18n/zh-CN.ftl:84	文中的“Discover”“Allow”须与 home-discover-button、host-approval-allow 的译文一致
+arrange-remove-cancel	main	roamkey-gtk/resources/i18n/en.ftl:88；roamkey-gtk/src/main_window.rs:431；roamkey-gtk/resources/authorization_window.ui:71	Cancel		取消	roamkey-gtk/resources/i18n/zh-CN.ftl:85	authorization_window.ui 的 Cancel 共用此键
+device-unreachable	main	roamkey-gtk/resources/i18n/en.ftl:89；roamkey-gtk/src/device_tile.rs:204	A computer on the way is offline, so this one can't be reached right now		要经过的电脑离线，暂时到不了	roamkey-gtk/resources/i18n/zh-CN.ftl:86	
+tile-label	main	roamkey-gtk/resources/i18n/en.ftl:92；roamkey-gtk/src/device_tile.rs:210	{ $name }, { $position }, { $status }	$name 计算机名；$position 相对位置短语（tile-position-*）；$status 状态短语（device-status-*）	{ $name }，在主控端{ $position }，{ $status }	roamkey-gtk/resources/i18n/zh-CN.ftl:89	由 $position、$status 两个短语组成；阿拉伯语下计算机名需隔离符
+tile-label-host	main	roamkey-gtk/resources/i18n/en.ftl:93；roamkey-gtk/src/device_tile.rs:198	{ $name }, Host	$name 计算机名	{ $name }，主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:90	
+tile-position-right-below	main	roamkey-gtk/resources/i18n/en.ftl:94；roamkey-gtk/src/device_tile.rs:104	{ $n } right and { $m } down from the host	$m 第二个数量；$n 数量	右侧 { $n } 格、下方 { $m } 格	roamkey-gtk/resources/i18n/zh-CN.ftl:91	英文不分单复数，别的语言要分（N7，需 # plural 注释）
+tile-position-right-above	main	roamkey-gtk/resources/i18n/en.ftl:95；roamkey-gtk/src/device_tile.rs:105	{ $n } right and { $m } up from the host	$m 第二个数量；$n 数量	右侧 { $n } 格、上方 { $m } 格	roamkey-gtk/resources/i18n/zh-CN.ftl:92	英文不分单复数，别的语言要分（N7，需 # plural 注释）
+tile-position-left-below	main	roamkey-gtk/resources/i18n/en.ftl:96；roamkey-gtk/src/device_tile.rs:106	{ $n } left and { $m } down from the host	$m 第二个数量；$n 数量	左侧 { $n } 格、下方 { $m } 格	roamkey-gtk/resources/i18n/zh-CN.ftl:93	英文不分单复数，别的语言要分（N7，需 # plural 注释）
+tile-position-left-above	main	roamkey-gtk/resources/i18n/en.ftl:97；roamkey-gtk/src/device_tile.rs:107	{ $n } left and { $m } up from the host	$m 第二个数量；$n 数量	左侧 { $n } 格、上方 { $m } 格	roamkey-gtk/resources/i18n/zh-CN.ftl:94	英文不分单复数，别的语言要分（N7，需 # plural 注释）
+tile-position-right	main	roamkey-gtk/resources/i18n/en.ftl:98；roamkey-gtk/src/device_tile.rs:100	{ $n ->\n[1] to the right of the host\n*[other] { $n } to the right of the host\n}	$n 数量	{ $n ->\n[1] 右侧\n*[other] 右侧 { $n } 格\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:95	按数量分支（现有）；用数字分支 [1]，不是复数类别（N5）
+tile-position-left	main	roamkey-gtk/resources/i18n/en.ftl:103；roamkey-gtk/src/device_tile.rs:101	{ $n ->\n[1] to the left of the host\n*[other] { $n } to the left of the host\n}	$n 数量	{ $n ->\n[1] 左侧\n*[other] 左侧 { $n } 格\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:100	按数量分支（现有）；用数字分支 [1]，不是复数类别（N5）
+tile-position-below	main	roamkey-gtk/resources/i18n/en.ftl:108；roamkey-gtk/src/device_tile.rs:102	{ $n ->\n[1] below the host\n*[other] { $n } below the host\n}	$n 数量	{ $n ->\n[1] 下方\n*[other] 下方 { $n } 格\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:105	按数量分支（现有）；用数字分支 [1]，不是复数类别（N5）
+tile-position-above	main	roamkey-gtk/resources/i18n/en.ftl:113；roamkey-gtk/src/device_tile.rs:103	{ $n ->\n[1] above the host\n*[other] { $n } above the host\n}	$n 数量	{ $n ->\n[1] 上方\n*[other] 上方 { $n } 格\n}	roamkey-gtk/resources/i18n/zh-CN.ftl:110	按数量分支（现有）；用数字分支 [1]，不是复数类别（N5）
+takeover-button	main	roamkey-gtk/resources/i18n/en.ftl:120；roamkey-gtk/src/main_window.rs:318	Make This the Host Instead		改由这台电脑做主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:117	
+takeover-in-progress	main	roamkey-gtk/resources/i18n/en.ftl:121；roamkey-gtk/src/main_window.rs:138	Taking over…		正在接管…	roamkey-gtk/resources/i18n/zh-CN.ftl:118	
+takeover-failed-no-answer	main	roamkey-gtk/resources/i18n/en.ftl:122；roamkey-gtk/src/main_window.rs:139	Couldn't take over: the host didn't answer		接管失败：主控端没有回应	roamkey-gtk/resources/i18n/zh-CN.ftl:119	
+takeover-failed-denied	main	roamkey-gtk/resources/i18n/en.ftl:123；roamkey-gtk/src/main_window.rs:140	Couldn't take over: the host declined		接管失败：主控端拒绝了	roamkey-gtk/resources/i18n/zh-CN.ftl:120	
+takeover-host-offline	main	roamkey-gtk/resources/i18n/en.ftl:124；roamkey-gtk/src/main_window.rs:135	The host is offline. Disconnect first, then make this the host		主控端不在线。可以先断开，再设为主控端	roamkey-gtk/resources/i18n/zh-CN.ftl:121	文中 Disconnect 须与 controlled-disconnect 一致
+takeover-host-too-old	main	roamkey-gtk/resources/i18n/en.ftl:125；roamkey-gtk/src/main_window.rs:136	The host runs an older version of RoamKey that can't hand over		主控端的漫键版本较旧，不支持接管	roamkey-gtk/resources/i18n/zh-CN.ftl:122	
+takeover-busy	main	roamkey-gtk/resources/i18n/en.ftl:126；roamkey-gtk/src/main_window.rs:137	The host is handing over to another computer		主控端正在移交给另一台电脑	roamkey-gtk/resources/i18n/zh-CN.ftl:123	
+follow-host-prompt	main	roamkey-gtk/resources/i18n/en.ftl:127；roamkey-gtk/src/main_window.rs:1240	The host has handed over to “{ $name }”. Join it?	$name 计算机名	原主控端已交给“{ $name }”。要加入它吗？	roamkey-gtk/resources/i18n/zh-CN.ftl:124	
+settings-capture-status-title	settings	roamkey-gtk/resources/window.ui:43	Capture / Emulation Status		无		
+settings-capture-disabled-title	settings	roamkey-gtk/resources/window.ui:46；roamkey-gtk/src/window.rs:1189	Input Capture Disabled		无		macOS 上由 window.rs 在运行时设置同一句；.ui 里是初始值，非 macOS 直接显示
+settings-capture-disabled-hint	settings	roamkey-gtk/resources/window.ui:47	Required for outgoing and incoming connections.		无		macOS 无辅助功能权限时被 settings-grant-hint 取代
+settings-reenable	settings	roamkey-gtk/resources/window.ui:54；roamkey-gtk/resources/window.ui:80	Reenable		无		两个按钮同文
+settings-emulation-disabled-title	settings	roamkey-gtk/resources/window.ui:72	Input Emulation Disabled		无		
+settings-emulation-disabled-hint	settings	roamkey-gtk/resources/window.ui:73	Required for incoming connections.		无		
+settings-relaunch-required-title	settings	roamkey-gtk/src/window.rs:1184	Relaunch Required		无		仅 macOS（cfg）
+settings-relaunch-required-hint	settings	roamkey-gtk/src/window.rs:1185	Accessibility granted — restart to activate capture and emulation.		无		仅 macOS；“Accessibility”须与 perm-accessibility-title 译法一致
+settings-relaunch	settings	roamkey-gtk/src/window.rs:1186	Relaunch		无		按钮，仅 macOS
+settings-grant-hint	settings	roamkey-gtk/src/window.rs:1190	Grant accessibility permission to enable.		无		仅 macOS
+settings-grant	settings	roamkey-gtk/src/window.rs:1191	Grant		无		按钮，仅 macOS；经 set_button_content_label 设置
+settings-general-title	settings	roamkey-gtk/resources/window.ui:102	General		无		fingerprint-where 的英文里写了反引号 `General`，译文要同步
+settings-hostname-port-title	settings	roamkey-gtk/resources/window.ui:118	Hostname &amp; Port		无		英文值在 .ui 里写成 &#38;amp;（经 XML 解析后是 &amp;，再由 Pango 显示成 &）。搬进 .ftl 后应写成 “Hostname & Port”，由 bind 统一转义（N14）；此处列的是 GTK 实际拿到的值
+settings-hostname-unknown	settings	roamkey-gtk/resources/window.ui:129	could not determine hostname		无		.ui 里整句被包在 Pango span（斜体、浅灰，已转义写成 &lt;span…&gt;）里；键值只留文字，标记由代码包。取不到本机名时才显示，其余时候被本机名覆盖（window/imp.rs:312）。英文小写开头、无句号
+settings-fingerprint-title	settings	roamkey-gtk/resources/window.ui:182	Certificate Fingerprint		无		
+settings-launch-at-login	settings	roamkey-gtk/resources/window.ui:195	Launch at login		无		
+settings-launch-at-login-hint	settings	roamkey-gtk/resources/window.ui:196	Start RoamKey in the background when you sign in		无		
+settings-auto-release-title	settings	roamkey-gtk/resources/window.ui:209	Outgoing Auto-Release		无		
+settings-auto-release-hint	settings	roamkey-gtk/resources/window.ui:210	Fallback release when the peer can't tell us the cursor reached its edge — typically because the peer's screen is locked. No effect on peers that release themselves; the cursor-release keybind still works either way.		无		长文本；cursor-release keybind 指 shortcut-title 一组的功能
+settings-release-threshold-title	settings	roamkey-gtk/resources/window.ui:213	Release Threshold		无		
+settings-release-threshold-hint	settings	roamkey-gtk/resources/window.ui:214	Pixels of wall-press past the entry edge before auto-release fires.		无		“wall-press”“entry edge” 术语，译者需看画面
+settings-threshold-disabled	settings	roamkey-gtk/resources/window.ui:217；roamkey-gtk/src/window.rs:1131；roamkey-gtk/src/window/imp.rs:332	Disabled		无		.ui 里是初始占位，运行后由 Rust 覆盖（可删 .ui 的）；阈值为 0 时显示
+settings-threshold-px	settings	roamkey-gtk/src/window.rs:1133；roamkey-gtk/src/window/imp.rs:334	{ $n } px	$n 像素数（Rust 里是 {threshold}、{value}）	无		单位 px；可以保留 px，也可按语言习惯改。数字恒为 0–9 无分组（D4）
+settings-outgoing-title	settings	roamkey-gtk/resources/window.ui:258	Outgoing Connections		无		
+settings-add	settings	roamkey-gtk/resources/window.ui:265	Add		无		按钮，只有一个词，译者需知道是“添加一条连接”
+settings-no-connections-title	settings	roamkey-gtk/resources/window.ui:278	No Connections		无		
+settings-no-connections-hint	settings	roamkey-gtk/resources/window.ui:279	Add a new client via the + button.		无		“client”“+ button” 与全应用其余处的 peer/device/computer 用词不一致；+ 按钮其实是 settings-add
+settings-incoming-title	settings	roamkey-gtk/resources/window.ui:291	Incoming Connections		无		
+settings-authorize	settings	roamkey-gtk/resources/window.ui:298；roamkey-gtk/resources/authorization_window.ui:81	Authorize		无		authorization_window.ui 的按钮共用此键
+settings-no-devices-title	settings	roamkey-gtk/resources/window.ui:329	No Devices Registered		无		
+settings-no-devices-hint	settings	roamkey-gtk/resources/window.ui:330	Authorize a new device via the "Authorize" button.		无		文中直引号包住的 Authorize 须与 settings-authorize 译文一致；引号按语言习惯（3.2 第 4 条）
+settings-discovery-title	settings	roamkey-gtk/resources/window.ui:342	Network Discovery		无		
+settings-discovery-hint	settings	roamkey-gtk/resources/window.ui:343	Advertise (and consume) Bonjour records so peers can pick the OS-preferred interface on multi-homed hosts. Turn off on networks where mDNS multicast is firewalled.		无		Bonjour、mDNS、multicast 是技术词，译者按术语表处理
+settings-mdns-title	settings	roamkey-gtk/resources/window.ui:346	mDNS Discovery		无		
+settings-mdns-hint	settings	roamkey-gtk/resources/window.ui:347	Use _roamkey._udp.local. for service order hints.		无		含协议名 _roamkey._udp.local.，不译
+settings-clipboard-privacy-title	settings	roamkey-gtk/resources/window.ui:359；roamkey-gtk/resources/clipboard_privacy_window.ui:10	Clipboard Privacy		无		clipboard_privacy_window.ui 的窗口标题共用
+settings-clipboard-privacy-hint	settings	roamkey-gtk/resources/window.ui:360	Apps in this list never share their clipboard with peers — useful for password managers and other tools whose clipboard you don't want syncing.		无		
+settings-suppressed-apps	settings	roamkey-gtk/resources/window.ui:363；roamkey-gtk/resources/clipboard_privacy_window.ui:38	Suppressed Apps		无		clipboard_privacy_window.ui 的分组标题共用
+settings-apps-count	settings	roamkey-gtk/resources/window.ui:364；roamkey-gtk/src/window.rs:865；roamkey-gtk/src/window.rs:866；roamkey-gtk/src/window.rs:867	{ $n ->\n    [one] { $n } app\n   *[other] { $n } apps\n}	$n 屏蔽名单里的应用数	无		需要按数量分支：现有代码手工分 0/1/其他（0 apps、1 app、{n} apps）；window.ui:364 的 “0 apps” 只是初始占位，可删。英文原文三条为 "0 apps" "1 app" "{n} apps"
+settings-manage	settings	roamkey-gtk/resources/window.ui:367	Manage		无		
+shortcut-title	settings	roamkey-gtk/resources/window.ui:380	Release Shortcut		无		
+shortcut-hint	settings	roamkey-gtk/resources/window.ui:381	Hold this chord to release the cursor back to this host while another peer has captured it. Click the chip and press a new combination to change it.		无		
+shortcut-release-title	settings	roamkey-gtk/resources/window.ui:384	Release Mouse		无		
+shortcut-release-hint	settings	roamkey-gtk/resources/window.ui:385	Default: Ctrl + Shift + Alt + Super.		无		按键名 Ctrl、Shift、Alt、Super 按术语表（D11）；与 peer-modifier-control 的 “Control” 写法不一致
+shortcut-button-tooltip	settings	roamkey-gtk/resources/window.ui:390	Click and press a key combination to set the release chord. Escape cancels.		无		Escape 按键名按术语表
+shortcut-click-to-set	settings	roamkey-gtk/src/release_shortcut.rs:93	Click to set		无		快捷键按钮上的空状态文字，代码里经 escape() 后放进 Pango
+shortcut-press	settings	roamkey-gtk/src/release_shortcut.rs:122	Press a shortcut…		无		代码里包在 Pango span（斜体、蓝色）中，键值只留文字；标记由代码在 tr! 结果外面包并转义（3.2 第 5 条）
+settings-about-title	settings	roamkey-gtk/resources/window.ui:408	About		无		
+settings-version-title	settings	roamkey-gtk/resources/window.ui:411	Version		无		
+settings-copy-version-tooltip	settings	roamkey-gtk/resources/window.ui:417	Copy full version details		无		
+settings-version-value	settings	roamkey-gtk/src/window/imp.rs:463	{ $version } · build { $commit }	$version 版本号；$commit 提交短码	无		关于一组“Version”行的显示值；含英文单词 build，需要翻译；中点两侧在阿拉伯语下可能乱序
+settings-built-title	settings	roamkey-gtk/resources/window.ui:428	Built		无		值是 “日期 · rustc x.y.z”（window/imp.rs:481），技术内容，不译
+settings-source-title	settings	roamkey-gtk/resources/window.ui:434	Source		无		
+settings-version-unavailable	settings	roamkey-gtk/src/window/imp.rs:268	roamkey (version info unavailable)		无		复制到剪贴板的版本信息，不是界面显示；建议不译（kickoff 2.3）。同一函数 262 行的 “roamkey {ver}\ncommit: …\nbuilt: …\nrust: …” 同理不译
+menu-file	shell	roamkey-gtk/src/lib.rs:586	_File		无		macOS 应用菜单标题，下划线是助记符标记；只在 macOS 显示
+menu-close-window	shell	roamkey-gtk/src/lib.rs:584	Close Window		无		macOS 应用菜单
+menu-quit	shell	roamkey-gtk/src/lib.rs:585	Quit		无		macOS 应用菜单；与 tray-quit 不同
+tray-open	shell	roamkey-gtk/src/linux_tray.rs:144；roamkey-gtk/src/windows_tray.rs:371；roamkey-gtk/src/macos_status_item.rs:54	Open RoamKey		无		三个系统的托盘/菜单栏菜单；macOS 是 C 字符串 c"…"，Windows 是 w!("…")，都要改成运行时取。品牌名按 3.2 第 6 条
+tray-quit	shell	roamkey-gtk/src/linux_tray.rs:153；roamkey-gtk/src/windows_tray.rs:373；roamkey-gtk/src/macos_status_item.rs:56	Quit RoamKey		无		同上
+toast-device-connected	shell	roamkey-gtk/src/lib.rs:752	device connected: { $addr }	$addr 对方地址	无		Toast；英文小写开头、无句号，与其余句子风格不一致
+toast-device-entered	shell	roamkey-gtk/src/lib.rs:759	device entered: { $addr } ({ $pos })	$addr 对方地址；$pos 方位词（现在直接用 Position 的 Display：left/right/top/bottom）	无		Toast；$pos 是英文，要换成 toast-position-* 四个键（kickoff 2.3）；英文小写开头
+toast-device-disconnected	shell	roamkey-gtk/src/lib.rs:762	{ $addr } disconnected	$addr 对方地址	无		Toast；英文小写（地址开头）
+toast-position-left	shell	roamkey-ipc/src/lib.rs:297	left		无		新增：换掉 toast-device-entered 里直接显示的 Position::Left；出处是 Display 实现。指实际方位
+toast-position-right	shell	roamkey-ipc/src/lib.rs:298	right		无		同上
+toast-position-top	shell	roamkey-ipc/src/lib.rs:299	top		无		同上；注意与 peer-position-top 的 “Top” 同义不同大小写
+toast-position-bottom	shell	roamkey-ipc/src/lib.rs:300	bottom		无		同上
+toast-relaunch-manually	shell	roamkey-gtk/src/window/imp.rs:239	Quit RoamKey and open it again.		无		Toast，非 .app 包运行（开发构建）时才出现
+toast-mac-unlocked	shell	roamkey-gtk/src/window.rs:1301	Mac unlocked. Move across the configured screen edge to resume forwarding.		无		Toast，macOS 锁屏恢复后
+toast-port-failed	shell	roamkey-gtk/src/window.rs:620	The port wasn't changed: { $detail }	$detail 后台给出的错误原文（英文，不译）	端口没有改成：{ $detail }	kickoff.md 第 2.3 节末段	新增：现在 update_port 直接 show_toast(后台错误原文)，外面没有说明句。英文是按 kickoff 的中文稿拟的，不是现有代码
+toast-local-unsupported	shell	roamkey-gtk/src/window.rs:1342	{ $name } copied files, but this device doesn't support file transfer yet.	$name 复制文件的那台电脑的名字	无		X08；Toast，名字取自对端，Pango 标记里要转义；代码里 {} 是已转义的名字（markup_escape_text）
+macos-usage-input-monitoring	shell	build-aux/macos-lsui-element.plist:6；specs/004-i18n-18-languages/contracts/interfaces.md:472	RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network.		漫键需要"输入监控"权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。	specs/004-i18n-18-languages/contracts/interfaces.md:472	macOS 系统权限说明（NSInputMonitoringUsageDescription），经 .lproj/InfoPlist.strings 提供；“Input Monitoring”须与系统设置里该语言的名称一致
+macos-usage-apple-events	shell	build-aux/macos-lsui-element.plist:8；specs/004-i18n-18-languages/contracts/interfaces.md:473	RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.		漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。	specs/004-i18n-18-languages/contracts/interfaces.md:473	macOS 系统权限说明（NSAppleEventsUsageDescription）
+language-title	settings	specs/004-i18n-18-languages/contracts/interfaces.md:468	Language		语言	specs/004-i18n-18-languages/contracts/interfaces.md:468	004 新增，现有代码里还没有；设置里语言下拉的标题
+language-follow-system	settings	specs/004-i18n-18-languages/contracts/interfaces.md:469	Same as System		跟随系统	specs/004-i18n-18-languages/contracts/interfaces.md:469	004 新增；语言下拉的第一项
+language-font-missing	settings	specs/004-i18n-18-languages/contracts/interfaces.md:470	This computer has no font for this language		这台电脑缺少显示这种语言的字体	specs/004-i18n-18-languages/contracts/interfaces.md:470	004 新增；kickoff 0.6：做不出“灰掉”时改为不列出，这条可能用不上
+language-save-failed	settings	specs/004-i18n-18-languages/contracts/interfaces.md:471	Couldn't save the language setting		没能保存语言设置	specs/004-i18n-18-languages/contracts/interfaces.md:471	004 新增；V12 失败提示
+tile-label-no-position	main	roamkey-gtk/src/device_tile.rs:215	{ $name }, { $status }	$name 计算机名；$status 状态短语	无		N20 新增：无位置时的无障碍标签，现在是 format!("{name}, {status}") 拼接；与 tile-label-host 并列放在 main.ftl
+tile-subtitle-os-addr	main	roamkey-gtk/src/device_tile.rs:88	{ $os } · { $addr }	$os 系统名（os-macos 等）；$addr 地址	无		无文字，只有中点拼接；为了阿拉伯语隔离符可改成消息（kickoff 3.2），否则可不建键
+host-owner-line	main	roamkey-gtk/src/main_window.rs:684	{ $name } · { $addr }	$name 计算机名；$addr 地址	无		无文字，只有中点拼接；同上，可选
+peer-hostname-title	peers	roamkey-gtk/resources/client_row.ui:4；roamkey-gtk/resources/client_row.ui:30	Hostname		无		client_row.ui:4 是初始占位，运行时被 collapsed_title 覆盖（可删）；:30 是展开后的“主机名”输入行标题
+peer-enable-tooltip	peers	roamkey-gtk/resources/client_row.ui:10	Enable		无		
+peer-resolve-tooltip	peers	roamkey-gtk/resources/client_row.ui:20	Resolve host		无		按钮提示
+peer-hostname-hint	peers	roamkey-gtk/resources/client_row.ui:31	IP address or DNS hostname		无		
+peer-port-title	peers	roamkey-gtk/resources/client_row.ui:45	Port		无		
+peer-position-title	peers	roamkey-gtk/resources/client_row.ui:61	Position		无		
+peer-position-hint	peers	roamkey-gtk/resources/client_row.ui:62	Where this device sits relative to your screen.		无		
+peer-position-left	peers	roamkey-gtk/resources/client_row.ui:66	Left		无		下拉项（GtkStringList），没有 translatable 标记；换语言时要 bind_string_list；与 toast-position-* 同义，下拉里是首字母大写
+peer-position-right	peers	roamkey-gtk/resources/client_row.ui:67	Right		无		下拉项，同上
+peer-position-top	peers	roamkey-gtk/resources/client_row.ui:68	Top		无		下拉项，同上；画布与无障碍文字用 above/below，下拉用 Top/Bottom
+peer-position-bottom	peers	roamkey-gtk/resources/client_row.ui:69	Bottom		无		下拉项，同上
+peer-require-modifier-title	peers	roamkey-gtk/resources/client_row.ui:78	Require Modifier to Cross		无		
+peer-require-modifier-hint	peers	roamkey-gtk/resources/client_row.ui:79	Keep this edge local unless the selected modifier is held.		无		
+peer-crossing-modifier-title	peers	roamkey-gtk/resources/client_row.ui:90	Crossing Modifier		无		
+peer-crossing-modifier-hint	peers	roamkey-gtk/resources/client_row.ui:91	Either the left or right key will allow the crossing.		无		
+peer-modifier-control	peers	roamkey-gtk/resources/client_row.ui:95	Control		无		下拉项；按键名按术语表（D11）
+peer-modifier-alt	peers	roamkey-gtk/resources/client_row.ui:96	Alt / Option		无		下拉项；两个名字用 / 连接，是 Windows、Linux 与 Mac 的不同叫法
+peer-modifier-shift	peers	roamkey-gtk/resources/client_row.ui:97	Shift		无		下拉项；按键名按术语表
+peer-modifier-super	peers	roamkey-gtk/resources/client_row.ui:98	Super / Command / Windows		无		下拉项；三个系统叫法用 / 连接
+peer-address-title	peers	roamkey-gtk/resources/client_row.ui:107	Connection Address		无		
+peer-address-hint	peers	roamkey-gtk/resources/client_row.ui:108	Auto races all addresses; Fastest sticks to the lowest-latency one; or pin a specific address on this network.		无		文中 Auto、Fastest 须与 peer-address-auto、peer-address-fastest 译文一致
+peer-address-auto	peers	roamkey-gtk/resources/client_row.ui:112；roamkey-gtk/src/client_row/imp.rs:564	Auto		无		下拉项；.ui 里一项，Rust 重建时又写一次（N11：重建时用 tr!）
+peer-address-fastest	peers	roamkey-gtk/src/client_row/imp.rs:564	Fastest		无		下拉项，运行时拼出；.ui 里没有
+peer-address-locked	peers	roamkey-gtk/src/client_row/imp.rs:590	{ $ip } — locked	$ip 地址	无		下拉项：已固定但不在候选里的地址；英文小写 locked
+peer-address-entry	peers	roamkey-gtk/src/client_row/imp.rs:583	{ $marker }{ $ip } — { $detail }	$marker “● ”或空（当前使用中）；$ip 地址；$detail 见 peer-address-detail	无		下拉项：无文字，只有破折号拼接；可选，用于阿拉伯语隔离。还有一种仅 {marker}{ip} 的写法（没有 detail 时）
+peer-address-detail	peers	roamkey-gtk/src/client_row/imp.rs:574	{ $kind } · { $latency }	$kind 网卡类型（peer-iface-*）；$latency 延迟（peer-latency-ms）	无		下拉项：无文字，只有中点拼接；可选
+peer-iface-wired	peers	roamkey-gtk/src/client_object.rs:208	Wired		无		网卡类型，出现在连接地址下拉项里
+peer-iface-wifi	peers	roamkey-gtk/src/client_object.rs:209	Wi-Fi		无		网卡类型；Wi-Fi 是商标名，多数语言不译，但仍列出
+peer-iface-other	peers	roamkey-gtk/src/client_object.rs:210	Other		无		网卡类型
+peer-latency-ms	peers	roamkey-gtk/src/client_object.rs:224；roamkey-gtk/src/client_object.rs:226	{ $ms } ms	$ms 延迟，一位小数（小于 10）或整数	无		单位 ms；小数点保持 “.”（kickoff 3.4）。“…”“—” 两种占位不译
+peer-command-as-ctrl-title	peers	roamkey-gtk/resources/client_row.ui:121	Use Command as Control		无		文中 Command、Control 按术语表
+peer-command-as-ctrl-hint	peers	roamkey-gtk/resources/client_row.ui:122	Send Command as Control when this Mac controls this peer. Useful for Windows and Linux peers.		无		
+peer-share-clipboard-title	peers	roamkey-gtk/resources/client_row.ui:137	Share Clipboard With This Peer		无		
+peer-share-clipboard-hint	peers	roamkey-gtk/resources/client_row.ui:138	When you copy text on this device, send it to this peer.		无		
+peer-accept-clipboard-title	peers	roamkey-gtk/resources/client_row.ui:153；roamkey-gtk/resources/key_row.ui:86	Accept Clipboard From This Peer		无		key_row.ui 的同名标题共用
+peer-accept-clipboard-hint-out	peers	roamkey-gtk/resources/client_row.ui:154	When this peer sends its copied text back over this connection, paste it into this device's clipboard. The peer must enable sending for this device.		无		外连连接那边的说明；与 key_row.ui:87 的说明（peer-accept-clipboard-hint-in）不同句
+peer-send-files-title	peers	roamkey-gtk/resources/client_row.ui:166；roamkey-gtk/resources/key_row.ui:112	Send files		无		key_row.ui 共用
+peer-send-files-hint	peers	roamkey-gtk/resources/client_row.ui:167；roamkey-gtk/resources/key_row.ui:113	Files you copy or drag on this device can be sent to this peer.		无		key_row.ui 共用
+peer-receive-files-title	peers	roamkey-gtk/resources/client_row.ui:179；roamkey-gtk/resources/key_row.ui:125	Receive files		无		key_row.ui 共用
+peer-receive-files-hint	peers	roamkey-gtk/resources/client_row.ui:180；roamkey-gtk/resources/key_row.ui:126	Files this peer copies or drags can be received on this device. Dropping files into other apps' windows is experimental.		无		005 T042 加的“实验性”说明；key_row.ui 共用
+peer-delete-title	peers	roamkey-gtk/resources/client_row.ui:192	Delete This Client		无		“client” 用词与别处不一致
+peer-no-hostname	peers	roamkey-gtk/src/client_row.rs:12	No Hostname		无		.rs 里整句包在 Pango span（斜体、浅灰），键值只留文字；标记由代码包
+peer-no-ip-tooltip	peers	roamkey-gtk/src/client_row.rs:130	no ip addresses associated with this client		无		“解析主机”按钮的提示；英文全小写、ip 小写、无句号（N20）
+peer-version-unknown	peers	roamkey-gtk/src/client_row.rs:389	Peer version: unknown · Ours: { $local }	$local 本机提交短码	无		三种版本说明之一，.rs 里包在 Pango span（橙色）；版本码不译
+peer-version-matched	peers	roamkey-gtk/src/client_row.rs:392	Peer version: { $name } · matched	$name 对端提交短码	无		.rs 里包在 Pango span（绿色）
+peer-version-differs	peers	roamkey-gtk/src/client_row.rs:395	Peer version: { $name } · Ours: { $local }	$name 对端提交短码；$local 本机提交短码	无		.rs 里包在 Pango span（橙色）
+peer-file-peer-unsupported	peers	roamkey-gtk/src/client_object.rs:52	This peer doesn't support file transfer yet		无		X03；文件开关的说明（对方不支持时）；001 contracts 第 5 节只有英文
+peer-file-local-unsupported	peers	roamkey-gtk/src/client_object.rs:54	This device doesn't support file transfer yet		无		X04；文件开关的说明（本机不支持时）
+peer-fingerprint-title	peers	roamkey-gtk/resources/key_row.ui:25	Fingerprint		无		
+peer-copy-fingerprint-tooltip	peers	roamkey-gtk/resources/key_row.ui:35	Copy fingerprint to clipboard		无		
+peer-natural-scrolling-title	peers	roamkey-gtk/resources/key_row.ui:46	Natural Scrolling		无		
+peer-natural-scrolling-hint	peers	roamkey-gtk/resources/key_row.ui:47	Invert the direction of forwarded scroll events.		无		
+peer-sensitivity-title	peers	roamkey-gtk/resources/key_row.ui:62	Mouse Sensitivity		无		
+peer-sensitivity-hint	peers	roamkey-gtk/resources/key_row.ui:63	Adjust the speed of forwarded mouse movement.		无		
+peer-accept-clipboard-hint-in	peers	roamkey-gtk/resources/key_row.ui:87	Apply text this peer copies to your clipboard.		无		
+peer-send-clipboard-back-title	peers	roamkey-gtk/resources/key_row.ui:99	Send Clipboard Back To This Peer		无		
+peer-send-clipboard-back-hint	peers	roamkey-gtk/resources/key_row.ui:100	When you copy text on this device, send it to this peer over its incoming connection. The peer must accept clipboard from this device.		无		
+peer-revoke-title	peers	roamkey-gtk/resources/key_row.ui:140	Revoke Authorization		无		
+peer-revoke-tooltip	peers	roamkey-gtk/resources/key_row.ui:147	Revoke authorization		无		与 peer-revoke-title 只差大小写
+peer-not-connected	peers	roamkey-gtk/src/key_row.rs:318	(not yet connected)		无		入站授权行的副标题占位
+peer-identity	peers	roamkey-gtk/src/key_row.rs:321	{ $hostname } ({ $addr })	$hostname 主机名；$addr 地址	无		无文字，只有括号拼接；与 host-name-disambiguated 类似，可选
+peer-summary-natural	peers	roamkey-gtk/src/key_row.rs:356	Natural		无		折叠行摘要里的一个词（非默认设置的缩写），多项用 " · " 连接（key_row.rs:340），1.5× 这样的灵敏度不译
+peer-summary-clipboard	peers	roamkey-gtk/src/key_row.rs:362	Clipboard		无		同上
+authorize-title	dialogs	roamkey-gtk/resources/authorization_window.ui:10	Unauthorized Device		无		
+authorize-explain	dialogs	roamkey-gtk/resources/authorization_window.ui:35	An unauthorized Device is trying to connect. Do you want to authorize this Device?		无		英文里 Device 大写，别处用 device/peer/computer
+fingerprint-sha256	dialogs	roamkey-gtk/resources/authorization_window.ui:47；roamkey-gtk/resources/fingerprint_window.ui:77	SHA-256 Fingerprint		无		fingerprint_window.ui 共用；SHA-256 是算法名，不译
+fingerprint-title	dialogs	roamkey-gtk/resources/fingerprint_window.ui:10	Add Certificate Fingerprint		无		
+fingerprint-explain	dialogs	roamkey-gtk/resources/fingerprint_window.ui:35	The certificate fingerprint serves as a unique identifier for your device.		无		
+fingerprint-where	dialogs	roamkey-gtk/resources/fingerprint_window.ui:43	You can find it under the `General` section of the device you want to connect.		无		句中的 `General` 带反引号，指设置窗口的 settings-general-title，译文要一致；反引号保留
+fingerprint-description	dialogs	roamkey-gtk/resources/fingerprint_window.ui:56	Description		无		
+fingerprint-confirm	dialogs	roamkey-gtk/resources/fingerprint_window.ui:99	Confirm		无		
+lock-hide	dialogs	roamkey-gtk/resources/lock_recovery_window.ui:91	Hide		无		
+lock-hide-tooltip	dialogs	roamkey-gtk/resources/lock_recovery_window.ui:94	Hide this guidance; it does not change the Mac’s lock state		无		英文用弯撇号 Mac’s，别处多是直撇号
+lock-locked-title	dialogs	roamkey-gtk/src/lock_recovery_window.rs:28；roamkey-gtk/resources/lock_recovery_window.ui:39	Mac is locked		无		窗口标题与大标题；.ui:39 是初始占位，可删
+lock-locked-instructions	dialogs	roamkey-gtk/src/lock_recovery_window.rs:29	RoamKey paused forwarding and returned the keyboard to the Mac. Use the keyboard physically attached to the Mac: press Shift once to wake it without entering a character, then wait. If this window still says locked, type your Mac password and press Return.		无		安全相关：不得劝用户盲打密码；Shift、Return 按术语表（N26 回译抽查）
+lock-locked-assurance	dialogs	roamkey-gtk/src/lock_recovery_window.rs:30	Nothing is entered here. RoamKey never reads, stores, or sends your password.		无		安全承诺，回译抽查
+lock-locked-status	dialogs	roamkey-gtk/src/lock_recovery_window.rs:31；roamkey-gtk/resources/lock_recovery_window.ui:49	Waiting for confirmed unlock…		无		.ui:49 是初始占位，可删
+lock-unavailable-title	dialogs	roamkey-gtk/src/lock_recovery_window.rs:35	Mac status unavailable		无		
+lock-unavailable-instructions	dialogs	roamkey-gtk/src/lock_recovery_window.rs:36	RoamKey can no longer confirm the Mac’s lock state. Do not type your password while this message is shown. Switch the monitor to the Mac, use Touch ID or Apple Watch, or use your hardware input switch.		无		安全相关：“不要输入密码”必须保留，回译抽查（N26）；Touch ID、Apple Watch 是产品名
+lock-unavailable-assurance	dialogs	roamkey-gtk/src/lock_recovery_window.rs:37	RoamKey will never ask for or transmit your Mac password.		无		安全承诺
+lock-unavailable-status	dialogs	roamkey-gtk/src/lock_recovery_window.rs:38	Waiting for the Mac to reconnect…		无		
+lock-unlocked-title	dialogs	roamkey-gtk/src/lock_recovery_window.rs:42	Mac is unlocked		无		
+lock-unlocked-instructions	dialogs	roamkey-gtk/src/lock_recovery_window.rs:43	Move the pointer across the configured screen edge to start a new forwarding session.		无		
+lock-unlocked-assurance	dialogs	roamkey-gtk/src/lock_recovery_window.rs:44	The previous capture was not resumed automatically.		无		
+lock-unlocked-status	dialogs	roamkey-gtk/src/lock_recovery_window.rs:45	Confirmed unlocked		无		
+lock-peer-source	dialogs	roamkey-gtk/src/lock_recovery_window/imp.rs:67	Authenticated status from { $addr }	$addr 对方地址	无		英文含义较含糊（“来自 X 的已认证状态”）；地址在阿拉伯语下需隔离
+perm-title	dialogs	roamkey-gtk/resources/permissions_window.ui:8	Set Up RoamKey		无		
+perm-accessibility-title	dialogs	roamkey-gtk/resources/permissions_window.ui:56	Accessibility		无		macOS 系统设置里的名称，须与该语言的系统界面一致
+perm-accessibility-hint	dialogs	roamkey-gtk/resources/permissions_window.ui:57	Lets RoamKey move the pointer and type on this Mac while you control it from another computer.		无		
+perm-open-settings	dialogs	roamkey-gtk/resources/permissions_window.ui:67；roamkey-gtk/resources/permissions_window.ui:87	Open Settings		无		两个按钮同文；perm-summary-waiting 的正文里提到它，须一致
+perm-input-monitoring-title	dialogs	roamkey-gtk/resources/permissions_window.ui:76	Input Monitoring		无		须与 macos-usage-input-monitoring 里的“Input Monitoring”及系统名称一致
+perm-input-monitoring-hint	dialogs	roamkey-gtk/resources/permissions_window.ui:77	Lets RoamKey follow this Mac's keyboard and mouse so they can move over to your other computers.		无		
+perm-restart-explain	dialogs	roamkey-gtk/resources/permissions_window.ui:103	Accessibility is on, which is all RoamKey needs to work. Restart RoamKey to start using it; you can turn on Input Monitoring later.		无		
+perm-restart	dialogs	roamkey-gtk/resources/permissions_window.ui:111	Restart RoamKey		无		
+perm-headline-missing	dialogs	roamkey-gtk/src/permissions_window.rs:77；roamkey-gtk/src/permissions_window.rs:79	{ $n ->\n    [one] RoamKey needs { $n } more permission\n   *[other] RoamKey needs { $n } more permissions\n}	$n 还差几项权限（1 或 2）	无		需要按数量分支：现有代码 if missing == 1 手工分单复数，原文 "RoamKey needs 1 more permission" / "RoamKey needs {missing} more permissions"；实际取值只有 1、2
+perm-summary-waiting	dialogs	roamkey-gtk/src/permissions_window.rs:81	macOS only lets you turn these on yourself. For each item that is not allowed yet, click Open Settings and switch RoamKey on.		无		句中 “Open Settings” 是按钮名，须与 perm-open-settings 一致
+perm-footer-waiting	dialogs	roamkey-gtk/src/permissions_window.rs:83	This window updates by itself. When everything is allowed, RoamKey restarts on its own.		无		
+perm-headline-all-allowed	dialogs	roamkey-gtk/src/permissions_window.rs:86	Everything is allowed		无		
+perm-summary-checking	dialogs	roamkey-gtk/src/permissions_window.rs:86	Checking again…		无		
+perm-headline-all-set	dialogs	roamkey-gtk/src/permissions_window.rs:88；roamkey-gtk/src/permissions_window.rs:99	All set		无		两处同文
+perm-summary-relaunching	dialogs	roamkey-gtk/src/permissions_window.rs:89	Every permission is allowed. RoamKey is restarting so they take effect…		无		
+perm-headline-restarting	dialogs	roamkey-gtk/src/permissions_window.rs:94	Restarting RoamKey		无		
+perm-summary-relaunching-ax	dialogs	roamkey-gtk/src/permissions_window.rs:95	Accessibility is on. RoamKey is restarting so it takes effect…		无		“Accessibility” 须与 perm-accessibility-title 一致
+perm-summary-reopen-all	dialogs	roamkey-gtk/src/permissions_window.rs:100	Every permission is allowed. Quit RoamKey and open it again so they take effect.		无		
+perm-footer-cannot-restart	dialogs	roamkey-gtk/src/permissions_window.rs:102；roamkey-gtk/src/permissions_window.rs:108	This copy of RoamKey can't restart itself.		无		两处同文
+perm-headline-almost-done	dialogs	roamkey-gtk/src/permissions_window.rs:105	Almost done		无		
+perm-summary-reopen-ax	dialogs	roamkey-gtk/src/permissions_window.rs:106	Accessibility is on. Quit RoamKey and open it again so it takes effect.		无		
+perm-allowed	dialogs	roamkey-gtk/src/permissions_window.rs:123	Allowed		无		权限状态词
+perm-not-allowed	dialogs	roamkey-gtk/src/permissions_window.rs:127	Not allowed		无		权限状态词
+privacy-suppressed-hint	dialogs	roamkey-gtk/resources/clipboard_privacy_window.ui:39	When the frontmost app on this device matches an entry below, its clipboard contents will not be broadcast to peers.		无		
+privacy-empty	dialogs	roamkey-gtk/resources/clipboard_privacy_window.ui:50	No apps suppressed yet — add one below.		无		
+privacy-add-title	dialogs	roamkey-gtk/resources/clipboard_privacy_window.ui:63	Add an App		无		
+privacy-add-button	dialogs	roamkey-gtk/resources/clipboard_privacy_window.ui:74	Add to Suppression List		无		
+privacy-app-picker-title	dialogs	roamkey-gtk/src/clipboard_privacy_window/imp.rs:106；roamkey-gtk/resources/clipboard_privacy_window.ui:66	App		无		下拉标题；.ui:66 的 “Running App” 在 constructed 里被覆盖成 “App”，该 .ui 值是死文字，可删（英文不同，不合并，不列为单独的键）
+privacy-pick-hint	dialogs	roamkey-gtk/src/clipboard_privacy_window/imp.rs:108	Pick a running app to suppress.		无		
+privacy-remove-tooltip	dialogs	roamkey-gtk/src/clipboard_privacy_window/imp.rs:248	Remove from suppression list		无		每行删除按钮的提示
+notify-receiving-sized	notify	roamkey/src/file_transfer/failure.rs:438	Receiving { $what } from “{ $name }” ({ $size })…	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”；$name 对方电脑名（引号包住）。取不到时代码用 “another computer”（不带引号），需再按 $name 是否为空分支；$size 大小文字（如 1.5 GB，单位 B/KB/MB/GB/TB 不译，小数点用 .）	正在接收来自"{电脑名}"的{文件名或数量}（{大小}）…	005 contracts 第 8 节表，第 546 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选。粘贴，≥ 50 MB，知道大小。unit 不译
+notify-receiving	notify	roamkey/src/file_transfer/failure.rs:439	Receiving { $what } from “{ $name }”…	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”；$name 对方电脑名（引号包住）。取不到时代码用 “another computer”（不带引号），需再按 $name 是否为空分支	正在接收来自"{电脑名}"的{文件名或数量}…	005 contracts 第 8 节表，第 547 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选。拖拽，收满 50 MB，不带大小
+notify-paste-ready	notify	roamkey/src/file_transfer/failure.rs:444	{ $what } is ready. Press paste again to paste it	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	{文件名或数量}已准备好，再按一次粘贴键即可粘贴	005 contracts 第 8 节表，第 548 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选。英文问题：主语在句首，“the files is ready” 小写开头且单复数不一致；“3 items is ready” 同；按整句重写可顺手改，但先按现有英文列
+notify-failed-connection-lost	notify	roamkey/src/file_transfer/failure.rs:377	Did not receive { $what }: the connection to “{ $name }” was lost	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”；$name 对方电脑名（引号包住）。取不到时代码用 “another computer”（不带引号），需再按 $name 是否为空分支	没有收到{文件名或数量}：与"{电脑名}"的连接中断了	005 contracts 第 8 节表，第 549 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选
+notify-failed-no-space	notify	roamkey/src/file_transfer/failure.rs:381	Did not receive { $what }: this computer is out of space	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	没有收到{文件名或数量}：这台电脑的空间不够	005 contracts 第 8 节表，第 550 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选
+notify-failed-not-writable	notify	roamkey/src/file_transfer/failure.rs:384	Can't drop into this folder: no permission to write there		不能放到这个文件夹：没有写入权限	005 contracts 第 8 节表，第 551 行（占位符是中文变量名）	无变量，不分数量
+notify-failed-moved-away	notify	roamkey/src/file_transfer/failure.rs:387	The cursor left the drop position, so nothing was put into the app. The files were saved to the receive folder		光标已离开松手的位置，没有放入程序。文件已保存到接收文件夹	005 contracts 第 8 节表，第 556 行（占位符是中文变量名）	句末公用后半句 “The files were saved to the receive folder” 要写进整句，不能拆（N1）；无变量
+notify-failed-input-changed	notify	roamkey/src/file_transfer/failure.rs:390	A click, key press or window change happened during the transfer, so nothing was put into the app. The files were saved to the receive folder		传输期间有新的点击、按键或窗口切换，没有放入程序。文件已保存到接收文件夹	005 contracts 第 8 节表，第 555 行（占位符是中文变量名）	句末公用后半句 “The files were saved to the receive folder” 要写进整句，不能拆（N1）；无变量
+notify-failed-cannot-drop	notify	roamkey/src/file_transfer/failure.rs:393	Files can't be dropped here. The files were saved to the receive folder		这里放不了文件，已保存到接收文件夹	005 contracts 第 8 节表，第 552 行（占位符是中文变量名）	句末公用后半句 “The files were saved to the receive folder” 要写进整句，不能拆（N1）；无变量
+notify-failed-not-accepted	notify	roamkey/src/file_transfer/failure.rs:396	The app did not confirm receiving the files. The files were saved to the receive folder; check it and drag them in again		程序没有确认接收，文件已保存到接收文件夹，请检查后再拖入	005 contracts 第 8 节表，第 554 行（占位符是中文变量名）	句末公用后半句 “The files were saved to the receive folder” 要写进整句，不能拆（N1）；无变量；英文问题：后半句用分号接 “check it”，“it” 指 app 不指文件夹，易歧义
+notify-failed-elevated	notify	roamkey/src/file_transfer/failure.rs:399	This window runs as administrator and can't take a drop. The files were saved to the receive folder		这个窗口以管理员身份运行，不能直接放入。文件已保存到接收文件夹	005 contracts 第 8 节表，第 553 行（占位符是中文变量名）	句末公用后半句 “The files were saved to the receive folder” 要写进整句，不能拆（N1）；无变量；仅 Windows 会出现
+notify-failed-path-too-long	notify	roamkey/src/file_transfer/failure.rs:402	Did not receive { $what }: the destination path is too long	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	没有收到{文件名或数量}：目标位置的路径太长	005 contracts 第 8 节表，第 557 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选
+notify-failed-contains-link	notify	roamkey/src/file_transfer/failure.rs:405	Did not transfer { $what }: it contains symbolic links, which dragging can't carry. Use copy and paste instead	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	没有传输{文件名或数量}：里面有符号链接，拖拽不能传链接。可以改用复制粘贴	005 contracts 第 8 节表，第 560 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；动词是 transfer，其余失败句是 receive
+notify-failed-return-lost	notify	roamkey/src/file_transfer/failure.rs:408	Did not receive { $what } dragged back to this computer. Drag again, or use copy and paste	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	无		三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；005 最终代码新增（kickoff 0.8），005 contracts 第 8 节没有中文稿；$count=0 时 “the files dragged back” 读来不顺，可能根本不会出现 0
+notify-failed-not-sent	notify	roamkey/src/file_transfer/failure.rs:411	Did not send { $what } to “{ $name }”: it is not connected, or sending files to it is turned off	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”；$name 对方电脑名（引号包住）。取不到时代码用 “another computer”（不带引号），需再按 $name 是否为空分支	无		三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；005 最终代码新增（kickoff 0.8），无中文稿；peer 为空时 “to another computer: it is…” 的 it 指代不清（英文问题）
+notify-failed-other	notify	roamkey/src/file_transfer/failure.rs:415	Did not receive { $what }: see the RoamKey log for details	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	没有收到{文件名或数量}，详情请查看 RoamKey 日志	005 contracts 第 8 节表，第 558 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；005 中文稿此句无冒号
+notify-send-failed	notify	roamkey/src/file_transfer/failure.rs:449	Did not send { $what }: the file could not be read or changed while sending	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	没有发出{文件名或数量}：文件读不出来或在发送时被改动	005 contracts 第 8 节表，第 563 行（占位符是中文变量名）	三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；在来源电脑上显示。英文问题：“could not be read or changed” 含义是“读不出来或发送时被改动”，but 字面像“不能被读或改”，易误解
+notify-discarded-moved-away	notify	roamkey/src/file_transfer/failure.rs:360	Did not put { $what } into the app: the app did not take it, and the cursor had left the drop position. Drag it in again	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	无		三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；仅 macOS（文件已被删除的情形）；005 中文稿没有这三条
+notify-discarded-input-changed	notify	roamkey/src/file_transfer/failure.rs:363	Did not put { $what } into the app: a click, key press or window change happened during the transfer. Drag it in again	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	无		三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；仅 macOS
+notify-discarded-not-accepted	notify	roamkey/src/file_transfer/failure.rs:366	Did not put { $what } into the app: the app did not confirm receiving it. Check it before you try again	$count 条目数（0 表示还不知道是什么；1 单项；其余多项）；$what 单项时带引号的名称（“名字”，超过 40 字符截断）；多项时代码里是 “N items”	无		三种数量情形：$count=0 → 主语 “the files”；$count=1 → “{ $what }”（带引号的单个名字）；其余 → “{ $count } items”。整句各写一条，句内按 $count 选；仅 macOS
+notify-links-skipped	notify	roamkey/src/file_transfer/failure.rs:468	{ $count ->\n    [one] 1 link was\n   *[other] { $count } links were\n} not transferred (symbolic links can't be sent to Windows)	$count 链接数（1 → “1 link was”；其余 “{ $count } links were”）	无		需要按数量分支（现有代码 links() 手工拼 “1 link was” / “N links were”）。Windows 接收粘贴时，没有“其余文件”的情形；005 中文稿只有“有其余”那一条，这条没有
+notify-links-skipped-rest	notify	roamkey/src/file_transfer/failure.rs:463；roamkey/src/file_transfer/failure.rs:468	{ $count ->\n    [one] 1 link was\n   *[other] { $count } links were\n} not transferred (symbolic links can't be sent to Windows); the other files were received	$count 链接数（1 → “1 link was”；其余 “{ $count } links were”）	有 {N} 个链接没有传输（符号链接不能传到 Windows），其余文件已收到	005 contracts 第 8 节表，第 561 行（占位符是中文变量名）	需要按数量分支；“有其余文件”情形（现有代码 rest = "; the other files were received"）；Windows 接收粘贴
+notify-links-not-sent	notify	roamkey/src/file_transfer/failure.rs:481	{ $count ->\n    [one] 1 link was\n   *[other] { $count } links were\n} not sent (symbolic links and junctions can't be sent to other computers)	$count 链接数（1 → “1 link was”；其余 “{ $count } links were”）	无		需要按数量分支；Windows 作来源的粘贴，在来源电脑上显示；没有“其余文件”情形，005 中文稿只有“有其余”那条
+notify-links-not-sent-rest	notify	roamkey/src/file_transfer/failure.rs:476；roamkey/src/file_transfer/failure.rs:481	{ $count ->\n    [one] 1 link was\n   *[other] { $count } links were\n} not sent (symbolic links and junctions can't be sent to other computers); the other files were sent	$count 链接数（1 → “1 link was”；其余 “{ $count } links were”）	有 {N} 个链接没有发出（符号链接和目录联接不能传到别的电脑），其余文件已发出	005 contracts 第 8 节表，第 562 行（占位符是中文变量名）	需要按数量分支；“有其余文件”情形（rest = "; the other files were sent"）
+notify-renamed-head	notify	roamkey/src/file_transfer/failure.rs:529；roamkey/src/file_transfer/failure.rs:531	{ $count ->\n    [one] 1 name can't be used on this computer and was renamed:\n   *[other] { $count } names can't be used on this computer and were renamed:\n}	$count 改名的总数	有 {N} 个名字在这台电脑上不能用，已自动改名：	005 contracts 第 8 节表“文件被改名”行与截断规则第 2 条	需要按数量分支（现有代码手工分 1 / N）。首行与结尾行要加字数预算（N3）；整条通知上限 Mac 200、Windows 255 个 UTF-16 单位
+notify-renamed-item	notify	roamkey/src/file_transfer/failure.rs:535	{ $from } → { $to }	$from 原名；$to 新名（都只取最后一级，超过 40 个 UTF-16 单位的用 … 缩短）	{原名} → {新名}	005 contracts 第 8 节截断规则第 3 条	箭头在阿拉伯语下方向问题（kickoff 2.4）；$from、$to 要隔离。箭头现在是代码里的 \u{2192}
+notify-renamed-more	notify	roamkey/src/file_transfer/failure.rs:521	and { $count } more; see the RoamKey log for the full list	$count 没列出的个数	另有 {M} 个，完整清单见 RoamKey 日志	005 contracts 第 8 节截断规则第 4 条	结尾行；只在放不下时出现；英文要与首行共同控制长度（N3）。英文以 “and” 开头小写，中文稿含逗号，意思相同
+notify-peer-unsupported	notify	roamkey/src/notify.rs:77；roamkey-gtk/src/window.rs:1338	“{ $name }” doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working.	$name 对方电脑名	无		X07；后台通知（notify.rs）与界面 Toast（window.rs）两处同一句，N21 规定键只由 T023 定义，T014 直接用；.rs 里引号是 \u{201c}\u{201d}；窗口里 {} 是已转义的名字
+notify-unnamed-files	notify	roamkey/src/emulation.rs:1283；input-capture/src/file_drag.rs:146；roamkey/src/file_transfer/drag.rs:217	File	无变量	文件	代码里的写死值（emulation.rs、file_drag.rs、drag.rs:217 的判断）	N19：拖影上没有名字时显示的占位名；现在代码里是中文 “文件”，英文是 kickoff N19 建议的 UNNAMED = "File"（这一列英文不是现有代码）。file_drag.rs 的值会经网络发给别的电脑（违反 I19），要改成不带文字的约定，显示端再换成这条
+notify-client-fallback	notify	roamkey/src/service.rs:1849	client { $n }	$n 客户端编号	无		取不到对端名字时的兜底名，会被 peer_phrase 当作电脑名放进通知；N20：建议改为取不到时返回空，由整句的“another computer”分支处理，这条即可删

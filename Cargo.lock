@@ -3297,6 +3297,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "roamkey-i18n"
+version = "0.17.1"
+dependencies = [
+ "fluent-bundle",
+ "fluent-syntax",
+ "intl_pluralrules",
+ "log",
+ "serde",
+ "sys-locale",
+ "toml 0.8.23",
+ "unic-langid",
+]
+
+[[package]]
 name = "roamkey-input-capture"
 version = "0.17.1"
 dependencies = [
