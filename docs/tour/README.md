@@ -37,7 +37,7 @@ end.
 
 - macOS with the libraries needed to build RoamKey (see the main README).
 - Node 22 or newer. No npm packages are used.
-- `img2webp` (Homebrew `webp`), `magick` (`imagemagick`) and `rsvg-convert`
+- `cwebp` and `webpmux` (Homebrew `webp`), `magick` (`imagemagick`) and `rsvg-convert`
   (`librsvg`).
 - Chrome's headless shell as installed by Playwright, or Google Chrome. Set
   `CHROME` to use another one.
@@ -54,8 +54,14 @@ end.
    `render(seconds)` always draws the same picture for the same value.
    `lib.js` has the shared parts (pointer, captions, keycaps, the recorded
    window) and `pair.js` the two desktops of `clipboard` and `files`.
-3. `build.mjs` takes a picture of every frame with Chrome, lets the last ones
-   dissolve into the first, and encodes them.
+3. `build.mjs` takes a picture of every frame with Chrome and lets the last
+   ones dissolve into the first.
+4. `encode.mjs` stores, for each frame, every block that differs at all from
+   the frame before. `img2webp` is not used because it skips small differences,
+   which leaves pale squares of older frames on flat areas.
+5. `compare.js` then decodes the finished animation in Chrome and compares each
+   picture with its original. The build stops when more than 1.2% of the flat
+   areas of any picture are visibly off.
 
 The desktops, their programs and the wallpapers in `wallpapers/` are drawn for
 these animations; nothing is taken from Apple or Microsoft.
