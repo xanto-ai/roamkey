@@ -276,6 +276,43 @@ Windows 指用户提供的那台 Windows 11 电脑，它是用户的打包机：
 
 另外，夜里要把研究记录的未确认事项 U1、U2、U4–U7、U9、U10 逐条在真机上看结果并记入验收记录；U3（Linux）记为未测；U8 白天先在本机试；U11 已由读代码关闭（data-model 第 4 节）。SC-003 白天用截图工具的测量入口记下 16 台时每帧重绘的耗时，真机手感夜里补看。
 
+## 增量：真实壁纸与毛玻璃（2026-12-22）
+
+依据 `spec.md` 2026-12-22 的修订与 `research.md` 的 R16。宪章检查：只做被要求的事（"进入桌面"不加，T17）；取壁纸仍按系统分别写；协议只追加一个能力位和一种请求；解码与传输都不在键鼠主循环上跑；README、DOC 同步。没有新的持久数据。
+
+### 文件清单
+
+| 文件 | 改动 | 任务 |
+| --- | --- | --- |
+| `roamkey-ipc/src/picture.rs` | 新：`Picture`（G17、G18） | T091 |
+| `roamkey-ipc/src/lib.rs` | 声明模块，V13 | T092 |
+| `roamkey-proto/src/lib.rs` | `CAP_WALLPAPER_V1` | T093 |
+| `roamkey/src/wallpaper.rs` | 一次解码产出色块与清晰图 | T094 |
+| `roamkey/src/wallpaper/macos.rs` | 系统缩略图接口、旋转、sRGB、航拍判断 | T095 |
+| `roamkey/src/file_transfer/wallpaper.rs` | 新：请求与回答 | T096 |
+| `roamkey/src/file_transfer/mod.rs` | 接上新请求种类 | T097 |
+| `roamkey/src/pictures.rs` | 新：向谁取、手里有哪些 | T098 |
+| `roamkey/src/service.rs` | 接线 | T099 |
+| `roamkey-ipc/src/listen.rs` | 大消息写完整，界面不读时不拖住后台（实施中查出，见 R16.5） | T118 |
+| `roamkey-gtk/src/wallpaper_art.rs` | 新：裁切、缩小、模糊、蒙层 | T100 |
+| `roamkey-gtk/src/device_tile.rs` | 画清晰图，悬停过渡 | T101 |
+| `roamkey-gtk/src/main_window.rs` | 收 V13，给方块配图 | T102 |
+| `roamkey-gtk/src/lib.rs` | V13 的分派，声明模块 | T103 |
+| `roamkey-gtk/examples/ui_snapshot.rs` | 新截图 | T104 |
+| `roamkey-gtk/examples/ui_selftest.rs` | 悬停与 V13 的自测 | T105 |
+| `README.md` | 壁纸一节 | T106 |
+| `DOC.md` | 协议与壁纸 | T107 |
+| `roamkey/CHANGELOG.md` | 未发布一节 | T108 |
+
+随改动而变、不单列：`Cargo.lock`、`roamkey/Cargo.toml`（macOS 的图像接口）、`roamkey/src/lib.rs`（模块声明）、`roamkey-gtk/src/main_window/imp.rs`（存图的字段）。
+
+### 编排
+
+- 界面包（T091、T092，之后 T100–T105）与后台包（T093–T099）由两个 Opus 子代理并行。界面包先交 T091、T092，后台包在 T099 才用到。
+- 文档 T106–T108 由 Sonnet 在两包合并后做。
+- 验证 T109–T115 由主 Agent 做，另请一个没有参与实施的子代理复核。
+- 同一目录里另有会话在改 `roamkey/src/service.rs`、`roamkey/CHANGELOG.md`：改动只加不挪，提交时只带自己的部分。
+
 ## Complexity Tracking
 
 | 项目 | 为什么需要 | 更简单的做法为什么不行 |

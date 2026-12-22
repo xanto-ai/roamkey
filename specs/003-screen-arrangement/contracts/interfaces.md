@@ -112,6 +112,13 @@
 - 配色算法：**原样迁移** 002 已经写在 `roamkey-gtk/src/device_tile.rs` 里的 `color_seed`、`tile_colors`、`contrast_with_white` 及其辅助函数（`fnv1a`、`mix`、`hsl_to_rgb`、`relative_luminance`、`readable`；FNV-1a 加 SplitMix64、两端色相相差 ±38°、逐步压暗到对比度达标），迁移后 `device_tile.rs` 改为调用这里。不采用设计原文里的另一套色相公式，这样升级前后同一台电脑的颜色不变（research R14.8 第 3 条）。`Rgb` 随算法一起搬到 `thumb.rs`（`device_tile.rs` 里画图用的 `gdk::RGBA` 转换留在原处）。
 - "与 `device_tile.rs` 逐值相同"的测试：`roamkey-ipc` 不能依赖 `roamkey-gtk`，所以执行者先用 `device_tile.rs` 现有的 `tile_colors` 对若干种子算出结果（例如 `sample-fp-1` 规范化后的指纹、`handle:3`、`name:sample-mini`、空字符串、一个很长的名称；用临时测试或一次性的命令算，不提交），把结果写死在 `thumb.rs` 的测试里。
 
+### 1.5 清晰壁纸（`roamkey-ipc/src/picture.rs`，2026-12-22 新增）
+
+| 编号 | 名称 | 说明 |
+| --- | --- | --- |
+| G17 | `Picture` | 缩小后的壁纸（data-model E11）。内部是 `Arc<[u8]>`，克隆不复制。`Picture::new(Vec<u8>) -> Option<Picture>`：空、超过 `PICTURE_MAX_BYTES`、开头不是 JPEG 标记（`FF D8 FF`）时返回 `None`；`jpeg(&self) -> &[u8]`；`id(&self) -> u64`（非 0）。实现 `Clone`、`PartialEq`、`Eq`。`Debug` **只写字节数**，不输出内容。serde 序列化成标准 base64 文本；反序列化失败时报错，长度先于解码检查 |
+| G18 | `PICTURE_MAX_SIDE = 640`、`PICTURE_MAX_BYTES = 512 * 1024` | 最长边（像素）与体积上限，前后台共用 |
+
 ## 2. 界面发给后台的请求（`FrontendRequest`）
 
 | 编号 | 名称 | 作用 | 结果 |
@@ -140,6 +147,7 @@
 | V08 | `Identify { name, secs }` | 新增 | 本机收到识别请求时；界面在本机屏幕上显示名称 `secs` 秒 |
 | V09 | `TakeOver(TakeOverStatus)` | 新增 | 同步时（只有被控端）；状态变化时 |
 | V10 | `ArrangeRejected { key }` | 新增 | Q10 找不到可以放的位置时；界面提示"这边没有可以放的位置" |
+| V13 | `WallpaperPicture { fingerprint: String, picture: Option<Picture> }` | 2026-12-22 新增 | 同步时，本机与手里已有的每台各一条；某台的图变了时。`fingerprint` 等于本机指纹时是本机的图。`None` 表示没有清晰图，界面退回色块或渐变色；移除一台电脑、不再是主控端时也由后台发 `None`，界面不自行清图（后台重启后重新连上时除外） |
 
 - 002 修订的 V06 `DiscoveryFinished { new_devices, awaiting_approval }` 不变；V04 里照样带 `WaitingApproval` 的项（`cell` 为空），界面把它们放进画布下方的"发现了新电脑"一栏，不画在画布上（托管推导 T15）。003 下一个新事件从 V11 起。
 - 同步时必须补发 V09（被控端）。V08、V10 是一次性事件，不在同步时补发。
@@ -189,6 +197,7 @@
 | --- | --- | --- | --- |
 | `CAP_GRID_V1` | `1 << 4` | 支持事件 32–34（多台串联穿越） | 所有系统无条件写入 `PROTOCOL_CAPABILITIES` |
 | `CAP_GROUP_V1` | `1 << 5` | 支持事件 35、36（排列推送与编组通知） | 同上 |
+| `CAP_WALLPAPER_V1` | `1 << 6` | 能回答 5.8 的"取壁纸"请求（2026-12-22 新增） | 同上 |
 
 已用的是第 0–3 位（`CAP_ATOMIC_HANDOVER`、`CAP_TRANSACTIONAL_HANDOVER`、`CAP_FILE_DRAG_V1`、`CAP_DRAG_PREVIEW_V1`）。
 
@@ -418,6 +427,23 @@ pub fn split_group_layout(
 - 定长事件先查长度、后查版本（`decode_fixed_event` 现有的顺序）：将来的版本如果连长度也变了，报的是 `InvalidEventLength`。两种情况都只跳过这一帧。
 - 各 `GroupControl` 操作的帧长（字节）：12、19、11、15、11、12、44–107、11、15、11，依次对应操作 1–10。
 
+### 5.8 取壁纸（文件通道，2026-12-22 新增）
+
+在现有文件通道（TLS over TCP，`roamkey/src/file_transfer/`）上新增请求种类 `REQ_WALLPAPER_V1 = 4`。请求头沿用现有格式：`STREAM_MAGIC`、种类 u8、编号 u64。编号填手里那张图的 `Picture::id`，没有时填 0。
+
+| 回答 | 内容 |
+| --- | --- |
+| 拒绝 | `STATUS_DENIED`，然后关闭 |
+| 没有壁纸 | `STATUS_OK`，u8 `0` |
+| 没变 | `STATUS_OK`，u8 `1` |
+| 一张图 | `STATUS_OK`，u8 `2`，长度 u32（大端），JPEG 字节 |
+
+- 回答方只对"证书已授权，并且此刻有一条已建立的连入会话"的对端回答，其余一律 `STATUS_DENIED`。允许名单由后台主循环维护，会话断开时立即去掉。
+- 不看 `file_send` 与 `clipboard_send`：那是用户对文件和剪贴板的开关。
+- 请求方：长度超过 `PICTURE_MAX_BYTES` 时不读，直接断开；收完后必须以 JPEG 结束标记结尾、能完整解码、两边都不超过 1024 像素，否则丢弃并记日志。整次请求限时 15 秒。同一台同时只有一个请求。
+- 只向 Hello 带 `CAP_WALLPAPER_V1` 的对端发。
+- 取图的时机见 `research.md` 的 R16.1。取图不弹通知、不影响文件传输的状态。
+
 ## 6. 信任与连接
 
 在 002 的 S01–S05 之后继续。
@@ -478,8 +504,8 @@ cell = [2, 0]                        # 只在没有指纹的旧手动连接上�
 
 | 编号 | 名称 | 作用 |
 | --- | --- | --- |
-| L05 | `ROAMKEY_WALLPAPER_FILE` | 仅供测试：把这张图当作本机壁纸（同一台电脑上的多份实例各用一张）；改动这个文件会被当作"换了壁纸" |
-| L06 | `ROAMKEY_NO_WALLPAPER` | 仅供测试：当作取不到壁纸，广播里不带 `wp` |
+| L05 | `ROAMKEY_WALLPAPER_FILE` | 仅供测试：把这张图当作本机壁纸（同一台电脑上的多份实例各用一张）；改动这个文件会被当作"换了壁纸"。色块与清晰图都取自它 |
+| L06 | `ROAMKEY_NO_WALLPAPER` | 仅供测试：当作取不到壁纸，广播里不带 `wp`，也没有清晰图 |
 | L07 | `ROAMKEY_DUMMY_SCREEN` | 仅供测试：dummy 后端的虚拟桌面。格式 `宽x高`，多块屏用分号隔开并带原点，例如 `1920x1080` 或 `1920x1080@0,0;1280x800@1920,0`。**不设置时整个虚拟桌面功能关闭**，dummy 后端的行为与 002 完全相同（起草时写的"不设置时为 `1920x1080`"已作废，见本节末尾的回写） |
 | L08 | `ROAMKEY_DUMMY_LOG_CURSOR` | 仅供测试：设为 `1` 时 dummy 回放端在每次移动后额外记一行 `cursor` |
 

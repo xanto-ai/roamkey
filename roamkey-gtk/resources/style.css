@@ -70,6 +70,11 @@ devicetile > .tile-content .tile-subtitle {
   opacity: 0.92;
 }
 
+/* On a real wallpaper the shade is only as dark as pure white text needs. */
+devicetile.picture > .tile-content .tile-subtitle {
+  opacity: 1;
+}
+
 devicetile > .tile-content .tile-status {
   font-size: 11px;
   font-weight: 600;

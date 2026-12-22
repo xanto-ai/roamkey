@@ -3,7 +3,7 @@
 //! member screen depending on this computer's role.
 //!
 //! The window only displays what the daemon reports (events V01–V07, V09,
-//! V10) and turns user actions into requests (Q01–Q06, Q09–Q15) handed to
+//! V10, V13) and turns user actions into requests (Q01–Q06, Q09–Q15) handed to
 //! the closure set with [`MainWindow::connect_request`]. It never talks to the daemon
 //! itself.
 
@@ -23,10 +23,10 @@ use gtk::{gdk, glib};
 use roamkey_ipc::{
     DeviceStatus, DeviceTile as TileData, FrontendEvent, FrontendRequest, HostInfo, JoinPrompt,
     LocalIdentity, OwnerInfo, OwnerStatus, Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
-    thumb::color_seed,
+    picture::Picture, thumb::color_seed,
 };
 
-use crate::arrangement_canvas::{ArrangementCanvas, CanvasEntry, CanvasItem, on_canvas};
+use crate::arrangement_canvas::{ArrangementCanvas, CanvasEntry, CanvasItem, host_key, on_canvas};
 use crate::device_tile::{self, DeviceTile, STATUS_CSS_CLASSES, TileInfo, TileMenu, TileVariant};
 use crate::i18n::{self, tr};
 use crate::modal_keys::wire_close_shortcuts;
@@ -571,7 +571,7 @@ impl MainWindow {
 
     // ---- Incoming: daemon events ----
 
-    /// Apply one of the events V01–V07, V09 and V10. Returns `false` (and does
+    /// Apply one of the events V01–V07, V09, V10 and V13. Returns `false` (and does
     /// nothing) for any other event.
     pub fn handle_event(&self, event: &FrontendEvent) -> bool {
         match event {
@@ -589,6 +589,10 @@ impl MainWindow {
             FrontendEvent::RequireJoinConfirm(on) => self.set_require_join_confirm(*on),
             FrontendEvent::TakeOver(status) => self.set_takeover(*status),
             FrontendEvent::ArrangeRejected { .. } => self.arrange_rejected(),
+            FrontendEvent::WallpaperPicture {
+                fingerprint,
+                picture,
+            } => self.set_wallpaper_picture(fingerprint, picture.clone()),
             _ => return false,
         }
         true
@@ -669,6 +673,35 @@ impl MainWindow {
         self.add_toast(wrapping_toast_key("arrange-no-room"));
     }
 
+    /// V13: the real wallpaper of the computer with this fingerprint, or
+    /// `None` when there is none. The daemon also sends `None` for a computer
+    /// that was removed and when this one stops being the host; dropping
+    /// pictures without being told could lose one it does not send again.
+    pub fn set_wallpaper_picture(&self, fingerprint: &str, picture: Option<Picture>) {
+        let key = host_key(fingerprint);
+        {
+            let mut pictures = self.imp().pictures.borrow_mut();
+            match picture {
+                Some(picture) => pictures.insert(key, picture),
+                None => pictures.remove(&key),
+            };
+        }
+        self.refresh_pictures();
+    }
+
+    /// The daemon was restarted: it sends every picture it has again, and
+    /// says nothing about those it does not have.
+    pub(crate) fn forget_pictures(&self) {
+        self.imp().pictures.borrow_mut().clear();
+        self.refresh_pictures();
+    }
+
+    /// Key of this computer in `pictures`.
+    fn own_key(&self) -> Option<String> {
+        let identity = self.imp().identity.borrow();
+        identity.as_ref().map(|i| host_key(&i.fingerprint))
+    }
+
     /// Current role as last reported by the daemon.
     pub fn role(&self) -> Role {
         self.imp().role.get()
@@ -712,6 +745,7 @@ impl MainWindow {
         let info = TileInfo {
             seed,
             name: name.to_owned(),
+            wallpaper: identity.as_ref().and_then(|i| i.wallpaper.clone()),
             ..TileInfo::default()
         };
         let (address_text, offline) = match address {
@@ -730,6 +764,30 @@ impl MainWindow {
             } else {
                 address_label.remove_css_class("no-network");
             }
+        }
+        self.refresh_pictures();
+    }
+
+    /// Give every tile its real wallpaper. Cheap when nothing changed: a
+    /// tile ignores the picture it already has.
+    fn refresh_pictures(&self) {
+        let imp = self.imp();
+        let pictures = imp.pictures.borrow();
+        let own = self.own_key().and_then(|key| pictures.get(&key));
+        for tile in [&imp.home_tile, &imp.member_tile] {
+            tile.set_picture(own);
+        }
+        for item in imp.canvas.items() {
+            let Some(tile) = self.canvas_tile_of(&item.key) else {
+                continue;
+            };
+            tile.set_picture(match item.device() {
+                None => own,
+                Some(device) => device
+                    .fingerprint
+                    .as_deref()
+                    .and_then(|fp| pictures.get(&host_key(fp))),
+            });
         }
     }
 
@@ -833,6 +891,7 @@ impl MainWindow {
             tile.set_info(&info);
             tile.set_menu(&menu);
         }
+        self.refresh_pictures();
         if let Some(tile) = imp.canvas.host_tile() {
             imp.radar.set_anchor(&tile);
         }

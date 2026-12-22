@@ -1,6 +1,7 @@
-//! This computer's desktop wallpaper, reduced to the 8×5 colour-block
-//! [`Thumb`] that goes into the LAN advertisement (research R10,
-//! data-model E07).
+//! This computer's desktop wallpaper, reduced in one decode to the 8×5
+//! colour-block [`Thumb`] that goes into the LAN advertisement (research
+//! R10, data-model E07) and to the [`Picture`] that connected hosts get
+//! over the encrypted file channel (R16, E11).
 //!
 //! The service owns one [`WallpaperWatcher`] and calls
 //! [`WallpaperWatcher::poll`] every [`POLL_INTERVAL`]. A poll looks up
@@ -30,7 +31,10 @@ use std::{
 #[cfg(not(windows))]
 use std::collections::BTreeMap;
 
-use roamkey_ipc::thumb::Thumb;
+use roamkey_ipc::{
+    picture::{PICTURE_MAX_SIDE, Picture},
+    thumb::Thumb,
+};
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -55,13 +59,25 @@ const MAX_SIDE: u32 = 16_384;
 const MAX_PIXELS: u64 = 50_000_000;
 /// Decoder allocation limit passed to `image`.
 const MAX_DECODE_ALLOC: u64 = 256 << 20;
+/// JPEG quality of the [`Picture`]; the lower ones only if the result is
+/// over the size limit (a picture of pure noise).
+const JPEG_QUALITIES: [u8; 3] = [80, 60, 35];
 /// Symlink hops followed while resolving a path.
 const MAX_SYMLINK_HOPS: usize = 32;
 #[cfg(not(windows))]
-/// Text files read on Linux (KDE config) and macOS (`.madesktop`).
+/// Text files read on Linux (KDE config) and property lists read on macOS.
 const MAX_TEXT_BYTES: u64 = 1 << 20;
 
-/// Why no thumbnail is available. Logged; never sent anywhere.
+/// This computer's wallpaper in the two sizes that leave this module.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Wallpaper {
+    /// Published to the whole network.
+    pub(crate) thumb: Thumb,
+    /// Private: only for hosts connected to this computer.
+    pub(crate) picture: Picture,
+}
+
+/// Why no wallpaper is available. Logged; never sent anywhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unavailable {
     /// `ROAMKEY_NO_WALLPAPER` is set.
@@ -153,16 +169,16 @@ enum Check {
     Unchanged,
     Updated {
         sig: Option<SourceSig>,
-        thumb: Result<Thumb, Unavailable>,
+        wallpaper: Result<Wallpaper, Unavailable>,
     },
 }
 
-/// Tracks this computer's wallpaper thumbnail across polls.
+/// Tracks this computer's wallpaper across polls.
 #[derive(Debug, Default)]
 pub(crate) struct WallpaperWatcher {
     overrides: Overrides,
     sig: Option<SourceSig>,
-    thumb: Option<Thumb>,
+    wallpaper: Option<Wallpaper>,
     polled: bool,
 }
 
@@ -176,14 +192,14 @@ impl WallpaperWatcher {
     }
 
     /// Check the wallpaper source. Returns `Some(new value)` on the first
-    /// call and whenever the thumbnail changed (including to `None`),
+    /// call and whenever the wallpaper changed (including to `None`),
     /// `None` otherwise.
     ///
     /// On macOS this must be awaited on the main thread (the service's
     /// `LocalSet` runs there): the screen lookup is AppKit main-thread
     /// API and runs synchronously before the blocking part. Elsewhere it
     /// may run on any runtime thread.
-    pub(crate) async fn poll(&mut self) -> Option<Option<Thumb>> {
+    pub(crate) async fn poll(&mut self) -> Option<Option<Wallpaper>> {
         let located = self.overrides.located().or_else(locate_on_caller_thread);
         let prev = self.sig.clone();
         let check =
@@ -197,17 +213,17 @@ impl WallpaperWatcher {
         let first = !self.polled;
         self.polled = true;
         match check {
-            Check::Unchanged => first.then(|| self.thumb.clone()),
-            Check::Updated { sig, thumb } => {
-                match &thumb {
-                    Ok(_) => log::info!("wallpaper: thumbnail updated"),
+            Check::Unchanged => first.then(|| self.wallpaper.clone()),
+            Check::Updated { sig, wallpaper } => {
+                match &wallpaper {
+                    Ok(w) => log::info!("wallpaper: updated, {:?}", w.picture),
                     Err(reason) => log::info!("wallpaper: not available ({reason:?})"),
                 }
                 self.sig = sig;
-                let thumb = thumb.ok();
-                let changed = first || thumb != self.thumb;
-                self.thumb = thumb;
-                changed.then(|| self.thumb.clone())
+                let wallpaper = wallpaper.ok();
+                let changed = first || wallpaper != self.wallpaper;
+                self.wallpaper = wallpaper;
+                changed.then(|| self.wallpaper.clone())
             }
         }
     }
@@ -244,13 +260,23 @@ fn locate_blocking() -> Located {
 fn check_source(located: Option<Located>, prev: Option<&SourceSig>) -> Check {
     let unavailable = |reason| Check::Updated {
         sig: None,
-        thumb: Err(reason),
+        wallpaper: Err(reason),
     };
     let (path, decoder) = match located.unwrap_or_else(locate_blocking) {
         Located::File { path, decoder } => (path, decoder),
         Located::None(reason) => return unavailable(reason),
     };
     log::debug!("wallpaper: source {}", path.display());
+    #[cfg(target_os = "macos")]
+    let path = if decoder == Decoder::System && macos::is_default_desktop(&path) {
+        // Also what the system names when it cannot tell the real picture.
+        match macos::default_desktop_source(path) {
+            Ok(path) => path,
+            Err(reason) => return unavailable(reason),
+        }
+    } else {
+        path
+    };
     let path = match guard(&path) {
         Ok(path) => path,
         Err(reason) => return unavailable(reason),
@@ -275,13 +301,13 @@ fn check_source(located: Option<Located>, prev: Option<&SourceSig>) -> Check {
     if prev == Some(&sig) {
         return Check::Unchanged;
     }
-    let thumb = read_limited(&path, MAX_FILE_BYTES).and_then(|bytes| decode(&bytes, decoder));
-    if let Err(reason) = &thumb {
+    let wallpaper = read_limited(&path, MAX_FILE_BYTES).and_then(|bytes| decode(&bytes, decoder));
+    if let Err(reason) = &wallpaper {
         log::debug!("wallpaper: {} not usable: {reason:?}", path.display());
     }
     Check::Updated {
         sig: Some(sig),
-        thumb,
+        wallpaper,
     }
 }
 
@@ -309,7 +335,7 @@ fn guard(path: &Path) -> Result<PathBuf, Unavailable> {
     }
 }
 
-fn decode(bytes: &[u8], decoder: Decoder) -> Result<Thumb, Unavailable> {
+fn decode(bytes: &[u8], decoder: Decoder) -> Result<Wallpaper, Unavailable> {
     let image = match decoder {
         Decoder::Image => decode_with_image(bytes, &Limits::DEFAULT)?,
         #[cfg(target_os = "macos")]
@@ -317,11 +343,30 @@ fn decode(bytes: &[u8], decoder: Decoder) -> Result<Thumb, Unavailable> {
         #[cfg(not(target_os = "macos"))]
         Decoder::System => return Err(Unavailable::DecodeFailed),
     };
-    log::debug!("wallpaper: decoded {}x{}", image.width, image.height);
-    Thumb::from_rgb(image.width, image.height, &image.rgb).ok_or(Unavailable::DecodeFailed)
+    log::debug!("wallpaper: reduced to {}x{}", image.width, image.height);
+    Ok(Wallpaper {
+        thumb: Thumb::from_rgb(image.width, image.height, &image.rgb)
+            .ok_or(Unavailable::DecodeFailed)?,
+        picture: encode_picture(&image)?,
+    })
 }
 
-/// Decoded pixels, row-major RGB, 3 bytes each.
+fn encode_picture(image: &RgbImage) -> Result<Picture, Unavailable> {
+    let (width, height) = (image.width as u32, image.height as u32);
+    JPEG_QUALITIES
+        .iter()
+        .find_map(|quality| {
+            let mut jpeg = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, *quality)
+                .encode(&image.rgb, width, height, image::ExtendedColorType::Rgb8)
+                .ok()?;
+            Picture::new(jpeg)
+        })
+        .ok_or(Unavailable::DecodeFailed)
+}
+
+/// The whole wallpaper, upright and at most [`PICTURE_MAX_SIDE`] pixels
+/// on its longest side: row-major sRGB, 3 bytes per pixel.
 struct RgbImage {
     width: usize,
     height: usize,
@@ -356,7 +401,8 @@ impl Limits {
 }
 
 /// JPEG, PNG or BMP via `image`; the format is sniffed from the content
-/// (Windows' transcoded wallpaper has no extension).
+/// (Windows' transcoded wallpaper has no extension). Wide-gamut colours are
+/// taken as sRGB: such files are rare where this decoder is used.
 fn decode_with_image(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavailable> {
     use image::{ImageDecoder, ImageFormat};
 
@@ -373,17 +419,38 @@ fn decode_with_image(bytes: &[u8], limits: &Limits) -> Result<RgbImage, Unavaila
     image_limits.max_image_height = Some(limits.max_side);
     image_limits.max_alloc = Some(limits.max_alloc);
     reader.limits(image_limits);
-    let decoder = reader.into_decoder().map_err(map_image_error)?;
+    let mut decoder = reader.into_decoder().map_err(map_image_error)?;
     let (width, height) = decoder.dimensions();
     limits.check(u64::from(width), u64::from(height))?;
-    let rgb = image::DynamicImage::from_decoder(decoder)
-        .map_err(map_image_error)?
-        .into_rgb8();
+    // Phone photos are often stored lying on their side with a note to turn
+    // them; a damaged note is no reason to refuse the picture.
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut image = shrink(image::DynamicImage::from_decoder(decoder).map_err(map_image_error)?);
+    image.apply_orientation(orientation);
+    let rgb = image.into_rgb8();
     Ok(RgbImage {
-        width: width as usize,
-        height: height as usize,
+        width: rgb.width() as usize,
+        height: rgb.height() as usize,
         rgb: rgb.into_raw(),
     })
+}
+
+/// Scale down to [`PICTURE_MAX_SIDE`]; smaller images are left alone.
+fn shrink(image: image::DynamicImage) -> image::DynamicImage {
+    const SIDE: u32 = PICTURE_MAX_SIDE;
+    let longest = |image: &image::DynamicImage| image.width().max(image.height());
+    let mut image = image;
+    if longest(&image) > 2 * SIDE {
+        // Cheap block averaging does the bulk of a large picture; it is too
+        // coarse for the last step.
+        image = image.thumbnail(2 * SIDE, 2 * SIDE);
+    }
+    if longest(&image) > SIDE {
+        image = image.resize(SIDE, SIDE, image::imageops::FilterType::Triangle);
+    }
+    image
 }
 
 fn map_image_error(e: image::ImageError) -> Unavailable {
@@ -888,6 +955,49 @@ mod tests {
         out.into_inner()
     }
 
+    /// A JPEG of `w`×`h` pixels stored red on the left and blue on the
+    /// right, with a note that it is to be shown with EXIF `orientation`.
+    pub(super) fn sideways_jpeg(w: u32, h: u32, orientation: u8) -> Vec<u8> {
+        let img = image::RgbImage::from_fn(w, h, |x, _| {
+            image::Rgb(if x < w / 2 {
+                [220, 20, 20]
+            } else {
+                [20, 20, 220]
+            })
+        });
+        let mut out = io::Cursor::new(Vec::new());
+        img.write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+        let mut jpeg = out.into_inner();
+        // One-entry TIFF directory: tag 0x0112 (orientation), type SHORT.
+        let mut exif = b"Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0".to_vec();
+        exif.extend([orientation, 0, 0, 0, 0, 0, 0]);
+        let mut segment = vec![0xff, 0xe1];
+        segment.extend((exif.len() as u16 + 2).to_be_bytes());
+        segment.extend(exif);
+        jpeg.splice(2..2, segment);
+        jpeg
+    }
+
+    /// The mean colour of the top and of the bottom half.
+    pub(super) fn halves(image: &RgbImage) -> [[u32; 3]; 2] {
+        let half = image.width * (image.height / 2) * 3;
+        let mean = |rgb: &[u8]| {
+            let n = rgb.len() as u32 / 3;
+            [0, 1, 2].map(|c| {
+                rgb.iter()
+                    .skip(c)
+                    .step_by(3)
+                    .map(|v| u32::from(*v))
+                    .sum::<u32>()
+                    / n
+            })
+        };
+        [
+            mean(&image.rgb[..half]),
+            mean(&image.rgb[image.rgb.len() - half..]),
+        ]
+    }
+
     fn home() -> &'static Path {
         Path::new("/Users/alice")
     }
@@ -1090,7 +1200,7 @@ mod tests {
         for format in [image::ImageFormat::Png, image::ImageFormat::Bmp] {
             let bytes = encode(40, 25, format);
             assert_eq!(
-                decode(&bytes, Decoder::Image),
+                decode(&bytes, Decoder::Image).map(|w| w.thumb),
                 Ok(expected.clone()),
                 "{format:?}"
             );
@@ -1100,7 +1210,8 @@ mod tests {
     #[test]
     fn jpeg_decodes_to_a_close_thumb() {
         let expected = Thumb::from_rgb(64, 40, &pixels(64, 40)).unwrap();
-        let got = decode(&encode(64, 40, image::ImageFormat::Jpeg), Decoder::Image).unwrap();
+        let jpeg = encode(64, 40, image::ImageFormat::Jpeg);
+        let got = decode(&jpeg, Decoder::Image).unwrap().thumb;
         for (a, b) in got.rgb().iter().zip(expected.rgb()) {
             assert!(a.abs_diff(*b) <= 12, "{a} vs {b}");
         }
@@ -1128,6 +1239,88 @@ mod tests {
             decode(&small, Decoder::Image).err(),
             Some(Unavailable::DecodeFailed)
         );
+    }
+
+    #[test]
+    fn pictures_are_reduced_to_the_limit_in_proportion_and_never_enlarged() {
+        let max = PICTURE_MAX_SIDE as usize;
+        for ((w, h), expected) in [
+            ((3840, 2160), (max, 360)),
+            ((700, 1400), (320, max)),
+            ((800, 600), (max, 480)),
+            ((640, 400), (640, 400)),
+            ((100, 60), (100, 60)),
+        ] {
+            let bytes = encode(w, h, image::ImageFormat::Bmp);
+            let small = decode_with_image(&bytes, &Limits::DEFAULT).unwrap();
+            assert_eq!((small.width, small.height), expected, "{w}x{h}");
+            assert_eq!(small.rgb.len(), small.width * small.height * 3);
+
+            let picture = decode(&bytes, Decoder::Image).unwrap().picture;
+            let back =
+                image::load_from_memory_with_format(picture.jpeg(), image::ImageFormat::Jpeg)
+                    .unwrap();
+            let size = (back.width() as usize, back.height() as usize);
+            assert_eq!(size, expected, "{w}x{h}");
+        }
+    }
+
+    #[test]
+    fn photos_with_a_rotation_note_are_turned_upright() {
+        // 6: turn by 90° clockwise, the stored left edge is the top.
+        let up = decode_with_image(&sideways_jpeg(1600, 800, 6), &Limits::DEFAULT).unwrap();
+        assert_eq!((up.width, up.height), (320, 640));
+        let [top, bottom] = halves(&up);
+        assert!(top[0] > 200 && top[2] < 50, "{top:?}");
+        assert!(bottom[2] > 200 && bottom[0] < 50, "{bottom:?}");
+        // 8: the other way round.
+        let up = decode_with_image(&sideways_jpeg(64, 32, 8), &Limits::DEFAULT).unwrap();
+        assert_eq!((up.width, up.height), (32, 64));
+        let [top, _] = halves(&up);
+        assert!(top[2] > 200 && top[0] < 50, "{top:?}");
+        // The colour blocks follow: 1 means "as stored".
+        let turned = decode(&sideways_jpeg(64, 32, 6), Decoder::Image).unwrap();
+        let stored = decode(&sideways_jpeg(64, 32, 1), Decoder::Image).unwrap();
+        assert_ne!(turned.thumb, stored.thumb);
+    }
+
+    /// Noise compresses worst.
+    #[test]
+    fn a_picture_of_noise_stays_within_the_size_limit() {
+        let side = PICTURE_MAX_SIDE as usize;
+        let mut state = 1u32;
+        let rgb = (0..side * side * 3)
+            .map(|_| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (state >> 24) as u8
+            })
+            .collect();
+        let image = RgbImage {
+            width: side,
+            height: side,
+            rgb,
+        };
+        let picture = encode_picture(&image).unwrap();
+        assert!(picture.jpeg().len() <= roamkey_ipc::picture::PICTURE_MAX_BYTES);
+    }
+
+    #[test]
+    fn sixteen_bit_grey_and_transparent_images_decode() {
+        let mut out = io::Cursor::new(Vec::new());
+        image::ImageBuffer::<image::Luma<u16>, _>::from_fn(900, 30, |x, _| {
+            image::Luma([x as u16 * 72])
+        })
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+        let grey = decode_with_image(out.get_ref(), &Limits::DEFAULT).unwrap();
+        assert_eq!((grey.width, grey.height), (640, 21));
+        assert!(grey.rgb.chunks(3).all(|p| p[0] == p[1] && p[1] == p[2]));
+
+        let mut out = io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(20, 10, image::Rgba([10, 200, 30, 128]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        assert!(decode(out.get_ref(), Decoder::Image).is_ok());
     }
 
     #[test]
@@ -1174,7 +1367,7 @@ mod tests {
         fn thumb_result(&self) -> Option<Result<Thumb, Unavailable>> {
             match self {
                 Check::Unchanged => None,
-                Check::Updated { thumb, .. } => Some(thumb.clone()),
+                Check::Updated { wallpaper, .. } => Some(wallpaper.clone().map(|w| w.thumb)),
             }
         }
     }
@@ -1210,7 +1403,7 @@ mod tests {
             .set_modified(mtime)
             .unwrap();
         assert_eq!(w.poll().await, None);
-        assert_eq!(w.thumb.as_ref(), first.as_ref());
+        assert_eq!(w.wallpaper.as_ref(), first.as_ref());
 
         // A new mtime means "wallpaper changed": decoded again.
         let later = mtime + Duration::from_secs(5);
@@ -1221,7 +1414,7 @@ mod tests {
             .set_modified(later)
             .unwrap();
         assert_eq!(w.poll().await, Some(None));
-        assert_eq!(w.thumb.as_ref(), None);
+        assert_eq!(w.wallpaper.as_ref(), None);
 
         fs::write(&path, encode(48, 30, image::ImageFormat::Bmp)).unwrap();
         let again = later + Duration::from_secs(5);
@@ -1232,7 +1425,10 @@ mod tests {
             .set_modified(again)
             .unwrap();
         let third = w.poll().await.expect("changed");
-        assert_eq!(third, Thumb::from_rgb(48, 30, &pixels(48, 30)));
+        assert_eq!(
+            third.map(|w| w.thumb),
+            Thumb::from_rgb(48, 30, &pixels(48, 30))
+        );
     }
 
     #[tokio::test]

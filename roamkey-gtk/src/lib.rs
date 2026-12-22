@@ -25,6 +25,7 @@ mod radar;
 mod release_shortcut;
 mod running_app_object;
 mod single_instance;
+mod wallpaper_art;
 mod window;
 #[cfg(windows)]
 mod windows_tray;
@@ -92,6 +93,7 @@ pub mod dev_snapshot {
     use super::{BUILD_INFO, BuildInfo, LOCAL_COMMIT, window::Window};
 
     pub use super::arrangement_canvas::ArrangementCanvas;
+    pub use super::device_tile::DeviceTile;
     pub use super::main_window::MainWindow;
 
     /// Show the "Identify" overlay once and block until it is gone.
@@ -163,6 +165,11 @@ pub mod dev_snapshot {
         if let Some(window) = window.downcast_ref::<Window>() {
             super::dispatch_event(main, window, event);
         }
+    }
+
+    /// What the application does after connecting to a restarted daemon.
+    pub fn forget_pictures(main: &MainWindow) {
+        main.forget_pictures();
     }
 
     /// Expand the settings row of the connection with this handle.
@@ -757,7 +764,7 @@ fn truncate_utf16_units(text: &str, max_units: usize) -> Vec<u16> {
 }
 
 /// Whether the settings window also has to see `event`. The main window
-/// owns the grouping events V01–V06 and V08–V10; V07 (`RequireJoinConfirm`) is shown by
+/// owns the grouping events V01–V06, V08–V10 and V13; V07 (`RequireJoinConfirm`) is shown by
 /// both windows, V11 (`DesktopNotice`) and V12 (`UiLanguage`) are handled
 /// before either, and everything else is settings-only.
 fn needs_settings_window(event: &FrontendEvent) -> bool {
@@ -774,6 +781,7 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::ArrangeRejected { .. }
             | FrontendEvent::DesktopNotice(_)
             | FrontendEvent::UiLanguage { .. }
+            | FrontendEvent::WallpaperPicture { .. }
     )
 }
 
@@ -870,7 +878,7 @@ fn position_text(pos: Position) -> String {
     })
 }
 
-/// Deliver one daemon event: the main window takes V01–V07, V09 and V10,
+/// Deliver one daemon event: the main window takes V01–V07, V09, V10 and V13,
 /// V08 goes to the identify overlay (it needs no window), V11 to the Windows
 /// tray balloon (ignored elsewhere), V12 to the language of this process, and
 /// the settings window gets V07 and everything else.
@@ -988,7 +996,8 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::TakeOver(_)
         | FrontendEvent::ArrangeRejected { .. }
         | FrontendEvent::DesktopNotice(_)
-        | FrontendEvent::UiLanguage { .. } => {}
+        | FrontendEvent::UiLanguage { .. }
+        | FrontendEvent::WallpaperPicture { .. } => {}
     }
 }
 
@@ -1179,6 +1188,8 @@ fn build_ui(app: &Application, hidden: bool) {
                     Ok(IpcMsg::Event(notify)) => *notify,
                     Ok(IpcMsg::Disconnected) => {
                         if reconnect_ipc(&settings, &pump_sender).await {
+                            // The new daemon sends the ones it has.
+                            window.forget_pictures();
                             continue;
                         }
                         log::error!("daemon did not return after restart window — exiting GUI");
@@ -1363,6 +1374,14 @@ mod tests {
         assert!(!needs_settings_window(&FrontendEvent::UiLanguage {
             language: None,
             answer: false,
+        }));
+    }
+
+    #[test]
+    fn wallpaper_pictures_go_to_the_main_window_only() {
+        assert!(!needs_settings_window(&FrontendEvent::WallpaperPicture {
+            fingerprint: "sample-fp".into(),
+            picture: None,
         }));
     }
 

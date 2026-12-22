@@ -79,6 +79,8 @@ pub const CAP_DRAG_PREVIEW_V1: u32 = 1 << 3;
 pub const CAP_GRID_V1: u32 = 1 << 4;
 /// Supports events 35 and 36 (`GroupLayout` layout push and `GroupControl` group notices).
 pub const CAP_GROUP_V1: u32 = 1 << 5;
+/// Answers requests for its wallpaper picture on the file channel.
+pub const CAP_WALLPAPER_V1: u32 = 1 << 6;
 pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
 
 /// Capability bitmap for a build with or without file drag support.
@@ -87,6 +89,7 @@ const fn capabilities_for(file_drag: bool) -> u32 {
         | CAP_TRANSACTIONAL_HANDOVER
         | CAP_GRID_V1
         | CAP_GROUP_V1
+        | CAP_WALLPAPER_V1
         | if file_drag {
             CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
         } else {
@@ -2858,17 +2861,20 @@ mod grid_group_tests {
     }
 
     #[test]
-    fn grid_capabilities_do_not_overlap_existing_bits() {
+    fn newer_capabilities_do_not_overlap_existing_bits() {
         assert_eq!(CAP_GRID_V1, 1 << 4);
         assert_eq!(CAP_GROUP_V1, 1 << 5);
+        assert_eq!(CAP_WALLPAPER_V1, 1 << 6);
         let existing = [
             CAP_ATOMIC_HANDOVER,
             CAP_TRANSACTIONAL_HANDOVER,
             CAP_FILE_DRAG_V1,
             CAP_DRAG_PREVIEW_V1,
         ];
-        for cap in [CAP_GRID_V1, CAP_GROUP_V1] {
+        for cap in [CAP_GRID_V1, CAP_GROUP_V1, CAP_WALLPAPER_V1] {
             assert!(existing.iter().all(|old| old & cap == 0));
+            // Advertised on every platform.
+            assert_eq!(capabilities_for(false) & cap, cap);
             assert_eq!(PROTOCOL_CAPABILITIES & cap, cap);
         }
         assert_eq!(CAP_GRID_V1 & CAP_GROUP_V1, 0);

@@ -30,6 +30,7 @@ pub(crate) mod helper_proto;
 pub(crate) mod names;
 pub(crate) mod paste_filter;
 pub(crate) mod tls;
+mod wallpaper;
 #[cfg(windows)]
 pub(crate) mod win_helper;
 
@@ -60,6 +61,8 @@ use webrtc_dtls::crypto::Certificate;
 use self::archive::{Progress, Unpacked};
 use self::failure::{FailureKind, Subject};
 use self::tls::AuthorizedPeers;
+pub(crate) use self::wallpaper::Answer as WallpaperAnswer;
+use self::wallpaper::REQ_WALLPAPER_V1;
 use crate::notify::{TestRecord, notify, test_log};
 
 const STREAM_MAGIC: &[u8; 8] = b"MHXFER01";
@@ -126,6 +129,11 @@ pub(crate) enum TransferEvent {
     /// Files copied here are ready to announce, unless a newer local copy
     /// happened since (see [`FileTransfer::is_current_local`]).
     LocalOffer { generation: u64, offer: FileOffer },
+    /// The end of a [`FileTransfer::fetch_wallpaper`] request.
+    Wallpaper {
+        fingerprint: String,
+        result: io::Result<WallpaperAnswer>,
+    },
 }
 
 /// Downloaded files on their way to the clipboard.
@@ -516,6 +524,7 @@ struct Ctx {
     streams: Arc<Mutex<ActiveStreams>>,
     /// Last complete download: Explorer or Finder may still be copying from it.
     last_staged: Mutex<Option<PathBuf>>,
+    wallpaper: Mutex<wallpaper::Served>,
     limits: IdleLimits,
     /// Where notices of transfers go.
     out: Output,
@@ -539,6 +548,7 @@ impl Ctx {
             events,
             streams: Default::default(),
             last_staged: Default::default(),
+            wallpaper: Default::default(),
             limits,
             out,
         });
@@ -805,8 +815,10 @@ impl FileTransfer {
     /// Cut off every transfer with the peer `fingerprint` that is in
     /// progress (fetches it makes from us, pushes, downloads and relays
     /// through it). New connections are refused by the authorized list;
-    /// call this after removing it. Returns how many streams were aborted.
+    /// call this after removing it. It is no longer given the wallpaper
+    /// either. Returns how many streams were aborted.
     pub(crate) fn abort_peer(&self, fingerprint: &str) -> usize {
+        self.ctx.wallpaper.lock().expect("lock").forget(fingerprint);
         self.ctx.streams.lock().expect("lock").abort(fingerprint)
     }
 
@@ -1647,6 +1659,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
             let _ = waiter.tx.send(Box::new(stream));
             Ok(())
         }
+        REQ_WALLPAPER_V1 => wallpaper::serve(&ctx, &fingerprint, id, &mut stream).await,
         other => Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("unknown request kind {other}"),
@@ -1677,17 +1690,17 @@ mod tests {
         }
     }
 
-    fn cert() -> Certificate {
+    pub(super) fn cert() -> Certificate {
         Certificate::generate_self_signed(["ignored".to_owned()]).unwrap()
     }
 
-    fn fp(cert: &Certificate) -> String {
+    pub(super) fn fp(cert: &Certificate) -> String {
         crate::crypto::certificate_fingerprint(cert)
     }
 
     /// Peers authorized on a node, with their `file_send` flag. The
     /// clipboard gates stay off: files must not depend on them.
-    fn authorized(peers: &[(&Certificate, bool)]) -> AuthorizedPeers {
+    pub(super) fn authorized(peers: &[(&Certificate, bool)]) -> AuthorizedPeers {
         authorized_with(
             &peers
                 .iter()
@@ -1697,7 +1710,7 @@ mod tests {
     }
 
     /// Peers with explicit `(clipboard_send, file_send)` flags.
-    fn authorized_with(peers: &[(&Certificate, bool, bool)]) -> AuthorizedPeers {
+    pub(super) fn authorized_with(peers: &[(&Certificate, bool, bool)]) -> AuthorizedPeers {
         let map = peers
             .iter()
             .map(|(c, clipboard_send, file_send)| {
@@ -1712,7 +1725,7 @@ mod tests {
         Arc::new(std::sync::RwLock::new(map))
     }
 
-    async fn node(
+    pub(super) async fn node(
         cert: &Certificate,
         authorized: AuthorizedPeers,
     ) -> (Arc<Ctx>, UnboundedReceiver<TransferEvent>, SocketAddr) {

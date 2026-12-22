@@ -836,6 +836,12 @@ impl GroupState {
         self.arrangement.contains(fingerprint) || self.removing.contains_key(fingerprint)
     }
 
+    /// The wallpaper colour blocks the computer `fingerprint` (normalized)
+    /// advertises.
+    pub fn advertised_wallpaper(&self, fingerprint: &str) -> Option<&Thumb> {
+        self.peers.get(fingerprint)?.advert.wallpaper.as_ref()
+    }
+
     /// Whether a discovery round is running.
     pub fn discovering(&self) -> bool {
         self.round.is_some()

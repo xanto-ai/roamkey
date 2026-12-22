@@ -181,9 +181,15 @@ joining](#security-of-automatic-joining).
 
 On the host, the main window shows a canvas with one tile per computer, laid out
 the way the computers sit on your desk. The tile of the host itself is marked
-**Host**. Every tile shows the computer's name over a blurred copy of that
-computer's own desktop wallpaper; when no wallpaper is available the tile gets a
-colour of its own that never changes for that computer. A tile that is not
+**Host**. Every tile shows the computer's name over that computer's own desktop
+wallpaper, sharp by default. Move the pointer onto a tile and the wallpaper
+turns into frosted glass over about 0.2 seconds; move away and it sharpens
+again. The same goes for the tile of this computer on the first screen and on a
+controlled computer's window. While the sharp picture has not arrived (or the
+other computer is too old to send one), the tile shows a blurred copy made of
+the 40 colour blocks described under **Wallpaper**; when no wallpaper is
+available at all, it gets a colour of its own that never changes for that
+computer. A tile that is not
 connected is greyed out and says "Offline".
 
 **Placement.** The tiles sit on a grid of equal cells, one per computer, and
@@ -246,13 +252,29 @@ The **Position** option of a connection (Settings, and the command line) still
 works: it now means "the cell right next to the host on that side". If a
 computer is already there, the two swap.
 
-**Wallpaper.** The tiles use a tiny picture of each computer's wallpaper: each
-computer works out 40 colour blocks (8 across, 5 down; every block is the
-average colour of its part of the picture) and puts them in its announcement on
-the local network. Only these 40 colours leave the computer; the wallpaper
-itself is never sent or stored, and nothing in 40 blocks can be read as text or
-a face. Any other device on the same network can see the blocks too. A change of
-wallpaper reaches the host in about 20 seconds. When a computer's
+**Wallpaper.** A tile can show two things, and they travel differently.
+
+- *The sharp picture.* Each computer makes a reduced copy of its wallpaper, at
+  most 640 pixels on the longest side. The host fetches it over the encrypted
+  connection, and only from a computer it is connected to at that moment. It is
+  never put in the local network announcement, never offered to a computer that
+  is still waiting for your **Allow** or to any other computer, and kept in
+  memory only, not on disk and not in the log. The wallpaper file itself never
+  leaves the computer. The host fetches the picture when a computer connects and
+  when its colours change, and asks again every 30 seconds; with no window open
+  it fetches nothing. Both computers need this version: against an older one the
+  tile keeps the colour blocks. There is no switch for this in the interface. The
+  environment variable `ROAMKEY_NO_WALLPAPER` (meant for testing) makes a
+  computer behave as if it had no readable wallpaper: it sends neither the
+  picture nor the colour blocks.
+- *The colour blocks.* Each computer also works out 40 colour blocks (8 across,
+  5 down; every block is the average colour of its part of the picture) and puts
+  them in its announcement on the local network. Only these 40 colours are
+  public; nothing in 40 blocks can be read as text or a face, but any other
+  device on the same network can see them.
+
+A change of wallpaper reaches the host in about 20 seconds, up to about 50
+seconds for the sharp picture if an announcement is lost. When a computer's
 wallpaper cannot be read, its tile shows the colour of its own instead. This is
 the case for a plain colour, a video wallpaper and a few image formats, and also
 when the wallpaper file lies in a place that would make macOS ask the user for
@@ -462,9 +484,11 @@ There are currently no mitigations in place for timing side-channel attacks.
   Computers that were in the arrangement being handed over count as allowed on
   the new host; computers that appear later still need **Allow**, and so does
   every computer after a **Disconnect** followed by **Make This the Host**.
-- A computer's wallpaper leaves it only as 40 average colours in its network
-  announcement; see [Arranging computers](#arranging-computers). Any device on
-  the local network can read them.
+- A computer's wallpaper leaves it in two forms; see
+  [Arranging computers](#arranging-computers). The 40 average colours in its
+  network announcement can be read by any device on the local network. The
+  sharp reduced picture (longest side 640 pixels) goes only over the encrypted
+  connection to the host this computer is connected to, and stays in memory.
 - Removing a computer from the authorized list, in Settings (Incoming
   Connections) or by editing the configuration file, closes that computer's
   open connection to this one and stops its running file transfers right away.
@@ -1338,7 +1362,7 @@ The wire frame carries the originator's TLS certificate fingerprint. The Service
 - [x] Clipboard support (text, per-pair, with app-source suppression)
 - [x] Clipboard file copy/paste (macOS and Windows, lazy transfer on paste)
 - [x] Dragging files across the screen edge (macOS and Windows; Windows is new and not yet verified on a real desktop)
-- [x] Screen arrangement canvas (drag to arrange, any number of computers, crossing several in a row, wallpaper tiles)
+- [x] Screen arrangement canvas (drag to arrange, any number of computers, crossing several in a row, sharp wallpaper tiles that turn to frosted glass on hover)
 
 
 ## Detailed OS Support

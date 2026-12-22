@@ -28,6 +28,7 @@ pub mod macos_tcc_watch;
 mod network;
 mod notify;
 pub mod panic_log;
+mod pictures;
 pub mod roles;
 mod route;
 pub mod service;

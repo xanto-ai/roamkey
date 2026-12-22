@@ -226,10 +226,11 @@ description: "屏幕排列画布 的任务清单"
 **Independent Test**: 给两台电脑设不同的壁纸，检查主控端画布上的方块
 
 - [ ] T064 [US2] 验证 US2 场景 1：B 的方块背景是它壁纸的虚化效果，显示 B 的计算机名；记录到 `specs/003-screen-arrangement/acceptance.md`
-  - 状态（2026-12-22）：部分：真实桌面背景的取色已送达主控端（acceptance.md 第 8 节）；真实画面没有人看过
+  - 状态（2026-12-22）：场景已随规格修订改为清晰壁纸，由 T109 验证通过；本条是旧的虚化效果，不再单独验证
 - [x] T065 [US2] 验证 US2 场景 2：主控端自己的方块带有明确的"主控端"标记；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：截图通过，见 `acceptance.md` 第 5 节
 - [ ] T066 [US2] 验证 US2 场景 3：B 换壁纸后不超过 1 分钟，主控端画布上的方块更新；记录到 `specs/003-screen-arrangement/acceptance.md` **部分：用样本图换图测过（18.6 秒），真实更换桌面壁纸还没有测，见 `acceptance.md` 第 5 节**
+  - 状态（2026-12-22）：清晰壁纸的更新由 T110 验证通过；在系统设置里真实更换桌面壁纸仍没有测，本条保持未勾选
 - [x] T067 [US2] 验证 US2 场景 4：取不到壁纸时显示专属渐变色和计算机名，不出现空白或报错；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 结果（2026-12-21）：多实例与截图通过，见 `acceptance.md` 第 5 节
 - [x] T068 [US2] 验证 US2 场景 5：很亮、很花的壁纸上计算机名仍然清晰可读；记录到 `specs/003-screen-arrangement/acceptance.md`
@@ -326,6 +327,54 @@ description: "屏幕排列画布 的任务清单"
   - 结果（2026-12-21）：做了两次。第一次查出 16 处并全部修复，第二次结论为可以提交、另有 3 处也已修复；见 `acceptance.md` 第 6 节
 - [x] T090 提交到当前分支 `fix/macos-stale-modifiers-double-click`，不推送、不打安装包；提交前扫一遍改动与验收记录，确认没有真实的主机名、地址、账号、指纹
   - 结果（2026-12-21）：随本次提交完成
+
+---
+
+## Phase 14: 增量——真实壁纸与毛玻璃（2026-12-22，spec 同日修订）
+
+**Goal**: 方块平时清晰显示那台电脑的真实壁纸，鼠标移上去变成毛玻璃；清晰图只给已连接的主控端
+
+**Independent Test**: 两台电脑各用一张不同的图，看主控端画布；鼠标移到方块上再移开
+
+自检（2026-12-22）：作者文件 18 个，各对应一条实现任务（T091–T108），实施中新增第 19 个（T118）；本次修订涉及的验收场景 US2 的 1、3、4、5、6、7 各一条验证任务，旧版本共存（FR-028）一条；编号 T091–T118 连续，没有重复。
+
+- [x] T091 [US2] 新建 `Picture` 与上限常量（G17、G18）及单元测试，`roamkey-ipc/src/picture.rs`
+- [x] T092 [US2] 声明模块并新增事件 V13，`roamkey-ipc/src/lib.rs`（依赖 T091）
+- [x] T093 [P] [US2] 新增 `CAP_WALLPAPER_V1`，`roamkey-proto/src/lib.rs`
+- [x] T094 [US2] 一次解码产出色块与清晰图，含旋转标记与单元测试，`roamkey/src/wallpaper.rs`（依赖 T091）
+- [x] T095 [US2] macOS 缩略图、旋转、sRGB 与航拍壁纸判断，含单元测试，`roamkey/src/wallpaper/macos.rs`（依赖 T094）
+- [x] T096 [US2] "取壁纸"的请求与回答，含单元测试，`roamkey/src/file_transfer/wallpaper.rs`（依赖 T091）
+- [x] T097 [US2] 接上新请求种类与允许名单，`roamkey/src/file_transfer/mod.rs`（依赖 T096）
+- [x] T098 [US2] 向谁取、何时取、何时丢的规则，含单元测试，`roamkey/src/pictures.rs`（依赖 T091）
+- [x] T099 [US2] 后台接线，`roamkey/src/service.rs`（依赖 T092–T098）
+- [x] T100 [P] [US2] 裁切、缩小、模糊与蒙层，含对比度单元测试，`roamkey-gtk/src/wallpaper_art.rs`
+- [x] T101 [US2] 画清晰图与悬停过渡，`roamkey-gtk/src/device_tile.rs`（依赖 T100）
+- [x] T102 [US2] 收 V13，给画布、首屏与被控端画面的方块配图，`roamkey-gtk/src/main_window.rs`（依赖 T092、T101）
+- [x] T103 [US2] V13 的分派与模块声明，`roamkey-gtk/src/lib.rs`（依赖 T092）
+- [x] T104 [US2] 新增截图，`roamkey-gtk/examples/ui_snapshot.rs`（依赖 T102）
+- [x] T105 [US2] 悬停与 V13 的自测，`roamkey-gtk/examples/ui_selftest.rs`（依赖 T102）
+- [x] T106 [P] [US2] 更新壁纸说明，`README.md`（依赖 T099、T102）
+- [x] T107 [P] [US2] 更新协议与壁纸说明，`DOC.md`（依赖 T099、T102）
+- [x] T108 [P] [US2] 更新未发布一节，`roamkey/CHANGELOG.md`（依赖 T099、T102）
+- [x] T109 [US2] 验证 US2 场景 1（清晰壁纸与名字，画布、首屏、被控端画面）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 11.1–11.4
+- [x] T110 [US2] 验证 US2 场景 3（换壁纸 1 分钟内更新）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过：7–17 秒更新；换的是壁纸文件，没有在系统设置里换
+- [x] T111 [US2] 验证 US2 场景 4（取不到壁纸时的渐变色）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 11.1、11.2
+- [x] T112 [US2] 验证 US2 场景 5（清晰与毛玻璃状态下名称都清晰可读）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过：单元测试逐像素核对，加截图
+- [x] T113 [US2] 验证 US2 场景 6（移上去变毛玻璃、移开恢复）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过：真实窗口与后台，没有用实体鼠标
+- [x] T114 [US2] 验证 US2 场景 7（等待允许的与其他电脑取不到，广播里没有）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 11.1
+- [x] T115 [US2] 验证 FR-028（与 0.18.0 两个方向共存，图未到时显示色块）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 11.1、11.2
+- [x] T116 质量门：`cargo fmt`、`cargo clippy`、`cargo test`、Windows 交叉检查；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：通过，见 `acceptance.md` 11.5
+- [x] T118 [US2] 前后台通道写完整的大消息：每个界面一条写任务与有上限的队列，含单元测试，`roamkey-ipc/src/listen.rs`（来源 T099；2026-12-22 实施中查出现有写法会截断 V13）
+- [x] T117 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-22）：没有必须修的问题；建议修的两处已修，见 `acceptance.md` 11.6
 
 ---
 

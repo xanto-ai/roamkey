@@ -1,6 +1,11 @@
-//! A computer drawn as a tile: its blurred wallpaper (or, without one, a
-//! gradient of its own), name, "OS · address", a status dot with text, and
-//! on the arrangement canvas a menu to move, identify, inspect or remove it.
+//! A computer drawn as a tile: its wallpaper, name, "OS · address", a
+//! status dot with text, and on the arrangement canvas a menu to move,
+//! identify, inspect or remove it.
+//!
+//! The wallpaper is the real picture, which turns into frosted glass while
+//! the pointer is on the tile ([`crate::wallpaper_art`]). Until the picture
+//! is there the blurred colour blocks stand in, and without those a
+//! gradient of the computer's own.
 //!
 //! The gradient is derived from the computer's certificate fingerprint so
 //! a computer keeps its colour across restarts and address changes. All
@@ -8,17 +13,26 @@
 
 use std::{cell::RefCell, net::IpAddr};
 
+use adw::prelude::AnimationExt;
 use gtk::{gdk, gio, glib, graphene, gsk, prelude::*, subclass::prelude::*};
 use roamkey_ipc::{
     DeviceOs, DeviceStatus, Position,
     arrangement::Cell,
+    picture::Picture,
     thumb::{Rgb, Thumb, UPSCALE_HEIGHT, UPSCALE_WIDTH, tile_colors},
 };
 
 use crate::arrangement_canvas::{
-    ACTION_DETAILS, ACTION_IDENTIFY, ACTION_REMOVE, ACTION_STEP, TILE_SIZE, step_target,
+    ACTION_DETAILS, ACTION_IDENTIFY, ACTION_REMOVE, ACTION_STEP, CLASS_LIFTED, TILE_SIZE,
+    step_target,
 };
 use crate::i18n::tr;
+use crate::wallpaper_art::{self, ArtTextures, SHADE_START, shade_alpha};
+
+/// How long a picture takes to turn into frosted glass and back.
+const FROST_MS: f64 = 200.0;
+/// Set while the real wallpaper is shown (see `style.css`).
+const CLASS_PICTURE: &str = "picture";
 
 /// The menu's "Move … " items, in order.
 const MENU_STEPS: [(Position, &str); 4] = [
@@ -159,6 +173,11 @@ impl TileVariant {
         }
     }
 
+    /// Whether the tile is big enough to show the real wallpaper.
+    fn shows_picture(self) -> bool {
+        matches!(self, TileVariant::Hero | TileVariant::Grid)
+    }
+
     fn css_class(self) -> &'static str {
         match self {
             TileVariant::Hero => "hero",
@@ -277,6 +296,15 @@ mod imp {
         pub info: RefCell<TileInfo>,
         pub colors: Cell<(Rgb, Rgb)>,
         pub wallpaper: RefCell<Option<Wallpaper>>,
+        /// The picture asked for, and what is drawn of it. Preparing takes
+        /// a moment; `art` is still the previous one until it is done.
+        pub picture: RefCell<Option<Picture>>,
+        pub art: RefCell<Option<ArtTextures>>,
+        /// 0 for the clear picture, 1 for frosted glass.
+        pub frost: Cell<f64>,
+        pub frost_animation: RefCell<Option<adw::TimedAnimation>>,
+        pub frost_pinned: Cell<bool>,
+        pub pointer_inside: Cell<bool>,
         pub content: RefCell<Option<gtk::Box>>,
         pub name: gtk::Label,
         pub subtitle: gtk::Label,
@@ -338,6 +366,22 @@ mod imp {
             self.hint.set_max_width_chars(1);
             self.hint.set_hexpand(true);
             obj.set_variant(TileVariant::default());
+
+            // Only watches: clicks, drags and the menu are not affected.
+            let pointer = gtk::EventControllerMotion::new();
+            pointer.connect_enter(glib::clone!(
+                #[weak]
+                obj,
+                move |_, _, _| obj.set_pointer_inside(true)
+            ));
+            pointer.connect_leave(glib::clone!(
+                #[weak]
+                obj,
+                move |_| obj.set_pointer_inside(false)
+            ));
+            obj.add_controller(pointer);
+            // The canvas marks the tile being dragged with a class.
+            obj.connect_css_classes_notify(|tile| tile.update_frost());
         }
 
         fn dispose(&self) {
@@ -351,6 +395,15 @@ mod imp {
     }
 
     impl WidgetImpl for DeviceTile {
+        fn unmap(&self) {
+            self.parent_unmap();
+            // Hidden with the pointer on it: come back clear.
+            self.pointer_inside.set(false);
+            if !self.frost_pinned.get() {
+                self.obj().set_frost(0.0);
+            }
+        }
+
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let obj = self.obj();
             let (w, h) = (obj.width() as f32, obj.height() as f32);
@@ -360,9 +413,12 @@ mod imp {
                 let rect = graphene::Rect::new(0.0, 0.0, w, h);
                 let rounded = gsk::RoundedRect::from_rect(rect, variant.radius());
                 snapshot.push_rounded_clip(&rounded);
-                match self.wallpaper.borrow().as_ref() {
-                    Some(wallpaper) => draw_wallpaper(snapshot, wallpaper, &rect),
-                    None => draw_gradient(snapshot, self.colors.get(), &rect),
+                match (&*self.art.borrow(), &*self.wallpaper.borrow()) {
+                    (Some(art), _) => {
+                        draw_art(snapshot, art, self.frost.get(), obj.text_top(), &rect)
+                    }
+                    (None, Some(wallpaper)) => draw_wallpaper(snapshot, wallpaper, &rect),
+                    (None, None) => draw_gradient(snapshot, self.colors.get(), &rect),
                 }
                 if variant == TileVariant::Compact {
                     // Its text lies on the light end of the gradient.
@@ -383,6 +439,51 @@ mod imp {
             }
             self.parent_snapshot(snapshot);
         }
+    }
+
+    /// The clear picture, the frosted one on top as far as `frost` says, and
+    /// the shade from above `text_top` down; no shade without text.
+    fn draw_art(
+        snapshot: &gtk::Snapshot,
+        art: &ArtTextures,
+        frost: f64,
+        text_top: Option<f32>,
+        rect: &graphene::Rect,
+    ) {
+        // Fill a tile that got other proportions than the picture was cut
+        // for (large fonts), instead of distorting the picture.
+        let (tw, th) = (art.clear.width() as f32, art.clear.height() as f32);
+        let scale = (rect.width() / tw).max(rect.height() / th);
+        let (w, h) = (tw * scale, th * scale);
+        let (x, y) = ((rect.width() - w) / 2.0, (rect.height() - h) / 2.0);
+        let area = graphene::Rect::new(x, y, w, h);
+        if frost < 1.0 {
+            snapshot.append_texture(&art.clear, &area);
+        }
+        if frost >= 1.0 {
+            snapshot.append_texture(&art.frosted, &area);
+        } else if frost > 0.0 {
+            snapshot.push_opacity(frost);
+            snapshot.append_texture(&art.frosted, &area);
+            snapshot.pop();
+        }
+        let Some(text_top) = text_top else { return };
+        let full = art.shade.alpha_below((text_top - y) / h);
+        if full <= 0.0 {
+            return;
+        }
+        let text_top = (text_top / rect.height()).clamp(0.0, 1.0);
+        let stop = |t: f32| {
+            let y = (SHADE_START + (1.0 - SHADE_START) * t) * text_top;
+            let alpha = shade_alpha(y, text_top, full);
+            gsk::ColorStop::new(y, gdk::RGBA::new(0.0, 0.0, 0.0, alpha))
+        };
+        snapshot.append_linear_gradient(
+            rect,
+            &graphene::Point::new(0.0, 0.0),
+            &graphene::Point::new(0.0, rect.height()),
+            &[0.0, 0.15, 0.3, 0.5, 0.7, 0.85, 1.0].map(stop),
+        );
     }
 
     fn draw_wallpaper(snapshot: &gtk::Snapshot, wallpaper: &Wallpaper, rect: &graphene::Rect) {
@@ -508,6 +609,10 @@ impl DeviceTile {
         imp.content.replace(Some(content));
         let info = imp.info.borrow().clone();
         self.apply_info(&info);
+        // The picture is cut to the size of the tile.
+        let picture = imp.picture.take();
+        self.set_art(None);
+        self.set_picture(picture.as_ref());
     }
 
     /// The name shown, e.g. with the address suffix.
@@ -543,6 +648,156 @@ impl DeviceTile {
             ),
             alpha: thumb.overlay_alpha(),
         });
+    }
+
+    /// The computer's real wallpaper, or `None` to go back to the colour
+    /// blocks or the gradient. The same picture again does nothing; a new
+    /// one appears as soon as it is prepared.
+    pub fn set_picture(&self, picture: Option<&Picture>) {
+        let imp = self.imp();
+        let variant = imp.variant.get();
+        let picture = picture.filter(|_| variant.shows_picture());
+        if imp.picture.borrow().as_ref() == picture {
+            return;
+        }
+        imp.picture.replace(picture.cloned());
+        let Some(picture) = picture.cloned() else {
+            self.set_art(None);
+            return;
+        };
+        let (w, h) = variant.size();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to = tile)]
+            self,
+            async move {
+                let job = {
+                    let picture = picture.clone();
+                    move || wallpaper_art::prepare(&picture, (w as usize, h as usize))
+                };
+                let art = gio::spawn_blocking(job).await.unwrap_or_else(|_| {
+                    log::error!("preparing a wallpaper picture failed");
+                    None
+                });
+                // The picture may have changed or gone in the meantime.
+                let imp = tile.imp();
+                if imp.picture.borrow().as_ref() == Some(&picture) && imp.variant.get() == variant {
+                    tile.set_art(art);
+                }
+            }
+        ));
+    }
+
+    fn set_art(&self, art: Option<ArtTextures>) {
+        if art.is_some() {
+            self.add_css_class(CLASS_PICTURE);
+        } else {
+            self.remove_css_class(CLASS_PICTURE);
+        }
+        self.imp().art.replace(art);
+        self.update_frost();
+        self.queue_draw();
+    }
+
+    /// Whether the real wallpaper is what the tile draws.
+    #[doc(hidden)]
+    pub fn shows_picture(&self) -> bool {
+        self.imp().art.borrow().is_some()
+    }
+
+    /// How far the picture has turned into frosted glass, 0 to 1.
+    #[doc(hidden)]
+    pub fn frost(&self) -> f64 {
+        self.imp().frost.get()
+    }
+
+    /// Hold the frosted-glass effect at `frost`, whatever the pointer does
+    /// (screenshots).
+    #[doc(hidden)]
+    pub fn pin_frost(&self, frost: f64) {
+        self.imp().frost_pinned.set(true);
+        self.set_frost(frost);
+    }
+
+    fn set_pointer_inside(&self, inside: bool) {
+        self.imp().pointer_inside.set(inside);
+        self.update_frost();
+    }
+
+    /// Move towards what the pointer asks for: frosted glass while it is on
+    /// the tile, except while the tile is dragged.
+    fn update_frost(&self) {
+        let imp = self.imp();
+        if imp.frost_pinned.get() {
+            return;
+        }
+        if imp.art.borrow().is_none() {
+            // Nothing to see, so nothing to animate either.
+            self.set_frost(0.0);
+            return;
+        }
+        let frosted = imp.pointer_inside.get() && !self.has_css_class(CLASS_LIFTED);
+        self.animate_frost(if frosted { 1.0 } else { 0.0 });
+    }
+
+    /// Set the effect right away and stop any transition.
+    fn set_frost(&self, frost: f64) {
+        let imp = self.imp();
+        let animation = imp.frost_animation.take();
+        if let Some(animation) = animation {
+            animation.pause();
+        }
+        if imp.frost.replace(frost) != frost {
+            self.queue_draw();
+        }
+    }
+
+    /// Glide to `target` from wherever the effect is now. libadwaita jumps
+    /// to the end when the system has animations turned off or the tile is
+    /// not on screen.
+    fn animate_frost(&self, target: f64) {
+        let imp = self.imp();
+        let running = imp.frost_animation.borrow().clone();
+        let heading = running.map_or(imp.frost.get(), |a| a.value_to());
+        if heading == target {
+            return;
+        }
+        let from = imp.frost.get();
+        self.set_frost(from);
+        let callback = adw::CallbackAnimationTarget::new(glib::clone!(
+            #[weak(rename_to = tile)]
+            self,
+            move |value| {
+                tile.imp().frost.set(value);
+                tile.queue_draw();
+            }
+        ));
+        let duration = FROST_MS * (target - from).abs();
+        let animation =
+            adw::TimedAnimation::new(self, from, target, duration.ceil() as u32, callback);
+        animation.connect_done(glib::clone!(
+            #[weak(rename_to = tile)]
+            self,
+            move |animation| {
+                let mut current = tile.imp().frost_animation.borrow_mut();
+                if current.as_ref() == Some(animation) {
+                    current.take();
+                }
+            }
+        ));
+        imp.frost_animation.replace(Some(animation.clone()));
+        animation.play();
+    }
+
+    /// Upper edge of the lowest block of text, which needs a dark
+    /// background: the name and what is below it. The badge, the status and
+    /// the "cannot be reached" hint bring their own.
+    fn text_top(&self) -> Option<f32> {
+        let imp = self.imp();
+        if imp.variant.get() != TileVariant::Grid {
+            return None;
+        }
+        let top = imp.name.compute_bounds(self)?.y();
+        Some(top.max(0.0))
     }
 
     fn apply_info(&self, info: &TileInfo) {
