@@ -105,8 +105,8 @@ pub(crate) struct NetworkSnapshot {
     /// (e.g. a VPN tunnel) that [`local_addresses_with_kind`] filters
     /// out, leaving it otherwise unlabeled.
     pub(crate) default_kind: Option<IfaceKind>,
-    /// Advertisable physical-interface addresses (see
-    /// [`local_addresses_with_kind`]).
+    /// Addresses to advertise: every IPv4 and the first IPv6 of each
+    /// physical interface (see [`advertisable_addresses`]).
     pub(crate) addresses: Vec<IpAddr>,
     /// Interface kind of each address in `addresses`.
     pub(crate) kinds: HashMap<IpAddr, IfaceKind>,
@@ -116,7 +116,7 @@ impl NetworkSnapshot {
     /// Query the system. Blocking: call inside `spawn_blocking`.
     pub(crate) fn capture() -> Self {
         let default = netdev::get_default_interface().ok();
-        let (addresses, kinds) = local_addresses_with_kind();
+        let (addresses, kinds) = advertisable_addresses(&local_interfaces());
         Self {
             default_ipv4: default
                 .as_ref()
@@ -128,29 +128,94 @@ impl NetworkSnapshot {
     }
 }
 
+/// Addresses of one physical interface, filtered to what is worth
+/// advertising, in the order `netdev` reports them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InterfaceAddrs {
+    pub(crate) kind: IfaceKind,
+    pub(crate) ipv4: Vec<Ipv4Addr>,
+    pub(crate) ipv6: Vec<Ipv6Addr>,
+}
+
+/// Keep one interface if it is Wired/Wi-Fi, not virtual, and has at
+/// least one routable address; `None` otherwise.
+fn group_interface(
+    name: &str,
+    if_type: InterfaceType,
+    ipv4: impl IntoIterator<Item = Ipv4Addr>,
+    ipv6: impl IntoIterator<Item = Ipv6Addr>,
+) -> Option<InterfaceAddrs> {
+    let kind = iface_kind(if_type);
+    if kind == IfaceKind::Other || is_virtual_name(name) {
+        return None;
+    }
+    let ipv4: Vec<Ipv4Addr> = ipv4
+        .into_iter()
+        .filter(|a| is_routable_ip(&IpAddr::V4(*a)))
+        .collect();
+    let ipv6: Vec<Ipv6Addr> = ipv6
+        .into_iter()
+        .filter(|a| is_routable_ip(&IpAddr::V6(*a)))
+        .collect();
+    (!ipv4.is_empty() || !ipv6.is_empty()).then_some(InterfaceAddrs { kind, ipv4, ipv6 })
+}
+
+/// This host's advertisable physical-interface addresses, grouped per
+/// interface. Loopback, VPN, container/virtual interfaces and
+/// non-routable addresses are dropped. Blocking.
+pub(crate) fn local_interfaces() -> Vec<InterfaceAddrs> {
+    netdev::get_interfaces()
+        .into_iter()
+        .filter_map(|iface| {
+            group_interface(
+                &iface.name,
+                iface.if_type,
+                iface.ipv4.iter().map(|n| n.addr()),
+                iface.ipv6.iter().map(|n| n.addr()),
+            )
+        })
+        .collect()
+}
+
+/// Every address of `groups` (IPv4 then IPv6 per interface) and its kind.
+fn all_addresses(groups: &[InterfaceAddrs]) -> (Vec<IpAddr>, HashMap<IpAddr, IfaceKind>) {
+    collect_addresses(groups, usize::MAX)
+}
+
+/// What the mDNS advertisement carries: every IPv4 address and only the
+/// first IPv6 address of each interface. Several global IPv6 addresses
+/// (privacy addresses) on one interface are what would blow up the
+/// advertisement; IPv4 is what peers actually dial.
+pub(crate) fn advertisable_addresses(
+    groups: &[InterfaceAddrs],
+) -> (Vec<IpAddr>, HashMap<IpAddr, IfaceKind>) {
+    collect_addresses(groups, 1)
+}
+
+fn collect_addresses(
+    groups: &[InterfaceAddrs],
+    max_ipv6: usize,
+) -> (Vec<IpAddr>, HashMap<IpAddr, IfaceKind>) {
+    let mut addrs = Vec::new();
+    let mut kinds = HashMap::new();
+    for group in groups {
+        let v4 = group.ipv4.iter().map(|a| IpAddr::V4(*a));
+        let v6 = group.ipv6.iter().take(max_ipv6).map(|a| IpAddr::V6(*a));
+        for ip in v4.chain(v6) {
+            addrs.push(ip);
+            kinds.insert(ip, group.kind);
+        }
+    }
+    (addrs, kinds)
+}
+
 /// Enumerate this host's advertisable physical-interface addresses and
 /// their kinds. Returns `(addresses, ip -> kind)`. Only Wired/Wi-Fi
 /// interfaces with routable addresses are included; loopback, VPN, and
 /// container/virtual interfaces are dropped so peers don't see junk
-/// candidates. Blocking.
+/// candidates. Not capped (unlike [`advertisable_addresses`]). Blocking.
 pub(crate) fn local_addresses_with_kind() -> (Vec<IpAddr>, HashMap<IpAddr, IfaceKind>) {
-    let mut addrs = Vec::new();
-    let mut kinds = HashMap::new();
-    for iface in netdev::get_interfaces() {
-        let kind = iface_kind(iface.if_type);
-        if kind == IfaceKind::Other || is_virtual_name(&iface.name) {
-            continue;
-        }
-        let v4 = iface.ipv4.iter().map(|n| IpAddr::V4(n.addr()));
-        let v6 = iface.ipv6.iter().map(|n| IpAddr::V6(n.addr()));
-        for ip in v4.chain(v6) {
-            if is_routable_ip(&ip) {
-                addrs.push(ip);
-                kinds.insert(ip, kind);
-            }
-        }
-    }
-    (addrs, kinds)
+    all_addresses(&local_interfaces())
 }
 
 #[cfg(test)]
@@ -182,5 +247,104 @@ mod tests {
         assert!(is_virtual_name("veth9f8e"));
         assert!(!is_virtual_name("enp191s0"));
         assert!(!is_virtual_name("wlan0"));
+    }
+
+    fn v4(s: &str) -> Ipv4Addr {
+        s.parse().unwrap()
+    }
+
+    fn v6(s: &str) -> Ipv6Addr {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn grouping_keeps_physical_interfaces_and_routable_addresses() {
+        let g = group_interface(
+            "sample-eth0",
+            InterfaceType::GigabitEthernet,
+            [v4("192.0.2.10"), v4("169.254.1.1"), v4("192.0.2.11")],
+            [v6("fe80::1"), v6("2001:db8::1"), v6("2001:db8::2")],
+        )
+        .unwrap();
+        assert_eq!(g.kind, IfaceKind::Wired);
+        assert_eq!(g.ipv4, vec![v4("192.0.2.10"), v4("192.0.2.11")]);
+        assert_eq!(g.ipv6, vec![v6("2001:db8::1"), v6("2001:db8::2")]);
+    }
+
+    #[test]
+    fn grouping_drops_virtual_other_and_empty_interfaces() {
+        let one = || [v4("192.0.2.10")];
+        assert!(group_interface("docker0", InterfaceType::Ethernet, one(), []).is_none());
+        assert!(group_interface("sample0", InterfaceType::Tunnel, one(), []).is_none());
+        assert!(group_interface("sample0", InterfaceType::Loopback, one(), []).is_none());
+        // Only link-local / loopback addresses: nothing to advertise.
+        assert!(
+            group_interface(
+                "sample0",
+                InterfaceType::Wireless80211,
+                [v4("169.254.1.1"), v4("127.0.0.1")],
+                [v6("fe80::1")],
+            )
+            .is_none()
+        );
+    }
+
+    fn two_interfaces() -> Vec<InterfaceAddrs> {
+        vec![
+            InterfaceAddrs {
+                kind: IfaceKind::Wired,
+                ipv4: vec![v4("192.0.2.10"), v4("192.0.2.11")],
+                ipv6: vec![v6("2001:db8::1"), v6("2001:db8::2"), v6("2001:db8::3")],
+            },
+            InterfaceAddrs {
+                kind: IfaceKind::WiFi,
+                ipv4: vec![v4("192.0.2.20")],
+                ipv6: vec![v6("2001:db8::20"), v6("2001:db8::21")],
+            },
+        ]
+    }
+
+    #[test]
+    fn flat_addresses_keep_the_order_and_kinds_of_the_old_function() {
+        let (addrs, kinds) = all_addresses(&two_interfaces());
+        let expect: Vec<IpAddr> = [
+            "192.0.2.10",
+            "192.0.2.11",
+            "2001:db8::1",
+            "2001:db8::2",
+            "2001:db8::3",
+            "192.0.2.20",
+            "2001:db8::20",
+            "2001:db8::21",
+        ]
+        .iter()
+        .map(|s| s.parse().unwrap())
+        .collect();
+        assert_eq!(addrs, expect);
+        assert_eq!(
+            kinds[&"2001:db8::3".parse::<IpAddr>().unwrap()],
+            IfaceKind::Wired
+        );
+        assert_eq!(
+            kinds[&"192.0.2.20".parse::<IpAddr>().unwrap()],
+            IfaceKind::WiFi
+        );
+    }
+
+    #[test]
+    fn advertised_addresses_are_all_ipv4_and_the_first_ipv6_per_interface() {
+        let (addrs, kinds) = advertisable_addresses(&two_interfaces());
+        let expect: Vec<IpAddr> = [
+            "192.0.2.10",
+            "192.0.2.11",
+            "2001:db8::1",
+            "192.0.2.20",
+            "2001:db8::20",
+        ]
+        .iter()
+        .map(|s| s.parse().unwrap())
+        .collect();
+        assert_eq!(addrs, expect);
+        assert_eq!(kinds.len(), 5);
     }
 }

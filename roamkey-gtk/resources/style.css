@@ -211,3 +211,63 @@ radar {
   min-width: 64px;
   font-weight: 700;
 }
+
+/* ---- Arrangement canvas (feature 003, arrangement_canvas.rs) ----
+ * Tiles are scaled with a transform, so sizes set on them here shrink
+ * with the canvas; seams, the drop target and the button are not scaled. */
+
+arrangementcanvas.arrangement-canvas {
+  border-radius: 14px;
+  background-color: alpha(currentColor, 0.045);
+}
+
+/* Blue seam between two side-by-side computers (never diagonal). */
+arrangementcanvas > .arrangement-seam {
+  border-radius: 999px;
+  background-color: @accent_bg_color;
+}
+
+/* Where the dragged tile will land. */
+arrangementcanvas > .arrangement-drop-target {
+  border: 2px dashed @accent_color;
+  border-radius: 12px;
+  background-color: alpha(@accent_bg_color, 0.10);
+}
+
+/* The tile being dragged floats above the others. */
+arrangementcanvas > .arrangement-tile.lifted {
+  opacity: 0.92;
+  box-shadow: 0 0 0 2px alpha(@accent_color, 0.8), 0 10px 28px alpha(black, 0.30);
+}
+
+/* Offline computers keep their cell but are drawn grey. */
+arrangementcanvas > .arrangement-tile.offline {
+  filter: grayscale(1);
+}
+
+/* Online but the cursor cannot get there right now. */
+arrangementcanvas > .arrangement-tile.unreachable {
+  outline: 2px dashed alpha(@warning_color, 0.9);
+  outline-offset: 2px;
+}
+
+/* "A computer on the way is offline…" line inside a tile. */
+.arrangement-unreachable-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: @warning_color;
+}
+
+/* "Fit to Window", shown after zooming or panning. */
+arrangementcanvas > button.arrangement-fit {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+/* Tile used when no tile factory is installed. */
+arrangementcanvas > .arrangement-placeholder {
+  border-radius: 12px;
+  background-color: alpha(currentColor, 0.12);
+  font-weight: 700;
+}

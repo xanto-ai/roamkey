@@ -1577,6 +1577,7 @@ impl Service {
                 fingerprint: c.fingerprint,
                 managed: c.managed,
                 entered: c.entered,
+                cell: None,
             })
             .collect();
         self.config.set_clients(clients);
