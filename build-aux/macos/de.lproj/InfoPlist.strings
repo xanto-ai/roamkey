@@ -1,2 +1,3 @@
 "NSInputMonitoringUsageDescription" = "RoamKey benötigt die Berechtigung „Eingabeüberwachung“, um Tastatur- und Mauseingaben zu erfassen und an andere Computer in Ihrem Netzwerk weiterzuleiten.";
 "NSAppleEventsUsageDescription" = "RoamKey verwendet Apple Events, um simulierte Tastatur- und Mauseingaben an das System zu übergeben.";
+"NSLocalNetworkUsageDescription" = "RoamKey findet Ihre anderen Computer im lokalen Netzwerk und verbindet sich mit ihnen. Ohne diesen Zugriff wird kein Computer gefunden.";

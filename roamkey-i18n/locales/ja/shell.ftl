@@ -21,3 +21,4 @@ toast-position-bottom = 下
 ## macOS permission texts
 macos-usage-input-monitoring = RoamKeyは、キーボードとマウスの入力を読み取ってネットワーク上のほかのPCへ転送するために、「入力監視」の許可が必要です。
 macos-usage-apple-events = RoamKeyは、Apple Eventsを使って、生成したキーボードとマウスの操作をシステムに渡します。
+macos-usage-local-network = RoamKeyは、ローカルネットワーク上のほかのPCを見つけて接続します。許可しないと、PCを1台も見つけられません。

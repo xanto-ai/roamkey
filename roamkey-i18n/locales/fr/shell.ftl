@@ -25,3 +25,4 @@ toast-position-bottom = bas
 
 macos-usage-input-monitoring = RoamKey a besoin de l’accès « Surveillance de l’entrée » pour capturer les saisies du clavier et de la souris et les transmettre aux ordinateurs distants de votre réseau.
 macos-usage-apple-events = RoamKey utilise Apple Events pour transmettre au système des événements de clavier et de souris synthétisés.
+macos-usage-local-network = RoamKey recherche vos autres ordinateurs sur le réseau local et s’y connecte. Sans cet accès, il ne peut en trouver aucun.

@@ -25,3 +25,4 @@ toast-position-bottom = abaixo
 
 macos-usage-input-monitoring = O RoamKey precisa da permissão de “Monitoração de Entrada” para ler o que você faz no teclado e no mouse e encaminhar isso a outros computadores da sua rede.
 macos-usage-apple-events = O RoamKey usa Apple Events para entregar ao sistema os eventos de teclado e mouse sintetizados.
+macos-usage-local-network = O RoamKey procura os seus outros computadores na rede local e se conecta a eles. Sem esse acesso, ele não consegue encontrar nenhum.

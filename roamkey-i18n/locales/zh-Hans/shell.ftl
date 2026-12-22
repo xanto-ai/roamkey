@@ -21,3 +21,4 @@ toast-position-bottom = 下方
 ## macOS permission texts
 macos-usage-input-monitoring = 漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。
 macos-usage-apple-events = 漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。
+macos-usage-local-network = 漫键要在局域网里寻找并连接你的其他电脑。不允许的话，一台电脑也找不到。

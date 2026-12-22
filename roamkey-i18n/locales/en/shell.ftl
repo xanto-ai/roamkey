@@ -59,3 +59,7 @@ macos-usage-input-monitoring = RoamKey needs Input Monitoring access to capture 
 
 # macOS permission prompt for Apple Events. Same rules as above.
 macos-usage-apple-events = RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.
+
+# macOS permission prompt for the local network, shown the first time the app runs.
+# Same rules as above.
+macos-usage-local-network = RoamKey finds and connects to your other computers on the local network. Without this access it can't find any of them.

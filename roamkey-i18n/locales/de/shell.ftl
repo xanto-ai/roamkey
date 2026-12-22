@@ -25,3 +25,4 @@ toast-position-bottom = unten
 
 macos-usage-input-monitoring = RoamKey benötigt die Berechtigung „Eingabeüberwachung“, um Tastatur- und Mauseingaben zu erfassen und an andere Computer in Ihrem Netzwerk weiterzuleiten.
 macos-usage-apple-events = RoamKey verwendet Apple Events, um simulierte Tastatur- und Mauseingaben an das System zu übergeben.
+macos-usage-local-network = RoamKey findet Ihre anderen Computer im lokalen Netzwerk und verbindet sich mit ihnen. Ohne diesen Zugriff wird kein Computer gefunden.

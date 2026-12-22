@@ -1,2 +1,3 @@
 "NSInputMonitoringUsageDescription" = "RoamKey’in klavye ve fare girdisini yakalayıp ağınızdaki diğer bilgisayarlara iletebilmesi için “Giriş İzleme” izni gerekir.";
 "NSAppleEventsUsageDescription" = "RoamKey, sentezlenen klavye ve fare olaylarını sisteme iletmek için Apple Events kullanır.";
+"NSLocalNetworkUsageDescription" = "RoamKey, yerel ağdaki diğer bilgisayarlarınızı bulur ve onlara bağlanır. Bu izin olmadan hiçbirini bulamaz.";

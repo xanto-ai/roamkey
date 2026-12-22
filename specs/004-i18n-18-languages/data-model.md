@@ -151,9 +151,9 @@ erDiagram
 
 | 字段 | 说明 |
 | --- | --- |
-| 两行 | `"NSInputMonitoringUsageDescription" = "…";`、`"NSAppleEventsUsageDescription" = "…";` |
+| 三行 | `"NSInputMonitoringUsageDescription" = "…";`、`"NSAppleEventsUsageDescription" = "…";`、`"NSLocalNetworkUsageDescription" = "…";` |
 
-不变量：**I23** 18 份都存在，内容与该语言 `shell.ftl` 里 `macos-usage-input-monitoring`、`macos-usage-apple-events` 两条完全一致（K13）。
+不变量：**I23** 18 份都存在，内容与该语言 `shell.ftl` 里 `macos-usage-input-monitoring`、`macos-usage-apple-events`、`macos-usage-local-network` 三条完全一致（K13）。
 
 ## 3. 状态变化
 

@@ -429,7 +429,7 @@ T028 交付 `roamkey-i18n/glossary.toml` 一个文件：每个术语一个 `[[te
 | K10 | 有 `# max-chars: N` 的消息，每种语言、每个分支，变量按 6 个字符计，字符数不超过 N |
 | K11 | `roamkey-gtk/resources/*.ui` 里 `label`、`title`、`subtitle`、`tooltip-text`、`tooltip-markup`、`placeholder-text`、`description`、`text` 属性与 `<item>` 的内容只能是空、纯数字、`…`、`—`；不得再出现 `translatable="yes"` |
 | K12 | 译文里不含 `<`、`>`、`&` |
-| K13 | `build-aux/macos/<代码>.lproj/InfoPlist.strings` 18 份都在，每份恰好两行，值与该语言 `shell.ftl` 里 `macos-usage-input-monitoring`、`macos-usage-apple-events` 完全一致（按 `.strings` 的转义规则比对 `"` 与 `\`） |
+| K13 | `build-aux/macos/<代码>.lproj/InfoPlist.strings` 18 份都在，每份恰好三行，值与该语言 `shell.ftl` 里 `macos-usage-input-monitoring`、`macos-usage-apple-events`、`macos-usage-local-network` 完全一致（按 `.strings` 的转义规则比对 `"` 与 `\`） |
 | K14 | 英文文件里每条消息都有说明注释 |
 | K15 | 运行时回退：随便取一个键，把它从某种语言的包里拿掉（测试里构造），`translate_in` 返回英文；英文也没有时返回键名（只在这个测试里允许） |
 
@@ -471,6 +471,7 @@ T028 交付 `roamkey-i18n/glossary.toml` 一个文件：每个术语一个 `[[te
 | `language-save-failed` | settings | Couldn't save the language setting | 没能保存语言设置 |
 | `macos-usage-input-monitoring` | shell | （沿用 `build-aux/macos-lsui-element.plist` 现有英文） RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network. | 漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。 |
 | `macos-usage-apple-events` | shell | （沿用现有英文） RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system. | 漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。 |
+| `macos-usage-local-network` | shell | RoamKey finds and connects to your other computers on the local network. Without this access it can't find any of them. | 漫键要在局域网里寻找并连接你的其他电脑。不允许的话，一台电脑也找不到。 |
 
 旧界面（R02.1、R02.2）搬进 `.ftl` 时**英文原样照搬**，不借机改写；发现英文本身有问题（例如 "Hostname &amp; Port" 的转义），只修转义，不改措辞，并在交接说明里列出。
 

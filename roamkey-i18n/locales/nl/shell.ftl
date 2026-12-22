@@ -25,3 +25,4 @@ toast-position-bottom = onder
 
 macos-usage-input-monitoring = RoamKey heeft toegang via “Invoer vastleggen” nodig om toetsenbord- en muisinvoer vast te leggen en door te sturen naar andere computers op je netwerk.
 macos-usage-apple-events = RoamKey gebruikt Apple Events om gesimuleerde toetsenbord- en muisgebeurtenissen aan het systeem door te geven.
+macos-usage-local-network = RoamKey zoekt je andere computers op het lokale netwerk en maakt er verbinding mee. Zonder deze toegang kan RoamKey er geen vinden.

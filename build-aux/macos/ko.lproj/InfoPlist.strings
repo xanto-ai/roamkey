@@ -1,2 +1,3 @@
 "NSInputMonitoringUsageDescription" = "RoamKey가 키보드와 마우스 입력을 읽어 네트워크의 다른 PC로 전달하려면 ‘입력 모니터링’ 접근 권한이 필요합니다.";
 "NSAppleEventsUsageDescription" = "RoamKey는 Apple Events를 사용하여 생성한 키보드 및 마우스 이벤트를 시스템에 전달합니다.";
+"NSLocalNetworkUsageDescription" = "RoamKey는 로컬 네트워크에서 다른 PC를 찾아 연결합니다. 허용하지 않으면 PC를 한 대도 찾을 수 없습니다.";

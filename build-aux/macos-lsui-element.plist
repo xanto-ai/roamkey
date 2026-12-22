@@ -6,6 +6,12 @@
   <string>RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>RoamKey finds and connects to your other computers on the local network. Without this access it can't find any of them.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_roamkey._udp</string>
+  </array>
   <key>CFBundleLocalizations</key>
   <array>
     <string>en</string>

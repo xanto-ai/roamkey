@@ -1,2 +1,3 @@
 "NSInputMonitoringUsageDescription" = "漫鍵需要「輸入監控」權限，才能讀取鍵盤和滑鼠操作，並轉送給區域網路中的其他電腦。";
 "NSAppleEventsUsageDescription" = "漫鍵透過 Apple Events 把模擬的鍵盤和滑鼠操作交給系統。";
+"NSLocalNetworkUsageDescription" = "漫鍵要在區域網路中尋找並連線到你的其他電腦。如果不允許，就找不到任何一台電腦。";
