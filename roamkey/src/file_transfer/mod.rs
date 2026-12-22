@@ -22,7 +22,8 @@
 //! [`ClipboardPayload::FilePull`]: roamkey_proto::ClipboardPayload::FilePull
 
 pub(crate) mod archive;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
+#[cfg_attr(windows, allow(dead_code))] // 005-R3
 pub(crate) mod drag;
 #[allow(dead_code)] // 005-R3
 pub(crate) mod failure;
@@ -40,7 +41,7 @@ use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -61,13 +62,12 @@ use webrtc_dtls::crypto::Certificate;
 
 use self::archive::Progress;
 use self::tls::AuthorizedPeers;
-// Also reached by `drag` through `use super::*`.
-use crate::notify::notify;
+use crate::notify::{TestRecord, notify, test_log};
 
 const STREAM_MAGIC: &[u8; 8] = b"MHXFER01";
 const REQ_FETCH: u8 = 1;
 const REQ_PUSH: u8 = 2;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 const REQ_DRAG_FETCH_V1: u8 = 3;
 const STATUS_OK: u8 = 0;
 const STATUS_UNKNOWN: u8 = 1;
@@ -325,7 +325,7 @@ struct PendingPush {
     tx: oneshot::Sender<BoxedRead>,
 }
 struct Ctx {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     drags: Mutex<drag::Offers>,
     cert: Certificate,
     authorized: AuthorizedPeers,
@@ -347,7 +347,7 @@ impl Ctx {
             authorized,
             offers: Default::default(),
             pending_push: Default::default(),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             drags: Default::default(),
             events,
             streams: Default::default(),
@@ -682,6 +682,161 @@ fn describe(offer: &FileOffer) -> String {
     }
 }
 
+/// Subject of a notice when the contents aren't known (yet).
+#[allow(dead_code)] // 005-R3
+const UNKNOWN_SUBJECT: &str = "the files";
+
+/// "“name”" for one received entry, "N items" for more.
+#[allow(dead_code)] // 005-R3
+fn subject_of(paths: &[PathBuf]) -> String {
+    const MAX_CHARS: usize = 40;
+    let [path] = paths else {
+        return format!("{} items", paths.len());
+    };
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    // Notices are cut at the end, where they say what went wrong.
+    if name.chars().count() > MAX_CHARS {
+        let short: String = name.chars().take(MAX_CHARS - 1).collect();
+        format!("\u{201c}{short}\u{2026}\u{201d}")
+    } else {
+        format!("\u{201c}{name}\u{201d}")
+    }
+}
+
+/// Where notices and L11 records go. Tests capture them, because they must
+/// neither show banners nor write to a log that another test has set up.
+#[derive(Clone, Default)]
+#[allow(dead_code)] // 005-R3
+pub(crate) enum Output {
+    #[default]
+    Desktop,
+    #[cfg(test)]
+    Captured(Arc<Mutex<Captured>>),
+}
+
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct Captured {
+    pub(crate) texts: Vec<String>,
+    pub(crate) records: Vec<TestRecord>,
+}
+
+#[allow(dead_code)] // 005-R3
+impl Output {
+    fn text(&self, text: &str) {
+        match self {
+            Self::Desktop => notify(text),
+            #[cfg(test)]
+            Self::Captured(seen) => seen.lock().unwrap().texts.push(text.to_owned()),
+        }
+    }
+
+    fn record(&self, record: TestRecord) {
+        match self {
+            Self::Desktop => test_log(&record),
+            #[cfg(test)]
+            Self::Captured(seen) => seen.lock().unwrap().records.push(record),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn captured() -> (Self, Arc<Mutex<Captured>>) {
+        let seen = Arc::new(Mutex::new(Captured::default()));
+        (Self::Captured(seen.clone()), seen)
+    }
+}
+
+/// What the user gets to see about one transfer. Every notice is also
+/// recorded in the L11 log, by category and count only.
+#[allow(dead_code)] // 005-R3
+pub(crate) struct Notices {
+    /// Display name of the computer the files come from; may be empty.
+    peer: String,
+    subject: Mutex<String>,
+    out: Output,
+}
+
+#[allow(dead_code)] // 005-R3
+impl Notices {
+    pub(crate) fn new(peer: String) -> Self {
+        Self {
+            peer,
+            subject: Mutex::new(UNKNOWN_SUBJECT.to_owned()),
+            out: Output::default(),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn captured(peer: &str) -> (Self, Arc<Mutex<Captured>>) {
+        let (out, seen) = Output::captured();
+        let notices = Self {
+            out,
+            ..Self::new(peer.to_owned())
+        };
+        (notices, seen)
+    }
+
+    /// What a failure from now on is about.
+    fn set_subject(&self, paths: &[PathBuf]) {
+        *self.subject.lock().expect("lock") = subject_of(paths);
+    }
+
+    fn record(&self, record: TestRecord) {
+        self.out.record(record);
+    }
+
+    fn notice(&self, kind: &'static str, text: &str) {
+        self.out.text(text);
+        self.record(TestRecord::Notice {
+            kind,
+            count: None,
+            listed: None,
+            more: None,
+        });
+    }
+
+    /// A large transfer has started.
+    fn receiving(&self, subject: &str, bytes: Option<u64>) {
+        self.record(TestRecord::Receiving);
+        let text = failure::receiving_text(&self.peer, subject, bytes);
+        self.notice("receiving", &text);
+    }
+
+    fn renamed(&self, renames: &[names::Rename]) {
+        if renames.is_empty() {
+            return;
+        }
+        let (text, listed, more) = failure::renamed_text(renames, failure::notice_limit());
+        self.out.text(&text);
+        self.record(TestRecord::Notice {
+            kind: "renamed",
+            count: None,
+            listed: Some(listed),
+            more: Some(more),
+        });
+    }
+
+    fn delivered(&self, count: usize, renames: &[names::Rename], skipped_links: u32) {
+        self.record(TestRecord::Delivered {
+            count,
+            renamed: renames.len() as u32,
+            skipped_links,
+        });
+        self.renamed(renames);
+    }
+
+    fn failed(&self, e: &io::Error) {
+        let (kind, reason) = (failure::classify(e), failure::reason_of(e));
+        self.record(TestRecord::Failed {
+            kind: kind.name(),
+            reason: reason.map(failure::Reason::name),
+        });
+        let subject = self.subject.lock().expect("lock").clone();
+        let text = failure::failure_text(kind, reason, &self.peer, &subject);
+        self.notice("failed", &text);
+    }
+}
+
 fn human_bytes(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
@@ -708,7 +863,7 @@ fn staging_root() -> Option<PathBuf> {
 
 /// Remove staged downloads except `keep`. Staged files stay on disk until
 /// the next download (or restart) so repeated pastes keep working.
-fn cleanup_staging(keep: Option<&std::path::Path>) {
+fn cleanup_staging(keep: Option<&Path>) {
     let Some(root) = staging_root() else { return };
     let Ok(entries) = std::fs::read_dir(&root) else {
         return;
@@ -932,7 +1087,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
     let kind = stream.read_u8().await?;
     let id = stream.read_u64().await?;
     match kind {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", windows))]
         REQ_DRAG_FETCH_V1 => {
             let allowed = ctx
                 .authorized
@@ -1365,6 +1520,7 @@ mod tests {
                 addr,
                 fingerprint: sender_fp,
             };
+            let (notices, _) = Notices::captured("peer");
             let receive = || {
                 drag::receive_into(
                     receiver,
@@ -1372,8 +1528,7 @@ mod tests {
                     &from,
                     None,
                     Target::Folder(dest.into()),
-                    0.,
-                    0.,
+                    &notices,
                 )
             };
             receive().await.unwrap();
@@ -1443,8 +1598,7 @@ mod tests {
             &Upstream::Incoming { addr: hub_addr },
             Some(expected),
             Target::Folder(dest.path().into()),
-            0.,
-            0.,
+            &Notices::captured("hub").0,
         )
         .await
         .unwrap();
@@ -1480,6 +1634,7 @@ mod tests {
             addr,
             fingerprint: fp(&src),
         };
+        let (notices, _) = Notices::captured("peer");
         let run = || {
             drag::receive_into(
                 &sink,
@@ -1487,8 +1642,7 @@ mod tests {
                 &from,
                 None,
                 drag::Target::Folder(dest.path().into()),
-                0.,
-                0.,
+                &notices,
             )
         };
         assert_eq!(
@@ -1516,6 +1670,49 @@ mod tests {
         assert_eq!(offers.local.len(), MAX_OFFERS);
         assert!(!offers.local.contains_key(&0));
         assert!(offers.local.contains_key(&(MAX_OFFERS as u64 + 2)));
+    }
+
+    #[test]
+    fn notices_carry_the_category_and_count() {
+        let (notices, seen) = Notices::captured("mac");
+        notices.failed(&io::ErrorKind::UnexpectedEof.into());
+        notices.set_subject(&["/d/a b.txt".into()]);
+        notices.failed(&failure::error(failure::Reason::PathTooLong));
+        notices.set_subject(&["/d/a".into(), "/d/b".into()]);
+        notices.failed(&io::ErrorKind::StorageFull.into());
+        let rename = names::Rename {
+            from: "a?".into(),
+            to: "a_".into(),
+        };
+        notices.delivered(1, &[rename], 0);
+        let seen = seen.lock().unwrap();
+        for (text, part) in seen.texts.iter().zip([
+            "the files: the connection to \u{201c}mac\u{201d}",
+            "\u{201c}a b.txt\u{201d}: the destination path",
+            "2 items: this computer is out of space",
+            "a? \u{2192} a_",
+        ]) {
+            assert!(text.contains(part), "{text}");
+        }
+        assert_eq!(seen.texts.len(), 4);
+        assert_eq!(
+            seen.records[6..],
+            [
+                TestRecord::Delivered {
+                    count: 1,
+                    renamed: 1,
+                    skipped_links: 0
+                },
+                TestRecord::Notice {
+                    kind: "renamed",
+                    count: None,
+                    listed: Some(1),
+                    more: Some(0)
+                }
+            ]
+        );
+        let long = subject_of(&["长".repeat(100).into()]);
+        assert_eq!(long.chars().count(), 42);
     }
 
     #[test]

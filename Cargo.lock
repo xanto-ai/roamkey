@@ -3256,6 +3256,7 @@ dependencies = [
  "webrtc-dtls",
  "webrtc-util",
  "windows 0.61.3",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -3327,6 +3328,7 @@ dependencies = [
  "wayland-protocols",
  "wayland-protocols-wlr",
  "windows 0.61.3",
+ "windows-core 0.61.2",
  "x11",
  "x11rb",
 ]

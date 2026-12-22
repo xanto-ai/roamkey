@@ -1,8 +1,35 @@
 //! 文件拖拽只定向发送给松开鼠标时的对端，既不广播，也不占用普通剪贴板。
+//!
+//! This file is the part shared by macOS and Windows. Finding the drop
+//! target, publishing into a folder and handing files to an app live in
+//! the platform module.
+use super::archive::OnceAt;
+use super::failure::{self, Reason};
 use super::*;
 use input_event::DragPreview;
 use roamkey_proto::{CAP_DRAG_PREVIEW_V1, CAP_FILE_DRAG_V1, ProtoEvent};
-use std::{ffi::CString, os::unix::ffi::OsStrExt, path::Path};
+use std::path::Path;
+
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod long_path;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(any(windows, test))]
+mod pending;
+#[cfg(any(windows, test))]
+mod session;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "macos")]
+use macos as platform;
+#[cfg(windows)]
+use windows as platform;
+
+/// Staging directories are named `.roamkey-` plus six random alphanumerics.
+const STAGING_PREFIX: &str = ".roamkey-";
+const STAGING_RANDOM: usize = 6;
 
 #[derive(Debug)]
 pub(crate) enum Source {
@@ -53,6 +80,7 @@ impl FileTransfer {
         true
     }
 
+    /// Without the peer's name; goes away once the service passes it.
     pub(crate) fn receive_drop(
         &self,
         id: u64,
@@ -60,33 +88,33 @@ impl FileTransfer {
         expected: Option<String>,
         local_point: Option<(f64, f64)>,
     ) {
-        use core_graphics::{
-            event::CGEvent,
-            event_source::{CGEventSource, CGEventSourceStateID},
+        self.receive_drop_named(id, upstream, expected, local_point, String::new());
+    }
+
+    /// Fetch dropped files and put them where the button was released:
+    /// `local_point` if the release happened here, else the cursor.
+    /// `peer_name` is only shown to the user.
+    pub(crate) fn receive_drop_named(
+        &self,
+        id: u64,
+        upstream: Upstream,
+        expected: Option<String>,
+        local_point: Option<(f64, f64)>,
+        peer_name: String,
+    ) {
+        // L09 comes first: a test instance must not look at the real desktop.
+        let place = match test_drop_dir() {
+            Some(dir) => Place::Test(dir),
+            None => match platform::drop_point(local_point) {
+                Some(point) => Place::Point(point),
+                None => return,
+            },
         };
-        let Some((x, y)) = local_point.or_else(|| {
-            let point = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
-                .and_then(CGEvent::new)
-                .ok()?
-                .location();
-            Some((point.x, point.y))
-        }) else {
-            return;
-        };
-        let input_epoch = unsafe { mh_input_epoch() };
         let ctx = self.ctx.clone();
         self.rt().spawn(async move {
-            let result = receive(&ctx, id, &upstream, expected, x, y, input_epoch).await;
-            if let Err(e) = result {
-                log::warn!("文件拖放失败，{e}");
-                notify(match e.kind() {
-                    io::ErrorKind::Interrupted => "传输期间有新操作或目标窗口变化，已取消文件拖放",
-                    io::ErrorKind::PermissionDenied => "没有文件读写或设备传输权限",
-                    io::ErrorKind::TimedOut => "文件拖放超时，请检查连接和目标应用",
-                    io::ErrorKind::InvalidInput => "请在支持附件的区域松开鼠标",
-                    _ => "文件拖放未完成，详情请查看 RoamKey 日志",
-                });
-            }
+            let notices = Notices::new(peer_name);
+            let result = receive(&ctx, id, &upstream, expected, place, &notices).await;
+            conclude(result, &notices);
         });
     }
 }
@@ -135,50 +163,53 @@ pub(crate) fn hover_event(serial: u32, caps: u32, preview: DragPreview) -> Optio
     }
 }
 
+/// L09: drop everything into this folder instead of looking at the desktop.
+fn test_drop_dir() -> Option<PathBuf> {
+    let dir = std::env::var_os("ROAMKEY_TEST_DROP_DIR").filter(|dir| !dir.is_empty())?;
+    let dir = PathBuf::from(dir);
+    // Path lengths are checked against the full path.
+    Some(std::path::absolute(&dir).unwrap_or(dir))
+}
+
+/// The icon and name that follow the cursor, drawn by a child process.
 #[derive(Default)]
 pub(crate) struct Preview {
+    /// What is being shown, if anything.
     image: Option<DragPreview>,
+    /// `None` in test instances, which only log.
     child: Option<tokio::process::Child>,
     refreshed: Option<Instant>,
+    out: Output,
 }
 
 impl Preview {
     pub(crate) fn show(&mut self, image: &DragPreview) {
+        // Test instances (L09, dummy capture) must not draw on the real desktop.
+        let isolated = test_drop_dir().is_some() || input_capture::dummy_backend_active();
+        self.show_with(image, isolated);
+    }
+    fn show_with(&mut self, image: &DragPreview, isolated: bool) {
         if self.image.as_ref() != Some(image) {
             self.hide();
         }
         self.refreshed = Some(Instant::now());
-        if self.child.is_none() {
-            let Ok(exe) = std::env::current_exe() else {
-                return;
-            };
-            // 文件名走匿名管道，不出现在进程列表、剪贴板或临时文件里。
-            if let Ok(mut child) = tokio::process::Command::new(exe)
-                .args(["--roamkey-native-drop", "--preview"])
-                .stdin(std::process::Stdio::piped())
-                .kill_on_drop(true)
-                .spawn()
-            {
-                let Some(mut pipe) = child.stdin.take() else {
+        if self.image.is_none() {
+            if !isolated {
+                let Some(child) = spawn_preview(image) else {
                     return;
                 };
-                let data = format!(
-                    "{}\n{}\n{}",
-                    image.count,
-                    u8::from(image.folder),
-                    image.name
-                );
-                tokio::spawn(async move {
-                    let _ = pipe.write_all(data.as_bytes()).await;
-                });
-                self.image = Some(image.clone());
                 self.child = Some(child);
             }
+            self.image = Some(image.clone());
+            self.out
+                .record(TestRecord::PreviewShown { count: image.count });
         }
     }
     pub(crate) fn hide(&mut self) {
         self.child = None;
-        self.image = None;
+        if self.image.take().is_some() {
+            self.out.record(TestRecord::PreviewHidden);
+        }
         self.refreshed = None;
     }
     pub(crate) fn expire(&mut self) {
@@ -191,44 +222,63 @@ impl Preview {
     }
 }
 
-unsafe extern "C" {
-    fn mh_drag_preview(name: *const libc::c_char, folder: bool, count: u32);
-    fn mh_input_epoch() -> u32;
-    fn mh_drop_target(x: f64, y: f64, pid: *mut i32, window: *mut i64) -> *mut libc::c_char;
-    fn mh_native_drop(path: *const libc::c_char, x: f64, y: f64, pid: i32, window: i64) -> i32;
+fn spawn_preview(image: &DragPreview) -> Option<tokio::process::Child> {
+    // 文件名走匿名管道，不出现在进程列表、剪贴板或临时文件里。
+    let mut child = platform::helper_command()
+        .ok()?
+        .arg("--preview")
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut pipe = child.stdin.take()?;
+    let data = format!(
+        "{}\n{}\n{}",
+        image.count,
+        u8::from(image.folder),
+        image.name
+    );
+    tokio::spawn(async move {
+        let _ = pipe.write_all(data.as_bytes()).await;
+    });
+    Some(child)
 }
 
-pub(super) enum Target {
-    Folder(PathBuf),
-    App {
-        pid: i32,
-        window: i64,
-        input_epoch: u32,
-    },
-}
-
-fn target(x: f64, y: f64, input_epoch: u32) -> io::Result<Target> {
-    let mut pid = 0;
-    let mut window = 0;
-    // 两个输出指针仅在调用期间使用，非空路径是 strdup 的结果。
-    let path = unsafe { mh_drop_target(x, y, &mut pid, &mut window) };
-    if !path.is_null() {
-        let raw = path;
-        let path = unsafe { std::ffi::CStr::from_ptr(raw) };
-        let path = PathBuf::from(std::ffi::OsStr::from_bytes(path.to_bytes()));
-        unsafe { libc::free(raw.cast()) };
-        if path.is_absolute() && path.is_dir() {
-            return Ok(Target::Folder(path));
+/// Tell the user how it went.
+fn conclude(result: io::Result<Delivered>, notices: &Notices) {
+    match result {
+        Ok(Delivered { count, renames }) => {
+            log::info!("跨屏文件拖放完成，共 {count} 项");
+            // Drags with links in them fail, so none are ever skipped.
+            notices.delivered(count, &renames, 0);
+        }
+        Err(e) => {
+            log::warn!("文件拖放失败，{e}");
+            notices.failed(&e);
         }
     }
-    if pid > 0 && window > 0 {
-        return Ok(Target::App {
-            pid,
-            window,
-            input_epoch,
-        });
-    }
-    Err(io::Error::other("无法确定鼠标所在的目标窗口"))
+}
+
+/// Where the button was released.
+enum Place {
+    /// L09.
+    Test(PathBuf),
+    Point(platform::DropPoint),
+}
+
+/// Where received files go.
+pub(super) enum Target {
+    Folder(PathBuf),
+    App(platform::AppTarget),
+    /// Nothing there takes files: keep them in the receive folder.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Unsupported(Reason),
+}
+
+/// A completed drop.
+#[derive(Debug)]
+pub(super) struct Delivered {
+    pub(super) count: usize,
+    pub(super) renames: Vec<names::Rename>,
 }
 
 async fn receive(
@@ -236,115 +286,208 @@ async fn receive(
     id: u64,
     upstream: &Upstream,
     expected: Option<String>,
-    x: f64,
-    y: f64,
-    input_epoch: u32,
-) -> io::Result<()> {
-    let target = tokio::task::spawn_blocking(move || target(x, y, input_epoch)).await??;
-    receive_into(ctx, id, upstream, expected, target, x, y).await
+    place: Place,
+    notices: &Notices,
+) -> io::Result<Delivered> {
+    let (target, kind) = match place {
+        Place::Test(dir) => (Ok(Target::Folder(dir)), "test_dir"),
+        Place::Point(point) => {
+            let target = platform::resolve_target(point).await;
+            let kind = match &target {
+                Ok(Target::Folder(_)) => "folder",
+                Ok(Target::App(_)) => "app",
+                Ok(Target::Unsupported(_)) | Err(_) => "none",
+            };
+            (target, kind)
+        }
+    };
+    notices.record(TestRecord::DropTarget { kind });
+    receive_into(ctx, id, upstream, expected, target?, notices).await
 }
 
+/// Fetch offer `id` into a staging directory and hand it to `target`.
+/// Whatever goes wrong, the target folder keeps only complete entries and
+/// the staging directory goes away, unless the error carries a reason that
+/// says the files were saved instead.
 pub(super) async fn receive_into(
     ctx: &Arc<Ctx>,
     id: u64,
     upstream: &Upstream,
     expected: Option<String>,
     target: Target,
-    x: f64,
-    y: f64,
-) -> io::Result<()> {
-    let parent = match &target {
-        Target::Folder(path) => path.clone(),
-        Target::App { .. } => {
-            let path = staging_root()
-                .ok_or_else(|| io::Error::other("没有缓存目录"))?
-                .with_file_name("drops");
-            tokio::fs::create_dir_all(&path).await?;
-            let root = path.clone();
-            tokio::task::spawn_blocking(move || prune_cache(&root)).await?;
-            path
-        }
+    notices: &Notices,
+) -> io::Result<Delivered> {
+    // Before asking for any data, so that a read-only folder fails early.
+    let mut staging = match &target {
+        Target::Folder(dir) => Staging::in_folder(dir)?,
+        Target::App(_) | Target::Unsupported(_) => Staging::in_drops().await?,
     };
-    let staging = tempfile::Builder::new()
-        .prefix(".roamkey-")
-        .tempdir_in(parent)?;
-    let mut stream = open_stream(ctx, upstream, id, REQ_DRAG_FETCH_V1, expected).await?;
-    let roots = tokio::time::timeout(
+    let result = async {
+        let mut stream = open_stream(ctx, upstream, id, REQ_DRAG_FETCH_V1, expected).await?;
+        fill_and_deliver(&mut stream, &mut staging, target, notices).await
+    }
+    .await;
+    staging.discard().await;
+    result
+}
+
+async fn fill_and_deliver<R: AsyncRead + Unpin>(
+    stream: &mut R,
+    staging: &mut Staging,
+    target: Target,
+    notices: &Notices,
+) -> io::Result<Delivered> {
+    let dir = staging.path().to_owned();
+    let final_dir = match &target {
+        Target::Folder(dir) => Some(dir.as_path()),
+        Target::App(_) | Target::Unsupported(_) => None,
+    };
+    let mut progress = OnceAt::new(NOTIFY_START_BYTES, || {
+        notices.receiving(&arriving(&dir), None);
+    });
+    let unpacked = tokio::time::timeout(
         Duration::from_secs(3600),
-        archive::read_drag_archive(&mut stream, staging.path(), None, &mut ()),
+        archive::read_drag_archive(stream, &dir, final_dir, &mut progress),
     )
-    .await??
-    .roots;
+    .await??;
+    let (roots, renames) = (unpacked.roots, unpacked.renames);
     if roots.is_empty() {
         return Err(io::Error::other("没有可投递的文件"));
     }
     let count = roots.len();
+    notices.set_subject(&roots);
     match target {
         Target::Folder(dir) => {
-            tokio::task::spawn_blocking(move || {
-                for path in roots {
-                    publish(&path, &dir)?;
-                }
-                io::Result::Ok(())
-            })
-            .await??;
+            let (left, result) =
+                tokio::task::spawn_blocking(move || publish_all(roots, &dir)).await?;
+            if let Err(e) = result {
+                // What is out already is complete and stays there.
+                log::warn!("只放好了 {count} 项中的 {} 项", count - left.len());
+                notices.set_subject(&left);
+                return Err(e);
+            }
         }
-        Target::App {
-            pid,
-            window,
-            input_epoch,
-        } => {
-            let status = tokio::process::Command::new(std::env::current_exe()?)
-                .arg("--roamkey-native-drop")
-                .arg(staging.path())
-                .args([
-                    x.to_string(),
-                    y.to_string(),
-                    pid.to_string(),
-                    window.to_string(),
-                    input_epoch.to_string(),
-                ])
-                .kill_on_drop(true)
-                .status()
-                .await?;
-            if status.code() == Some(3) {
-                // 应用拒收后只展示本机副本。聊天软件可能已经处理了文件，不自动重发。
-                let shown = tokio::process::Command::new("/usr/bin/open")
-                    .arg("-R")
-                    .args(&roots)
-                    .status()
-                    .await?;
-                if !shown.success() {
-                    return Err(io::Error::other("应用拒收文件，无法在访达中显示"));
-                }
-                let _ = staging.keep();
-                log::warn!("应用未确认接收，已在访达中显示 {count} 项");
-                notify("应用未确认接收，请检查后从访达拖入文件");
-                return Ok(());
-            }
-            if !status.success() {
-                let (kind, reason) = match status.code() {
-                    Some(2) => (io::ErrorKind::Interrupted, "新的鼠标按压尚未结束"),
-                    Some(4) => (io::ErrorKind::Interrupted, "原落点所在的窗口或目录发生变化"),
-                    Some(5) => (io::ErrorKind::TimedOut, "等待应用确认拖放超时"),
-                    Some(7) => (
-                        io::ErrorKind::InvalidInput,
-                        "应用未接收文件且光标已离开落点",
-                    ),
-                    Some(6) => (
-                        io::ErrorKind::Interrupted,
-                        "传输期间检测到新的点击、按键或滚动",
-                    ),
-                    _ => (io::ErrorKind::Other, "无法启动原生文件拖放"),
-                };
-                return Err(io::Error::new(kind, reason));
-            }
+        Target::App(app) => {
+            let result = platform::deliver(app, &dir, &roots).await;
             // 浏览器和聊天软件可能在拖放结束后才开始读取文件。
-            let _ = staging.keep();
+            if result.is_ok() {
+                staging.keep();
+            } else if result
+                .as_ref()
+                .is_err_and(|e| failure::reason_of(e).is_some())
+            {
+                staging.keep();
+                notices.renamed(&renames);
+            }
+            result?;
+        }
+        #[cfg_attr(target_os = "macos", allow(unused_variables))]
+        Target::Unsupported(reason) => {
+            staging.keep();
+            #[cfg(windows)]
+            if let Err(e) = platform::reveal(&roots).await {
+                log::warn!("无法显示接收文件夹，{e}");
+            }
+            notices.renamed(&renames);
+            return Err(failure::error(reason));
         }
     }
-    log::info!("跨屏文件拖放完成，共 {count} 项");
-    Ok(())
+    Ok(Delivered { count, renames })
+}
+
+/// Name for a transfer still running: archives don't announce their
+/// contents, so go by what has arrived in `staging`.
+fn arriving(staging: &Path) -> String {
+    let entries: Vec<PathBuf> = std::fs::read_dir(staging)
+        .map(|dir| dir.flatten().map(|entry| entry.path()).collect())
+        .unwrap_or_default();
+    match entries.as_slice() {
+        [only] => subject_of(std::slice::from_ref(only)),
+        _ => UNKNOWN_SUBJECT.to_owned(),
+    }
+}
+
+/// Move `roots` into `dir` one by one. Returns those that were not moved.
+fn publish_all(mut roots: Vec<PathBuf>, dir: &Path) -> (Vec<PathBuf>, io::Result<()>) {
+    for done in 0..roots.len() {
+        if let Err(e) = platform::publish(&roots[done], dir) {
+            return (roots.split_off(done), Err(e));
+        }
+    }
+    (Vec::new(), Ok(()))
+}
+
+/// A staging directory, removed when dropped unless kept.
+struct Staging(Option<PathBuf>);
+
+impl Staging {
+    /// Hidden directory inside the folder the files are dropped into, so
+    /// that moving them out later is a rename on the same volume.
+    fn in_folder(dir: &Path) -> io::Result<Self> {
+        Self::create(dir).map_err(|e| match e.kind() {
+            // A read-only volume is one more folder we can't write to.
+            io::ErrorKind::ReadOnlyFilesystem => io::Error::new(io::ErrorKind::PermissionDenied, e),
+            _ => e,
+        })
+    }
+
+    /// Directory in the receive folder.
+    async fn in_drops() -> io::Result<Self> {
+        let root = platform::drops_root().ok_or_else(|| io::Error::other("没有缓存目录"))?;
+        let create = async {
+            tokio::fs::create_dir_all(&root).await?;
+            let pruned = root.clone();
+            tokio::task::spawn_blocking(move || prune_cache(&pruned)).await?;
+            Self::create(&root)
+        };
+        create.await.map_err(|e| match e.kind() {
+            // Would read as "no permission for the folder you dropped into".
+            io::ErrorKind::PermissionDenied => io::Error::other(e.to_string()),
+            _ => e,
+        })
+    }
+
+    fn create(parent: &Path) -> io::Result<Self> {
+        let staging = tempfile::Builder::new()
+            .prefix(STAGING_PREFIX)
+            .rand_bytes(STAGING_RANDOM)
+            .tempdir_in(parent)?;
+        let staging = Self(Some(staging.keep()));
+        platform::hide_staging(staging.path());
+        Ok(staging)
+    }
+
+    fn path(&self) -> &Path {
+        self.0.as_deref().expect("neither kept nor discarded yet")
+    }
+
+    /// Leave the directory on disk; [`prune_cache`] deletes it in a day.
+    fn keep(&mut self) {
+        if let Some(dir) = self.0.take() {
+            platform::keep_staging(&dir);
+        }
+    }
+
+    /// Delete it now, allowing time for a virus scanner to let go.
+    async fn discard(mut self) {
+        // Moves all of `self`, so that it is still dropped if the runtime
+        // shuts down before the closure runs.
+        let _ = tokio::task::spawn_blocking(move || {
+            if let Some(dir) = self.0.take() {
+                platform::remove_staging(&dir, true);
+            }
+        })
+        .await;
+    }
+}
+
+impl Drop for Staging {
+    /// The transfer was aborted. This may be a runtime thread: don't wait.
+    fn drop(&mut self) {
+        if let Some(dir) = self.0.take() {
+            platform::remove_staging(&dir, false);
+        }
+    }
 }
 
 // 拖入应用后留出一天给异步上传。只移除本模块创建的临时目录。
@@ -353,7 +496,10 @@ fn prune_cache(root: &Path) {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(".roamkey-")
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(STAGING_PREFIX)
             && entry.file_type().is_ok_and(|ty| ty.is_dir())
             && entry
                 .metadata()
@@ -367,91 +513,16 @@ fn prune_cache(root: &Path) {
     }
 }
 
-/// 使用原子排他重命名，避免同名文件被覆盖，包括两个同时到达的拖拽。
-fn publish(path: &Path, dir: &Path) -> io::Result<()> {
-    let name = path
-        .file_name()
-        .ok_or_else(|| io::Error::other("无效文件名"))?;
-    let src = CString::new(path.as_os_str().as_bytes())?;
-    for index in 0..1000 {
-        let dest = if index == 0 {
-            dir.join(name)
-        } else {
-            let mut base = path.file_stem().unwrap_or(name).to_os_string();
-            base.push(format!(" ({index})"));
-            if let Some(ext) = path.extension() {
-                base.push(".");
-                base.push(ext);
-            }
-            dir.join(base)
-        };
-        let to = CString::new(dest.as_os_str().as_bytes())?;
-        // 源目录和落点在同一卷上，两个 C 字符串在系统调用期间有效。
-        if unsafe { libc::renamex_np(src.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } == 0 {
-            return Ok(());
-        }
-        let err = io::Error::last_os_error();
-        if err.kind() != io::ErrorKind::AlreadyExists {
-            return Err(err);
-        }
-    }
-    Err(io::Error::other("同名文件过多"))
+/// Delete staging directories that earlier runs could not. Blocking; meant
+/// for startup.
+#[cfg(windows)]
+pub(super) fn cleanup_pending() {
+    platform::cleanup_pending();
 }
 
-/// AppKit 拖拽会话需要独立的主线程事件循环，不能占用守护进程的 Tokio 线程。
+/// Entry point of the helper process.
 pub fn native_drop() -> i32 {
-    let mut args = std::env::args_os().skip(2);
-    let Some(dir) = args.next().map(PathBuf::from) else {
-        return 1;
-    };
-    if dir == Path::new("--preview") {
-        use std::io::Read;
-        let mut data = String::new();
-        if std::io::stdin()
-            .take(1050)
-            .read_to_string(&mut data)
-            .is_err()
-        {
-            return 1;
-        }
-        let mut lines = data.splitn(3, '\n');
-        let image = DragPreview {
-            count: lines.next().and_then(|s| s.parse().ok()).unwrap_or(0),
-            folder: lines.next() == Some("1"),
-            name: lines.next().unwrap_or_default().into(),
-        };
-        if !image.valid() {
-            return 1;
-        }
-        let Ok(name) = CString::new(image.name) else {
-            return 1;
-        };
-        unsafe { mh_drag_preview(name.as_ptr(), image.folder, image.count) };
-        return 0;
-    }
-    if staging_root()
-        .is_none_or(|root| dir.parent() != Some(root.with_file_name("drops").as_path()))
-    {
-        return 1;
-    }
-    let Ok(path) = CString::new(dir.as_os_str().as_bytes()) else {
-        return 1;
-    };
-    let mut value = || args.next().and_then(|a| a.into_string().ok());
-    let (Some(x), Some(y), Some(pid), Some(window)) = (
-        value().and_then(|v| v.parse().ok()),
-        value().and_then(|v| v.parse().ok()),
-        value().and_then(|v| v.parse().ok()),
-        value().and_then(|v| v.parse().ok()),
-    ) else {
-        return 1;
-    };
-    if let Some(epoch) = value() {
-        if epoch.parse::<u32>().ok() != Some(unsafe { mh_input_epoch() }) {
-            return 6;
-        }
-    }
-    unsafe { mh_native_drop(path.as_ptr(), x, y, pid, window) }
+    platform::native_drop()
 }
 
 #[cfg(test)]
@@ -494,7 +565,7 @@ mod tests {
         for n in 1..=2 {
             let src = stage.path().join("报告.txt");
             std::fs::write(&src, [n]).unwrap();
-            publish(&src, root.path()).unwrap();
+            platform::publish(&src, root.path()).unwrap();
             assert_eq!(
                 std::fs::read(root.path().join(format!("报告 ({n}).txt"))).unwrap(),
                 [n]
@@ -504,7 +575,216 @@ mod tests {
         std::fs::create_dir(root.path().join("资料")).unwrap();
         let src = stage.path().join("资料");
         std::fs::create_dir(&src).unwrap();
-        publish(&src, root.path()).unwrap();
+        platform::publish(&src, root.path()).unwrap();
         assert!(root.path().join("资料 (1)").is_dir());
+    }
+
+    fn image(name: &str) -> DragPreview {
+        DragPreview {
+            name: name.into(),
+            folder: false,
+            count: 1,
+        }
+    }
+
+    #[test]
+    fn preview_of_a_test_instance_is_only_logged() {
+        let (out, seen) = Output::captured();
+        let mut preview = Preview {
+            out,
+            ..Default::default()
+        };
+        preview.hide();
+        preview.show_with(&image("a"), true);
+        preview.show_with(&image("a"), true);
+        assert!(preview.child.is_none());
+        preview.show_with(&image("b"), true);
+        preview.expire();
+        preview.refreshed = Some(Instant::now() - Duration::from_secs(1));
+        preview.expire();
+        preview.expire();
+        use TestRecord::{PreviewHidden, PreviewShown};
+        assert_eq!(
+            seen.lock().unwrap().records,
+            [
+                PreviewShown { count: 1 },
+                PreviewHidden,
+                PreviewShown { count: 1 },
+                PreviewHidden
+            ]
+        );
+    }
+
+    /// An archive of `names`, each holding `content`.
+    async fn packed(names: &[&str], content: &[u8]) -> Vec<u8> {
+        let src = tempfile::tempdir().unwrap();
+        let roots: Vec<PathBuf> = names.iter().map(|n| src.path().join(n)).collect();
+        for root in &roots {
+            std::fs::write(root, content).unwrap();
+        }
+        let mut data = Vec::new();
+        archive::write_archive(&roots, &mut data, &mut (), archive::LinkMode::Emit)
+            .await
+            .unwrap();
+        data
+    }
+
+    async fn drop_into(dir: &Path, stream: &[u8], notices: &Notices) -> io::Result<Delivered> {
+        let mut staging = Staging::in_folder(dir)?;
+        assert!(staging.path().starts_with(dir));
+        let target = Target::Folder(dir.into());
+        let result = fill_and_deliver(&mut &stream[..], &mut staging, target, notices).await;
+        staging.discard().await;
+        result
+    }
+
+    fn entries(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[tokio::test]
+    async fn test_folder_replaces_the_desktop_and_stays_clean_on_failure() {
+        let cert = Certificate::generate_self_signed(["x".to_owned()]).unwrap();
+        let (ctx, _events) = Ctx::new(cert, Default::default());
+        let dir = tempfile::tempdir().unwrap();
+        // Bound but not accepting transfers: closed right away.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { drop(listener.accept().await) });
+        let upstream = Upstream::Client {
+            addr,
+            fingerprint: "00".into(),
+        };
+        let (notices, seen) = Notices::captured("mac");
+        let place = Place::Test(dir.path().into());
+        let result = receive(&ctx, 1, &upstream, None, place, &notices).await;
+        conclude(result, &notices);
+        assert!(entries(dir.path()).is_empty());
+        let seen = seen.lock().unwrap();
+        let kind = "test_dir";
+        assert_eq!(seen.records[0], TestRecord::DropTarget { kind });
+        assert!(matches!(seen.records[1], TestRecord::Failed { .. }));
+        assert_eq!(seen.texts.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn completed_drop_is_recorded_without_a_notice() {
+        let dir = tempfile::tempdir().unwrap();
+        let (notices, seen) = Notices::captured("mac");
+        let data = packed(&["a.txt", "b.txt"], b"x").await;
+        conclude(drop_into(dir.path(), &data, &notices).await, &notices);
+        assert_eq!(entries(dir.path()), ["a.txt", "b.txt"]);
+        let seen = seen.lock().unwrap();
+        assert!(seen.texts.is_empty());
+        assert_eq!(
+            seen.records,
+            [TestRecord::Delivered {
+                count: 2,
+                renamed: 0,
+                skipped_links: 0
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn large_drop_is_announced_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (notices, seen) = Notices::captured("mac");
+        let data = packed(&["big.bin"], &vec![7; NOTIFY_START_BYTES as usize + 1]).await;
+        conclude(drop_into(dir.path(), &data, &notices).await, &notices);
+        let seen = seen.lock().unwrap();
+        assert_eq!(
+            seen.texts,
+            ["Receiving \u{201c}big.bin\u{201d} from \u{201c}mac\u{201d}\u{2026}"]
+        );
+        assert_eq!(seen.records[0], TestRecord::Receiving);
+        assert_eq!(seen.records.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn truncated_drop_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let (notices, _) = Notices::captured("mac");
+        let data = packed(&["a.txt", "b.txt"], b"content").await;
+        for cut in [0, 8, 20, data.len() - 1] {
+            let err = drop_into(dir.path(), &data[..cut], &notices).await;
+            let kind = failure::classify(&err.unwrap_err());
+            assert_eq!(kind, failure::FailureKind::ConnectionLost);
+            assert!(entries(dir.path()).is_empty(), "cut at {cut}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn dropped_links_fail_with_their_own_notice() {
+        let (src, dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::fs::write(src.path().join("a"), b"a").unwrap();
+        std::os::unix::fs::symlink("a", src.path().join("link")).unwrap();
+        let mut data = Vec::new();
+        archive::write_archive(
+            &[src.path().to_owned()],
+            &mut data,
+            &mut (),
+            archive::LinkMode::Emit,
+        )
+        .await
+        .unwrap();
+        let (notices, seen) = Notices::captured("mac");
+        conclude(drop_into(dir.path(), &data, &notices).await, &notices);
+        assert!(entries(dir.path()).is_empty());
+        let seen = seen.lock().unwrap();
+        assert!(seen.texts[0].contains("symbolic links"));
+        assert_eq!(
+            seen.records[0],
+            TestRecord::Failed {
+                kind: "other",
+                reason: Some("contains_link")
+            }
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_only_folder_is_reported_as_not_writable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let mode = std::fs::Permissions::from_mode;
+        std::fs::set_permissions(dir.path(), mode(0o500)).unwrap();
+        let result = Staging::in_folder(dir.path());
+        std::fs::set_permissions(dir.path(), mode(0o700)).unwrap();
+        // Root may write anyway.
+        if let Err(e) = result {
+            assert_eq!(failure::classify(&e), failure::FailureKind::NotWritable);
+        }
+    }
+
+    #[test]
+    fn failing_halfway_keeps_what_was_published() {
+        let (dir, stage) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let roots: Vec<PathBuf> = ["a", "gone", "c"].map(|n| stage.path().join(n)).into();
+        std::fs::write(&roots[0], b"a").unwrap();
+        std::fs::write(&roots[2], b"c").unwrap();
+        let (left, result) = publish_all(roots.clone(), dir.path());
+        assert!(result.is_err());
+        assert_eq!(left, roots[1..]);
+        assert_eq!(entries(dir.path()), ["a"]);
+    }
+
+    #[test]
+    fn aborted_transfer_removes_its_staging_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let staging = Staging::in_folder(dir.path()).unwrap();
+        std::fs::write(staging.path().join("half"), b"x").unwrap();
+        drop(staging);
+        assert!(entries(dir.path()).is_empty());
+        let mut kept = Staging::in_folder(dir.path()).unwrap();
+        kept.keep();
+        drop(kept);
+        assert_eq!(entries(dir.path()).len(), 1);
     }
 }

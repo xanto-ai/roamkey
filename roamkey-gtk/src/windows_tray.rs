@@ -44,7 +44,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_MODIFY, NOTIFYICONDATAW,
+    Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
@@ -429,6 +430,46 @@ unsafe fn modify_icon(hwnd: HWND, icon: HICON) -> bool {
     data.uFlags = NIF_ICON;
     data.hIcon = icon;
     unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool()
+}
+
+/// Longest balloon text: `szInfo` has 256 units, one is the terminator.
+const BALLOON_MAX_UNITS: usize = 255;
+
+/// V11: show `text` as a balloon on the notification-area icon.
+///
+/// Must run on the GTK thread (the icon's owner). Without an icon (install
+/// failed or after `shutdown`) only a log line is written. The text itself
+/// is never logged: it can carry file names.
+pub(crate) fn show_notice(text: &str) {
+    let Some(hwnd) = TRAY.with(|cell| cell.borrow().as_ref().map(|tray| tray.hwnd)) else {
+        log::info!("windows_tray: no notification-area icon; desktop notice not shown");
+        return;
+    };
+    let mut data = icon_data(hwnd);
+    data.uFlags = NIF_INFO;
+    data.dwInfoFlags = NIIF_INFO;
+    write_units(
+        &mut data.szInfoTitle,
+        &"RoamKey".encode_utf16().collect::<Vec<_>>(),
+    );
+    write_units(
+        &mut data.szInfo,
+        &crate::truncate_utf16_units(text, BALLOON_MAX_UNITS),
+    );
+    // SAFETY: `data` is fully initialised, `cbSize` is set by `icon_data`,
+    // and `hwnd` is the live window that owns the icon (checked above on
+    // this same thread).
+    if !unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool() {
+        log::warn!("windows_tray: NIM_MODIFY (balloon) failed");
+    }
+}
+
+/// Copy `units` into a zeroed fixed buffer, leaving room for the terminator.
+fn write_units(dst: &mut [u16], units: &[u16]) {
+    let limit = dst.len().saturating_sub(1);
+    for (slot, unit) in dst.iter_mut().zip(units.iter().take(limit)) {
+        *slot = *unit;
+    }
 }
 
 unsafe fn remove_icon(hwnd: HWND) {

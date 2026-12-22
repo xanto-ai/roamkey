@@ -45,6 +45,18 @@ mod layer_shell;
 #[cfg(windows)]
 mod windows;
 
+/// Portable part of the Windows backend; also built for the macOS tests.
+#[cfg(any(windows, all(test, target_os = "macos")))]
+#[path = "windows/drag_logic.rs"]
+mod drag_logic;
+
+/// Clipboard file list and Ctrl+V replay, the Windows counterpart of
+/// `pasteboard_files`.
+#[cfg(windows)]
+pub mod windows_clipboard {
+    pub use crate::windows::paste::{post_paste_shortcut, write_file_list};
+}
+
 #[cfg(all(unix, feature = "x11", not(target_os = "macos")))]
 mod x11;
 

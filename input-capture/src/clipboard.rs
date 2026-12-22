@@ -32,6 +32,139 @@ fn clipboard_disabled_by_env() -> bool {
     disabled
 }
 
+const FAKE_CLIPBOARD_ENV: &str = "ROAMKEY_FAKE_CLIPBOARD";
+
+/// Test seam (L10): `ROAMKEY_FAKE_CLIPBOARD=<dir>` replaces the system
+/// clipboard with the files `<dir>/text` and `<dir>/files` (one absolute
+/// path per line). Empty value means unset.
+fn fake_clipboard_dir_from(value: Option<&str>) -> Option<PathBuf> {
+    value.filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// The L10 fake clipboard directory, if configured. L04 takes priority, so
+/// callers must check [`clipboard_disabled_by_env`] first. Logs once per
+/// process; the line is what test scripts look for.
+fn fake_clipboard_dir() -> Option<PathBuf> {
+    let dir = fake_clipboard_dir_from(std::env::var(FAKE_CLIPBOARD_ENV).ok().as_deref())?;
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| log::info!("clipboard replaced by ROAMKEY_FAKE_CLIPBOARD (test isolation)"));
+    Some(dir)
+}
+
+/// File-backed stand-in for the system clipboard (L10).
+#[derive(Debug, Clone)]
+struct FakeClipboard {
+    dir: PathBuf,
+}
+
+/// Cheap change signature of one fake clipboard file: (modified, length).
+type FileStamp = Option<(std::time::SystemTime, u64)>;
+
+impl FakeClipboard {
+    fn stamp(&self, name: &str) -> FileStamp {
+        let meta = std::fs::metadata(self.dir.join(name)).ok()?;
+        Some((meta.modified().ok()?, meta.len()))
+    }
+
+    /// Signature of both files; differs whenever either was rewritten.
+    fn signature(&self) -> (FileStamp, FileStamp) {
+        (self.stamp("files"), self.stamp("text"))
+    }
+
+    fn read_files(&self) -> Option<Vec<PathBuf>> {
+        let content = std::fs::read_to_string(self.dir.join("files")).ok()?;
+        let paths = parse_file_lines(&content);
+        (!paths.is_empty()).then_some(paths)
+    }
+
+    fn read_text(&self) -> Option<String> {
+        std::fs::read_to_string(self.dir.join("text")).ok()
+    }
+}
+
+/// One path per line; blank lines and a trailing `\r` are ignored.
+fn parse_file_lines(content: &str) -> Vec<PathBuf> {
+    content
+        .lines()
+        .map(|l| l.trim_end_matches('\r'))
+        .filter(|l| !l.trim().is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// Windows clipboard sequence precheck: true when the clipboard changed since
+/// the last committed number. `0` means the call is not permitted (no window
+/// station access); then every tick must read the clipboard as before.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn sequence_advanced(last: Option<u32>, now: u32) -> bool {
+    now == 0 || last != Some(now)
+}
+
+#[cfg(windows)]
+mod win_seq {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetClipboardSequenceNumber() -> u32;
+    }
+
+    /// Current clipboard sequence number; 0 when unavailable.
+    pub fn current() -> u32 {
+        // SAFETY: takes no arguments and has no preconditions.
+        unsafe { GetClipboardSequenceNumber() }
+    }
+}
+
+/// Outcome of reading the clipboard file list.
+enum FilesRead {
+    Files(Vec<PathBuf>),
+    NoFiles,
+    /// The clipboard was locked by another process; read again next tick.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Busy,
+}
+
+fn read_files(clipboard: &mut Option<Clipboard>, fake: Option<&FakeClipboard>) -> FilesRead {
+    if let Some(fake) = fake {
+        return fake
+            .read_files()
+            .map_or(FilesRead::NoFiles, FilesRead::Files);
+    }
+    let Some(clipboard) = clipboard.as_mut() else {
+        return FilesRead::NoFiles;
+    };
+    #[cfg(target_os = "macos")]
+    {
+        let _ = clipboard;
+        crate::pasteboard_files::read_file_urls().map_or(FilesRead::NoFiles, FilesRead::Files)
+    }
+    #[cfg(windows)]
+    {
+        match clipboard.get().file_list() {
+            Ok(paths) if !paths.is_empty() => FilesRead::Files(paths),
+            Err(arboard::Error::ClipboardOccupied) => FilesRead::Busy,
+            _ => FilesRead::NoFiles,
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = clipboard;
+        FilesRead::NoFiles
+    }
+}
+
+fn read_text(
+    clipboard: &mut Option<Clipboard>,
+    fake: Option<&FakeClipboard>,
+) -> Result<String, arboard::Error> {
+    if let Some(fake) = fake {
+        return fake.read_text().ok_or(arboard::Error::ContentNotAvailable);
+    }
+    match clipboard.as_mut() {
+        Some(c) => c.get_text(),
+        None => Err(arboard::Error::ContentNotAvailable),
+    }
+}
+
 /// Shared, mutable suppression list. Service owns the canonical
 /// `Arc<Mutex<HashSet<AppIdent>>>` and clones the handle into each
 /// freshly-spawned [`ClipboardMonitor`]; mutations from
@@ -71,6 +204,8 @@ impl ClipboardMonitor {
         if clipboard_disabled_by_env() {
             return Err(CaptureError::ClipboardDisabled);
         }
+        // Decided before any `Clipboard::new()`: the fake never touches the system.
+        let fake = fake_clipboard_dir().map(|dir| FakeClipboard { dir });
         let (event_tx, event_rx) = mpsc::channel(16);
         let last_content: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
         let last_change: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
@@ -99,6 +234,9 @@ impl ClipboardMonitor {
 
         tokio::spawn(async move {
             let mut check_interval = interval(Duration::from_millis(POLL_MS));
+            #[cfg(windows)]
+            let mut last_seq: Option<u32> = None;
+            let mut last_fake_sig = None;
 
             loop {
                 check_interval.tick().await;
@@ -123,6 +261,20 @@ impl ClipboardMonitor {
                     continue;
                 }
 
+                // Windows: skip the read while the sequence number is
+                // unchanged. 0 (not permitted) always reads.
+                #[cfg(windows)]
+                let seq_now = win_seq::current();
+                #[cfg(windows)]
+                if fake.is_none() && !sequence_advanced(last_seq, seq_now) {
+                    continue;
+                }
+                // L10: skip while neither fake file was rewritten.
+                let fake_sig = fake.as_ref().map(FakeClipboard::signature);
+                if fake_sig.is_some() && fake_sig == last_fake_sig {
+                    continue;
+                }
+
                 // Read clipboard in blocking task
                 let last_content_clone2 = last_content_clone.clone();
                 let last_change_clone2 = last_change_clone.clone();
@@ -130,53 +282,62 @@ impl ClipboardMonitor {
                 let event_tx_clone2 = event_tx_clone.clone();
                 let suppression_clone2 = suppression_clone.clone();
 
-                let _ = spawn_blocking(move || {
-                    // Create clipboard instance
-                    let mut clipboard = match Clipboard::new() {
-                        Ok(c) => c,
-                        Err(e) => {
-                            log::debug!("Failed to create clipboard: {e}");
-                            return;
+                let fake_clone = fake.clone();
+                let done = spawn_blocking(move || -> bool {
+                    let fake = fake_clone.as_ref();
+                    // Create clipboard instance (never with the fake).
+                    let mut clipboard = if fake.is_some() {
+                        None
+                    } else {
+                        match Clipboard::new() {
+                            Ok(c) => Some(c),
+                            Err(e) => {
+                                log::debug!("Failed to create clipboard: {e}");
+                                return false;
+                            }
                         }
                     };
 
-                    // A file copy (Finder) also carries the names as
-                    // text; offer the files instead of that text.
-                    #[cfg(target_os = "macos")]
-                    if let Some(paths) =
-                        crate::pasteboard_files::read_file_urls().map(canonical_paths)
-                    {
-                        let mut last_files = last_files_clone2.lock().unwrap();
-                        if last_files.as_ref() == Some(&paths) {
-                            return;
+                    // A file copy (Finder, Explorer) may also carry the
+                    // names as text; offer the files instead of that text.
+                    match read_files(&mut clipboard, fake) {
+                        FilesRead::Busy => return false,
+                        FilesRead::Files(paths) => {
+                            let paths = canonical_paths(paths);
+                            let mut last_files = last_files_clone2.lock().unwrap();
+                            if last_files.as_ref() == Some(&paths) {
+                                return true;
+                            }
+                            *last_files = Some(paths.clone());
+                            // Keep the text path from sending those names later.
+                            if let Ok(text) = read_text(&mut clipboard, fake) {
+                                *last_content_clone2.lock().unwrap() = Some(text);
+                            }
+                            if is_concealed_clipboard() {
+                                log::debug!(
+                                    "clipboard file change suppressed (concealed pasteboard type)"
+                                );
+                            } else if let Some(app) = is_suppressed(&suppression_clone2) {
+                                log::debug!(
+                                    "clipboard file change suppressed (frontmost app `{}`)",
+                                    app.label()
+                                );
+                            } else {
+                                log::info!("Clipboard changed: {} file(s)", paths.len());
+                                let event = CaptureEvent::Input(Event::Clipboard(
+                                    ClipboardEvent::Files(paths),
+                                ));
+                                let _ = event_tx_clone2.blocking_send(event);
+                            }
+                            return true;
                         }
-                        *last_files = Some(paths.clone());
-                        // Keep the text path from sending those names later.
-                        if let Ok(text) = clipboard.get_text() {
-                            *last_content_clone2.lock().unwrap() = Some(text);
-                        }
-                        if is_concealed_clipboard() {
-                            log::debug!(
-                                "clipboard file change suppressed (concealed pasteboard type)"
-                            );
-                        } else if let Some(app) = is_suppressed(&suppression_clone2) {
-                            log::debug!(
-                                "clipboard file change suppressed (frontmost app `{}`)",
-                                app.label()
-                            );
-                        } else {
-                            log::info!("Clipboard changed: {} file(s)", paths.len());
-                            let event =
-                                CaptureEvent::Input(Event::Clipboard(ClipboardEvent::Files(paths)));
-                            let _ = event_tx_clone2.blocking_send(event);
-                        }
-                        return;
+                        FilesRead::NoFiles => {}
                     }
                     // Re-copying the same files after other content must emit again.
                     *last_files_clone2.lock().unwrap() = None;
 
                     // Get current clipboard text
-                    let current_text = match clipboard.get_text() {
+                    let current_text = match read_text(&mut clipboard, fake) {
                         Ok(text) => {
                             log::trace!("Clipboard text read: {} bytes", text.len());
                             text
@@ -184,7 +345,8 @@ impl ClipboardMonitor {
                         Err(e) => {
                             // Clipboard might be empty or contain non-text data
                             log::trace!("Failed to get clipboard text: {e}");
-                            return;
+                            // A locked clipboard is retried on the next tick.
+                            return !matches!(e, arboard::Error::ClipboardOccupied);
                         }
                     };
 
@@ -265,8 +427,19 @@ impl ClipboardMonitor {
                             let _ = event_tx_clone2.blocking_send(event);
                         }
                     }
+                    true
                 })
-                .await;
+                .await
+                .unwrap_or(false);
+                // Commit the change marker only after a completed read, so a
+                // locked clipboard is retried on the next tick.
+                if done {
+                    #[cfg(windows)]
+                    {
+                        last_seq = (seq_now != 0).then_some(seq_now);
+                    }
+                    last_fake_sig = fake_sig;
+                }
             }
         });
 
@@ -626,5 +799,102 @@ mod no_clipboard_tests {
         assert!(f(Some("true")));
         assert!(f(Some("yes")));
         assert!(f(Some("00")));
+    }
+}
+
+#[cfg(test)]
+mod fake_clipboard_tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("roamkey-fake-clip-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn env_value_selects_fake_directory() {
+        assert_eq!(fake_clipboard_dir_from(None), None);
+        assert_eq!(fake_clipboard_dir_from(Some("")), None);
+        assert_eq!(
+            fake_clipboard_dir_from(Some("/tmp/x")),
+            Some(PathBuf::from("/tmp/x"))
+        );
+    }
+
+    #[test]
+    fn file_lines_skip_blanks_and_carriage_returns() {
+        let paths = parse_file_lines("/a/b\r\n\n  \n/c d/e\n");
+        assert_eq!(paths, vec![PathBuf::from("/a/b"), PathBuf::from("/c d/e")]);
+        assert!(parse_file_lines("").is_empty());
+    }
+
+    #[test]
+    fn fake_reads_text_and_files_from_directory() {
+        let dir = temp_dir("read");
+        let fake = FakeClipboard { dir: dir.clone() };
+        assert_eq!(fake.read_files(), None);
+        assert_eq!(fake.read_text(), None);
+
+        std::fs::write(dir.join("text"), "hello").unwrap();
+        std::fs::write(dir.join("files"), "/x/one\n/x/two\n").unwrap();
+        assert_eq!(fake.read_text().as_deref(), Some("hello"));
+        assert_eq!(
+            fake.read_files(),
+            Some(vec![PathBuf::from("/x/one"), PathBuf::from("/x/two")])
+        );
+
+        // An emptied `files` means "no files on the clipboard".
+        std::fs::write(dir.join("files"), "").unwrap();
+        assert_eq!(fake.read_files(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn read_helpers_use_fake_without_system_clipboard() {
+        let dir = temp_dir("helpers");
+        std::fs::write(dir.join("text"), "t").unwrap();
+        let fake = FakeClipboard { dir: dir.clone() };
+        // No `arboard::Clipboard` is ever created: the slot stays `None`.
+        let mut slot: Option<Clipboard> = None;
+        assert_eq!(read_text(&mut slot, Some(&fake)).unwrap(), "t");
+        assert!(matches!(
+            read_files(&mut slot, Some(&fake)),
+            FilesRead::NoFiles
+        ));
+        std::fs::write(dir.join("files"), "/p\n").unwrap();
+        assert!(matches!(
+            read_files(&mut slot, Some(&fake)),
+            FilesRead::Files(p) if p == vec![PathBuf::from("/p")]
+        ));
+        assert!(slot.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn signature_changes_when_a_file_is_rewritten() {
+        let dir = temp_dir("sig");
+        let fake = FakeClipboard { dir: dir.clone() };
+        let empty = fake.signature();
+        assert_eq!(empty, (None, None));
+        std::fs::write(dir.join("text"), "a").unwrap();
+        let one = fake.signature();
+        assert_ne!(one, empty);
+        std::fs::write(dir.join("text"), "ab").unwrap();
+        assert_ne!(fake.signature(), one);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sequence_precheck_reads_on_zero_and_on_change_only() {
+        assert!(sequence_advanced(None, 5));
+        assert!(!sequence_advanced(Some(5), 5));
+        assert!(sequence_advanced(Some(5), 6));
+        // 0 = no permission: always fall back to reading.
+        assert!(sequence_advanced(Some(0), 0));
+        assert!(sequence_advanced(None, 0));
+        assert!(sequence_advanced(Some(7), 0));
     }
 }

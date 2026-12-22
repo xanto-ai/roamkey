@@ -1,0 +1,229 @@
+//! macOS side of file drops: Finder folders, `renamex_np`, and AppKit
+//! drags started by a helper process.
+use super::*;
+use std::{ffi::CString, os::unix::ffi::OsStrExt};
+
+unsafe extern "C" {
+    fn mh_drag_preview(name: *const libc::c_char, folder: bool, count: u32);
+    fn mh_input_epoch() -> u32;
+    fn mh_drop_target(x: f64, y: f64, pid: *mut i32, window: *mut i64) -> *mut libc::c_char;
+    fn mh_native_drop(path: *const libc::c_char, x: f64, y: f64, pid: i32, window: i64) -> i32;
+}
+
+/// Where and when the button was released.
+pub(super) struct DropPoint {
+    x: f64,
+    y: f64,
+    input_epoch: u32,
+}
+
+/// Window to hand the files to.
+pub(crate) struct AppTarget {
+    x: f64,
+    y: f64,
+    pid: i32,
+    window: i64,
+    input_epoch: u32,
+}
+
+/// `None` if the cursor position can't be read.
+pub(super) fn drop_point(local_point: Option<(f64, f64)>) -> Option<DropPoint> {
+    use core_graphics::{
+        event::CGEvent,
+        event_source::{CGEventSource, CGEventSourceStateID},
+    };
+    let (x, y) = local_point.or_else(|| {
+        let point = CGEventSource::new(CGEventSourceStateID::CombinedSessionState)
+            .and_then(CGEvent::new)
+            .ok()?
+            .location();
+        Some((point.x, point.y))
+    })?;
+    let input_epoch = unsafe { mh_input_epoch() };
+    Some(DropPoint { x, y, input_epoch })
+}
+
+pub(super) async fn resolve_target(point: DropPoint) -> io::Result<Target> {
+    tokio::task::spawn_blocking(move || target(point)).await?
+}
+
+fn target(DropPoint { x, y, input_epoch }: DropPoint) -> io::Result<Target> {
+    let mut pid = 0;
+    let mut window = 0;
+    // 两个输出指针仅在调用期间使用，非空路径是 strdup 的结果。
+    let path = unsafe { mh_drop_target(x, y, &mut pid, &mut window) };
+    if !path.is_null() {
+        let raw = path;
+        let path = unsafe { std::ffi::CStr::from_ptr(raw) };
+        let path = PathBuf::from(std::ffi::OsStr::from_bytes(path.to_bytes()));
+        unsafe { libc::free(raw.cast()) };
+        if path.is_absolute() && path.is_dir() {
+            return Ok(Target::Folder(path));
+        }
+    }
+    if pid > 0 && window > 0 {
+        return Ok(Target::App(AppTarget {
+            x,
+            y,
+            pid,
+            window,
+            input_epoch,
+        }));
+    }
+    Err(io::Error::other("无法确定鼠标所在的目标窗口"))
+}
+
+/// This executable in helper mode, killed with its handle.
+pub(super) fn helper_command() -> io::Result<tokio::process::Command> {
+    let mut command = tokio::process::Command::new(std::env::current_exe()?);
+    command.arg("--roamkey-native-drop").kill_on_drop(true);
+    Ok(command)
+}
+
+/// Drop the files staged in `dir` on `app`. An error with a [`Reason`]
+/// means the user was shown the files, which therefore have to stay.
+pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io::Result<()> {
+    let status = helper_command()?
+        .arg(dir)
+        .args([
+            app.x.to_string(),
+            app.y.to_string(),
+            app.pid.to_string(),
+            app.window.to_string(),
+            app.input_epoch.to_string(),
+        ])
+        .status()
+        .await?;
+    if status.code() == Some(3) {
+        // 应用拒收后只展示本机副本。聊天软件可能已经处理了文件，不自动重发。
+        let shown = tokio::process::Command::new("/usr/bin/open")
+            .arg("-R")
+            .args(roots)
+            .status()
+            .await?;
+        if !shown.success() {
+            return Err(io::Error::other("应用拒收文件，无法在访达中显示"));
+        }
+        log::warn!("应用未确认接收，已在访达中显示 {} 项", roots.len());
+        return Err(failure::error(Reason::NotAccepted));
+    }
+    if !status.success() {
+        // No `Reason` here: those say that the files were saved, but these
+        // drops are discarded. `TimedOut` would read as a lost connection.
+        let (kind, reason) = match status.code() {
+            Some(2) => (io::ErrorKind::Interrupted, "新的鼠标按压尚未结束"),
+            Some(4) => (io::ErrorKind::Interrupted, "原落点所在的窗口或目录发生变化"),
+            Some(5) => (io::ErrorKind::Other, "等待应用确认拖放超时"),
+            Some(7) => (
+                io::ErrorKind::InvalidInput,
+                "应用未接收文件且光标已离开落点",
+            ),
+            Some(6) => (
+                io::ErrorKind::Interrupted,
+                "传输期间检测到新的点击、按键或滚动",
+            ),
+            _ => (io::ErrorKind::Other, "无法启动原生文件拖放"),
+        };
+        return Err(io::Error::new(kind, reason));
+    }
+    Ok(())
+}
+
+/// Receive folder for files handed to apps.
+pub(super) fn drops_root() -> Option<PathBuf> {
+    Some(staging_root()?.with_file_name("drops"))
+}
+
+/// The leading dot hides it already.
+pub(super) fn hide_staging(_: &Path) {}
+
+pub(super) fn keep_staging(_: &Path) {}
+
+pub(super) fn remove_staging(dir: &Path, _patient: bool) {
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// 使用原子排他重命名，避免同名文件被覆盖，包括两个同时到达的拖拽。
+pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::other("无效文件名"))?;
+    let src = CString::new(path.as_os_str().as_bytes())?;
+    for index in 0..1000 {
+        let dest = if index == 0 {
+            dir.join(name)
+        } else {
+            let mut base = path.file_stem().unwrap_or(name).to_os_string();
+            base.push(format!(" ({index})"));
+            if let Some(ext) = path.extension() {
+                base.push(".");
+                base.push(ext);
+            }
+            dir.join(base)
+        };
+        let to = CString::new(dest.as_os_str().as_bytes())?;
+        // 源目录和落点在同一卷上，两个 C 字符串在系统调用期间有效。
+        if unsafe { libc::renamex_np(src.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } == 0 {
+            return Ok(dest);
+        }
+        let err = io::Error::last_os_error();
+        if err.kind() != io::ErrorKind::AlreadyExists {
+            return Err(err);
+        }
+    }
+    Err(io::Error::other("同名文件过多"))
+}
+
+/// AppKit 拖拽会话需要独立的主线程事件循环，不能占用守护进程的 Tokio 线程。
+pub(super) fn native_drop() -> i32 {
+    let mut args = std::env::args_os().skip(2);
+    let Some(dir) = args.next().map(PathBuf::from) else {
+        return 1;
+    };
+    if dir == Path::new("--preview") {
+        use std::io::Read;
+        let mut data = String::new();
+        if std::io::stdin()
+            .take(1050)
+            .read_to_string(&mut data)
+            .is_err()
+        {
+            return 1;
+        }
+        let mut lines = data.splitn(3, '\n');
+        let image = DragPreview {
+            count: lines.next().and_then(|s| s.parse().ok()).unwrap_or(0),
+            folder: lines.next() == Some("1"),
+            name: lines.next().unwrap_or_default().into(),
+        };
+        if !image.valid() {
+            return 1;
+        }
+        let Ok(name) = CString::new(image.name) else {
+            return 1;
+        };
+        unsafe { mh_drag_preview(name.as_ptr(), image.folder, image.count) };
+        return 0;
+    }
+    if drops_root().is_none_or(|root| dir.parent() != Some(root.as_path())) {
+        return 1;
+    }
+    let Ok(path) = CString::new(dir.as_os_str().as_bytes()) else {
+        return 1;
+    };
+    let mut value = || args.next().and_then(|a| a.into_string().ok());
+    let (Some(x), Some(y), Some(pid), Some(window)) = (
+        value().and_then(|v| v.parse().ok()),
+        value().and_then(|v| v.parse().ok()),
+        value().and_then(|v| v.parse().ok()),
+        value().and_then(|v| v.parse().ok()),
+    ) else {
+        return 1;
+    };
+    if let Some(epoch) = value() {
+        if epoch.parse::<u32>().ok() != Some(unsafe { mh_input_epoch() }) {
+            return 6;
+        }
+    }
+    unsafe { mh_native_drop(path.as_ptr(), x, y, pid, window) }
+}

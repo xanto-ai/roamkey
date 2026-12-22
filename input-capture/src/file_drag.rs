@@ -9,12 +9,12 @@ use std::{
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(windows)]
+use crate::windows::NativeDrag as Native;
 #[cfg(target_os = "macos")]
 pub(crate) use macos::CANCEL_TAG;
 #[cfg(target_os = "macos")]
 use macos::Native;
-#[cfg(windows)]
-use placeholder::Native;
 
 /// Give up on a carried drag after this long.
 const CARRY_LIMIT: Duration = Duration::from_secs(120);
@@ -30,26 +30,6 @@ pub(crate) trait Platform: Sync {
     /// Ask the source application to withdraw its native drag. `false` when
     /// that was not possible; the files must not be carried then.
     fn cancel_source(&self) -> bool;
-}
-
-/// Stand-in until the Windows backend can inspect a native drag: nothing is
-/// ever a file drag. Replaced by T019.
-#[cfg(windows)]
-mod placeholder {
-    #[allow(dead_code)] // 005-R3
-    pub(super) struct Native;
-
-    impl super::Platform for Native {
-        fn generation(&self) -> isize {
-            0
-        }
-        fn probe(&self, _generation: isize, _replay: bool) -> Option<super::Crossing> {
-            None
-        }
-        fn cancel_source(&self) -> bool {
-            true
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -280,11 +260,10 @@ pub fn cancel() {
 /// Whether a left press is being tracked. `cancel()` ends the tracking of a
 /// press without files while the button is still down, and a missed button-up
 /// leaves it set, so check the real button state before relying on it.
-#[allow(dead_code)] // 005-R3
+#[cfg_attr(not(windows), allow(dead_code))] // macOS events say so themselves
 pub(crate) fn held() -> bool {
     TRACKER.held()
 }
-#[allow(dead_code)] // 005-R3
 pub(crate) fn down(captured: Option<Position>, replay: bool) {
     TRACKER.down(captured, replay);
 }
@@ -294,14 +273,12 @@ pub(crate) enum Release {
     Swallow,
     Pass,
 }
-#[allow(dead_code)] // 005-R3
 pub(crate) fn up() -> Release {
     TRACKER.up()
 }
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Crossing {
-    #[allow(dead_code)] // 005-R3
     New {
         selection: Selection,
         replay: bool,
@@ -314,11 +291,9 @@ pub(crate) enum Crossing {
     Continue,
 }
 /// `None` both when no press is tracked and when the press does not hold files.
-#[allow(dead_code)] // 005-R3
 pub(crate) fn crossing() -> Option<Crossing> {
     TRACKER.crossing()
 }
-#[allow(dead_code)] // 005-R3
 pub(crate) fn crossed(edge: Position, crossing: Crossing) -> Option<Selection> {
     TRACKER.crossed(edge, crossing)
 }

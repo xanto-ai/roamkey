@@ -1,7 +1,7 @@
 use super::error::{EmulationError, WindowsEmulationCreationError};
 use input_event::{
     BTN_BACK, BTN_FORWARD, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, Event, KeyboardEvent, PointerEvent,
-    scancode,
+    WINDOWS_EMULATION_TAG, scancode,
 };
 
 use async_trait::async_trait;
@@ -265,7 +265,7 @@ fn rel_mouse(dx: i32, dy: i32) {
         mouseData: 0,
         dwFlags: MOUSEEVENTF_MOVE,
         time: 0,
-        dwExtraInfo: 0,
+        dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
     send_mouse_input(mi);
 }
@@ -301,7 +301,7 @@ fn mouse_button(button: u32, state: u32) {
         mouseData: mouse_data,
         dwFlags: dw_flags,
         time: 0,
-        dwExtraInfo: 0,
+        dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
     send_mouse_input(mi);
 }
@@ -318,7 +318,7 @@ fn scroll(axis: u8, value: i32) {
         mouseData: -value as u32,
         dwFlags: event_type,
         time: 0,
-        dwExtraInfo: 0,
+        dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
     send_mouse_input(mi);
 }
@@ -342,7 +342,7 @@ fn key_event(key: u32, state: u8) {
         wScan: scancode,
         dwFlags: flags,
         time: 0,
-        dwExtraInfo: 0,
+        dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
     send_keyboard_input(ki);
 }
