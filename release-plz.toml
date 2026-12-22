@@ -27,6 +27,7 @@ changelog_update = true
 changelog_include = [
     "roamkey-cli",
     "roamkey-gtk",
+    "roamkey-i18n",
     "roamkey-ipc",
     "roamkey-proto",
     "roamkey-input-event",

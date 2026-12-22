@@ -1,0 +1,216 @@
+# Fixed translations of the main terms, checked by K08 in src/checks.rs.
+#
+# en     How the term is recognised in English text: whole words, any case. List plurals too.
+# forms  Accepted translations; the first is the basic form. Matched ignoring case, as part
+#        of the text in Chinese, Japanese and Korean and by whole words elsewhere. A word
+#        may start or end with "*" to accept prefixes or endings. The words of a form must
+#        appear in this order, with other words allowed in between.
+# skip   Keys where the English word is not this term or need not be repeated; say why.
+
+# Messages that are rightly the same as in English (K07), e.g. host-details = ["de", "nl"].
+[same_as_english]
+
+[[term]]
+id = "host"
+note = "连接键盘鼠标、控制其他电脑的那一台。不指网络里的“主机名”。"
+en = ["host", "hosts"]
+skip = [
+    # The Chinese text leaves out who is being joined.
+    "settings-ask-before-join",
+    # Only spoken as part of tile-label, which may name the host itself.
+    "tile-position-right",
+    "tile-position-left",
+    "tile-position-below",
+    "tile-position-above",
+    "tile-position-right-below",
+    "tile-position-right-above",
+    "tile-position-left-below",
+    "tile-position-left-above",
+]
+[term.forms]
+en = ["host", "hosts"]
+zh-Hans = ["主控端"]
+zh-Hant = ["主控端"]
+es = ["equipo principal"]
+ar = ["الجهاز الرئيسي"]
+id = ["komputer utama"]
+pt-BR = ["computador principal"]
+fr = ["ordinateur principal"]
+ja = ["ホスト"]
+ru = ["основной компьютер"]
+de = ["Hauptcomputer"]
+it = ["computer principale"]
+nl = ["hoofdcomputer"]
+pl = ["komputer główny"]
+tr = ["ana bilgisayar"]
+vi = ["máy chính"]
+ko = ["호스트"]
+hi = ["मुख्य कंप्यूटर"]
+
+[[term]]
+id = "controlled-computer"
+note = "接受主控端控制的那一台。"
+en = ["controlled computer", "controlled computers"]
+[term.forms]
+en = ["controlled computer", "controlled computers"]
+zh-Hans = ["被控端"]
+zh-Hant = ["被控端"]
+es = ["equipo controlado"]
+ar = ["الجهاز المتحكَّم به"]
+id = ["komputer yang dikendalikan"]
+pt-BR = ["computador controlado"]
+fr = ["ordinateur contrôlé"]
+ja = ["クライアント"]
+ru = ["управляемый компьютер"]
+de = ["gesteuerter Computer"]
+it = ["computer controllato"]
+nl = ["bestuurde computer"]
+pl = ["komputer sterowany"]
+tr = ["kontrol edilen bilgisayar"]
+vi = ["máy được điều khiển"]
+ko = ["클라이언트"]
+hi = ["नियंत्रित कंप्यूटर"]
+
+[[term]]
+id = "allow"
+note = "“允许新电脑接入”的按钮，以及提到这个按钮的句子。"
+en = ["Allow"]
+[term.forms]
+en = ["Allow"]
+zh-Hans = ["允许"]
+zh-Hant = ["允許"]
+es = ["Permitir"]
+ar = ["السماح"]
+id = ["Izinkan"]
+pt-BR = ["Permitir"]
+fr = ["Autoriser"]
+ja = ["許可"]
+ru = ["Разрешить"]
+de = ["Erlauben"]
+it = ["Consenti"]
+nl = ["Toestaan"]
+pl = ["Zezwól"]
+tr = ["İzin ver"]
+vi = ["Cho phép"]
+ko = ["허용"]
+hi = ["अनुमति दें"]
+
+[[term]]
+id = "ignore"
+note = "“暂不理会新电脑”的按钮。"
+en = ["Ignore"]
+[term.forms]
+en = ["Ignore"]
+zh-Hans = ["忽略"]
+zh-Hant = ["忽略"]
+es = ["Ignorar"]
+ar = ["تجاهل"]
+id = ["Abaikan"]
+pt-BR = ["Ignorar"]
+fr = ["Ignorer"]
+ja = ["無視"]
+ru = ["Игнорировать"]
+de = ["Ignorieren"]
+it = ["Ignora"]
+nl = ["Negeren"]
+pl = ["Ignoruj"]
+tr = ["Yoksay"]
+vi = ["Bỏ qua"]
+ko = ["무시"]
+hi = ["अनदेखा करें"]
+
+[[term]]
+id = "discover"
+note = "寻找附近电脑的按钮，以及提到这个按钮的句子。"
+en = ["Discover"]
+[term.forms]
+en = ["Discover"]
+zh-Hans = ["发现"]
+zh-Hant = ["搜尋"]
+es = ["Buscar"]
+ar = ["اكتشاف"]
+id = ["Temukan"]
+pt-BR = ["Procurar"]
+fr = ["Rechercher"]
+ja = ["検出"]
+ru = ["Найти"]
+de = ["Suchen"]
+it = ["Cerca"]
+nl = ["Zoeken"]
+pl = ["Wyszukaj"]
+tr = ["Bul"]
+vi = ["Tìm"]
+ko = ["찾기"]
+hi = ["खोजें"]
+
+[[term]]
+id = "clipboard"
+note = "系统剪贴板。"
+en = ["clipboard"]
+[term.forms]
+en = ["clipboard"]
+zh-Hans = ["剪贴板"]
+zh-Hant = ["剪貼簿"]
+es = ["portapapeles"]
+ar = ["الحافظة"]
+id = ["papan klip"]
+pt-BR = ["área de transferência"]
+fr = ["presse-papiers"]
+ja = ["クリップボード"]
+ru = ["буфер обмена"]
+de = ["Zwischenablage"]
+it = ["appunti"]
+nl = ["klembord"]
+pl = ["schowek"]
+tr = ["pano"]
+vi = ["bảng nhớ tạm"]
+ko = ["클립보드"]
+hi = ["क्लिपबोर्ड"]
+
+[[term]]
+id = "disconnect"
+note = "动作：断开与另一台电脑的连接。不指“已断开”的状态。"
+en = ["Disconnect"]
+[term.forms]
+en = ["Disconnect"]
+zh-Hans = ["断开"]
+zh-Hant = ["中斷連線"]
+es = ["Desconectar"]
+ar = ["قطع الاتصال"]
+id = ["Putuskan"]
+pt-BR = ["Desconectar"]
+fr = ["Déconnecter"]
+ja = ["切断"]
+ru = ["Отключиться"]
+de = ["Trennen"]
+it = ["Disconnetti"]
+nl = ["Verbreken"]
+pl = ["Rozłącz"]
+tr = ["Bağlantıyı kes"]
+vi = ["Ngắt kết nối"]
+ko = ["연결 해제"]
+hi = ["डिस्कनेक्ट करें"]
+
+[[term]]
+id = "settings"
+note = "设置窗口。"
+en = ["Settings"]
+[term.forms]
+en = ["Settings"]
+zh-Hans = ["设置"]
+zh-Hant = ["設定"]
+es = ["Configuración"]
+ar = ["الإعدادات"]
+id = ["Pengaturan"]
+pt-BR = ["Configurações"]
+fr = ["Réglages"]
+ja = ["設定"]
+ru = ["Настройки"]
+de = ["Einstellungen"]
+it = ["Impostazioni"]
+nl = ["Instellingen"]
+pl = ["Ustawienia"]
+tr = ["Ayarlar"]
+vi = ["Cài đặt"]
+ko = ["설정"]
+hi = ["सेटिंग्स"]

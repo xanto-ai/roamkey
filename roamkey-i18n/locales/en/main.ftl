@@ -1,0 +1,309 @@
+# English: main window, arrangement canvas, choosing and joining a host.
+#
+# Each message has a comment for translators right above it: where it appears and what its
+# variables are. Two kinds of comment line are read by the checks in src/checks.rs and apply
+# to every language; they are written in the English files only:
+#   "max-chars: 24"   Length limit. $n, $m and $count are counted as 3 characters, any other
+#                     variable as 6.
+#   "plural: n, m"    English has one form for these numbers, but languages with several
+#                     plural forms must branch on them.
+# Branch on numbers with the plural categories of your language, ending in "*[other]", and
+# write "{ $n }" in every branch that stands for more than one number: Russian "one" is
+# also used for 21.
+# Left, right, up and down are always the real directions, also in right-to-left languages.
+
+## Home screen
+
+# Home screen, main button: makes this computer the host.
+home-make-host = Make This the Host
+
+# Home screen, line under the main button explaining what a host is.
+home-hint = The host is the computer with the keyboard and mouse
+
+# Home screen, status line while no host has connected yet.
+home-status-waiting = Waiting for a host…
+
+# Home and controlled screens, shown in place of this computer's IP address.
+home-no-network = Not connected to a network
+
+# Host screen, status line while a search for computers is running.
+home-discovering = Looking for nearby computers…
+
+# Host screen, status line after a search. $n: number of computers found.
+home-found-count =
+    { $n ->
+        [one] Found { $n } computer
+       *[other] Found { $n } computers
+    }
+
+# Host screen, status line after a search when every new computer needs the user's
+# permission. $n: number of new computers.
+home-found-awaiting =
+    { $n ->
+        [one] Found { $n } new computer waiting for you to allow it
+       *[other] Found { $n } new computers waiting for you to allow them
+    }
+
+# Host screen, status line after a search when only some of the new computers need the
+# user's permission. $n: number of new computers, always 2 or more; $m: how many of them
+# are waiting, 1 or more. Languages that inflect around both numbers can branch on both.
+home-found-some-awaiting =
+    { $m ->
+        [one] Found { $n } new computers, { $m } waiting for you to allow it
+       *[other] Found { $n } new computers, { $m } waiting for you to allow them
+    }
+
+# Host screen, status line after a search that found nothing new.
+home-none-new = No new computers nearby
+
+# Host screen, title of the tips shown when no computer was found at all.
+home-troubleshoot-title = No other computers found
+
+# Host screen, first tip. "They" are the other computers.
+home-troubleshoot-1 = Make sure they are on the same network as this computer
+
+# Host screen, second tip. "Them" are the other computers.
+home-troubleshoot-2 = Make sure RoamKey is open on them
+
+# Host screen, third tip; a button that opens the settings.
+home-troubleshoot-3 = You can also add one by IP address
+
+# Host screen, button that searches for computers nearby.
+home-discover-button = Discover
+
+## Host screen
+
+# Host screen, title of the list of new computers that need the user's permission.
+host-approval-title = New computers found
+
+# Host screen, explanation under that title. "It" is a computer in the list. This is a
+# security notice: keep every part of it.
+host-approval-explain = Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.
+
+# Host screen, button next to a new computer.
+host-approval-allow = Allow
+
+# Host screen, button next to a new computer; hides it for now.
+host-approval-ignore = Ignore
+
+# Host screen, counter. $n: number of computers connected to this host.
+# plural: n
+host-connected-count = { $n } connected
+
+# Host screen, button: this computer stops being the host.
+host-stop = Stop Being the Host
+
+# Small badge on the tile of the computer that is the host.
+host-badge = Host
+
+# Item in a computer's menu; opens the settings of that connection.
+host-details = Details…
+
+# Name of a computer when several have the same one, e.g. "Office PC (.23)".
+# $name: computer name; $suffix: last part of its IP address, with the dot.
+host-name-disambiguated = { $name } ({ $suffix })
+
+## Controlled (client) screen
+
+# Controlled screen, title while the host is connected.
+controlled-status = Connected to the host
+
+# Controlled screen, line under that title.
+controlled-hint = Keyboard, mouse, clipboard and files are shared
+
+# Controlled screen, title while the host cannot be reached.
+controlled-host-offline = The host is offline
+
+# Controlled screen, button: stop being controlled by the host.
+controlled-disconnect = Disconnect
+
+## Choosing and joining a host
+
+# Home screen, title of a list of hosts to choose from.
+choose-host-prompt = There are several hosts nearby. Choose one
+
+# Button next to a host: let that host control this computer.
+choose-join = Join
+
+# Question on the home and controlled screens. $name: name of the computer that is a host.
+stranger-host-prompt = “{ $name }” wants to control this computer. Join it instead?
+
+# Button below that question: refuse. The other button is choose-join.
+stranger-host-decline = Don't Join
+
+# Home screen, button. $name: name of the host this computer was connected to before.
+reconnect-host = Reconnect to “{ $name }”
+
+## Settings
+
+# Title of the settings window, and tooltip of the button that opens it.
+settings-open = Settings
+
+# Settings window, title of a switch.
+settings-ask-before-join = Ask before joining a host
+
+# Settings window, explanation under that switch.
+settings-ask-before-join-hint = When on, this computer asks you before a host can control it
+
+## Main window and computer status
+
+# Title of the main window: the product name.
+app-title = RoamKey
+
+# Status on a computer's tile.
+device-status-connected = Connected
+
+# Status on a computer's tile.
+device-status-connecting = Connecting…
+
+# Status on a computer's tile: it cannot be found on the network.
+device-status-offline = Offline
+
+# Status on a computer's tile: the user of that computer ended the connection.
+device-status-disconnected = Disconnected
+
+# Status on a computer's tile: a question is open on that computer.
+device-status-waiting-confirm = Waiting for them to accept
+
+# Controlled screen, title while the host is online but not connected yet.
+controlled-connecting = Waiting for the host to connect
+
+# Controlled screen, line under the title. $name: name of the host. "Allow" is the button
+# host-approval-allow on that computer; use the same word.
+controlled-approve-hint = If “{ $name }” shows a prompt, click Allow there
+
+# Status of a new computer: a question is open on this computer.
+device-status-waiting-approval = Waiting for you to allow it
+
+# Name of an operating system; not translated.
+os-macos = macOS
+
+# Name of an operating system; not translated.
+os-windows = Windows
+
+# Name of an operating system; not translated.
+os-linux = Linux
+
+## Arrangement canvas
+
+# Host screen, line above the canvas where the computers are arranged.
+arrange-hint = Drag the computers to match how they sit on your desk
+
+# Item in a computer's menu: one place to the left. Left and right are the real
+# directions, also in right-to-left languages.
+arrange-step-left = Move Left
+
+# Item in a computer's menu: one place to the right.
+arrange-step-right = Move Right
+
+# Item in a computer's menu: one place up.
+arrange-step-up = Move Up
+
+# Item in a computer's menu: one place down.
+arrange-step-down = Move Down
+
+# Item in a computer's menu: shows that computer's name on its own screen.
+arrange-identify = Identify
+
+# Item in a computer's menu, and button that confirms the removal.
+arrange-remove = Remove
+
+# Message when a computer cannot be moved because that side is taken.
+arrange-no-room = There's no room on that side
+
+# Button on the canvas: zoom so that all computers are visible.
+arrange-fit = Fit to Window
+
+# Title of the question before removing a computer. $name: its name.
+arrange-remove-title = Remove “{ $name }”?
+
+# Text of that question. "It" is the computer being removed. "Discover" is the button
+# home-discover-button and "Allow" is host-approval-allow; use the same words.
+arrange-remove-explain = It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.
+
+# Button that closes the question without removing.
+arrange-remove-cancel = Cancel
+
+# On a computer's tile, when the pointer would have to pass through a computer that is offline.
+device-unreachable = A computer on the way is offline, so this one can't be reached right now
+
+## Canvas tiles, for screen readers
+
+# Spoken by screen readers for a computer. $name: its name; $position: one of the
+# tile-position-* texts; $status: one of the device-status-* texts or device-unreachable.
+tile-label = { $name }, { $position }, { $status }
+
+# Spoken by screen readers for the host. $name: its name.
+tile-label-host = { $name }, Host
+
+# Part of tile-label. $n: places to the right of the host; $m: places below it. Left and
+# right are the real directions, also in right-to-left languages.
+# plural: n, m
+tile-position-right-below = { $n } right and { $m } down from the host
+
+# Part of tile-label. $n: places to the right of the host; $m: places above it.
+# plural: n, m
+tile-position-right-above = { $n } right and { $m } up from the host
+
+# Part of tile-label. $n: places to the left of the host; $m: places below it.
+# plural: n, m
+tile-position-left-below = { $n } left and { $m } down from the host
+
+# Part of tile-label. $n: places to the left of the host; $m: places above it.
+# plural: n, m
+tile-position-left-above = { $n } left and { $m } up from the host
+
+# Part of tile-label. $n: places to the right of the host; 1 means right next to it.
+tile-position-right =
+    { $n ->
+        [1] to the right of the host
+       *[other] { $n } to the right of the host
+    }
+
+# Part of tile-label. $n: places to the left of the host; 1 means right next to it.
+tile-position-left =
+    { $n ->
+        [1] to the left of the host
+       *[other] { $n } to the left of the host
+    }
+
+# Part of tile-label. $n: places below the host; 1 means right next to it.
+tile-position-below =
+    { $n ->
+        [1] below the host
+       *[other] { $n } below the host
+    }
+
+# Part of tile-label. $n: places above the host; 1 means right next to it.
+tile-position-above =
+    { $n ->
+        [1] above the host
+       *[other] { $n } above the host
+    }
+
+## Taking over as host
+
+# Controlled screen, button: this computer becomes the host in place of the current one.
+takeover-button = Make This the Host Instead
+
+# Controlled screen, line under that button.
+takeover-in-progress = Taking over…
+
+# Controlled screen, line under that button.
+takeover-failed-no-answer = Couldn't take over: the host didn't answer
+
+# Controlled screen, line under that button.
+takeover-failed-denied = Couldn't take over: the host declined
+
+# Controlled screen, line under that button while it is disabled.
+takeover-host-offline = The host is offline. Disconnect first, then make this the host
+
+# Controlled screen, line under that button while it is disabled.
+takeover-host-too-old = The host runs an older version of RoamKey that can't hand over
+
+# Controlled screen, line under that button while it is disabled.
+takeover-busy = The host is handing over to another computer
+
+# Question on the controlled screen; the buttons are choose-join and stranger-host-decline.
+# $name: name of the new host.
+follow-host-prompt = The host has handed over to “{ $name }”. Join it?
