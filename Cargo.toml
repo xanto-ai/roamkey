@@ -13,17 +13,17 @@ members = [
 ]
 
 [workspace.package]
-version = "0.18.0"
+version = "0.18.1"
 
 [workspace.dependencies]
-input-event = { package = "roamkey-input-event", path = "input-event", version = "0.18.0" }
-input-capture = { package = "roamkey-input-capture", path = "input-capture", version = "0.18.0" }
-input-emulation = { package = "roamkey-input-emulation", path = "input-emulation", version = "0.18.0" }
-roamkey-proto = { path = "roamkey-proto", version = "0.18.0" }
-roamkey-i18n = { path = "roamkey-i18n", version = "0.18.0" }
-roamkey-ipc = { path = "roamkey-ipc", version = "0.18.0" }
-roamkey-cli = { path = "roamkey-cli", version = "0.18.0" }
-roamkey-gtk = { path = "roamkey-gtk", version = "0.18.0" }
+input-event = { package = "roamkey-input-event", path = "input-event", version = "0.18.1" }
+input-capture = { package = "roamkey-input-capture", path = "input-capture", version = "0.18.1" }
+input-emulation = { package = "roamkey-input-emulation", path = "input-emulation", version = "0.18.1" }
+roamkey-proto = { path = "roamkey-proto", version = "0.18.1" }
+roamkey-i18n = { path = "roamkey-i18n", version = "0.18.1" }
+roamkey-ipc = { path = "roamkey-ipc", version = "0.18.1" }
+roamkey-cli = { path = "roamkey-cli", version = "0.18.1" }
+roamkey-gtk = { path = "roamkey-gtk", version = "0.18.1" }
 
 [profile.release]
 codegen-units = 1

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-22
+
 ### Security
 
 - the log file no longer records which keys are pressed while controlling another computer, nor the copied text
