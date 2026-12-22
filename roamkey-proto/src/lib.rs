@@ -79,15 +79,20 @@ pub const CAP_DRAG_PREVIEW_V1: u32 = 1 << 3;
 pub const CAP_GRID_V1: u32 = 1 << 4;
 /// 支持事件 35、36（`GroupLayout` 排列推送与 `GroupControl` 编组通知）。
 pub const CAP_GROUP_V1: u32 = 1 << 5;
-pub const PROTOCOL_CAPABILITIES: u32 = CAP_ATOMIC_HANDOVER
-    | CAP_TRANSACTIONAL_HANDOVER
-    | CAP_GRID_V1
-    | CAP_GROUP_V1
-    | if cfg!(target_os = "macos") {
-        CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
-    } else {
-        0
-    };
+pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
+
+/// Capability bitmap for a build with or without file drag support.
+const fn capabilities_for(file_drag: bool) -> u32 {
+    CAP_ATOMIC_HANDOVER
+        | CAP_TRANSACTIONAL_HANDOVER
+        | CAP_GRID_V1
+        | CAP_GROUP_V1
+        | if file_drag {
+            CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
+        } else {
+            0
+        }
+}
 const FILE_DRAG_VERSION: u8 = 1;
 
 /// 事件 32–36 的版本字节（每帧第 2 个字节）。
@@ -2806,6 +2811,47 @@ mod grid_group_tests {
         assert_eq!(EventType::GroupLayout as u8, 35);
         assert_eq!(EventType::GroupControl as u8, 36);
         assert!(EventType::try_from(37u8).is_err());
+    }
+
+    #[test]
+    fn file_drag_capabilities_follow_the_platform() {
+        let drag = CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1;
+        let base = capabilities_for(false);
+        assert_eq!(base & drag, 0);
+        assert_eq!(capabilities_for(true), base | drag);
+        // macOS and Windows advertise file drag; Linux does not.
+        for (target, expected) in [("macos", true), ("windows", true), ("linux", false)] {
+            let supported = matches!(target, "macos" | "windows");
+            assert_eq!(
+                capabilities_for(supported) & drag == drag,
+                expected,
+                "{target}"
+            );
+        }
+        assert_eq!(
+            PROTOCOL_CAPABILITIES,
+            capabilities_for(cfg!(any(target_os = "macos", windows)))
+        );
+    }
+
+    #[test]
+    fn hello_with_file_drag_bits_keeps_the_legacy_prefix() {
+        let (mut buf, _): ([u8; MAX_EVENT_SIZE], usize) = ProtoEvent::hello(*b"abcd1234").into();
+        buf[17..21].copy_from_slice(&capabilities_for(true).to_be_bytes());
+        // A legacy decoder reads only the 17-byte prefix, which is unchanged.
+        assert!(matches!(
+            decode_fixed_event(&buf[..17]),
+            Ok(ProtoEvent::Hello {
+                capabilities: 0,
+                ..
+            })
+        ));
+        match decode_fixed_event(&buf[..21]).expect("decode") {
+            ProtoEvent::Hello { capabilities, .. } => {
+                assert_eq!(capabilities, capabilities_for(true));
+            }
+            other => panic!("expected Hello, got {other}"),
+        }
     }
 
     #[test]

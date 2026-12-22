@@ -156,7 +156,7 @@ erDiagram
 | --- | --- | --- | --- |
 | 拖拽暂存目录 | 落点里的 `.roamkey-XXXXXX` | 落点里的 `.roamkey-XXXXXX`，带"隐藏"属性 | 成功移出后删除；失败时删除（重试约 10 秒） |
 | 接收文件夹 | `~/Library/Caches/RoamKey/drops/.roamkey-XXXXXX` | `%LOCALAPPDATA%\RoamKey\Cache\drops\.roamkey-XXXXXX` | 保留，超过一天的在下一次拖放时清理（FR-021） |
-| 粘贴暂存 | `~/Library/Caches/RoamKey/received/<编号>` | `%LOCALAPPDATA%\RoamKey\Cache\received\<编号>`（原 `%TEMP%\roamkey\received`；主 Agent 已确认 C13，托管推导 D12） | 下一次下载或重启时清理（现有） |
+| 粘贴暂存 | `~/Library/Caches/RoamKey/received/<编号>` | `%LOCALAPPDATA%\RoamKey\Cache\received\<编号>`（原 `%TEMP%\roamkey\received`；主 Agent 已确认 C13，托管推导 D12） | 保留最近两份，更早的在下一次下载时清理；启动时全部清理 |
 | 待清理清单 | — | `%LOCALAPPDATA%\RoamKey\Cache\pending-cleanup.txt`，每行一个暂存目录的绝对路径 | 启动时逐个删除，删掉的从清单去掉 |
 
 不变量：

@@ -80,8 +80,8 @@ pub(super) fn helper_command() -> io::Result<tokio::process::Command> {
     Ok(command)
 }
 
-/// Drop the files staged in `dir` on `app`. An error with a [`Reason`]
-/// means the user was shown the files, which therefore have to stay.
+/// Drop the files staged in `dir` on `app`. The error says whether the user
+/// was shown the files, which then have to stay ([`failure::files_kept`]).
 pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io::Result<()> {
     let status = helper_command()?
         .arg(dir)
@@ -108,30 +108,14 @@ pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io
         return Err(failure::error(Reason::NotAccepted));
     }
     if !status.success() {
-        // No `Reason` here: those say that the files were saved, but these
-        // drops are discarded. `TimedOut` would read as a lost connection.
-        let (kind, reason) = match status.code() {
-            Some(2) => (io::ErrorKind::Interrupted, "新的鼠标按压尚未结束"),
-            Some(4) => (io::ErrorKind::Interrupted, "原落点所在的窗口或目录发生变化"),
-            Some(5) => (io::ErrorKind::Other, "等待应用确认拖放超时"),
-            Some(7) => (
-                io::ErrorKind::InvalidInput,
-                "应用未接收文件且光标已离开落点",
-            ),
-            Some(6) => (
-                io::ErrorKind::Interrupted,
-                "传输期间检测到新的点击、按键或滚动",
-            ),
-            _ => (io::ErrorKind::Other, "无法启动原生文件拖放"),
+        // The files are deleted: the user has moved on, so don't open Finder.
+        let Some((reason, why)) = status.code().and_then(not_dropped) else {
+            return Err(io::Error::other("无法启动原生文件拖放"));
         };
-        return Err(io::Error::new(kind, reason));
+        log::warn!("没有放入应用，{why}");
+        return Err(failure::discarded(reason));
     }
     Ok(())
-}
-
-/// Receive folder for files handed to apps.
-pub(super) fn drops_root() -> Option<PathBuf> {
-    Some(staging_root()?.with_file_name("drops"))
 }
 
 /// The leading dot hides it already.
@@ -141,6 +125,18 @@ pub(super) fn keep_staging(_: &Path) {}
 
 pub(super) fn remove_staging(dir: &Path, _patient: bool) {
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Why the helper, which exited with `code`, did not hand over the files.
+fn not_dropped(code: i32) -> Option<(Reason, &'static str)> {
+    Some(match code {
+        2 => (Reason::InputChanged, "新的鼠标按压尚未结束"),
+        4 => (Reason::InputChanged, "原落点所在的窗口或目录发生变化"),
+        5 => (Reason::NotAccepted, "等待应用确认拖放超时"),
+        6 => (Reason::InputChanged, "传输期间检测到新的点击、按键或滚动"),
+        7 => (Reason::MovedAway, "应用未接收文件且光标已离开落点"),
+        _ => return None,
+    })
 }
 
 /// 使用原子排他重命名，避免同名文件被覆盖，包括两个同时到达的拖拽。
@@ -226,4 +222,22 @@ pub(super) fn native_drop() -> i32 {
         }
     }
     unsafe { mh_native_drop(path.as_ptr(), x, y, pid, window) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drops_whose_files_are_deleted_do_not_claim_they_were_saved() {
+        for code in [2, 4, 5, 6, 7] {
+            let e = failure::discarded(not_dropped(code).unwrap().0);
+            assert!(!failure::files_kept(&e));
+            let text = failure::failure_text(&e, "mac", "3 items");
+            assert!(text.contains("into the app"), "{text}");
+            assert!(!text.contains("saved"), "{text}");
+        }
+        // 1: could not start. 3 is handled before.
+        assert!(not_dropped(1).is_none() && not_dropped(3).is_none());
+    }
 }

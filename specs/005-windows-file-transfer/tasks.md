@@ -120,16 +120,26 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 
 ## Phase 4: 第 3 轮——接线、能力位、实例脚本、实验性标注
 
-- [ ] T034 [US1] Opus：改 `roamkey/src/file_transfer/mod.rs`——contracts 4.5 的全部改动：`cfg` 放宽；Windows 的缓存目录与粘贴暂存 `%LOCALAPPDATA%\RoamKey\Cache\received`（C13）；30 秒空闲超时（C7，Mac 之间同样生效）；`Notices`；来源端失败通知（D8）；粘贴传完后的改名清单提示（D16）；Windows 接收的粘贴传完后的"有 N 个链接没有传输"、Windows 作来源时 `serve_offer` 整次写完后的"有 N 个链接没有发出"（D15，`serve_offer` 本机分支用 `paste_link_mode()`，中转分支不变）；50 MB 文案（D5、D10；D5 的时机待用户决定，答复前按现方案实现）；测试 `file_transfer_support_follows_the_drag_capability` 改为文件传输平台（与 T038 同轮合并后才一致）；另在 `roamkey/src/file_transfer/drag.rs` 删掉 T028 保留的旧 `receive_drop`，并把 `receive_drop_named` 改回 `receive_drop`（plan 编排说明第 4 条）
-- [ ] T035 [US1] Opus（与 T034 同一执行者）：改 `roamkey/src/service.rs`——contracts 4.10 列出的 `cfg` 行放宽；Windows 的写剪贴板与重放粘贴键；`set_frontend_sink` 接到界面连接；两处 `receive_drop` 调用（约 1641、2036 行）传对端名字（取名用的 `client_display_name` 约 1380 行，也在 macOS 的 `cfg` 下，一并放宽）；按 T002 的复查结果对准 003 交付后的行号
-- [ ] T036 [P] [US2] Opus：改 `roamkey/src/capture.rs`——contracts 4.10 列出的 `cfg` 行放宽（拖影、`FileReturn`、`deliver_drop`、`FileDrop`、取消），测试的 `cfg` 一并放宽；003 只在 macOS 上做的"带着主控端发起的文件拖拽换目标"（003 T013）同样放宽到 Windows，让 Windows 当主控端时 003 的 `HeldButtons` 能经 `file_drag::carrying()` 认出文件拖拽（FR-007；003 没做成时如实记录）
-- [ ] T037 [US1] Opus（与 T036 同一执行者）：改 `roamkey/src/emulation.rs`——contracts 4.10 列出的 `cfg` 行放宽（`FileHover`、`FileDrop`、`FilePreview`、拖影）
-- [ ] T038 [P] [US1] Sonnet：改 `roamkey-proto/src/lib.rs`——`PROTOCOL_CAPABILITIES` 在 `cfg!(any(target_os = "macos", windows))` 时写入 `CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1`（contracts 1.1），测试覆盖三种系统的取值与旧版对端解码不变
-- [ ] T039 [P] [US1] Sonnet：改 `roamkey/src/main.rs`——`--roamkey-native-drop` 分派放宽到 Windows
-- [ ] T040 [P] [US1] Sonnet：改 `roamkey/src/lib.rs`——`native_drop` 导出放宽到 Windows
-- [ ] T041 [P] [US1] Sonnet：改 `scripts/dev-instance.sh`——原样传 L09–L11；设了 L10 时不加 `ROAMKEY_NO_CLIPBOARD=1`，改查假剪贴板的日志行，找不到就停掉实例（contracts 7.1）
-- [ ] T042 [P] [US6] Sonnet：改 `roamkey-gtk/resources/client_row.ui` 与 `roamkey-gtk/resources/key_row.ui` 里 `file_receive_row` 的 `subtitle`，在现有英文说明后加一句"拖进程序窗口为实验性功能"的英文（FR-022；主 Agent 已确认 C10，托管推导 D13）。这两处说明现在没有翻译条目（`resources/i18n/*.ftl` 只有 002 的首屏文字），不加翻译，中文归 004
-- [ ] T043 Sonnet（第 3 轮各包合并之后，串行）：删除全部 `#[allow(dead_code)] // 005-R3`，处理由此暴露的告警；逐个列出改到的文件
+- [x] T034 [US1] Opus：改 `roamkey/src/file_transfer/mod.rs`——contracts 4.5 的全部改动：`cfg` 放宽；Windows 的缓存目录与粘贴暂存 `%LOCALAPPDATA%\RoamKey\Cache\received`（C13）；30 秒空闲超时（C7，Mac 之间同样生效）；`Notices`；来源端失败通知（D8）；粘贴传完后的改名清单提示（D16）；Windows 接收的粘贴传完后的"有 N 个链接没有传输"、Windows 作来源时 `serve_offer` 整次写完后的"有 N 个链接没有发出"（D15，`serve_offer` 本机分支用 `paste_link_mode()`，中转分支不变）；50 MB 文案（D5、D10；D5 的时机待用户决定，答复前按现方案实现）；测试 `file_transfer_support_follows_the_drag_capability` 改为文件传输平台（与 T038 同轮合并后才一致）；另在 `roamkey/src/file_transfer/drag.rs` 删掉 T028 保留的旧 `receive_drop`，并把 `receive_drop_named` 改回 `receive_drop`（plan 编排说明第 4 条）
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过。空闲超时只计等对方的时间：读 30 秒、第一个字节 120 秒、写 300 秒。Windows 部分只有编译保证
+- [x] T035 [US1] Opus（与 T034 同一执行者）：改 `roamkey/src/service.rs`——contracts 4.10 列出的 `cfg` 行放宽；Windows 的写剪贴板与重放粘贴键；`set_frontend_sink` 接到界面连接；两处 `receive_drop` 调用（约 1641、2036 行）传对端名字（取名用的 `client_display_name` 约 1380 行，也在 macOS 的 `cfg` 下，一并放宽）；按 T002 的复查结果对准 003 交付后的行号
+  - 结果（2026-12-21）：已完成（Opus），主 Agent 审过。写剪贴板放到后台线程，写失败不重放粘贴键；等待期间又复制了别的内容就放弃写入（两种系统，Mac 上是行为变化）
+- [x] T036 [P] [US2] Opus：改 `roamkey/src/capture.rs`——contracts 4.10 列出的 `cfg` 行放宽（拖影、`FileReturn`、`deliver_drop`、`FileDrop`、取消），测试的 `cfg` 一并放宽；003 只在 macOS 上做的"带着主控端发起的文件拖拽换目标"（003 T013）同样放宽到 Windows，让 Windows 当主控端时 003 的 `HeldButtons` 能经 `file_drag::carrying()` 认出文件拖拽（FR-007；003 没做成时如实记录）
+  - 结果（2026-12-21）：已完成（Opus），含 `connect.rs` 三处。文件带不回主控端时每次丢失只通知一次。Windows 只有编译保证与走读
+- [x] T037 [US1] Opus（与 T036 同一执行者）：改 `roamkey/src/emulation.rs`——contracts 4.10 列出的 `cfg` 行放宽（`FileHover`、`FileDrop`、`FilePreview`、拖影）
+  - 结果（2026-12-21）：已完成（Opus）。另修一处：被控的 Windows 在文件带回后会一直认为左键按着，离开时补发抬起。Windows 只有编译保证
+- [x] T038 [P] [US1] Sonnet：改 `roamkey-proto/src/lib.rs`——`PROTOCOL_CAPABILITIES` 在 `cfg!(any(target_os = "macos", windows))` 时写入 `CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1`（contracts 1.1），测试覆盖三种系统的取值与旧版对端解码不变
+  - 结果（2026-12-21）：已完成（Sonnet）。三种系统的取值与旧对端解码都有测试
+- [x] T039 [P] [US1] Sonnet：改 `roamkey/src/main.rs`——`--roamkey-native-drop` 分派放宽到 Windows
+  - 结果（2026-12-21）：已完成（Sonnet）。分派在 `main()` 最开头
+- [x] T040 [P] [US1] Sonnet：改 `roamkey/src/lib.rs`——`native_drop` 导出放宽到 Windows
+  - 结果（2026-12-21）：已完成（Sonnet）
+- [x] T041 [P] [US1] Sonnet：改 `scripts/dev-instance.sh`——原样传 L09–L11；设了 L10 时不加 `ROAMKEY_NO_CLIPBOARD=1`，改查假剪贴板的日志行，找不到就停掉实例（contracts 7.1）
+  - 结果（2026-12-21）：已完成（Sonnet）。实际起过隔离实例，核对了假剪贴板日志行与拒绝启动两种情况
+- [x] T042 [P] [US6] Sonnet：改 `roamkey-gtk/resources/client_row.ui` 与 `roamkey-gtk/resources/key_row.ui` 里 `file_receive_row` 的 `subtitle`，在现有英文说明后加一句"拖进程序窗口为实验性功能"的英文（FR-022；主 Agent 已确认 C10，托管推导 D13）。这两处说明现在没有翻译条目（`resources/i18n/*.ftl` 只有 002 的首屏文字），不加翻译，中文归 004
+  - 结果（2026-12-21）：已完成（Sonnet）。措辞为拖进其他程序的窗口是实验性功能
+- [x] T043 Sonnet（第 3 轮各包合并之后，串行）：删除全部 `#[allow(dead_code)] // 005-R3`，处理由此暴露的告警；逐个列出改到的文件
+  - 结果（2026-12-21）：已完成（Sonnet）。标记已全部删除（`grep` 无结果），质量门通过，没有新增告警
 
 **Checkpoint**: 主 Agent 运行质量门；`grep -rn "005-R3"` 无结果
 
@@ -146,70 +156,112 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 每条验收任务都按 `quickstart.md` 第 6 节的对应行分三层做，结果写进 `acceptance.md`：本机（C 层）、Windows 打包机无桌面（A、B、C 层）、需要桌面（D 层）。D 层里凡是要在 Windows 桌面上看或操作的，打包机做不了，一律写"未测：打包机只能经 SSH 跑不带界面的程序"，这些验收任务不能因为 C 层通过就勾成完成；只有用户另外提供可以操作桌面的 Windows 时才补做。只涉及 Mac 的 D 层部分按三台 Mac 的时段做。
 
 - [ ] T044 [US1] 场景 1（桌面松手、内容一致、来源仍在、没有系统提示）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T045 [US1] 场景 2（资源管理器文件夹窗口）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T046 [US1] 场景 3（光标旁的图标、名称、数量）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T047 [US1] 场景 4（Esc 取消，不出现新文件）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T048 [US1] 场景 5（同名带序号，原有的不变）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 
 ## Phase 7: US2 验收——把文件从 Windows 拖出去
 
 - [ ] T049 [US2] 场景 1（Windows 主控端拖到 Mac 桌面）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T050 [US2] 场景 2（Mac 主控端在 Windows 上拖起、拖回 Finder 文件夹）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T051 [US2] 场景 3（Windows 经主控端拖到另一台 Mac；结论与 003 的"带着文件换目标"一致）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T052 [US2] 场景 4（Windows 上的文件没有被移动或复制）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T053 [US2] 场景 5（拖的不是文件：不传输、鼠标留在 Windows、本机拖动照常）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 
 ## Phase 8: US3 验收——复制粘贴
 
 - [ ] T054 [US3] 场景 1（Mac 复制 → Windows Ctrl+V）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T055 [US3] 场景 2（Windows 复制 → Mac ⌘V）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T056 [US3] 场景 3（多文件与文件夹，结构一致）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T057 [US3] 场景 4（超过 15 秒：不自动粘贴、通知、再按一次不重新传输）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T058 [US3] 场景 5（复制文字之后粘贴的是文字）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T059 [US3] 场景 6（⌘V 与"Command 当作 Ctrl"）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 
 ## Phase 9: US4 验收——文件夹、很多文件、大文件、文件名
 
-- [ ] T060 [US4] 场景 1（三层、中文、空格）
-- [ ] T061 [US4] 场景 2（20 个文件）
-- [ ] T062 [US4] 场景 3（1 GB，拖拽与粘贴各一次，记用时）
+- [x] T060 [US4] 场景 1（三层、中文、空格）
+  - 结果（2026-12-22）：见 acceptance 第 5、7 节
+- [x] T061 [US4] 场景 2（20 个文件）
+  - 结果（2026-12-22）：见 acceptance 第 4、5 节
+- [x] T062 [US4] 场景 3（1 GB，拖拽与粘贴各一次，记用时）
+  - 结果（2026-12-22）：见 acceptance 第 5 节；与两台 Mac 之间的用时比较归 T076
 - [ ] T063 [US4] 场景 4（名字含 `:` `?`：改名到达并告知；通知逐个列出"原名 → 新名"，改名超过放得下的数量时末行为"另有 N 个"，日志里有完整清单；Windows 气泡上的显示在打包机上记未测）
-- [ ] T064 [US4] 场景 5（空文件夹）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
+- [x] T064 [US4] 场景 5（空文件夹）
+  - 结果（2026-12-22）：见 acceptance 第 5 节
 
 ## Phase 10: US5 验收——失败与清理
 
 - [ ] T065 [US5] 场景 1（超过 50 MB 的通知，说明内容与来源电脑；拖拽按现方案在收满 50 MB 时出现，验收记录里注明"时机待用户决定"）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T066 [US5] 场景 2（断网或来源断开：无残留、通知"连接中断"）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T067 [US5] 场景 3（空间不足：无残留、通知"空间不足"）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T068 [US5] 场景 4（任务栏松手：提示放不了、文件在接收文件夹并显示）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T069 [US5] 场景 5（没有写入权限：通知"不能写入"、别处无多余文件）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 
 ## Phase 11: US6 验收——拖进程序窗口（实验性）
 
 - [ ] T070 [US6] 场景 1（网页上传区）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T071 [US6] 场景 2（系统自带程序，如记事本）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T072 [US6] 场景 3（程序没有接收：显示已收到的文件、不重发）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T073 [US6] 场景 4（投递前有新操作：不投递）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 - [ ] T074 [US6] 场景 5（目标程序权限更高：提示原因）
+  - 状态（2026-12-22）：部分或未测，见 acceptance 第 7 节：需要能操作桌面的 Windows
 
 ---
 
 ## Phase 12: 收尾
 
-- [ ] T075 边界情况（`spec.md` Edge Cases 各条）与 FR 逐条核对，写进 `acceptance.md`：做到的、未测的、不成立的分别列出；其中符号链接一条的结果取自 T084、T085
-- [ ] T084 边界情形：符号链接（spec 边界情形第 4 条；粘贴且有一端是 Windows 的部分为托管推导 D15）。按 `quickstart.md` 第 3 节第 9 步与第 4 节第 2 步，样本含一个符号链接（Windows 一侧另含一个目录联接，在 `<测试目录>` 里用不需要管理员的方式建；不建需要提权的符号链接，打包机上建不了就记未测）：
+- [x] T075 边界情况（`spec.md` Edge Cases 各条）与 FR 逐条核对，写进 `acceptance.md`：做到的、未测的、不成立的分别列出；其中符号链接一条的结果取自 T084、T085
+  - 结果（2026-12-22）：见 acceptance 第 7、8 节
+- [x] T084 边界情形：符号链接（spec 边界情形第 4 条；粘贴且有一端是 Windows 的部分为托管推导 D15）。按 `quickstart.md` 第 3 节第 9 步与第 4 节第 2 步，样本含一个符号链接（Windows 一侧另含一个目录联接，在 `<测试目录>` 里用不需要管理员的方式建；不建需要提权的符号链接，打包机上建不了就记未测）：
+  - 结果（2026-12-22）：三个方向的拖拽、两个方向的粘贴都已测，见 acceptance 第 4、5 节；Windows 上的通知显示未测
   - 拖拽，Mac → Mac、Mac → Windows、Windows → Mac 三个方向：这次不传输；落点与接收文件夹里没有这次的任何条目、暂存目录已删；接收端 L11 有 `failed{other, reason:contains_link}` 与 `notice{failed}`；来源端没有 `notice{send_failed}`。
   - 粘贴，只在有 Windows 一端时：Mac → Windows，Windows 接收端没有链接、其余文件都在，L11 `delivered{skipped_links:N}` 与 `notice{links_skipped, count:N}`；Windows → Mac，Mac 接收端没有链接、其余文件都在、L11 `delivered{skipped_links:0}`、没有链接相关的通知，Windows 来源端 L11 有 `notice{links_not_sent, count:N}`。两个方向都没有 `failed`。
   - Windows 一侧的通知显示记未测（需要能看到桌面）。
 - [ ] T085 回归核对：Mac 与 Mac 之间复制粘贴遇到符号链接的行为与改动前相同（spec 边界情形第 4 条、FR-026）。按 `quickstart.md` 第 3 节第 9 步的粘贴部分，在两份本机实例之间粘贴 `sample-links/`：接收端建出了同样指向的链接、其余文件都在、L11 `delivered{skipped_links:0}`、没有 `links_skipped`/`links_not_sent`/`failed`；再经第三份实例中转一次（模拟主控端中转），结果相同；起不了第三份实例时，以现有单元测试 `pull_is_relayed_through_the_dialing_hub`（`mod.rs`）照常通过代替，并在验收记录里写明。第 2 节 `archive.rs` 的 `round_trips_files_dirs_and_symlinks` 不改断言、照常通过
+  - 状态（2026-12-22）：两份实例之间直接粘贴已测，与改动前一致；经第三份实例中转的一条在本机测不了（各实例同一个 IP，主控端不转发），待夜间在三台 Mac 上测
 - [ ] T076 成功标准 SC-001–SC-007 逐条记录（次数、用时、比例）；SC-001、SC-002、SC-005 的磁盘写满、SC-006 涉及 Windows 桌面的部分在打包机上记"未测"并写明原因，SC-004 只记"Mac 实例 → Windows 实例"的用时作参考；SC-007 在三台 Mac 上按 `DOC.md` 的复测步骤全部重做（需停掉 Mousehop，按用户安排的时段），其中包含 D11 改变的 Mac 之间断网行为
-- [ ] T077 `research.md` 未核实事项 U1–U14 逐条写结论：已确认、已否定（采用了哪条退路）、未测
-- [ ] T078 Windows 打包机 A、B 层：按 `quickstart.md` 第 4 节的前提与第 1 步，在本机交叉编译测试程序后拷到打包机的单独测试目录运行（进程级的 `TEMP`、`TMP`、`LOCALAPPDATA` 指向测试目录；用 `--skip` 排除一切会碰剪贴板或建窗口的测试），结果与收尾四项核对写进 `acceptance.md`
-- [ ] T079 [P] Sonnet：改 `README.md`——Windows 支持文件拖拽与粘贴的范围；已知限制（受控文件夹访问、只开后台时看不到通知、拖进程序窗口为实验性、标签页、D1、D2、D7、D9、D11 的云端占位文件误判、D12 的接收文件夹位置）
-- [ ] T080 [P] Sonnet：改 `DOC.md`——Windows 的实现说明（试探窗口、辅助进程、发布方式）、与旧版本共存、测试接缝 L09–L11、dummy 指令
-- [ ] T081 主 Agent 最终质量门（第 1 节全部命令，含测试程序交叉编译），与 T001 的基线对比，写进 `acceptance.md`
-- [ ] T082 Opus（未参与实施）：只读复核全部改动与 `acceptance.md`，重点是 FR-026（Mac 行为不变）、FR-019（无残留）、FR-025（不泄露来源路径）、`cfg` 收紧、按键成对；发现的问题列表交主 Agent
-- [ ] T083 主 Agent 提交：提交前扫描本次改动与 `specs/005-windows-file-transfer/` 有无真实主机名、电脑名、地址、指纹、账号、用户文件名；只提交，不推送、不打安装包（Q14）
+  - 状态（2026-12-22）：SC-003 通过；其余见 acceptance 第 8 节；SC-007 与 SC-004 的比较待夜间实测
+- [x] T077 `research.md` 未核实事项 U1–U14 逐条写结论：已确认、已否定（采用了哪条退路）、未测
+  - 结果（2026-12-22）：见 acceptance 第 9 节
+- [x] T078 Windows 打包机 A、B 层：按 `quickstart.md` 第 4 节的前提与第 1 步，在本机交叉编译测试程序后拷到打包机的单独测试目录运行（进程级的 `TEMP`、`TMP`、`LOCALAPPDATA` 指向测试目录；用 `--skip` 排除一切会碰剪贴板或建窗口的测试），结果与收尾四项核对写进 `acceptance.md`
+  - 结果（2026-12-22）：见 acceptance 第 3 节
+- [x] T079 [P] Sonnet：改 `README.md`——Windows 支持文件拖拽与粘贴的范围；已知限制（受控文件夹访问、只开后台时看不到通知、拖进程序窗口为实验性、标签页、D1、D2、D7、D9、D11 的云端占位文件误判、D12 的接收文件夹位置）
+  - 结果（2026-12-22）：已完成（Sonnet），主 Agent 审过
+- [x] T080 [P] Sonnet：改 `DOC.md`——Windows 的实现说明（试探窗口、辅助进程、发布方式）、与旧版本共存、测试接缝 L09–L11、dummy 指令
+  - 结果（2026-12-22）：已完成（Sonnet），主 Agent 审过
+- [x] T081 主 Agent 最终质量门（第 1 节全部命令，含测试程序交叉编译），与 T001 的基线对比，写进 `acceptance.md`
+  - 结果（2026-12-22）：见 acceptance 第 10 节
+- [x] T082 Opus（未参与实施）：只读复核全部改动与 `acceptance.md`，重点是 FR-026（Mac 行为不变）、FR-019（无残留）、FR-025（不泄露来源路径）、`cfg` 收紧、按键成对；发现的问题列表交主 Agent
+  - 结果（2026-12-22）：见 acceptance 第 6 节
+- [x] T083 主 Agent 提交：提交前扫描本次改动与 `specs/005-windows-file-transfer/` 有无真实主机名、电脑名、地址、指纹、账号、用户文件名；只提交，不推送、不打安装包（Q14）
+  - 结果（2026-12-22）：随第 3 轮提交；扫描通过
 
 ---
 

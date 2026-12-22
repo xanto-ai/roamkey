@@ -158,9 +158,9 @@ mod tests {
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "roamkey-file-log-{tag}-{}-{:?}",
+            "roamkey-file-log-{tag}-{}-{:016x}",
             std::process::id(),
-            std::time::SystemTime::now()
+            crate::file_transfer::tls::random_u64()
         ));
         fs::create_dir_all(&dir).expect("temp dir");
         dir

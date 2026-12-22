@@ -35,5 +35,5 @@ mod wallpaper;
 #[cfg(windows)]
 pub mod windows_console;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub use file_transfer::drag::native_drop;

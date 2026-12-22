@@ -47,12 +47,15 @@ enum RoamKeyError {
 }
 
 fn main() {
-    #[cfg(target_os = "macos")]
+    // Helper dispatch comes first on every platform: it must run before
+    // attach_parent(), logging and argument parsing, which would disturb the
+    // helper's standard input and output.
+    #[cfg(any(target_os = "macos", windows))]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--roamkey-native-drop"))
     {
         process::exit(roamkey::native_drop());
     }
-    // Windows only, and before anything can log or print: a
+    // Windows only, after the helper dispatch and before anything can log or print: a
     // GUI-subsystem process starts with no standard handles, so hand
     // the console back to invocations that have something to say.
     #[cfg(windows)]

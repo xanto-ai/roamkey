@@ -89,6 +89,113 @@ clang -fobjc-arc -fblocks -framework AppKit -framework CoreText -framework Appli
 target/test-drag-preview
 ```
 
+#### Windows 跨机拖放与粘贴文件
+
+> Windows 这一部分是新的。到目前为止，验证过的是编译、在 Windows 上跑过的单元测试（不含需要桌面的几项），以及 macOS 上能跑的共享部分，
+> 没有在真实的 Windows 桌面上完整跑过。未验证的项目见 `specs/005-windows-file-transfer/acceptance.md`。
+
+协议没有变化：`CAP_FILE_DRAG_V1`、`CAP_DRAG_PREVIEW_V1` 在 Windows 上也写入 `PROTOCOL_CAPABILITIES`，
+TCP 请求、`MHFILES1` 归档流、配置键都照旧。开关仍是每条连接的 `file_send`、`file_receive`。
+
+**与旧版本共存。** 没有能力位的对端（旧版 Windows、Linux）仍显示“暂不支持”，键鼠与文字剪贴板不受影响。
+新 Windows 与已有拖拽能力的旧 Mac 双向可用：发送端照发原名，改名只在接收端按本机规则做，
+旧 Mac 作接收端不改名，超长名字按旧行为失败。
+
+**试探窗口（采集端，`input-capture/src/windows/drop_probe.rs`）。** Windows 不提供“正在拖的是不是文件”
+的查询，所以光标按着左键碰到边缘时，在光标下放一个 8×8 物理像素、置顶、不激活的隐藏窗口，
+由拖拽源把数据交给它的 `IDropTarget`，读出 `CF_HDROP`。这件事在单独的 STA 线程里做，
+钩子线程只投递线程消息、读原子量；不是文件、或 300 毫秒内没有 `DragEnter`，就不越界，按普通按压处理。
+窗口在第一次 `DragEnter`、按压结束、自带的定时器到期或线程结束时消失，`Drop` 一律拒收。
+
+**辅助进程（`roamkey.exe --roamkey-native-drop <模式>`，`roamkey/src/file_transfer/win_helper/`）。**
+凡是要接触桌面的事都交给它，后台经标准输入输出与它按行协议对话（`helper_proto.rs`，UTF-8，
+制表符分隔，路径里的 `%`、制表符、换行写成 `%25`、`%09`、`%0A`、`%0D`）。后台对它 `kill_on_drop`；
+标准输入关闭、父进程退出或 3750 秒后它自己退出。模式：
+
+- `--preview`：拖影窗口，标准输入写数量、是否文件夹、名称；父进程退出、被结束或约 121 秒后消失。
+- `--session [x y]`：判定落点并投递。回出 `target folder|app|none`；落点是程序窗口时才装只计数的键鼠钩子
+  （不记录按键与位置，一律放行），文件到齐后收到 `deliver`，只有计数没变、前台窗口没变、光标距松手点不超过 8 像素、
+  悬停至少 200 毫秒时才用 `DoDragDrop` 投递，结果是 `accepted`、`not_accepted`、`input_changed`、
+  `moved_away`、`window_changed`、`timeout`、`elevated`、`error` 之一；投递最长 4.5 秒。
+- `--reveal`：在资源管理器中选中显示。
+
+辅助进程只接受接收文件夹之内的路径。纯函数（会话状态机、窗口分类、路径核对）在
+`helper_proto/rules.rs`，所有系统都能测。
+
+**发布方式。** 落点是文件夹时，先在落点目录下建隐藏的暂存目录收齐，再逐项用
+`MoveFileExW`（不带替换标志）移进去；目标已存在就换 `names::numbered` 的序号名，最多 1000 次，
+原有文件不动。落在程序窗口、“这里放不了”、窗口权限更高、传输期间有新操作或光标已离开时，
+文件留在 `%LOCALAPPDATA%\RoamKey\Cache\drops\` 下的子目录里，并经辅助进程在资源管理器中显示；
+超过一天的子目录在下一次拖放时清理。暂存目录删不掉（杀毒软件占用）时重试约 10 秒，
+再不行写入待清理清单，下次启动时再删。粘贴暂存在 `%LOCALAPPDATA%\RoamKey\Cache\received\`
+（原来是 `%TEMP%\roamkey\received`），保留最近两份。放进暂存的名字先按 Windows 规则改写
+（非法字符换 `_`、保留名加 `_`、去结尾空格与句点、截短、不分大小写的重名加序号、NFD 转 NFC），
+最终路径超过 259 个 UTF-16 单位整次失败，不启用 `\\?\` 长路径。
+改名在 `names.rs`，失败分类与通知文字在 `failure.rs`，都在所有系统上编译。
+
+**粘贴。** 采集端的键盘钩子在已布防、没有在抓取时拦下纯 Ctrl+V（不带 Shift、Alt、Win），
+触发下载；下载在 15 秒内完成才由 `post_paste_shortcut` 重放 Ctrl+V，否则只通知。文件列表用 `arboard`
+写进剪贴板。带 `CANCEL_TAG`、`PASTE_TAG`、`WINDOWS_EMULATION_TAG` 的注入事件不再被拦。
+下载期间用户又复制了别的东西，收到的文件不再放上剪贴板，只写日志（Mac 上原来会覆盖，这是行为变化）。
+Windows 不建符号链接，也不打包符号链接与目录联接：接收时跳过并通知，作来源时不发并在来源电脑上通知，
+整次不失败。拖拽里有任何链接则整次不传输。
+
+**超时。** 文件流只计“在等对方”的时间，本机写盘慢、中转时另一段慢都不算：
+平时读 30 秒没有数据即判为连接中断；归档的第一个数据最长 120 秒（来源端先试着打开文件，
+让系统授权提示在这段时间内弹出）；写方向 300 秒，断网由接收端发现。这套超时 Mac 之间同样生效
+（原来拖拽 1 小时、粘贴没有超时）。另有：辅助进程判定落点最长 5 秒，后台等它最长 10 秒；
+整次拖拽携带最长 120 秒（`file_drag.rs` 的 `CARRY_LIMIT`）。
+来源是只在云端的占位文件，系统下载超过 120 秒才给出第一块数据时会被判为连接中断。
+
+**测试接缝。** 都只在显式设置时起作用，`scripts/dev-instance.sh` 原样传给实例。
+
+| 编号 | 环境变量 | 作用 |
+|---|---|---|
+| L09 | `ROAMKEY_TEST_DROP_DIR=<目录>` | 接收拖拽时不判定落点、不起辅助进程，一律当作在这个文件夹里松手。所有系统 |
+| L10 | `ROAMKEY_FAKE_CLIPBOARD=<目录>` | 剪贴板换成该目录里的 `text` 与 `files`（每行一个绝对路径，UTF-8），不读写系统剪贴板；文件通告照常布防；重放粘贴键改为在 L11 记 `paste_replayed`，并把下载好的路径写进 `files`。启动时日志有 `clipboard replaced by ROAMKEY_FAKE_CLIPBOARD (test isolation)`。`ROAMKEY_NO_CLIPBOARD`（L04）同时设置时以 L04 为准。在与别人共用的电脑上跑测试实例时必须设 L04 或 L10 之一 |
+| L11 | `ROAMKEY_TEST_FILE_LOG=<文件>` | 文件传输的里程碑逐行写成 JSON 追加到这个文件，只写类别与数量，不含路径、文件名、电脑名 |
+
+L11 的 `kind`：`preview_shown{count}`、`preview_hidden`、`drop_target{target: folder|app|none|test_dir}`、
+`receiving`、`delivered{count, renamed, skipped_links}`、`failed{failure, reason?}`
+（`failure` 为 `connection_lost`、`no_space`、`not_writable`、`cannot_drop_here`、`not_accepted`、
+`target_elevated`、`path_too_long`、`other`）、`notice{notice, ...}`、`paste_replayed`、`drag_blocked`。
+每行另有 `t_ms`（进程内首条记录起的毫秒数）。`drag_blocked` 由 dummy 采集后端直接追加到同一个文件，
+`t_ms` 从它自己的第一条记录起算。`scripts/dev-instance.sh` 设了 L10 时不加 `ROAMKEY_NO_CLIPBOARD=1`，
+改为在日志里找上面那一句，找不到就停掉实例；与 `ROAMKEY_DEV_REAL_CLIPBOARD=1` 同时设置时拒绝启动。
+
+dummy 采集脚本（`ROAMKEY_DUMMY_SCRIPT`）的文件拖拽指令，只影响下一次碰边，不向系统要拖拽，也不发真的 Esc：
+
+```text
+dragfiles <path>[|<path>...]       # 之后的 begin 视为“按着这些文件越过边缘”；路径是绝对路径，用 | 分隔，可含空格
+dragfiles-back <path>[|<path>...]  # 同上，但这次按压是替主控端回放的：碰边时把文件交还主控端
+dragtext                           # 之后的 begin 视为“按着的不是文件”：不越界，L11 记一条 drag_blocked
+drop                               # 松手；带着文件时发 FileDrop，没有时等同于 button 272 up
+```
+
+Esc 用 `key 1 down` / `key 1 up`。被控端收到的粘贴键来自主控端脚本里的 `key 29 down`、`key 47 down`、
+`key 47 up`、`key 29 up`（Ctrl+V，Linux 键码）；Mac 被控端用 `key 125`（Meta）。示例（两份隔离实例，
+路径用示例值）：
+
+```text
+# 主控端脚本（ROAMKEY_DUMMY_SCRIPT 指向它）
+dragfiles /tmp/sample-tree
+begin right 0.5
+move 5 0
+drop
+```
+
+```sh
+# 被控端实例：不判定落点，一律放进这个文件夹，并记录里程碑
+ROAMKEY_TEST_DROP_DIR=/tmp/sample-drop ROAMKEY_TEST_FILE_LOG=/tmp/sample-file.log \
+  scripts/dev-instance.sh start sample-b 4253
+```
+
+在拖拽进行时 `drop` 之前发 `key 1 down`、`key 1 up` 可测 Esc 取消：L11 里没有 `drop_target`，文件夹不变。
+预先在落点放一个同名项，再拖一次，应得到 `sample-tree (1)`，原有的不变。
+
+Windows 的完整复测仍需要可以操作桌面的 Windows：试探窗口、拖影、落点判定、向程序窗口投递、通知气泡
+都要在真实桌面上看。只能经 SSH 跑不带界面程序的机器只能验证协议、文件处理和 L09–L11 路径。
+
 ### Emitter
 The event emitter serializes events and sends them over the network
 to the correct client.
@@ -160,9 +267,13 @@ For outgoing clients the same answer travels in `ClientState::file_transfer_supp
 (`Option<bool>`, `None` until the handshake). Support is decided by the daemon from
 the peer's capability bits (`CAP_FILE_DRAG_V1`, see `file_transfer::peer_supports_file_transfer`);
 a platform gains file transfer by advertising that bit in
-`roamkey_proto::PROTOCOL_CAPABILITIES`, which currently happens on macOS only.
+`roamkey_proto::PROTOCOL_CAPABILITIES`, which currently happens on macOS and Windows.
 The frontend never looks at capability bits. A `PeerUnsupported` notice also
-produces a system notification on macOS (`roamkey/src/notify.rs`).
+produces a system notification on macOS (`roamkey/src/notify.rs`). On Windows the daemon
+has no notification of its own: `notify` sends the text to the frontend as
+`FrontendEvent::DesktopNotice(String)`, which shows it as a tray-icon balloon
+(`roamkey-gtk/src/windows_tray.rs`, text cut to 255 UTF-16 units). Without a frontend the text
+only goes to the log.
 
 `ClientConfig::new_connection()` and `IncomingPeerConfig::new_authorized(description)`
 build the initial value of a new connection or authorization with all four sharing

@@ -273,6 +273,7 @@ pub(crate) fn parse_command(line: &str) -> io::Result<HelperCommand> {
 
 /// `--preview` standard input: count, folder flag, then the name (which may
 /// itself contain newlines).
+#[cfg(test)]
 pub(crate) fn encode_preview(count: u32, folder: bool, name: &str) -> io::Result<String> {
     let text = format!("{count}\n{}\n{name}", u8::from(folder));
     if text.len() > MAX_PREVIEW_BYTES {

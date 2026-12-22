@@ -24,10 +24,17 @@ pub(crate) enum FailureKind {
 /// Explicit cause, taking priority over the error itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reason {
+    /// Only the Windows helper reports this and `TargetElevated`.
+    #[cfg_attr(not(windows), allow(dead_code))]
     CannotDropHere,
+    // Drags only exist on macOS and Windows.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     NotAccepted,
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     MovedAway,
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     InputChanged,
+    #[cfg_attr(not(windows), allow(dead_code))]
     TargetElevated,
     PathTooLong,
     /// Archive holds a link the receiver refuses; maps to `FailureKind::Other`.
@@ -35,9 +42,34 @@ pub(crate) enum Reason {
     /// Peer declined to send (file sending off, stale id); maps to
     /// `FailureKind::Other`. Not `NotWritable`, although the kind matches.
     PeerRefused,
+    /// Files dragged back here could not be taken along (kickoff 5.1); maps
+    /// to `FailureKind::Other`.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+    ReturnLost,
+    /// Files dropped on another computer that could not be told: it is gone,
+    /// or sending files to it is off; maps to `FailureKind::Other`.
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+    NotSent,
 }
 
 impl Reason {
+    /// Whether a drop that fails for this reason leaves the files in the
+    /// receive folder, unless it is reported through [`discarded`].
+    fn keeps_files(self) -> bool {
+        match self {
+            Self::CannotDropHere
+            | Self::NotAccepted
+            | Self::MovedAway
+            | Self::InputChanged
+            | Self::TargetElevated => true,
+            Self::PathTooLong
+            | Self::ContainsLink
+            | Self::PeerRefused
+            | Self::ReturnLost
+            | Self::NotSent => false,
+        }
+    }
+
     /// `io::ErrorKind` of the error built by [`error`]. Existing callers
     /// assert `InvalidData` for links and `PermissionDenied` for refusals;
     /// the rest are chosen to match what a plain failure would look like.
@@ -50,7 +82,9 @@ impl Reason {
             // The user moved or typed during delivery. Not `Interrupted`:
             // std and tokio read/write loops retry that kind silently, which
             // would swallow the error.
-            Self::MovedAway | Self::InputChanged => io::ErrorKind::Other,
+            Self::MovedAway | Self::InputChanged | Self::ReturnLost | Self::NotSent => {
+                io::ErrorKind::Other
+            }
             // Names that cannot be represented locally: bad input data.
             Self::PathTooLong => io::ErrorKind::InvalidInput,
             Self::ContainsLink => io::ErrorKind::InvalidData,
@@ -67,7 +101,9 @@ impl Reason {
             Self::NotAccepted => FailureKind::NotAccepted,
             Self::TargetElevated => FailureKind::TargetElevated,
             Self::PathTooLong => FailureKind::PathTooLong,
-            Self::ContainsLink | Self::PeerRefused => FailureKind::Other,
+            Self::ContainsLink | Self::PeerRefused | Self::ReturnLost | Self::NotSent => {
+                FailureKind::Other
+            }
         }
     }
 }
@@ -83,6 +119,8 @@ impl fmt::Display for Reason {
             Self::PathTooLong => "path too long",
             Self::ContainsLink => "archive contains a link",
             Self::PeerRefused => "peer does not send files to this device",
+            Self::ReturnLost => "files dragged back were lost on the way",
+            Self::NotSent => "target computer is not connected or not allowed to get files",
         };
         f.write_str(text)
     }
@@ -90,19 +128,34 @@ impl fmt::Display for Reason {
 
 /// Custom `io::Error` payload carrying a [`Reason`].
 #[derive(Debug)]
-struct ReasonError(Reason);
+struct ReasonError {
+    reason: Reason,
+    files_kept: bool,
+}
 
 impl fmt::Display for ReasonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.reason.fmt(f)
     }
 }
 
 impl std::error::Error for ReasonError {}
 
-/// Wrap an explicit reason in an `io::Error`.
+/// Wrap an explicit reason in an `io::Error`. For reasons why files could
+/// not be handed over, it also states that they are in the receive folder.
 pub(crate) fn error(reason: Reason) -> io::Error {
-    io::Error::new(reason.error_kind(), ReasonError(reason))
+    wrap(reason, reason.keeps_files())
+}
+
+/// Like [`error`], but the files are not kept anywhere.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn discarded(reason: Reason) -> io::Error {
+    wrap(reason, false)
+}
+
+fn wrap(reason: Reason, files_kept: bool) -> io::Error {
+    let payload = ReasonError { reason, files_kept };
+    io::Error::new(reason.error_kind(), payload)
 }
 
 /// Errors wrapped by callers (`io::Error::other(inner)`, `tempfile`'s path
@@ -130,9 +183,17 @@ fn chain(e: &io::Error) -> Vec<&(dyn std::error::Error + 'static)> {
 /// Recover the explicit reason from an error built by [`error`], also when
 /// it was wrapped by another error on the way up.
 pub(crate) fn reason_of(e: &io::Error) -> Option<Reason> {
-    chain(e)
-        .into_iter()
-        .find_map(|c| c.downcast_ref::<ReasonError>().map(|r| r.0))
+    payload(e).map(|p| p.reason)
+}
+
+/// Whether the user is told that the files are in the receive folder. They
+/// must stay there then, and must not in any other case.
+pub(crate) fn files_kept(e: &io::Error) -> bool {
+    payload(e).is_some_and(|p| p.files_kept)
+}
+
+fn payload(e: &io::Error) -> Option<&ReasonError> {
+    chain(e).into_iter().find_map(|c| c.downcast_ref())
 }
 
 /// Which system's numbering a raw OS error code uses. The same number means
@@ -164,11 +225,15 @@ pub(crate) fn classify_raw(os: OsCodes, code: i32) -> Option<FailureKind> {
             5 => Some(FailureKind::NotWritable),
             // ERROR_FILENAME_EXCED_RANGE
             206 => Some(FailureKind::PathTooLong),
+            // WSAENETRESET, WSAEHOSTDOWN: no `ErrorKind` of their own.
+            10052 | 10064 => Some(FailureKind::ConnectionLost),
             _ => None,
         },
         OsCodes::Unix => match code {
             // ENOSPC (same number on Linux and macOS)
             28 => Some(FailureKind::NoSpace),
+            // EHOSTDOWN on macOS, ENONET on Linux
+            64 => Some(FailureKind::ConnectionLost),
             _ => None,
         },
     }
@@ -180,6 +245,11 @@ fn classify_kind(kind: io::ErrorKind) -> Option<FailureKind> {
         K::StorageFull => Some(FailureKind::NoSpace),
         K::PermissionDenied => Some(FailureKind::NotWritable),
         K::TimedOut
+        | K::ConnectionRefused
+        | K::HostUnreachable
+        | K::NetworkUnreachable
+        | K::NetworkDown
+        | K::NotConnected
         | K::ConnectionReset
         | K::ConnectionAborted
         | K::UnexpectedEof
@@ -241,6 +311,8 @@ impl Reason {
             Self::PathTooLong => "path_too_long",
             Self::ContainsLink => "contains_link",
             Self::PeerRefused => "peer_refused",
+            Self::ReturnLost => "return_lost",
+            Self::NotSent => "not_sent",
         }
     }
 }
@@ -269,13 +341,36 @@ fn peer_phrase(peer: &str) -> String {
     }
 }
 
-/// `subject` is the quoted name or "N items", `peer` the display name.
-pub(crate) fn failure_text(
-    kind: FailureKind,
-    reason: Option<Reason>,
-    peer: &str,
-    subject: &str,
-) -> String {
+/// Notice for the failed transfer `e`. `subject` is the quoted name or
+/// "N items", `peer` the display name.
+pub(crate) fn failure_text(e: &io::Error, peer: &str, subject: &str) -> String {
+    let reason = reason_of(e);
+    if !files_kept(e) {
+        if let Some(text) = reason.and_then(|r| discarded_text(r, subject)) {
+            return text;
+        }
+    }
+    text_for(classify(e), reason, peer, subject)
+}
+
+/// Texts for drops on an app whose files are gone afterwards (macOS).
+fn discarded_text(reason: Reason, subject: &str) -> Option<String> {
+    let why = match reason {
+        Reason::MovedAway => {
+            "the app did not take it, and the cursor had left the drop position. Drag it in again"
+        }
+        Reason::InputChanged => {
+            "a click, key press or window change happened during the transfer. Drag it in again"
+        }
+        Reason::NotAccepted => {
+            "the app did not confirm receiving it. Check it before you try again"
+        }
+        _ => return None,
+    };
+    Some(format!("Did not put {subject} into the app: {why}"))
+}
+
+fn text_for(kind: FailureKind, reason: Option<Reason>, peer: &str, subject: &str) -> String {
     const SAVED: &str = "The files were saved to the receive folder";
     match (kind, reason) {
         (FailureKind::ConnectionLost, _) => format!(
@@ -308,6 +403,13 @@ pub(crate) fn failure_text(
         }
         (FailureKind::Other, Some(Reason::ContainsLink)) => format!(
             "Did not transfer {subject}: it contains symbolic links, which dragging can't carry. Use copy and paste instead"
+        ),
+        (FailureKind::Other, Some(Reason::ReturnLost)) => format!(
+            "Did not receive {subject} dragged back to this computer. Drag again, or use copy and paste"
+        ),
+        (FailureKind::Other, Some(Reason::NotSent)) => format!(
+            "Did not send {subject} to {}: it is not connected, or sending files to it is turned off",
+            peer_phrase(peer)
         ),
         (FailureKind::Other, _) => {
             format!("Did not receive {subject}: see the RoamKey log for details")
@@ -355,18 +457,28 @@ fn links(count: u32) -> String {
     }
 }
 
-/// Windows receiving a paste (D15).
-pub(crate) fn links_skipped_text(count: u32) -> String {
+/// Windows receiving a paste (D15). `others`: something else was received.
+pub(crate) fn links_skipped_text(count: u32, others: bool) -> String {
+    let rest = if others {
+        "; the other files were received"
+    } else {
+        ""
+    };
     format!(
-        "{} not transferred (symbolic links can't be sent to Windows); the other files were received",
+        "{} not transferred (symbolic links can't be sent to Windows){rest}",
         links(count)
     )
 }
 
 /// Windows as the source of a paste, shown on the source (D15).
-pub(crate) fn links_not_sent_text(count: u32) -> String {
+pub(crate) fn links_not_sent_text(count: u32, others: bool) -> String {
+    let rest = if others {
+        "; the other files were sent"
+    } else {
+        ""
+    };
     format!(
-        "{} not sent (symbolic links and junctions can't be sent to other computers); the other files were sent",
+        "{} not sent (symbolic links and junctions can't be sent to other computers){rest}",
         links(count)
     )
 }
@@ -448,7 +560,7 @@ mod tests {
 
     use super::*;
 
-    const ALL: [(Reason, io::ErrorKind, FailureKind); 8] = [
+    const ALL: [(Reason, io::ErrorKind, FailureKind); 10] = [
         (
             Reason::CannotDropHere,
             io::ErrorKind::PermissionDenied,
@@ -489,6 +601,8 @@ mod tests {
             io::ErrorKind::PermissionDenied,
             FailureKind::Other,
         ),
+        (Reason::ReturnLost, io::ErrorKind::Other, FailureKind::Other),
+        (Reason::NotSent, io::ErrorKind::Other, FailureKind::Other),
     ];
 
     #[test]
@@ -561,6 +675,11 @@ mod tests {
     fn error_kinds_map_to_categories() {
         use io::ErrorKind as K;
         for k in [
+            K::ConnectionRefused,
+            K::HostUnreachable,
+            K::NetworkUnreachable,
+            K::NetworkDown,
+            K::NotConnected,
             K::TimedOut,
             K::ConnectionReset,
             K::ConnectionAborted,
@@ -605,6 +724,10 @@ mod tests {
         assert_eq!(classify_raw(OsCodes::Unix, 5), None);
         assert_eq!(classify_raw(OsCodes::Unix, 112), None);
         assert_eq!(classify_raw(OsCodes::Unix, 206), None);
+        let lost = Some(FailureKind::ConnectionLost);
+        assert_eq!(classify_raw(OsCodes::Unix, 64), lost);
+        assert_eq!(classify_raw(OsCodes::Windows, 64), None);
+        assert_eq!(classify_raw(OsCodes::Windows, 10064), lost);
     }
 
     #[test]
@@ -649,25 +772,52 @@ mod tests {
         ];
         let mut seen = HashSet::new();
         for k in kinds {
-            let t = failure_text(k, None, "Mac", "\u{201c}a.txt\u{201d}");
+            let t = text_for(k, None, "Mac", "\u{201c}a.txt\u{201d}");
             assert!(!t.is_empty());
             assert!(seen.insert(t), "{k:?} repeats another text");
         }
         assert_eq!(
-            failure_text(ConnectionLost, None, "Mac", "\u{201c}a.txt\u{201d}"),
+            text_for(ConnectionLost, None, "Mac", "\u{201c}a.txt\u{201d}"),
             "Did not receive \u{201c}a.txt\u{201d}: the connection to \u{201c}Mac\u{201d} was lost"
         );
-        assert!(failure_text(ConnectionLost, None, "", "3 items").contains("another computer"));
+        assert!(text_for(ConnectionLost, None, "", "3 items").contains("another computer"));
         assert_ne!(
-            failure_text(CannotDropHere, Some(Reason::MovedAway), "", ""),
-            failure_text(CannotDropHere, Some(Reason::InputChanged), "", "")
+            text_for(CannotDropHere, Some(Reason::MovedAway), "", ""),
+            text_for(CannotDropHere, Some(Reason::InputChanged), "", "")
         );
+    }
+
+    #[test]
+    fn saved_files_are_mentioned_exactly_when_they_are_kept() {
+        let text = |e: &io::Error| failure_text(e, "Mac", "3 items");
+        for (reason, ..) in ALL {
+            let e = error(reason);
+            assert_eq!(files_kept(&e), reason.keeps_files(), "{reason:?}");
+            assert_eq!(text(&e).contains("saved"), files_kept(&e), "{reason:?}");
+        }
+        for reason in [Reason::InputChanged, Reason::MovedAway, Reason::NotAccepted] {
+            let e = discarded(reason);
+            assert_eq!(reason_of(&e), Some(reason));
+            assert_eq!(classify(&e), reason.kind());
+            assert!(!files_kept(&e) && !files_kept(&io::Error::other(e)));
+            let t = text(&discarded(reason));
+            assert!(t.contains("3 items") && !t.contains("saved"), "{t}");
+            assert_ne!(t, text(&io::Error::other("x")));
+        }
+        assert!(!files_kept(&io::Error::other("x")));
+        assert!(files_kept(&io::Error::other(error(Reason::NotAccepted))));
+    }
+
+    #[test]
+    fn a_refusal_by_the_peer_is_not_a_missing_permission_here() {
+        let t = failure_text(&error(Reason::PeerRefused), "Mac", "3 items");
+        assert!(!t.contains("permission"), "{t}");
     }
 
     #[test]
     fn contains_link_text_names_the_cause() {
         assert_eq!(Reason::ContainsLink.kind(), FailureKind::Other);
-        let t = failure_text(
+        let t = text_for(
             FailureKind::Other,
             Some(Reason::ContainsLink),
             "Mac",
@@ -675,7 +825,7 @@ mod tests {
         );
         assert!(t.contains("symbolic links"), "{t}");
         assert!(t.contains("copy and paste"), "{t}");
-        assert_ne!(t, failure_text(FailureKind::Other, None, "Mac", "3 items"));
+        assert_ne!(t, text_for(FailureKind::Other, None, "Mac", "3 items"));
     }
 
     #[test]
@@ -693,10 +843,14 @@ mod tests {
 
     #[test]
     fn link_counts_use_singular_and_plural() {
-        assert!(links_skipped_text(1).starts_with("1 link was not"));
-        assert!(links_skipped_text(4).starts_with("4 links were not"));
-        assert!(links_not_sent_text(2).contains("junctions"));
-        assert!(links_not_sent_text(1).starts_with("1 link was not sent"));
+        assert!(links_skipped_text(1, true).starts_with("1 link was not"));
+        assert!(links_skipped_text(4, true).starts_with("4 links were not"));
+        assert!(links_not_sent_text(2, true).contains("junctions"));
+        assert!(links_not_sent_text(1, true).starts_with("1 link was not sent"));
+        // Nothing else to mention when everything was a link.
+        assert!(links_skipped_text(1, true).contains("other files"));
+        assert!(!links_skipped_text(1, false).contains("other files"));
+        assert!(!links_not_sent_text(1, false).contains("other files"));
     }
 
     fn renames(n: usize, name: impl Fn(usize) -> String) -> Vec<names::Rename> {

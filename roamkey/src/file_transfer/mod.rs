@@ -23,18 +23,14 @@
 
 pub(crate) mod archive;
 #[cfg(any(target_os = "macos", windows))]
-#[cfg_attr(windows, allow(dead_code))] // 005-R3
 pub(crate) mod drag;
-#[allow(dead_code)] // 005-R3
 pub(crate) mod failure;
-#[allow(dead_code)] // 005-R3
+#[cfg(any(windows, test))]
 pub(crate) mod helper_proto;
-#[allow(dead_code)] // 005-R3
 pub(crate) mod names;
 pub(crate) mod paste_filter;
 pub(crate) mod tls;
 #[cfg(windows)]
-#[allow(dead_code)] // 005-R3
 pub(crate) mod win_helper;
 
 use std::collections::{HashMap, VecDeque};
@@ -60,7 +56,8 @@ use tokio_rustls::{TlsAcceptor, TlsConnector};
 use tokio_util::sync::{CancellationToken, WaitForCancellationFutureOwned};
 use webrtc_dtls::crypto::Certificate;
 
-use self::archive::Progress;
+use self::archive::{Progress, Unpacked};
+use self::failure::FailureKind;
 use self::tls::AuthorizedPeers;
 use crate::notify::{TestRecord, notify, test_log};
 
@@ -74,6 +71,15 @@ const STATUS_UNKNOWN: u8 = 1;
 const STATUS_DENIED: u8 = 2;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// A transfer with no data for this long has lost its connection (D11).
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Same, for the first data of an archive: the source computer may be
+/// asking its user for access to the files (see `archive::write_archive`).
+const FIRST_DATA_TIMEOUT: Duration = Duration::from_secs(120);
+/// Same, for data the peer doesn't take. The sender can't tell a lost
+/// connection from a receiver whose disk is slow, and the receiver finds
+/// out by itself, so this only bounds how long a dead stream is held.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(300);
 /// How long a pull waits for the upstream to dial back, per attempt.
 const PUSH_WAIT: Duration = Duration::from_secs(4);
 const PULL_ATTEMPTS: usize = 3;
@@ -107,21 +113,27 @@ pub(crate) enum TransferEvent {
         offer_id: u64,
         token: u64,
     },
-    /// An offer was downloaded into `paths`; put them on the pasteboard
-    /// and, if `paste`, replay ⌘V.
-    Staged {
-        offer_id: u64,
-        paths: Vec<PathBuf>,
-        paste: bool,
-    },
+    /// An offer was downloaded. If [`FileTransfer::claim`] agrees, hand it
+    /// to [`FileTransfer::publish`].
+    Staged { offer_id: u64, files: StagedFiles },
     /// ⌘V was intercepted while an offer is armed; the service should
     /// call [`FileTransfer::start_download`].
     PasteRequested,
-    /// Downloading `offer_id` failed; ⌘V should paste normally again.
+    /// Downloading `offer_id` failed or gave nothing to paste; ⌘V should
+    /// paste normally again.
     Failed { offer_id: u64 },
     /// Files copied here are ready to announce, unless a newer local copy
     /// happened since (see [`FileTransfer::is_current_local`]).
     LocalOffer { generation: u64, offer: FileOffer },
+}
+
+/// Downloaded files on their way to the clipboard.
+#[derive(Debug)]
+pub(crate) struct StagedFiles {
+    pub(crate) paths: Vec<PathBuf>,
+    /// Replay the paste key: the user is still waiting for it.
+    paste: bool,
+    notices: Notices,
 }
 
 type BoxedRead = Box<dyn AsyncRead + Send + Unpin>;
@@ -319,6 +331,173 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Tracked<S> {
     }
 }
 
+/// Fails with `TimedOut` when the peer stops moving data. Only time spent
+/// waiting for the peer counts: not the pauses between reads (a slow disk
+/// here, or in a relay the other connection).
+struct Idle<S> {
+    inner: S,
+    limits: IdleLimits,
+    /// Until data arrives, [`IdleLimits::first`] applies.
+    first: bool,
+    reading: Stall,
+    writing: Stall,
+}
+
+#[derive(Clone, Copy)]
+struct IdleLimits {
+    read: Duration,
+    first: Duration,
+    write: Duration,
+}
+
+impl Default for IdleLimits {
+    fn default() -> Self {
+        Self {
+            read: IDLE_TIMEOUT,
+            first: FIRST_DATA_TIMEOUT,
+            write: WRITE_TIMEOUT,
+        }
+    }
+}
+
+impl<S> Idle<S> {
+    fn new(inner: S, limits: IdleLimits) -> Self {
+        Self {
+            inner,
+            limits,
+            first: false,
+            reading: Stall::new(),
+            writing: Stall::new(),
+        }
+    }
+
+    /// The peer goes on with an archive, which may take it a while.
+    fn expect_archive(&mut self) {
+        self.first = true;
+    }
+}
+
+/// One direction waiting for the peer.
+struct Stall {
+    waiting: bool,
+    timer: Pin<Box<tokio::time::Sleep>>,
+}
+
+impl Stall {
+    fn new() -> Self {
+        Self {
+            waiting: false,
+            timer: Box::pin(tokio::time::sleep(Duration::ZERO)),
+        }
+    }
+
+    /// Pass `result` on, or an error if it has been pending for `limit`.
+    fn check<T>(
+        &mut self,
+        cx: &mut Context<'_>,
+        limit: Duration,
+        result: Poll<io::Result<T>>,
+    ) -> Poll<io::Result<T>> {
+        if result.is_ready() {
+            self.waiting = false;
+            return result;
+        }
+        if !self.waiting {
+            self.waiting = true;
+            let deadline = tokio::time::Instant::now() + limit;
+            self.timer.as_mut().reset(deadline);
+        }
+        self.timer.as_mut().poll(cx).map(|()| {
+            Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("no data moved for {limit:?}"),
+            ))
+        })
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Idle<S> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut this.inner).poll_read(cx, buf);
+        let limit = if this.first {
+            this.limits.first
+        } else {
+            this.limits.read
+        };
+        if result.is_ready() {
+            this.first = false;
+        }
+        this.reading.check(cx, limit, result)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Idle<S> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut this.inner).poll_write(cx, buf);
+        this.writing.check(cx, this.limits.write, result)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut this.inner).poll_flush(cx);
+        this.writing.check(cx, this.limits.write, result)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut this.inner).poll_shutdown(cx);
+        this.writing.check(cx, this.limits.write, result)
+    }
+}
+
+/// Remembers whether writing failed, to tell a peer that went away from
+/// files that can't be read.
+struct Outgoing<'a, W> {
+    inner: &'a mut W,
+    failed: bool,
+}
+
+impl<W> Outgoing<'_, W> {
+    fn note<T>(&mut self, result: Poll<io::Result<T>>) -> Poll<io::Result<T>> {
+        self.failed |= matches!(result, Poll::Ready(Err(_)));
+        result
+    }
+}
+
+impl<W: AsyncWrite + Unpin> AsyncWrite for Outgoing<'_, W> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut *this.inner).poll_write(cx, buf);
+        this.note(result)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut *this.inner).poll_flush(cx);
+        this.note(result)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let result = Pin::new(&mut *this.inner).poll_shutdown(cx);
+        this.note(result)
+    }
+}
+
 /// State shared between the service and spawned transfer tasks.
 struct PendingPush {
     expected: Option<String>,
@@ -334,12 +513,19 @@ struct Ctx {
     events: UnboundedSender<TransferEvent>,
     /// Every dialed or accepted transfer stream, by peer.
     streams: Arc<Mutex<ActiveStreams>>,
+    /// Last complete download: Explorer or Finder may still be copying from it.
+    last_staged: Mutex<Option<PathBuf>>,
+    limits: IdleLimits,
+    /// Where notices of transfers go.
+    out: Output,
 }
 
 impl Ctx {
     fn new(
         cert: Certificate,
         authorized: AuthorizedPeers,
+        limits: IdleLimits,
+        out: Output,
     ) -> (Arc<Self>, UnboundedReceiver<TransferEvent>) {
         let (events, event_rx) = unbounded_channel();
         let ctx = Arc::new(Ctx {
@@ -351,14 +537,32 @@ impl Ctx {
             drags: Default::default(),
             events,
             streams: Default::default(),
+            last_staged: Default::default(),
+            limits,
+            out,
         });
         (ctx, event_rx)
     }
 
     /// Register `stream` as a transfer with the peer `fingerprint`.
-    fn track<S>(&self, stream: S, fingerprint: &str) -> Tracked<S> {
-        Tracked::new(stream, fingerprint, self.streams.clone())
+    fn track<S>(&self, stream: S, fingerprint: &str) -> Idle<Tracked<S>> {
+        let stream = Tracked::new(stream, fingerprint, self.streams.clone());
+        Idle::new(stream, self.limits)
     }
+
+    /// Notices about files from the computer called `peer`.
+    fn notices(&self, peer: String) -> Notices {
+        Notices::new(peer, self.out.clone())
+    }
+}
+
+/// A peer's offer that the next paste downloads.
+#[derive(Clone)]
+struct ArmedOffer {
+    offer: FileOffer,
+    upstream: Upstream,
+    /// Display name of the computer the files were copied on.
+    peer: String,
 }
 
 pub(crate) struct FileTransfer {
@@ -370,7 +574,8 @@ pub(crate) struct FileTransfer {
     event_rx: UnboundedReceiver<TransferEvent>,
     paste_rx: UnboundedReceiver<()>,
     listener: Option<JoinHandle<()>>,
-    armed: Option<(FileOffer, Upstream)>,
+    armed: Option<ArmedOffer>,
+    clipboard: ClipboardTarget,
     downloading: Arc<AtomicBool>,
     /// Bumped on every local copy; a file offer still being summarized
     /// is dropped if a newer local copy happened meanwhile.
@@ -379,14 +584,20 @@ pub(crate) struct FileTransfer {
 
 impl FileTransfer {
     pub(crate) fn new(cert: Certificate, authorized: AuthorizedPeers, port: u16) -> Self {
-        let (ctx, event_rx) = Ctx::new(cert, authorized);
+        let (ctx, event_rx) = Ctx::new(cert, authorized, Default::default(), Default::default());
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("roamkey-xfer")
             .enable_all()
             .build()
             .expect("failed to build file transfer runtime");
-        runtime.spawn_blocking(|| cleanup_staging(None));
+        runtime.spawn_blocking(|| {
+            if let Some(root) = staging_root() {
+                cleanup_staging(&root, None);
+            }
+        });
+        #[cfg(windows)]
+        runtime.spawn_blocking(drag::cleanup_pending);
         let mut this = Self {
             ctx,
             runtime: Some(runtime),
@@ -394,6 +605,7 @@ impl FileTransfer {
             paste_rx: input_capture::paste_hook::subscribe(),
             listener: None,
             armed: None,
+            clipboard: ClipboardTarget::from_env(),
             downloading: Default::default(),
             local_generation: 0,
         };
@@ -422,8 +634,7 @@ impl FileTransfer {
         };
         let ctx = self.ctx.clone();
         self.listener = Some(self.rt().spawn(async move {
-            // `[::]` is dual-stack on macOS/Linux by default.
-            let listener = match TcpListener::bind(("::", port)).await {
+            let listener = match listen_dual_stack(port) {
                 Ok(l) => l,
                 Err(_) => match TcpListener::bind(("0.0.0.0", port)).await {
                     Ok(l) => l,
@@ -501,8 +712,13 @@ impl FileTransfer {
     /// A peer offered files: remember where to pull them from and, where
     /// this device can paste files, make the next ⌘V download them.
     /// Elsewhere the offer is only kept for relaying and the paste key is
-    /// left alone.
-    pub(crate) fn offer_remote(&mut self, offer: FileOffer, upstream: Upstream) -> RemoteOffer {
+    /// left alone. `peer` names the computer the files were copied on.
+    pub(crate) fn offer_remote(
+        &mut self,
+        offer: FileOffer,
+        upstream: Upstream,
+        peer: String,
+    ) -> RemoteOffer {
         let outcome = self.ctx.offers.lock().expect("lock").register_remote(
             offer.id,
             upstream.clone(),
@@ -511,7 +727,11 @@ impl FileTransfer {
         match outcome {
             RemoteOffer::Armed => {
                 log::info!("clipboard now holds remote {offer}; next ⌘V downloads it");
-                self.armed = Some((offer, upstream));
+                self.armed = Some(ArmedOffer {
+                    offer,
+                    upstream,
+                    peer,
+                });
                 input_capture::paste_hook::set_armed(true);
             }
             RemoteOffer::Unsupported { .. } => {
@@ -540,7 +760,7 @@ impl FileTransfer {
 
     /// The user pressed ⌘V while an offer is armed: download it.
     pub(crate) fn start_download(&mut self) {
-        let Some((offer, upstream)) = self.armed.clone() else {
+        let Some(armed) = self.armed.clone() else {
             log::debug!("paste requested with no pending offer");
             return;
         };
@@ -551,50 +771,32 @@ impl FileTransfer {
         let ctx = self.ctx.clone();
         let downloading = self.downloading.clone();
         self.rt().spawn(async move {
-            let started = Instant::now();
-            if offer.total_bytes >= NOTIFY_START_BYTES {
-                notify(&format!(
-                    "Receiving {} ({})…",
-                    describe(&offer),
-                    human_bytes(offer.total_bytes)
-                ));
-            }
-            match download(&ctx, &offer, &upstream).await {
-                Ok(paths) => {
-                    let elapsed = started.elapsed();
-                    log::info!(
-                        "received {} ({} bytes) in {:.1}s",
-                        describe(&offer),
-                        offer.total_bytes,
-                        elapsed.as_secs_f64()
-                    );
-                    let paste = elapsed < AUTO_PASTE_WINDOW;
-                    if !paste {
-                        notify(&format!("{} ready — press ⌘V to paste", describe(&offer)));
-                    }
-                    let _ = ctx.events.send(TransferEvent::Staged {
-                        offer_id: offer.id,
-                        paths,
-                        paste,
-                    });
-                }
-                Err(e) => {
-                    log::warn!("failed to receive {offer}: {e}");
-                    notify(&format!("Failed to receive {}: {e}", describe(&offer)));
-                    // Give ⌘V back to the user rather than eating it forever.
-                    let _ = ctx
-                        .events
-                        .send(TransferEvent::Failed { offer_id: offer.id });
-                }
-            }
+            let event = run_download(&ctx, armed, staging_root()).await;
+            let _ = ctx.events.send(event);
             downloading.store(false, Ordering::SeqCst);
         });
+    }
+
+    /// Whether the downloaded `offer_id` may still go to the clipboard. It
+    /// may not once something else was copied, here or on a peer.
+    pub(crate) fn claim(&mut self, offer_id: u64) -> bool {
+        let current = self.armed.as_ref().is_some_and(|a| a.offer.id == offer_id);
+        self.finished(offer_id);
+        current
+    }
+
+    /// Put downloaded files on the clipboard and paste them if the user is
+    /// still waiting. In the background: Windows may take a while.
+    pub(crate) fn publish(&self, files: StagedFiles) {
+        let target = self.clipboard.clone();
+        self.rt()
+            .spawn_blocking(move || publish_staged(&target, &mut SystemClipboard, files));
     }
 
     /// A download of `offer_id` ended (staged or failed); stop
     /// intercepting if it is still the armed offer.
     pub(crate) fn finished(&mut self, offer_id: u64) {
-        if self.armed.as_ref().is_some_and(|(o, _)| o.id == offer_id) {
+        if self.armed.as_ref().is_some_and(|a| a.offer.id == offer_id) {
             self.disarm();
         }
     }
@@ -642,6 +844,21 @@ impl Drop for FileTransfer {
     }
 }
 
+/// Listen on `[::]:port` accepting IPv4 too. Windows defaults to
+/// IPV6_V6ONLY, so it must be cleared explicitly. Needs a tokio runtime.
+fn listen_dual_stack(port: u16) -> io::Result<TcpListener> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let socket = Socket::new(Domain::IPV6, Type::STREAM, Some(Protocol::TCP))?;
+    socket.set_only_v6(false)?;
+    // Like tokio's bind; on Windows it would allow port hijacking.
+    #[cfg(unix)]
+    socket.set_reuse_address(true)?;
+    socket.set_nonblocking(true)?;
+    socket.bind(&SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, port)).into())?;
+    socket.listen(1024)?;
+    TcpListener::from_std(socket.into())
+}
+
 async fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>, acceptor: TlsAcceptor) {
     loop {
         let (stream, addr) = match listener.accept().await {
@@ -652,6 +869,8 @@ async fn accept_loop(listener: TcpListener, ctx: Arc<Ctx>, acceptor: TlsAcceptor
                 continue;
             }
         };
+        // Dual-stack peers show up as `::ffff:a.b.c.d`.
+        let addr = SocketAddr::new(addr.ip().to_canonical(), addr.port());
         let ctx = ctx.clone();
         let acceptor = acceptor.clone();
         tokio::spawn(async move {
@@ -675,26 +894,206 @@ async fn push(
     serve_offer(ctx, offer_id, &mut stream).await
 }
 
-fn describe(offer: &FileOffer) -> String {
-    match (offer.file_count, offer.names.as_slice()) {
-        (1, [name]) => format!("\"{name}\""),
-        (n, _) => format!("{n} files"),
+/// Download an armed offer into a directory in `root`; the event tells the
+/// service how it went.
+async fn run_download(ctx: &Arc<Ctx>, armed: ArmedOffer, root: Option<PathBuf>) -> TransferEvent {
+    let ArmedOffer {
+        offer,
+        upstream,
+        peer,
+    } = armed;
+    let started = Instant::now();
+    let notices = ctx.notices(peer);
+    notices.set_subject(offer_subject(&offer));
+    if offer.total_bytes >= NOTIFY_START_BYTES {
+        notices.receiving(None, Some(offer.total_bytes));
+    }
+    let unpacked = match download(ctx, &offer, &upstream, root).await {
+        Ok(unpacked) => unpacked,
+        Err(e) => {
+            log::warn!("failed to receive {offer}: {e}");
+            let e = match failure::classify(&e) {
+                // Would read as "no permission for the folder you dropped into".
+                FailureKind::NotWritable => io::Error::other(e.to_string()),
+                _ => e,
+            };
+            notices.failed(&e);
+            // Give ⌘V back to the user rather than eating it forever.
+            return TransferEvent::Failed { offer_id: offer.id };
+        }
+    };
+    let elapsed = started.elapsed();
+    log::info!("received {offer} in {:.1}s", elapsed.as_secs_f64());
+    conclude_download(offer.id, unpacked, elapsed, notices)
+}
+
+fn conclude_download(
+    offer_id: u64,
+    unpacked: Unpacked,
+    elapsed: Duration,
+    notices: Notices,
+) -> TransferEvent {
+    let (paths, skipped_links) = (unpacked.roots, unpacked.skipped_links);
+    if paths.is_empty() && skipped_links == 0 {
+        notices.failed(&io::Error::other("nothing was sent"));
+        return TransferEvent::Failed { offer_id };
+    }
+    notices.delivered(paths.len(), &unpacked.renames, skipped_links);
+    if paths.is_empty() {
+        // Nothing but links: leave the clipboard alone.
+        return TransferEvent::Failed { offer_id };
+    }
+    let files = StagedFiles {
+        paths,
+        paste: elapsed < AUTO_PASTE_WINDOW,
+        notices,
+    };
+    TransferEvent::Staged { offer_id, files }
+}
+
+/// "“name”" for a single copied entry, "N items" for more.
+fn offer_subject(offer: &FileOffer) -> String {
+    match offer.names.as_slice() {
+        [] => UNKNOWN_SUBJECT.to_owned(),
+        [name] => quoted(name),
+        names => format!("{} items", names.len()),
     }
 }
 
+/// Where downloaded files are put for pasting.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ClipboardTarget {
+    /// L04.
+    Disabled,
+    /// L10: this directory stands in for the clipboard, and no key is sent.
+    Fake(PathBuf),
+    System,
+}
+
+impl ClipboardTarget {
+    fn from_env() -> Self {
+        Self::choose(
+            input_emulation::clipboard::clipboard_disabled_by_env(),
+            std::env::var_os("ROAMKEY_FAKE_CLIPBOARD"),
+        )
+    }
+
+    fn choose(disabled: bool, fake: Option<std::ffi::OsString>) -> Self {
+        match fake.filter(|dir| !dir.is_empty()) {
+            _ if disabled => Self::Disabled,
+            Some(dir) => Self::Fake(dir.into()),
+            None => Self::System,
+        }
+    }
+}
+
+/// The desktop's clipboard and keyboard, replaced in tests.
+trait PasteDesktop {
+    fn write(&mut self, paths: &[PathBuf]) -> Result<(), String>;
+    /// Press the paste key in the focused program.
+    fn paste(&mut self) -> Result<(), String>;
+}
+
+struct SystemClipboard;
+
+#[cfg(target_os = "macos")]
+impl PasteDesktop for SystemClipboard {
+    fn write(&mut self, paths: &[PathBuf]) -> Result<(), String> {
+        input_capture::pasteboard_files::write_file_urls(paths)
+    }
+    fn paste(&mut self) -> Result<(), String> {
+        input_capture::pasteboard_files::post_paste_shortcut()
+    }
+}
+
+#[cfg(windows)]
+impl PasteDesktop for SystemClipboard {
+    fn write(&mut self, paths: &[PathBuf]) -> Result<(), String> {
+        input_capture::windows_clipboard::write_file_list(paths)
+    }
+    fn paste(&mut self) -> Result<(), String> {
+        input_capture::windows_clipboard::post_paste_shortcut()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+impl PasteDesktop for SystemClipboard {
+    fn write(&mut self, _: &[PathBuf]) -> Result<(), String> {
+        Err("not supported on this system".into())
+    }
+    fn paste(&mut self) -> Result<(), String> {
+        Err("not supported on this system".into())
+    }
+}
+
+/// Blocking. `desktop` is only touched for [`ClipboardTarget::System`].
+fn publish_staged(target: &ClipboardTarget, desktop: &mut dyn PasteDesktop, files: StagedFiles) {
+    let StagedFiles {
+        paths,
+        paste,
+        notices,
+    } = files;
+    let written = match target {
+        ClipboardTarget::Disabled => return,
+        ClipboardTarget::Fake(dir) => write_fake_files(dir, &paths),
+        ClipboardTarget::System => desktop.write(&paths),
+    };
+    if let Err(e) = written {
+        // The paste key would paste whatever was copied before.
+        log::warn!("failed to put received files on the clipboard: {e}");
+        notices.failed(&io::Error::other(e));
+        return;
+    }
+    if paste {
+        let pasted = match target {
+            ClipboardTarget::System => desktop.paste(),
+            _ => Ok(()),
+        };
+        match pasted {
+            Ok(()) => return notices.record(TestRecord::PasteReplayed),
+            Err(e) => log::warn!("failed to replay the paste key: {e}"),
+        }
+    }
+    notices.paste_ready();
+}
+
+/// `<dir>/files`, one path per line. Replaced as a whole, because it is
+/// being polled.
+fn write_fake_files(dir: &Path, paths: &[PathBuf]) -> Result<(), String> {
+    let mut text = String::new();
+    for path in paths {
+        text.push_str(path.to_str().ok_or("path is not Unicode")?);
+        text.push('\n');
+    }
+    std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(dir.join("files.new"), text))
+        .and_then(|()| std::fs::rename(dir.join("files.new"), dir.join("files")))
+        .map_err(|e| e.to_string())
+}
+
+/// Files dragged back to this computer from a peer could not be taken
+/// along, and the peer has ended its own drag already. Tell the user.
+#[cfg(any(target_os = "macos", windows))]
+pub(crate) fn notify_return_lost() {
+    let notices = Notices::new(String::new(), Output::default());
+    notices.failed(&failure::error(failure::Reason::ReturnLost));
+}
+
 /// Subject of a notice when the contents aren't known (yet).
-#[allow(dead_code)] // 005-R3
 const UNKNOWN_SUBJECT: &str = "the files";
 
 /// "“name”" for one received entry, "N items" for more.
-#[allow(dead_code)] // 005-R3
 fn subject_of(paths: &[PathBuf]) -> String {
+    match paths {
+        [path] => quoted(&path.file_name().unwrap_or_default().to_string_lossy()),
+        _ => format!("{} items", paths.len()),
+    }
+}
+
+/// `name` in quotes, shortened: notices are cut at the end, where they say
+/// what went wrong.
+fn quoted(name: &str) -> String {
     const MAX_CHARS: usize = 40;
-    let [path] = paths else {
-        return format!("{} items", paths.len());
-    };
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    // Notices are cut at the end, where they say what went wrong.
     if name.chars().count() > MAX_CHARS {
         let short: String = name.chars().take(MAX_CHARS - 1).collect();
         format!("\u{201c}{short}\u{2026}\u{201d}")
@@ -705,8 +1104,7 @@ fn subject_of(paths: &[PathBuf]) -> String {
 
 /// Where notices and L11 records go. Tests capture them, because they must
 /// neither show banners nor write to a log that another test has set up.
-#[derive(Clone, Default)]
-#[allow(dead_code)] // 005-R3
+#[derive(Clone, Debug, Default)]
 pub(crate) enum Output {
     #[default]
     Desktop,
@@ -715,13 +1113,12 @@ pub(crate) enum Output {
 }
 
 #[cfg(test)]
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(crate) struct Captured {
     pub(crate) texts: Vec<String>,
     pub(crate) records: Vec<TestRecord>,
 }
 
-#[allow(dead_code)] // 005-R3
 impl Output {
     fn text(&self, text: &str) {
         match self {
@@ -748,7 +1145,7 @@ impl Output {
 
 /// What the user gets to see about one transfer. Every notice is also
 /// recorded in the L11 log, by category and count only.
-#[allow(dead_code)] // 005-R3
+#[derive(Debug)]
 pub(crate) struct Notices {
     /// Display name of the computer the files come from; may be empty.
     peer: String,
@@ -756,29 +1153,28 @@ pub(crate) struct Notices {
     out: Output,
 }
 
-#[allow(dead_code)] // 005-R3
 impl Notices {
-    pub(crate) fn new(peer: String) -> Self {
+    fn new(peer: String, out: Output) -> Self {
         Self {
             peer,
             subject: Mutex::new(UNKNOWN_SUBJECT.to_owned()),
-            out: Output::default(),
+            out,
         }
     }
 
     #[cfg(test)]
     pub(crate) fn captured(peer: &str) -> (Self, Arc<Mutex<Captured>>) {
         let (out, seen) = Output::captured();
-        let notices = Self {
-            out,
-            ..Self::new(peer.to_owned())
-        };
-        (notices, seen)
+        (Self::new(peer.to_owned(), out), seen)
     }
 
     /// What a failure from now on is about.
-    fn set_subject(&self, paths: &[PathBuf]) {
-        *self.subject.lock().expect("lock") = subject_of(paths);
+    fn set_subject(&self, subject: String) {
+        *self.subject.lock().expect("lock") = subject;
+    }
+
+    fn subject(&self) -> String {
+        self.subject.lock().expect("lock").clone()
     }
 
     fn record(&self, record: TestRecord) {
@@ -786,20 +1182,44 @@ impl Notices {
     }
 
     fn notice(&self, kind: &'static str, text: &str) {
+        self.counted(kind, None, text);
+    }
+
+    fn counted(&self, kind: &'static str, count: Option<u32>, text: &str) {
         self.out.text(text);
         self.record(TestRecord::Notice {
             kind,
-            count: None,
+            count,
             listed: None,
             more: None,
         });
     }
 
-    /// A large transfer has started.
-    fn receiving(&self, subject: &str, bytes: Option<u64>) {
+    /// A large transfer has started. `arriving` is what can be told about
+    /// its contents if they weren't known beforehand.
+    fn receiving(&self, arriving: Option<String>, bytes: Option<u64>) {
         self.record(TestRecord::Receiving);
-        let text = failure::receiving_text(&self.peer, subject, bytes);
+        let subject = Some(self.subject())
+            .filter(|known| known != UNKNOWN_SUBJECT)
+            .or(arriving)
+            .unwrap_or_else(|| UNKNOWN_SUBJECT.to_owned());
+        let text = failure::receiving_text(&self.peer, &subject, bytes);
         self.notice("receiving", &text);
+    }
+
+    fn paste_ready(&self) {
+        self.notice("paste_ready", &failure::paste_ready_text(&self.subject()));
+    }
+
+    /// On the computer the files come from.
+    fn send_failed(&self) {
+        self.notice("send_failed", &failure::send_failed_text(&self.subject()));
+    }
+
+    /// On the computer the files come from.
+    fn links_not_sent(&self, count: u32, others: bool) {
+        let text = failure::links_not_sent_text(count, others);
+        self.counted("links_not_sent", Some(count), &text);
     }
 
     fn renamed(&self, renames: &[names::Rename]) {
@@ -823,6 +1243,10 @@ impl Notices {
             skipped_links,
         });
         self.renamed(renames);
+        if skipped_links > 0 {
+            let text = failure::links_skipped_text(skipped_links, count > 0);
+            self.counted("links_skipped", Some(skipped_links), &text);
+        }
     }
 
     fn failed(&self, e: &io::Error) {
@@ -831,41 +1255,34 @@ impl Notices {
             kind: kind.name(),
             reason: reason.map(failure::Reason::name),
         });
-        let subject = self.subject.lock().expect("lock").clone();
-        let text = failure::failure_text(kind, reason, &self.peer, &subject);
+        let text = failure::failure_text(e, &self.peer, &self.subject());
         self.notice("failed", &text);
     }
 }
 
-fn human_bytes(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
-    }
+/// Files this program keeps between runs only for convenience.
+fn cache_root() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    let root = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/RoamKey");
+    #[cfg(windows)]
+    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join("RoamKey")
+        .join("Cache");
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let root = std::env::temp_dir().join("roamkey");
+    root.is_absolute().then_some(root)
 }
 
 /// Root of staged downloads.
 fn staging_root() -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
-    let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/RoamKey");
-    #[cfg(not(target_os = "macos"))]
-    let base = std::env::temp_dir().join("roamkey");
-    Some(base.join("received"))
+    Some(cache_root()?.join("received"))
 }
 
 /// Remove staged downloads except `keep`. Staged files stay on disk until
-/// the next download (or restart) so repeated pastes keep working.
-fn cleanup_staging(keep: Option<&Path>) {
-    let Some(root) = staging_root() else { return };
-    let Ok(entries) = std::fs::read_dir(&root) else {
+/// the second next download (or restart): repeated pastes keep working, and
+/// a paste still being copied is not cut off by the next one.
+fn cleanup_staging(root: &Path, keep: Option<&Path>) {
+    let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
@@ -880,6 +1297,7 @@ fn cleanup_staging(keep: Option<&Path>) {
 
 struct LogProgress {
     label: String,
+    /// 0 if unknown.
     total: u64,
     done: u64,
     last: Instant,
@@ -890,14 +1308,21 @@ impl Progress for LogProgress {
         self.done += bytes;
         if self.last.elapsed() >= Duration::from_secs(5) {
             self.last = Instant::now();
-            log::info!(
-                "{}: {} / {} bytes ({:.0}%)",
-                self.label,
-                self.done,
-                self.total,
-                self.done as f64 * 100.0 / self.total.max(1) as f64
-            );
+            log::info!("{}", self.line());
         }
+    }
+}
+
+impl LogProgress {
+    fn line(&self) -> String {
+        let Self {
+            label, total, done, ..
+        } = self;
+        if *total == 0 {
+            return format!("{label}: {done} bytes");
+        }
+        let percent = *done as f64 * 100.0 / *total as f64;
+        format!("{label}: {done} / {total} bytes ({percent:.0}%)")
     }
 }
 
@@ -905,29 +1330,36 @@ async fn download(
     ctx: &Arc<Ctx>,
     offer: &FileOffer,
     upstream: &Upstream,
-) -> io::Result<Vec<PathBuf>> {
-    let root = staging_root().ok_or_else(|| io::Error::other("no cache directory"))?;
-    let dest = root.join(format!("{:016x}", offer.id));
-    let keep = dest.clone();
-    tokio::task::spawn_blocking(move || cleanup_staging(Some(&keep)))
+    root: Option<PathBuf>,
+) -> io::Result<Unpacked> {
+    let root = root.ok_or_else(|| io::Error::other("no cache directory"))?;
+    let mut dest = root.join(format!("{:016x}", offer.id));
+    let (parent, keep) = (root.clone(), ctx.last_staged.lock().expect("lock").clone());
+    tokio::task::spawn_blocking(move || cleanup_staging(&parent, keep.as_deref()))
         .await
         .map_err(io::Error::other)?;
     if tokio::fs::try_exists(&dest).await? {
-        tokio::fs::remove_dir_all(&dest).await?;
+        // The same offer again, and its files may still be in use.
+        dest = root.join(format!("{:016x}", tls::random_u64()));
     }
     tokio::fs::create_dir_all(&dest).await?;
-    let mut stream = open_upstream(ctx, upstream, offer.id).await?;
     let mut progress = LogProgress {
         label: format!("receiving offer {:016x}", offer.id),
         total: offer.total_bytes,
         done: 0,
         last: Instant::now(),
     };
-    let result = archive::read_archive(&mut stream, &dest, &mut progress).await;
+    let result = async {
+        let mut stream = open_upstream(ctx, upstream, offer.id).await?;
+        archive::read_archive(&mut stream, &dest, &mut progress).await
+    }
+    .await;
     if result.is_err() {
         let _ = tokio::fs::remove_dir_all(&dest).await;
+    } else {
+        *ctx.last_staged.lock().expect("lock") = Some(dest);
     }
-    result.map(|unpacked| unpacked.roots)
+    result
 }
 
 /// Open a stream of `offer_id` from `upstream`.
@@ -953,6 +1385,7 @@ async fn open_stream(
             let mut stream = dial(ctx, *addr, fingerprint.clone()).await?;
             write_request(&mut stream, kind, offer_id).await?;
             check_status(&mut stream).await?;
+            stream.expect_archive();
             Ok(Box::new(stream))
         }
         Upstream::Incoming { addr } => {
@@ -1009,7 +1442,7 @@ async fn serve_offer<W: AsyncWrite + Unpin>(
             done: 0,
             last: Instant::now(),
         };
-        archive::write_archive(&paths, out, &mut progress, archive::paste_link_mode()).await?;
+        send_local(ctx, &paths, out, &mut progress, archive::paste_link_mode()).await?;
     } else if let Some(upstream) = relayed {
         log::info!("relaying offer {offer_id:016x} from {upstream:?}");
         let mut input = open_upstream(ctx, &upstream, offer_id).await?;
@@ -1020,11 +1453,43 @@ async fn serve_offer<W: AsyncWrite + Unpin>(
     out.shutdown().await
 }
 
+/// Write files of this computer to `out`. Tells the user here if they can't
+/// be read: the receiver only sees the stream end.
+async fn send_local<W: AsyncWrite + Unpin>(
+    ctx: &Ctx,
+    paths: &[PathBuf],
+    out: &mut W,
+    progress: &mut dyn Progress,
+    links: archive::LinkMode,
+) -> io::Result<()> {
+    let notices = ctx.notices(String::new());
+    notices.set_subject(subject_of(paths));
+    let mut out = Outgoing {
+        inner: out,
+        failed: false,
+    };
+    match archive::write_archive(paths, &mut out, progress, links).await {
+        Ok(packed) => {
+            if packed.skipped_links > 0 {
+                notices.links_not_sent(packed.skipped_links, packed.entries > 0);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            // Otherwise the peer stopped or was cut off, which it knows.
+            if !out.failed {
+                notices.send_failed();
+            }
+            Err(e)
+        }
+    }
+}
+
 async fn dial(
     ctx: &Ctx,
     addr: SocketAddr,
     fingerprint: String,
-) -> io::Result<Tracked<tokio_rustls::client::TlsStream<TcpStream>>> {
+) -> io::Result<Idle<Tracked<tokio_rustls::client::TlsStream<TcpStream>>>> {
     let peer = fingerprint.clone();
     let config = tls::client_config(&ctx.cert, fingerprint).map_err(io::Error::other)?;
     let tcp = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr))
@@ -1037,7 +1502,8 @@ async fn dial(
         })??;
     let _ = tcp.set_nodelay(true);
     let name = rustls::pki_types::ServerName::try_from(tls::SERVER_NAME).expect("static name");
-    let stream = TlsConnector::from(config).connect(name, tcp).await?;
+    let handshake = TlsConnector::from(config).connect(name, tcp);
+    let stream = tokio::time::timeout(ctx.limits.read, handshake).await??;
     Ok(ctx.track(stream, &peer))
 }
 
@@ -1055,10 +1521,7 @@ async fn check_status<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<()> {
             io::ErrorKind::NotFound,
             "peer no longer has the offer",
         )),
-        STATUS_DENIED => Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "peer does not send files to this device",
-        )),
+        STATUS_DENIED => Err(failure::error(failure::Reason::PeerRefused)),
         other => Err(io::Error::other(format!("unexpected status {other}"))),
     }
 }
@@ -1067,7 +1530,7 @@ async fn check_status<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<()> {
 /// or a PUSH answering one of our pulls.
 async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) -> io::Result<()> {
     let _ = tcp.set_nodelay(true);
-    let stream = acceptor.accept(tcp).await?;
+    let stream = tokio::time::timeout(ctx.limits.read, acceptor.accept(tcp)).await??;
     let fingerprint = stream
         .get_ref()
         .1
@@ -1152,6 +1615,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
             };
             stream.write_u8(STATUS_OK).await?;
             stream.flush().await?;
+            stream.expect_archive();
             let _ = waiter.tx.send(Box::new(stream));
             Ok(())
         }
@@ -1166,6 +1630,24 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
 mod tests {
     use super::*;
     use roamkey_ipc::IncomingPeerConfig;
+
+    #[tokio::test]
+    async fn dual_stack_listener_takes_v4_and_v6() {
+        let listener = listen_dual_stack(0).expect("listen");
+        let port = listener.local_addr().unwrap().port();
+        assert_ne!(port, 0);
+        let v4 = TcpStream::connect(("127.0.0.1", port));
+        let (accepted, client) = tokio::join!(listener.accept(), v4);
+        client.expect("IPv4 connect");
+        let (_, peer) = accepted.unwrap();
+        assert!(peer.ip().to_canonical().is_ipv4());
+        // Skip the IPv6 half where ::1 is unavailable.
+        if let Ok(client) = TcpStream::connect(("::1", port)).await {
+            let (_, peer) = listener.accept().await.unwrap();
+            assert!(peer.ip().is_ipv6());
+            drop(client);
+        }
+    }
 
     fn cert() -> Certificate {
         Certificate::generate_self_signed(["ignored".to_owned()]).unwrap()
@@ -1206,7 +1688,22 @@ mod tests {
         cert: &Certificate,
         authorized: AuthorizedPeers,
     ) -> (Arc<Ctx>, UnboundedReceiver<TransferEvent>, SocketAddr) {
-        let (ctx, rx) = Ctx::new(cert.clone(), authorized.clone());
+        node_with(
+            cert,
+            authorized,
+            IdleLimits::default(),
+            Output::captured().0,
+        )
+        .await
+    }
+
+    async fn node_with(
+        cert: &Certificate,
+        authorized: AuthorizedPeers,
+        limits: IdleLimits,
+        out: Output,
+    ) -> (Arc<Ctx>, UnboundedReceiver<TransferEvent>, SocketAddr) {
+        let (ctx, rx) = Ctx::new(cert.clone(), authorized.clone(), limits, out);
         let acceptor = TlsAcceptor::from(tls::server_config(cert, authorized).unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1238,13 +1735,12 @@ mod tests {
 
     async fn receive(mut stream: BoxedRead) -> io::Result<Vec<u8>> {
         let dest = scratch("dest");
-        let roots = archive::read_archive(&mut stream, &dest, &mut ())
-            .await?
-            .roots;
-        assert_eq!(roots, vec![dest.join("payload.bin")]);
-        let data = std::fs::read(&roots[0])?;
-        let _ = std::fs::remove_dir_all(dest);
-        Ok(data)
+        let result = archive::read_archive(&mut stream, &dest, &mut ()).await;
+        let data = result.as_ref().map(|got| std::fs::read(&got.roots[0]));
+        let _ = std::fs::remove_dir_all(&dest);
+        let data = data.ok();
+        assert_eq!(result?.roots, vec![dest.join("payload.bin")]);
+        data.expect("complete")
     }
 
     #[tokio::test]
@@ -1415,8 +1911,8 @@ mod tests {
         ));
         assert_eq!(
             local_file_transfer_supported(),
-            cfg!(target_os = "macos"),
-            "only macOS advertises file transfer today"
+            cfg!(any(target_os = "macos", windows)),
+            "macOS and Windows advertise file transfer"
         );
     }
 
@@ -1489,7 +1985,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(src);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[tokio::test]
     async fn drag_directly_between_paired_macs_in_both_directions_once() {
         use drag::{Source, Target};
@@ -1546,7 +2042,7 @@ mod tests {
         assert_eq!(std::fs::read_dir(r.path()).unwrap().count(), 1);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[tokio::test]
     async fn drag_three_macs_via_controller_without_touching_clipboard() {
         use drag::{Source, Target};
@@ -1616,7 +2112,7 @@ mod tests {
         assert!(r.offers.lock().unwrap().order.is_empty());
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[tokio::test]
     async fn drag_requires_permission_and_incomplete_stream_leaves_no_files() {
         let (src, receiver) = (cert(), cert());
@@ -1676,9 +2172,9 @@ mod tests {
     fn notices_carry_the_category_and_count() {
         let (notices, seen) = Notices::captured("mac");
         notices.failed(&io::ErrorKind::UnexpectedEof.into());
-        notices.set_subject(&["/d/a b.txt".into()]);
+        notices.set_subject(subject_of(&["/d/a b.txt".into()]));
         notices.failed(&failure::error(failure::Reason::PathTooLong));
-        notices.set_subject(&["/d/a".into(), "/d/b".into()]);
+        notices.set_subject(subject_of(&["/d/a".into(), "/d/b".into()]));
         notices.failed(&io::ErrorKind::StorageFull.into());
         let rename = names::Rename {
             from: "a?".into(),
@@ -1715,10 +2211,460 @@ mod tests {
         assert_eq!(long.chars().count(), 42);
     }
 
+    const SHORT: IdleLimits = IdleLimits {
+        read: Duration::from_millis(300),
+        first: Duration::from_millis(900),
+        write: Duration::from_millis(1500),
+    };
+
+    async fn ms(ms: u64) {
+        tokio::time::sleep(Duration::from_millis(ms)).await;
+    }
+
     #[test]
-    fn human_bytes_formats_units() {
-        assert_eq!(human_bytes(512), "512 B");
-        assert_eq!(human_bytes(1536), "1.5 KB");
-        assert_eq!(human_bytes(50 * 1024 * 1024 * 1024), "50.0 GB");
+    fn slow_receivers_and_first_data_get_more_time() {
+        let limits = IdleLimits::default();
+        assert_eq!(limits.read, Duration::from_secs(30));
+        assert!(limits.first > limits.read && limits.write > limits.read);
+    }
+
+    #[tokio::test]
+    async fn silence_is_a_lost_connection_but_slowness_is_not() {
+        let (near, mut far) = tokio::io::duplex(64);
+        let mut near = Idle::new(near, SHORT);
+        let mut buf = [0u8; 1];
+        let feed = tokio::spawn(async move {
+            for _ in 0..5 {
+                ms(100).await;
+                far.write_all(b"x").await.unwrap();
+            }
+            far
+        });
+        for _ in 0..5 {
+            near.read_exact(&mut buf).await.unwrap();
+        }
+        let mut far = feed.await.unwrap();
+        // Busy with something else, not waiting for the peer.
+        ms(500).await;
+        far.write_all(b"y").await.unwrap();
+        near.read_exact(&mut buf).await.unwrap();
+        ms(500).await;
+        let start = Instant::now();
+        let e = near.read_exact(&mut buf).await.unwrap_err();
+        assert_eq!(failure::classify(&e), FailureKind::ConnectionLost);
+        assert!(start.elapsed() >= SHORT.read);
+    }
+
+    #[tokio::test]
+    async fn an_archive_may_start_late() {
+        let (near, mut far) = tokio::io::duplex(64);
+        let mut near = Idle::new(near, SHORT);
+        near.expect_archive();
+        let feed = tokio::spawn(async move {
+            ms(500).await;
+            far.write_all(b"x").await.unwrap();
+            far
+        });
+        let mut buf = [0u8; 1];
+        near.read_exact(&mut buf).await.unwrap();
+        let _far = feed.await.unwrap();
+        // Only the start.
+        let start = Instant::now();
+        assert!(near.read_exact(&mut buf).await.is_err());
+        assert!(start.elapsed() < SHORT.first);
+    }
+
+    /// source -> relay -> receiver, whose disk stalls for longer than the
+    /// limit for reads. Neither connection is to blame.
+    #[tokio::test]
+    async fn a_slow_receiver_does_not_time_out_a_relay() {
+        let (source, relay_in) = tokio::io::duplex(1024);
+        let (relay_out, receiver) = tokio::io::duplex(1024);
+        let [mut source, mut relay_in, mut relay_out, mut receiver] =
+            [source, relay_in, relay_out, receiver].map(|s| Idle::new(s, SHORT));
+        let data = vec![7u8; 100_000];
+        let sent = data.clone();
+        let sender = tokio::spawn(async move {
+            source.write_all(&sent).await?;
+            source.shutdown().await
+        });
+        let relay = tokio::spawn(async move {
+            tokio::io::copy(&mut relay_in, &mut relay_out).await?;
+            relay_out.shutdown().await
+        });
+        let mut got = vec![0u8; 5000];
+        receiver.read_exact(&mut got).await.unwrap();
+        ms(700).await;
+        receiver.read_to_end(&mut got).await.unwrap();
+        assert_eq!(got, data);
+        sender.await.unwrap().unwrap();
+        relay.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_receiver_that_stopped_for_good_ends_the_sender() {
+        let (near, _far) = tokio::io::duplex(8);
+        let mut near = Idle::new(near, SHORT);
+        let start = Instant::now();
+        let e = near.write_all(&[0; 100]).await.unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        assert!(start.elapsed() >= SHORT.write);
+    }
+
+    /// Records what would have happened to the real desktop.
+    #[derive(Default)]
+    struct FakeDesktop {
+        calls: Vec<&'static str>,
+        write_fails: bool,
+    }
+
+    impl PasteDesktop for FakeDesktop {
+        fn write(&mut self, _: &[PathBuf]) -> Result<(), String> {
+            self.calls.push("write");
+            if self.write_fails {
+                return Err("busy".into());
+            }
+            Ok(())
+        }
+        fn paste(&mut self) -> Result<(), String> {
+            self.calls.push("paste");
+            Ok(())
+        }
+    }
+
+    /// What `target` does with one file, on the desktop and in the L11 log.
+    fn publish_one(
+        target: ClipboardTarget,
+        paste: bool,
+        write_fails: bool,
+    ) -> (Vec<&'static str>, Vec<TestRecord>) {
+        let (notices, seen) = Notices::captured("mac");
+        let files = StagedFiles {
+            paths: vec!["/cache/报告 1.txt".into()],
+            paste,
+            notices,
+        };
+        let mut desktop = FakeDesktop {
+            write_fails,
+            ..Default::default()
+        };
+        publish_staged(&target, &mut desktop, files);
+        let records = std::mem::take(&mut seen.lock().unwrap().records);
+        (desktop.calls, records)
+    }
+
+    fn notice(kind: &'static str) -> TestRecord {
+        TestRecord::Notice {
+            kind,
+            count: None,
+            listed: None,
+            more: None,
+        }
+    }
+
+    #[test]
+    fn l04_wins_over_l10_which_wins_over_the_system() {
+        use ClipboardTarget::*;
+        let choose = ClipboardTarget::choose;
+        assert_eq!(choose(true, Some("/d".into())), Disabled);
+        assert_eq!(choose(true, None), Disabled);
+        assert_eq!(choose(false, Some("/d".into())), Fake("/d".into()));
+        assert_eq!(choose(false, Some("".into())), System);
+        assert_eq!(choose(false, None), System);
+    }
+
+    #[test]
+    fn test_clipboards_never_reach_the_desktop() {
+        let dir = scratch("fake-clipboard").join("new");
+        for paste in [true, false] {
+            let (calls, records) = publish_one(ClipboardTarget::Fake(dir.clone()), paste, true);
+            assert!(calls.is_empty());
+            let expected = if paste {
+                TestRecord::PasteReplayed
+            } else {
+                notice("paste_ready")
+            };
+            assert_eq!(records, [expected]);
+            let files = std::fs::read_to_string(dir.join("files")).unwrap();
+            assert_eq!(files, "/cache/报告 1.txt\n");
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let (calls, records) = publish_one(ClipboardTarget::Disabled, true, false);
+        assert!(calls.is_empty() && records.is_empty());
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn the_paste_key_is_replayed_only_after_writing_worked() {
+        let publish = |paste, fails| publish_one(ClipboardTarget::System, paste, fails);
+        let (calls, records) = publish(true, false);
+        assert_eq!(calls, ["write", "paste"]);
+        assert_eq!(records, [TestRecord::PasteReplayed]);
+        let (calls, records) = publish(false, false);
+        assert_eq!(calls, ["write"]);
+        assert_eq!(records, [notice("paste_ready")]);
+        let (calls, records) = publish(true, true);
+        assert_eq!(calls, ["write"]);
+        assert_eq!(records.last(), Some(&notice("failed")));
+    }
+
+    fn file_offer(id: u64) -> FileOffer {
+        FileOffer {
+            id,
+            total_bytes: 1,
+            file_count: 1,
+            names: vec!["payload.bin".into()],
+        }
+    }
+
+    #[test]
+    fn pasting_is_automatic_only_while_the_user_waits() {
+        let end = |seconds, roots: &[&str], skipped_links| {
+            let (notices, seen) = Notices::captured("mac");
+            let unpacked = Unpacked {
+                roots: roots.iter().map(PathBuf::from).collect(),
+                skipped_links,
+                ..Default::default()
+            };
+            let event = conclude_download(1, unpacked, Duration::from_secs(seconds), notices);
+            let records = std::mem::take(&mut seen.lock().unwrap().records);
+            (event, records)
+        };
+        for (seconds, expected) in [(14, true), (15, false)] {
+            let (event, records) = end(seconds, &["/a"], 0);
+            let TransferEvent::Staged { files, .. } = event else {
+                panic!("{event:?}")
+            };
+            assert_eq!(files.paste, expected);
+            assert_eq!(records.len(), 1);
+        }
+        // Only links: a notice about them, but no clipboard and no paste.
+        let (event, records) = end(1, &[], 2);
+        assert!(matches!(event, TransferEvent::Failed { offer_id: 1 }));
+        let links = TestRecord::Notice {
+            kind: "links_skipped",
+            count: Some(2),
+            listed: None,
+            more: None,
+        };
+        assert!(matches!(records[0], TestRecord::Delivered { count: 0, .. }));
+        assert_eq!(records[1..], [links]);
+        let (event, records) = end(1, &[], 0);
+        assert!(matches!(event, TransferEvent::Failed { .. }));
+        assert_eq!(records.last(), Some(&notice("failed")));
+    }
+
+    /// Without a runtime: nothing can be transferred.
+    fn idle_transfer() -> (FileTransfer, Arc<Mutex<Captured>>) {
+        let (out, seen) = Output::captured();
+        let (ctx, event_rx) = Ctx::new(cert(), authorized(&[]), Default::default(), out);
+        let transfer = FileTransfer {
+            ctx,
+            runtime: None,
+            event_rx,
+            paste_rx: unbounded_channel().1,
+            listener: None,
+            armed: None,
+            clipboard: ClipboardTarget::Disabled,
+            downloading: Default::default(),
+            local_generation: 0,
+        };
+        (transfer, seen)
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn a_drop_that_can_not_start_is_reported_once() {
+        let (transfer, seen) = idle_transfer();
+        let check = |kind, reason, part: &str| {
+            let mut seen = seen.lock().unwrap();
+            let texts = std::mem::take(&mut seen.texts);
+            assert!(texts.len() == 1 && texts[0].contains(part), "{texts:?}");
+            let records = std::mem::take(&mut seen.records);
+            assert_eq!(
+                records,
+                [TestRecord::Failed { kind, reason }, notice("failed")]
+            );
+        };
+        transfer.drop_refused(false, "mac".into());
+        check("connection_lost", None, "\u{201c}mac\u{201d} was lost");
+        transfer.drop_refused(true, "mac".into());
+        check("other", None, "Did not receive the files");
+        let source = drag::Source::Local(vec!["/d/a.txt".into()]);
+        transfer.drop_not_sent(source.subject(), "pc".into());
+        let part = "Did not send \u{201c}a.txt\u{201d} to \u{201c}pc\u{201d}";
+        check("other", Some("not_sent"), part);
+    }
+
+    #[test]
+    fn a_later_copy_keeps_downloaded_files_off_the_clipboard() {
+        let armed = |id| {
+            Some(ArmedOffer {
+                offer: file_offer(id),
+                upstream: Upstream::Incoming {
+                    addr: "192.0.2.1:4252".parse().unwrap(),
+                },
+                peer: "mac".into(),
+            })
+        };
+        let (mut transfer, _) = idle_transfer();
+        transfer.armed = armed(1);
+        assert!(transfer.claim(1));
+        assert!(!transfer.claim(1));
+        transfer.armed = armed(1);
+        transfer.local_copy();
+        assert!(!transfer.claim(1));
+        // Another peer's copy stays armed.
+        transfer.armed = armed(2);
+        assert!(!transfer.claim(1));
+        assert!(transfer.armed.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_paste_is_staged_and_a_broken_one_tells_both_users() {
+        let (a, b) = (cert(), cert());
+        let (out_a, seen_a) = Output::captured();
+        let (out_b, seen_b) = Output::captured();
+        let peers = authorized(&[(&b, true)]);
+        let (ctx_a, _rx_a, addr_a) = node_with(&a, peers, SHORT, out_a).await;
+        let (ctx_b, _rx_b, _) = node_with(&b, authorized(&[]), SHORT, out_b).await;
+        let (id, src) = share(&ctx_a, b"content");
+        let root = scratch("received");
+        let paste = |id, fingerprint| {
+            let armed = ArmedOffer {
+                offer: file_offer(id),
+                upstream: Upstream::Client {
+                    addr: addr_a,
+                    fingerprint,
+                },
+                peer: "mac".into(),
+            };
+            run_download(&ctx_b, armed, Some(root.clone()))
+        };
+        let TransferEvent::Staged { files, .. } = paste(id, fp(&a)).await else {
+            panic!("not staged")
+        };
+        assert_eq!(std::fs::read(&files.paths[0]).unwrap(), b"content");
+        assert!(seen_a.lock().unwrap().records.is_empty());
+
+        // Deleted on the source before it was pasted.
+        std::fs::remove_file(src.join("payload.bin")).unwrap();
+        let event = paste(id, fp(&a)).await;
+        assert!(matches!(event, TransferEvent::Failed { .. }));
+        // Only the earlier paste is left.
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+        assert!(files.paths[0].exists());
+        let seen = seen_b.lock().unwrap();
+        let last = seen.texts.last().unwrap();
+        assert!(last.contains("payload.bin") && last.contains("\u{201c}mac\u{201d} was lost"));
+        assert!(seen.texts.len() == 1 && seen_a.lock().unwrap().texts.len() == 1);
+        assert_eq!(seen_a.lock().unwrap().records, [notice("send_failed")]);
+        let _ = std::fs::remove_dir_all(src);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn a_download_leaves_the_previous_one_alone() {
+        let (a, b) = (cert(), cert());
+        let (ctx_a, _rx_a, addr_a) = node(&a, authorized(&[(&b, true)])).await;
+        let (ctx_b, _rx_b, _) = node(&b, authorized(&[])).await;
+        let root = scratch("consecutive");
+        let paste = |id| {
+            let upstream = Upstream::Client {
+                addr: addr_a,
+                fingerprint: fp(&a),
+            };
+            let (ctx, root) = (ctx_b.clone(), root.clone());
+            async move {
+                let mut got = download(&ctx, &file_offer(id), &upstream, Some(root)).await?;
+                io::Result::Ok(got.roots.remove(0))
+            }
+        };
+        let left = || std::fs::read_dir(&root).unwrap().count();
+        let shared = [b"1", b"2", b"3"].map(|content| share(&ctx_a, content));
+        let first = paste(shared[0].0).await.unwrap();
+        let second = paste(shared[1].0).await.unwrap();
+        assert!(first.exists() && second.exists());
+        // Failing does not change what is kept.
+        assert!(paste(1).await.is_err());
+        assert!(!first.exists() && second.exists());
+        let third = paste(shared[2].0).await.unwrap();
+        assert!(second.exists() && third.exists());
+        assert_eq!(left(), 2);
+        // The same offer again goes next to the copy still in use.
+        let again = paste(shared[2].0).await.unwrap();
+        assert!(again != third && !second.exists());
+        assert_eq!(std::fs::read(&third).unwrap(), b"3");
+        assert_eq!(std::fs::read(&again).unwrap(), b"3");
+        assert_eq!(left(), 2);
+        // As on startup.
+        cleanup_staging(&root, None);
+        assert_eq!(left(), 0);
+        for (_, src) in shared {
+            let _ = std::fs::remove_dir_all(src);
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn progress_without_a_known_total_shows_only_bytes() {
+        let line = |total| {
+            LogProgress {
+                label: "sending".into(),
+                total,
+                done: 50,
+                last: Instant::now(),
+            }
+            .line()
+        };
+        assert_eq!(line(0), "sending: 50 bytes");
+        assert_eq!(line(200), "sending: 50 / 200 bytes (25%)");
+    }
+
+    #[tokio::test]
+    async fn a_receiver_that_stops_is_no_failure_of_the_source() {
+        let (out, seen) = Output::captured();
+        let (ctx, _rx, _) = node_with(&cert(), authorized(&[]), IdleLimits::default(), out).await;
+        let (_, src) = share(&ctx, &[1; 100_000]);
+        let (near, far) = tokio::io::duplex(64);
+        let mut near = near;
+        drop(far);
+        let paths = [src.join("payload.bin")];
+        let emit = archive::LinkMode::Emit;
+        let sent = send_local(&ctx, &paths, &mut near, &mut (), emit).await;
+        assert!(sent.is_err());
+        assert!(seen.lock().unwrap().records.is_empty());
+        let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn links_left_out_are_reported_on_the_source() {
+        let (out, seen) = Output::captured();
+        let (ctx, _rx, _) = node_with(&cert(), authorized(&[]), IdleLimits::default(), out).await;
+        let src = scratch("links");
+        std::fs::write(src.join("a"), b"a").unwrap();
+        std::os::unix::fs::symlink("a", src.join("link")).unwrap();
+        let skip = archive::LinkMode::Skip;
+        let send = |name: &str| {
+            let paths = [src.join(name)];
+            let ctx = ctx.clone();
+            async move { send_local(&ctx, &paths, &mut Vec::new(), &mut (), skip).await }
+        };
+        send("").await.unwrap();
+        send("link").await.unwrap();
+        send("a").await.unwrap();
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen.texts.len(), 2);
+        assert!(seen.texts[0].contains("other files were sent"));
+        assert!(!seen.texts[1].contains("other files"));
+        let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_is_not_reported_as_a_missing_permission() {
+        let e = check_status(&mut &[STATUS_DENIED][..]).await.unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(failure::classify(&e), FailureKind::Other);
     }
 }

@@ -848,9 +848,6 @@ fn kde_locate() -> Result<PathBuf, Unavailable> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
-    // The parent imports it only off Windows.
-    #[cfg(windows)]
-    use std::collections::BTreeMap;
 
     /// A scratch directory under the system temp dir, removed on drop.
     struct Scratch(PathBuf);
@@ -974,6 +971,8 @@ mod tests {
         assert!(is_protected(Path::new("/a.jpg"), Path::new("relative")));
     }
 
+    // The guard only runs on macOS, and these paths are not absolute on Windows.
+    #[cfg(unix)]
     #[test]
     fn symlink_into_protected_folder_is_refused_without_reading_it() {
         let links: BTreeMap<PathBuf, PathBuf> = [

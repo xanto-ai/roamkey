@@ -8,6 +8,7 @@ use std::env::{self, VarError};
 use std::fmt::Display;
 use std::fs::{self, File};
 use std::io::Write;
+use std::mem::ManuallyDrop;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::{collections::HashSet, io};
@@ -851,10 +852,20 @@ pub struct Config {
     /// the config file exists but could not be read or parsed, so
     /// `config_toml` is not the user's content (see `write_back`)
     config_file_unreadable: bool,
-    // filesystem watcher
-    watcher: notify::RecommendedWatcher,
-    // channel for filesystem events
-    watch_rx: tokio::sync::mpsc::Receiver<Result<notify::Event, notify::Error>>,
+    /// text of the config file as last loaded or saved by us; a file with
+    /// this content holds nothing new, however old the event about it is
+    disk_text: Option<String>,
+    /// text of a save that is still in progress
+    writing_text: Option<String>,
+    /// Filesystem watcher. Once running it is never stopped: on macOS,
+    /// `unwatch()`, a second `watch()` and dropping it all busy-wait for the
+    /// watcher thread to be idle, which may never happen. Hence also
+    /// `ManuallyDrop`; the thread ends with the process.
+    watcher: ManuallyDrop<RecommendedWatcher>,
+    /// whether `watcher` is running
+    watching: bool,
+    /// signalled when something happened to the config file
+    watch_rx: tokio::sync::mpsc::Receiver<()>,
 }
 
 pub struct ConfigClient {
@@ -1057,6 +1068,8 @@ impl Config {
             fs::write(&config_path, default_toml)?;
         }
 
+        // Read before loading: an edit in between then counts as a change.
+        let disk_text = fs::read_to_string(&config_path).ok();
         let (config_toml, config_file_unreadable) = load_config_file(&config_path);
         if config_toml.is_none() {
             log::warn!("{config_path:?}: could not load the config file");
@@ -1070,13 +1083,7 @@ impl Config {
             .or(config_toml.as_ref().and_then(|c| c.cert_path.clone()))
             .unwrap_or(default_path()?.join(CERT_FILE_NAME));
 
-        let (tx, watch_rx) = tokio::sync::mpsc::channel(16);
-        let watcher = RecommendedWatcher::new(
-            move |res| {
-                let _ = tx.blocking_send(res);
-            },
-            notify::Config::default(),
-        )?;
+        let (watcher, watch_rx) = new_watcher(config_path.clone())?;
         let mut config = Config {
             args,
             cert_path,
@@ -1084,36 +1091,38 @@ impl Config {
             config_dir,
             config_toml,
             config_file_unreadable,
-            watcher,
+            disk_text,
+            writing_text: None,
+            watcher: ManuallyDrop::new(watcher),
+            watching: false,
             watch_rx,
         };
         config.watch()?;
         Ok(config)
     }
 
+    /// Start watching the config directory, unless already running: a second
+    /// `watch()` would stop the running watcher first (see `watcher`). After
+    /// a failed attempt nothing runs, so trying again is safe.
     fn watch(&mut self) -> Result<(), notify::Error> {
-        self.watcher
-            .watch(&self.config_dir, notify::RecursiveMode::NonRecursive)?;
+        if !self.watching {
+            self.watcher
+                .watch(&self.config_dir, notify::RecursiveMode::NonRecursive)?;
+            self.watching = true;
+        }
         Ok(())
     }
 
-    fn unwatch(&mut self) -> Result<(), notify::Error> {
-        self.watcher.unwatch(&self.config_dir)?;
-        Ok(())
-    }
-
-    pub async fn changed(&mut self) -> Result<(), notify::Error> {
+    /// Wait until somebody else changed the configuration on disk; it is
+    /// loaded then.
+    pub async fn changed(&mut self) {
         loop {
-            let event = self.watch_rx.recv().await.expect("channel closed");
-            let event = event.expect("filesystem event");
-            if event.paths.contains(&self.config_path)
-                && matches!(
-                    event.kind,
-                    EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
-                )
-                && self.read_from_disk()?
-            {
-                return Ok(());
+            self.watch_rx.recv().await.expect("channel closed");
+            match self.read_from_disk() {
+                Ok(true) => return,
+                Ok(false) => {}
+                // Deleted or not readable right now: keep what we have.
+                Err(e) => log::warn!("{:?}: {e}", self.config_path),
             }
         }
     }
@@ -1374,11 +1383,21 @@ impl Config {
         };
     }
 
-    pub fn read_from_disk(&mut self) -> Result<bool, io::Error> {
+    /// Load the config file if somebody else changed it. Returns whether the
+    /// configuration is different now.
+    fn read_from_disk(&mut self) -> Result<bool, io::Error> {
+        let text = fs::read_to_string(&self.config_path)?;
+        // Our own save. The configuration in memory may be newer already and
+        // must not be reverted to it.
+        if [&self.disk_text, &self.writing_text]
+            .into_iter()
+            .any(|own| own.as_ref() == Some(&text))
+        {
+            return Ok(false);
+        }
         log::info!("reading config from {:?}", self.config_path);
 
-        let current_config = fs::read_to_string(&self.config_path)?;
-        let current_config = match current_config.parse::<DocumentMut>() {
+        let current_config = match text.parse::<DocumentMut>() {
             Ok(c) => c,
             Err(e) => {
                 log::warn!("{:?} {e}", self.config_path());
@@ -1394,6 +1413,7 @@ impl Config {
                     .is_none_or(|c| c != &current_config);
                 self.config_toml.replace(current_config);
                 self.config_file_unreadable = false;
+                self.disk_text = Some(text);
             }
             Err(e) => log::warn!("{:?} {e}", self.config_path()),
         };
@@ -1415,30 +1435,80 @@ impl Config {
          * For now we just override the config file.
          */
 
-        let _ = self.unwatch();
+        /* Known before it can be seen on disk; `read_from_disk` tells our
+         * saves from edits by this. */
+        self.writing_text = Some(new_config.clone());
+
         /* Offload the write — and especially the fsync — to the
          * blocking pool. `sync_all()` can stall for many ms on a
          * busy disk, and `write_back` runs on the single-threaded
          * runtime that also drains captured input events; a
          * synchronous fsync here would briefly stall forwarding.
          * Serializing the TOML above is cheap and stays inline;
-         * only the I/O is offloaded. The watcher is re-armed after
-         * the write completes (await), preserving the unwatch/watch
-         * bracket that suppresses a self-write reload. */
+         * only the I/O is offloaded. The watcher keeps running
+         * (see `watcher`). */
         let path = self.config_path().to_path_buf();
-        let res = tokio::task::spawn_blocking(move || -> Result<(), io::Error> {
-            if let Some(p) = path.parent() {
-                fs::create_dir_all(p)?;
-            }
-            replace_file(&path, new_config.as_bytes())
+        let (res, disk_text) = tokio::task::spawn_blocking(move || {
+            let res = path
+                .parent()
+                .map_or(Ok(()), fs::create_dir_all)
+                .and_then(|()| replace_file(&path, new_config.as_bytes()));
+            // A failed save may leave anything behind; that is no edit either.
+            let disk_text = match res {
+                Ok(()) => Some(new_config),
+                Err(_) => fs::read_to_string(&path).ok(),
+            };
+            (res, disk_text)
         })
         .await
         .expect("config write task panicked");
+        self.writing_text = None;
+        if disk_text.is_some() {
+            self.disk_text = disk_text;
+        }
 
-        let _ = self.watch();
+        // Only does something if the directory was missing until now.
+        if let Err(e) = self.watch() {
+            log::warn!("cannot watch {:?}: {e}", self.config_dir);
+        }
 
         res
     }
+}
+
+/// A watcher (not started yet) that signals when something happens to
+/// `config_path`.
+///
+/// The callback must not block: the watcher thread has to become idle for
+/// notify to be able to stop it, and nobody receives while a save is in
+/// progress or during startup. One pending signal is enough, since the file is
+/// read after receiving it; this also merges the events of one save.
+fn new_watcher(
+    config_path: PathBuf,
+) -> Result<(RecommendedWatcher, tokio::sync::mpsc::Receiver<()>), notify::Error> {
+    let (tx, rx) = tokio::sync::mpsc::channel(1);
+    let watcher = RecommendedWatcher::new(
+        move |event: Result<notify::Event, notify::Error>| {
+            let relevant = match event {
+                Ok(event) => {
+                    event.paths.contains(&config_path)
+                        && matches!(
+                            event.kind,
+                            EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+                        )
+                }
+                Err(e) => {
+                    log::warn!("watching {config_path:?}: {e}");
+                    false
+                }
+            };
+            if relevant {
+                let _ = tx.try_send(());
+            }
+        },
+        notify::Config::default(),
+    )?;
+    Ok((watcher, rx))
 }
 
 /// Where writing to `path` ends up: symbolic links are followed (also one
@@ -1521,10 +1591,10 @@ fn replace_file(path: &Path, content: &[u8]) -> io::Result<()> {
 mod replace_file_tests {
     use super::*;
 
-    struct Dir(PathBuf);
+    pub(crate) struct Dir(pub(crate) PathBuf);
 
     impl Dir {
-        fn new(name: &str) -> Self {
+        pub(crate) fn new(name: &str) -> Self {
             let dir =
                 env::temp_dir().join(format!("roamkey-replace-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
@@ -1615,6 +1685,188 @@ mod replace_file_tests {
 }
 
 #[cfg(test)]
+mod watch_tests {
+    use super::connection_mode_tests::config_at;
+    use super::replace_file_tests::Dir;
+    use super::*;
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    /// Upper limit for something that has to happen.
+    const LIMIT: Duration = Duration::from_secs(20);
+    /// How long to look for something that must not happen.
+    const QUIET: Duration = Duration::from_millis(300);
+
+    /// A config in `dir`, saved once and being watched. Events carry the real
+    /// path, which on macOS differs from the temporary directory's.
+    async fn watched(dir: &Path) -> Config {
+        let mut config = config_at(fs::canonicalize(dir).unwrap().join("config.toml"));
+        config.write_back().await.unwrap();
+        assert!(config.watching);
+        config
+    }
+
+    /// Run `edit` (an external edit) until it is noticed. Repeated because the
+    /// system may need a moment before it reports events.
+    async fn noticed(config: &mut Config, new_port: u16, edit: impl Fn(&str)) {
+        let text = format!("port = {new_port}\n");
+        timeout(LIMIT, async {
+            loop {
+                edit(&text);
+                // An edit in place may be seen half done; look again then.
+                let changed = timeout(Duration::from_secs(1), config.changed()).await;
+                if changed.is_ok() && port(config) == Some(new_port) {
+                    break;
+                }
+            }
+        })
+        .await
+        .expect("external edit not noticed");
+    }
+
+    fn port(config: &Config) -> Option<u16> {
+        config.config_toml.as_ref().unwrap().port
+    }
+
+    fn set_port(config: &mut Config, port: u16) {
+        config.config_toml.as_mut().unwrap().port = Some(port);
+    }
+
+    #[tokio::test]
+    async fn many_saves_do_not_hang_and_are_not_external_changes() {
+        let dir = Dir::new("watch-saves");
+        let mut config = watched(&dir.0).await;
+        // Nobody receives the events meanwhile, as in the service.
+        timeout(Duration::from_secs(60), async {
+            for n in 1..=200 {
+                set_port(&mut config, n);
+                config.write_back().await.unwrap();
+            }
+        })
+        .await
+        .expect("saving hangs");
+        // Not saved yet; must survive the events of the saves.
+        set_port(&mut config, 9999);
+        assert!(timeout(QUIET, config.changed()).await.is_err());
+        assert_eq!(port(&config), Some(9999));
+        // Still watching.
+        let path = config.config_path.clone();
+        noticed(&mut config, 1000, |text| fs::write(&path, text).unwrap()).await;
+    }
+
+    #[tokio::test]
+    async fn external_edits_are_noticed_however_they_are_saved() {
+        let dir = Dir::new("watch-edits");
+        let mut config = watched(&dir.0).await;
+        let path = config.config_path.clone();
+        let temp = path.with_extension("swp");
+
+        noticed(&mut config, 1001, |text| fs::write(&path, text).unwrap()).await;
+        noticed(&mut config, 1002, |text| {
+            fs::write(&temp, text).unwrap();
+            fs::rename(&temp, &path).unwrap();
+        })
+        .await;
+        // The events of one edit are not reported again.
+        assert!(timeout(QUIET, config.changed()).await.is_err());
+
+        // Deleted or broken: the configuration stays and watching goes on.
+        fs::remove_file(&path).unwrap();
+        assert!(timeout(QUIET, config.changed()).await.is_err());
+        fs::write(&temp, "port = = 1").unwrap();
+        fs::rename(&temp, &path).unwrap();
+        assert!(timeout(QUIET, config.changed()).await.is_err());
+        assert_eq!(port(&config), Some(1002));
+        noticed(&mut config, 1003, |text| fs::write(&path, text).unwrap()).await;
+    }
+
+    #[tokio::test]
+    async fn late_events_of_own_saves_do_not_revert_the_memory() {
+        let dir = Dir::new("watch-late");
+        let mut config = config_at(dir.0.join("config.toml"));
+        set_port(&mut config, 1);
+        config.write_back().await.unwrap();
+        let first = fs::read_to_string(&config.config_path).unwrap();
+
+        // Saved, then changed in memory.
+        set_port(&mut config, 2);
+        assert!(!config.read_from_disk().unwrap());
+        assert_eq!(port(&config), Some(2));
+
+        // The next save is in progress: the file may have either content.
+        let second = first.replace("port = 1", "port = 2");
+        assert_ne!(first, second);
+        config.writing_text = Some(second.clone());
+        set_port(&mut config, 3);
+        for text in [&first, &second] {
+            fs::write(&config.config_path, text).unwrap();
+            assert!(!config.read_from_disk().unwrap());
+            assert_eq!(port(&config), Some(3));
+        }
+
+        // Going back to an older save by hand is an edit.
+        config.write_back().await.unwrap();
+        fs::write(&config.config_path, &first).unwrap();
+        assert!(config.read_from_disk().unwrap());
+        assert_eq!(port(&config), Some(1));
+        // And so is undoing an edit that was loaded.
+        fs::write(&config.config_path, "port = 7").unwrap();
+        assert!(config.read_from_disk().unwrap());
+        fs::write(&config.config_path, &first).unwrap();
+        assert!(config.read_from_disk().unwrap());
+        assert_eq!(port(&config), Some(1));
+    }
+
+    #[tokio::test]
+    async fn watching_starts_once_the_first_save_creates_the_directory() {
+        let dir = Dir::new("watch-new");
+        let config_dir = fs::canonicalize(&dir.0).unwrap().join("new");
+        let path = config_dir.join("config.toml");
+        let mut config = config_at(path.clone());
+        assert!(config.watch().is_err());
+        assert!(!config.watching);
+
+        config.write_back().await.unwrap();
+        assert!(config.watching);
+        noticed(&mut config, 1001, |text| fs::write(&path, text).unwrap()).await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_symbolic_link_pointed_elsewhere_is_an_edit() {
+        use std::os::unix::fs::symlink;
+        let dir = Dir::new("watch-link");
+        let elsewhere = Dir::new("watch-link-target");
+        let path = fs::canonicalize(&dir.0).unwrap().join("config.toml");
+        symlink(elsewhere.0.join("a.toml"), &path).unwrap();
+        let mut config = watched(&dir.0).await;
+        assert!(elsewhere.0.join("a.toml").exists());
+
+        let other = elsewhere.0.join("b.toml");
+        noticed(&mut config, 1001, |text| {
+            fs::write(&other, text).unwrap();
+            fs::remove_file(&path).unwrap();
+            symlink(&other, &path).unwrap();
+        })
+        .await;
+    }
+
+    /// FSEvents watches a path, not a directory object.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn watching_survives_a_deleted_and_recreated_directory() {
+        let dir = Dir::new("watch-recreated");
+        let config_dir = dir.0.join("config");
+        fs::create_dir(&config_dir).unwrap();
+        let mut config = watched(&config_dir).await;
+        fs::remove_dir_all(&config_dir).unwrap();
+        config.write_back().await.unwrap();
+        let path = config.config_path.clone();
+        noticed(&mut config, 1001, |text| fs::write(&path, text).unwrap()).await;
+    }
+}
+
+#[cfg(test)]
 mod connection_mode_tests {
     use super::*;
     use std::net::{IpAddr, Ipv4Addr};
@@ -1644,13 +1896,12 @@ mod connection_mode_tests {
     }
 
     fn config_with_no_clients() -> Config {
-        let (_watch_tx, watch_rx) = tokio::sync::mpsc::channel(1);
-        let watcher = RecommendedWatcher::new(
-            |_result: Result<notify::Event, notify::Error>| {},
-            notify::Config::default(),
-        )
-        .expect("create config watcher");
+        config_at(PathBuf::new())
+    }
 
+    /// Defaults in memory, to be saved at `config_path`; not watching yet.
+    pub(crate) fn config_at(config_path: PathBuf) -> Config {
+        let (watcher, watch_rx) = new_watcher(config_path.clone()).expect("create config watcher");
         Config {
             args: Args {
                 port: None,
@@ -1662,11 +1913,14 @@ mod connection_mode_tests {
                 command: None,
             },
             cert_path: PathBuf::new(),
-            config_path: PathBuf::new(),
-            config_dir: PathBuf::new(),
+            config_dir: config_path.parent().unwrap_or(Path::new("")).to_path_buf(),
+            config_path,
             config_toml: Some(ConfigToml::default()),
             config_file_unreadable: false,
-            watcher,
+            disk_text: None,
+            writing_text: None,
+            watcher: ManuallyDrop::new(watcher),
+            watching: false,
             watch_rx,
         }
     }
@@ -1674,9 +1928,9 @@ mod connection_mode_tests {
     #[test]
     fn load_distinguishes_missing_unreadable_and_valid_files() {
         let dir = env::temp_dir().join(format!(
-            "roamkey-config-load-{}-{:?}",
+            "roamkey-config-load-{}-{:016x}",
             std::process::id(),
-            std::time::SystemTime::now()
+            crate::file_transfer::tls::random_u64()
         ));
         fs::create_dir(&dir).expect("create scratch dir");
 
@@ -2351,9 +2605,9 @@ mod legacy_import_tests {
     impl Scratch {
         fn new(tag: &str) -> Self {
             let dir = env::temp_dir().join(format!(
-                "roamkey-legacy-import-{tag}-{}-{:?}",
+                "roamkey-legacy-import-{tag}-{}-{:016x}",
                 std::process::id(),
-                std::time::SystemTime::now()
+                crate::file_transfer::tls::random_u64()
             ));
             fs::create_dir(&dir).expect("create scratch dir");
             Scratch(dir)

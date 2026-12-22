@@ -1,5 +1,5 @@
-//! Injected keys (the Esc that withdraws a native drag, the replayed Ctrl+V)
-//! and the clipboard file list.
+//! Injected input (the Esc that withdraws a native drag, the owed button
+//! release, the replayed Ctrl+V) and the clipboard file list.
 
 use std::{
     os::windows::ffi::OsStrExt,
@@ -17,9 +17,10 @@ use windows::{
         },
         UI::{
             Input::KeyboardAndMouse::{
-                GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-                KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MapVirtualKeyW, SendInput,
-                VIRTUAL_KEY,
+                GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS,
+                KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
+                MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTUP, MOUSEINPUT,
+                MapVirtualKeyW, SendInput, VIRTUAL_KEY,
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
@@ -31,7 +32,8 @@ use windows::{
 
 pub use crate::drag_logic::{CANCEL_TAG, PASTE_TAG};
 use crate::drag_logic::{
-    MODIFIER_KEYS, VK_CONTROL, build_dropfiles, escape_sequence, is_extended_key, paste_sequence,
+    MODIFIER_KEYS, VK_CONTROL, VK_RBUTTON, build_dropfiles, escape_sequence, is_extended_key,
+    paste_sequence,
 };
 
 /// Another program may hold the clipboard for a moment.
@@ -47,15 +49,39 @@ pub(super) fn key_down(vk: u16) -> bool {
 }
 
 /// Withdraw the native drag of this computer. Must not be called from a hook
-/// procedure: `SendInput` re-enters the hooks.
-pub(crate) fn inject_cancel_escape() {
+/// procedure: `SendInput` re-enters the hooks. `false` when it was not sent.
+pub(crate) fn inject_cancel_escape() -> bool {
     let held: Vec<u16> = MODIFIER_KEYS
         .into_iter()
         .filter(|vk| key_down(*vk))
         .collect();
-    if let Err(e) = send_keys(&escape_sequence(&held), CANCEL_TAG) {
-        log::warn!("could not withdraw the local drag: {e}");
+    send_keys(&escape_sequence(&held), CANCEL_TAG)
+        .inspect_err(|e| log::warn!("could not withdraw the local drag: {e}"))
+        .is_ok()
+}
+
+/// `SendInput` names physical buttons, as `GetAsyncKeyState` does.
+fn button_up_flag(button: u16) -> MOUSE_EVENT_FLAGS {
+    if button == VK_RBUTTON {
+        MOUSEEVENTF_RIGHTUP
+    } else {
+        MOUSEEVENTF_LEFTUP
     }
+}
+
+/// Release the physical `button` (`VK_LBUTTON` or `VK_RBUTTON`). Must not be
+/// called from a hook procedure either.
+pub(super) fn inject_button_up(button: u16) -> Result<(), String> {
+    send_inputs(&[INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dwFlags: button_up_flag(button),
+                dwExtraInfo: CANCEL_TAG,
+                ..Default::default()
+            },
+        },
+    }])
 }
 
 /// Send Ctrl+V to the focused program, tagged so that the capture hook does
@@ -90,14 +116,18 @@ fn send_keys(keys: &[(u16, bool)], tag: usize) -> Result<(), String> {
             }
         })
         .collect();
-    // SAFETY: `inputs` are fully initialised keyboard events and the size is
-    // that of one element.
-    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) } as usize;
+    send_inputs(&inputs)
+}
+
+fn send_inputs(inputs: &[INPUT]) -> Result<(), String> {
+    // SAFETY: `inputs` are fully initialised events and the size is that of
+    // one element.
+    let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) } as usize;
     if sent == inputs.len() {
         Ok(())
     } else {
         Err(format!(
-            "SendInput accepted {sent} of {} keys: {}",
+            "SendInput accepted {sent} of {} events: {}",
             inputs.len(),
             windows::core::Error::from_win32()
         ))
@@ -234,7 +264,19 @@ pub fn write_file_list(paths: &[PathBuf]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::drag_logic::parse_dropfiles;
+    use crate::drag_logic::{parse_dropfiles, primary_button_key};
+
+    #[test]
+    fn the_release_names_the_physical_button() {
+        assert_eq!(
+            button_up_flag(primary_button_key(false)),
+            MOUSEEVENTF_LEFTUP
+        );
+        assert_eq!(
+            button_up_flag(primary_button_key(true)),
+            MOUSEEVENTF_RIGHTUP
+        );
+    }
 
     #[test]
     fn file_list_data_round_trips_through_the_parser() {
