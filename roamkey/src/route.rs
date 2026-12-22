@@ -250,6 +250,20 @@ pub(crate) fn exit_spec(
     Some(spec)
 }
 
+/// Whether the cursor on `target` can no longer get back to the host, e.g.
+/// because the computer at the corner between them went offline. A target
+/// outside the table, or one that is not routable (entered through the
+/// host's own edge the 002 way), does not depend on the table.
+pub(crate) fn stranded(
+    table: &RouteTable,
+    target: CaptureHandle,
+    routable: &dyn Fn(CaptureHandle) -> bool,
+) -> bool {
+    table.cell_of(target).is_some()
+        && routable(target)
+        && !table.reachable_from_host(routable).contains(&target)
+}
+
 /// Mouse buttons the host has forwarded to the current target and not yet
 /// released (precondition 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

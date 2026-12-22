@@ -57,8 +57,8 @@ use roamkey_proto::{
 };
 
 use crate::roles::{
-    Follow, HostSighting, JoinContext, MAX_REMEMBERED_HOSTS, Millis, OwnerAdvert, Verdict,
-    decide_join, follow_offline, follow_transfer,
+    Follow, HostSighting, JoinContext, MAX_REMEMBERED_HOSTS, Millis, OBSERVATION_MS, OwnerAdvert,
+    Verdict, decide_join, follow_offline, follow_transfer, newer_round,
 };
 use crate::route::RouteTable;
 
@@ -68,6 +68,12 @@ pub const TICK_INTERVAL_MS: Millis = 500;
 pub const DISCOVERY_MAX_MS: Millis = 15_000;
 /// ...or this long after the last new computer, once one was found.
 pub const DISCOVERY_QUIET_MS: Millis = 4_000;
+/// How long after a newcomer appeared a round waits for it to decide where
+/// it belongs before going by [`DISCOVERY_QUIET_MS`]: its observation
+/// window ([`OBSERVATION_MS`]) plus the time for this host's advertisement
+/// to reach it and for its answer to come back. A computer that never
+/// decides looks the same, so this also bounds the delay it can cause.
+pub const NEWCOMER_DECISION_MS: Millis = OBSERVATION_MS + 4_000;
 /// A computer whose advertisement was withdrawn is shown offline only
 /// after this long without an advertisement or a connection (R10).
 pub const OFFLINE_GRACE_MS: Millis = 10_000;
@@ -95,6 +101,32 @@ pub const IDENTIFY_SECS: u8 = 4;
 /// "The host is handing over to another computer" is shown this long
 /// after a `TakeoverDeny { Busy }`.
 pub const TAKEOVER_BUSY_MS: Millis = 5_000;
+/// After following a hand-over, how long the new host may still advertise
+/// its former role: the notice arrives over the session, usually before
+/// the new advertisement.
+const NEW_HOST_ADVERT_MS: Millis = 10_000;
+/// An advertisement only counts as proof of a finished hand-over after its
+/// claim stood undisputed and unchanged this long: advertisements are
+/// unauthenticated, and one forged under the same service name replaces the
+/// real one until that is announced again.
+pub const ADVERT_SETTLE_MS: Millis = 2_000;
+/// How long the owner's session must be gone and both adverts must agree
+/// before a member that missed a hand-over follows it (S09).
+pub const FOLLOW_SETTLE_MS: Millis = 3_000;
+/// How often a computer whose take-over was never confirmed is asked about
+/// it again while connected.
+const GRANT_PROBE_MS: Millis = 5_000;
+/// A computer advertising the host role this long without confirming the
+/// grant did not get it: it became the host by itself.
+const GRANT_UNANSWERED_MS: Millis = 60_000;
+/// How long a host must advertise a lower round than the one it removed this
+/// computer in before that counts as a new round: its counter started over.
+/// Longer than an advertisement from before the removal stays around.
+const ROUND_SETTLE_MS: Millis = 10_000;
+/// After this many unacknowledged pushes of one version of the arrangement
+/// the resends slow down to one every [`PUSH_SLOW_MS`].
+pub const PUSH_FAST_TRIES: u32 = 30;
+pub const PUSH_SLOW_MS: Millis = 30_000;
 /// A request id from the same peer counts as a repeat for this long.
 const SEEN_OPS_MS: Millis = 10_000;
 /// Prefix of the run-time key of a connection without a fingerprint
@@ -160,7 +192,9 @@ pub struct GroupStore {
     pub discover_round: u32,
     /// Member: host → its round when it removed this computer (S10).
     pub declined_rounds: BTreeMap<String, u32>,
-    /// Old host: the hand-over in progress (data-model E05).
+    /// Old host: the hand-over in progress (data-model E05), or one that
+    /// was granted without a confirmation. Kept until it is known whether
+    /// the other computer took over.
     pub handover_to: Option<String>,
     /// New host: members inherited with the hand-over that count as
     /// allowed until their connection exists (S12).
@@ -246,9 +280,6 @@ pub enum Request {
     DeclineHost(String),
     DisconnectFromHost,
     SetRequireJoinConfirm(bool),
-    /// Q08 (until the frontend uses Q09/Q10): drop the client on the cell
-    /// on that side of the host, swapping with whoever is there.
-    MoveDevice(ClientHandle, Position),
     /// Q14: allow a computer that is waiting for approval.
     AllowDevice(String),
     /// Q15: ignore a computer that is waiting for approval.
@@ -273,8 +304,9 @@ pub enum Request {
     },
     /// Q13: take over as host.
     TakeOverHost,
-    /// The settings window's and the CLI's position of a client: like
-    /// Q08 (research T12).
+    /// The settings window's and the CLI's position of a client: drop it
+    /// on the cell next to the host on that side, swapping with whoever
+    /// is there (research T12).
     UpdatePosition(ClientHandle, Position),
 }
 
@@ -289,7 +321,6 @@ impl Request {
             FrontendRequest::DeclineHost(fp) => Self::DeclineHost(fp.clone()),
             FrontendRequest::DisconnectFromHost => Self::DisconnectFromHost,
             FrontendRequest::SetRequireJoinConfirm(on) => Self::SetRequireJoinConfirm(*on),
-            FrontendRequest::MoveDevice(handle, side) => Self::MoveDevice(*handle, *side),
             FrontendRequest::AllowDevice(fp) => Self::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp) => Self::IgnoreDevice(fp.clone()),
             FrontendRequest::ArrangeDrop { key, cell } => Self::ArrangeDrop {
@@ -443,10 +474,8 @@ impl PartialEq for Action {
     }
 }
 
-/// Transitional (until the frontend and the daemon use cells, tasks T043,
-/// T044, T054): the side of the host `cell` touches, if any. It fills
-/// [`DeviceTile::side`] and decides which managed clients may be enabled,
-/// because an enabled client still always gets a barrier on its side.
+/// The side of the host `cell` touches, if any. Fills
+/// [`DeviceTile::side`] (until T054) and a client's saved `position`.
 pub fn host_side(cell: Cell) -> Option<Position> {
     [
         Position::Right,
@@ -482,10 +511,31 @@ struct Peer {
     first_seen: Millis,
     /// Since when it has been advertising the host role.
     host_since: Option<Millis>,
+    /// Since when role, owner and "disputed" are as they are now.
+    claim_since: Millis,
+    /// Like `claim_since`, but an absence shorter than [`OFFLINE_GRACE_MS`]
+    /// does not restart it: the network reports services as gone for a moment
+    /// every now and then. For long waits only, never as proof of a claim.
+    unchanged_since: Millis,
+    /// Since when the discovery round is as it is now, undisputed.
+    round_since: Millis,
     removed_at: Option<Millis>,
 }
 
 impl Peer {
+    /// Its claim stands undisputed for [`ADVERT_SETTLE_MS`].
+    fn settled(&self, now: Millis) -> bool {
+        self.present
+            && !self.advert.disputed
+            && now >= self.claim_since.saturating_add(ADVERT_SETTLE_MS)
+    }
+
+    /// It undisputedly belongs to somebody other than `me`, or is a host.
+    fn foreign_to(&self, me: &str) -> bool {
+        !self.advert.disputed
+            && (self.advert.role == Role::Host || self.advert.owner.as_deref() != Some(me))
+    }
+
     /// Advertising, or withdrawn less than [`OFFLINE_GRACE_MS`] ago.
     fn online(&self, now: Millis) -> bool {
         self.present
@@ -514,6 +564,8 @@ struct Caps {
 struct Push {
     sent: Option<(u32, u32)>,
     acked: Option<(u32, u32)>,
+    /// How often `sent` was sent.
+    tries: u32,
     next: Millis,
 }
 
@@ -532,12 +584,12 @@ struct Outgoing {
 enum Handover {
     #[default]
     Idle,
-    /// A1: granted to `to`; `since` is `None` after a restart until the
-    /// first settle.
+    /// A1: granted to `to`. Without a confirmation in time this goes back
+    /// to `Idle` while [`GroupState::handover_to`] stays set.
     Granting {
         to: String,
         id: u64,
-        since: Option<Millis>,
+        since: Millis,
         acked: bool,
     },
     /// A2: telling the other members.
@@ -643,12 +695,26 @@ pub struct GroupState {
     /// `Dismiss` (fingerprint → handle, deadline).
     removing: BTreeMap<String, (ClientHandle, Millis)>,
     handover: Handover,
+    /// When to ask about an unconfirmed grant again ([`GRANT_PROBE_MS`]).
+    next_probe: Millis,
+    /// When the grant was given; what the new host advertised before says
+    /// nothing about it. 0 after a restart: every advertisement is newer.
+    granted_at: Millis,
+    /// Computers whose manual connection was switched off when handing over
+    /// to them; on again once they are members of this computer.
+    resume: BTreeSet<String>,
     takeover: Takeover,
     /// New host (B2): the old host whose authorization is kept until it
     /// advertises "member of this computer".
     handover_from: Option<String>,
     /// S08 with "ask before joining" on: the new host to ask about.
     follow_ask: Option<String>,
+    /// The new host just followed, until it is seen advertising the host
+    /// role or this time has passed ([`NEW_HOST_ADVERT_MS`]).
+    expected_host: Option<(String, Millis)>,
+    /// S09: the new host the adverts have named without interruption while
+    /// the owner's session was gone, and since when.
+    follow_seen: Option<(String, Millis)>,
     sent_takeover: Option<TakeOverStatus>,
 }
 
@@ -679,17 +745,7 @@ impl GroupState {
             ..settings
         };
         let stored_arrangement = store.arrangement.clone().unwrap_or_default();
-        let handover = match (&store.handover_to, settings.role) {
-            // Restarted in the middle of a hand-over (data-model E05):
-            // continue once the new host is seen as host, else withdraw.
-            (Some(to), Role::Host) => Handover::Granting {
-                to: to.clone(),
-                id: 0,
-                since: None,
-                acked: false,
-            },
-            _ => Handover::Idle,
-        };
+        let is_host = settings.role == Role::Host;
         let mut state = Self {
             local,
             me,
@@ -724,7 +780,10 @@ impl GroupState {
             info: stored_arrangement.info,
             discover_round: store.discover_round,
             declined_rounds: store.declined_rounds.clone(),
-            handover_to: store.handover_to.clone(),
+            // Restarted during a hand-over (data-model E05): completed once
+            // the new host answers, dropped when it turns out not to have
+            // taken over. Only a host has one.
+            handover_to: store.handover_to.clone().filter(|_| is_host),
             handover_approved: store.handover_approved.clone(),
             stored_group: store,
             sent_arrangement: None,
@@ -735,14 +794,25 @@ impl GroupState {
             seen_ops: BTreeMap::new(),
             next_id: 1,
             removing: BTreeMap::new(),
-            handover,
+            handover: Handover::Idle,
+            next_probe: 0,
+            granted_at: 0,
+            resume: BTreeSet::new(),
             takeover: Takeover::Idle,
             handover_from: None,
             follow_ask: None,
+            expected_host: None,
+            follow_seen: None,
             sent_takeover: None,
         };
         state.set_authorized(authorized);
         state.set_clients(clients);
+        // Restarted between taking over and seeing the old host as a member:
+        // only then a host has a former owner that is authorized and in the
+        // arrangement.
+        state.handover_from = state.settings.owner.clone().filter(|old| {
+            is_host && state.arrangement.contains(old) && state.authorized.contains_key(old)
+        });
         state
     }
 
@@ -752,6 +822,18 @@ impl GroupState {
 
     pub fn role(&self) -> Role {
         self.settings.role
+    }
+
+    /// The old host whose repeated grants this new host still answers
+    /// (exception to S06).
+    pub fn handover_from(&self) -> Option<&str> {
+        self.handover_from.as_deref()
+    }
+
+    /// Whether `fingerprint` (normalized) is in the arrangement, or was
+    /// just removed and still has to acknowledge that (S07).
+    pub fn has_member(&self, fingerprint: &str) -> bool {
+        self.arrangement.contains(fingerprint) || self.removing.contains_key(fingerprint)
     }
 
     /// Whether a discovery round is running.
@@ -895,6 +977,22 @@ impl GroupState {
                 if !peer.present {
                     peer.first_seen = now;
                 }
+                let changed = peer.advert.role != advert.role
+                    || peer.advert.owner != advert.owner
+                    || peer.advert.disputed != advert.disputed;
+                if changed || !peer.present {
+                    peer.claim_since = now;
+                }
+                if changed || !peer.online(now) {
+                    peer.unchanged_since = now;
+                }
+                if !peer.present
+                    || peer.advert.role != advert.role
+                    || peer.advert.round != advert.round
+                    || peer.advert.disputed != advert.disputed
+                {
+                    peer.round_since = now;
+                }
                 peer.present = true;
                 peer.removed_at = None;
                 peer.advert = advert;
@@ -908,6 +1006,9 @@ impl GroupState {
                         present: true,
                         first_seen: now,
                         host_since,
+                        claim_since: now,
+                        unchanged_since: now,
+                        round_since: now,
                         removed_at: None,
                     },
                 );
@@ -938,8 +1039,12 @@ impl GroupState {
             .filter(|c| c.managed)
             .filter_map(|c| c.fingerprint.clone())
             .collect();
-        let previous_sides: BTreeMap<ClientHandle, Position> =
-            self.clients.iter().map(|c| (c.handle, c.side)).collect();
+        // By key: handles change hands when the configuration is reloaded.
+        let previous_sides: BTreeMap<String, Position> = self
+            .clients
+            .iter()
+            .map(|c| (client_key(c), c.side))
+            .collect();
         self.clients = clients
             .into_iter()
             .map(|c| KnownClient {
@@ -972,7 +1077,7 @@ impl GroupState {
             let key = client_key(client);
             let wanted = self.arrangement.get(&key).and_then(host_side);
             if previous_sides
-                .get(&client.handle)
+                .get(&key)
                 .is_some_and(|old| *old != client.side)
                 && wanted != Some(client.side)
             {
@@ -1014,6 +1119,7 @@ impl GroupState {
                 self.settings.role = Role::Host;
                 self.settings.suspended = false;
                 self.prompt = JoinPrompt::None;
+                self.handover_to = None;
                 // Counted before the dismissed ones reappear, so they count
                 // as new in this round.
                 self.start_round(out);
@@ -1030,6 +1136,11 @@ impl GroupState {
                 self.approved.clear();
                 self.round = None;
                 self.settings.role = Role::Standby;
+                // Choosing a role here settles an unconfirmed hand-over; one
+                // the new host confirmed still completes.
+                if !matches!(self.handover, Handover::Notifying { .. }) {
+                    self.drop_grant();
+                }
                 self.dirty = true;
             }
             Request::Discover if role == Role::Host => self.start_round(out),
@@ -1040,9 +1151,18 @@ impl GroupState {
                         .filter(|p| p.present && p.advert.role == Role::Host)
                         .map(|p| (fp, p.advert.name.clone()))
                 });
-                match host {
-                    Some((fp, name)) => self.join(fp, name, out),
-                    None => log::info!("not joining: that host is not on the network"),
+                // The host this computer was asked to follow may not have
+                // advertised its new role yet: the old host vouched for it.
+                let follow = normalize_fingerprint(&raw)
+                    .filter(|fp| host.is_none() && self.follow_ask.as_ref() == Some(fp));
+                match (host, follow) {
+                    (Some((fp, name)), _) => self.join(fp, name, out),
+                    (None, Some(fp)) => {
+                        self.expect_host(&fp);
+                        let name = self.peer_name(&fp);
+                        self.join(fp, name, out);
+                    }
+                    (None, None) => log::info!("not joining: that host is not on the network"),
                 }
             }
             Request::DeclineHost(raw) => {
@@ -1060,9 +1180,7 @@ impl GroupState {
                     self.dirty = true;
                 }
             }
-            Request::MoveDevice(handle, side) | Request::UpdatePosition(handle, side)
-                if role == Role::Host =>
-            {
+            Request::UpdatePosition(handle, side) if role == Role::Host => {
                 match self.clients.iter().find(|c| c.handle == handle) {
                     Some(client) => {
                         let key = client_key(client);
@@ -1207,7 +1325,7 @@ impl GroupState {
         ok
     }
 
-    /// Drop `key` on `cell` (Q08, Q09, `UpdatePosition`); a cell that is
+    /// Drop `key` on `cell` (Q09, `UpdatePosition`); a cell that is
     /// not a drop candidate is replaced by `pick_target` with its centre.
     fn drop_on(&mut self, key: &str, cell: Cell) {
         let (moved, _) = self.arrangement.apply_drop(&self.me, key, cell);
@@ -1260,6 +1378,7 @@ impl GroupState {
                 }
             }
         }
+        arr = self.with_saved_legacy_cells(arr);
         // Only allowed computers have a cell.
         let keys: Vec<String> = arr.iter().map(|(k, _)| k.to_owned()).collect();
         for key in keys {
@@ -1334,6 +1453,28 @@ impl GroupState {
         self.info.retain(|k, _| arrangement.contains(k));
     }
 
+    /// Put the connections without a fingerprint back on the cells saved in
+    /// their own entries. The saved arrangement may only hold together with
+    /// all of them, so they are added at once; returned unchanged when the
+    /// result is not valid (they are then placed one by one).
+    fn with_saved_legacy_cells(&self, arr: Arrangement) -> Arrangement {
+        let saved: Vec<(String, Cell)> = self
+            .live_clients()
+            .filter(|c| c.fingerprint.is_none())
+            .filter_map(|c| Some((client_key(c), c.cell?)))
+            .filter(|(k, _)| !arr.contains(k))
+            .collect();
+        if saved.is_empty() {
+            return arr;
+        }
+        let whole: Arrangement = arr
+            .iter()
+            .map(|(k, c)| (k.to_owned(), c))
+            .chain(saved)
+            .collect();
+        if whole.is_valid(&self.me) { whole } else { arr }
+    }
+
     /// A key that may have a cell on the host: its own, a client's, or an
     /// allowed computer's (the three sources of "allowed", S02, S12).
     fn allowed_key(&self, key: &str) -> bool {
@@ -1347,11 +1488,6 @@ impl GroupState {
         self.clients
             .iter()
             .filter(|c| !self.removing.values().any(|(h, _)| *h == c.handle))
-    }
-
-    /// The side of the host `key` touches (transitional, see [`host_side`]).
-    fn side_of(&self, key: &str) -> Option<Position> {
-        self.arrangement.get(key).and_then(host_side)
     }
 
     fn remove_device(&mut self, key: &str, out: &mut Vec<Action>) {
@@ -1377,6 +1513,9 @@ impl GroupState {
         self.handover_approved.remove(&fp);
         self.pending.remove(&fp);
         self.push.remove(&fp);
+        if matches!(self.handover, Handover::Idle) && self.handover_to.as_ref() == Some(&fp) {
+            self.handover_to = None;
+        }
         let client = self
             .clients
             .iter()
@@ -1403,6 +1542,8 @@ impl GroupState {
         // Gone from now on, even before the next report.
         self.clients.retain(|c| c.handle != handle);
         self.removing.retain(|_, (h, _)| *h != handle);
+        // Otherwise the saved connection comes back with the next start.
+        self.dirty = true;
     }
 
     fn identify(&mut self, key: &str, out: &mut Vec<Action>) {
@@ -1470,8 +1611,9 @@ impl GroupState {
     fn control_from_host(&mut self, from: &str, control: GroupControl, out: &mut Vec<Action>) {
         let GroupControl { id, op } = control;
         if self.settings.role == Role::Host {
-            // B after taking over: the grant may arrive again.
-            if matches!(op, GroupOp::TakeoverGrant { .. })
+            // B after taking over: the grant may arrive again. The epoch it
+            // began tells it from having become the host by itself.
+            if matches!(op, GroupOp::TakeoverGrant { epoch } if epoch == self.epoch)
                 && self.handover_from.as_deref() == Some(from)
             {
                 out.push(send_group(from, id, GroupOp::TakeoverGrantAck));
@@ -1523,6 +1665,16 @@ impl GroupState {
                 if let Some(push) = self.push.get_mut(from) {
                     push.acked = Some((epoch, seq));
                 }
+                // Granting began a new epoch, which only a computer that is
+                // still a member acknowledges.
+                if matches!(self.handover, Handover::Idle)
+                    && self.handover_to.as_deref() == Some(from)
+                    && epoch == self.epoch
+                {
+                    log::info!("{from} did not take over; it is still a member");
+                    self.handover_to = None;
+                    self.dirty = true;
+                }
             }
             GroupOp::TakeoverRequest => self.takeover_requested(from, id, out),
             GroupOp::TakeoverGrantAck => {
@@ -1536,6 +1688,10 @@ impl GroupState {
                     if to == from && *granted == id {
                         *acked = true;
                     }
+                } else if matches!(self.handover, Handover::Idle)
+                    && self.handover_to.as_deref() == Some(from)
+                {
+                    self.notify_members(from.to_owned(), out);
                 }
                 self.acknowledged(from, id);
             }
@@ -1592,7 +1748,10 @@ impl GroupState {
             return;
         }
         let version = (layout.epoch, layout.seq);
-        let current = (!self.arrangement.is_empty()).then_some((self.epoch, self.seq));
+        // Versions only compare between arrangements of the same host: the
+        // one held may come from a former host with a higher version.
+        let current =
+            (self.arrangement.get(from) == Some(Cell::ORIGIN)).then_some((self.epoch, self.seq));
         if current.is_some_and(|current| version < current) {
             log::info!("ignoring an older arrangement {version:?} from {from}");
             return;
@@ -1642,6 +1801,7 @@ impl GroupState {
             Follow::Join { fingerprint } => {
                 let name = display_name(name, &fingerprint);
                 log::info!("the host handed over to {name}; following");
+                self.expect_host(&fingerprint);
                 self.join(fingerprint, name, out);
             }
             Follow::Ask { fingerprint } => {
@@ -1660,6 +1820,10 @@ impl GroupState {
         }
         log::info!("removed by the host; back to the home screen");
         self.declined_rounds.insert(from.to_owned(), round);
+        if let Some(peer) = self.peers.get_mut(from) {
+            // What it advertised until now is from before the removal.
+            peer.round_since = self.now;
+        }
         self.revoke(from.to_owned(), out);
         self.settings.owner = None;
         self.settings.owner_name = None;
@@ -1731,6 +1895,11 @@ impl GroupState {
             .collect();
         self.arrangement = arr;
         (self.epoch, self.seq) = (epoch, 0);
+        // Becoming the host starts a new round (E04): whoever this computer
+        // removed or ignored when it was the host before is let in again,
+        // and sees the round change.
+        self.dismissed.clear();
+        self.discover_round = self.discover_round.wrapping_add(1);
         self.settings.role = Role::Host;
         self.settings.suspended = false;
         self.prompt = JoinPrompt::None;
@@ -1819,10 +1988,11 @@ impl GroupState {
             self.epoch = self.epoch.wrapping_add(1);
             self.seq = 0;
             self.handover_to = Some(from.to_owned());
+            self.granted_at = self.now;
             self.handover = Handover::Granting {
                 to: from.to_owned(),
                 id,
-                since: Some(self.now),
+                since: self.now,
                 acked: false,
             };
             self.dirty = true;
@@ -1840,40 +2010,116 @@ impl GroupState {
         );
     }
 
+    /// Forget a grant the new host has not confirmed.
+    fn drop_grant(&mut self) {
+        self.outbox
+            .retain(|o| !matches!(o.op, GroupOp::TakeoverGrant { .. }));
+        self.handover = Handover::Idle;
+        self.handover_to = None;
+    }
+
     /// A1 → A2 → A3, and withdrawing a grant (data-model 3.1 steps 3–4).
     fn progress_handover(&mut self, out: &mut Vec<Action>) {
         let now = self.now;
-        if let Handover::Granting { since, .. } = &mut self.handover {
-            since.get_or_insert(now);
-        }
         match self.handover.clone() {
-            Handover::Idle => {}
+            Handover::Idle => {
+                let Some(to) = self
+                    .handover_to
+                    .clone()
+                    .filter(|_| self.settings.role == Role::Host)
+                else {
+                    return;
+                };
+                // Advertisements do not complete it any more, however long
+                // they stand: only the new host's own answer does.
+                if self.grant_is_void(&to) {
+                    log::info!("{to} did not take over; staying the host");
+                    self.handover_to = None;
+                    self.dirty = true;
+                } else if now >= self.next_probe
+                    && self.connected_member(&to)
+                    && self.caps.get(&to).is_some_and(|c| c.group)
+                {
+                    // Acknowledged if it took over. A member ignores it (id 0
+                    // answers no request) and acknowledges the arrangement.
+                    self.next_probe = now.saturating_add(GRANT_PROBE_MS);
+                    let epoch = self.epoch;
+                    out.push(send_group(&to, 0, GroupOp::TakeoverGrant { epoch }));
+                }
+            }
             Handover::Granting {
                 to, since, acked, ..
             } => {
                 // Seeing the new host advertise as host counts as its
                 // acknowledgement (research R14.9 item 2).
-                let hosting = self
-                    .peers
-                    .get(&to)
-                    .is_some_and(|p| p.present && p.advert.role == Role::Host);
-                if acked || hosting {
+                if acked || self.hosting(&to) {
                     self.notify_members(to, out);
-                } else if now >= since.unwrap_or(now).saturating_add(HANDOVER_CONFIRM_MS) {
-                    log::info!("hand-over to {to} not confirmed; staying the host");
+                } else if now >= since.saturating_add(HANDOVER_CONFIRM_MS) {
+                    log::info!(
+                        "hand-over to {to} not confirmed; staying the host until it is known \
+                         to have taken over"
+                    );
                     self.outbox
                         .retain(|o| !matches!(o.op, GroupOp::TakeoverGrant { .. }));
                     self.handover = Handover::Idle;
-                    self.handover_to = None;
-                    self.dirty = true;
+                    self.next_probe = now.saturating_add(GROUP_RESEND_MS);
                 }
             }
-            Handover::Notifying { to, since, waiting } => {
+            Handover::Notifying {
+                to,
+                since,
+                mut waiting,
+            } => {
+                // Following closes the session with this computer, so the
+                // acknowledgement may be lost; the advertisement tells too,
+                // but not while that session is still up.
+                waiting.retain(|m| self.session_up(m) || !self.advertises_owner(m, &to));
                 if waiting.is_empty() || now >= since.saturating_add(OWNER_TRANSFER_MS) {
                     self.finish_handover(to, out);
                 }
             }
         }
+    }
+
+    /// Whether the unconfirmed grant to `to` can be forgotten: `to` is seen
+    /// as something other than a host since, or as a host that does not
+    /// confirm the grant (it became one by itself), or no connection is left
+    /// to ask it through.
+    fn grant_is_void(&self, to: &str) -> bool {
+        if self.client_index(to).is_none() {
+            return true;
+        }
+        let Some(peer) = self.peers.get(to).filter(|p| p.settled(self.now)) else {
+            return false;
+        };
+        if peer.advert.role == Role::Host {
+            let since = peer.unchanged_since.max(self.granted_at);
+            self.now >= since.saturating_add(GRANT_UNANSWERED_MS)
+        } else {
+            peer.unchanged_since > self.granted_at
+        }
+    }
+
+    /// `fp` credibly advertises the host role (see [`ADVERT_SETTLE_MS`]).
+    fn hosting(&self, fp: &str) -> bool {
+        self.peers
+            .get(fp)
+            .is_some_and(|p| p.advert.role == Role::Host && p.settled(self.now))
+    }
+
+    /// `fp` currently advertises, undisputed, `owner` as the host it
+    /// belongs to.
+    fn advertises_owner(&self, fp: &str, owner: &str) -> bool {
+        self.peers.get(fp).is_some_and(|p| {
+            p.present && !p.advert.disputed && p.advert.owner.as_deref() == Some(owner)
+        })
+    }
+
+    /// A session dialed to `fp` is established.
+    fn session_up(&self, fp: &str) -> bool {
+        self.clients
+            .iter()
+            .any(|c| c.connected && c.fingerprint.as_deref() == Some(fp))
     }
 
     /// A2: tell every other online member; the automatic connections stay
@@ -1930,26 +2176,76 @@ impl GroupState {
         self.handover = Handover::Idle;
         self.handover_to = None;
         self.round = None;
+        // A manual connection to the new host would dial it at the next
+        // crossing, and ask its user to authorize this computer.
+        for client in self.clients.iter_mut().filter(|c| {
+            !c.managed
+                && c.active
+                && [&c.fingerprint, &c.peer_fingerprint]
+                    .into_iter()
+                    .any(|fp| fp.as_ref() == Some(&to))
+        }) {
+            client.active = false;
+            self.resume.insert(to.clone());
+            out.push(Action::SetClientActive {
+                handle: client.handle,
+                active: false,
+            });
+        }
         let name = self.peer_name(&to);
+        self.expect_host(&to);
         self.join(to, name, out);
     }
 
+    fn expect_host(&mut self, fp: &str) {
+        self.expected_host = Some((fp.to_owned(), self.now.saturating_add(NEW_HOST_ADVERT_MS)));
+    }
+
+    /// The host just followed has not advertised its new role yet. Its old
+    /// advertisement must neither look like "the host stepped down" nor
+    /// like a hand-over back to the former host (S09).
+    fn awaiting_new_host(&mut self) -> bool {
+        let awaiting = self.expected_host.as_ref().is_some_and(|(fp, until)| {
+            self.now < *until
+                && self.settings.role == Role::Member
+                && self.settings.owner.as_ref() == Some(fp)
+                && !self
+                    .peers
+                    .get(fp)
+                    .is_some_and(|p| p.present && p.advert.role == Role::Host)
+        });
+        if !awaiting {
+            self.expected_host = None;
+        }
+        awaiting
+    }
+
     /// B2 → B3 (step 5): once the old host advertises "member of this
-    /// computer", only its authorization goes; no `CloseIncoming`.
+    /// computer", its authorization goes. Its session normally ended by
+    /// then; one that stays (a manual connection) is closed too, after the
+    /// advertisement stood for a moment.
     fn finish_takeover(&mut self, out: &mut Vec<Action>) {
         let Some(old) = self.handover_from.clone() else {
             return;
         };
+        let connected = self.incoming.contains_key(&old);
         let done = self.peers.get(&old).is_some_and(|p| {
             p.present
+                && !p.advert.disputed
                 && p.advert.role == Role::Member
                 && p.advert.owner.as_deref() == Some(self.me.as_str())
+                && (!connected || p.settled(self.now))
         });
         if done {
             log::info!("{} is a member now", self.peer_name(&old));
             out.push(Action::Unauthorize {
                 fingerprint: old.clone(),
             });
+            if connected {
+                out.push(Action::CloseIncoming {
+                    fingerprint: old.clone(),
+                });
+            }
             self.authorized.remove(&old);
             self.handover_from = None;
             if self.settings.owner.as_ref() == Some(&old) {
@@ -2006,6 +2302,16 @@ impl GroupState {
             .values()
             .filter(|(_, deadline)| now >= *deadline)
             .map(|(h, _)| *h)
+            .chain(self.removing.iter().filter_map(|(fp, (h, _))| {
+                // It left without its `DismissAck` arriving (leaving closes
+                // the session that carries it).
+                let left = !self.session_up(fp)
+                    && self
+                        .peers
+                        .get(fp)
+                        .is_some_and(|p| p.present && p.foreign_to(&self.me));
+                left.then_some(*h)
+            }))
             .collect();
         for handle in expired {
             self.delete_client(handle, out);
@@ -2013,7 +2319,8 @@ impl GroupState {
     }
 
     /// Push the arrangement to every connected member with group support
-    /// until it acknowledges this version (data-model E10).
+    /// until it acknowledges this version (data-model E10). A connection to
+    /// a host or to somebody else's member gets none: it would not take it.
     fn push_layouts(&mut self, out: &mut Vec<Action>) {
         if self.settings.role != Role::Host || !matches!(self.handover, Handover::Idle) {
             return;
@@ -2023,6 +2330,7 @@ impl GroupState {
             .iter()
             .map(|(k, _)| k.to_owned())
             .filter(|k| self.connected_member(k) && self.caps.get(k).is_some_and(|c| c.group))
+            .filter(|k| !self.peers.get(k).is_some_and(|p| p.foreign_to(&self.me)))
             .collect();
         self.push.retain(|k, _| targets.contains(k));
         let version = (self.epoch, self.seq);
@@ -2048,8 +2356,17 @@ impl GroupState {
                 });
             }
             let push = self.push.entry(key).or_default();
+            push.tries = if push.sent == Some(version) {
+                push.tries.saturating_add(1)
+            } else {
+                1
+            };
             push.sent = Some(version);
-            push.next = now.saturating_add(GROUP_RESEND_MS);
+            push.next = now.saturating_add(if push.tries < PUSH_FAST_TRIES {
+                GROUP_RESEND_MS
+            } else {
+                PUSH_SLOW_MS
+            });
         }
     }
 
@@ -2156,15 +2473,22 @@ impl GroupState {
     }
 
     /// S10: a host that removed this computer and has started a new
-    /// discovery round since is a candidate again.
+    /// discovery round since is a candidate again. So is one whose counter
+    /// started over (its configuration was reset), see [`ROUND_SETTLE_MS`].
     fn forget_old_rounds(&mut self) {
         let peers = &self.peers;
+        let now = self.now;
         let before = self.declined_rounds.len();
         self.declined_rounds.retain(|fp, round| {
             peers
                 .get(fp)
                 .filter(|p| p.present && p.advert.role == Role::Host)
-                .is_none_or(|p| p.advert.round.unwrap_or(0) == *round)
+                .is_none_or(|p| {
+                    let started_over = p.advert.round.is_some_and(|seen| seen != *round)
+                        && !p.advert.disputed
+                        && now >= p.round_since.saturating_add(ROUND_SETTLE_MS);
+                    !newer_round(p.advert.round, *round) && !started_over
+                })
         });
         if self.declined_rounds.len() != before {
             self.dirty = true;
@@ -2228,10 +2552,51 @@ impl GroupState {
         })
     }
 
+    /// S09, once it is credible: the adverts are unauthenticated, so
+    /// they count only while the owner has no session with this computer
+    /// (it would say so itself, S08) and after they agreed, undisputed, for
+    /// [`FOLLOW_SETTLE_MS`]. `None` while that time runs.
+    fn follow_while_away(&mut self) -> Option<Follow> {
+        let credible = |fp: &str| self.peers.get(fp).is_some_and(|p| !p.advert.disputed);
+        let follow = self.with_join_context(follow_offline);
+        let new_host = match &follow {
+            Follow::Join { fingerprint } | Follow::Ask { fingerprint } => Some(fingerprint.clone()),
+            Follow::No => None,
+        }
+        .filter(|new| credible(new))
+        .filter(|_| {
+            self.settings
+                .owner
+                .as_ref()
+                .is_some_and(|old| credible(old) && !self.incoming.contains_key(old))
+        });
+        let Some(new_host) = new_host else {
+            self.follow_seen = None;
+            return Some(Follow::No);
+        };
+        let since = match &self.follow_seen {
+            Some((seen, since)) if *seen == new_host => *since,
+            _ => {
+                self.follow_seen = Some((new_host, self.now));
+                self.now
+            }
+        };
+        (self.now >= since.saturating_add(FOLLOW_SETTLE_MS)).then_some(follow)
+    }
+
     /// Returns whether this computer joined a host.
     fn evaluate_member(&mut self, out: &mut Vec<Action>) -> bool {
+        if self.awaiting_new_host() {
+            self.prompt = JoinPrompt::None;
+            return false;
+        }
         // S09 first, apart from the automatic join.
-        let ask = match self.with_join_context(follow_offline) {
+        let Some(follow) = self.follow_while_away() else {
+            // Neither a stranger to ask about nor a host that stepped down.
+            self.prompt = JoinPrompt::None;
+            return false;
+        };
+        let ask = match follow {
             Follow::Join { fingerprint } => {
                 let name = self.peer_name(&fingerprint);
                 log::info!(
@@ -2247,7 +2612,10 @@ impl GroupState {
         self.prompt = match (ask, decision.verdict) {
             // S08/S09 with confirmation on take precedence over other
             // questions.
-            (Some(fingerprint), _) => JoinPrompt::Confirm { fingerprint },
+            (Some(fingerprint), _) => JoinPrompt::Confirm {
+                fingerprint,
+                handed_over: true,
+            },
             (None, Verdict::Prompt(prompt)) => prompt,
             (None, Verdict::AutoJoin { fingerprint }) => {
                 let name = self
@@ -2317,11 +2685,6 @@ impl GroupState {
             let peer = self.peers[&fp].clone();
             let advert = &peer.advert;
             if let Some(idx) = self.client_index(&fp) {
-                // Transitional: a managed client is only enabled while it
-                // touches the host, because enabling still means a barrier
-                // on its side (until T043/T044 separate the two).
-                let key = client_key(&self.clients[idx]);
-                let touches_host = self.side_of(&key).is_some();
                 let client = &mut self.clients[idx];
                 if client.fingerprint.is_none() {
                     client.fingerprint = Some(fp.clone());
@@ -2345,7 +2708,7 @@ impl GroupState {
                         });
                         self.dirty = true;
                     }
-                    let active = advert.join != JoinMode::Off && touches_host;
+                    let active = advert.join != JoinMode::Off;
                     if client.active != active {
                         client.active = active;
                         out.push(Action::SetClientActive {
@@ -2354,6 +2717,13 @@ impl GroupState {
                         });
                         self.dirty = true;
                     }
+                } else if peer.present && self.resume.remove(&fp) && !client.active {
+                    client.active = true;
+                    out.push(Action::SetClientActive {
+                        handle: client.handle,
+                        active: true,
+                    });
+                    self.dirty = true;
                 }
                 continue;
             }
@@ -2390,22 +2760,25 @@ impl GroupState {
 
         // Stop dialing managed clients that no longer belong here (S02).
         // The computer being handed over to keeps its session until the
-        // hand-over completes (data-model 3.1 step 3).
-        let handing_to = match &self.handover {
-            Handover::Granting { to, .. } | Handover::Notifying { to, .. } => Some(to.clone()),
-            Handover::Idle => None,
-        };
-        for client in self.clients.iter_mut().filter(|c| c.managed && c.active) {
+        // hand-over completes (data-model 3.1 step 3) or is dropped.
+        // The members being told about it, and removed computers, end their
+        // sessions themselves; until then an advertisement proves nothing.
+        if matches!(self.handover, Handover::Notifying { .. }) {
+            return;
+        }
+        let handing_to = self.handover_to.clone();
+        let removing: Vec<ClientHandle> = self.removing.values().map(|(h, _)| *h).collect();
+        for client in self
+            .clients
+            .iter_mut()
+            .filter(|c| c.managed && c.active && !removing.contains(&c.handle))
+        {
             let foreign = client
                 .fingerprint
                 .as_ref()
                 .filter(|fp| handing_to.as_ref() != Some(*fp))
                 .and_then(|fp| self.peers.get(fp))
-                .is_some_and(|p| {
-                    p.present
-                        && !p.advert.disputed
-                        && (p.advert.role == Role::Host || p.advert.owner.as_ref() != Some(&me))
-                });
+                .is_some_and(|p| p.present && p.foreign_to(&me));
             if foreign {
                 client.active = false;
                 out.push(Action::SetClientActive {
@@ -2417,8 +2790,35 @@ impl GroupState {
         }
     }
 
+    /// Computers that appeared less than [`NEWCOMER_DECISION_MS`] ago,
+    /// belong to nobody and may still join this host by themselves: they
+    /// observe the network first, so ending a round now would miss that
+    /// they end up waiting for approval. Those that ask their user first,
+    /// or see several hosts, never decide on their own.
+    fn undecided_newcomers(&self) -> BTreeSet<String> {
+        let other_host = self
+            .peers
+            .values()
+            .any(|p| p.present && p.advert.role == Role::Host);
+        if other_host {
+            return BTreeSet::new();
+        }
+        self.peers
+            .iter()
+            .filter(|(_, p)| {
+                p.present
+                    && p.advert.role == Role::Standby
+                    && p.advert.owner.is_none()
+                    && p.advert.join == JoinMode::Auto
+                    && self.now < p.first_seen.saturating_add(NEWCOMER_DECISION_MS)
+            })
+            .map(|(fp, _)| fp.clone())
+            .collect()
+    }
+
     fn update_round(&mut self, tiles: &[DeviceTile], out: &mut Vec<Action>) {
         let now = self.now;
+        let undecided = self.undecided_newcomers();
         let Some(round) = self.round.as_mut() else {
             return;
         };
@@ -2429,7 +2829,10 @@ impl GroupState {
         }
         let elapsed = now.saturating_sub(round.started);
         let quiet = now.saturating_sub(round.last_new);
-        if elapsed >= DISCOVERY_MAX_MS || (!round.new.is_empty() && quiet >= DISCOVERY_QUIET_MS) {
+        let settled = !round.new.is_empty()
+            && quiet >= DISCOVERY_QUIET_MS
+            && round.new.is_disjoint(&undecided);
+        if elapsed >= DISCOVERY_MAX_MS || settled {
             // Only new computers still listed now: one ignored or gone
             // since it turned up is not reported as found.
             let listed_new = |waiting_only: bool| {
@@ -2678,7 +3081,6 @@ impl GroupState {
                 .or_else(|| client.peer_fingerprint.clone());
             let peer = fp.as_ref().and_then(|fp| self.peers.get(fp));
             let online = peer.filter(|p| p.online(now));
-            let side = self.side_of(&key);
             let status = if self.mismatched.contains(&client.handle) {
                 DeviceStatus::Offline
             } else if client.connected {
@@ -2690,11 +3092,7 @@ impl GroupState {
                 if client.managed && foreign {
                     DeviceStatus::Disconnected
                 } else if !client.active {
-                    if client.managed && side.is_none() {
-                        // Transitional: placed, but the 002 frontend can
-                        // only use the four sides of the host.
-                        DeviceStatus::WaitingArrangement
-                    } else if client.managed {
+                    if client.managed {
                         DeviceStatus::Disconnected
                     } else {
                         DeviceStatus::Offline
@@ -2719,7 +3117,6 @@ impl GroupState {
                 address: peer
                     .and_then(|p| p.advert.addresses.first().copied())
                     .or_else(|| client.addresses.first().copied()),
-                side,
                 status,
                 cell: self.arrangement.get(&key),
                 wallpaper: peer.and_then(|p| p.advert.wallpaper.clone()),
@@ -2759,6 +3156,9 @@ impl GroupState {
                 && advert.join != JoinMode::Off
                 && !self.arrangement.contains(fp)
             {
+                if self.dismissed.contains(fp) {
+                    continue;
+                }
                 DeviceStatus::WaitingConfirm
             } else if self.arrangement.contains(fp) {
                 // Inherited with a hand-over, not following yet.
@@ -2778,7 +3178,6 @@ impl GroupState {
                 name: advert.name.clone(),
                 os: advert.os,
                 address: advert.addresses.first().copied(),
-                side: cell.and_then(host_side),
                 status,
                 cell,
                 wallpaper: advert.wallpaper.clone(),
@@ -2802,7 +3201,6 @@ impl GroupState {
                     .unwrap_or_else(|| display_name("", key)),
                 os: info.and_then(|i| i.os),
                 address: None,
-                side: host_side(cell),
                 status: DeviceStatus::Offline,
                 cell: Some(cell),
                 wallpaper: None,
@@ -3017,7 +3415,7 @@ fn is_legacy_key(key: &str) -> bool {
 
 /// The run-time key of a client (data-model E02): its fingerprint, or
 /// `legacy:<handle>` without one.
-fn client_key(client: &KnownClient) -> String {
+pub(crate) fn client_key(client: &KnownClient) -> String {
     client
         .fingerprint
         .clone()
@@ -3193,7 +3591,7 @@ mod tests {
                         self.authorized.retain(|e| e.fingerprint != fingerprint);
                         auth = true;
                     }
-                    // Like the transitional wiring in `service.rs`.
+                    // Like `service.rs`.
                     Action::CreateClient {
                         fingerprint,
                         hostname,
@@ -3211,7 +3609,7 @@ mod tests {
                             addresses,
                             port,
                             side: legacy_side(cell),
-                            active: host_side(cell).is_some(),
+                            active: true,
                             connected: false,
                             cell: None,
                         });
@@ -3518,7 +3916,13 @@ mod tests {
         b.see(advert(1, Role::Host, None));
         b.advance(10_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(1) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(1),
+                handed_over: false
+            }
+        );
         let actions = b.request(Request::JoinHost(fp(1)));
         assert_eq!(authorizes(&actions), vec![fp(1)]);
         assert_eq!(b.state.role(), Role::Member);
@@ -3531,7 +3935,13 @@ mod tests {
         b.see(advert(9, Role::Host, None));
         b.advance(10_000);
         assert_eq!(authorizes(&b.log), vec![fp(1)], "stranger was authorized");
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(9) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(9),
+                handed_over: false
+            }
+        );
         b.request(Request::DeclineHost(fp(9)));
         assert_eq!(prompt_of(&b), JoinPrompt::None);
         // It keeps advertising; still no prompt and no authorization.
@@ -3630,7 +4040,13 @@ mod tests {
         // A different host now only prompts (T4).
         b.see(advert(9, Role::Host, None));
         b.advance(OBSERVATION_MS);
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(9) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(9),
+                handed_over: false
+            }
+        );
         // The owner becoming host again restores membership without a
         // new authorization.
         b.see(advert(1, Role::Host, None));
@@ -3683,7 +4099,13 @@ mod tests {
         b.see(advert(9, Role::Host, None));
         b.advance(10_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(9) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(9),
+                handed_over: false
+            }
+        );
         // The legacy peer shows up as host and connects: it becomes the
         // owner, without touching the authorized list.
         b.see(advert(1, Role::Host, None));
@@ -3768,7 +4190,13 @@ mod tests {
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
         assert_eq!(b.state.role(), Role::Standby);
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(3),
+                handed_over: false
+            }
+        );
         // The user may still join it.
         let actions = b.request(Request::JoinHost(fp(3)));
         assert_eq!(authorizes(&actions), vec![fp(3)]);
@@ -3781,7 +4209,13 @@ mod tests {
         b.see(advert(1, Role::Standby, None));
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(3),
+                handed_over: false
+            }
+        );
     }
 
     #[test]
@@ -3793,7 +4227,13 @@ mod tests {
         b.remove(3);
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(1) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(1),
+                handed_over: false
+            }
+        );
     }
 
     #[test]
@@ -3825,7 +4265,13 @@ mod tests {
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
         assert_eq!(b.state.role(), Role::Standby);
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(3),
+                handed_over: false
+            }
+        );
     }
 
     #[test]
@@ -3865,7 +4311,13 @@ mod tests {
         b.run(Input::Authorized(Vec::new()));
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(3) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(3),
+                handed_over: false
+            }
+        );
     }
 
     #[test]
@@ -3903,7 +4355,13 @@ mod tests {
         b.see(advert(1, Role::Host, None));
         b.advance(60_000);
         assert!(authorizes(&b.log).is_empty());
-        assert_eq!(prompt_of(&b), JoinPrompt::Confirm { fingerprint: fp(1) });
+        assert_eq!(
+            prompt_of(&b),
+            JoinPrompt::Confirm {
+                fingerprint: fp(1),
+                handed_over: false
+            }
+        );
     }
 
     fn disputed(mut a: Advert) -> Advert {
@@ -4032,13 +4490,10 @@ mod tests {
         let fifth = a.tile(6).unwrap();
         assert_eq!(fifth.cell, Some(Cell::new(1, 1)));
         assert!(fifth.handle.is_some());
-        // Transitional: the 002 frontend only shows the four sides, and an
-        // enabled client still gets a barrier on its side, so a computer
-        // that does not touch the host stays disabled for now.
-        assert_eq!(fifth.side, None);
-        assert_eq!(fifth.status, DeviceStatus::WaitingArrangement);
+        // Enabled (kept connected) although it does not touch the host.
+        assert_eq!(fifth.status, DeviceStatus::Connecting);
         assert!(
-            !a.clients
+            a.clients
                 .iter()
                 .find(|c| c.fingerprint == Some(fp(6)))
                 .unwrap()
@@ -4098,22 +4553,22 @@ mod tests {
     }
 
     #[test]
-    fn move_device_swaps_and_saves() {
+    fn update_position_swaps_and_saves() {
         let mut a = Harness::host(1);
         a.see_and_allow(advert(2, Role::Member, Some(1)));
         a.see_and_allow(advert(3, Role::Member, Some(1)));
         let h2 = a.clients[0].handle;
-        let actions = a.request(Request::MoveDevice(h2, Left));
+        let actions = a.request(Request::UpdatePosition(h2, Left));
         assert_eq!(a.side_of(2), Some(Left));
         assert_eq!(a.side_of(3), Some(Right));
         assert!(actions.contains(&Action::SaveConfig));
         // Free side: only the mover moves.
-        a.request(Request::MoveDevice(h2, Top));
+        a.request(Request::UpdatePosition(h2, Top));
         assert_eq!(a.side_of(2), Some(Top));
         assert_eq!(a.side_of(3), Some(Right));
         assert_eq!(a.cell_of(2), Some(Cell::new(0, -1)));
         // Unknown handle: nothing.
-        let actions = a.request(Request::MoveDevice(99, Bottom));
+        let actions = a.request(Request::UpdatePosition(99, Bottom));
         assert!(
             !actions
                 .iter()
@@ -4249,7 +4704,7 @@ mod tests {
         assert!(a.clients.is_empty());
         let tile = a.tile(2).unwrap();
         assert_eq!(tile.status, DeviceStatus::WaitingApproval);
-        assert_eq!((tile.handle, tile.side, tile.cell), (None, None, None));
+        assert_eq!((tile.handle, tile.cell), (None, None));
         assert!(!tile.reachable && !tile.group);
         assert_eq!(tile.name, "sample-2");
         assert_eq!(tile.address, Some(ip(2)));
@@ -4283,7 +4738,6 @@ mod tests {
         let shown = shown.expect("device list sent");
         assert_eq!(shown.len(), 1);
         assert_eq!(shown[0].status, DeviceStatus::Connecting);
-        assert_eq!(shown[0].side, Some(Right));
         assert_eq!(shown[0].cell, Some(Cell::new(1, 0)));
         a.connect_client(2, true);
         assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
@@ -4696,7 +5150,7 @@ mod tests {
         let tile = a.tile(2).unwrap();
         assert_eq!(tile.status, DeviceStatus::Connecting);
         assert_eq!(tile.handle, None);
-        assert_eq!((tile.cell, tile.side), (Some(Cell::new(1, 0)), Some(Right)));
+        assert_eq!(tile.cell, Some(Cell::new(1, 0)));
         assert!(creates(&a.log).is_empty());
         let actions = a.see(advert(2, Role::Member, Some(1)));
         assert_eq!(creates(&actions), vec![fp(2)]);
@@ -4727,7 +5181,7 @@ mod tests {
         a.see(advert(5, Role::Member, Some(1)));
         assert_eq!(a.status_of(4), Some(DeviceStatus::WaitingConfirm));
         assert_eq!(
-            finished_counts(&a.advance(DISCOVERY_QUIET_MS)),
+            finished_counts(&a.advance(NEWCOMER_DECISION_MS)),
             Some((2, 1))
         );
     }
@@ -4862,7 +5316,7 @@ mod tests {
         for request in [
             Request::ExitHost,
             Request::Discover,
-            Request::MoveDevice(0, Left),
+            Request::UpdatePosition(0, Left),
             Request::DisconnectFromHost,
         ] {
             let actions = b.request(request);
@@ -4897,7 +5351,11 @@ mod tests {
         a.advance(1_000);
         a.see(advert(2, Role::Member, Some(1)));
         a.advance(3_000);
-        a.see(advert(3, Role::Standby, None));
+        // It asks its user first, so there is no decision to wait for.
+        a.see(Advert {
+            join: JoinMode::Ask,
+            ..advert(3, Role::Standby, None)
+        });
         assert_eq!(finished(&a.advance(DISCOVERY_QUIET_MS - 1)), None);
         assert_eq!(finished(&a.advance(1)), Some(2));
     }
@@ -4957,10 +5415,6 @@ mod tests {
 
     #[test]
     fn request_from_frontend_maps_only_group_requests() {
-        assert_eq!(
-            Request::from_frontend(&FrontendRequest::MoveDevice(3, Top)),
-            Some(Request::MoveDevice(3, Top))
-        );
         assert_eq!(
             Request::from_frontend(&FrontendRequest::JoinHost("x".into())),
             Some(Request::JoinHost("x".into()))
@@ -5347,7 +5801,15 @@ mod tests {
             connection_changes(&actions),
             vec![Action::DeleteClient { handle }]
         );
+        // Saved after the deletion: a restart must not bring it back.
+        let deleted = position(&actions, |x| matches!(x, Action::DeleteClient { .. }));
+        let saved = position(&actions, |x| *x == Action::SaveConfig);
+        assert!(saved.is_some() && deleted < saved, "{actions:?}");
         assert!(controls_to(&a.advance(GROUP_RESEND_MS), 2).is_empty());
+        // Back in standby it stays hidden until the next round.
+        a.see(advert(2, Role::Standby, None));
+        a.advance(10_000);
+        assert_eq!(a.tile(2), None);
         // It goes on advertising us as its owner: not listed, not created.
         a.see(advert(2, Role::Member, Some(1)));
         a.advance(10_000);
@@ -5924,6 +6386,7 @@ mod tests {
         // Step 5 on B: only A's authorization goes, once A is a member.
         b.see(advert(3, Role::Member, Some(2)));
         assert!(!cuts_sessions(&b.log[before..]));
+        b.run(Input::IncomingDisconnected { fingerprint: fp(1) });
         let fin = b.see(advert(1, Role::Member, Some(2)));
         let cut: Vec<&Action> = fin
             .iter()
@@ -5974,6 +6437,9 @@ mod tests {
         // A member of somebody else is no reason either.
         b.see(advert(1, Role::Member, Some(9)));
         assert!(!cuts_sessions(&b.log[before..]));
+        for _ in 0..2 {
+            b.run(Input::IncomingDisconnected { fingerprint: fp(1) });
+        }
         let fin = b.see(advert(1, Role::Member, Some(2)));
         assert!(fin.contains(&Action::Unauthorize { fingerprint: fp(1) }));
         assert!(
@@ -6055,13 +6521,47 @@ mod tests {
         );
         assert_eq!(controls_to(&actions, 1)[0].op, GroupOp::OwnerTransferAck);
         assert!(authorizes(&actions).is_empty());
-        assert_eq!(prompt_of(&c), JoinPrompt::Confirm { fingerprint: fp(2) });
+        assert_eq!(
+            prompt_of(&c),
+            JoinPrompt::Confirm {
+                fingerprint: fp(2),
+                handed_over: true
+            }
+        );
         c.see(advert(2, Role::Host, None));
         c.advance(10_000);
-        assert_eq!(prompt_of(&c), JoinPrompt::Confirm { fingerprint: fp(2) });
+        assert_eq!(
+            prompt_of(&c),
+            JoinPrompt::Confirm {
+                fingerprint: fp(2),
+                handed_over: true
+            }
+        );
         c.see(advert(1, Role::Member, Some(2)));
         let actions = c.request(Request::JoinHost(fp(2)));
         assert_eq!(authorizes(&actions), vec![fp(2)]);
+        assert_eq!(prompt_of(&c), JoinPrompt::None);
+    }
+
+    #[test]
+    fn agreeing_to_follow_counts_before_the_new_host_advertises_itself() {
+        let (_, _, mut c) = group_of_three();
+        c.request(Request::SetRequireJoinConfirm(true));
+        c.see(advert(2, Role::Member, Some(1)));
+        let op = GroupOp::OwnerTransfer {
+            new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+            name: "sample-2".into(),
+        };
+        c.control(1, GroupVia::Listen, 1, op);
+        // Any other computer still has to be a visible host.
+        assert!(authorizes(&c.request(Request::JoinHost(fp(3)))).is_empty());
+        let actions = c.request(Request::JoinHost(fp(2)));
+        assert_eq!(authorizes(&actions), vec![fp(2)]);
+        // The old adverts still on the way do not undo it.
+        c.see(advert(1, Role::Host, None));
+        c.advance(1_000);
+        assert_eq!(c.state.settings().owner, Some(fp(2)));
+        assert_eq!(c.state.settings().role, Role::Member);
         assert_eq!(prompt_of(&c), JoinPrompt::None);
     }
 
@@ -6100,7 +6600,8 @@ mod tests {
         d.remove(8);
         d.remove(9);
         d.see(advert(1, Role::Member, Some(2)));
-        let actions = d.see(advert(2, Role::Host, None));
+        d.see(advert(2, Role::Host, None));
+        let actions = d.advance(FOLLOW_SETTLE_MS);
         assert_eq!(authorizes(&actions), vec![fp(2)]);
         assert!(actions.contains(&Action::Unauthorize { fingerprint: fp(1) }));
         assert_eq!(d.state.settings().owner, Some(fp(2)));
@@ -6109,8 +6610,15 @@ mod tests {
         let mut d = away_during_handover(true, &members);
         d.see(advert(1, Role::Member, Some(2)));
         d.see(advert(2, Role::Host, None));
+        d.advance(FOLLOW_SETTLE_MS);
         assert!(authorizes(&d.log).is_empty());
-        assert_eq!(prompt_of(&d), JoinPrompt::Confirm { fingerprint: fp(2) });
+        assert_eq!(
+            prompt_of(&d),
+            JoinPrompt::Confirm {
+                fingerprint: fp(2),
+                handed_over: true
+            }
+        );
         // The new host is not in its arrangement: the 002 rules (asked
         // about only after the observation window).
         let mut d = away_during_handover(false, &[(1, 0, 0), (4, -1, 0)]);
@@ -6119,7 +6627,13 @@ mod tests {
         assert!(authorizes(&d.log).is_empty());
         d.advance(OBSERVATION_MS);
         assert!(authorizes(&d.log).is_empty());
-        assert_eq!(prompt_of(&d), JoinPrompt::Confirm { fingerprint: fp(2) });
+        assert_eq!(
+            prompt_of(&d),
+            JoinPrompt::Confirm {
+                fingerprint: fp(2),
+                handed_over: false
+            }
+        );
     }
 
     #[test]
@@ -6127,7 +6641,8 @@ mod tests {
         let (mut a, mut b, _) = group_of_three();
         let (_, _) = grant(&mut a, &mut b);
         // Every acknowledgement lost; B is seen advertising as host.
-        let actions = a.see(advert(2, Role::Host, None));
+        a.see(advert(2, Role::Host, None));
+        let actions = a.advance(ADVERT_SETTLE_MS);
         assert_eq!(controls_to(&actions, 3).len(), 1, "C told");
         assert!(
             controls_to(&a.advance(GROUP_RESEND_MS), 2).is_empty(),
@@ -6155,9 +6670,9 @@ mod tests {
             assert_eq!(a.state.handover_to, Some(fp(2)));
         }
         assert!(resent >= 8);
-        let actions = a.advance(GROUP_RESEND_MS);
-        assert_eq!(a.state.handover_to, None);
-        assert_eq!(last_store(&actions).unwrap().handover_to, None);
+        a.advance(GROUP_RESEND_MS);
+        // Remembered: B may have taken over without being heard of.
+        assert_eq!(a.state.handover_to, Some(fp(2)));
         assert_eq!(a.state.role(), Role::Host);
         assert!(authorizes(&a.log).is_empty());
         // Back to pushing the arrangement, in the new epoch.
@@ -6166,32 +6681,22 @@ mod tests {
     }
 
     #[test]
-    fn old_host_restarted_mid_handover_continues_or_withdraws() {
-        let store = GroupStore {
-            arrangement: Some(StoredArrangement {
-                epoch: 1,
-                seq: 0,
-                cells: arrangement(&[(1, 0, 0), (2, 1, 0)]),
-                info: BTreeMap::new(),
-            }),
-            handover_to: Some(fp(2)),
-            ..GroupStore::default()
-        };
-        // B is advertising as host: carry on and become its member.
-        let mut a = Harness::with_store(1, host_settings(), store.clone(), Vec::new(), Vec::new());
+    fn old_host_restarted_mid_handover_asks_the_new_host_whenever_it_shows_up() {
+        let (mut a, mut b, _) = group_of_three();
+        grant(&mut a, &mut b);
+        let mut a = restarted(&a, 1);
+        a.advance(3_600_000);
         assert_eq!(a.state.role(), Role::Host);
-        let actions = a.see(advert(2, Role::Host, None));
+        a.see(advert(2, Role::Host, None));
+        a.advance(ADVERT_SETTLE_MS);
+        assert_eq!(a.state.role(), Role::Host, "an advertisement is no proof");
+        a.connect_client(2, true);
+        a.caps(2, true);
+        let probe = probe_to(&a.log, 2).expect("asked");
+        let actions = a.control(2, GroupVia::Dial, probe.id, GroupOp::TakeoverGrantAck);
         assert_eq!(authorizes(&actions), vec![fp(2)]);
         assert_eq!(a.state.role(), Role::Member);
         assert_eq!(last_store(&actions).unwrap().handover_to, None);
-        // B is not around: withdrawn, still the host.
-        let mut a = Harness::with_store(1, host_settings(), store, Vec::new(), Vec::new());
-        a.advance(HANDOVER_CONFIRM_MS - 1);
-        assert_eq!(a.state.handover_to, Some(fp(2)));
-        let actions = a.advance(1);
-        assert_eq!(last_store(&actions).unwrap().handover_to, None);
-        assert_eq!(a.state.role(), Role::Host);
-        assert!(authorizes(&a.log).is_empty());
     }
 
     #[test]
@@ -6295,5 +6800,727 @@ mod tests {
         a.connect_client(2, true);
         a.caps(2, true);
         assert!(a.tile(3).unwrap().reachable);
+    }
+
+    /// Undecided newcomer: it is on the network, belongs to nobody yet and
+    /// is still observing before it joins this host.
+    #[test]
+    fn a_round_waits_for_a_newcomer_that_has_not_decided_yet() {
+        let mut a = Harness::host(1);
+        a.advance(1_000);
+        a.see(advert(2, Role::Standby, None));
+        for _ in 0..9 {
+            assert_eq!(finished_counts(&a.advance(500)), None);
+        }
+        // 4.5 s after it appeared it names this host as its owner.
+        let mut actions = a.see(advert(2, Role::Member, Some(1)));
+        actions.extend(a.advance(500));
+        assert_eq!(finished_counts(&actions), Some((1, 1)));
+    }
+
+    #[test]
+    fn a_newcomer_that_never_decides_delays_a_round_only_briefly() {
+        let mut a = Harness::host(1);
+        a.advance(1_000);
+        a.see(advert(2, Role::Standby, None));
+        assert_eq!(finished(&a.advance(NEWCOMER_DECISION_MS - 1)), None);
+        assert_eq!(finished_counts(&a.advance(1)), Some((1, 0)));
+
+        // With another host around it will ask rather than decide.
+        let mut a = Harness::host(1);
+        a.see(advert(9, Role::Host, None));
+        a.see(advert(2, Role::Standby, None));
+        assert_eq!(finished(&a.advance(DISCOVERY_QUIET_MS)), Some(1));
+
+        // The overall limit holds for one that shows up late.
+        let mut a = Harness::host(1);
+        a.advance(DISCOVERY_MAX_MS - 1_000);
+        a.see(advert(2, Role::Standby, None));
+        assert_eq!(finished(&a.advance(1_000)), Some(1));
+    }
+
+    fn legacy_client(handle: ClientHandle, side: Position, cell: Cell) -> KnownClient {
+        KnownClient {
+            handle,
+            fingerprint: None,
+            peer_fingerprint: None,
+            managed: false,
+            hostname: Some(format!("sample-legacy-{handle}")),
+            addresses: Vec::new(),
+            port: 4252,
+            side,
+            active: true,
+            connected: false,
+            cell: Some(cell),
+        }
+    }
+
+    #[test]
+    fn saved_arrangement_is_whole_again_with_the_legacy_cells() {
+        // 1 - legacy:1 - legacy:0 - 2: split without the two connections.
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 0,
+                seq: 1,
+                cells: arrangement(&[(1, 0, 0), (2, 3, 0)]),
+                info: BTreeMap::new(),
+            }),
+            ..GroupStore::default()
+        };
+        let managed = KnownClient {
+            handle: 2,
+            fingerprint: Some(fp(2)),
+            managed: true,
+            cell: None,
+            ..legacy_client(2, Right, Cell::ORIGIN)
+        };
+        let a = Harness::with_store(
+            1,
+            GroupSettings {
+                role: Role::Host,
+                ..GroupSettings::default()
+            },
+            store,
+            Vec::new(),
+            vec![
+                legacy_client(0, Right, Cell::new(2, 0)),
+                legacy_client(1, Right, Cell::new(1, 0)),
+                managed,
+            ],
+        );
+        assert_eq!(a.cell_of(2), Some(Cell::new(3, 0)));
+        let arr = &a.state.arrangement;
+        assert_eq!(arr.get("legacy:0"), Some(Cell::new(2, 0)));
+        assert_eq!(arr.get("legacy:1"), Some(Cell::new(1, 0)));
+    }
+
+    #[test]
+    fn reloaded_clients_with_swapped_handles_do_not_move() {
+        let mut a = Harness::host(1);
+        for n in 2..=6 {
+            a.see_and_allow(advert(n, Role::Member, Some(1)));
+        }
+        let before = a.state.arrangement.clone();
+        let count = a.clients.len() as ClientHandle;
+        for c in &mut a.clients {
+            c.handle = count - 1 - c.handle;
+        }
+        let clients = a.clients.clone();
+        a.run(Input::Clients(clients));
+        assert_eq!(a.state.arrangement, before);
+    }
+
+    #[test]
+    fn arrangement_of_a_new_host_replaces_a_higher_version_of_the_old_one() {
+        let (_, _, mut c) = group_of_three();
+        (c.state.epoch, c.state.seq) = (7, 40);
+        c.request(Request::JoinHost(fp(1)));
+        c.see(advert(2, Role::Host, None));
+        c.request(Request::JoinHost(fp(2)));
+        let entries = arrangement(&[(2, 0, 0), (3, 1, 0)])
+            .iter()
+            .map(|(k, cell)| GroupLayoutEntry {
+                fp: fingerprint_bytes(k).unwrap(),
+                x: cell.x as i16,
+                y: cell.y as i16,
+                os: GroupOs::Unknown,
+                name: String::new(),
+            })
+            .collect();
+        let msg = split_group_layout(0, 3, fingerprint_bytes(&fp(2)).unwrap(), entries).remove(0);
+        let replies = c.run(Input::GroupFrame {
+            from: fp(2),
+            via: GroupVia::Listen,
+            msg,
+        });
+        assert_eq!(
+            controls_to(&replies, 2)[0].op,
+            GroupOp::LayoutAck { epoch: 0, seq: 3 }
+        );
+        assert_eq!(c.state.arrangement, arrangement(&[(2, 0, 0), (3, 1, 0)]));
+    }
+
+    #[test]
+    fn hand_over_completes_when_a_member_advertises_the_new_owner() {
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        a.control(2, GroupVia::Dial, grant.id, GroupOp::TakeoverGrantAck);
+        assert_eq!(a.state.role(), Role::Host, "waits for member 3");
+        a.see(advert(3, Role::Member, Some(2)));
+        assert_eq!(a.state.role(), Role::Host, "its session is still up");
+        a.connect_client(3, false);
+        assert_eq!(a.state.role(), Role::Member);
+    }
+
+    #[test]
+    fn follower_ignores_the_new_hosts_outdated_advertisement() {
+        let (_, _, mut c) = group_of_three();
+        // The notice overtakes the new advertisement: 2 still looks like a
+        // member of 1, and 1 still advertises the host role.
+        c.see(advert(2, Role::Member, Some(1)));
+        let op = GroupOp::OwnerTransfer {
+            new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+            name: "sample-2".into(),
+        };
+        c.control(1, GroupVia::Listen, 42, op);
+        c.advance(1_000);
+        assert_eq!(c.state.settings().owner, Some(fp(2)));
+        assert_eq!(c.state.role(), Role::Member);
+        c.see(advert(2, Role::Host, None));
+        c.see(advert(1, Role::Member, Some(2)));
+        assert_eq!(c.state.settings().owner, Some(fp(2)));
+        // Once seen as host the usual rules apply again.
+        c.see(advert(2, Role::Standby, None));
+        assert_eq!(c.state.role(), Role::Standby);
+    }
+
+    // ----- independent review of the hand-over (D2–D6, D9, D13, D14) -----
+
+    #[test]
+    fn d2_member_with_a_live_session_ignores_a_forged_hand_over() {
+        let (_, _, mut c) = group_of_three();
+        // Same instance name, so not even disputed.
+        c.see(advert(1, Role::Member, Some(2)));
+        c.see(advert(2, Role::Host, None));
+        c.advance(60_000);
+        assert!(!cuts_sessions(&c.log), "{:?}", c.log);
+        assert!(c.is_authorized(1));
+        assert_eq!(c.state.settings().owner, Some(fp(1)));
+    }
+
+    #[test]
+    fn d2_following_while_away_needs_undisputed_adverts_for_a_while() {
+        let members = [(1, 0, 0), (2, 1, 0), (4, -1, 0)];
+        for (old, new) in [(true, false), (false, true)] {
+            let mut d = away_during_handover(false, &members);
+            let a = advert(1, Role::Member, Some(2));
+            let b = advert(2, Role::Host, None);
+            d.see(if old { disputed(a) } else { a });
+            d.see(if new { disputed(b) } else { b });
+            d.advance(60_000);
+            assert!(authorizes(&d.log).is_empty());
+        }
+        let mut d = away_during_handover(false, &members);
+        d.see(advert(1, Role::Member, Some(2)));
+        d.see(advert(2, Role::Host, None));
+        d.advance(FOLLOW_SETTLE_MS - 1);
+        assert!(authorizes(&d.log).is_empty());
+        // The old host answers with its real advertisement: starts over.
+        d.see(advert(1, Role::Host, None));
+        d.see(advert(1, Role::Member, Some(2)));
+        d.advance(FOLLOW_SETTLE_MS - 1);
+        assert!(authorizes(&d.log).is_empty());
+        assert_eq!(prompt_of(&d), JoinPrompt::None, "no question meanwhile");
+        assert_eq!(authorizes(&d.advance(1)), vec![fp(2)]);
+    }
+
+    /// Computer `n` started again with what it saved.
+    fn restarted(h: &Harness, n: u8) -> Harness {
+        let mut clients = h.clients.clone();
+        for c in &mut clients {
+            c.connected = false;
+            c.peer_fingerprint = None;
+        }
+        Harness::with_store(
+            n,
+            h.stored.clone().expect("settings saved"),
+            last_store(&h.log).expect("store saved"),
+            h.authorized.clone(),
+            clients,
+        )
+    }
+
+    /// The latest question whether computer `n` took over.
+    fn probe_to(actions: &[Action], n: u8) -> Option<GroupControl> {
+        controls_to(actions, n)
+            .into_iter()
+            .rfind(|c| c.id == 0 && matches!(c.op, GroupOp::TakeoverGrant { .. }))
+    }
+
+    #[test]
+    fn d3_old_host_completes_the_hand_over_when_the_new_host_answers_late() {
+        for restart in [false, true] {
+            let (mut a, mut b, _) = group_of_three();
+            let (grant, _) = grant(&mut a, &mut b);
+            b.control(1, GroupVia::Listen, grant.id, grant.op);
+            assert_eq!(b.state.role(), Role::Host);
+            // Its acknowledgement and advertisement got lost.
+            a.connect_client(2, false);
+            a.advance(HANDOVER_CONFIRM_MS);
+            assert_eq!(last_store(&a.log).unwrap().handover_to, Some(fp(2)));
+            a.remove(2);
+            a.advance(3_600_000);
+            if restart {
+                b = restarted(&b, 2);
+            }
+            a.see(advert(2, Role::Host, None));
+            a.advance(ADVERT_SETTLE_MS);
+            assert_eq!(a.state.role(), Role::Host, "asks first");
+            assert!(a.clients[0].active, "keeps dialing it meanwhile");
+            a.connect_client(2, true);
+            let mut actions = a.caps(2, true);
+            actions.extend(a.advance(GRANT_PROBE_MS));
+            let probe = probe_to(&actions, 2).expect("asked");
+            let ack = controls_to(&b.control(1, GroupVia::Listen, probe.id, probe.op), 1)
+                .pop()
+                .expect("answered");
+            a.control(2, GroupVia::Dial, ack.id, ack.op);
+            a.advance(OWNER_TRANSFER_MS);
+            assert_eq!(a.state.settings().owner, Some(fp(2)));
+            assert_eq!(a.state.role(), Role::Member);
+            assert_eq!(a.state.handover_to, None);
+        }
+    }
+
+    #[test]
+    fn n1_a_computer_that_becomes_host_weeks_later_does_not_get_the_group() {
+        // The grant got lost and the user took B away.
+        let lost = || {
+            let (mut a, mut b, _) = group_of_three();
+            grant(&mut a, &mut b);
+            a.connect_client(2, false);
+            a.advance(HANDOVER_CONFIRM_MS);
+            a.remove(2);
+            a.advance(14 * 24 * 3_600_000);
+            assert_eq!(a.state.handover_to, Some(fp(2)));
+            a
+        };
+        let settled_for_good = |a: &mut Harness| {
+            assert_eq!(a.state.role(), Role::Host);
+            assert_eq!(a.state.handover_to, None);
+            assert_eq!(last_store(&a.log).unwrap().handover_to, None);
+            a.see(advert(2, Role::Host, None));
+            a.advance(3_600_000);
+            assert_eq!(a.state.role(), Role::Host);
+            assert!(!a.clients[0].active, "not dialed any more");
+            assert!(authorizes(&a.log).is_empty());
+            assert!(
+                !controls_to(&a.log, 3)
+                    .iter()
+                    .any(|c| matches!(c.op, GroupOp::OwnerTransfer { .. }))
+            );
+        };
+        // Back as the host its own user made it.
+        let mut a = lost();
+        a.see(advert(2, Role::Host, None));
+        a.advance(ADVERT_SETTLE_MS);
+        assert_eq!(a.state.role(), Role::Host);
+        a.advance(GRANT_UNANSWERED_MS - ADVERT_SETTLE_MS - 1);
+        assert_eq!(a.state.handover_to, Some(fp(2)));
+        a.advance(1);
+        settled_for_good(&mut a);
+        // Seen as anything else first.
+        for (role, owner) in [
+            (Role::Standby, None),
+            (Role::Standby, Some(1)),
+            (Role::Member, Some(1)),
+            (Role::Member, Some(9)),
+        ] {
+            let mut a = lost();
+            a.see(disputed(advert(2, role, owner)));
+            a.advance(ADVERT_SETTLE_MS);
+            assert_eq!(a.state.handover_to, Some(fp(2)), "disputed");
+            a.see(advert(2, role, owner));
+            a.advance(ADVERT_SETTLE_MS - 1);
+            assert_eq!(a.state.handover_to, Some(fp(2)));
+            a.advance(1);
+            settled_for_good(&mut a);
+        }
+        // No connection left to ask through.
+        let mut a = lost();
+        a.clients.remove(0);
+        let clients = a.clients.clone();
+        a.run(Input::Clients(clients));
+        assert_eq!(a.state.handover_to, None);
+        assert_eq!(a.state.role(), Role::Host);
+    }
+
+    #[test]
+    fn n1_brief_absences_do_not_restart_the_wait_for_a_confirmation() {
+        // The grant got lost; 2 is a host its own user made.
+        let hosting = || {
+            let (mut a, mut b, _) = group_of_three();
+            grant(&mut a, &mut b);
+            a.connect_client(2, false);
+            a.advance(HANDOVER_CONFIRM_MS);
+            a.remove(2);
+            a.advance(3_600_000);
+            a.see(advert(2, Role::Host, None));
+            a
+        };
+        // The network reports every service as gone for a second every 30 s.
+        let blink = |a: &mut Harness| {
+            a.advance(29_000);
+            a.remove(2);
+            a.advance(1_000);
+            a.see(advert(2, Role::Host, None));
+        };
+        let mut a = hosting();
+        blink(&mut a);
+        blink(&mut a);
+        assert_eq!(a.state.handover_to, Some(fp(2)), "just back: not credible");
+        a.advance(ADVERT_SETTLE_MS);
+        assert_eq!(a.state.handover_to, None);
+        assert_eq!(last_store(&a.log).unwrap().handover_to, None);
+        assert_eq!(a.state.role(), Role::Host);
+        assert!(authorizes(&a.log).is_empty());
+
+        // Away for long, or something else in between: starts over.
+        let long_absence = |a: &mut Harness| {
+            a.remove(2);
+            a.advance(OFFLINE_GRACE_MS);
+            a.see(advert(2, Role::Host, None));
+        };
+        let other_claim = |a: &mut Harness| {
+            a.remove(2);
+            a.advance(500);
+            a.see(advert(2, Role::Standby, None));
+            a.advance(500);
+            a.see(advert(2, Role::Host, None));
+        };
+        let dispute = |a: &mut Harness| {
+            a.see(disputed(advert(2, Role::Host, None)));
+            a.see(advert(2, Role::Host, None));
+        };
+        let interruptions: [&dyn Fn(&mut Harness); 3] = [&long_absence, &other_claim, &dispute];
+        for interrupt in interruptions {
+            let mut a = hosting();
+            a.advance(GRANT_UNANSWERED_MS - 1_000);
+            interrupt(&mut a);
+            a.advance(GRANT_UNANSWERED_MS - 1);
+            assert_eq!(a.state.handover_to, Some(fp(2)));
+            a.advance(1);
+            assert_eq!(a.state.handover_to, None);
+            assert_eq!(a.state.role(), Role::Host);
+        }
+    }
+
+    #[test]
+    fn n1_an_advert_from_before_the_grant_does_not_end_it() {
+        let (mut a, mut b, _) = group_of_three();
+        a.advance(60_000);
+        grant(&mut a, &mut b);
+        a.connect_client(2, false);
+        a.advance(HANDOVER_CONFIRM_MS + 60_000);
+        assert_eq!(a.state.handover_to, Some(fp(2)));
+        // Nor when it comes back unchanged after a moment.
+        a.remove(2);
+        a.advance(1_000);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.advance(60_000);
+        assert_eq!(a.state.handover_to, Some(fp(2)));
+    }
+
+    #[test]
+    fn n1_only_a_host_that_got_the_grant_confirms_it() {
+        // 2 belongs to 1, has a connection to it from an earlier turn as
+        // host, became the host by itself and restarted.
+        let store = GroupStore {
+            arrangement: Some(StoredArrangement {
+                epoch: 4,
+                seq: 1,
+                cells: arrangement(&[(2, 0, 0), (1, 1, 0)]),
+                info: BTreeMap::new(),
+            }),
+            ..GroupStore::default()
+        };
+        let settings = GroupSettings {
+            owner: Some(fp(1)),
+            ..host_settings()
+        };
+        let authorized = vec![AuthorizedEntry {
+            fingerprint: fp(1),
+            name: "sample-1".into(),
+        }];
+        let client = KnownClient {
+            fingerprint: Some(fp(1)),
+            managed: true,
+            cell: None,
+            ..legacy_client(0, Right, Cell::ORIGIN)
+        };
+        let mut b = Harness::with_store(2, settings, store, authorized, vec![client]);
+        let answers = |b: &mut Harness, epoch| {
+            let op = GroupOp::TakeoverGrant { epoch };
+            controls_to(&b.control(1, GroupVia::Listen, 0, op), 1).len()
+        };
+        assert_eq!(answers(&mut b, 5), 0, "never got the grant of epoch 5");
+        assert_eq!(answers(&mut b, 4), 1);
+    }
+
+    #[test]
+    fn n2_a_round_counter_that_started_over_counts_after_a_while() {
+        let removed = || {
+            let mut b = joined_member();
+            b.see(host_advert(1, 7));
+            b.advance(60_000);
+            b.run(Input::IncomingConnected { fingerprint: fp(1) });
+            b.control(1, GroupVia::Listen, 5, GroupOp::Dismiss { round: 7 });
+            b
+        };
+        let mut b = removed();
+        b.see(host_advert(1, 1));
+        b.advance(ROUND_SETTLE_MS - 1);
+        assert_eq!(authorizes(&b.log).len(), 1);
+        b.advance(1);
+        b.advance(OBSERVATION_MS);
+        assert_eq!(authorizes(&b.log).len(), 2);
+        assert!(b.state.declined_rounds.is_empty());
+        // Disputed, the round of the removal, or none at all: never.
+        for never in [
+            disputed(host_advert(1, 1)),
+            host_advert(1, 7),
+            advert(1, Role::Host, None),
+        ] {
+            let mut b = removed();
+            b.see(never);
+            b.advance(3_600_000);
+            assert_eq!(authorizes(&b.log).len(), 1);
+        }
+    }
+
+    #[test]
+    fn n3_manual_connection_to_the_new_host_is_switched_off() {
+        let (mut a, mut b, _) = group_of_three();
+        let handle = a.clients[0].handle;
+        a.clients[0].managed = false;
+        let clients = a.clients.clone();
+        a.run(Input::Clients(clients));
+        let (grant, _) = grant(&mut a, &mut b);
+        a.control(2, GroupVia::Dial, grant.id, GroupOp::TakeoverGrantAck);
+        assert!(a.clients[0].active, "needed until the hand-over is done");
+        a.advance(OWNER_TRANSFER_MS);
+        assert_eq!(a.state.role(), Role::Member);
+        let off = Action::SetClientActive {
+            handle,
+            active: false,
+        };
+        assert_eq!(a.log.iter().filter(|x| **x == off).count(), 1);
+        assert!(!a.clients[0].active);
+
+        // Taking the group back: on again once 2 is its member.
+        a.see(advert(2, Role::Host, None));
+        a.run(Input::IncomingConnected { fingerprint: fp(2) });
+        a.run(Input::PeerCaps {
+            fingerprint: fp(2),
+            grid: true,
+            group: true,
+        });
+        let asked = a.request(Request::TakeOverHost);
+        let request = controls_to(&asked, 2).pop().expect("request sent");
+        let op = GroupOp::TakeoverGrant { epoch: 2 };
+        a.control(2, GroupVia::Listen, request.id, op);
+        assert_eq!(a.state.role(), Role::Host);
+        assert!(!a.clients[0].active, "2 does not accept it yet");
+        a.see(advert(2, Role::Member, Some(1)));
+        assert!(a.clients[0].active);
+    }
+
+    #[test]
+    fn d3_a_live_session_settles_an_unconfirmed_hand_over_either_way() {
+        // B never got the grant: it still acknowledges the arrangement.
+        let (mut a, mut b, _) = group_of_three();
+        grant(&mut a, &mut b);
+        a.advance(HANDOVER_CONFIRM_MS);
+        assert_eq!(a.state.handover_to, Some(fp(2)));
+        let part = layouts_to(&a.advance(GROUP_RESEND_MS), 2).pop().unwrap();
+        // A grant repeated without a request does nothing on a member.
+        b.control(1, GroupVia::Listen, 0, GroupOp::TakeoverGrant { epoch: 1 });
+        assert_eq!(b.state.role(), Role::Member);
+        for ack in controls_to(
+            &b.run(Input::GroupFrame {
+                from: fp(1),
+                via: GroupVia::Listen,
+                msg: ProtoEvent::GroupLayout(part),
+            }),
+            1,
+        ) {
+            a.control(2, GroupVia::Dial, ack.id, ack.op);
+        }
+        assert_eq!(a.state.handover_to, None);
+        assert_eq!(last_store(&a.log).unwrap().handover_to, None);
+        a.see(advert(2, Role::Host, None));
+        a.advance(60_000);
+        assert_eq!(a.state.role(), Role::Host, "no standing permission left");
+
+        // B took over but every acknowledgement got lost: asked again.
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        b.control(1, GroupVia::Listen, grant.id, grant.op);
+        let asked = a.advance(HANDOVER_CONFIRM_MS);
+        let again = controls_to(&asked, 2)
+            .into_iter()
+            .chain(controls_to(&a.advance(GROUP_RESEND_MS), 2))
+            .find(|c| matches!(c.op, GroupOp::TakeoverGrant { .. }))
+            .expect("asked again");
+        let ack = controls_to(&b.control(1, GroupVia::Listen, again.id, again.op), 1)
+            .pop()
+            .expect("answered");
+        a.control(2, GroupVia::Dial, ack.id, ack.op);
+        a.advance(OWNER_TRANSFER_MS);
+        assert_eq!(a.state.settings().owner, Some(fp(2)));
+    }
+
+    #[test]
+    fn d3_choosing_a_role_on_the_old_host_ends_the_pending_hand_over() {
+        let (mut a, mut b, _) = group_of_three();
+        grant(&mut a, &mut b);
+        a.advance(HANDOVER_CONFIRM_MS);
+        a.request(Request::ExitHost);
+        assert_eq!(a.state.handover_to, None);
+        a.request(Request::BecomeHost);
+        a.see(advert(2, Role::Host, None));
+        a.advance(60_000);
+        assert_eq!(a.state.role(), Role::Host);
+        // Removing the computer ends it as well.
+        let (mut a, mut b, _) = group_of_three();
+        grant(&mut a, &mut b);
+        a.advance(HANDOVER_CONFIRM_MS);
+        a.request(Request::RemoveDevice { key: fp(2) });
+        assert_eq!(a.state.handover_to, None);
+    }
+
+    #[test]
+    fn d4_taking_over_forgets_old_removals_of_the_inherited_members() {
+        let (mut a, mut b, mut c) = group_of_three();
+        b.state.dismissed = BTreeSet::from([fp(3)]);
+        b.state.discover_round = 7;
+        c.state.declined_rounds = BTreeMap::from([(fp(2), 7)]);
+        let (grant, _) = grant(&mut a, &mut b);
+        b.control(1, GroupVia::Listen, grant.id, grant.op);
+        assert!(!b.state.dismissed.contains(&fp(3)));
+        let round = b.state.discover_round;
+        assert!(round > 7);
+        // C follows the notice even before it sees the new round...
+        let op = GroupOp::OwnerTransfer {
+            new_fp: fingerprint_bytes(&fp(2)).unwrap(),
+            name: "sample-2".into(),
+        };
+        assert_eq!(
+            authorizes(&c.control(1, GroupVia::Listen, 9, op)),
+            vec![fp(2)]
+        );
+        let actions = b.see(advert(3, Role::Member, Some(2)));
+        assert_eq!(creates(&actions), vec![fp(3)]);
+        // ...and one that was away follows by the adverts.
+        let mut d = away_during_handover(false, &[(1, 0, 0), (2, 1, 0), (4, -1, 0)]);
+        d.state.declined_rounds = BTreeMap::from([(fp(2), 7)]);
+        d.see(advert(1, Role::Member, Some(2)));
+        d.see(host_advert(2, round));
+        assert_eq!(authorizes(&d.advance(FOLLOW_SETTLE_MS)), vec![fp(2)]);
+    }
+
+    #[test]
+    fn d5_new_host_restarted_early_still_withdraws_the_old_hosts_access() {
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        b.control(1, GroupVia::Listen, grant.id, grant.op.clone());
+        let mut b = Harness::with_store(
+            2,
+            b.stored.clone().unwrap(),
+            last_store(&b.log).unwrap(),
+            b.authorized.clone(),
+            Vec::new(),
+        );
+        assert!(b.is_authorized(1));
+        assert_eq!(b.state.handover_from(), Some(fp(1).as_str()));
+        b.see(advert(1, Role::Member, Some(2)));
+        assert!(!b.is_authorized(1));
+        assert_eq!(b.state.settings().owner, None);
+        // A host that merely remembers a former owner has none.
+        let settings = GroupSettings {
+            owner: Some(fp(1)),
+            ..host_settings()
+        };
+        let h = Harness::with(3, settings, Vec::new(), Vec::new());
+        assert_eq!(h.state.handover_from(), None);
+    }
+
+    #[test]
+    fn d6_session_the_old_host_keeps_open_is_closed_once_it_is_a_member() {
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        b.control(1, GroupVia::Listen, grant.id, grant.op);
+        let before = b.log.len();
+        // Still connected (a manual connection), so watched for a moment.
+        b.see(advert(1, Role::Member, Some(2)));
+        assert!(!cuts_sessions(&b.log[before..]));
+        let fin = b.advance(ADVERT_SETTLE_MS);
+        assert!(fin.contains(&Action::Unauthorize { fingerprint: fp(1) }));
+        assert!(fin.contains(&Action::CloseIncoming { fingerprint: fp(1) }));
+    }
+
+    #[test]
+    fn d9_arrangement_goes_to_own_members_only_and_resends_back_off() {
+        let mut a = host_with_members(&[2]);
+        let mut sent = 0;
+        for _ in 0..PUSH_FAST_TRIES * 2 {
+            sent += layouts_to(&a.advance(GROUP_RESEND_MS), 2).len();
+        }
+        assert!(sent <= PUSH_FAST_TRIES as usize + 2, "{sent}");
+        assert_eq!(layouts_to(&a.advance(PUSH_SLOW_MS), 2).len(), 1);
+        // A change is sent at once and at the usual pace again.
+        let changed = a.see_and_allow(advert(3, Role::Member, Some(1)));
+        assert!(!layouts_to(&changed, 2).is_empty());
+        assert_eq!(layouts_to(&a.advance(GROUP_RESEND_MS), 2).len(), 1);
+        // Somebody else's member, or a host, behind a manual connection.
+        for other in [
+            advert(2, Role::Member, Some(9)),
+            advert(2, Role::Host, None),
+        ] {
+            a.clients[0].managed = false;
+            let clients = a.clients.clone();
+            a.run(Input::Clients(clients));
+            a.see(other);
+            assert!(a.clients[0].connected);
+            assert!(layouts_to(&a.advance(PUSH_SLOW_MS), 2).is_empty());
+        }
+    }
+
+    #[test]
+    fn d13_an_advert_from_before_the_removal_is_no_new_round() {
+        let mut b = joined_member();
+        b.see(host_advert(1, 3));
+        b.run(Input::IncomingConnected { fingerprint: fp(1) });
+        b.control(1, GroupVia::Listen, 5, GroupOp::Dismiss { round: 4 });
+        // The advertisement of round 3 is still around, or has no round.
+        for old in [host_advert(1, 3), advert(1, Role::Host, None)] {
+            b.see(old);
+            b.advance(ROUND_SETTLE_MS - 1);
+            assert_eq!(authorizes(&b.log), vec![fp(1)]);
+            assert_eq!(b.state.declined_rounds, BTreeMap::from([(fp(1), 4)]));
+        }
+        b.see(host_advert(1, 5));
+        b.advance(OBSERVATION_MS);
+        assert_eq!(authorizes(&b.log).len(), 2);
+    }
+
+    #[test]
+    fn d14_forged_adverts_do_not_finish_a_hand_over_or_removal() {
+        // Granting: a disputed or momentary "B is the host".
+        let (mut a, mut b, _) = group_of_three();
+        grant(&mut a, &mut b);
+        a.see(disputed(advert(2, Role::Host, None)));
+        a.advance(ADVERT_SETTLE_MS);
+        assert!(matches!(a.state.handover, Handover::Granting { .. }));
+        a.see(advert(2, Role::Host, None));
+        a.see(advert(2, Role::Member, Some(1)));
+        assert!(matches!(a.state.handover, Handover::Granting { .. }));
+
+        // Notifying: C's session is up, so it has not followed yet.
+        let (mut a, mut b, _) = group_of_three();
+        let (grant, _) = grant(&mut a, &mut b);
+        a.control(2, GroupVia::Dial, grant.id, GroupOp::TakeoverGrantAck);
+        a.see(advert(3, Role::Member, Some(2)));
+        a.advance(GROUP_RESEND_MS);
+        assert_eq!(a.state.role(), Role::Host);
+        a.see(disputed(advert(3, Role::Member, Some(2))));
+        a.connect_client(3, false);
+        assert_eq!(a.state.role(), Role::Host);
+
+        // Removing: likewise.
+        let mut a = host_with_members(&[2]);
+        a.request(Request::RemoveDevice { key: fp(2) });
+        let actions = a.see(advert(2, Role::Standby, None));
+        assert!(connection_changes(&actions).is_empty());
     }
 }

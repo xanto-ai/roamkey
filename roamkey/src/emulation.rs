@@ -360,6 +360,10 @@ fn entry_edge(pos: Position) -> DisplayEdge {
     }
 }
 
+/// Bound on [`Emulation::flush`]: the main loop waits for it, and the
+/// listen task may in turn be waiting for the main loop.
+const FLUSH_TIMEOUT: Duration = Duration::from_millis(200);
+
 /// emulation handling events received from a listener
 pub(crate) struct Emulation {
     task: JoinHandle<()>,
@@ -390,11 +394,9 @@ pub(crate) enum EmulationEvent {
         fingerprint: String,
         /// Exits the host sent for this very handover serial (`ExitEdges`
         /// may precede `HandoverEnter`); `None` if none arrived yet.
-        #[allow(dead_code)] // 003-R3
         exits: Option<ExitSpec>,
         /// The session speaks `CAP_GRID_V1`: barriers then follow `exits`
         /// only, never the entry side (data-model 3.4).
-        #[allow(dead_code)] // 003-R3
         grid: bool,
     },
     /// The current owner's handover serial received a newer exit spec
@@ -514,6 +516,11 @@ enum EmulationRequest {
         addr: SocketAddr,
         event: ProtoEvent,
     },
+    /// Whether the capture backend is running, i.e. whether this computer
+    /// can report the cursor reaching an exit.
+    CaptureRunning(bool),
+    /// Answered once every request before it was carried out.
+    Flush(oneshot::Sender<()>),
     Terminate,
 }
 
@@ -532,6 +539,7 @@ impl Emulation {
             event_tx,
             addr_to_fingerprint: HashMap::new(),
             incoming_peers: HashMap::new(),
+            capture_running: false,
             locked_hosts: HashSet::new(),
             latest_host_input_states: HashMap::new(),
             paste_filters: HashMap::new(),
@@ -567,7 +575,6 @@ impl Emulation {
 
     /// The pointer hit report-only barrier `side` of the crossing owned by
     /// `(addr, session)`; `fraction` is where along that side.
-    #[allow(dead_code)] // 003-R3
     pub(crate) fn report_edge(
         &self,
         addr: SocketAddr,
@@ -632,6 +639,25 @@ impl Emulation {
             .expect("channel closed")
     }
 
+    pub(crate) fn set_capture_running(&self, running: bool) {
+        self.request_tx
+            .send(EmulationRequest::CaptureRunning(running))
+            .expect("channel closed");
+    }
+
+    /// Wait until the frames handed over so far were sent, for at most
+    /// [`FLUSH_TIMEOUT`]. Used before closing a session that still has to
+    /// carry an acknowledgement.
+    pub(crate) async fn flush(&self) {
+        let (done, sent) = oneshot::channel();
+        self.request_tx
+            .send(EmulationRequest::Flush(done))
+            .expect("channel closed");
+        if tokio::time::timeout(FLUSH_TIMEOUT, sent).await.is_err() {
+            log::debug!("frames still unsent after {FLUSH_TIMEOUT:?}");
+        }
+    }
+
     pub(crate) async fn event(&mut self) -> EmulationEvent {
         self.event_rx.recv().await.expect("channel closed")
     }
@@ -661,6 +687,9 @@ struct ListenTask {
     /// and on `SetIncomingPeers` to build the per-handle
     /// `ReceivePostProcessing` snapshots that go into InputEmulation.
     incoming_peers: HashMap<String, IncomingPeerConfig>,
+    /// Exits are only confirmed to the host while this is set; until then
+    /// it keeps its own way of taking the cursor back.
+    capture_running: bool,
     /// Peers that have authoritatively reported themselves locked. Input from
     /// these addresses is dropped until a confirmed unlock, guarding against
     /// queued/reordered datagrams after the sender released capture.
@@ -1161,9 +1190,15 @@ impl ListenTask {
                                         }
                                         // Ack duplicates and older ones too: the
                                         // host retries until it sees this exact pair.
-                                        self.listener
-                                            .reply(addr, session, ProtoEvent::ExitEdgesAck { serial, rev })
-                                            .await;
+                                        if self.capture_running {
+                                            self.listener
+                                                .reply(addr, session, ProtoEvent::ExitEdgesAck { serial, rev })
+                                                .await;
+                                        } else {
+                                            log::debug!(
+                                                "not confirming exits {serial} rev {rev}: capture is not running"
+                                            );
+                                        }
                                         if notify && self.session_is_current(addr, session) {
                                             self.event_tx
                                                 .send(EmulationEvent::ExitEdgesChanged {
@@ -1637,6 +1672,10 @@ impl ListenTask {
                             Some(session) => self.listener.reply(addr, session, event).await,
                             None => log::debug!("no session to {addr}; dropping {event}"),
                         }
+                    }
+                    EmulationRequest::CaptureRunning(running) => self.capture_running = running,
+                    EmulationRequest::Flush(done) => {
+                        let _ = done.send(());
                     }
                     EmulationRequest::Terminate => break,
                 },

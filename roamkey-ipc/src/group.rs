@@ -9,7 +9,7 @@ use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ClientHandle, Position, arrangement::Cell, thumb::Thumb};
+use crate::{ClientHandle, arrangement::Cell, thumb::Thumb};
 
 /// What this computer currently is (G01).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -91,7 +91,13 @@ pub enum JoinPrompt {
     /// Several hosts are nearby; pick one.
     Choose,
     /// Join this host (instead of the current one)?
-    Confirm { fingerprint: String },
+    Confirm {
+        fingerprint: String,
+        /// The host this computer belongs to handed control over to this
+        /// one (a follow-the-host ask), as opposed to an unknown host.
+        #[serde(default)]
+        handed_over: bool,
+    },
     /// Reconnect to the host this computer belongs to?
     Reconnect { fingerprint: String },
 }
@@ -105,12 +111,10 @@ pub enum DeviceStatus {
     /// The member disconnected from this host (or now belongs to
     /// another host).
     Disconnected,
-    /// Belongs to this host but every side is taken.
-    WaitingArrangement,
     /// A standby computer that has not joined (yet).
     WaitingConfirm,
     /// Belongs to this host but the user has not allowed it yet. Tiles
-    /// in this state have neither a `handle` nor a `side`.
+    /// in this state have no `handle` and no `cell`.
     WaitingApproval,
 }
 
@@ -125,12 +129,6 @@ pub struct DeviceTile {
     pub name: String,
     pub os: Option<DeviceOs>,
     pub address: Option<IpAddr>,
-    /// `None` while waiting to be arranged (or not part of the group).
-    ///
-    /// Transitional (feature 003, until the frontend uses `cell`): the
-    /// side of the host the computer is directly next to, `None` when
-    /// its cell does not touch the host.
-    pub side: Option<Position>,
     pub status: DeviceStatus,
     /// Cell on the arrangement grid (feature 003, G07). Always `None` for
     /// [`DeviceStatus::WaitingConfirm`] and [`DeviceStatus::WaitingApproval`]
@@ -182,59 +180,6 @@ pub enum TakeOverFailure {
     NoAnswer,
     /// The host declined.
     Denied,
-}
-
-/// Order in which discovered computers are placed around the host.
-pub const SIDE_ORDER: [Position; 4] = [
-    Position::Right,
-    Position::Left,
-    Position::Bottom,
-    Position::Top,
-];
-
-/// First free side in the order right, left, bottom, top (G09).
-/// `None` when all four sides are taken.
-pub fn next_free_side<I>(occupied: I) -> Option<Position>
-where
-    I: IntoIterator<Item = Position>,
-{
-    let occupied: Vec<Position> = occupied.into_iter().collect();
-    SIDE_ORDER.into_iter().find(|side| !occupied.contains(side))
-}
-
-/// Move `mover` to `target` (G10). When another device already sits on
-/// `target` the two swap sides.
-///
-/// Returns the full, updated assignment in the input order. The input
-/// is returned unchanged when `mover` is not in `sides`, or when
-/// `mover` has no side yet and `target` is taken (a swap would leave
-/// the displaced device without a side, i.e. unusable).
-pub fn move_to_side<K>(
-    sides: &[(K, Option<Position>)],
-    mover: &K,
-    target: Position,
-) -> Vec<(K, Option<Position>)>
-where
-    K: PartialEq + Clone,
-{
-    let mut result = sides.to_vec();
-    let Some(mover_idx) = result.iter().position(|(k, _)| k == mover) else {
-        return result;
-    };
-    let from = result[mover_idx].1;
-    if from == Some(target) {
-        return result;
-    }
-    let occupant = result
-        .iter()
-        .position(|(k, side)| k != mover && *side == Some(target));
-    match (occupant, from) {
-        (Some(_), None) => return result,
-        (Some(idx), Some(from)) => result[idx].1 = Some(from),
-        (None, _) => {}
-    }
-    result[mover_idx].1 = Some(target);
-    result
 }
 
 /// Number of bytes in a certificate fingerprint (SHA-256).
@@ -296,71 +241,6 @@ pub fn fingerprint_text(bytes: &[u8; FINGERPRINT_BYTES]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Position::*;
-
-    #[test]
-    fn next_free_side_goes_right_left_bottom_top() {
-        assert_eq!(next_free_side([]), Some(Right));
-        assert_eq!(next_free_side([Right]), Some(Left));
-        assert_eq!(next_free_side([Right, Left]), Some(Bottom));
-        assert_eq!(next_free_side([Left, Right, Bottom]), Some(Top));
-    }
-
-    #[test]
-    fn next_free_side_skips_any_taken_side() {
-        // A manual connection on the left does not push the next
-        // device past the free right side.
-        assert_eq!(next_free_side([Left]), Some(Right));
-        assert_eq!(next_free_side([Right, Bottom]), Some(Left));
-        assert_eq!(next_free_side([Right, Right, Left]), Some(Bottom));
-    }
-
-    #[test]
-    fn next_free_side_none_when_all_taken() {
-        assert_eq!(next_free_side([Right, Left, Bottom, Top]), None);
-        assert_eq!(next_free_side([Top, Bottom, Left, Right, Right]), None);
-    }
-
-    #[test]
-    fn move_to_free_side_moves_only_the_mover() {
-        let sides = [(1u64, Some(Right)), (2, Some(Left))];
-        assert_eq!(
-            move_to_side(&sides, &1, Bottom),
-            vec![(1, Some(Bottom)), (2, Some(Left))]
-        );
-    }
-
-    #[test]
-    fn move_to_taken_side_swaps_both() {
-        let sides = [(1u64, Some(Right)), (2, Some(Left)), (3, Some(Bottom))];
-        assert_eq!(
-            move_to_side(&sides, &1, Left),
-            vec![(1, Some(Left)), (2, Some(Right)), (3, Some(Bottom))]
-        );
-    }
-
-    #[test]
-    fn move_to_current_side_is_a_no_op() {
-        let sides = [(1u64, Some(Right)), (2, Some(Left))];
-        assert_eq!(move_to_side(&sides, &1, Right), sides.to_vec());
-    }
-
-    #[test]
-    fn move_unknown_device_is_a_no_op() {
-        let sides = [(1u64, Some(Right))];
-        assert_eq!(move_to_side(&sides, &9, Left), sides.to_vec());
-    }
-
-    #[test]
-    fn move_unplaced_device_onto_taken_side_is_refused() {
-        let sides = [(1u64, Some(Right)), (2, None)];
-        assert_eq!(move_to_side(&sides, &2, Right), sides.to_vec());
-        // ...but it may take a free side.
-        assert_eq!(
-            move_to_side(&sides, &2, Top),
-            vec![(1, Some(Right)), (2, Some(Top))]
-        );
-    }
 
     const SAMPLE_FP: &str = "a7:42:1c:e9:5b:03:f8:6d:92:b4:17:c0:3e:a5:48:d1:6f:2b:90:e3:c7:58:0a:14:bd:66:f1:29:83:4e:d7:c5";
 
@@ -406,8 +286,7 @@ mod tests {
             name: "sample-studio".into(),
             os: Some(DeviceOs::Macos),
             address: Some("192.0.2.20".parse().unwrap()),
-            side: Some(Right),
-            status: DeviceStatus::WaitingArrangement,
+            status: DeviceStatus::Offline,
             cell: Some(Cell::new(1, 0)),
             wallpaper: None,
             reachable: true,
@@ -418,7 +297,6 @@ mod tests {
 
         let waiting = DeviceTile {
             handle: None,
-            side: None,
             status: DeviceStatus::WaitingApproval,
             cell: None,
             reachable: false,
@@ -434,6 +312,11 @@ mod tests {
             JoinPrompt::Choose,
             JoinPrompt::Confirm {
                 fingerprint: SAMPLE_FP.into(),
+                handed_over: false,
+            },
+            JoinPrompt::Confirm {
+                fingerprint: SAMPLE_FP.into(),
+                handed_over: true,
             },
             JoinPrompt::Reconnect {
                 fingerprint: SAMPLE_FP.into(),
@@ -466,7 +349,6 @@ mod tests {
             name: "sample-mini".into(),
             os: Some(DeviceOs::Linux),
             address: None,
-            side: None,
             status: DeviceStatus::Connected,
             cell: Some(Cell::new(-2, 3)),
             wallpaper: Some(sample_thumb()),

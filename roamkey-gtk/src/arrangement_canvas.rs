@@ -49,8 +49,10 @@ pub const SLIDE_MS: i64 = 200;
 /// How long a dropped tile waits for the daemon's answer before the
 /// canvas falls back to the last known arrangement.
 pub const DROP_FALLBACK_MS: u64 = 2000;
-/// Thickness of a seam in pixels, and its length as a share of the edge.
+/// Thickness of a seam at full scale and at least, in pixels, and its
+/// length as a share of the edge.
 pub const SEAM_THICKNESS: f64 = 4.0;
+pub const SEAM_MIN_THICKNESS: f64 = 2.0;
 pub const SEAM_LENGTH: f64 = 0.6;
 
 /// Name of the action group the canvas installs on itself. Menu items of
@@ -203,10 +205,6 @@ impl Rect {
     pub fn center(&self) -> (f64, f64) {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
-
-    pub fn to_graphene(self) -> graphene::Rect {
-        graphene::Rect::new(self.x as f32, self.y as f32, self.w as f32, self.h as f32)
-    }
 }
 
 /// Mapping between canvas pixels and grid units: grid point `(gx, gy)`
@@ -242,12 +240,6 @@ impl View {
             (px - self.ox) / (self.scale * PITCH.0),
             (py - self.oy) / (self.scale * PITCH.1),
         )
-    }
-
-    /// The cell under a pixel (gaps belong to the cell on their left/top).
-    pub fn cell_at(&self, p: (f64, f64)) -> Cell {
-        let (gx, gy) = self.px_to_grid(p);
-        Cell::new(gx.floor() as i32, gy.floor() as i32)
     }
 
     /// Rectangle of a tile whose cell's top-left corner is at `pos` (grid
@@ -329,6 +321,17 @@ pub fn fit_view(bounds: GridBounds, width: f64, height: f64) -> View {
     }
 }
 
+/// The view `elapsed_us` into the glide from `from` to `to`.
+pub fn glide_view(from: View, to: View, elapsed_us: i64) -> View {
+    let t = ease_out(elapsed_us as f64 / (SLIDE_MS * 1000) as f64);
+    let mix = |a: f64, b: f64| a + (b - a) * t;
+    View {
+        scale: mix(from.scale, to.scale),
+        ox: mix(from.ox, to.ox),
+        oy: mix(from.oy, to.oy),
+    }
+}
+
 /// Zoom and pan are offered only when the fitted tiles are too small.
 pub fn zoom_allowed(fit: &View) -> bool {
     fit.tile_width() < ZOOM_BELOW_TILE_WIDTH
@@ -403,7 +406,7 @@ pub fn tile_center(pos: (f64, f64)) -> (f64, f64) {
 
 /// Blue seams between side-by-side tiles (never diagonal), in pixels.
 pub fn seam_rects(view: &View, cells: &Arrangement) -> Vec<Rect> {
-    let thick = SEAM_THICKNESS;
+    let thick = (SEAM_THICKNESS * view.scale).max(SEAM_MIN_THICKNESS);
     cells
         .seams()
         .into_iter()
@@ -528,24 +531,19 @@ impl Default for ArrangementCanvas {
 
 /// Creates the widget for a new tile.
 pub type TileFactory = dyn Fn(&CanvasItem) -> gtk::Widget;
-/// Brings an existing tile widget up to date with its item.
-pub type TileUpdater = dyn Fn(&gtk::Widget, &CanvasItem);
 
 impl ArrangementCanvas {
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// How tile widgets are made. Without a factory the canvas uses a
+    /// How tile widgets are made. What they show is up to the caller, who
+    /// brings them up to date after each [`Self::set_devices`] (names
+    /// depend on the whole list). Without a factory the canvas uses a
     /// plain placeholder. Setting it drops the existing tiles, so set it
     /// before the first [`Self::set_devices`].
     pub fn set_tile_factory<F: Fn(&CanvasItem) -> gtk::Widget + 'static>(&self, f: F) {
         self.imp().set_factory(Some(std::rc::Rc::new(f)));
-    }
-
-    /// Called after a tile is created and whenever its item changes.
-    pub fn set_tile_updater<F: Fn(&gtk::Widget, &CanvasItem) + 'static>(&self, f: F) {
-        self.imp().set_updater(Some(std::rc::Rc::new(f)));
     }
 
     /// Show this computer (V01) and the device list (V04). Entries without
@@ -583,20 +581,10 @@ impl ArrangementCanvas {
         self.imp().set_user_view(None);
     }
 
-    /// Whether the user has zoomed or panned away from the fitted view.
-    pub fn is_zoomed(&self) -> bool {
-        self.imp().user_view.get().is_some()
-    }
-
     /// Label of the "Fit to Window" button (text comes from the caller).
     pub fn set_fit_label(&self, label: &str) {
         self.imp().fit_button().set_label(label);
         self.imp().fit_button().set_tooltip_text(Some(label));
-    }
-
-    /// Turn the slide animations off (screenshots, tests).
-    pub fn set_animated(&self, animated: bool) {
-        self.imp().animated.set(animated);
     }
 
     // ---- Requests (signals) ----
@@ -673,18 +661,6 @@ impl ArrangementCanvas {
         self.emit_by_name::<()>("arrange-step", &[&key.to_owned(), &dir.to_string()]);
     }
 
-    pub fn request_remove(&self, key: &str) {
-        self.emit_by_name::<()>("remove-device", &[&key.to_owned()]);
-    }
-
-    pub fn request_identify(&self, key: &str) {
-        self.emit_by_name::<()>("identify-device", &[&key.to_owned()]);
-    }
-
-    pub fn request_details(&self, key: &str) {
-        self.emit_by_name::<()>("show-details", &[&key.to_owned()]);
-    }
-
     // ---- Driving a drag without a pointer (screenshots, measurements) ----
 
     /// Press at canvas pixel `p`; `false` when nothing there can be dragged.
@@ -697,6 +673,12 @@ impl ArrangementCanvas {
     #[doc(hidden)]
     pub fn simulate_motion(&self, delta: (f64, f64)) {
         self.imp().motion(delta);
+    }
+
+    /// Zoom around the canvas pixel `anchor`, like pinching does.
+    #[doc(hidden)]
+    pub fn simulate_zoom(&self, factor: f64, anchor: (f64, f64)) {
+        self.imp().zoom_by(factor, anchor);
     }
 
     /// Release (`drop = true`) or cancel the simulated drag.
@@ -732,7 +714,6 @@ mod tests {
             name: format!("sample-{key}"),
             os: None,
             address: None,
-            side: None,
             status,
             cell,
             wallpaper: None,
@@ -829,12 +810,6 @@ mod tests {
         let center = view.cell_rect(cell).center();
         let g = view.px_to_grid(center);
         assert!((g.0 - cell.center().0).abs() < 1e-9 && (g.1 - cell.center().1).abs() < 1e-9);
-        assert_eq!(view.cell_at(center), cell);
-        // A pixel in the gap belongs to the cell on its left/top.
-        assert_eq!(
-            view.cell_at(view.grid_to_px((1.0 - 1e-6, 0.5))),
-            Cell::new(0, 0)
-        );
     }
 
     // quickstart §2 "画布": no mirroring for right-to-left text. Nothing in
@@ -849,10 +824,7 @@ mod tests {
         let host = view.cell_rect(Cell::ORIGIN);
         let left_of_host = (host.x - 20.0, host.center().1);
         assert!(view.px_to_grid(left_of_host).0 < 0.0);
-        assert_eq!(
-            view.cell_at(view.cell_rect(Cell::new(-1, 0)).center()),
-            Cell::new(-1, 0)
-        );
+        assert!(view.cell_rect(Cell::new(-1, 0)).x < host.x);
         assert_eq!(
             arrow_step(gdk::Key::Left, gdk::ModifierType::empty()),
             Some(Position::Left)
@@ -1081,6 +1053,27 @@ mod tests {
         let r = s.retarget((0.0, 1.0), 1_000 + SLIDE_MS * 500);
         assert_eq!(r.from, mid);
         assert!(Slide::still((1.0, 1.0)).done(0));
+    }
+
+    #[test]
+    fn the_view_glides_between_two_arrangements() {
+        let (a, b) = (
+            View {
+                scale: 1.0,
+                ox: 0.0,
+                oy: 40.0,
+            },
+            View {
+                scale: 0.5,
+                ox: 200.0,
+                oy: 40.0,
+            },
+        );
+        assert_eq!(glide_view(a, b, 0), a);
+        assert_eq!(glide_view(a, b, SLIDE_MS * 1000), b);
+        assert_eq!(glide_view(a, b, SLIDE_MS * 9000), b);
+        let mid = glide_view(a, b, SLIDE_MS * 500);
+        assert!(mid.ox > 100.0 && mid.ox < 200.0 && mid.oy == 40.0);
     }
 
     #[test]

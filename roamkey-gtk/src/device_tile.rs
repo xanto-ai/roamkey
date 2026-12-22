@@ -1,50 +1,32 @@
-//! A computer drawn as a coloured tile: name, "OS · address", a status
-//! dot with text, and (for other computers) a menu to move it to another
-//! side of the host or open its details.
+//! A computer drawn as a tile: its blurred wallpaper (or, without one, a
+//! gradient of its own), name, "OS · address", a status dot with text, and
+//! on the arrangement canvas a menu to move, identify, inspect or remove it.
 //!
-//! The colour is derived from the computer's certificate fingerprint so a
-//! computer keeps its colour across restarts and address changes.
+//! The gradient is derived from the computer's certificate fingerprint so
+//! a computer keeps its colour across restarts and address changes. All
+//! colour and wallpaper maths live in [`roamkey_ipc::thumb`].
 
-use std::{cell::RefCell, net::IpAddr, sync::OnceLock};
+use std::{cell::RefCell, net::IpAddr};
 
-use gtk::{
-    gdk, gio, glib, glib::subclass::Signal, graphene, gsk, prelude::*, subclass::prelude::*,
+use gtk::{gdk, gio, glib, graphene, gsk, prelude::*, subclass::prelude::*};
+use roamkey_ipc::{
+    DeviceOs, DeviceStatus, Position,
+    arrangement::Cell,
+    thumb::{Rgb, Thumb, UPSCALE_HEIGHT, UPSCALE_WIDTH, tile_colors},
 };
-use roamkey_ipc::{DeviceOs, DeviceStatus, Position};
 
+use crate::arrangement_canvas::{
+    ACTION_DETAILS, ACTION_IDENTIFY, ACTION_REMOVE, ACTION_STEP, TILE_SIZE, step_target,
+};
 use crate::i18n::tr;
 
-/// Sides in the order the menu lists them.
-pub const MENU_SIDES: [Position; 4] = [
-    Position::Left,
-    Position::Right,
-    Position::Top,
-    Position::Bottom,
+/// The menu's "Move … " items, in order.
+const MENU_STEPS: [(Position, &str); 4] = [
+    (Position::Left, "arrange-step-left"),
+    (Position::Right, "arrange-step-right"),
+    (Position::Top, "arrange-step-up"),
+    (Position::Bottom, "arrange-step-down"),
 ];
-
-/// Stable identifier of a side, used as the menu action target.
-pub fn side_id(side: Position) -> &'static str {
-    match side {
-        Position::Left => "left",
-        Position::Right => "right",
-        Position::Top => "top",
-        Position::Bottom => "bottom",
-    }
-}
-
-fn side_from_id(id: &str) -> Option<Position> {
-    MENU_SIDES.into_iter().find(|s| side_id(*s) == id)
-}
-
-/// Text key of the "Move to …" menu item for `side`.
-pub fn move_text_key(side: Position) -> &'static str {
-    match side {
-        Position::Left => "host-move-left",
-        Position::Right => "host-move-right",
-        Position::Top => "host-move-top",
-        Position::Bottom => "host-move-bottom",
-    }
-}
 
 /// Text key of the status line under a tile.
 pub fn status_text_key(status: DeviceStatus) -> &'static str {
@@ -53,7 +35,6 @@ pub fn status_text_key(status: DeviceStatus) -> &'static str {
         DeviceStatus::Connecting => "device-status-connecting",
         DeviceStatus::Offline => "device-status-offline",
         DeviceStatus::Disconnected => "device-status-disconnected",
-        DeviceStatus::WaitingArrangement => "device-status-waiting-arrangement",
         DeviceStatus::WaitingConfirm => "device-status-waiting-confirm",
         DeviceStatus::WaitingApproval => "device-status-waiting-approval",
     }
@@ -66,9 +47,7 @@ pub fn status_css_class(status: DeviceStatus) -> &'static str {
         DeviceStatus::Connecting => "status-busy",
         DeviceStatus::Offline => "status-off",
         DeviceStatus::Disconnected => "status-alert",
-        DeviceStatus::WaitingArrangement
-        | DeviceStatus::WaitingConfirm
-        | DeviceStatus::WaitingApproval => "status-wait",
+        DeviceStatus::WaitingConfirm | DeviceStatus::WaitingApproval => "status-wait",
     }
 }
 
@@ -81,8 +60,9 @@ pub const STATUS_CSS_CLASSES: [&str; 5] = [
     "status-wait",
 ];
 
-/// Whether a tile in this state is drawn faded (not usable right now).
-pub fn status_is_dimmed(status: DeviceStatus) -> bool {
+/// Whether a tile in this state is drawn in muted colours (not usable
+/// right now).
+pub fn status_is_muted(status: DeviceStatus) -> bool {
     matches!(
         status,
         DeviceStatus::Offline
@@ -111,115 +91,52 @@ pub fn subtitle(os: Option<DeviceOs>, address: Option<IpAddr>) -> String {
     }
 }
 
-/// What a tile's colour is derived from: the fingerprint when known,
-/// otherwise the connection handle, otherwise the name.
-pub fn color_seed(fingerprint: Option<&str>, handle: Option<u64>, name: &str) -> String {
-    if let Some(fp) = fingerprint.map(str::trim).filter(|fp| !fp.is_empty()) {
-        return roamkey_ipc::group::normalize_fingerprint(fp).unwrap_or_else(|| fp.to_lowercase());
+/// Where a computer sits as seen from the host, e.g. "to the right" or
+/// "1 right and 2 down" (screen readers). The host itself has no position.
+pub fn position_text(cell: Cell) -> String {
+    let (dx, dy) = (cell.x.unsigned_abs(), cell.y.unsigned_abs());
+    match (cell.x.signum(), cell.y.signum()) {
+        (0, 0) => String::new(),
+        (1, 0) => tr!("tile-position-right", n = dx),
+        (-1, 0) => tr!("tile-position-left", n = dx),
+        (0, 1) => tr!("tile-position-below", n = dy),
+        (0, _) => tr!("tile-position-above", n = dy),
+        (1, 1) => tr!("tile-position-right-below", n = dx, m = dy),
+        (1, _) => tr!("tile-position-right-above", n = dx, m = dy),
+        (_, 1) => tr!("tile-position-left-below", n = dx, m = dy),
+        _ => tr!("tile-position-left-above", n = dx, m = dy),
     }
-    match handle {
-        Some(h) => format!("handle:{h}"),
-        None => format!("name:{name}"),
-    }
 }
 
-/// 64-bit FNV-1a: stable across runs and platforms, unlike `std`'s hasher.
-fn fnv1a(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, b| {
-        (hash ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+/// Darkening over a wallpaper: light at the top so the picture stays
+/// recognisable, the full `overlay_alpha` from [`SCRIM_FULL_AT`] down,
+/// where the name and address are. `y` is the fraction of the height.
+fn scrim_alpha(y: f32, full: f32) -> f32 {
+    let t = (y / SCRIM_FULL_AT).clamp(0.0, 1.0);
+    // Smoothstep: a plain ramp leaves a visible crease where it ends.
+    let t = t * t * (3.0 - 2.0 * t);
+    SCRIM_TOP_ALPHA + (full - SCRIM_TOP_ALPHA) * t
 }
 
-/// SplitMix64 finaliser: spreads FNV's output over all 64 bits so that
-/// hue and gradient direction come from independent-looking bits.
-fn mix(mut z: u64) -> u64 {
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
-}
-
-/// sRGB colour, components in 0..=1.
-pub type Rgb = [f32; 3];
-
-fn hsl_to_rgb(h: f32, s: f32, l: f32) -> Rgb {
-    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
-    let hp = h.rem_euclid(360.0) / 60.0;
-    let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
-    let (r, g, b) = match hp as u32 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let m = l - c / 2.0;
-    [r + m, g + m, b + m]
-}
-
-fn relative_luminance(rgb: Rgb) -> f32 {
-    let lin = |c: f32| {
-        if c <= 0.039_28 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2])
-}
-
-/// WCAG contrast ratio of white text on `rgb`.
-pub fn contrast_with_white(rgb: Rgb) -> f32 {
-    1.05 / (relative_luminance(rgb) + 0.05)
-}
-
-/// Minimum contrast of white text on the lighter end of the gradient.
-pub const MIN_CONTRAST: f32 = 4.5;
-
-/// Gradient (top-left, bottom-right) for a tile. Same seed, same colours;
-/// white text on either end reaches [`MIN_CONTRAST`].
-pub fn tile_colors(seed: &str) -> (Rgb, Rgb) {
-    let hash = mix(fnv1a(seed));
-    let hue = (hash % 360) as f32;
-    // An independent bit decides which way the gradient turns, so two
-    // seeds with a similar base hue still look different.
-    let turn = if (hash >> 40) & 1 == 0 { 38.0 } else { -38.0 };
-    // And another one picks a lighter or deeper shade.
-    let shade = if (hash >> 41) & 1 == 0 { 0.0 } else { 0.10 };
-    let start = readable(hue, 0.62, 0.50 - shade);
-    let end = readable(hue + turn, 0.56, 0.38 - shade);
-    (start, end)
-}
-
-/// `hsl(hue, saturation, light)`, darkened until white text on it
-/// reaches [`MIN_CONTRAST`].
-fn readable(hue: f32, saturation: f32, mut light: f32) -> Rgb {
-    let mut rgb = hsl_to_rgb(hue, saturation, light);
-    while contrast_with_white(rgb) < MIN_CONTRAST && light > 0.1 {
-        light -= 0.01;
-        rgb = hsl_to_rgb(hue, saturation, light);
-    }
-    rgb
-}
+const SCRIM_TOP_ALPHA: f32 = 0.12;
+/// The name starts below this fraction of the tile's height.
+const SCRIM_FULL_AT: f32 = 0.55;
 
 fn rgba(rgb: Rgb, alpha: f32) -> gdk::RGBA {
     gdk::RGBA::new(rgb[0], rgb[1], rgb[2], alpha)
 }
-
-/// Size of a tile on the host canvas; empty sides keep this size too.
-pub const GRID_TILE_SIZE: (i32, i32) = (184, 104);
 
 /// Size and layout of a tile.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TileVariant {
     /// Big tile without text, at the top of the home and member screens.
     Hero,
-    /// A computer on the host canvas.
+    /// A computer on the arrangement canvas.
     #[default]
     Grid,
-    /// Small tile in the "waiting to be arranged" list.
+    /// Small tile of a computer that has not accepted yet, below the canvas.
     Compact,
-    /// Colour chip next to a host's name in the "choose a host" card.
+    /// Colour chip next to a name in a list.
     Swatch,
 }
 
@@ -227,7 +144,7 @@ impl TileVariant {
     fn size(self) -> (i32, i32) {
         match self {
             TileVariant::Hero => (196, 122),
-            TileVariant::Grid => GRID_TILE_SIZE,
+            TileVariant::Grid => (TILE_SIZE.0 as i32, TILE_SIZE.1 as i32),
             TileVariant::Compact => (184, 56),
             TileVariant::Swatch => (12, 30),
         }
@@ -255,7 +172,7 @@ impl TileVariant {
 /// Everything a tile shows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TileInfo {
-    /// Colour seed, see [`color_seed`].
+    /// Colour seed, see [`roamkey_ipc::thumb::color_seed`].
     pub seed: String,
     pub name: String,
     /// "OS · address", see [`subtitle`].
@@ -264,6 +181,82 @@ pub struct TileInfo {
     pub status: Option<DeviceStatus>,
     /// Draws the white top bar and the "Host" badge.
     pub is_host: bool,
+    /// Drawn instead of the colour gradient.
+    pub wallpaper: Option<Thumb>,
+    /// Online, but only reachable through an offline computer: shows the
+    /// hint in place of the subtitle.
+    pub unreachable: bool,
+    /// Position on the canvas (host at the origin), for screen readers.
+    pub cell: Option<Cell>,
+}
+
+impl TileInfo {
+    /// What a screen reader announces for the tile.
+    fn accessible_label(&self) -> String {
+        let name = self.name.clone();
+        if self.is_host {
+            return tr!("tile-label-host", name = name);
+        }
+        let Some(status) = self.status else {
+            return name;
+        };
+        let status = tr!(if self.unreachable {
+            "device-unreachable"
+        } else {
+            status_text_key(status)
+        });
+        match self.cell {
+            Some(cell) => tr!(
+                "tile-label",
+                name = name,
+                position = position_text(cell),
+                status = status
+            ),
+            None => format!("{name}, {status}"),
+        }
+    }
+}
+
+/// What a canvas tile's menu offers besides the four moves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TileMenu {
+    /// Key of the computer; the target of every menu action.
+    pub key: String,
+    pub identify: bool,
+    pub details: bool,
+    pub remove: bool,
+}
+
+/// The menu, built from the canvas' `canvas.*` actions.
+pub fn menu_model(menu: &TileMenu) -> gio::Menu {
+    let target = menu.key.to_variant();
+    let item = |text: &str, action: &str, target: &glib::Variant| {
+        let item = gio::MenuItem::new(Some(&tr!(text)), None);
+        item.set_action_and_target_value(Some(action), Some(target));
+        item
+    };
+    let model = gio::Menu::new();
+    let steps = gio::Menu::new();
+    for (dir, text) in MENU_STEPS {
+        steps.append_item(&item(text, ACTION_STEP, &step_target(&menu.key, dir)));
+    }
+    model.append_section(None, &steps);
+    let more = gio::Menu::new();
+    if menu.identify {
+        more.append_item(&item("arrange-identify", ACTION_IDENTIFY, &target));
+    }
+    if menu.details {
+        more.append_item(&item("host-details", ACTION_DETAILS, &target));
+    }
+    if more.n_items() > 0 {
+        model.append_section(None, &more);
+    }
+    if menu.remove {
+        let remove = gio::Menu::new();
+        remove.append_item(&item("arrange-remove", ACTION_REMOVE, &target));
+        model.append_section(None, &remove);
+    }
+    model
 }
 
 mod imp {
@@ -271,22 +264,28 @@ mod imp {
 
     use super::*;
 
+    /// A wallpaper prepared for drawing; rebuilt only when it changes.
+    pub struct Wallpaper {
+        pub thumb: Thumb,
+        pub texture: gdk::MemoryTexture,
+        pub alpha: f32,
+    }
+
     #[derive(Default)]
     pub struct DeviceTile {
         pub variant: Cell<TileVariant>,
         pub info: RefCell<TileInfo>,
+        pub colors: Cell<(Rgb, Rgb)>,
+        pub wallpaper: RefCell<Option<Wallpaper>>,
         pub content: RefCell<Option<gtk::Box>>,
         pub name: gtk::Label,
         pub subtitle: gtk::Label,
+        pub hint: gtk::Label,
         pub badge: gtk::Label,
         pub dot: gtk::Box,
         pub status: gtk::Label,
-        pub actions: gio::SimpleActionGroup,
         pub popover: RefCell<Option<gtk::PopoverMenu>>,
-        pub has_menu: Cell<bool>,
-        pub move_action: RefCell<Option<gio::SimpleAction>>,
-        pub details_action: RefCell<Option<gio::SimpleAction>>,
-        pub movable: RefCell<Vec<Position>>,
+        pub menu: RefCell<Option<TileMenu>>,
     }
 
     #[glib::object_subclass]
@@ -298,28 +297,17 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             klass.set_layout_manager_type::<gtk::BinLayout>();
             klass.set_css_name("devicetile");
+            klass.set_accessible_role(gtk::AccessibleRole::Group);
         }
     }
 
     impl ObjectImpl for DeviceTile {
-        fn signals() -> &'static [Signal] {
-            static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
-            SIGNALS.get_or_init(|| {
-                vec![
-                    // Payload: side id ("left", "right", "top", "bottom").
-                    Signal::builder("move-to")
-                        .param_types([String::static_type()])
-                        .build(),
-                    Signal::builder("details").build(),
-                ]
-            })
-        }
-
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
             obj.add_css_class("device-tile");
             obj.set_overflow(gtk::Overflow::Hidden);
+            self.colors.set(tile_colors(""));
 
             for label in [&self.name, &self.subtitle, &self.status] {
                 label.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -342,27 +330,13 @@ mod imp {
             self.dot.add_css_class("status-dot");
             self.dot.set_valign(gtk::Align::Center);
 
-            let move_action = gio::SimpleAction::new("move", Some(glib::VariantTy::STRING));
-            move_action.connect_activate(glib::clone!(
-                #[weak]
-                obj,
-                move |_, target| {
-                    if let Some(side) = target.and_then(|t| t.str()) {
-                        obj.emit_by_name::<()>("move-to", &[&side.to_owned()]);
-                    }
-                }
-            ));
-            let details_action = gio::SimpleAction::new("details", None);
-            details_action.connect_activate(glib::clone!(
-                #[weak]
-                obj,
-                move |_, _| obj.emit_by_name::<()>("details", &[])
-            ));
-            self.actions.add_action(&move_action);
-            self.actions.add_action(&details_action);
-            obj.insert_action_group("tile", Some(&self.actions));
-            self.move_action.replace(Some(move_action));
-            self.details_action.replace(Some(details_action));
+            self.hint.add_css_class("arrangement-unreachable-hint");
+            self.hint.set_wrap(true);
+            self.hint.set_xalign(0.0);
+            self.hint.set_lines(3);
+            self.hint.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            self.hint.set_max_width_chars(1);
+            self.hint.set_hexpand(true);
             obj.set_variant(TileVariant::default());
         }
 
@@ -385,27 +359,15 @@ mod imp {
                 let variant = self.variant.get();
                 let rect = graphene::Rect::new(0.0, 0.0, w, h);
                 let rounded = gsk::RoundedRect::from_rect(rect, variant.radius());
-                let (start, end) = tile_colors(&info.seed);
                 snapshot.push_rounded_clip(&rounded);
-                snapshot.append_linear_gradient(
-                    &rect,
-                    &graphene::Point::new(0.0, 0.0),
-                    &graphene::Point::new(w, h),
-                    &[
-                        gsk::ColorStop::new(0.0, rgba(start, 1.0)),
-                        gsk::ColorStop::new(1.0, rgba(end, 1.0)),
-                    ],
-                );
-                // Soft highlight in the top-left corner.
-                snapshot.append_linear_gradient(
-                    &rect,
-                    &graphene::Point::new(0.0, 0.0),
-                    &graphene::Point::new(w * 0.6, h),
-                    &[
-                        gsk::ColorStop::new(0.0, gdk::RGBA::new(1.0, 1.0, 1.0, 0.16)),
-                        gsk::ColorStop::new(1.0, gdk::RGBA::new(1.0, 1.0, 1.0, 0.0)),
-                    ],
-                );
+                match self.wallpaper.borrow().as_ref() {
+                    Some(wallpaper) => draw_wallpaper(snapshot, wallpaper, &rect),
+                    None => draw_gradient(snapshot, self.colors.get(), &rect),
+                }
+                if variant == TileVariant::Compact {
+                    // Its text lies on the light end of the gradient.
+                    snapshot.append_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.25), &rect);
+                }
                 if info.is_host && variant != TileVariant::Hero {
                     snapshot.append_color(
                         &gdk::RGBA::new(1.0, 1.0, 1.0, 0.92),
@@ -421,6 +383,43 @@ mod imp {
             }
             self.parent_snapshot(snapshot);
         }
+    }
+
+    fn draw_wallpaper(snapshot: &gtk::Snapshot, wallpaper: &Wallpaper, rect: &graphene::Rect) {
+        snapshot.append_texture(&wallpaper.texture, rect);
+        let stop = |y: f32| {
+            let alpha = scrim_alpha(y, wallpaper.alpha);
+            gsk::ColorStop::new(y, gdk::RGBA::new(0.0, 0.0, 0.0, alpha))
+        };
+        snapshot.append_linear_gradient(
+            rect,
+            &graphene::Point::new(0.0, 0.0),
+            &graphene::Point::new(0.0, rect.height()),
+            &[0.0, 0.2, 0.4, 0.6, 0.8, 1.0].map(|t| stop(t * SCRIM_FULL_AT)),
+        );
+    }
+
+    fn draw_gradient(snapshot: &gtk::Snapshot, (start, end): (Rgb, Rgb), rect: &graphene::Rect) {
+        let (w, h) = (rect.width(), rect.height());
+        snapshot.append_linear_gradient(
+            rect,
+            &graphene::Point::new(0.0, 0.0),
+            &graphene::Point::new(w, h),
+            &[
+                gsk::ColorStop::new(0.0, rgba(start, 1.0)),
+                gsk::ColorStop::new(1.0, rgba(end, 1.0)),
+            ],
+        );
+        // Soft highlight in the top-left corner.
+        snapshot.append_linear_gradient(
+            rect,
+            &graphene::Point::new(0.0, 0.0),
+            &graphene::Point::new(w * 0.6, h),
+            &[
+                gsk::ColorStop::new(0.0, gdk::RGBA::new(1.0, 1.0, 1.0, 0.16)),
+                gsk::ColorStop::new(1.0, gdk::RGBA::new(1.0, 1.0, 1.0, 0.0)),
+            ],
+        );
     }
 }
 
@@ -452,6 +451,7 @@ impl DeviceTile {
             for w in [
                 imp.name.upcast_ref::<gtk::Widget>(),
                 imp.subtitle.upcast_ref(),
+                imp.hint.upcast_ref(),
                 imp.badge.upcast_ref(),
                 imp.dot.upcast_ref(),
                 imp.status.upcast_ref(),
@@ -474,23 +474,26 @@ impl DeviceTile {
         match variant {
             TileVariant::Hero | TileVariant::Swatch => {}
             TileVariant::Grid => {
-                imp.name.set_xalign(0.5);
-                imp.subtitle.set_xalign(0.5);
-                let top = gtk::Box::new(gtk::Orientation::Vertical, 0);
-                top.set_vexpand(true);
-                content.append(&top);
-                content.append(&imp.name);
-                content.append(&imp.subtitle);
-                let bottom = gtk::Box::new(gtk::Orientation::Vertical, 0);
-                bottom.set_vexpand(true);
-                content.append(&bottom);
+                // Badge and status on top; the name stays in the lower
+                // part, where the wallpaper is darkened for it.
+                imp.name.set_xalign(0.0);
+                imp.subtitle.set_xalign(0.0);
                 status_row.append(&imp.badge);
                 let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
                 spacer.set_hexpand(true);
                 status_row.append(&spacer);
-                status_row.append(&imp.dot);
-                status_row.append(&imp.status);
+                let pill = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+                pill.add_css_class("status-pill");
+                pill.append(&imp.dot);
+                pill.append(&imp.status);
+                status_row.append(&pill);
                 content.append(&status_row);
+                let middle = gtk::Box::new(gtk::Orientation::Vertical, 0);
+                middle.set_vexpand(true);
+                content.append(&middle);
+                content.append(&imp.hint);
+                content.append(&imp.name);
+                content.append(&imp.subtitle);
             }
             TileVariant::Compact => {
                 imp.name.set_xalign(0.0);
@@ -507,24 +510,49 @@ impl DeviceTile {
         self.apply_info(&info);
     }
 
-    pub fn variant(&self) -> TileVariant {
-        self.imp().variant.get()
+    /// The name shown, e.g. with the address suffix.
+    pub fn name(&self) -> String {
+        self.imp().info.borrow().name.clone()
     }
 
     pub fn set_info(&self, info: &TileInfo) {
-        if *self.imp().info.borrow() == *info {
+        let imp = self.imp();
+        if *imp.info.borrow() == *info {
             return;
         }
-        self.imp().info.replace(info.clone());
+        imp.info.replace(info.clone());
+        imp.colors.set(tile_colors(&info.seed));
+        self.update_wallpaper(info.wallpaper.as_ref());
         self.apply_info(info);
         self.queue_draw();
+    }
+
+    fn update_wallpaper(&self, thumb: Option<&Thumb>) {
+        let mut cached = self.imp().wallpaper.borrow_mut();
+        if cached.as_ref().map(|w| &w.thumb) == thumb {
+            return;
+        }
+        *cached = thumb.map(|thumb| imp::Wallpaper {
+            thumb: thumb.clone(),
+            texture: gdk::MemoryTexture::new(
+                UPSCALE_WIDTH as i32,
+                UPSCALE_HEIGHT as i32,
+                gdk::MemoryFormat::R8g8b8,
+                &glib::Bytes::from_owned(thumb.upscale_blurred()),
+                UPSCALE_WIDTH * 3,
+            ),
+            alpha: thumb.overlay_alpha(),
+        });
     }
 
     fn apply_info(&self, info: &TileInfo) {
         let imp = self.imp();
         imp.name.set_text(&info.name);
         imp.subtitle.set_text(&info.subtitle);
-        imp.subtitle.set_visible(!info.subtitle.is_empty());
+        imp.subtitle
+            .set_visible(!info.subtitle.is_empty() && !info.unreachable);
+        imp.hint.set_text(&tr!("device-unreachable"));
+        imp.hint.set_visible(info.unreachable);
         imp.badge.set_text(&tr!("host-badge"));
         imp.badge.set_visible(info.is_host);
         for class in STATUS_CSS_CLASSES {
@@ -534,78 +562,52 @@ impl DeviceTile {
             Some(status) => {
                 imp.dot.add_css_class(status_css_class(status));
                 imp.status.set_text(&tr!(status_text_key(status)));
-                imp.dot.set_visible(true);
-                imp.status.set_visible(true);
             }
-            None => {
-                imp.dot.set_visible(false);
-                imp.status.set_visible(false);
+            None => imp.status.set_text(""),
+        }
+        imp.dot.set_visible(info.status.is_some());
+        imp.status.set_visible(info.status.is_some());
+        if imp.variant.get() == TileVariant::Grid {
+            if let Some(pill) = imp.status.parent() {
+                pill.set_visible(info.status.is_some());
             }
         }
-        let dimmed = info.status.is_some_and(status_is_dimmed);
-        if dimmed {
-            self.add_css_class("dimmed");
+        if info.status.is_some_and(status_is_muted) {
+            self.add_css_class("muted");
         } else {
-            self.remove_css_class("dimmed");
+            self.remove_css_class("muted");
         }
         let mut tooltip = info.name.clone();
         if !info.subtitle.is_empty() {
             tooltip.push('\n');
             tooltip.push_str(&info.subtitle);
         }
+        if info.unreachable {
+            tooltip.push('\n');
+            tooltip.push_str(&tr!("device-unreachable"));
+        }
         self.set_tooltip_text((!tooltip.is_empty()).then_some(tooltip.as_str()));
+        self.update_property(&[gtk::accessible::Property::Label(&info.accessible_label())]);
     }
 
-    /// Give the tile its menu. `movable` lists the sides that can be
-    /// chosen; `details` enables "Details…". Without a connection handle
-    /// pass nothing: the menu still opens but every item is disabled.
-    pub fn set_menu(&self, movable: &[Position], details: bool) {
+    /// Give the tile its menu, or change what it offers. The items use the
+    /// canvas' actions, so the tile must be on an `ArrangementCanvas`.
+    pub fn set_menu(&self, menu: &TileMenu) {
         let imp = self.imp();
-        if !imp.has_menu.replace(true) {
+        // An unchanged menu is left alone: it may be open.
+        if imp.menu.borrow().as_ref() == Some(menu) {
+            return;
+        }
+        if imp.menu.replace(Some(menu.clone())).is_none() {
             self.install_menu();
         }
-        *imp.movable.borrow_mut() = movable.to_vec();
-        if let Some(action) = imp.move_action.borrow().as_ref() {
-            action.set_enabled(!movable.is_empty());
-        }
-        if let Some(action) = imp.details_action.borrow().as_ref() {
-            action.set_enabled(details);
-        }
-        self.rebuild_menu_model();
-    }
-
-    fn rebuild_menu_model(&self) {
-        let imp = self.imp();
-        let movable = imp.movable.borrow();
-        let sides = gio::Menu::new();
-        for side in MENU_SIDES {
-            // Sides that cannot be chosen get an action that is never
-            // enabled, which greys the item out.
-            let action = if movable.contains(&side) {
-                "tile.move"
-            } else {
-                "tile.unavailable"
-            };
-            let item = gio::MenuItem::new(Some(&tr!(move_text_key(side))), None);
-            item.set_action_and_target_value(Some(action), Some(&side_id(side).to_variant()));
-            sides.append_item(&item);
-        }
-        let menu = gio::Menu::new();
-        menu.append_section(None, &sides);
-        let more = gio::Menu::new();
-        more.append(Some(&tr!("host-details")), Some("tile.details"));
-        menu.append_section(None, &more);
         if let Some(popover) = imp.popover.borrow().as_ref() {
-            popover.set_menu_model(Some(&menu));
+            popover.set_menu_model(Some(&menu_model(menu)));
         }
     }
 
     fn install_menu(&self) {
         let imp = self.imp();
-        let unavailable = gio::SimpleAction::new("unavailable", Some(glib::VariantTy::STRING));
-        unavailable.set_enabled(false);
-        imp.actions.add_action(&unavailable);
-
         let popover = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
         popover.set_parent(self);
         popover.set_has_arrow(true);
@@ -650,28 +652,10 @@ impl DeviceTile {
     /// Open the tile's menu, if it has one.
     pub fn popup_menu(&self) {
         if let Some(popover) = self.imp().popover.borrow().as_ref() {
+            // So that the arrow keys act on this tile once the menu closes.
+            self.grab_focus();
             popover.popup();
         }
-    }
-
-    pub fn connect_move_to<F: Fn(&Self, Position) + 'static>(&self, f: F) -> glib::SignalHandlerId {
-        self.connect_closure(
-            "move-to",
-            false,
-            glib::closure_local!(move |tile: &Self, side: String| {
-                if let Some(side) = side_from_id(&side) {
-                    f(tile, side);
-                }
-            }),
-        )
-    }
-
-    pub fn connect_details<F: Fn(&Self) + 'static>(&self, f: F) -> glib::SignalHandlerId {
-        self.connect_closure(
-            "details",
-            false,
-            glib::closure_local!(move |tile: &Self| f(tile)),
-        )
     }
 }
 
@@ -679,86 +663,44 @@ impl DeviceTile {
 mod tests {
     use super::*;
     use crate::i18n::{Language, translate_in};
+    use roamkey_ipc::thumb::{MIN_CONTRAST, contrast_with_white};
 
-    const FP_A: &str = "a7:42:1c:e9:5b:03:f8:6d:92:b4:17:c0:3e:a5:48:d1:6f:2b:90:e3:c7:58:0a:14:bd:66:f1:29:83:4e:d7:c5";
+    // The colour algorithm itself is tested in `roamkey_ipc::thumb`.
 
+    /// White text stays readable wherever the name and address are drawn,
+    /// including when a bright band sits right above the two rows
+    /// `overlay_alpha` looks at.
     #[test]
-    fn colour_is_stable_for_a_fingerprint() {
-        let seed = color_seed(Some(FP_A), Some(3), "sample-studio");
-        assert_eq!(tile_colors(&seed), tile_colors(&seed));
-        // Case, whitespace, handle and name do not change the colour.
-        let upper = color_seed(Some(&format!(" {} ", FP_A.to_uppercase())), None, "other");
-        assert_eq!(seed, upper);
-        assert_eq!(tile_colors(&seed), tile_colors(&upper));
-        // Pinned value: a change here would recolour every user's tiles.
-        assert_eq!(fnv1a("abc"), 0xe71f_a219_0541_574b);
-    }
-
-    #[test]
-    fn seed_falls_back_to_handle_then_name() {
-        assert_eq!(color_seed(None, Some(7), "x"), "handle:7");
-        assert_eq!(color_seed(Some("  "), None, "sample-pc"), "name:sample-pc");
-        assert_ne!(
-            color_seed(None, Some(7), "x"),
-            color_seed(None, Some(8), "x")
-        );
-    }
-
-    fn hue_distance(a: Rgb, b: Rgb) -> f32 {
-        a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs()).sum()
-    }
-
-    /// The fingerprints used by `examples/ui_snapshot.rs`.
-    const SNAPSHOT_FPS: [&str; 8] = [
-        FP_A,
-        "18:24:e4:22:77:78:43:1b:63:87:6f:36:4c:de:09:c8:8c:5f:25:5a:dc:5f:d0:4b:74:77:00:12:9e:54:24:71",
-        "a0:4c:97:49:34:29:fe:e0:86:bf:8d:90:5a:9e:c5:d6:f6:58:58:d9:c0:30:19:27:d3:8c:20:20:e5:68:dd:46",
-        "fe:44:7c:2f:06:54:5f:2c:51:97:0a:af:d0:ac:18:d9:f2:4e:eb:8e:ac:1c:61:d8:22:56:ab:a7:37:57:d0:df",
-        "d7:ae:f5:45:b0:bf:83:85:98:a2:57:34:f9:5f:3f:a6:ee:13:30:76:f9:64:ec:c9:71:fe:c0:b9:ac:c0:cf:fb",
-        "d1:11:22:c4:a6:f7:b2:64:6d:0e:6e:40:5a:5d:f7:52:07:76:d0:b3:68:35:65:fe:5b:3c:d5:f1:f5:d4:1a:b1",
-        "9c:4c:c3:5a:bc:b3:67:48:6f:cf:5e:fc:57:65:b6:b4:6a:7f:98:6c:aa:2a:25:75:c3:96:43:b7:f3:82:d1:68",
-        "39:25:db:bd:66:0f:39:7f:82:06:ee:c7:23:e0:44:83:59:50:cf:b1:99:94:ca:6d:84:b5:77:62:1c:e4:26:0c",
-    ];
-
-    fn colour_distance(a: (Rgb, Rgb), b: (Rgb, Rgb)) -> f32 {
-        hue_distance(a.0, b.0) + hue_distance(a.1, b.1)
-    }
-
-    #[test]
-    fn snapshot_fingerprints_get_clearly_different_colours() {
-        let colours: Vec<_> = SNAPSHOT_FPS.iter().map(|s| tile_colors(s)).collect();
-        for i in 0..colours.len() {
-            for j in i + 1..colours.len() {
-                let d = colour_distance(colours[i], colours[j]);
-                assert!(d > 0.4, "{i} vs {j}: too close ({d})");
-            }
+    fn white_text_is_readable_on_every_wallpaper() {
+        let mut thumbs = vec![Thumb::new([255; 120]), Thumb::new([0; 120])];
+        for bright_rows in 1..5 {
+            let mut rgb = [0u8; 120];
+            rgb[..bright_rows * 24].fill(255);
+            thumbs.push(Thumb::new(rgb));
         }
-    }
-
-    #[test]
-    fn near_identical_colours_are_rare() {
-        // Colours come from a hash, so two computers can occasionally look
-        // alike; keep that below 2% of pairs.
-        let colours: Vec<_> = (0..300).map(|n| tile_colors(&format!("fp-{n}"))).collect();
-        let mut close = 0;
-        let mut pairs = 0;
-        for i in 0..colours.len() {
-            for j in i + 1..colours.len() {
-                pairs += 1;
-                if colour_distance(colours[i], colours[j]) < 0.15 {
-                    close += 1;
+        // Checkerboard and saturated stripes: "very busy".
+        thumbs.push(Thumb::new(std::array::from_fn(|i| {
+            if (i / 3 + i / 24) % 2 == 0 { 255 } else { 0 }
+        })));
+        thumbs.push(Thumb::new(std::array::from_fn(|i| {
+            if i % 3 == (i / 3) % 3 { 255 } else { 40 }
+        })));
+        for thumb in &thumbs {
+            let pixels = thumb.upscale_blurred();
+            let full = thumb.overlay_alpha();
+            for (i, p) in pixels.chunks(3).enumerate() {
+                let y = (i / UPSCALE_WIDTH) as f32 / UPSCALE_HEIGHT as f32;
+                if y < SCRIM_FULL_AT + 0.05 {
+                    continue;
                 }
+                let keep = 1.0 - scrim_alpha(y, full);
+                let rgb = [0, 1, 2].map(|c| f32::from(p[c]) / 255.0 * keep);
+                let contrast = contrast_with_white(rgb);
+                assert!(
+                    contrast >= MIN_CONTRAST,
+                    "{contrast} at row {y} of {thumb:?}"
+                );
             }
-        }
-        assert!(close * 50 < pairs, "{close} of {pairs} pairs look alike");
-    }
-
-    #[test]
-    fn white_text_is_readable_on_every_hue() {
-        for n in 0..2000u32 {
-            let (start, end) = tile_colors(&format!("seed-{n}"));
-            assert!(contrast_with_white(start) >= MIN_CONTRAST, "seed-{n} start");
-            assert!(contrast_with_white(end) >= MIN_CONTRAST, "seed-{n} end");
         }
     }
 
@@ -770,7 +712,6 @@ mod tests {
             Connecting,
             Offline,
             Disconnected,
-            WaitingArrangement,
             WaitingConfirm,
             WaitingApproval,
         ] {
@@ -797,21 +738,92 @@ mod tests {
             status_css_class(WaitingConfirm)
         );
         assert_eq!(
-            status_is_dimmed(WaitingApproval),
-            status_is_dimmed(WaitingConfirm)
+            status_is_muted(WaitingApproval),
+            status_is_muted(WaitingConfirm)
         );
-        assert!(!status_is_dimmed(Connected));
-        assert!(status_is_dimmed(Offline));
+        assert!(!status_is_muted(Connected));
+        assert!(status_is_muted(Offline));
+    }
+
+    /// `(text, action)` of every menu item, section by section.
+    fn items(menu: &TileMenu) -> Vec<Vec<(String, String)>> {
+        let model = menu_model(menu);
+        let attr = |m: &gio::MenuModel, i, name| {
+            m.item_attribute_value(i, name, None)
+                .and_then(|v| v.str().map(str::to_owned))
+                .unwrap_or_default()
+        };
+        (0..model.n_items())
+            .filter_map(|s| model.item_link(s, "section"))
+            .map(|s| {
+                (0..s.n_items())
+                    .map(|i| (attr(&s, i, "label"), attr(&s, i, "action")))
+                    .collect()
+            })
+            .collect()
     }
 
     #[test]
-    fn side_ids_round_trip_and_menu_texts_exist() {
-        for side in MENU_SIDES {
-            assert_eq!(side_from_id(side_id(side)), Some(side));
-            let key = move_text_key(side);
-            assert_ne!(translate_in(Language::En, key, None), key);
+    fn menu_offers_identify_only_to_current_versions() {
+        let mut menu = TileMenu {
+            key: "k".into(),
+            identify: true,
+            details: true,
+            remove: true,
+        };
+        let actions = |menu: &TileMenu| -> Vec<Vec<String>> {
+            items(menu)
+                .into_iter()
+                .map(|s| s.into_iter().map(|(_, a)| a).collect())
+                .collect()
+        };
+        let steps = vec![ACTION_STEP.to_owned(); 4];
+        assert_eq!(
+            actions(&menu),
+            vec![
+                steps.clone(),
+                vec![ACTION_IDENTIFY.to_owned(), ACTION_DETAILS.to_owned()],
+                vec![ACTION_REMOVE.to_owned()],
+            ]
+        );
+        menu.identify = false;
+        assert_eq!(actions(&menu)[1], [ACTION_DETAILS]);
+        // The host's own tile can only be moved.
+        menu.details = false;
+        menu.remove = false;
+        assert_eq!(actions(&menu), vec![steps]);
+    }
+
+    #[test]
+    fn accessible_positions_are_relative_to_the_host() {
+        crate::i18n::set_language_for_tests("en");
+        for (x, y, want) in [
+            (1, 0, "to the right of the host"),
+            (-3, 0, "3 to the left of the host"),
+            (0, 1, "below the host"),
+            (0, -2, "2 above the host"),
+            (2, 1, "2 right and 1 down from the host"),
+            (-1, -1, "1 left and 1 up from the host"),
+        ] {
+            assert_eq!(position_text(Cell::new(x, y)), want);
         }
-        assert_eq!(side_from_id("middle"), None);
+        let mut info = TileInfo {
+            name: "sample-pc".into(),
+            status: Some(DeviceStatus::Connected),
+            cell: Some(Cell::new(1, 0)),
+            ..TileInfo::default()
+        };
+        assert_eq!(
+            info.accessible_label(),
+            "sample-pc, to the right of the host, Connected"
+        );
+        info.cell = Some(Cell::new(0, -1));
+        assert_eq!(
+            info.accessible_label(),
+            "sample-pc, above the host, Connected"
+        );
+        info.is_host = true;
+        assert_eq!(info.accessible_label(), "sample-pc, Host");
     }
 
     #[test]

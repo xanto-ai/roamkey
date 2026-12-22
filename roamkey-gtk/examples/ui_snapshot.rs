@@ -4,6 +4,7 @@
 //! ```sh
 //! cargo run -p roamkey-gtk --example ui_snapshot -- list
 //! cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N] [--lang en|zh-CN]
+//! cargo run -p roamkey-gtk --example ui_snapshot -- measure-drag [frames]
 //! ```
 //!
 //! Nothing here starts the daemon, opens the IPC socket, takes the GUI
@@ -24,7 +25,7 @@
 //! widgets), then add one line to [`SCREENS`].
 
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     collections::{HashMap, HashSet},
     net::{IpAddr, Ipv4Addr},
     path::{Path, PathBuf},
@@ -39,14 +40,17 @@ use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
 use roamkey_ipc::{
     ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
     HostInfo, IncomingPeerConfig, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
-    Role,
+    Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
+    arrangement::{Arrangement, Cell as GridCell},
+    thumb::Thumb,
 };
 
 /// One renderable screen.
 struct Screen {
     name: &'static str,
     about: &'static str,
-    /// Size used when the command line does not give one.
+    /// Size used when the command line does not give one; `(-1, -1)` for
+    /// the window's natural size.
     size: (i32, i32),
     build: fn() -> gtk::Window,
 }
@@ -138,10 +142,70 @@ const SCREENS: &[Screen] = &[
         build: host_discovering,
     },
     Screen {
-        name: "host-four-devices",
-        about: "Host screen after a round: four computers right, left, bottom, top",
+        name: "host-three",
+        about: "Arrangement canvas: 3 computers in a row, with wallpapers",
         size: (900, 580),
-        build: host_four_devices,
+        build: host_three,
+    },
+    Screen {
+        name: "host-eight",
+        about: "Arrangement canvas: the host and 8 computers",
+        size: (900, 580),
+        build: host_eight,
+    },
+    Screen {
+        name: "host-sixteen",
+        about: "Arrangement canvas: 16 computers",
+        size: (900, 580),
+        build: host_sixteen,
+    },
+    Screen {
+        name: "host-thirty",
+        about: "Arrangement canvas: 30 computers, scaled down to fit",
+        size: (900, 580),
+        build: host_thirty,
+    },
+    Screen {
+        name: "host-thirty-zoomed",
+        about: "Arrangement canvas: 30 computers, zoomed in, with Fit to Window",
+        size: (900, 580),
+        build: host_thirty_zoomed,
+    },
+    Screen {
+        name: "host-dragging",
+        about: "Arrangement canvas: a tile dragged to a free cell; the others slide to the preview",
+        size: (900, 580),
+        build: host_dragging,
+    },
+    Screen {
+        name: "host-dragging-swap",
+        about: "Arrangement canvas: a tile dragged onto another one (the two swap)",
+        size: (900, 580),
+        build: host_dragging_swap,
+    },
+    Screen {
+        name: "host-dragging-host",
+        about: "Arrangement canvas: the host's own tile being dragged",
+        size: (900, 580),
+        build: host_dragging_host,
+    },
+    Screen {
+        name: "host-unreachable",
+        about: "Arrangement canvas: one computer offline, the one behind it cannot be reached",
+        size: (900, 580),
+        build: host_unreachable,
+    },
+    Screen {
+        name: "host-wallpapers",
+        about: "Arrangement canvas: white, busy, warm, cool, green and missing wallpapers",
+        size: (900, 580),
+        build: host_wallpapers,
+    },
+    Screen {
+        name: "host-rtl",
+        about: "Arrangement canvas with right-to-left text: the grid is not mirrored",
+        size: (900, 580),
+        build: host_rtl,
     },
     Screen {
         name: "host-no-devices",
@@ -156,10 +220,16 @@ const SCREENS: &[Screen] = &[
         build: host_none_new,
     },
     Screen {
-        name: "host-waiting-arrangement",
-        about: "Host screen: four sides taken, one computer waiting to be arranged, one waiting to accept",
+        name: "host-waiting-confirm",
+        about: "Host screen: one computer still has to accept, listed below the canvas",
         size: (900, 580),
-        build: host_waiting_arrangement,
+        build: host_waiting_confirm,
+    },
+    Screen {
+        name: "host-many-pending",
+        about: "Host screen: 8 computers on the canvas, 4 to allow and 2 that have to accept",
+        size: (900, 580),
+        build: host_many_pending,
     },
     Screen {
         name: "host-approval-one",
@@ -216,10 +286,70 @@ const SCREENS: &[Screen] = &[
         build: host_tile_menu,
     },
     Screen {
+        name: "host-tile-menu-old",
+        about: "The menu of a computer with an older version: no Identify",
+        size: (900, 580),
+        build: host_tile_menu_old,
+    },
+    Screen {
+        name: "host-tile-menu-host",
+        about: "The menu of the host's own tile: only the four moves",
+        size: (900, 580),
+        build: host_tile_menu_host,
+    },
+    Screen {
+        name: "host-tile-menu-small",
+        about: "The menu of a tile that is scaled down (30 computers)",
+        size: (900, 580),
+        build: host_tile_menu_small,
+    },
+    Screen {
+        name: "host-no-room",
+        about: "The notice after a move without a free place",
+        size: (900, 580),
+        build: host_no_room,
+    },
+    Screen {
+        name: "host-remove-confirm",
+        about: "The question before a computer is removed",
+        size: (-1, -1),
+        build: host_remove_confirm,
+    },
+    Screen {
         name: "member-connected",
         about: "Member screen: connected to the host, Disconnect",
         size: (400, 500),
         build: member_connected,
+    },
+    Screen {
+        name: "member-takeover-progress",
+        about: "Member screen: taking over as host",
+        size: (400, 500),
+        build: member_takeover_progress,
+    },
+    Screen {
+        name: "member-takeover-host-offline",
+        about: "Member screen: cannot take over, the host is offline",
+        size: (400, 500),
+        build: member_takeover_host_offline,
+    },
+    Screen {
+        name: "member-takeover-too-old",
+        about: "Member screen: cannot take over, the host runs an older version",
+        size: (400, 500),
+        build: member_takeover_too_old,
+    },
+    Screen {
+        name: "member-takeover-no-answer",
+        about: "Member screen: taking over failed, no answer",
+        size: (400, 500),
+        build: member_takeover_no_answer,
+    },
+    Screen {
+        name: "member-takeover-denied",
+        about: "Member screen: taking over failed, declined",
+        size: (400, 500),
+        build: member_takeover_denied,
     },
     Screen {
         name: "member-host-offline",
@@ -232,6 +362,12 @@ const SCREENS: &[Screen] = &[
         about: "Member screen with the card: join an unknown host instead?",
         size: (400, 500),
         build: member_stranger_host,
+    },
+    Screen {
+        name: "member-handed-over",
+        about: "Member screen with the card: the host handed over to this computer, join it?",
+        size: (400, 500),
+        build: member_handed_over,
     },
     #[cfg(target_os = "macos")]
     Screen {
@@ -531,6 +667,7 @@ fn home_stranger_host() -> gtk::Window {
         )],
         JoinPrompt::Confirm {
             fingerprint: FP_7.into(),
+            handed_over: false,
         },
     )
 }
@@ -544,13 +681,41 @@ fn home_reconnect() -> gtk::Window {
     )
 }
 
+/// One of the sample pictures as wallpaper colour blocks.
+fn sample_wallpaper(file: &str) -> Thumb {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../specs/003-screen-arrangement/acceptance")
+        .join(file);
+    let texture = gdk::Texture::from_filename(&path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    let (w, h) = (texture.width() as usize, texture.height() as usize);
+    let mut bgra = vec![0u8; w * h * 4];
+    texture.download(&mut bgra, w * 4);
+    let rgb: Vec<u8> = bgra
+        .chunks_exact(4)
+        .flat_map(|p| {
+            let argb = u32::from_ne_bytes([p[0], p[1], p[2], p[3]]);
+            [(argb >> 16) as u8, (argb >> 8) as u8, argb as u8]
+        })
+        .collect();
+    Thumb::from_rgb(w, h, &rgb).expect("sample picture is large enough")
+}
+
+const WALLPAPERS: [&str; 5] = [
+    "wallpaper-warm.jpg",
+    "wallpaper-cool.png",
+    "wallpaper-green.bmp",
+    "wallpaper-busy.png",
+    "wallpaper-white.png",
+];
+
 fn device(
     handle: Option<u64>,
     fingerprint: &str,
     name: &str,
     os: DeviceOs,
     last: u8,
-    side: Option<Position>,
+    cell: Option<(i32, i32)>,
     status: DeviceStatus,
 ) -> GroupTile {
     GroupTile {
@@ -560,12 +725,11 @@ fn device(
         name: name.into(),
         os: Some(os),
         address: test_net(last),
-        side,
         status,
-        cell: None,
+        cell: cell.map(|(x, y)| GridCell::new(x, y)),
         wallpaper: None,
-        reachable: false,
-        group: false,
+        reachable: status == DeviceStatus::Connected,
+        group: status == DeviceStatus::Connected,
     }
 }
 
@@ -578,7 +742,7 @@ fn four_devices() -> Vec<GroupTile> {
             "sample-office-pc",
             DeviceOs::Windows,
             31,
-            Some(Position::Right),
+            Some((1, 0)),
             Connected,
         ),
         device(
@@ -587,7 +751,7 @@ fn four_devices() -> Vec<GroupTile> {
             "sample-surface-laptop",
             DeviceOs::Windows,
             42,
-            Some(Position::Left),
+            Some((-1, 0)),
             Connected,
         ),
         device(
@@ -596,7 +760,7 @@ fn four_devices() -> Vec<GroupTile> {
             "sample-mac-mini",
             DeviceOs::Macos,
             15,
-            Some(Position::Bottom),
+            Some((0, 1)),
             Connected,
         ),
         device(
@@ -605,10 +769,217 @@ fn four_devices() -> Vec<GroupTile> {
             "sample-linux-workstation",
             DeviceOs::Linux,
             57,
-            Some(Position::Top),
+            Some((0, -1)),
             Connected,
         ),
     ]
+}
+
+/// `count` computers placed one after the other the way the daemon does,
+/// with the sample wallpapers taking turns (every sixth has none).
+fn many_devices(count: u8) -> Vec<GroupTile> {
+    let mut arrangement = Arrangement::new(FP_LOCAL);
+    (1..=count)
+        .map(|n| {
+            let fingerprint = vec![format!("{n:02x}"); 32].join(":");
+            arrangement = arrangement.insert(FP_LOCAL, &fingerprint);
+            let cell = arrangement.get(&fingerprint).expect("just inserted");
+            let os = [DeviceOs::Macos, DeviceOs::Windows, DeviceOs::Linux][usize::from(n) % 3];
+            let mut tile = device(
+                Some(n.into()),
+                &fingerprint,
+                &format!("sample-computer-{n:02}"),
+                os,
+                100 + n,
+                Some((cell.x, cell.y)),
+                DeviceStatus::Connected,
+            );
+            tile.wallpaper = WALLPAPERS
+                .get(usize::from(n) % 6)
+                .map(|file| sample_wallpaper(file));
+            tile
+        })
+        .collect()
+}
+
+/// Three computers in a row: left, center (the host), right.
+fn three_in_a_row() -> Vec<GroupTile> {
+    let mut devices = vec![
+        device(
+            Some(1),
+            FP_1,
+            "right",
+            DeviceOs::Macos,
+            31,
+            Some((1, 0)),
+            DeviceStatus::Connected,
+        ),
+        device(
+            Some(2),
+            FP_2,
+            "left",
+            DeviceOs::Windows,
+            42,
+            Some((-1, 0)),
+            DeviceStatus::Connected,
+        ),
+    ];
+    devices[0].wallpaper = Some(sample_wallpaper("wallpaper-warm.jpg"));
+    devices[1].wallpaper = Some(sample_wallpaper("wallpaper-green.bmp"));
+    devices
+}
+
+/// The host "center" (cool wallpaper) with `devices`.
+fn canvas_window(devices: Vec<GroupTile>) -> MainWindow {
+    let window = host_window(devices, None);
+    window.handle_event(&FrontendEvent::DiscoveryFinished {
+        new_devices: 0,
+        awaiting_approval: 0,
+    });
+    let mut identity = local_identity(test_net(10));
+    identity.name = "center".into();
+    identity.wallpaper = Some(sample_wallpaper("wallpaper-cool.png"));
+    window.handle_event(&FrontendEvent::LocalIdentity(identity));
+    window
+}
+
+/// Run `f` once the window has been laid out.
+fn when_shown(window: &MainWindow, f: impl FnOnce(&MainWindow) + 'static) {
+    let f = Cell::new(Some(f));
+    window.connect_map(move |window| {
+        let Some(f) = f.take() else { return };
+        let window = window.clone();
+        glib::timeout_add_local_once(Duration::from_millis(120), move || f(&window));
+    });
+}
+
+/// Pick up the tile `key` and move it by `cells` grid steps, without
+/// letting go.
+fn drag_tile(window: &MainWindow, key: &str, cells: (f64, f64)) {
+    let canvas = window.arrangement_canvas();
+    let Some(bounds) = canvas.tile(key).and_then(|t| t.compute_bounds(&canvas)) else {
+        eprintln!("ui_snapshot: no tile {key}");
+        return;
+    };
+    let center = bounds.center();
+    if !canvas.simulate_press((center.x().into(), center.y().into())) {
+        eprintln!("ui_snapshot: nothing to drag at the centre of {key}");
+        return;
+    }
+    // Tile plus gap, at the current scale.
+    let (pitch_x, pitch_y) = (
+        f64::from(bounds.width()) * 200.0 / 184.0,
+        f64::from(bounds.height()) * 120.0 / 104.0,
+    );
+    canvas.simulate_motion((cells.0 * pitch_x, cells.1 * pitch_y));
+}
+
+fn host_three() -> gtk::Window {
+    canvas_window(three_in_a_row()).upcast()
+}
+
+fn host_eight() -> gtk::Window {
+    canvas_window(many_devices(8)).upcast()
+}
+
+fn host_sixteen() -> gtk::Window {
+    canvas_window(many_devices(15)).upcast()
+}
+
+fn host_thirty() -> gtk::Window {
+    canvas_window(many_devices(29)).upcast()
+}
+
+fn host_thirty_zoomed() -> gtk::Window {
+    let window = canvas_window(many_devices(29));
+    when_shown(&window, |w| {
+        let canvas = w.arrangement_canvas();
+        let center = (
+            f64::from(canvas.width()) / 2.0,
+            f64::from(canvas.height()) / 2.0,
+        );
+        canvas.simulate_zoom(2.0, center);
+    });
+    window.upcast()
+}
+
+/// `right` picked up from between the host and another computer.
+fn host_dragging() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    let mut far = device(
+        Some(3),
+        FP_3,
+        "far-right",
+        DeviceOs::Linux,
+        15,
+        Some((2, 0)),
+        DeviceStatus::Connected,
+    );
+    far.wallpaper = Some(sample_wallpaper("wallpaper-busy.png"));
+    devices.push(far);
+    let window = canvas_window(devices);
+    when_shown(&window, |w| drag_tile(w, FP_1, (-0.8, 0.8)));
+    window.upcast()
+}
+
+fn host_dragging_swap() -> gtk::Window {
+    let window = canvas_window(three_in_a_row());
+    when_shown(&window, |w| drag_tile(w, FP_1, (-1.8, 0.25)));
+    window.upcast()
+}
+
+fn host_dragging_host() -> gtk::Window {
+    let window = canvas_window(three_in_a_row());
+    when_shown(&window, |w| drag_tile(w, FP_LOCAL, (0.9, 0.7)));
+    window.upcast()
+}
+
+fn host_unreachable() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    devices[0].status = DeviceStatus::Offline;
+    devices[0].group = false;
+    devices[0].reachable = false;
+    let mut behind = device(
+        Some(3),
+        FP_3,
+        "below-right",
+        DeviceOs::Macos,
+        15,
+        Some((1, 1)),
+        DeviceStatus::Connected,
+    );
+    behind.reachable = false;
+    behind.wallpaper = Some(sample_wallpaper("wallpaper-white.png"));
+    devices.push(behind);
+    canvas_window(devices).upcast()
+}
+
+fn host_wallpapers() -> gtk::Window {
+    let mut devices = many_devices(6);
+    for (device, name) in devices
+        .iter_mut()
+        .zip(["cool", "green", "busy", "white", "none", "warm"])
+    {
+        device.name = format!("sample-{name}");
+    }
+    canvas_window(devices).upcast()
+}
+
+fn host_rtl() -> gtk::Window {
+    gtk::Widget::set_default_direction(gtk::TextDirection::Rtl);
+    let mut devices = three_in_a_row();
+    let mut below = device(
+        Some(3),
+        FP_3,
+        "sample-\u{645}\u{643}\u{62a}\u{628}",
+        DeviceOs::Macos,
+        15,
+        Some((1, 1)),
+        DeviceStatus::Connected,
+    );
+    below.wallpaper = Some(sample_wallpaper("wallpaper-white.png"));
+    devices.push(below);
+    canvas_window(devices).upcast()
 }
 
 /// Host window with `devices`; `round` is `None` while discovering, or
@@ -643,10 +1014,6 @@ fn host_discovering() -> gtk::Window {
     host_window(devices, None).upcast()
 }
 
-fn host_four_devices() -> gtk::Window {
-    host_window(four_devices(), Some(4)).upcast()
-}
-
 fn host_no_devices() -> gtk::Window {
     host_window(Vec::new(), Some(0)).upcast()
 }
@@ -655,27 +1022,38 @@ fn host_none_new() -> gtk::Window {
     host_window(four_devices(), Some(0)).upcast()
 }
 
-fn host_waiting_arrangement() -> gtk::Window {
-    let mut devices = four_devices();
-    devices.push(device(
-        Some(5),
-        FP_5,
-        "sample-studio-display-pc",
-        DeviceOs::Windows,
-        63,
+fn waiting_confirm(fp: &str, name: &str, last: u8) -> GroupTile {
+    device(
         None,
-        DeviceStatus::WaitingArrangement,
-    ));
-    devices.push(device(
-        None,
-        FP_6,
-        "sample-reception-pc",
+        fp,
+        name,
         DeviceOs::Windows,
-        77,
+        last,
         None,
         DeviceStatus::WaitingConfirm,
-    ));
-    host_window(devices, Some(2)).upcast()
+    )
+}
+
+fn host_waiting_confirm() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    devices.push(waiting_confirm(FP_6, "sample-reception-pc", 77));
+    canvas_window(devices).upcast()
+}
+
+fn host_many_pending() -> gtk::Window {
+    let mut devices = many_devices(8);
+    for (n, fp) in [FP_1, FP_2, FP_3, FP_4].into_iter().enumerate() {
+        let n = n as u8;
+        devices.push(waiting_approval(
+            fp,
+            &format!("sample-new-{n}"),
+            DeviceOs::Macos,
+            60 + n,
+        ));
+    }
+    devices.push(waiting_confirm(FP_5, "sample-reception-pc", 77));
+    devices.push(waiting_confirm(FP_6, "sample-meeting-pc", 78));
+    canvas_window(devices).upcast()
 }
 
 fn waiting_approval(fp: &str, name: &str, os: DeviceOs, last: u8) -> GroupTile {
@@ -777,9 +1155,47 @@ fn host_same_name() -> gtk::Window {
 }
 
 fn host_tile_menu() -> gtk::Window {
-    let window = host_window(four_devices(), Some(4));
+    let window = canvas_window(three_in_a_row());
     window.popup_device_menu_when_shown(FP_1);
     window.upcast()
+}
+
+fn host_tile_menu_old() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    devices[0].group = false;
+    let window = canvas_window(devices);
+    window.popup_device_menu_when_shown(FP_1);
+    window.upcast()
+}
+
+fn host_tile_menu_host() -> gtk::Window {
+    let window = canvas_window(three_in_a_row());
+    window.popup_device_menu_when_shown(FP_LOCAL);
+    window.upcast()
+}
+
+fn host_tile_menu_small() -> gtk::Window {
+    let devices = many_devices(29);
+    let key = devices[4].key.clone();
+    let window = canvas_window(devices);
+    window.popup_device_menu_when_shown(&key);
+    window.upcast()
+}
+
+fn host_no_room() -> gtk::Window {
+    let window = canvas_window(three_in_a_row());
+    when_shown(&window, |w| {
+        w.handle_event(&FrontendEvent::ArrangeRejected { key: FP_1.into() });
+    });
+    window.upcast()
+}
+
+fn host_remove_confirm() -> gtk::Window {
+    let window = canvas_window(four_devices());
+    let dialog = window.remove_dialog(FP_1);
+    dialog.set_transient_for(None::<&gtk::Window>);
+    dialog.set_modal(false);
+    dialog.upcast()
 }
 
 fn owner(status: OwnerStatus) -> OwnerInfo {
@@ -791,13 +1207,50 @@ fn owner(status: OwnerStatus) -> OwnerInfo {
     }
 }
 
+fn member_with(status: OwnerStatus, takeover: TakeOverStatus) -> MainWindow {
+    let window = main_window_in(Role::Member, Some(owner(status)), test_net(10));
+    window.handle_event(&FrontendEvent::TakeOver(takeover));
+    window
+}
+
 fn member_connected() -> gtk::Window {
-    let window = main_window_in(
-        Role::Member,
-        Some(owner(OwnerStatus::Connected)),
-        test_net(10),
-    );
-    window.upcast()
+    member_with(OwnerStatus::Connected, TakeOverStatus::Available).upcast()
+}
+
+fn member_takeover_progress() -> gtk::Window {
+    member_with(OwnerStatus::Connected, TakeOverStatus::InProgress).upcast()
+}
+
+fn member_takeover_host_offline() -> gtk::Window {
+    member_with(
+        OwnerStatus::Offline,
+        TakeOverStatus::Unavailable(TakeOverBlock::HostOffline),
+    )
+    .upcast()
+}
+
+fn member_takeover_too_old() -> gtk::Window {
+    member_with(
+        OwnerStatus::Connected,
+        TakeOverStatus::Unavailable(TakeOverBlock::HostTooOld),
+    )
+    .upcast()
+}
+
+fn member_takeover_no_answer() -> gtk::Window {
+    member_with(
+        OwnerStatus::Connected,
+        TakeOverStatus::Failed(TakeOverFailure::NoAnswer),
+    )
+    .upcast()
+}
+
+fn member_takeover_denied() -> gtk::Window {
+    member_with(
+        OwnerStatus::Connected,
+        TakeOverStatus::Failed(TakeOverFailure::Denied),
+    )
+    .upcast()
 }
 
 fn member_host_offline() -> gtk::Window {
@@ -810,11 +1263,15 @@ fn member_host_offline() -> gtk::Window {
 }
 
 fn member_stranger_host() -> gtk::Window {
-    let window = main_window_in(
-        Role::Member,
-        Some(owner(OwnerStatus::Connected)),
-        test_net(10),
-    );
+    member_confirm_card(false)
+}
+
+fn member_handed_over() -> gtk::Window {
+    member_confirm_card(true)
+}
+
+fn member_confirm_card(handed_over: bool) -> gtk::Window {
+    let window = member_with(OwnerStatus::Connected, TakeOverStatus::Available);
     window.handle_event(&FrontendEvent::NearbyHosts {
         hosts: vec![
             host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos),
@@ -822,6 +1279,7 @@ fn member_stranger_host() -> gtk::Window {
         ],
         prompt: JoinPrompt::Confirm {
             fingerprint: FP_7.into(),
+            handed_over,
         },
     });
     window.upcast()
@@ -899,11 +1357,14 @@ struct Options {
 const USAGE: &str = "usage:
   ui_snapshot list
   ui_snapshot <screen> <out.png> [width height] [--dark] [--scale N] [--lang L]
+  ui_snapshot measure-drag [frames]
 
 Renders a screen with fake data to a PNG without showing a window.
 --dark selects the dark style (default light); --scale sets the pixel
 density of the output (default 2, i.e. Retina); --lang selects the text
-of the new screens: en (default) or zh-CN.";
+of the new screens: en (default) or zh-CN.
+measure-drag drags one of 16 tiles across the arrangement canvas for a
+number of frames (default 120) and prints the time spent per frame.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -915,6 +1376,20 @@ fn main() -> ExitCode {
             );
         }
         return ExitCode::SUCCESS;
+    }
+    if args.first().map(String::as_str) == Some("measure-drag") {
+        let frames = args.get(1).map_or(Ok(120), |v| v.parse::<usize>());
+        let result = match frames {
+            Ok(frames @ 2..=10_000) => measure_drag(frames),
+            _ => Err("frames must be a number from 2 to 10000".into()),
+        };
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("ui_snapshot: {e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     let options = match parse_args(&args) {
         Ok(options) => options,
@@ -1020,6 +1495,139 @@ impl Drop for TempDir {
     }
 }
 
+/// Everything a window needs before it is built. The returned directory
+/// must outlive the window.
+fn init_ui(dark: bool, lang: &str) -> Result<TempDir, String> {
+    // glyph_font::install stages fonts under $XDG_CACHE_HOME; keep that
+    // out of the user's real cache.
+    let cache = TempDir::new()?;
+    // SAFETY: single-threaded at this point; nothing else reads the env yet.
+    unsafe { std::env::set_var("XDG_CACHE_HOME", &cache.0) };
+
+    #[cfg(target_os = "macos")]
+    let initialised = macos::init_without_dock_icon(adw::init);
+    #[cfg(not(target_os = "macos"))]
+    let initialised = adw::init();
+    initialised.map_err(|e| format!("cannot initialise GTK/libadwaita: {e}"))?;
+
+    adw::StyleManager::default().set_color_scheme(if dark {
+        adw::ColorScheme::ForceDark
+    } else {
+        adw::ColorScheme::ForceLight
+    });
+
+    dev_snapshot::set_language(lang);
+    dev_snapshot::init(BuildInfo {
+        local_commit: *FAKE_COMMIT,
+        version: env!("CARGO_PKG_VERSION"),
+        build_time: "2026-12-21 00:00:00 +00:00",
+        rust_version: "rustc 1.95.0 (59807616e 2026-04-14)",
+        source_url: "https://github.com/xanto-ai/roamkey",
+    });
+    Ok(cache)
+}
+
+/// SC-003: drag one of 16 tiles in a circle around the host, moving it on
+/// every frame, and print how long the frames take. Measured from the
+/// frame clock's before-paint to its after-paint: the pointer handling
+/// (with the preview for each new cell), layout, and drawing.
+fn measure_drag(frames: usize) -> Result<(), String> {
+    let _cache = init_ui(false, "en")?;
+    let window = canvas_window(many_devices(15));
+    window.set_default_size(900, 580);
+    window.set_focusable(false);
+    WidgetExt::realize(&window);
+    #[cfg(target_os = "macos")]
+    macos::make_invisible(window.upcast_ref())?;
+    window.present();
+    let clock = window.frame_clock().ok_or("window has no frame clock")?;
+    let main_context = glib::MainContext::default();
+    let canvas = window.arrangement_canvas();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let wait = |done: &dyn Fn() -> bool| {
+        while !done() {
+            if std::time::Instant::now() > deadline {
+                return Err("timed out waiting for frames".to_owned());
+            }
+            clock.request_phase(gdk::FrameClockPhase::PAINT);
+            main_context.iteration(true);
+        }
+        Ok(())
+    };
+    let settled = Rc::new(Cell::new(false));
+    glib::timeout_add_local_once(Duration::from_millis(500), {
+        let settled = settled.clone();
+        move || settled.set(true)
+    });
+    wait(&|| settled.get())?;
+
+    let host = canvas.host_tile_bounds().ok_or("no host tile")?;
+    let key = many_devices(1)[0].key.clone();
+    let start = canvas
+        .tile(&key)
+        .and_then(|t| t.compute_bounds(&canvas))
+        .ok_or("no tile to drag")?
+        .center();
+    if !canvas.simulate_press((start.x().into(), start.y().into())) {
+        return Err("the tile cannot be dragged".into());
+    }
+
+    let began = Rc::new(Cell::new(None));
+    let times = Rc::new(RefCell::new(Vec::<Duration>::with_capacity(frames)));
+    let step = Rc::new(Cell::new(0usize));
+    canvas.add_tick_callback({
+        let step = step.clone();
+        move |canvas, _| {
+            let turn = step.replace(step.get() + 1) as f64 / 60.0 * std::f64::consts::TAU;
+            // Two cells out: passes over other tiles and free cells alike.
+            let radius = (
+                f64::from(host.width()) * 2.0,
+                f64::from(host.height()) * 2.0,
+            );
+            let center = host.center();
+            canvas.simulate_motion((
+                f64::from(center.x() - start.x()) + radius.0 * turn.cos(),
+                f64::from(center.y() - start.y()) + radius.1 * turn.sin(),
+            ));
+            glib::ControlFlow::Continue
+        }
+    });
+    clock.connect_before_paint({
+        let began = began.clone();
+        move |_| began.set(Some(std::time::Instant::now()))
+    });
+    clock.connect_after_paint({
+        let times = times.clone();
+        move |_| {
+            if let Some(t) = began.take() {
+                times.borrow_mut().push(t.elapsed());
+            }
+        }
+    });
+    wait(&|| times.borrow().len() >= frames)?;
+
+    let mut ms: Vec<f64> = times.borrow()[..frames]
+        .iter()
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .collect();
+    let average = ms.iter().sum::<f64>() / frames as f64;
+    ms.sort_by(f64::total_cmp);
+    let p95 = ms[(frames * 95).div_ceil(100) - 1];
+    println!(
+        "tiles={} frames={frames} build={} average={average:.2}ms p95={p95:.2}ms max={:.2}ms",
+        16,
+        if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        },
+        ms[frames - 1],
+    );
+    canvas.simulate_release(false);
+    window.destroy();
+    Ok(())
+}
+
 fn render(options: &Options) -> Result<(), String> {
     if let Some(parent) = options
         .output
@@ -1034,32 +1642,7 @@ fn render(options: &Options) -> Result<(), String> {
         }
     }
 
-    // glyph_font::install stages fonts under $XDG_CACHE_HOME; keep that
-    // out of the user's real cache.
-    let cache = TempDir::new()?;
-    // SAFETY: single-threaded at this point; nothing else reads the env yet.
-    unsafe { std::env::set_var("XDG_CACHE_HOME", &cache.0) };
-
-    #[cfg(target_os = "macos")]
-    let initialised = macos::init_without_dock_icon(adw::init);
-    #[cfg(not(target_os = "macos"))]
-    let initialised = adw::init();
-    initialised.map_err(|e| format!("cannot initialise GTK/libadwaita: {e}"))?;
-
-    adw::StyleManager::default().set_color_scheme(if options.dark {
-        adw::ColorScheme::ForceDark
-    } else {
-        adw::ColorScheme::ForceLight
-    });
-
-    dev_snapshot::set_language(&options.lang);
-    dev_snapshot::init(BuildInfo {
-        local_commit: *FAKE_COMMIT,
-        version: env!("CARGO_PKG_VERSION"),
-        build_time: "2026-12-21 00:00:00 +00:00",
-        rust_version: "rustc 1.95.0 (59807616e 2026-04-14)",
-        source_url: "https://github.com/xanto-ai/roamkey",
-    });
+    let cache = init_ui(options.dark, &options.lang)?;
 
     let window = (options.screen.build)();
     window.set_default_size(options.size.0, options.size.1);

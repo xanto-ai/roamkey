@@ -1100,8 +1100,6 @@ impl Discovery {
     /// as `wp`. Registers at once when the content changed, and forces a
     /// re-registration 20 s and 40 s later even if nothing else changed
     /// (contracts 4.3). A no-op when the wallpaper is the same.
-    // 003-R3: T044 calls this from the 20 s wallpaper check.
-    #[allow(dead_code)] // 003-R3
     pub(crate) fn set_wallpaper(&mut self, wallpaper: Option<Thumb>) {
         if self.wallpaper == wallpaper {
             return;
@@ -2260,7 +2258,10 @@ mod tests {
         assert_not_joined(&mut v);
         assert_eq!(
             v.prompt(),
-            roamkey_ipc::JoinPrompt::Confirm { fingerprint: fp(5) }
+            roamkey_ipc::JoinPrompt::Confirm {
+                fingerprint: fp(5),
+                handed_over: false
+            }
         );
     }
 

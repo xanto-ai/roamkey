@@ -9,7 +9,7 @@ use slab::Slab;
 
 use roamkey_ipc::{
     ClientConfig, ClientHandle, ClientState, ConnectionMode, CrossingModifier, IfaceKind, Position,
-    group::normalize_fingerprint,
+    arrangement::Cell, group::normalize_fingerprint,
 };
 use roamkey_proto::ClipboardPayload;
 
@@ -41,6 +41,13 @@ pub struct ClientManager {
     /// DTLS session. Daemon-internal (not part of the IPC state); used to
     /// pin the TLS file channel to the same peer.
     peer_fingerprints: Rc<RefCell<HashMap<ClientHandle, String>>>,
+    /// Side of this computer's screen on which a client currently has a
+    /// barrier. Separate from being enabled: an enabled client that is not
+    /// next to the host stays connected without one (feature 003).
+    barriers: Rc<RefCell<HashMap<ClientHandle, Position>>>,
+    /// Cell of a client without a configured fingerprint; the others have
+    /// theirs in the saved arrangement (data-model E03).
+    cells: Rc<RefCell<HashMap<ClientHandle, Cell>>>,
 }
 
 impl ClientManager {
@@ -54,6 +61,7 @@ impl ClientManager {
     }
 
     pub fn add_with_config(&self, config_client: ConfigClient) -> ClientHandle {
+        let cell = config_client.cell;
         let config = ClientConfig {
             hostname: config_client.hostname,
             fix_ips: config_client.ips.into_iter().collect(),
@@ -81,6 +89,7 @@ impl ClientManager {
         let handle = self.add_client();
         self.set_config(handle, config);
         self.set_state(handle, state);
+        self.set_cell(handle, cell);
         handle
     }
 
@@ -169,19 +178,50 @@ impl ClientManager {
             .map(|p| p as ClientHandle)
     }
 
-    /// get the client at the given position
+    /// The client whose barrier is on side `pos` of this computer's screen.
     pub fn client_at(&self, pos: Position) -> Option<ClientHandle> {
-        self.clients
+        self.barriers
             .borrow()
             .iter()
-            .find_map(|(k, (c, s))| {
-                if s.active && c.pos == pos {
-                    Some(k)
-                } else {
-                    None
-                }
-            })
-            .map(|p| p as ClientHandle)
+            .find_map(|(handle, side)| (*side == pos).then_some(*handle))
+    }
+
+    /// Record that `handle` has a barrier on `side`, or none.
+    pub(crate) fn set_barrier(&self, handle: ClientHandle, side: Option<Position>) {
+        let mut barriers = self.barriers.borrow_mut();
+        match side {
+            Some(side) => barriers.insert(handle, side),
+            None => barriers.remove(&handle),
+        };
+    }
+
+    /// Every client with a barrier and its side.
+    pub(crate) fn barriers(&self) -> Vec<(ClientHandle, Position)> {
+        self.barriers
+            .borrow()
+            .iter()
+            .map(|(h, p)| (*h, *p))
+            .collect()
+    }
+
+    /// Record the cell of a client without a configured fingerprint;
+    /// ignored for the others (E03). Returns `true` when it changed.
+    pub(crate) fn set_cell(&self, handle: ClientHandle, cell: Option<Cell>) -> bool {
+        let own = self
+            .clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.fingerprint.is_none());
+        let mut cells = self.cells.borrow_mut();
+        match cell.filter(|_| own) {
+            Some(cell) => cells.insert(handle, cell) != Some(cell),
+            None => cells.remove(&handle).is_some(),
+        }
+    }
+
+    /// The cell to save in the client's own entry, see [`Self::set_cell`].
+    pub(crate) fn cell(&self, handle: ClientHandle) -> Option<Cell> {
+        self.cells.borrow().get(&handle).copied()
     }
 
     pub(crate) fn get_hostname(&self, handle: ClientHandle) -> Option<String> {
@@ -203,6 +243,8 @@ impl ClientManager {
     pub fn remove_client(&self, client: ClientHandle) -> Option<(ClientConfig, ClientState)> {
         // remove id from occupied ids
         self.peer_fingerprints.borrow_mut().remove(&client);
+        self.barriers.borrow_mut().remove(&client);
+        self.cells.borrow_mut().remove(&client);
         self.clients.borrow_mut().try_remove(client as usize)
     }
 
@@ -870,6 +912,8 @@ impl ClientManager {
         match self.clients.borrow_mut().get_mut(handle as usize) {
             Some((c, _)) if c.fingerprint.is_none() => {
                 c.fingerprint = Some(fingerprint);
+                // Its cell lives in the arrangement from now on.
+                self.cells.borrow_mut().remove(&handle);
                 true
             }
             _ => false,
@@ -881,6 +925,7 @@ impl ClientManager {
     /// established and the peer completed the protocol handshake.
     pub fn known_clients(&self) -> Vec<KnownClient> {
         let peer_fingerprints = self.peer_fingerprints.borrow();
+        let cells = self.cells.borrow();
         self.clients
             .borrow()
             .iter()
@@ -904,8 +949,7 @@ impl ClientManager {
                     side: c.pos,
                     active: s.active,
                     connected: s.active_addr.is_some() && s.peer_commit.is_some(),
-                    // Real value with T043.
-                    cell: None,
+                    cell: cells.get(&handle).copied(),
                 }
             })
             .collect()
@@ -1558,5 +1602,50 @@ mod tests {
         );
         let entered = cm.add_with_config(crate::config::tests_support::client_from_toml(&toml));
         assert!(!cm.awaits_first_entry(entered));
+    }
+
+    #[test]
+    fn enabled_clients_need_no_barrier_to_be_targets() {
+        let cm = ClientManager::default();
+        let adjacent = active_managed(&cm, FP_A);
+        assert!(cm.mark_entered(adjacent));
+        cm.set_barrier(adjacent, Some(Position::Right));
+        let far = cm
+            .add_managed_connection(FP_B, None, vec![], 4335, Position::Right, true)
+            .unwrap();
+        assert!(cm.activate_client(far));
+        let fp_c = vec!["cc"; 32].join(":");
+        let never_entered = active_managed(&cm, &fp_c);
+
+        // Looked up by barrier, not by the saved side they all share.
+        assert_eq!(cm.client_at(Position::Right), Some(adjacent));
+        assert_eq!(cm.client_at(Position::Left), None);
+        let text = ClipboardPayload::Text("hello".into());
+        assert_eq!(sorted(cm.send_targets_for(&text)), vec![adjacent, far]);
+        assert_eq!(cm.withheld_targets_for(&text), vec![never_entered]);
+        assert!(cm.deactivate_client(far));
+        assert_eq!(cm.send_targets_for(&text), vec![adjacent]);
+        cm.set_barrier(adjacent, None);
+        assert_eq!(cm.client_at(Position::Right), None);
+        assert_eq!(cm.send_targets_for(&text), vec![adjacent]);
+        cm.set_barrier(adjacent, Some(Position::Top));
+        cm.remove_client(adjacent);
+        assert!(cm.barriers().is_empty());
+    }
+
+    #[test]
+    fn only_clients_without_a_fingerprint_keep_their_own_cell() {
+        let cm = ClientManager::default();
+        let toml = "hostname = \"sample-peer\"\ncell = [2, 0]\n";
+        let h = cm.add_with_config(crate::config::tests_support::client_from_toml(toml));
+        assert_eq!(cm.cell(h), Some(Cell::new(2, 0)));
+        assert_eq!(cm.known_clients()[0].cell, Some(Cell::new(2, 0)));
+        assert!(cm.set_cell(h, Some(Cell::new(0, 1))));
+        assert!(!cm.set_cell(h, Some(Cell::new(0, 1))));
+        // Claimed: its cell is part of the arrangement now.
+        assert!(cm.claim_client(h, FP_A));
+        assert_eq!(cm.cell(h), None);
+        assert!(!cm.set_cell(h, Some(Cell::new(0, 1))));
+        assert_eq!(cm.known_clients()[0].cell, None);
     }
 }

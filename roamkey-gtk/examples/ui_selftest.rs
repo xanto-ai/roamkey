@@ -37,10 +37,11 @@ mod selftest {
     use adw::prelude::*;
     use gtk::{gio, glib};
     use roamkey_gtk::{BuildInfo, dev_snapshot, dev_snapshot::MainWindow};
+    use roamkey_ipc::arrangement::Cell as GridCell;
     use roamkey_ipc::{
         ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
         FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
-        Role,
+        Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
     };
     use serde_json::Value;
 
@@ -267,7 +268,7 @@ mod selftest {
         }
     }
 
-    fn tile(handle: u64, fingerprint: &str, name: &str, side: Position) -> GroupTile {
+    fn tile(handle: u64, fingerprint: &str, name: &str, cell: (i32, i32)) -> GroupTile {
         GroupTile {
             key: fingerprint.into(),
             handle: Some(handle),
@@ -275,12 +276,11 @@ mod selftest {
             name: name.into(),
             os: Some(DeviceOs::Windows),
             address: net(30 + handle as u8),
-            side: Some(side),
             status: DeviceStatus::Connected,
-            cell: None,
+            cell: Some(GridCell::new(cell.0, cell.1)),
             wallpaper: None,
-            reachable: false,
-            group: false,
+            reachable: true,
+            group: true,
         }
     }
 
@@ -433,8 +433,8 @@ mod selftest {
                     prompt: JoinPrompt::None,
                 },
                 FrontendEvent::Devices(vec![
-                    tile(1, FP_PC, "sample-office-pc", Position::Right),
-                    tile(2, FP_MAC, "sample-mac-mini", Position::Bottom),
+                    tile(1, FP_PC, "sample-office-pc", (1, 0)),
+                    tile(2, FP_MAC, "sample-mac-mini", (0, 1)),
                 ]),
             ],
         );
@@ -447,97 +447,7 @@ mod selftest {
                 .and_then(|b| daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::ExitHost)))
         });
 
-        // Tile menu.
-        match tile_named(&host, "sample-office-pc") {
-            Err(e) => report.check("host: tile menu", Err(e)),
-            Ok(tile_widget) => {
-                let items = menu_items(&tile_widget);
-                for (label, side, expected) in [
-                    ("Move to Left", "left", Position::Left),
-                    ("Move to Top", "top", Position::Top),
-                ] {
-                    report.check(
-                        &format!("host: menu item \"{label}\" sends MoveDevice(1, {expected:?})"),
-                        (|| {
-                            let item = items
-                                .iter()
-                                .find(|(l, _, _)| l == label)
-                                .ok_or_else(|| format!("menu has no item {label:?}: {items:?}"))?;
-                            expect(
-                                "item targets the right side",
-                                item.1 == "tile.move"
-                                    && item.2.as_ref().and_then(|t| t.str()) == Some(side),
-                                || format!("{item:?}"),
-                            )?;
-                            let target = item.2.clone();
-                            daemon.requests(
-                                || {
-                                    let _ = tile_widget.activate_action(&item.1, target.as_ref());
-                                },
-                                Some(FrontendRequest::MoveDevice(1, expected)),
-                            )
-                        })(),
-                    );
-                }
-                // The computer's own side is not offered; a side taken by
-                // another computer is (the two swap places).
-                for (label, offered) in [("Move to Right", false), ("Move to Bottom", true)] {
-                    report.check(
-                        &format!(
-                            "host: \"{label}\" is {}offered",
-                            if offered { "" } else { "not " }
-                        ),
-                        {
-                            items
-                                .iter()
-                                .find(|(l, _, _)| l == label)
-                                .ok_or_else(|| format!("no \"{label}\" item"))
-                                .and_then(|item| {
-                                    expect("action", (item.1 == "tile.move") == offered, || {
-                                        format!("{item:?}")
-                                    })
-                                })
-                        },
-                    );
-                }
-                report.check(
-                    "host: \"Details…\" emits open-device-settings with the handle",
-                    {
-                        let opened = Rc::new(RefCell::new(Vec::new()));
-                        let seen = opened.clone();
-                        host.connect_open_device_settings(move |_, handle| {
-                            seen.borrow_mut().push(handle)
-                        });
-                        items
-                            .iter()
-                            .find(|(l, _, _)| l == "Details…")
-                            .ok_or_else(|| "no \"Details…\" item".to_owned())
-                            .and_then(|item| {
-                                daemon.requests(
-                                    || {
-                                        let _ = tile_widget.activate_action(&item.1, None);
-                                    },
-                                    None,
-                                )?;
-                                expect("handle 1 reported once", *opened.borrow() == [1], || {
-                                    format!("{:?}", opened.borrow())
-                                })
-                            })
-                    },
-                );
-            }
-        }
-        report.check("host: the second tile reports its own handle", {
-            let opened = Rc::new(RefCell::new(Vec::new()));
-            let seen = opened.clone();
-            host.connect_open_device_settings(move |_, handle| seen.borrow_mut().push(handle));
-            tile_named(&host, "sample-mac-mini").and_then(|t| {
-                let _ = t.activate_action("tile.details", None);
-                expect("handle 2", opened.borrow().last() == Some(&2), || {
-                    format!("{:?}", opened.borrow())
-                })
-            })
-        });
+        canvas_checks(report, daemon, settings, &host);
 
         // Member.
         let member = main_in(settings, Role::Member, Some(owner()), vec![]);
@@ -549,6 +459,8 @@ mod selftest {
                 )
             })
         });
+
+        takeover_checks(report, daemon, settings, &member);
 
         // Choosing between several hosts.
         let choose = main_in(
@@ -590,6 +502,7 @@ mod selftest {
                 hosts: vec![host_info(FP_STRANGER, "sample-gaming-desktop", 22)],
                 prompt: JoinPrompt::Confirm {
                     fingerprint: FP_STRANGER.into(),
+                    handed_over: false,
                 },
             }],
         );
@@ -611,6 +524,179 @@ mod selftest {
         });
     }
 
+    /// The canvas menu, its requests, and the answers that show on the page.
+    fn canvas_checks(
+        report: &mut Report,
+        daemon: &mut Daemon,
+        settings: &gtk::Window,
+        host: &MainWindow,
+    ) {
+        let step = |key: &str, dir| {
+            Some(FrontendRequest::ArrangeStep {
+                key: key.into(),
+                dir,
+            })
+        };
+        // Activates the menu item `label` of the tile showing `name`.
+        let choose = |name: &str, label: &str| -> Result<(), String> {
+            let tile = tile_named(host, name)?;
+            let items = menu_items(&tile);
+            let (_, action, target) = items
+                .iter()
+                .find(|(l, _, _)| l == label)
+                .ok_or_else(|| format!("no item {label:?}: {items:?}"))?;
+            tile.activate_action(action, target.as_ref())
+                .map_err(|e| format!("{action}: {e}"))
+        };
+        let mut sends = |report: &mut Report, what: &str, name: &str, label: &str, expected| {
+            let mut chosen = Ok(());
+            let sent = daemon.requests(|| chosen = choose(name, label), expected);
+            report.check(what, chosen.and(sent));
+        };
+        for (label, dir) in [
+            ("Move Left", Position::Left),
+            ("Move Right", Position::Right),
+            ("Move Up", Position::Top),
+            ("Move Down", Position::Bottom),
+        ] {
+            sends(
+                report,
+                &format!("canvas: menu item \"{label}\" sends ArrangeStep({dir:?})"),
+                "sample-office-pc",
+                label,
+                step(FP_PC, dir),
+            );
+        }
+        sends(
+            report,
+            "canvas: the second tile's menu sends its own key",
+            "sample-mac-mini",
+            "Move Up",
+            step(FP_MAC, Position::Top),
+        );
+        sends(
+            report,
+            "canvas: the host's own tile can be moved too",
+            "sample-this-computer",
+            "Move Left",
+            step(FP_LOCAL, Position::Left),
+        );
+        sends(
+            report,
+            "canvas: \"Identify\" sends IdentifyDevice",
+            "sample-office-pc",
+            "Identify",
+            Some(FrontendRequest::IdentifyDevice { key: FP_PC.into() }),
+        );
+
+        let opened = Rc::new(RefCell::new(Vec::new()));
+        let seen = opened.clone();
+        host.connect_open_device_settings(move |_, handle| seen.borrow_mut().push(handle));
+        for (name, handle) in [("sample-office-pc", 1), ("sample-mac-mini", 2)] {
+            sends(
+                report,
+                &format!("canvas: \"Details…\" of {name} sends nothing"),
+                name,
+                "Details…",
+                None,
+            );
+            report.check(
+                &format!("canvas: \"Details…\" of {name} opens handle {handle}"),
+                expect("handles", *opened.borrow() == [handle], || {
+                    format!("{:?}", opened.borrow())
+                }),
+            );
+            opened.borrow_mut().clear();
+        }
+
+        report.check("canvas: the host's tile has only the four moves", {
+            tile_named(host, "sample-this-computer").and_then(|t| {
+                let items = menu_items(&t);
+                expect(
+                    "four steps",
+                    items.len() == 4 && items.iter().all(|i| i.1 == "canvas.step"),
+                    || format!("{items:?}"),
+                )
+            })
+        });
+        report.check("canvas: a drop sends ArrangeDrop with its cell", {
+            let canvas = host.arrangement_canvas();
+            daemon.requests(
+                || canvas.emit_by_name::<()>("arrange-drop", &[&FP_PC, &-1i32, &2i32]),
+                Some(FrontendRequest::ArrangeDrop {
+                    key: FP_PC.into(),
+                    cell: GridCell::new(-1, 2),
+                }),
+            )
+        });
+
+        // The menu item would open the dialog on screen, so the dialog is
+        // built directly here.
+        for (button, expected) in [
+            ("Cancel", None),
+            (
+                "Remove",
+                Some(FrontendRequest::RemoveDevice { key: FP_PC.into() }),
+            ),
+        ] {
+            let dialog = host.remove_dialog(FP_PC);
+            report.check(&format!("canvas: remove dialog, \"{button}\""), {
+                button_labelled(&dialog, button)
+                    .and_then(|b| daemon.requests(|| b.emit_clicked(), expected))
+            });
+            dialog.destroy();
+        }
+
+        report.check("canvas: ArrangeRejected shows a notice", {
+            let text = "There's no room on that side";
+            let shown = || {
+                descendants(host)
+                    .iter()
+                    .any(|w| label_text(w).is_some_and(|t| t == text))
+            };
+            let before = shown();
+            dev_snapshot::dispatch_event(
+                host,
+                settings,
+                FrontendEvent::ArrangeRejected { key: FP_PC.into() },
+            );
+            expect("notice only afterwards", !before && shown(), || {
+                format!("before={before} after={}", shown())
+            })
+        });
+    }
+
+    fn takeover_checks(
+        report: &mut Report,
+        daemon: &mut Daemon,
+        settings: &gtk::Window,
+        member: &MainWindow,
+    ) {
+        use TakeOverStatus::*;
+        let button = || button_labelled(member, "Make This the Host Instead");
+        for (status, clickable) in [
+            (InProgress, false),
+            (Unavailable(TakeOverBlock::HostOffline), false),
+            (Failed(TakeOverFailure::NoAnswer), true),
+            (Available, true),
+        ] {
+            dev_snapshot::dispatch_event(member, settings, FrontendEvent::TakeOver(status));
+            report.check(
+                &format!("member: take-over button for {status:?}"),
+                button().and_then(|b| {
+                    expect("clickable", b.is_sensitive() == clickable, || {
+                        format!("{}", b.is_sensitive())
+                    })
+                }),
+            );
+        }
+        report.check("member: the take-over button sends TakeOverHost", {
+            button().and_then(|b| {
+                daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::TakeOverHost))
+            })
+        });
+    }
+
     /// "New computers found": Allow sends Q14, Ignore sends Q15, and the
     /// rows stay until the daemon sends a new list.
     fn approval_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
@@ -621,14 +707,13 @@ mod selftest {
             name: name.into(),
             os: Some(DeviceOs::Macos),
             address: net(last),
-            side: None,
             status: DeviceStatus::WaitingApproval,
             cell: None,
             wallpaper: None,
             reachable: false,
             group: false,
         };
-        let connected = tile(1, FP_PC, "sample-office-pc", Position::Right);
+        let connected = tile(1, FP_PC, "sample-office-pc", (1, 0));
         let devices = vec![
             connected.clone(),
             waiting(FP_STRANGER, "sample-new-imac", 61),

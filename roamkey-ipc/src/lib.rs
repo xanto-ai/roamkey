@@ -1021,9 +1021,6 @@ pub enum FrontendRequest {
     DisconnectFromHost,
     /// Q07: turn "ask before joining a host" on or off.
     SetRequireJoinConfirm(bool),
-    /// Q08: move an outgoing client to another side of the host,
-    /// swapping with the client already there.
-    MoveDevice(ClientHandle, Position),
     /// Q14: allow the computer with this certificate fingerprint to be
     /// connected by this host. Only takes effect for a computer the
     /// host currently lists as [`DeviceStatus::WaitingApproval`];
@@ -1437,7 +1434,6 @@ mod tests {
             FrontendRequest::DeclineHost(fp.clone()),
             FrontendRequest::DisconnectFromHost,
             FrontendRequest::SetRequireJoinConfirm(true),
-            FrontendRequest::MoveDevice(7, Position::Top),
             FrontendRequest::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp.clone()),
             FrontendRequest::ArrangeDrop {
@@ -1495,6 +1491,7 @@ mod tests {
                 }],
                 prompt: JoinPrompt::Confirm {
                     fingerprint: fp.clone(),
+                    handed_over: false,
                 },
             },
             FrontendEvent::Devices(vec![DeviceTile {
@@ -1504,7 +1501,6 @@ mod tests {
                 name: "sample-pc".into(),
                 os: None,
                 address,
-                side: Some(Position::Left),
                 status: DeviceStatus::Connecting,
                 cell: Some(Cell::new(-1, 0)),
                 wallpaper: None,

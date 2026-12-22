@@ -1,4 +1,3 @@
-#[allow(dead_code)] // 003-R3
 mod arrangement_canvas;
 mod authorization_window;
 mod client_object;
@@ -8,7 +7,6 @@ mod device_tile;
 mod fingerprint_window;
 mod glyph_font;
 mod i18n;
-#[allow(dead_code)] // 003-R3
 mod identify_overlay;
 mod key_object;
 mod key_row;
@@ -81,7 +79,7 @@ pub(crate) fn build_info() -> Option<&'static BuildInfo> {
     BUILD_INFO.get()
 }
 
-/// Entry points for the `ui_snapshot` development example only. They
+/// Entry points for the development examples only. They
 /// build real UI with fake data and never connect to the daemon, open
 /// the IPC socket, take the single-instance lock or touch the config.
 #[doc(hidden)]
@@ -93,7 +91,13 @@ pub mod dev_snapshot {
 
     use super::{BUILD_INFO, BuildInfo, LOCAL_COMMIT, window::Window};
 
+    pub use super::arrangement_canvas::ArrangementCanvas;
     pub use super::main_window::MainWindow;
+
+    /// Show the "Identify" overlay once and block until it is gone.
+    pub fn identify_blocking(name: &str, secs: u32) {
+        super::identify_overlay::dev_show_blocking(name, secs);
+    }
 
     /// Force the UI language (`"en"`, `"zh-CN"`, ...) for the screenshot.
     pub fn set_language(tag: &str) {
@@ -682,9 +686,14 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
     )
 }
 
-/// Deliver one daemon event: the main window takes the V01–V07 it
-/// recognizes, the settings window gets V07 and everything else.
+/// Deliver one daemon event: the main window takes V01–V07, V09 and V10,
+/// V08 goes to the identify overlay (it needs no window), and the settings
+/// window gets V07 and everything else.
 fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
+    if let FrontendEvent::Identify { name, secs } = &notify {
+        identify_overlay::show(name, u32::from(*secs));
+        return;
+    }
     main_window.handle_event(&notify);
     if !needs_settings_window(&notify) {
         return;

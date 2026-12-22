@@ -3,7 +3,7 @@ use crate::file_transfer::{
     peer_supports_file_transfer,
 };
 use crate::{
-    capture::{Capture, CaptureType, ICaptureEvent},
+    capture::{Capture, CaptureType, ICaptureEvent, PeerSettings},
     client::ClientManager,
     config::{Config, ConfigClient},
     connect::{ConnectionSession, RoamKeyConnection},
@@ -11,8 +11,9 @@ use crate::{
     discovery::{Discovery, DiscoveryEvent, PrimaryCache, RequeryAfterGone},
     dns::{DnsEvent, DnsResolver},
     emulation::{Emulation, EmulationEvent},
+    exit_edges::{BarrierKind, diff_barriers, fraction_for, plan_barriers},
     group::{
-        self, Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, Input,
+        self, Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, GroupVia, Input,
         KnownClient, Request as GroupRequest, TICK_INTERVAL_MS,
     },
     identity::{self, LocalState},
@@ -21,6 +22,8 @@ use crate::{
         IncomingCloser, ListenerCreationError, ListenerSession, RoamKeyListener, is_authorized,
     },
     network::NetworkSnapshot,
+    route::{ALL_SIDES, ExitSpec, Node, RouteTable},
+    wallpaper::{self, WallpaperWatcher},
 };
 use futures::StreamExt;
 use input_capture::clipboard::{ClipboardMonitor, SuppressionList};
@@ -33,11 +36,16 @@ use roamkey_ipc::{
     AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
     FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
     IpcListenerCreationError, LocalIdentity, Position, RemoteHostState, Role, Status,
-    arrangement::Arrangement, group::normalize_fingerprint,
+    arrangement::{Arrangement, Cell},
+    group::normalize_fingerprint,
+    thumb::Thumb,
 };
-use roamkey_proto::{ClipboardPayload, ProtoEvent};
+use roamkey_proto::{
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload,
+    GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, ProtoEvent,
+};
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
     io,
     net::{IpAddr, SocketAddr},
@@ -146,10 +154,9 @@ pub struct Service {
     capture_status: Status,
     /// status of input emulation (enabled / disabled)
     emulation_status: Status,
-    /// keep track of registered connections to avoid duplicate barriers
-    incoming_conns: HashSet<SocketAddr>,
-    /// map from capture handle to connection info
-    incoming_conn_info: HashMap<ClientHandle, Incoming>,
+    /// Hosts that entered this computer, by session address, with the
+    /// barriers their crossing needs here.
+    incoming: HashMap<SocketAddr, Incoming>,
     /// Retained peer lock-recovery states, keyed by authenticated certificate
     /// fingerprint so a reconnect on a new source port keeps the same identity.
     remote_host_states: HashMap<String, RemoteHostRecovery>,
@@ -244,6 +251,15 @@ pub struct Service {
     /// when the pointer enters it for the first time (its sharing was
     /// held back until then, see `ClientConfig::entered`).
     last_clipboard: Option<(String, ClipboardPayload)>,
+    /// The host's arrangement as last reported by the group logic; only
+    /// used while this computer is the host.
+    arrangement: Option<Arrangement>,
+    /// What the capture task's route table was last built from.
+    sent_routes: Option<RouteSource>,
+    /// Parts of the arrangement the host is sending this computer.
+    layout_parts: LayoutAssembler,
+    /// This computer's wallpaper colour blocks, whenever they change.
+    wallpaper_rx: Receiver<Option<Thumb>>,
 }
 
 /// What `Service::new` reads off the runtime before anything starts.
@@ -427,6 +443,16 @@ impl IncomingPeers {
         }
     }
 
+    /// Addresses of the sessions from the peer with fingerprint
+    /// `fingerprint` (normalized).
+    fn addresses_of(&self, fingerprint: &str) -> Vec<SocketAddr> {
+        self.0
+            .iter()
+            .filter(|(_, (_, fp))| normalize_fingerprint(fp).as_deref() == Some(fingerprint))
+            .map(|(addr, _)| *addr)
+            .collect()
+    }
+
     fn disconnected(&mut self, addr: SocketAddr, session: ListenerSession) -> Option<Input> {
         match self.0.get(&addr) {
             Some((current, _)) if *current == session => self
@@ -450,6 +476,241 @@ fn take_advert(actions: &mut Vec<Action>) -> Option<AdvertContent> {
         _ => true,
     });
     content
+}
+
+/// Hello capabilities as [`Input::PeerCaps`] wants them: `(grid, group)`.
+fn group_caps(capabilities: u32) -> (bool, bool) {
+    const GRID: u32 = CAP_ATOMIC_HANDOVER | CAP_TRANSACTIONAL_HANDOVER | CAP_GRID_V1;
+    (
+        capabilities & GRID == GRID,
+        capabilities & CAP_GROUP_V1 != 0,
+    )
+}
+
+/// The kind of session a group frame leaves on: what a host sends goes
+/// over the session it dialed, what a member sends goes back over the one
+/// its host dialed. Decided by the frame, not by the current role: both
+/// change sides in the middle of a hand-over.
+fn group_frame_session(msg: &ProtoEvent) -> GroupVia {
+    match msg {
+        ProtoEvent::GroupControl(GroupControl { op, .. }) => match op {
+            GroupOp::LayoutAck { .. }
+            | GroupOp::TakeoverRequest
+            | GroupOp::TakeoverGrantAck
+            | GroupOp::OwnerTransferAck
+            | GroupOp::DismissAck => GroupVia::Listen,
+            GroupOp::Identify { .. }
+            | GroupOp::TakeoverGrant { .. }
+            | GroupOp::TakeoverDeny { .. }
+            | GroupOp::OwnerTransfer { .. }
+            | GroupOp::Dismiss { .. } => GroupVia::Dial,
+        },
+        _ => GroupVia::Dial,
+    }
+}
+
+/// S06: whether a group frame from `from` (certificate fingerprint of an
+/// incoming session) may reach the group logic. Only the host this
+/// computer belongs to may send any; a computer that just took over as
+/// host still accepts repeated grants from the former one.
+fn accepts_host_frame(
+    role: Role,
+    owner: Option<&str>,
+    handover_from: Option<&str>,
+    from: &str,
+    msg: &ProtoEvent,
+) -> bool {
+    if role != Role::Host {
+        return owner == Some(from);
+    }
+    let grant = matches!(
+        msg,
+        ProtoEvent::GroupControl(GroupControl {
+            op: GroupOp::TakeoverGrant { .. },
+            ..
+        })
+    );
+    grant && handover_from == Some(from)
+}
+
+/// S07: whether a group frame received on a dialed session may reach the
+/// group logic: a control frame from a computer of the group. The session's
+/// certificate was checked against the client's configured fingerprint
+/// (S03), so a client without one (`None`) is not verified.
+fn accepts_member_frame(
+    configured: Option<&str>,
+    has_member: impl FnOnce(&str) -> bool,
+    msg: &ProtoEvent,
+) -> bool {
+    matches!(msg, ProtoEvent::GroupControl(_)) && configured.is_some_and(has_member)
+}
+
+/// Puts the parts of a pushed arrangement together (contracts 5.4).
+#[derive(Debug, Default)]
+struct LayoutAssembler {
+    /// Sender and first part received; its `entries` are unused.
+    head: Option<(String, GroupLayoutPart)>,
+    parts: BTreeMap<u16, Vec<GroupLayoutEntry>>,
+}
+
+impl LayoutAssembler {
+    /// Add `part` from `from`. Returns the whole arrangement as a single
+    /// part once complete. Parts of a newer version (or of another sender)
+    /// drop an unfinished older one; older parts are ignored.
+    fn add(&mut self, from: &str, part: GroupLayoutPart) -> Option<GroupLayoutPart> {
+        let same = self.head.as_ref().is_some_and(|(sender, head)| {
+            sender == from
+                && (head.epoch, head.seq, head.parts, head.host_fp)
+                    == (part.epoch, part.seq, part.parts, part.host_fp)
+        });
+        if !same {
+            let older = self.head.as_ref().is_some_and(|(sender, head)| {
+                sender == from && (part.epoch, part.seq) < (head.epoch, head.seq)
+            });
+            if older {
+                log::debug!("ignoring a part of an older arrangement from {from}");
+                return None;
+            }
+            self.parts.clear();
+            let head = GroupLayoutPart {
+                entries: Vec::new(),
+                ..part.clone()
+            };
+            self.head = Some((from.to_owned(), head));
+        }
+        let total = usize::from(part.parts);
+        self.parts.insert(part.part, part.entries);
+        if self.parts.len() < total {
+            return None;
+        }
+        let (_, head) = self.head.take()?;
+        let entries = std::mem::take(&mut self.parts)
+            .into_values()
+            .flatten()
+            .collect();
+        Some(GroupLayoutPart {
+            part: 0,
+            parts: 1,
+            entries,
+            ..head
+        })
+    }
+
+    /// The session of `from` ended.
+    fn forget(&mut self, from: &str) {
+        if self.head.as_ref().is_some_and(|(sender, _)| sender == from) {
+            *self = Self::default();
+        }
+    }
+}
+
+/// What the capture task's route table depends on. A computer going on- or
+/// offline changes the exits of the others, so it counts too.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct RouteSource {
+    /// Clients with their cell, by handle.
+    cells: Vec<(ClientHandle, Cell)>,
+    /// Those that are enabled and connected.
+    online: Vec<ClientHandle>,
+}
+
+impl RouteSource {
+    fn new(arrangement: &Arrangement, clients: &[KnownClient]) -> Self {
+        let mut cells: Vec<(ClientHandle, Cell)> = clients
+            .iter()
+            .filter_map(|c| Some((c.handle, arrangement.get(&group::client_key(c))?)))
+            .collect();
+        cells.sort_by_key(|(handle, _)| *handle);
+        let online = cells
+            .iter()
+            .map(|(handle, _)| *handle)
+            .filter(|h| {
+                clients
+                    .iter()
+                    .any(|c| c.handle == *h && c.active && c.connected)
+            })
+            .collect();
+        Self { cells, online }
+    }
+
+    fn table(&self) -> RouteTable {
+        RouteTable::from_cells(self.cells.iter().copied())
+    }
+
+    /// The host's own barriers: for each side the nearest online computer
+    /// in a straight line, skipping offline ones (T2).
+    fn host_barriers(&self) -> Vec<(ClientHandle, Position)> {
+        let table = self.table();
+        let online = |handle| self.online.contains(&handle);
+        ALL_SIDES
+            .into_iter()
+            .filter_map(|side| match table.neighbor(Node::Host, side, &online) {
+                Some(Node::Peer(handle)) => Some((handle, side)),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Barriers of a computer that is not a host: every enabled client on its
+/// configured side, connected or not (dialed on first use), one per side.
+fn plain_barriers(clients: &[KnownClient]) -> Vec<(ClientHandle, Position)> {
+    ALL_SIDES
+        .into_iter()
+        .filter_map(|side| {
+            clients
+                .iter()
+                .filter(|c| c.active && c.side == side)
+                .map(|c| (c.handle, side))
+                .min_by_key(|(handle, _)| *handle)
+        })
+        .collect()
+}
+
+/// Entries to remove and to add to get from `current` to `wanted`.
+fn list_changes<T: Copy + PartialEq>(current: &[T], wanted: &[T]) -> (Vec<T>, Vec<T>) {
+    let missing_in = |from: &[T], other: &[T]| {
+        from.iter()
+            .copied()
+            .filter(|entry| !other.contains(entry))
+            .collect()
+    };
+    (missing_in(current, wanted), missing_in(wanted, current))
+}
+
+/// The barriers an incoming crossing needs here (data-model 3.4). With a
+/// grid peer they follow the exits it sent and nothing else (none yet: they
+/// come with `ExitEdgesChanged`); otherwise the pointer returns through the
+/// side it came in.
+fn entry_barriers(
+    grid: bool,
+    entry: Position,
+    exits: Option<&ExitSpec>,
+) -> Vec<(Position, BarrierKind)> {
+    if grid {
+        exits.map(plan_barriers).unwrap_or_default()
+    } else {
+        vec![(entry, BarrierKind::Return)]
+    }
+}
+
+/// Watch the wallpaper in a task of its own: looking it up belongs on this
+/// (the main) thread on macOS, but reading and decoding it takes too long
+/// to await in the main loop. Must be called within the `LocalSet`.
+fn watch_wallpaper() -> Receiver<Option<Thumb>> {
+    let (tx, rx) = channel();
+    tokio::task::spawn_local(async move {
+        let mut watcher = WallpaperWatcher::new();
+        loop {
+            if let Some(thumb) = watcher.poll().await {
+                if tx.send(thumb).is_err() {
+                    return;
+                }
+            }
+            tokio::time::sleep(wallpaper::POLL_INTERVAL).await;
+        }
+    });
+    rx
 }
 
 /// Consecutive probe observations a faster candidate must win before
@@ -729,7 +990,17 @@ struct Incoming {
     fingerprint: String,
     addr: SocketAddr,
     session: ListenerSession,
+    /// Side the pointer came in through.
     pos: Position,
+    barriers: Vec<IncomingBarrier>,
+}
+
+/// A barrier on this computer for a crossing by an incoming peer.
+#[derive(Clone, Copy, Debug)]
+struct IncomingBarrier {
+    handle: ClientHandle,
+    side: Position,
+    kind: BarrierKind,
 }
 
 #[derive(Clone, Debug)]
@@ -768,12 +1039,7 @@ fn record_remote_host_state(
 }
 
 impl Service {
-    pub async fn new(config: Config) -> Result<Self, ServiceError> {
-        let client_manager = ClientManager::default();
-        for client in config.clients() {
-            client_manager.add_with_config(client);
-        }
-
+    pub async fn new(mut config: Config) -> Result<Self, ServiceError> {
         // load certificate
         let cert = crypto::load_or_generate_key_and_cert(config.cert_path())?;
         let public_key_fingerprint = crypto::certificate_fingerprint(&cert);
@@ -789,6 +1055,19 @@ impl Service {
         let listener =
             RoamKeyListener::new(config.port(), cert.clone(), authorized_keys.clone()).await?;
         let incoming_closer = listener.closer();
+        // Upgrade a host configuration without an arrangement, once, before
+        // anything reads the clients. After the listeners exist, so a second
+        // instance never touches the file.
+        if config.migrate_legacy_arrangement(&public_key_fingerprint) {
+            log::info!("built the arrangement from the connections' positions");
+            if let Err(e) = config.write_back().await {
+                log::warn!("failed to write config: {e}");
+            }
+        }
+        let client_manager = ClientManager::default();
+        for client in config.clients() {
+            client_manager.add_with_config(client);
+        }
         // Check the login item against the stored setting on every start.
         // Done here, after both listeners exist (a second instance or a
         // busy port fails above and leaves the item alone) and before the
@@ -804,9 +1083,10 @@ impl Service {
             network,
             network_id: current_network,
         } = Self::read_startup_network(public_key_fingerprint.clone()).await;
-        let mut group = GroupState::new(
+        let mut group = GroupState::with_store(
             local_identity.clone(),
             config.group_settings(),
+            config.group_store(),
             authorized_entries(&authorized_keys.read().expect("lock")),
             Self::group_clients(&client_manager),
         );
@@ -917,8 +1197,7 @@ impl Service {
             pending_frontend_events: Default::default(),
             capture_status: Default::default(),
             emulation_status: Default::default(),
-            incoming_conn_info: Default::default(),
-            incoming_conns: Default::default(),
+            incoming: Default::default(),
             remote_host_states: Default::default(),
             next_trigger_handle: 0,
             discovery,
@@ -944,6 +1223,10 @@ impl Service {
             identity_task: None,
             no_clipboard: input_emulation::clipboard::clipboard_disabled_by_env(),
             last_clipboard: None,
+            arrangement: None,
+            sent_routes: None,
+            layout_parts: LayoutAssembler::default(),
+            wallpaper_rx: watch_wallpaper(),
         };
         Ok(service)
     }
@@ -995,6 +1278,10 @@ impl Service {
         for handle in active {
             self.activate_client(handle);
         }
+        // Also hands the capture task its first (possibly empty) route
+        // table: grid peers only get return barriers from the exits sent
+        // along with one, whatever this computer's role.
+        self.sync_barriers();
 
         // Periodic discovery housekeeping. Interface changes (e.g. user
         // switches off Wi-Fi and the Mac falls back to Ethernet) and
@@ -1032,6 +1319,18 @@ impl Service {
                     ICaptureEvent::ClientClipboard { handle, addr, from_fingerprint, content } => {
                         self.handle_client_clipboard(handle, addr, from_fingerprint, content).await
                     }
+                    ICaptureEvent::Group { handle, msg } => {
+                        self.on_member_frame(handle, msg).await
+                    }
+                    ICaptureEvent::PeerCaps { handle, capabilities } => {
+                        if let Some(fingerprint) = self.verified_fingerprint(handle) {
+                            self.on_peer_caps(fingerprint, capabilities).await;
+                        }
+                    }
+                    ICaptureEvent::PeerCommitUpdated(handle) => {
+                        self.broadcast_client(handle);
+                        self.report_clients().await;
+                    }
                     #[cfg(target_os="macos")]
                     ICaptureEvent::FileDrop{files,target}=>self.drop_files(files,target).await,
                     event => {
@@ -1058,6 +1357,7 @@ impl Service {
                 identity = recv_identity(&mut self.identity_task) => {
                     self.on_local_identity(identity).await
                 }
+                thumb = recv_wallpaper(&mut self.wallpaper_rx) => self.on_wallpaper(thumb).await,
                 handle = self.conn.fingerprint_mismatch() => {
                     self.group_input(Input::ClientFingerprintMismatch { handle }).await
                 }
@@ -1088,7 +1388,7 @@ impl Service {
         };
         match request {
             FrontendRequest::Activate(handle, active) => {
-                self.set_client_active(handle, active);
+                self.set_client_active(handle, active).await;
                 self.save_config().await;
             }
             FrontendRequest::AuthorizeKey(desc, fp) => {
@@ -1103,6 +1403,7 @@ impl Service {
             FrontendRequest::Delete(handle) => {
                 self.remove_client(handle).await;
                 self.save_config().await;
+                self.report_clients().await;
             }
             FrontendRequest::EnableCapture => {
                 // Re-enabling releases an active capture.
@@ -1126,7 +1427,9 @@ impl Service {
                 self.update_port(handle, port);
                 self.save_config().await;
             }
-            FrontendRequest::UpdatePosition(handle, pos) => {
+            // On a host this moves the computer in the arrangement (T12),
+            // see the last arm.
+            FrontendRequest::UpdatePosition(handle, pos) if self.group.role() != Role::Host => {
                 self.update_pos(handle, pos);
                 self.save_config().await;
             }
@@ -1300,26 +1603,18 @@ impl Service {
                 self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
                 self.save_config().await;
             }
-            // Host/member requests (Q01–Q15) go to the group logic.
-            request @ (FrontendRequest::BecomeHost
-            | FrontendRequest::ExitHost
-            | FrontendRequest::Discover
-            | FrontendRequest::JoinHost(_)
-            | FrontendRequest::DeclineHost(_)
-            | FrontendRequest::DisconnectFromHost
-            | FrontendRequest::SetRequireJoinConfirm(_)
-            | FrontendRequest::MoveDevice(_, _)
-            | FrontendRequest::AllowDevice(_)
-            | FrontendRequest::IgnoreDevice(_)
-            | FrontendRequest::ArrangeDrop { .. }
-            | FrontendRequest::ArrangeStep { .. }
-            | FrontendRequest::RemoveDevice { .. }
-            | FrontendRequest::IdentifyDevice { .. }
-            | FrontendRequest::TakeOverHost) => {
-                if let Some(request) = GroupRequest::from_frontend(&request) {
-                    self.group_input(Input::Request(request)).await;
+            // Everything else is a host/member request (Q01–Q15, and
+            // `UpdatePosition` on a host) for the group logic.
+            request => match GroupRequest::from_frontend(&request) {
+                Some(group_request) => {
+                    self.group_input(Input::Request(group_request)).await;
+                    if let FrontendRequest::UpdatePosition(handle, _) = request {
+                        // Answered even when nothing moved.
+                        self.broadcast_client(handle);
+                    }
                 }
-            }
+                None => log::warn!("unhandled frontend request: {request:?}"),
+            },
         }
     }
 
@@ -1555,10 +1850,10 @@ impl Service {
     /// whether `role` is written depends on what the clients and the
     /// authorized list imply.
     fn stage_config(&mut self, settings: GroupSettings) {
-        let clients = self.client_manager.clients();
+        let clients = self.client_manager.get_client_states();
         let clients = clients
             .into_iter()
-            .map(|(c, s)| ConfigClient {
+            .map(|(handle, c, s)| ConfigClient {
                 ips: HashSet::from_iter(c.fix_ips),
                 hostname: c.hostname,
                 port: c.port,
@@ -1577,7 +1872,7 @@ impl Service {
                 fingerprint: c.fingerprint,
                 managed: c.managed,
                 entered: c.entered,
-                cell: None,
+                cell: self.client_manager.cell(handle),
             })
             .collect();
         self.config.set_clients(clients);
@@ -1587,7 +1882,9 @@ impl Service {
     }
 
     async fn handle_config_change(&mut self) {
-        for h in self.client_manager.registered_clients() {
+        // Last one first, so the reused handles come back in file order and
+        // connections without a fingerprint keep their key.
+        for h in self.client_manager.registered_clients().into_iter().rev() {
             self.remove_client(h).await;
         }
         for c in self.config.clients() {
@@ -1600,6 +1897,7 @@ impl Service {
             }
             self.notify_frontend(FrontendEvent::Created(handle, c, s));
         }
+        self.sync_barriers();
         let release_bind = self.config.release_bind();
         self.capture.set_release_bind(release_bind);
         let release_threshold = self.config.release_threshold_px();
@@ -1639,19 +1937,12 @@ impl Service {
                 session,
                 pos,
                 fingerprint,
-                ..
+                exits,
+                grid,
             } => {
-                // check if already registered
-                if !self.incoming_conns.contains(&addr) {
-                    self.add_incoming(addr, session, pos, fingerprint.clone());
-                    self.notify_frontend(FrontendEvent::DeviceEntered {
-                        fingerprint,
-                        addr,
-                        pos,
-                    });
-                } else {
-                    self.update_incoming(addr, session, pos, fingerprint);
-                }
+                let barriers = entry_barriers(grid, pos, exits.as_ref());
+                log::info!("entered by {addr} from the {pos}; barriers: {barriers:?}");
+                self.enter_incoming(addr, session, pos, fingerprint, &barriers);
             }
             EmulationEvent::Disconnected {
                 addr,
@@ -1660,7 +1951,10 @@ impl Service {
             } => {
                 // Without a fingerprint it is the "not responding" release,
                 // not the end of the session.
-                if fingerprint.is_some() {
+                if let Some(fingerprint) = &fingerprint {
+                    if let Some(fp) = normalize_fingerprint(fingerprint) {
+                        self.layout_parts.forget(&fp);
+                    }
                     if let Some(input) = self.incoming_peers.disconnected(addr, session) {
                         self.group_input(input).await;
                     }
@@ -1742,8 +2036,11 @@ impl Service {
                 capabilities,
             } => {
                 if let Some(fingerprint) = fingerprint {
-                    let event = self.incoming_file_transfer.hello(fingerprint, capabilities);
+                    let event = self
+                        .incoming_file_transfer
+                        .hello(fingerprint.clone(), capabilities);
                     self.notify_frontend(event);
+                    self.on_peer_caps(fingerprint, capabilities).await;
                 }
                 // Map the peer's source addr back to its client handle
                 // and stamp the commit. Skip if we don't have an
@@ -1785,9 +2082,9 @@ impl Service {
                 offer_id,
             } => {
                 if let Some(peer) = self
-                    .incoming_conn_info
-                    .values()
-                    .find(|p| p.addr == addr && p.session == session)
+                    .incoming
+                    .get(&addr)
+                    .filter(|p| p.session == session)
                     .filter(|peer| {
                         self.authorized_keys
                             .read()
@@ -1812,13 +2109,12 @@ impl Service {
                 self.handle_clipboard_received(addr, from_fingerprint, content)
                     .await;
             }
-            // 003 round 3 wires these up (barrier diff, group state).
             EmulationEvent::ExitEdgesChanged {
                 addr,
                 session,
                 exits,
             } => {
-                log::debug!("exit edges changed for {addr} session {session}: {exits:?}");
+                self.change_exits(addr, session, &exits);
             }
             EmulationEvent::Group {
                 addr,
@@ -1826,7 +2122,8 @@ impl Service {
                 fingerprint,
                 msg,
             } => {
-                log::debug!("group frame {msg} from {addr} session {session} ({fingerprint})");
+                log::debug!("group frame {msg} from {addr} session {session}");
+                self.on_host_frame(&fingerprint, msg).await;
             }
         }
     }
@@ -2259,7 +2556,7 @@ impl Service {
                 handover,
                 #[cfg(target_os = "macos")]
                 returning_files,
-                ..
+                normalized_cursor,
             } => {
                 // Set when files are dragged back to an incoming peer known
                 // not to support file transfer; reported after the leave
@@ -2268,7 +2565,7 @@ impl Service {
                 let mut unsupported_peer = None;
                 // we entered the capture zone for an incoming connection
                 // => notify it that its capture should be released
-                if let Some(incoming) = self.incoming_conn_info.get(&handle) {
+                if let Some((incoming, barrier)) = self.incoming_barrier(handle) {
                     #[cfg(target_os = "macos")]
                     let drag = {
                         let file_send = self
@@ -2309,8 +2606,8 @@ impl Service {
                         incoming.session,
                         handover,
                         drag,
-                        None,
-                        None,
+                        Some(barrier.side),
+                        normalized_cursor.and_then(|at| fraction_for(barrier.side, at)),
                     );
                 }
                 #[cfg(target_os = "macos")]
@@ -2325,10 +2622,12 @@ impl Service {
                 // The capture backend is gone, and with it any grab.
                 self.capture_target = None;
                 self.capture_status = Status::Disabled;
+                self.emulation.set_capture_running(false);
                 self.notify_frontend(FrontendEvent::CaptureStatus(self.capture_status));
             }
             ICaptureEvent::CaptureEnabled => {
                 self.capture_status = Status::Enabled;
+                self.emulation.set_capture_running(true);
                 self.notify_frontend(FrontendEvent::CaptureStatus(self.capture_status));
             }
             ICaptureEvent::ClientEntered(handle) => {
@@ -2340,22 +2639,28 @@ impl Service {
                 });
                 self.spawn_hook_command(handle);
             }
-            ICaptureEvent::PeerCommitUpdated(handle) => {
-                self.broadcast_client(handle);
-            }
-            // Needs async clipboard I/O; dispatched by the main loop to
-            // `handle_client_clipboard` before reaching here.
-            ICaptureEvent::ClientClipboard { .. } => {}
-            // Wired in round 3 (T044).
+            // Need async work; dispatched by the main loop before reaching
+            // here.
+            ICaptureEvent::ClientClipboard { .. }
+            | ICaptureEvent::PeerCaps { .. }
+            | ICaptureEvent::PeerCommitUpdated(_)
+            | ICaptureEvent::Group { .. } => {}
             ICaptureEvent::EdgeReport {
                 handle,
                 side,
                 normalized_cursor,
             } => {
-                log::debug!("edge report from barrier {handle}: {side} at {normalized_cursor:?}");
-            }
-            ICaptureEvent::Group { handle, msg } => {
-                log::debug!("group frame from client {handle}: {msg}");
+                let Some((incoming, _)) = self.incoming_barrier(handle) else {
+                    log::debug!("ignoring edge report from removed barrier {handle}");
+                    return;
+                };
+                let fraction = normalized_cursor.and_then(|at| fraction_for(side, at));
+                log::debug!(
+                    "{side} edge hit at {fraction:?}; reporting to {}",
+                    incoming.addr
+                );
+                self.emulation
+                    .report_edge(incoming.addr, incoming.session, side, fraction);
             }
         }
     }
@@ -2640,7 +2945,18 @@ impl Service {
         }
         let actions = self.group_report(Some(Input::Tick));
         self.run_group_actions(actions).await;
+        self.sync_barriers();
         self.keep_clients_connected().await;
+    }
+
+    /// The clients or their connections changed: let the group logic know
+    /// now rather than on its next tick, and follow up with the barriers
+    /// and routes.
+    async fn report_clients(&mut self) {
+        self.run_group_startup().await;
+        let actions = self.group_report(None);
+        self.run_group_actions(actions).await;
+        self.sync_barriers();
     }
 
     async fn group_input(&mut self, input: Input) {
@@ -2654,7 +2970,16 @@ impl Service {
     /// Execute `actions` in order. After actions that changed the clients
     /// or the authorized list, report them back and execute what that
     /// yields, for a bounded number of rounds.
-    async fn run_group_actions(&mut self, mut actions: Vec<Action>) {
+    async fn run_group_actions(&mut self, actions: Vec<Action>) {
+        if actions.is_empty() {
+            return;
+        }
+        self.run_group_rounds(actions).await;
+        // The role may have changed, too.
+        self.sync_barriers();
+    }
+
+    async fn run_group_rounds(&mut self, mut actions: Vec<Action>) {
         for round in 0.. {
             let mut effects = ActionEffects::default();
             for action in actions {
@@ -2693,7 +3018,11 @@ impl Service {
                     None => log::debug!("{fingerprint} is not authorized; nothing to remove"),
                 }
             }
-            Action::CloseIncoming { fingerprint } => self.revoke_access(&fingerprint).await,
+            Action::CloseIncoming { fingerprint } => {
+                // An acknowledgement queued just before goes out first.
+                self.emulation.flush().await;
+                self.revoke_access(&fingerprint).await
+            }
             Action::Authorize { fingerprint, name } => {
                 let key =
                     authorized_key_for(&self.authorized_keys.read().expect("lock"), &fingerprint)
@@ -2708,9 +3037,7 @@ impl Service {
                 port,
                 cell,
             } => {
-                // Transitional until T044 (research R14.9 item 9): the
-                // connection keeps a side, and only one touching the host
-                // is enabled, since enabling still builds a barrier there.
+                // The saved side, for older versions (data-model section 4).
                 let side = group::legacy_side(cell);
                 let Some(handle) = create_allowed_client(
                     &self.client_manager,
@@ -2726,11 +3053,7 @@ impl Service {
                 log::info!("added client {handle} for {name} ({side}, cell {cell:?})");
                 let (c, s) = self.client_manager.get_state(handle).expect("just added");
                 self.notify_frontend(FrontendEvent::Created(handle, c, s));
-                if group::host_side(cell).is_some() {
-                    self.activate_client(handle);
-                } else {
-                    log::info!("client {handle} is not next to the host; left disabled for now");
-                }
+                self.activate_client(handle);
             }
             Action::ClaimClient {
                 handle,
@@ -2758,21 +3081,26 @@ impl Service {
                     self.broadcast_client(handle);
                 }
             }
-            Action::SetClientActive { handle, active } => self.set_client_active(handle, active),
+            Action::SetClientActive { handle, active } => {
+                self.set_client_active(handle, active).await
+            }
             Action::DeleteClient { handle } => {
                 log::info!("deleting client {handle} (removed from the group)");
                 self.remove_client(handle).await;
             }
-            Action::ArrangementChanged(arrangement) => self.apply_arrangement_sides(&arrangement),
+            Action::ArrangementChanged(arrangement) => self.apply_arrangement(arrangement),
             Action::StoreArrangement(store) => {
-                // Persisted by T031/T044; nothing reads it yet.
-                log::debug!("group arrangement to store (not wired yet): {store:?}");
+                self.config.set_group_store(store);
             }
-            Action::SendGroup { to, msg } => {
-                log::debug!("group frame for {to} not sent (not wired yet): {msg:?}");
-            }
+            Action::SendGroup { to, msg } => self.send_group_frame(&to, msg).await,
             Action::ShowIdentify { name, secs } => {
-                log::info!("asked to identify as {name} for {secs} s (not wired yet)");
+                if self.frontend_listener.connections() > 0 {
+                    log::info!("identifying as {name} for {secs} s");
+                    self.notify_frontend(FrontendEvent::Identify { name, secs });
+                } else {
+                    log::info!("identifying as {name} by notification: no frontend");
+                    crate::notify::notify(&name);
+                }
             }
             Action::StoreSettings(settings) => self.stage_config(settings),
             Action::SaveConfig => self.save_config().await,
@@ -2912,51 +3240,161 @@ impl Service {
         self.no_clipboard
     }
 
-    const ENTER_HANDLE_BEGIN: u64 = u64::MAX / 2 + 1;
-
-    fn add_incoming(
-        &mut self,
-        addr: SocketAddr,
-        session: ListenerSession,
-        pos: Position,
-        fingerprint: String,
-    ) {
-        let handle = Self::ENTER_HANDLE_BEGIN + self.next_trigger_handle;
-        self.next_trigger_handle += 1;
-        self.capture
-            .create(handle, pos, CaptureType::EnterOnly, false, None);
-        self.incoming_conns.insert(addr);
-        self.incoming_conn_info.insert(
-            handle,
-            Incoming {
-                fingerprint,
-                addr,
-                session,
-                pos,
-            },
-        );
+    /// The fingerprint a client's sessions were checked against, or for a
+    /// connection without a configured one what the peer presented.
+    fn verified_fingerprint(&self, handle: ClientHandle) -> Option<String> {
+        let (config, _) = self.client_manager.get_state(handle)?;
+        config
+            .fingerprint
+            .or_else(|| self.client_manager.peer_fingerprint(handle))
     }
 
-    fn update_incoming(
+    async fn on_peer_caps(&mut self, fingerprint: String, capabilities: u32) {
+        let (grid, group) = group_caps(capabilities);
+        log::info!("{fingerprint} supports multi-hop: {grid}, group frames: {group}");
+        self.group_input(Input::PeerCaps {
+            fingerprint,
+            grid,
+            group,
+        })
+        .await;
+    }
+
+    /// A group frame on a session this computer dialed (S07).
+    async fn on_member_frame(&mut self, handle: ClientHandle, msg: ProtoEvent) {
+        let configured = self
+            .client_manager
+            .get_state(handle)
+            .and_then(|(c, _)| c.fingerprint)
+            .and_then(|fp| normalize_fingerprint(&fp));
+        if !accepts_member_frame(configured.as_deref(), |fp| self.group.has_member(fp), &msg) {
+            log::warn!("dropping {msg} from client {handle}: not a member of the group (S07)");
+            return;
+        }
+        log::debug!("group frame from client {handle}: {msg}");
+        self.group_input(Input::GroupFrame {
+            from: configured.unwrap_or_default(),
+            via: GroupVia::Dial,
+            msg,
+        })
+        .await;
+    }
+
+    /// A group frame on a session another computer dialed (S06).
+    async fn on_host_frame(&mut self, fingerprint: &str, msg: ProtoEvent) {
+        let Some(from) = normalize_fingerprint(fingerprint) else {
+            return;
+        };
+        if !accepts_host_frame(
+            self.group.role(),
+            self.group.settings().owner.as_deref(),
+            self.group.handover_from(),
+            &from,
+            &msg,
+        ) {
+            log::warn!("dropping {msg} from {from}: not this computer's host (S06)");
+            return;
+        }
+        let msg = match msg {
+            ProtoEvent::GroupLayout(part) => match self.layout_parts.add(&from, part) {
+                Some(whole) => ProtoEvent::GroupLayout(whole),
+                None => return,
+            },
+            msg => msg,
+        };
+        self.group_input(Input::GroupFrame {
+            from,
+            via: GroupVia::Listen,
+            msg,
+        })
+        .await;
+    }
+
+    /// Send a group frame to the computer with fingerprint `to`, if the
+    /// session it belongs on is up; the group logic resends as needed.
+    async fn send_group_frame(&mut self, to: &str, msg: ProtoEvent) {
+        match group_frame_session(&msg) {
+            GroupVia::Dial => {
+                let client = self
+                    .client_manager
+                    .client_by_fingerprint(to)
+                    .and_then(|h| Some((h, self.conn.current_session(h)?)));
+                let Some((handle, session)) = client else {
+                    log::debug!("no session with {to}; dropping {msg}");
+                    return;
+                };
+                log::debug!("sending {msg} to client {handle}");
+                if let Err(e) = self.conn.send_on_session(msg, handle, session).await {
+                    log::debug!("group frame to client {handle} failed: {e}");
+                }
+            }
+            GroupVia::Listen => {
+                let addrs = self.incoming_peers.addresses_of(to);
+                if addrs.is_empty() {
+                    log::debug!("no session from {to}; dropping {msg}");
+                }
+                // More than one while an old session is still timing out;
+                // repeated frames are harmless.
+                for addr in addrs {
+                    log::debug!("sending {msg} to {addr}");
+                    self.emulation.send_to_peer(addr, msg.clone());
+                }
+            }
+        }
+    }
+
+    /// This computer's wallpaper changed: advertise and show it.
+    async fn on_wallpaper(&mut self, thumb: Option<Thumb>) {
+        log::info!(
+            "publishing the wallpaper colours: {}",
+            if thumb.is_some() { "yes" } else { "none" }
+        );
+        self.discovery.set_wallpaper(thumb.clone());
+        self.group_input(Input::Wallpaper(thumb)).await;
+    }
+
+    const ENTER_HANDLE_BEGIN: u64 = u64::MAX / 2 + 1;
+
+    /// An incoming peer moved its pointer here: bring its barriers in line
+    /// with `wanted`.
+    fn enter_incoming(
         &mut self,
         addr: SocketAddr,
         session: ListenerSession,
         pos: Position,
         fingerprint: String,
+        wanted: &[(Position, BarrierKind)],
     ) {
-        let incoming = self
-            .incoming_conn_info
-            .values()
-            .find(|incoming| incoming.addr == addr)
-            .expect("no such client");
-        let previous_session = incoming.session;
-        let changed = incoming.session != session
-            || incoming.fingerprint != fingerprint
-            || incoming.pos != pos;
-        if changed {
-            self.remove_incoming(addr, previous_session);
-            self.add_incoming(addr, session, pos, fingerprint.clone());
+        let same_session = self
+            .incoming
+            .get(&addr)
+            .is_some_and(|i| i.session == session && i.fingerprint == fingerprint);
+        let same_side = self.incoming.get(&addr).is_some_and(|i| i.pos == pos);
+        if !(same_session && same_side) && self.incoming.contains_key(&addr) {
             self.notify_frontend(FrontendEvent::IncomingDisconnected(addr));
+        }
+        if !same_session {
+            // Events of the old barriers must not act on the new session.
+            if let Some(previous) = self.incoming_session(addr) {
+                self.remove_incoming(addr, previous);
+            }
+            self.incoming.insert(
+                addr,
+                Incoming {
+                    fingerprint: fingerprint.clone(),
+                    addr,
+                    session,
+                    pos,
+                    barriers: Vec::new(),
+                },
+            );
+        }
+        if let Some(incoming) = self.incoming.get_mut(&addr) {
+            incoming.pos = pos;
+        }
+        // The pointer was elsewhere until now: nothing to preserve.
+        self.set_incoming_barriers(addr, wanted, false);
+        if !(same_session && same_side) {
             self.notify_frontend(FrontendEvent::DeviceEntered {
                 fingerprint,
                 addr,
@@ -2965,11 +3403,60 @@ impl Service {
         }
     }
 
+    /// The exits of the crossing in progress changed (`ExitEdges`).
+    fn change_exits(&mut self, addr: SocketAddr, session: ListenerSession, exits: &ExitSpec) {
+        if self.incoming_session(addr) != Some(session) {
+            log::debug!("ignoring exits for {addr} session {session}: not entered");
+            return;
+        }
+        let wanted = plan_barriers(exits);
+        log::info!("exits changed for {addr}; barriers: {wanted:?}");
+        self.set_incoming_barriers(addr, &wanted, true);
+    }
+
+    fn set_incoming_barriers(
+        &mut self,
+        addr: SocketAddr,
+        wanted: &[(Position, BarrierKind)],
+        cursor_here: bool,
+    ) {
+        let Some(incoming) = self.incoming.get_mut(&addr) else {
+            return;
+        };
+        let current: Vec<_> = incoming.barriers.iter().map(|b| (b.side, b.kind)).collect();
+        let diff = diff_barriers(&current, wanted, cursor_here);
+        incoming.barriers.retain(|b| {
+            let keep = !diff.destroy.contains(&(b.side, b.kind));
+            if !keep {
+                self.capture.destroy(b.handle);
+            }
+            keep
+        });
+        for (side, kind) in diff.create {
+            let handle = Self::ENTER_HANDLE_BEGIN + self.next_trigger_handle;
+            self.next_trigger_handle += 1;
+            let capture_type = match kind {
+                BarrierKind::Return => CaptureType::EnterOnly,
+                BarrierKind::ReportOnly => CaptureType::ExitReport,
+            };
+            self.capture.create(handle, side, capture_type, false, None);
+            incoming
+                .barriers
+                .push(IncomingBarrier { handle, side, kind });
+        }
+    }
+
+    /// The incoming peer whose crossing the capture barrier `handle`
+    /// belongs to.
+    fn incoming_barrier(&self, handle: ClientHandle) -> Option<(&Incoming, IncomingBarrier)> {
+        self.incoming.values().find_map(|incoming| {
+            let barrier = incoming.barriers.iter().find(|b| b.handle == handle)?;
+            Some((incoming, *barrier))
+        })
+    }
+
     fn incoming_session(&self, addr: SocketAddr) -> Option<ListenerSession> {
-        self.incoming_conn_info
-            .values()
-            .find(|incoming| incoming.addr == addr)
-            .map(|incoming| incoming.session)
+        self.incoming.get(&addr).map(|incoming| incoming.session)
     }
 
     fn remove_incoming(
@@ -2977,16 +3464,14 @@ impl Service {
         addr: SocketAddr,
         session: ListenerSession,
     ) -> Option<SocketAddr> {
-        let handle = self
-            .incoming_conn_info
-            .iter()
-            .find(|(_, incoming)| incoming.addr == addr && incoming.session == session)
-            .map(|(k, _)| *k)?;
-        self.capture.destroy(handle);
-        self.incoming_conns.remove(&addr);
-        self.incoming_conn_info
-            .remove(&handle)
-            .map(|incoming| incoming.addr)
+        if self.incoming_session(addr) != Some(session) {
+            return None;
+        }
+        let incoming = self.incoming.remove(&addr)?;
+        for barrier in incoming.barriers {
+            self.capture.destroy(barrier.handle);
+        }
+        Some(addr)
     }
 
     fn mark_remote_host_unavailable(&mut self, addr: SocketAddr) {
@@ -3038,59 +3523,110 @@ impl Service {
         self.notify_frontend(FrontendEvent::Created(handle, c, s));
     }
 
-    fn set_client_active(&mut self, handle: ClientHandle, active: bool) {
+    async fn set_client_active(&mut self, handle: ClientHandle, active: bool) {
         if active {
             self.activate_client(handle);
-        } else {
-            self.deactivate_client(handle);
+        } else if self.deactivate_client(handle) {
+            // Being enabled is what keeps a client connected.
+            self.conn.reset_handle(handle).await;
         }
+        self.sync_barriers();
     }
 
-    fn deactivate_client(&mut self, handle: ClientHandle) {
+    /// Returns whether it was enabled. The caller syncs the barriers.
+    fn deactivate_client(&mut self, handle: ClientHandle) -> bool {
         log::debug!("deactivating client {handle}");
         if self.capture_target.is_some_and(|t| t.handle == handle) {
             self.capture_target = None;
         }
-        if self.client_manager.deactivate_client(handle) {
-            self.capture.destroy(handle);
-            // `destroy` only tears down the barrier; stop controlling it too.
+        let deactivated = self.client_manager.deactivate_client(handle);
+        if deactivated {
+            // Removing the barrier does not end a control in progress.
             self.capture.peer_removed(handle);
             self.broadcast_client(handle);
             log::info!("deactivated client {handle}");
         }
+        deactivated
     }
 
+    /// Enable a client: a host then keeps it connected. Whether it also
+    /// gets a barrier here is up to [`Self::sync_barriers`], which the
+    /// caller runs afterwards.
     fn activate_client(&mut self, handle: ClientHandle) {
         log::debug!("activating client {handle}");
 
         /* resolve dns on activate */
         self.resolve(handle);
 
-        /* deactivate potential other client at this position */
         let Some(pos) = self.client_manager.get_pos(handle) else {
             return;
         };
-
-        if let Some(other) = self.client_manager.client_at(pos) {
-            if other != handle {
-                self.deactivate_client(other);
-            }
+        // Outside a group a side belongs to one client; on a host the
+        // arrangement decides.
+        if self.group.role() != Role::Host {
+            self.deactivate_others_at(handle, pos);
         }
 
         /* activate the client */
         if self.client_manager.activate_client(handle) {
-            /* notify capture and frontends */
-            let command_as_ctrl = self.client_manager.command_as_ctrl(handle);
-            let crossing_modifier = self.client_manager.required_crossing_modifier(handle);
-            self.capture.create(
+            // Needed before any barrier exists: the client may be entered
+            // through another computer.
+            self.capture.set_peer_settings(
                 handle,
-                pos,
-                CaptureType::Default,
-                command_as_ctrl,
-                crossing_modifier,
+                PeerSettings {
+                    command_as_ctrl: self.client_manager.command_as_ctrl(handle),
+                    crossing_modifier: self.client_manager.required_crossing_modifier(handle),
+                },
             );
             self.broadcast_client(handle);
-            log::info!("activated client {handle} ({pos})");
+            log::info!("activated client {handle}");
+        }
+    }
+
+    fn deactivate_others_at(&mut self, handle: ClientHandle, pos: Position) {
+        for other in self.client_manager.active_clients() {
+            if other != handle && self.client_manager.get_pos(other) == Some(pos) {
+                self.deactivate_client(other);
+            }
+        }
+    }
+
+    /// Bring this computer's own barriers and the capture task's route
+    /// table in line with the clients: on a host with the arrangement and
+    /// who is online, elsewhere with the configured sides. Only changes are
+    /// applied, and none of them ends a control in progress.
+    fn sync_barriers(&mut self) {
+        let clients = self.client_manager.known_clients();
+        let (wanted, source) = match &self.arrangement {
+            Some(arrangement) if self.group.role() == Role::Host => {
+                let source = RouteSource::new(arrangement, &clients);
+                (source.host_barriers(), source)
+            }
+            // A host whose first arrangement is still to come.
+            None if self.group.role() == Role::Host => Default::default(),
+            _ => (plain_barriers(&clients), RouteSource::default()),
+        };
+        let (gone, new) = list_changes(&self.client_manager.barriers(), &wanted);
+        for (handle, side) in gone {
+            log::info!("removing the {side} barrier (client {handle})");
+            self.capture.destroy(handle);
+            self.client_manager.set_barrier(handle, None);
+        }
+        for (handle, side) in new {
+            log::info!("the {side} edge now leads to client {handle}");
+            self.capture.create(
+                handle,
+                side,
+                CaptureType::Default,
+                self.client_manager.command_as_ctrl(handle),
+                self.client_manager.required_crossing_modifier(handle),
+            );
+            self.client_manager.set_barrier(handle, Some(side));
+        }
+        if self.sent_routes.as_ref() != Some(&source) {
+            log::info!("routes: {source:?}");
+            self.capture.set_routes(source.table());
+            self.sent_routes = Some(source);
         }
     }
 
@@ -3115,15 +3651,14 @@ impl Service {
         if self.capture_target.is_some_and(|t| t.handle == handle) {
             self.capture_target = None;
         }
-        if self
-            .client_manager
-            .remove_client(handle)
-            .map(|(_, s)| s.active)
-            .unwrap_or(false)
-        {
+        // Also drops its barrier record, so take the barrier down here.
+        if let Some((_, state)) = self.client_manager.remove_client(handle) {
             self.capture.destroy(handle);
-            self.capture.peer_removed(handle);
+            if state.active {
+                self.capture.peer_removed(handle);
+            }
         }
+        self.sync_barriers();
         self.notify_frontend(FrontendEvent::Deleted(handle));
     }
 
@@ -3145,46 +3680,35 @@ impl Service {
         self.broadcast_client(handle);
     }
 
+    /// Move a client to another side on a computer that is not a host.
     fn update_pos(&mut self, handle: ClientHandle, pos: Position) {
-        // update state in event input emulator & input capture
         if self.client_manager.set_pos(handle, pos) {
-            self.deactivate_client(handle);
-            self.activate_client(handle);
+            self.deactivate_others_at(handle, pos);
+            self.sync_barriers();
         }
         self.broadcast_client(handle);
     }
 
-    /// Transitional until T044 (research R14.9 item 9): what
-    /// `ArrangementChanged` means for a daemon that still places clients
-    /// on sides. A client whose cell touches the host moves to that side
-    /// (like the former `SetClientSide`); a disabled one only records the
-    /// side, so the group logic stays in charge of enabling it.
-    fn apply_arrangement_sides(&mut self, arrangement: &Arrangement) {
-        let clients = self.client_manager.known_clients();
-        for (key, cell) in arrangement.iter() {
-            let Some(side) = group::host_side(cell) else {
-                continue;
-            };
-            let client = clients.iter().find(|c| match key.strip_prefix("legacy:") {
-                Some(handle) => handle.parse() == Ok(c.handle),
-                None => {
-                    c.fingerprint
-                        .as_deref()
-                        .and_then(normalize_fingerprint)
-                        .as_deref()
-                        == Some(key)
-                }
-            });
-            let Some(client) = client.filter(|c| c.side != side) else {
-                continue;
-            };
-            if client.active {
-                self.update_pos(client.handle, side);
-            } else {
+    /// The host's arrangement changed: rebuild routes and barriers. The
+    /// clients' saved `position` follows for those next to the host (what
+    /// an older version would start from), and connections without a
+    /// fingerprint take their cell into their own entry.
+    fn apply_arrangement(&mut self, arrangement: Arrangement) {
+        let started = Instant::now();
+        for client in self.client_manager.known_clients() {
+            let cell = arrangement.get(&group::client_key(&client));
+            self.client_manager.set_cell(client.handle, cell);
+            if let Some(side) = cell
+                .and_then(group::host_side)
+                .filter(|s| *s != client.side)
+            {
                 self.client_manager.set_pos(client.handle, side);
                 self.broadcast_client(client.handle);
             }
         }
+        self.arrangement = Some(arrangement);
+        self.sync_barriers();
+        log::info!("arrangement applied in {:?}", started.elapsed());
     }
 
     fn update_enter_hook(&mut self, handle: ClientHandle, enter_hook: Option<String>) {
@@ -3256,6 +3780,15 @@ async fn recv_identity(task: &mut Option<JoinHandle<LocalState>>) -> Option<Loca
             log::warn!("could not re-read the computer name and address: {e}");
             None
         }
+    }
+}
+
+/// `tokio::select!` arm helper for the wallpaper watcher. Pends forever
+/// once its task has ended.
+async fn recv_wallpaper(rx: &mut Receiver<Option<Thumb>>) -> Option<Thumb> {
+    match rx.recv().await {
+        Some(thumb) => thumb,
+        None => std::future::pending().await,
     }
 }
 
@@ -4179,5 +4712,222 @@ mod tests {
             Some(7),
             since + CAPTURE_TARGET_MAX_AGE
         ));
+    }
+
+    fn control(op: GroupOp) -> ProtoEvent {
+        ProtoEvent::GroupControl(GroupControl { id: 7, op })
+    }
+
+    #[test]
+    fn member_takes_group_frames_only_from_its_host() {
+        let (host, other) = (sample_fp(1), sample_fp(2));
+        let identify = control(GroupOp::Identify { secs: 4 });
+        let grant = control(GroupOp::TakeoverGrant { epoch: 1 });
+        let accepts = |role, owner: Option<&str>, former: Option<&str>, from: &str, msg| {
+            accepts_host_frame(role, owner, former, from, msg)
+        };
+        assert!(accepts(Role::Member, Some(&host), None, &host, &identify));
+        assert!(!accepts(Role::Member, Some(&host), None, &other, &identify));
+        assert!(!accepts(Role::Standby, None, None, &host, &identify));
+        // A new host: only repeated grants, only from the former host.
+        assert!(accepts(Role::Host, Some(&host), Some(&host), &host, &grant));
+        assert!(!accepts(
+            Role::Host,
+            Some(&host),
+            Some(&host),
+            &host,
+            &identify
+        ));
+        assert!(!accepts(Role::Host, None, Some(&host), &other, &grant));
+        assert!(!accepts(Role::Host, Some(&host), None, &host, &grant));
+    }
+
+    #[test]
+    fn host_takes_control_frames_only_from_verified_members() {
+        let member = sample_fp(1);
+        let ack = control(GroupOp::LayoutAck { epoch: 0, seq: 1 });
+        let is_member = |fp: &str| fp == member;
+        assert!(accepts_member_frame(Some(&member), is_member, &ack));
+        assert!(!accepts_member_frame(Some(&sample_fp(2)), is_member, &ack));
+        assert!(!accepts_member_frame(None, |_| true, &ack));
+        let layout = ProtoEvent::GroupLayout(layout_part(0, 1, 0, 1));
+        assert!(!accepts_member_frame(Some(&member), is_member, &layout));
+    }
+
+    #[test]
+    fn answers_go_back_over_the_session_the_question_came_on() {
+        for op in [
+            GroupOp::TakeoverRequest,
+            GroupOp::TakeoverGrantAck,
+            GroupOp::OwnerTransferAck,
+            GroupOp::DismissAck,
+            GroupOp::LayoutAck { epoch: 0, seq: 0 },
+        ] {
+            assert_eq!(group_frame_session(&control(op)), GroupVia::Listen);
+        }
+        for op in [
+            GroupOp::Identify { secs: 4 },
+            GroupOp::TakeoverGrant { epoch: 1 },
+            GroupOp::Dismiss { round: 1 },
+        ] {
+            assert_eq!(group_frame_session(&control(op)), GroupVia::Dial);
+        }
+        let layout = ProtoEvent::GroupLayout(layout_part(0, 1, 0, 1));
+        assert_eq!(group_frame_session(&layout), GroupVia::Dial);
+    }
+
+    fn layout_part(epoch: u32, seq: u32, part: u16, parts: u16) -> GroupLayoutPart {
+        GroupLayoutPart {
+            epoch,
+            seq,
+            part,
+            parts,
+            host_fp: [1; 32],
+            entries: vec![GroupLayoutEntry {
+                fp: [part as u8; 32],
+                x: part as i16,
+                y: 0,
+                os: roamkey_proto::GroupOs::Unknown,
+                name: String::new(),
+            }],
+        }
+    }
+
+    #[test]
+    fn layout_parts_are_assembled_in_any_order() {
+        let mut a = LayoutAssembler::default();
+        assert_eq!(a.add("h", layout_part(1, 5, 2, 3)), None);
+        assert_eq!(a.add("h", layout_part(1, 5, 0, 3)), None);
+        assert_eq!(a.add("h", layout_part(1, 5, 0, 3)), None, "repeated");
+        let whole = a.add("h", layout_part(1, 5, 1, 3)).expect("complete");
+        assert_eq!((whole.part, whole.parts), (0, 1));
+        assert_eq!((whole.epoch, whole.seq), (1, 5));
+        let xs: Vec<i16> = whole.entries.iter().map(|e| e.x).collect();
+        assert_eq!(xs, [0, 1, 2]);
+        // A resend is assembled again, so it is acknowledged again.
+        assert!(a.add("h", layout_part(1, 6, 0, 1)).is_some());
+        assert!(a.add("h", layout_part(1, 6, 0, 1)).is_some());
+    }
+
+    #[test]
+    fn newer_layout_version_replaces_an_unfinished_one() {
+        let mut a = LayoutAssembler::default();
+        assert_eq!(a.add("h", layout_part(1, 5, 0, 2)), None);
+        assert_eq!(a.add("h", layout_part(1, 6, 1, 2)), None);
+        assert_eq!(a.add("h", layout_part(1, 5, 1, 2)), None, "older");
+        let whole = a.add("h", layout_part(1, 6, 0, 2)).expect("complete");
+        assert_eq!(whole.seq, 6);
+        // Another sender, or the same one after its session ended, starts
+        // over even with a lower version.
+        assert_eq!(a.add("h", layout_part(9, 0, 0, 2)), None);
+        assert!(a.add("i", layout_part(0, 1, 0, 1)).is_some());
+        assert_eq!(a.add("h", layout_part(9, 0, 0, 2)), None);
+        a.forget("h");
+        assert!(a.add("h", layout_part(0, 1, 0, 1)).is_some());
+    }
+
+    /// Clients 0.. at `cells`, enabled, connected as given.
+    fn arranged(cells: &[((i32, i32), bool)]) -> (Arrangement, Vec<KnownClient>) {
+        let clients: Vec<KnownClient> = cells
+            .iter()
+            .enumerate()
+            .map(|(i, (_, connected))| KnownClient {
+                fingerprint: Some(sample_fp(i as u8 + 1)),
+                connected: *connected,
+                ..known_client(i as ClientHandle, true, Vec::new())
+            })
+            .collect();
+        let arrangement = std::iter::once((sample_fp(0xff), Cell::ORIGIN))
+            .chain(
+                cells
+                    .iter()
+                    .enumerate()
+                    .map(|(i, ((x, y), _))| (sample_fp(i as u8 + 1), Cell::new(*x, *y))),
+            )
+            .collect();
+        (arrangement, clients)
+    }
+
+    #[test]
+    fn host_barriers_lead_to_the_nearest_online_computer() {
+        // 0 right of the host, 1 beyond it, 2 below 1 (never adjacent).
+        let cells = |zero| [((1, 0), zero), ((2, 0), true), ((2, 1), true)];
+        let (arrangement, clients) = arranged(&cells(true));
+        let source = RouteSource::new(&arrangement, &clients);
+        assert_eq!(source.host_barriers(), vec![(0, Position::Right)]);
+        assert_eq!(source.cells.len(), 3);
+
+        // Offline: skipped in a straight line, and the routes are rebuilt.
+        let (arrangement, clients) = arranged(&cells(false));
+        let offline = RouteSource::new(&arrangement, &clients);
+        assert_ne!(offline, source);
+        assert_eq!(offline.host_barriers(), vec![(1, Position::Right)]);
+
+        // Disabled counts as offline.
+        let (arrangement, mut clients) = arranged(&cells(true));
+        clients[0].active = false;
+        let disabled = RouteSource::new(&arrangement, &clients);
+        assert_eq!(disabled.host_barriers(), vec![(1, Position::Right)]);
+    }
+
+    #[test]
+    fn plain_barriers_follow_the_sides_of_enabled_clients() {
+        let mut clients = vec![
+            known_client(3, false, Vec::new()),
+            known_client(1, false, Vec::new()),
+            known_client(2, false, Vec::new()),
+        ];
+        clients[2].side = Position::Left;
+        // Offline ones too; a side leads to one client only.
+        assert_eq!(
+            plain_barriers(&clients),
+            vec![(2, Position::Left), (1, Position::Right)]
+        );
+        clients[2].active = false;
+        assert_eq!(plain_barriers(&clients), vec![(1, Position::Right)]);
+    }
+
+    #[test]
+    fn barrier_changes_are_only_the_difference() {
+        let current = [(1, Position::Right), (2, Position::Left)];
+        let wanted = [(1, Position::Right), (2, Position::Top)];
+        assert_eq!(
+            list_changes(&current, &wanted),
+            (vec![(2, Position::Left)], vec![(2, Position::Top)])
+        );
+        assert_eq!(list_changes(&current, &current), (vec![], vec![]));
+    }
+
+    #[test]
+    fn grid_crossings_follow_the_exits_and_others_the_entry_side() {
+        let exits = ExitSpec {
+            report_mask: crate::route::mask_bit(Position::Right),
+            host_side: Some(Position::Top),
+        };
+        assert_eq!(
+            entry_barriers(true, Position::Left, Some(&exits)),
+            vec![
+                (Position::Right, BarrierKind::ReportOnly),
+                (Position::Top, BarrierKind::Return)
+            ]
+        );
+        assert!(entry_barriers(true, Position::Left, None).is_empty());
+        assert_eq!(
+            entry_barriers(false, Position::Left, None),
+            vec![(Position::Left, BarrierKind::Return)]
+        );
+    }
+
+    #[test]
+    fn grid_needs_all_hand_over_capabilities() {
+        assert_eq!(
+            group_caps(roamkey_proto::PROTOCOL_CAPABILITIES),
+            (true, true)
+        );
+        assert_eq!(
+            group_caps(CAP_GRID_V1 | CAP_ATOMIC_HANDOVER),
+            (false, false)
+        );
+        assert_eq!(group_caps(CAP_GROUP_V1), (false, true));
     }
 }

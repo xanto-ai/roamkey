@@ -278,20 +278,6 @@ mod tests {
         ("home-discover-button", "Discover", "发现"),
         ("host-stop", "Stop Being the Host", "退出主控端"),
         ("host-badge", "Host", "主控端"),
-        (
-            "host-waiting-arrange",
-            "Found, waiting to be arranged",
-            "已发现，等待排列",
-        ),
-        (
-            "host-waiting-reason",
-            "All four sides of this computer are taken",
-            "这台电脑四周的位置已经用完",
-        ),
-        ("host-move-left", "Move to Left", "移到左侧"),
-        ("host-move-right", "Move to Right", "移到右侧"),
-        ("host-move-top", "Move to Top", "移到上方"),
-        ("host-move-bottom", "Move to Bottom", "移到下方"),
         ("host-details", "Details…", "详情…"),
         (
             "controlled-status",
@@ -327,17 +313,72 @@ mod tests {
             "When on, this computer asks you before a host can control it",
             "开启后，主控端要控制这台电脑时会先在这里询问",
         ),
+        // specs/003-screen-arrangement/contracts/interfaces.md section 10.
+        (
+            "arrange-hint",
+            "Drag the computers to match how they sit on your desk",
+            "拖动电脑，摆成和桌面上一样的位置",
+        ),
+        ("arrange-step-left", "Move Left", "左移一格"),
+        ("arrange-step-right", "Move Right", "右移一格"),
+        ("arrange-step-up", "Move Up", "上移一格"),
+        ("arrange-step-down", "Move Down", "下移一格"),
+        ("arrange-identify", "Identify", "识别"),
+        ("arrange-remove", "Remove", "移除"),
+        (
+            "arrange-no-room",
+            "There's no room on that side",
+            "这边没有可以放的位置",
+        ),
+        ("arrange-fit", "Fit to Window", "适合窗口"),
+        (
+            "arrange-remove-explain",
+            "It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.",
+            "它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。",
+        ),
+        ("arrange-remove-cancel", "Cancel", "取消"),
+        (
+            "device-unreachable",
+            "A computer on the way is offline, so this one can't be reached right now",
+            "要经过的电脑离线，暂时到不了",
+        ),
+        (
+            "takeover-button",
+            "Make This the Host Instead",
+            "改由这台电脑做主控端",
+        ),
+        ("takeover-in-progress", "Taking over…", "正在接管…"),
+        (
+            "takeover-failed-no-answer",
+            "Couldn't take over: the host didn't answer",
+            "接管失败：主控端没有回应",
+        ),
+        (
+            "takeover-failed-denied",
+            "Couldn't take over: the host declined",
+            "接管失败：主控端拒绝了",
+        ),
+        (
+            "takeover-host-offline",
+            "The host is offline. Disconnect first, then make this the host",
+            "主控端不在线。可以先断开，再设为主控端",
+        ),
+        (
+            "takeover-host-too-old",
+            "The host runs an older version of RoamKey that can't hand over",
+            "主控端的漫键版本较旧，不支持接管",
+        ),
+        (
+            "takeover-busy",
+            "The host is handing over to another computer",
+            "主控端正在移交给另一台电脑",
+        ),
         // Added with the main window.
         ("app-title", "RoamKey", "漫键"),
         ("device-status-connected", "Connected", "已连接"),
         ("device-status-connecting", "Connecting…", "连接中…"),
         ("device-status-offline", "Offline", "离线"),
         ("device-status-disconnected", "Disconnected", "已断开"),
-        (
-            "device-status-waiting-arrangement",
-            "Waiting to be arranged",
-            "等待排列",
-        ),
         (
             "device-status-waiting-confirm",
             "Waiting for them to accept",
@@ -389,6 +430,18 @@ mod tests {
                     "host-name-disambiguated",
                     "stranger-host-prompt",
                     "reconnect-host",
+                    "arrange-remove-title",
+                    "follow-host-prompt",
+                    "tile-label",
+                    "tile-label-host",
+                    "tile-position-right",
+                    "tile-position-left",
+                    "tile-position-below",
+                    "tile-position-above",
+                    "tile-position-right-below",
+                    "tile-position-right-above",
+                    "tile-position-left-below",
+                    "tile-position-left-above",
                 ]
                 .map(String::from),
             )
@@ -484,6 +537,56 @@ mod tests {
         };
         assert_eq!(dis(Language::ZhCn), "办公室的电脑（.23）");
         assert_eq!(dis(Language::En), "办公室的电脑 (.23)");
+    }
+
+    #[test]
+    fn arrangement_texts_substitute() {
+        let named = |lang, key| {
+            t_with(lang, key, |a| {
+                a.set("name", "right");
+                a.set("position", "POS");
+                a.set("status", "S");
+            })
+        };
+        for (key, en, zh) in [
+            ("arrange-remove-title", "Remove “right”?", "移除“right”？"),
+            (
+                "follow-host-prompt",
+                "The host has handed over to “right”. Join it?",
+                "原主控端已交给“right”。要加入它吗？",
+            ),
+            ("tile-label", "right, POS, S", "right，在主控端POS，S"),
+            ("tile-label-host", "right, Host", "right，主控端"),
+        ] {
+            assert_eq!(named(Language::En, key), en);
+            assert_eq!(named(Language::ZhCn, key), zh);
+        }
+        for (key, en, zh) in [
+            ("right-below", "2 right and 1 down", "右侧 2 格、下方 1 格"),
+            ("right-above", "2 right and 1 up", "右侧 2 格、上方 1 格"),
+            ("left-below", "2 left and 1 down", "左侧 2 格、下方 1 格"),
+            ("left-above", "2 left and 1 up", "左侧 2 格、上方 1 格"),
+        ] {
+            let text = |lang| {
+                t_with(lang, &format!("tile-position-{key}"), |a| {
+                    a.set("n", 2);
+                    a.set("m", 1);
+                })
+            };
+            assert_eq!(text(Language::En), format!("{en} from the host"));
+            assert_eq!(text(Language::ZhCn), zh);
+        }
+        for dir in ["right", "left", "below", "above"] {
+            let key = format!("tile-position-{dir}");
+            for lang in [Language::En, Language::ZhCn] {
+                let one = t_with(lang, &key, |a| a.set("n", 1));
+                let two = t_with(lang, &key, |a| a.set("n", 2));
+                assert!(
+                    two.contains('2') && one != two && one != key,
+                    "{one} / {two}"
+                );
+            }
+        }
     }
 
     #[test]

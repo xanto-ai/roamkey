@@ -2,7 +2,7 @@
  * decision cards and status dots. Only libadwaita 1.1 named colours are
  * used, so light and dark styles follow automatically. */
 
-/* ---- Computer tiles (device_tile.rs draws the colour gradient) ---- */
+/* ---- Computer tiles (device_tile.rs draws wallpaper and gradient) ---- */
 
 devicetile.device-tile {
   border-radius: 12px;
@@ -23,8 +23,10 @@ devicetile.device-tile.swatch {
   box-shadow: none;
 }
 
-devicetile.device-tile.dimmed {
-  opacity: 0.55;
+/* Not usable right now. Not faded: the text must stay readable (which
+ * is why the class is not called `dimmed`, a libadwaita 1.7 style). */
+devicetile.device-tile.muted {
+  filter: saturate(0.45);
 }
 
 devicetile.device-tile.has-menu:hover {
@@ -81,6 +83,18 @@ devicetile > .tile-content .host-badge {
   padding: 1px 8px;
   font-size: 11px;
   font-weight: 700;
+}
+
+/* Status on a canvas tile: sits on the undarkened part of the wallpaper,
+ * so it brings its own background. */
+devicetile > .tile-content .status-pill {
+  background-color: alpha(black, 0.6);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+devicetile > .tile-content .status-pill .tile-status {
+  text-shadow: none;
 }
 
 /* ---- Status dots ---- */
@@ -191,6 +205,11 @@ button.link-like:hover {
   text-decoration: underline;
 }
 
+/* "Remove “X”?" */
+.confirm-dialog {
+  margin: 26px 22px 20px 22px;
+}
+
 /* ---- Host canvas and discovery rings ---- */
 
 .host-canvas {
@@ -216,10 +235,8 @@ radar {
  * Tiles are scaled with a transform, so sizes set on them here shrink
  * with the canvas; seams, the drop target and the button are not scaled. */
 
-arrangementcanvas.arrangement-canvas {
-  border-radius: 14px;
-  background-color: alpha(currentColor, 0.045);
-}
+/* The canvas itself is transparent: `.host-canvas` and the discovery
+ * rings show through. */
 
 /* Blue seam between two side-by-side computers (never diagonal). */
 arrangementcanvas > .arrangement-seam {
@@ -236,7 +253,6 @@ arrangementcanvas > .arrangement-drop-target {
 
 /* The tile being dragged floats above the others. */
 arrangementcanvas > .arrangement-tile.lifted {
-  opacity: 0.92;
   box-shadow: 0 0 0 2px alpha(@accent_color, 0.8), 0 10px 28px alpha(black, 0.30);
 }
 
@@ -252,17 +268,24 @@ arrangementcanvas > .arrangement-tile.unreachable {
 }
 
 /* "A computer on the way is offline…" line inside a tile. */
-.arrangement-unreachable-hint {
+devicetile > .tile-content .arrangement-unreachable-hint {
   font-size: 11px;
   font-weight: 600;
-  color: @warning_color;
+  text-shadow: none;
+  background-color: alpha(black, 0.6);
+  border-radius: 5px;
+  padding: 1px 4px;
+  margin: 0 -2px;
 }
 
 /* "Fit to Window", shown after zooming or panning. */
 arrangementcanvas > button.arrangement-fit {
-  padding: 4px 12px;
+  min-height: 24px;
+  padding: 3px 14px;
   border-radius: 999px;
   font-weight: 600;
+  color: white;
+  background-color: alpha(black, 0.82);
 }
 
 /* Tile used when no tile factory is installed. */

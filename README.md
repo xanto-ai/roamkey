@@ -55,11 +55,16 @@ Focus lies on performance, ease of use and a maintainable implementation that ca
    already belong to another host, or that ask first, see
    [Who may control a computer](#who-may-control-a-computer).)
 4. Click **Allow** on each computer you recognize. The host connects to it, puts
-   its tile on a free side, and remembers it, so it connects by itself from then
-   on and you are not asked again. **Ignore** leaves it unconnected and
-   removes the prompt; see [Allowing a new computer](#allowing-a-new-computer).
-5. Move the pointer over the screen edge on the side where a computer's tile
-   sits; the keyboard and mouse now control that computer.
+   its tile on the canvas next to the computers already there, and remembers it,
+   so it connects by itself from then on and you are not asked again. **Ignore**
+   leaves it unconnected and removes the prompt; see
+   [Allowing a new computer](#allowing-a-new-computer).
+5. Drag the tiles so they match how the computers sit on your desk; see
+   [Arranging computers](#arranging-computers).
+6. Move the pointer over the screen edge where a computer's tile touches this
+   computer's tile; the keyboard and mouse now control that computer. You can
+   keep going: a tile beyond that one is reached by crossing that computer's
+   edge in turn.
 
 Closing the window does not disconnect anything: RoamKey keeps running in the
 menu bar or tray. A computer that opens RoamKey
@@ -77,13 +82,13 @@ Every computer is in exactly one of three states.
 | Role | What you see | What it means |
 |---|---|---|
 | Standby | The home screen with **Make This the Host** | Nothing is shared. The computer can be found by a host. |
-| Host | A larger window with one tile per computer, a **New computers found** section for computers waiting for your **Allow**, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been allowed yet is not connected. |
-| Controlled | "Connected to the host", the host's name and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. |
+| Host | A larger window with the arrangement canvas (one tile per computer), a **New computers found** section below it for computers waiting for your **Allow**, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been allowed yet is not connected. |
+| Controlled | "Connected to the host", the host's name, **Make This the Host Instead** and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. See [Changing the host](#changing-the-host). |
 
 **Stop Being the Host** returns the host to the home screen and the computers it
 was controlling return to standby. Connections the host created stay in its
-settings (switched off), so their positions are still there the next time it
-becomes the host.
+settings (switched off), and so does the arrangement, so the positions are still
+there the next time it becomes the host.
 
 Connections you configured by hand in an earlier version keep working in both
 directions as before; see [Upgrading from the previous version](#upgrading-from-the-previous-version).
@@ -124,27 +129,29 @@ keyboard and mouse input and shares the clipboard and files with this computer.
 Only allow computers you recognize." Each row shows the computer's name and
 address, with two buttons:
 
-- **Allow** connects to it right away, puts it on a free side, and remembers it.
+- **Allow** connects to it right away, puts it on the canvas, and remembers it.
   The record is the connection itself in the host's configuration, so when that
   computer restarts, changes address, or you stop being the host and become one
   again, it reconnects without asking. Clipboard and files are shared according
   to the usual switches (see [Sharing defaults](#sharing-defaults)) from the
   moment it connects; you do not have to move the pointer onto it first.
   Anything you copied before pressing **Allow** is not sent afterwards; copy
-  again.
+  again. Where it lands is described in
+  [Arranging computers](#arranging-computers).
 - **Ignore** does not connect and removes the prompt. A computer you ignored
   stays quiet, even if it goes offline and comes back or changes address, until
   you press **Discover** or make this computer the host again. The choice is
-  kept only while RoamKey runs, so after a restart the prompt comes back.
+  saved in the configuration, so it also holds across a restart of RoamKey.
 
 Until you press **Allow**, the host does not connect to that computer, gives it
-no side, and sends it no keyboard or mouse input, no clipboard text and no file
+no place on the canvas, and sends it no keyboard or mouse input, no clipboard text and no file
 notices; it also ignores any clipboard change that computer tries to make. The
 prompt stays until you act: it does not time out, and it goes away when the
 computer leaves the network (about ten seconds after its announcements stop) and
 returns if it is still waiting. A host window
 that is not showing does not pop up or send a notification; the prompt is there
-when you open it. Stopping being the host clears all prompts.
+when you open it. Stopping being the host clears all prompts (computers you
+ignored stay ignored until the next **Discover**).
 
 This protects against computers the host has never trusted. It does not take
 back trust this computer gave earlier: a computer that this one once joined as
@@ -155,39 +162,127 @@ in without an **Allow**. Remove it from that list if it should no longer be able
 to.
 
 Several computers can be waiting at once, and each is allowed or ignored on its
-own. To take back an **Allow**, delete the computer in Settings (Outgoing
-Connections); it asks again after the next **Discover** or the next time this
-computer becomes the host. There is no command-line equivalent of **Allow** and
+own. To take back an **Allow**, choose **Remove** on its tile (see
+[Arranging computers](#arranging-computers)) or delete the computer in Settings
+(Outgoing Connections); it asks again after the next **Discover** or the next
+time this computer becomes the host. There is no command-line equivalent of **Allow** and
 **Ignore**.
 
 On the computer being allowed, which has already joined this host, the window
 reads "Waiting for the host to connect", and under it "If “<host name>” shows a
 prompt, click Allow there". The same text also shows when the host simply has
-not dialed yet or has no free side, so it does not always mean a prompt is
-waiting.
+not dialed yet, so it does not always mean a prompt is waiting.
 
 Computers this host connected to before this version, and computers you added by
 IP address, are not asked about. See [Security of automatic
 joining](#security-of-automatic-joining).
 
-### Where a computer is placed
+### Arranging computers
 
-The host puts computers on its right, then left, then bottom, then top, taking
-the first side that is free at the moment you allow them, so they land in the
-order you press **Allow**. Computers you added by hand count as occupying their
-side.
+On the host, the main window shows a canvas with one tile per computer, laid out
+the way the computers sit on your desk. The tile of the host itself is marked
+**Host**. Every tile shows the computer's name over a blurred copy of that
+computer's own desktop wallpaper; when no wallpaper is available the tile gets a
+colour of its own that never changes for that computer. A tile that is not
+connected is greyed out and says "Offline".
 
-- To change a side, open the menu on the computer's tile and choose **Move to
-  Left**, **Move to Right**, **Move to Top** or **Move to Bottom**. If another
-  computer already sits there, the two swap, and both stay usable.
-- When all four sides are taken, further computers show "Found, waiting to be
-  arranged" and "All four sides of this computer are taken". They have already
-  joined, and say "Connected to the host", but the host does not control them
-  until a side is free. A computer you allowed while all four sides were taken
-  connects once a side frees up; if RoamKey restarts before that, it asks again.
-  A computer without a side cannot push another one off its side.
-- Arranging by dragging and placing more than four computers are not available
-  yet and will come in a later version.
+**Placement.** The tiles sit on a grid of equal cells, one per computer, and
+there is no limit on how many computers you can arrange. A computer you allow
+takes the free cell nearest to the host that touches a computer already on the
+canvas, so computers allowed one after another land in the order you press
+**Allow**. The first four land on the right, then left, then below, then above
+the host; later ones fill the corners and the next ring outward.
+
+**Moving a tile.**
+
+- Drag a tile (the host's own tile included) and let go. A dashed outline shows
+  where it will land. Drop it on another tile and the two swap places. Drop it
+  in empty space and it lands in the nearest spot that touches another
+  computer.
+- Or select a tile and press an arrow key, or open the menu on the tile and
+  choose **Move Left**, **Move Right**, **Move Up** or **Move Down**. The tile
+  moves one cell, or swaps with the computer in that cell. If that cell cannot
+  be used, the tile goes to the nearest usable place in that direction; when
+  there is none you see "There's no room on that side".
+- The computers always stay in one connected block: when a move would leave a
+  computer on its own, it is pulled back against the others. The dashed outline
+  shows the final spot.
+- The new arrangement takes effect for the pointer at once and is saved
+  automatically. It stays the same after a restart, and when a computer goes
+  offline and comes back.
+
+**Moving between computers.** Two tiles that share an edge are neighbours:
+push the pointer over that edge and it moves to the neighbour, at the matching
+height or width. Corners do not connect, and an edge with no neighbour stops
+the pointer inside the screen. The pointer can cross several computers in a row
+(host, then B, then C) and come back the same way, and it always stays the
+host's keyboard and mouse. A computer with several monitors counts as one tile;
+the pointer crosses at the outer edge of its whole desktop. Clipboard text is
+shared with computers that are not next to the host as well, under the usual
+switches; copying files works between Macs only (see
+[Copying files (macOS)](#copying-files-macos)).
+
+If a computer on the way is offline, the pointer passes over it in a straight
+line to the next online computer. A computer that can be reached only by going
+around the offline one cannot be reached for the time being; its tile says "A
+computer on the way is offline, so this one can't be reached right now".
+
+**Menu on a tile.**
+
+- **Identify** makes that computer show its name on its own screen for a few
+  seconds. It is offered only for computers running a version that supports it.
+- **Details…** opens Settings with that computer's row expanded.
+- **Remove** asks "Remove “<name>”?" and, once confirmed, takes the computer off
+  the canvas and withdraws your **Allow**. It goes back to its home screen. The
+  others close up the gap. It does not come back by itself: after the next
+  **Discover** it appears again under **New computers found**, and you have to
+  press **Allow** again; it is then placed afresh, not in its old cell. The host
+  cannot be removed, and neither can a computer you added by IP address (delete
+  that one in Settings).
+- **Fit to Window** (a button on the canvas) rescales the canvas; with many
+  tiles you can zoom in and scroll.
+
+The **Position** option of a connection (Settings, and the command line) still
+works: it now means "the cell right next to the host on that side". If a
+computer is already there, the two swap.
+
+**Wallpaper.** The tiles use a tiny picture of each computer's wallpaper: each
+computer works out 40 colour blocks (8 across, 5 down; every block is the
+average colour of its part of the picture) and puts them in its announcement on
+the local network. Only these 40 colours leave the computer; the wallpaper
+itself is never sent or stored, and nothing in 40 blocks can be read as text or
+a face. Any other device on the same network can see the blocks too. A change of
+wallpaper reaches the host in about 20 seconds. When a computer's
+wallpaper cannot be read, its tile shows the colour of its own instead. This is
+the case for a plain colour, a video wallpaper and a few image formats, and also
+when the wallpaper file lies in a place that would make macOS ask the user for
+permission: external or network disks, the Desktop, Documents or Downloads
+folders, and iCloud. RoamKey does not read from there, so that no permission
+prompt pops up; the tile shows the colour until you move the picture elsewhere.
+
+### Changing the host
+
+On a controlled computer, **Make This the Host Instead** makes this computer the
+host and the old host a controlled computer. The arrangement stays the same: all
+computers keep their relative positions.
+
+- The other computers follow by themselves. The old host tells them over its
+  encrypted connections, and they join the new host without asking, as long as
+  the new host is in the arrangement they saved and you have not pressed
+  **Disconnect** on them. A computer with **Ask before joining a host** on asks
+  instead ("The host has handed over to “<name>”. Join it?"). A computer that
+  was offline at the time follows when it returns.
+- The computers that were already in the arrangement are treated as allowed on
+  the new host: they do not show "Waiting for you to allow it", connect at once,
+  and take their old cells. Computers that appear after the handover are asked
+  about as usual and need **Allow**.
+- When the old host is offline, the button is disabled with "The host is
+  offline. Disconnect first, then make this the host". Then press
+  **Disconnect**, and **Make This the Host**; this is not a handover, so the
+  other computers have to be allowed again on the new host.
+- Other messages: "Couldn't take over: the host didn't answer", "Couldn't take
+  over: the host declined", "The host runs an older version of RoamKey that
+  can't hand over", "The host is handing over to another computer".
 
 ### Discover
 
@@ -203,10 +298,10 @@ Once you have allowed or ignored them all, that line changes to "Found N
 computers". If you press a button and nothing happens within five seconds, the
 buttons become clickable again so you can repeat the choice.
 Computers already in the window keep their position and connection. A computer
-you deleted in Settings is not re-created by itself; it comes back the next time
-you press **Discover** or make the computer a host, and it has to be allowed
-again. Pressing **Discover** also brings back the prompts for computers you
-ignored.
+you removed from the canvas or deleted in Settings is not re-created by itself;
+it comes back the next time you press **Discover** or make the computer a host,
+and it has to be allowed again. Pressing **Discover** also brings back the
+prompts for computers you ignored.
 
 If nothing is found, RoamKey shows "No other computers found" with three things
 to check:
@@ -308,10 +403,20 @@ There are currently no mitigations in place for timing side-channel attacks.
   recorded. Computers you added by IP address, or older connections the host took
   over when the computer announced itself, are not held back. The host enforces
   this; the controlled computer does not check it.
-- **Ignore** is remembered only while RoamKey runs. After a restart the prompt
-  comes back, and **Discover** or becoming the host again brings it back too.
-  The host window gives no notification when it is not showing, so a waiting
-  prompt can go unnoticed.
+- **Ignore** (like **Remove**) is saved in the configuration, so the prompt stays
+  away after a restart as well. **Discover** or becoming the host again brings
+  it back. The host window gives no notification when it is not showing, so a
+  waiting prompt can go unnoticed.
+- Handing the host role over (see [Changing the host](#changing-the-host)) is
+  announced by the old host over its encrypted connection, and only to
+  computers that belong to it. A controlled computer follows only a new host
+  that is in the arrangement it saved, and not after you pressed **Disconnect**.
+  Computers that were in the arrangement being handed over count as allowed on
+  the new host; computers that appear later still need **Allow**, and so does
+  every computer after a **Disconnect** followed by **Make This the Host**.
+- A computer's wallpaper leaves it only as 40 average colours in its network
+  announcement; see [Arranging computers](#arranging-computers). Any device on
+  the local network can read them.
 - Removing a computer from the authorized list, in Settings (Incoming
   Connections) or by editing the configuration file, closes that computer's
   open connection to this one and stops its running file transfers right away.
@@ -382,6 +487,28 @@ Most current desktop environments and operating systems are fully supported, thi
 >
 > - **Windows**: The mouse cursor will be invisible when sending input to a Windows system if
 > there is no real mouse connected to the machine.
+>
+> - **Arranging computers**:
+>   - Dragging files from one controlled computer to another controlled computer
+>     is not supported; copy and paste instead. Dragging files from the host
+>     through one computer to a farther one has not been verified.
+>   - While a mouse button is held down (for example while selecting text or
+>     dragging a window), the pointer does not move from one controlled computer
+>     to the next; it stays inside the screen edge of the first. Release the
+>     button and push again. A file drag that starts on the host is the
+>     exception.
+>   - A computer running a version from before the arrangement canvas works as
+>     before: it can only be entered when it sits right next to the host, it
+>     cannot be used as a way through to another computer, it has no **Identify**
+>     and cannot take over or be taken over as host.
+>   - Not tested on Linux yet: the canvas, crossing several computers and the
+>     wallpaper tiles may not work there as described.
+>   - Wallpapers on external or network disks, in the Desktop, Documents or
+>     Downloads folders or in iCloud are not read (this avoids a macOS permission
+>     prompt); the tile shows a colour of its own instead.
+>   - Edit the `[arrangement]` table by hand only while RoamKey is not running.
+>     A change made while it runs does not take effect and is overwritten the
+>     next time RoamKey saves the arrangement.
 
 For more detailed information about os support see [Detailed OS Support](#detailed-os-support)
 
@@ -771,6 +898,33 @@ configuration it drops them. If you upgrade again afterwards, the role is worked
 out again from the content and the recorded fingerprints on connections are
 learned again. The keys are described in [DOC.md](./DOC.md).
 
+### Upgrading from the version without the arrangement canvas
+
+Nothing has to be set up again. The first time a host starts, RoamKey builds the
+arrangement from what is there: the host sits in the middle, and each connection
+goes to the cell on the side it had (`position`); if two connections had the
+same side, the second one is placed automatically. The arrangement is saved at
+once. Connections that already exist count as allowed, so they connect without
+**Allow**. Computers you had ignored but not allowed are asked about again
+once, because that choice used to be kept only while RoamKey ran.
+
+RoamKey keeps writing `position` as the side next to the host (and leaves it
+unchanged for a computer that is not next to the host), so a version without the
+canvas still finds the computers that touch the host on the sides they were
+on. Going back to such a version has these consequences:
+
+- Computers that do not touch the host cannot be placed there. Each one shows
+  up on the side where it last touched the host, possibly on top of another
+  computer, and only one of two computers on the same side is switched on. The
+  `[arrangement]` table and the other new keys are ignored, and are lost as
+  soon as the older version saves the configuration; when you upgrade again,
+  the arrangement is built again from `position` as above, so computers that
+  were further out have to be moved again.
+- If you go back to a version that already had **Allow** and **Ignore** but not
+  the canvas, computers you ignored are asked about again after a restart, and
+  computers that came along in a change of host and had not connected yet show
+  "Waiting for you to allow it".
+
 ## Upgrading from Mousehop
 
 RoamKey keeps its settings in `$XDG_CONFIG_HOME/roamkey/` (`%LOCALAPPDATA%\RoamKey\`
@@ -849,7 +1003,8 @@ launch_at_login = true
 
 # define a client on the right side with host name "iridium"
 [[clients]]
-# position (left | right | top | bottom)
+# position (left | right | top | bottom): the cell next to the host on that
+# side; an arrangement made on the canvas takes precedence, see below
 position = "right"
 # hostname
 hostname = "iridium"
@@ -891,9 +1046,17 @@ file_receive = true
 
 Where `left` can be either `left`, `right`, `top` or `bottom`.
 
+The arrangement made on the canvas is saved in an `[arrangement]` table with one
+`[[arrangement.cell]]` per computer (`fp`, `x`, `y`, `name`, `os`); the host is
+at `x = 0, y = 0`. RoamKey rewrites it whenever the arrangement changes, and
+every computer keeps its own copy, which the host refreshes. Do not edit it
+while RoamKey runs: such a change does not take effect and is overwritten.
+
 RoamKey also writes a few keys on its own once you use the host and join
-features: `role`, `owner`, `owner_name`, `require_join_confirm` and `suspended`
-at the top level, and `fingerprint`, `managed` and `entered` on connections it created.
+features: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`,
+`dismissed`, `discover_round`, `declined_rounds`, `handover_to`,
+`handover_approved` and the `[arrangement]` table at the top level, and
+`fingerprint`, `managed`, `entered` and `cell` on connections it created.
 You normally do not write these by hand; they are described in
 [DOC.md](./DOC.md#roles-and-joining-configuration-keys).
 
@@ -1099,6 +1262,7 @@ The wire frame carries the originator's TLS certificate fingerprint. The Service
 - [ ] Bandwidth usage measurement and visualization
 - [x] Clipboard support (text, per-pair, with app-source suppression)
 - [x] Clipboard file copy/paste (macOS, lazy transfer on paste)
+- [x] Screen arrangement canvas (drag to arrange, any number of computers, crossing several in a row, wallpaper tiles)
 
 
 ## Detailed OS Support

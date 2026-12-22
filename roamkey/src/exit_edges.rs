@@ -56,12 +56,6 @@ pub(crate) struct BarrierDiff {
     pub(crate) create: Vec<(Position, BarrierKind)>,
 }
 
-impl BarrierDiff {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.destroy.is_empty() && self.create.is_empty()
-    }
-}
-
 /// Changes from `current` to `wanted`; a side whose kind changes is torn
 /// down and set up again.
 ///
@@ -134,10 +128,6 @@ pub(crate) struct EdgeReportLimiter {
 }
 
 impl EdgeReportLimiter {
-    pub(crate) fn new() -> Self {
-        Self::default()
-    }
-
     /// Whether a report for `(serial, side)` may go out at `now`; records
     /// it when it may. A different serial on the same side is never held
     /// back, so at most one entry per side is kept.
@@ -150,11 +140,6 @@ impl EdgeReportLimiter {
         }
         self.last.insert(side, (serial, now));
         true
-    }
-
-    /// Forget everything, e.g. when ownership is revoked.
-    pub(crate) fn clear(&mut self) {
-        self.last.clear();
     }
 }
 
@@ -200,7 +185,10 @@ mod tests {
                 create: vec![(Top, ReportOnly)],
             }
         );
-        assert!(diff_barriers(&current, &current, false).is_empty());
+        assert_eq!(
+            diff_barriers(&current, &current, false),
+            BarrierDiff::default()
+        );
 
         // The host moved: the old return side becomes a report side.
         let wanted = plan_barriers(&spec(Some(Top), &[Left]));
@@ -283,7 +271,7 @@ mod tests {
     #[test]
     fn limiter_allows_one_report_per_150ms() {
         let start = Instant::now();
-        let mut limiter = EdgeReportLimiter::new();
+        let mut limiter = EdgeReportLimiter::default();
         assert!(limiter.allow(9, Right, start));
         assert!(!limiter.allow(9, Right, start + Duration::from_millis(149)));
         // Other sides and other serials are independent.
@@ -292,11 +280,9 @@ mod tests {
         assert!(!limiter.allow(10, Right, start + Duration::from_millis(100)));
         assert!(limiter.allow(10, Right, start + Duration::from_millis(170)));
         // A rejected attempt does not push the window.
-        let mut limiter = EdgeReportLimiter::new();
+        let mut limiter = EdgeReportLimiter::default();
         assert!(limiter.allow(9, Left, start));
         assert!(!limiter.allow(9, Left, start + Duration::from_millis(100)));
-        assert!(limiter.allow(9, Left, start + EDGE_REPORT_MIN_INTERVAL));
-        limiter.clear();
         assert!(limiter.allow(9, Left, start + EDGE_REPORT_MIN_INTERVAL));
     }
 }
