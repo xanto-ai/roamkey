@@ -10,15 +10,13 @@ repository = "https://github.com/xanto-ai/roamkey"
 gtk = { package = "gtk4", version = "0.9.0", features = ["v4_6"] }
 adw = { package = "libadwaita", version = "0.7.0", features = ["v1_1"] }
 async-channel = { version = "2.1.1" }
-fluent-bundle = "0.16"
 hostname = "0.4.0"
 log = "0.4.20"
-sys-locale = "0.3"
+roamkey-i18n = { workspace = true }
 roamkey-ipc = { workspace = true }
 input-event = { workspace = true, default-features = false }
 input-capture = { workspace = true, default-features = false }
 thiserror = "2.0.0"
-unic-langid = "0.9"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = "0.2"

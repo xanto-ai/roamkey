@@ -716,21 +716,21 @@ mod tests {
             WaitingApproval,
         ] {
             let key = status_text_key(status);
-            for lang in [Language::En, Language::ZhCn] {
+            for lang in [Language::En, Language::ZhHans] {
                 assert_ne!(translate_in(lang, key, None), key, "{key} missing");
             }
             assert!(STATUS_CSS_CLASSES.contains(&status_css_class(status)));
         }
         assert_eq!(
-            translate_in(Language::ZhCn, status_text_key(Connected), None),
+            translate_in(Language::ZhHans, status_text_key(Connected), None),
             "已连接"
         );
         assert_eq!(
-            translate_in(Language::ZhCn, status_text_key(WaitingConfirm), None),
+            translate_in(Language::ZhHans, status_text_key(WaitingConfirm), None),
             "等待对方确认"
         );
         assert_eq!(
-            translate_in(Language::ZhCn, status_text_key(WaitingApproval), None),
+            translate_in(Language::ZhHans, status_text_key(WaitingApproval), None),
             "等待你允许"
         );
         assert_eq!(

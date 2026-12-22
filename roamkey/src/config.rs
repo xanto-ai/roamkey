@@ -218,6 +218,9 @@ struct ConfigToml {
     /// shown (whatever the user answered). Absent means no; only `true`
     /// is ever written.
     firewall_prompted: Option<bool>,
+    /// Language of the interface and notifications, as a language code.
+    /// Absent means following the system.
+    ui_language: Option<String>,
     /// What this computer is (data-model E01). Absent in configs written
     /// before roles existed: the role is then inferred from the content
     /// ([`infer_role`]) and only written once it really changes.
@@ -1178,6 +1181,33 @@ impl Config {
         self.config_toml
             .get_or_insert_with(Default::default)
             .firewall_prompted = prompted.then_some(true);
+    }
+
+    /// The stored language code as it is in the file, known or not; `None`
+    /// means following the system.
+    pub fn ui_language(&self) -> Option<String> {
+        self.config_toml
+            .as_ref()
+            .and_then(|c| c.ui_language.clone())
+    }
+
+    /// `None` removes the key. Does not touch the file.
+    pub fn set_ui_language(&mut self, value: Option<&str>) {
+        self.config_toml
+            .get_or_insert_with(Default::default)
+            .ui_language = value.map(str::to_owned);
+    }
+
+    /// Set the language and write the file; if that fails, the previous
+    /// language is kept.
+    pub async fn save_ui_language(&mut self, value: Option<&str>) -> Result<(), io::Error> {
+        let previous = self.ui_language();
+        self.set_ui_language(value);
+        let res = self.write_back().await;
+        if res.is_err() {
+            self.set_ui_language(previous.as_deref());
+        }
+        res
     }
 
     /// Role, owner and join settings (data-model E01). Without a stored
@@ -2260,6 +2290,61 @@ mod connection_mode_tests {
         config.set_firewall_prompted(false);
         let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
         assert!(!text.contains("firewall_prompted"), "{text}");
+    }
+
+    #[test]
+    fn ui_language_defaults_to_the_system_and_is_removed_again() {
+        let mut config = config_with_no_clients();
+        assert_eq!(config.ui_language(), None);
+        let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(!text.contains("ui_language"), "{text}");
+
+        config.set_ui_language(Some("ja"));
+        let (text, reloaded) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(text.contains("ui_language = \"ja\""), "{text}");
+        let mut config = config_with_toml(reloaded);
+        assert_eq!(config.ui_language().as_deref(), Some("ja"));
+
+        config.set_ui_language(None);
+        assert_eq!(config.ui_language(), None);
+        let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(!text.contains("ui_language"), "{text}");
+    }
+
+    #[test]
+    fn unknown_ui_language_is_read_as_is_and_the_file_is_left_alone() {
+        let dir = super::replace_file_tests::Dir::new("ui-language-unknown");
+        let mut config = config_at(dir.0.join("config.toml"));
+        let text = "# mine\nui_language = \"xx-Unknown\"\n";
+        fs::write(&config.config_path, text).unwrap();
+        assert!(config.read_from_disk().unwrap());
+        assert_eq!(config.ui_language().as_deref(), Some("xx-Unknown"));
+        assert_eq!(fs::read_to_string(&config.config_path).unwrap(), text);
+    }
+
+    #[tokio::test]
+    async fn ui_language_is_kept_when_saving_fails() {
+        let dir = super::replace_file_tests::Dir::new("ui-language-save");
+        let mut config = config_at(dir.0.join("config.toml"));
+        config.save_ui_language(Some("ja")).await.unwrap();
+        assert_eq!(config.ui_language().as_deref(), Some("ja"));
+        let text = fs::read_to_string(&config.config_path).unwrap();
+        assert!(text.contains("ui_language = \"ja\""), "{text}");
+
+        // A file where the config directory should be.
+        let blocker = dir.0.join("blocker");
+        fs::write(&blocker, "").unwrap();
+        let good_path = std::mem::replace(&mut config.config_path, blocker.join("config.toml"));
+        assert!(config.save_ui_language(Some("ko")).await.is_err());
+        assert_eq!(config.ui_language().as_deref(), Some("ja"));
+        assert!(config.save_ui_language(None).await.is_err());
+        assert_eq!(config.ui_language().as_deref(), Some("ja"));
+
+        config.config_path = good_path;
+        config.save_ui_language(None).await.unwrap();
+        assert_eq!(config.ui_language(), None);
+        let text = fs::read_to_string(&config.config_path).unwrap();
+        assert!(!text.contains("ui_language"), "{text}");
     }
 
     #[test]

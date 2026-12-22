@@ -133,6 +133,7 @@ fn run() -> Result<(), RoamKeyError> {
             #[cfg(feature = "gtk")]
             let options = roamkey_gtk::RunOptions {
                 hidden: config.hidden(),
+                ui_language: config.ui_language(),
             };
             #[cfg(all(feature = "gtk", unix))]
             {

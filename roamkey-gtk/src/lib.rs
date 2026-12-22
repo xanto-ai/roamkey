@@ -29,7 +29,7 @@ mod window;
 #[cfg(windows)]
 mod windows_tray;
 
-use std::{env, process, str, sync::OnceLock};
+use std::{cell::Cell, env, process, str, sync::OnceLock};
 
 use main_window::MainWindow;
 use window::Window;
@@ -101,7 +101,7 @@ pub mod dev_snapshot {
 
     /// Force the UI language (`"en"`, `"zh-CN"`, ...) for the screenshot.
     pub fn set_language(tag: &str) {
-        super::i18n::set_language_for_tests(tag);
+        super::i18n::set_language_for_dev(tag);
     }
 
     /// Everything `gtk_main` sets up before building a window, minus the
@@ -265,7 +265,7 @@ pub mod dev_snapshot {
     }
 }
 
-use roamkey_ipc::FrontendEvent;
+use roamkey_ipc::{FrontendEvent, FrontendRequest};
 
 use adw::Application;
 use gtk::{IconTheme, gdk::Display, glib::clone, prelude::*};
@@ -319,7 +319,7 @@ pub(crate) fn request_quit_with_backstop(app: &adw::Application) {
 }
 
 /// How the GUI starts, beyond the build facts in [`BuildInfo`].
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct RunOptions {
     /// Start without showing the main window, leaving only the menu-bar /
     /// tray icon (e.g. when launched at login with `--hidden`). The
@@ -327,6 +327,9 @@ pub struct RunOptions {
     /// on Windows when the tray icon cannot be created, and on macOS the
     /// permissions guide still appears if a system permission is missing.
     pub hidden: bool,
+    /// The stored `ui_language` setting as it is; `None` means following
+    /// the system language.
+    pub ui_language: Option<String>,
 }
 
 /// Run the GUI with default options (main window shown).
@@ -419,7 +422,7 @@ fn gtk_main(options: RunOptions) -> glib::ExitCode {
         }
     });
 
-    app.connect_startup(|app| {
+    app.connect_startup(move |app| {
         load_icons();
         configure_text_rendering();
         // Register the bundled chord-chip faces with fontconfig before
@@ -427,6 +430,8 @@ fn gtk_main(options: RunOptions) -> glib::ExitCode {
         // font map resolves the "omarchy"/"Adwaita Sans" families on its
         // first use.
         glyph_font::install();
+        // Needs GTK and the fonts; everything with text comes after it.
+        i18n::init(ui_language_choice(options.ui_language.as_deref()));
         setup_actions(app);
         setup_menu(app);
     });
@@ -643,6 +648,7 @@ async fn reconnect_ipc(window: &Window, sender: &async_channel::Sender<IpcMsg>) 
         // not come back.
         let connection = gio::spawn_blocking(roamkey_ipc::connect_once).await;
         if let Ok(Ok((reader, writer))) = connection {
+            UI_LANGUAGE_PENDING.set(pending_after_reconnect(UI_LANGUAGE_PENDING.get()));
             window.rebind_frontend(writer);
             spawn_ipc_reader(reader, sender.clone());
             log::info!("reconnected to daemon");
@@ -687,8 +693,8 @@ fn truncate_utf16_units(text: &str, max_units: usize) -> Vec<u16> {
 
 /// Whether the settings window also has to see `event`. The main window
 /// owns the grouping events V01–V06 and V08–V10; V07 (`RequireJoinConfirm`) is shown by
-/// both windows, V11 (`DesktopNotice`) is handled before either, and everything
-/// else is settings-only.
+/// both windows, V11 (`DesktopNotice`) and V12 (`UiLanguage`) are handled
+/// before either, and everything else is settings-only.
 fn needs_settings_window(event: &FrontendEvent) -> bool {
     !matches!(
         event,
@@ -702,13 +708,88 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::TakeOver(_)
             | FrontendEvent::ArrangeRejected { .. }
             | FrontendEvent::DesktopNotice(_)
+            | FrontendEvent::UiLanguage(_)
     )
+}
+
+thread_local! {
+    /// `SetUiLanguage` requests (Q16) the daemon has not answered yet.
+    static UI_LANGUAGE_PENDING: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Choice for a stored `ui_language`; an unknown one counts as following the
+/// system.
+fn ui_language_choice(stored: Option<&str>) -> i18n::Choice {
+    let choice = i18n::Choice::from_config(stored);
+    if let (Some(stored), i18n::Choice::System) = (stored, choice) {
+        log::warn!("unknown ui_language {stored:?}; following the system");
+    }
+    choice
+}
+
+/// The user picked a language: switch to it and have the daemon save it.
+/// The only place that may send `SetUiLanguage`, since answers are counted.
+#[allow(dead_code)] // 004-R3
+pub(crate) fn request_ui_language(window: &Window, choice: i18n::Choice) {
+    i18n::switch(choice);
+    UI_LANGUAGE_PENDING.set(UI_LANGUAGE_PENDING.get() + 1);
+    window.request(FrontendRequest::SetUiLanguage(
+        choice.to_config().map(str::to_owned),
+    ));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StoredLanguage {
+    /// Nothing to do.
+    Keep,
+    /// The configuration file was edited.
+    Adopt,
+    /// The daemon could not save the user's choice and kept this one.
+    SaveFailed,
+}
+
+/// What a V12 with `stored` means while `pending` requests are unanswered.
+fn judge_stored_language(
+    pending: u32,
+    current: i18n::Choice,
+    stored: i18n::Choice,
+) -> StoredLanguage {
+    match pending {
+        _ if stored == current => StoredLanguage::Keep,
+        0 => StoredLanguage::Adopt,
+        1 => StoredLanguage::SaveFailed,
+        // Answers an earlier choice; the last answer decides.
+        _ => StoredLanguage::Keep,
+    }
+}
+
+/// The old daemon answers nothing any more. If something was unanswered, the
+/// V12 of the new one's Sync tells whether the last choice was saved.
+fn pending_after_reconnect(pending: u32) -> u32 {
+    pending.min(1)
+}
+
+/// V12: the daemon reports the stored language.
+fn ui_language_stored(window: &Window, stored: Option<&str>) {
+    let pending = UI_LANGUAGE_PENDING.get();
+    UI_LANGUAGE_PENDING.set(pending.saturating_sub(1));
+    let stored = ui_language_choice(stored);
+    match judge_stored_language(pending, roamkey_i18n::choice(), stored) {
+        StoredLanguage::Keep => {}
+        StoredLanguage::Adopt => {
+            i18n::switch(stored);
+        }
+        StoredLanguage::SaveFailed => {
+            i18n::switch(stored);
+            window.show_toast(&i18n::tr!("language-save-failed"));
+        }
+    }
 }
 
 /// Deliver one daemon event: the main window takes V01–V07, V09 and V10,
 /// V08 goes to the identify overlay (it needs no window), V11 to the Windows
-/// tray balloon (ignored elsewhere), and the settings window gets V07 and
-/// everything else.
+/// tray balloon (ignored elsewhere), V12 to the language of this process, and
+/// the settings window gets V07 and everything else.
 fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
     if let FrontendEvent::Identify { name, secs } = &notify {
         identify_overlay::show(name, u32::from(*secs));
@@ -721,6 +802,10 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         windows_tray::show_notice(text);
         #[cfg(not(windows))]
         let _ = text;
+        return;
+    }
+    if let FrontendEvent::UiLanguage(stored) = &notify {
+        ui_language_stored(window, stored.as_deref());
         return;
     }
     main_window.handle_event(&notify);
@@ -808,7 +893,8 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::Identify { .. }
         | FrontendEvent::TakeOver(_)
         | FrontendEvent::ArrangeRejected { .. }
-        | FrontendEvent::DesktopNotice(_) => {}
+        | FrontendEvent::DesktopNotice(_)
+        | FrontendEvent::UiLanguage(_) => {}
     }
 }
 
@@ -1071,7 +1157,11 @@ fn show_permissions_guide(
 mod tests {
     use roamkey_ipc::{FrontendEvent, JoinPrompt, Role, TakeOverStatus};
 
-    use super::{needs_settings_window, show_main_window_at_startup, truncate_utf16_units};
+    use super::i18n::{Choice, Language};
+    use super::{
+        StoredLanguage, judge_stored_language, needs_settings_window, pending_after_reconnect,
+        show_main_window_at_startup, truncate_utf16_units,
+    };
 
     #[test]
     fn grouping_events_stay_in_the_main_window() {
@@ -1110,6 +1200,36 @@ mod tests {
         assert!(!needs_settings_window(&FrontendEvent::DesktopNotice(
             "sample".into()
         )));
+    }
+
+    #[test]
+    fn stored_language_is_judged_by_the_unanswered_requests() {
+        use StoredLanguage::{Adopt, Keep, SaveFailed};
+        let ja = Choice::Fixed(Language::Ja);
+        let ko = Choice::Fixed(Language::Ko);
+        for pending in 0..4 {
+            assert_eq!(judge_stored_language(pending, ja, ja), Keep);
+        }
+        // Edited in the file, including the key being removed.
+        assert_eq!(judge_stored_language(0, ja, ko), Adopt);
+        assert_eq!(judge_stored_language(0, ja, Choice::System), Adopt);
+        // The last answer has another value: not saved.
+        assert_eq!(judge_stored_language(1, ko, ja), SaveFailed);
+        assert_eq!(judge_stored_language(1, ko, Choice::System), SaveFailed);
+        // A late answer to the first of two quick choices.
+        assert_eq!(judge_stored_language(2, ko, ja), Keep);
+    }
+
+    #[test]
+    fn after_a_reconnect_one_answer_settles_all_requests() {
+        assert_eq!(pending_after_reconnect(0), 0);
+        assert_eq!(pending_after_reconnect(1), 1);
+        assert_eq!(pending_after_reconnect(3), 1);
+    }
+
+    #[test]
+    fn ui_language_is_handled_before_both_windows() {
+        assert!(!needs_settings_window(&FrontendEvent::UiLanguage(None)));
     }
 
     #[test]

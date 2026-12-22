@@ -32,6 +32,7 @@ use input_emulation::clipboard::ClipboardEmulation;
 use input_event::{ClipboardEvent, Event as InputEvent};
 use local_channel::mpsc::{Receiver, channel};
 use log;
+use roamkey_i18n::Choice;
 use roamkey_ipc::{
     AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
     FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
@@ -1045,8 +1046,19 @@ fn record_remote_host_state(
     changed
 }
 
+/// The stored `ui_language`; an unknown one counts as following the system.
+fn ui_language_choice(value: Option<&str>) -> Choice {
+    let choice = Choice::from_config(value);
+    if let (Some(value), Choice::System) = (value, choice) {
+        log::warn!("unknown ui_language {value:?} in the configuration; following the system");
+    }
+    choice
+}
+
 impl Service {
     pub async fn new(mut config: Config) -> Result<Self, ServiceError> {
+        roamkey_i18n::init(ui_language_choice(config.ui_language().as_deref()), None);
+
         // load certificate
         let cert = crypto::load_or_generate_key_and_cert(config.cert_path())?;
         let public_key_fingerprint = crypto::certificate_fingerprint(&cert);
@@ -1614,6 +1626,15 @@ impl Service {
                 self.notify_frontend(FrontendEvent::LaunchAtLogin(enabled));
                 self.save_config().await;
             }
+            FrontendRequest::SetUiLanguage(value) => {
+                self.stage_config(self.group.settings().clone());
+                if let Err(e) = self.config.save_ui_language(value.as_deref()).await {
+                    log::warn!("could not save the language: {e}");
+                }
+                // The previous one if saving failed.
+                self.apply_ui_language();
+                self.notify_frontend(FrontendEvent::UiLanguage(self.config.ui_language()));
+            }
             // Everything else is a host/member request (Q01–Q15, and
             // `UpdatePosition` on a host) for the group logic.
             request => match GroupRequest::from_frontend(&request) {
@@ -1813,6 +1834,14 @@ impl Service {
         }
     }
 
+    /// Use the configured language for this process' notifications.
+    fn apply_ui_language(&self) {
+        let choice = ui_language_choice(self.config.ui_language().as_deref());
+        if roamkey_i18n::set_choice(choice) {
+            log::info!("language is now {}", roamkey_i18n::current_language().tag());
+        }
+    }
+
     /// Human-readable name of a peer for notices: its authorization
     /// description or hostname, an outgoing client's hostname, else the
     /// address it talks to us from.
@@ -1836,7 +1865,8 @@ impl Service {
             .unwrap_or_else(|| fingerprint[..fingerprint.len().min(8)].to_owned())
     }
 
-    /// Name of an outgoing client for notices.
+    /// Name of an outgoing client for notices; empty if it has none, which
+    /// the notices put into words.
     #[cfg(any(target_os = "macos", windows))]
     fn client_display_name(&self, handle: ClientHandle) -> String {
         self.client_manager
@@ -1846,7 +1876,7 @@ impl Service {
                     .active_addr(handle)
                     .map(|a| a.ip().to_string())
             })
-            .unwrap_or_else(|| format!("client {handle}"))
+            .unwrap_or_default()
     }
 
     async fn save_config(&mut self) {
@@ -1893,6 +1923,7 @@ impl Service {
     }
 
     async fn handle_config_change(&mut self) {
+        self.apply_ui_language();
         // Last one first, so the reused handles come back in file order and
         // connections without a fingerprint keep their key.
         for h in self.client_manager.registered_clients().into_iter().rev() {
@@ -2535,7 +2566,8 @@ impl Service {
             return self.file_transfer.drop_not_sent(subject, name);
         };
         let offer_id = self.file_transfer.register_drag(fp, source);
-        // 低频控制消息重复发送，接收端按连接、交接和文件标识去重。
+        // Sent repeatedly since frames may be lost; the receiver drops
+        // duplicates by connection, hand-over and offer.
         let mut sent = false;
         for _ in 0..3 {
             if let Err(e) = self
@@ -2543,7 +2575,7 @@ impl Service {
                 .send_on_session(ProtoEvent::FileDrop { serial, offer_id }, handle, session)
                 .await
             {
-                log::warn!("发送文件落点失败，{e}");
+                log::warn!("could not send the file drop: {e}");
                 break;
             }
             sent = true;
@@ -2878,6 +2910,7 @@ impl Service {
         let host_list = self.config.clipboard_suppression().host().clone();
         self.notify_frontend(FrontendEvent::SuppressedAppsUpdated(host_list));
         self.notify_frontend(FrontendEvent::LaunchAtLogin(self.config.launch_at_login()));
+        self.notify_frontend(FrontendEvent::UiLanguage(self.config.ui_language()));
         self.notify_frontend(FrontendEvent::LocalFileTransfer(
             local_file_transfer_supported(),
         ));
