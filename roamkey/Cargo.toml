@@ -25,6 +25,7 @@ input-emulation = { workspace = true, default-features = false }
 input-capture = { workspace = true, default-features = false }
 roamkey-cli = { workspace = true }
 roamkey-gtk = { workspace = true, optional = true }
+roamkey-i18n = { workspace = true }
 roamkey-ipc = { workspace = true }
 roamkey-proto = { workspace = true }
 shadow-rs = { version = "1.2.0", features = ["metadata"] }

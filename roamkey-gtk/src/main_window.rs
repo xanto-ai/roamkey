@@ -1472,7 +1472,7 @@ mod tests {
     #[test]
     fn approval_texts_exist_in_both_languages() {
         use crate::i18n::{Language, translate_in};
-        for lang in [Language::En, Language::ZhCn] {
+        for lang in [Language::En, Language::ZhHans] {
             for key in [
                 "host-approval-title",
                 "host-approval-explain",

@@ -3235,6 +3235,7 @@ dependencies = [
  "rcgen",
  "roamkey-cli",
  "roamkey-gtk",
+ "roamkey-i18n",
  "roamkey-input-capture",
  "roamkey-input-emulation",
  "roamkey-input-event",
@@ -3276,7 +3277,6 @@ name = "roamkey-gtk"
 version = "0.17.1"
 dependencies = [
  "async-channel",
- "fluent-bundle",
  "glib-build-tools",
  "gtk4",
  "hostname",
@@ -3286,13 +3286,12 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "roamkey-i18n",
  "roamkey-input-capture",
  "roamkey-input-event",
  "roamkey-ipc",
  "serde_json",
- "sys-locale",
  "thiserror 2.0.18",
- "unic-langid",
  "windows 0.61.3",
 ]
 

@@ -178,6 +178,26 @@ if ! otool -l "$exec_path" | grep -q "@executable_path/../Frameworks"; then
   install_name_tool -add_rpath "@executable_path/../Frameworks" "$exec_path"
 fi
 
+# Localized permission texts (InfoPlist.strings). The system picks the .lproj by
+# the system language. Missing sources are an error: a bundle without them would
+# silently show English-only prompts.
+lproj_source="$(cd "$(dirname "$0")/.." && pwd)/build-aux/macos"
+set -- "$lproj_source"/*.lproj
+if [ ! -d "$1" ]; then
+  echo "error: no .lproj directories found in $lproj_source" >&2
+  exit 1
+fi
+mkdir -p "$resources_path"
+for lproj in "$@"; do
+  rm -rf "$resources_path/$(basename "$lproj")"
+  cp -R "$lproj" "$resources_path/"
+done
+
+# cargo-bundle already wrote CFBundleDevelopmentRegion (English); make it a code
+# the .lproj folders understand. This must happen before signing.
+info_plist="$bundle_path/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion en" "$info_plist"
+
 # Se-sign the .app
 codesign --force --deep --sign - "$bundle_path"
 

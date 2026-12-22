@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。";
+"NSAppleEventsUsageDescription" = "漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。";

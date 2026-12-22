@@ -864,6 +864,11 @@ pub enum FrontendEvent {
     /// to show on platforms where the daemon cannot (Windows). One-off; not
     /// repeated on Sync.
     DesktopNotice(String),
+    /// V12: the stored `ui_language` setting, a language code; `None` means
+    /// following the system. Sent on Sync and in reply to
+    /// [`FrontendRequest::SetUiLanguage`], where it is the old value if the
+    /// new one could not be saved.
+    UiLanguage(Option<String>),
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -1051,6 +1056,10 @@ pub enum FrontendRequest {
     /// Q13: on a member, make this computer the host instead of the one
     /// it belongs to. Progress is reported with V09.
     TakeOverHost,
+    /// Q16: the user picked the language of the interface, a language code;
+    /// `None` means following the system. Answered with exactly one
+    /// [`FrontendEvent::UiLanguage`].
+    SetUiLanguage(Option<String>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -1396,6 +1405,8 @@ mod tests {
             FrontendRequest::SetIncomingPeerFileSend("fp".into(), false),
             FrontendRequest::SetIncomingPeerFileReceive("fp".into(), true),
             FrontendRequest::SetLaunchAtLogin(false),
+            FrontendRequest::SetUiLanguage(Some("zh-Hans".into())),
+            FrontendRequest::SetUiLanguage(None),
         ];
         for request in requests {
             let json = serde_json::to_string(&request).unwrap();
@@ -1419,6 +1430,8 @@ mod tests {
             FrontendEvent::FileTransferNotice(FileTransferNotice::LocalUnsupported {
                 source: "mac".into(),
             }),
+            FrontendEvent::UiLanguage(Some("ja".into())),
+            FrontendEvent::UiLanguage(None),
         ];
         for event in events {
             let json = serde_json::to_string(&event).unwrap();

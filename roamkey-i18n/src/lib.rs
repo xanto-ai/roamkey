@@ -606,4 +606,333 @@ mod tests {
             assert_eq!(translate_in(lang, "no-such-key", None), "no-such-key");
         }
     }
+
+    fn t(lang: Language, key: &str) -> String {
+        translate_in(lang, key, None)
+    }
+
+    fn t_with(lang: Language, key: &str, set: impl FnOnce(&mut FluentArgs)) -> String {
+        let mut args = FluentArgs::new();
+        set(&mut args);
+        translate_in(lang, key, Some(&args))
+    }
+
+    /// (key, English, Chinese) for every line without variables in section 7
+    /// of specs/002-host-home-discovery/contracts/interfaces.md.
+    const PLAIN: &[(&str, &str, &str)] = &[
+        ("home-make-host", "Make This the Host", "设为主控端"),
+        (
+            "home-hint",
+            "The host is the computer with the keyboard and mouse",
+            "主控端连接键盘和鼠标",
+        ),
+        (
+            "home-status-waiting",
+            "Waiting for a host…",
+            "正在等待主控端…",
+        ),
+        (
+            "home-no-network",
+            "Not connected to a network",
+            "未连接网络",
+        ),
+        (
+            "home-discovering",
+            "Looking for nearby computers…",
+            "正在寻找附近的电脑…",
+        ),
+        (
+            "home-none-new",
+            "No new computers nearby",
+            "附近没有新的电脑了",
+        ),
+        (
+            "home-troubleshoot-title",
+            "No other computers found",
+            "没有找到其他电脑",
+        ),
+        (
+            "home-troubleshoot-1",
+            "Make sure they are on the same network as this computer",
+            "确认它们和这台电脑在同一个网络",
+        ),
+        (
+            "home-troubleshoot-2",
+            "Make sure RoamKey is open on them",
+            "确认它们已经打开漫键",
+        ),
+        (
+            "home-troubleshoot-3",
+            "You can also add one by IP address",
+            "也可以按 IP 手动添加",
+        ),
+        ("home-discover-button", "Discover", "发现"),
+        ("host-stop", "Stop Being the Host", "退出主控端"),
+        ("host-badge", "Host", "主控端"),
+        ("host-details", "Details…", "详情…"),
+        (
+            "controlled-status",
+            "Connected to the host",
+            "已连接到主控端",
+        ),
+        (
+            "controlled-hint",
+            "Keyboard, mouse, clipboard and files are shared",
+            "可共享键鼠、剪贴板和文件",
+        ),
+        (
+            "controlled-host-offline",
+            "The host is offline",
+            "主控端已离线",
+        ),
+        ("controlled-disconnect", "Disconnect", "断开"),
+        (
+            "choose-host-prompt",
+            "There are several hosts nearby. Choose one",
+            "附近有多台主控端，请选择一台",
+        ),
+        ("choose-join", "Join", "加入"),
+        ("stranger-host-decline", "Don't Join", "不加入"),
+        ("settings-open", "Settings", "设置"),
+        (
+            "settings-ask-before-join",
+            "Ask before joining a host",
+            "加入前需要我确认",
+        ),
+        (
+            "settings-ask-before-join-hint",
+            "When on, this computer asks you before a host can control it",
+            "开启后，主控端要控制这台电脑时会先在这里询问",
+        ),
+        // specs/003-screen-arrangement/contracts/interfaces.md section 10.
+        (
+            "arrange-hint",
+            "Drag the computers to match how they sit on your desk",
+            "拖动电脑，摆成和桌面上一样的位置",
+        ),
+        ("arrange-step-left", "Move Left", "左移一格"),
+        ("arrange-step-right", "Move Right", "右移一格"),
+        ("arrange-step-up", "Move Up", "上移一格"),
+        ("arrange-step-down", "Move Down", "下移一格"),
+        ("arrange-identify", "Identify", "识别"),
+        ("arrange-remove", "Remove", "移除"),
+        (
+            "arrange-no-room",
+            "There's no room on that side",
+            "这边没有可以放的位置",
+        ),
+        ("arrange-fit", "Fit to Window", "适合窗口"),
+        (
+            "arrange-remove-explain",
+            "It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.",
+            "它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。",
+        ),
+        ("arrange-remove-cancel", "Cancel", "取消"),
+        (
+            "device-unreachable",
+            "A computer on the way is offline, so this one can't be reached right now",
+            "要经过的电脑离线，暂时到不了",
+        ),
+        (
+            "takeover-button",
+            "Make This the Host Instead",
+            "改由这台电脑做主控端",
+        ),
+        ("takeover-in-progress", "Taking over…", "正在接管…"),
+        (
+            "takeover-failed-no-answer",
+            "Couldn't take over: the host didn't answer",
+            "接管失败：主控端没有回应",
+        ),
+        (
+            "takeover-failed-denied",
+            "Couldn't take over: the host declined",
+            "接管失败：主控端拒绝了",
+        ),
+        (
+            "takeover-host-offline",
+            "The host is offline. Disconnect first, then make this the host",
+            "主控端不在线。可以先断开，再设为主控端",
+        ),
+        (
+            "takeover-host-too-old",
+            "The host runs an older version of RoamKey that can't hand over",
+            "主控端的漫键版本较旧，不支持接管",
+        ),
+        (
+            "takeover-busy",
+            "The host is handing over to another computer",
+            "主控端正在移交给另一台电脑",
+        ),
+        // Added with the main window.
+        ("app-title", "RoamKey", "漫键"),
+        ("device-status-connected", "Connected", "已连接"),
+        ("device-status-connecting", "Connecting…", "连接中…"),
+        ("device-status-offline", "Offline", "离线"),
+        ("device-status-disconnected", "Disconnected", "已断开"),
+        (
+            "device-status-waiting-confirm",
+            "Waiting for them to accept",
+            "等待对方确认",
+        ),
+        (
+            "controlled-connecting",
+            "Waiting for the host to connect",
+            "等待主控端连接",
+        ),
+        (
+            "device-status-waiting-approval",
+            "Waiting for you to allow it",
+            "等待你允许",
+        ),
+        ("host-approval-title", "New computers found", "发现了新电脑"),
+        (
+            "host-approval-explain",
+            "Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.",
+            "允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。",
+        ),
+        ("host-approval-allow", "Allow", "允许"),
+        ("host-approval-ignore", "Ignore", "忽略"),
+        ("os-macos", "macOS", "macOS"),
+        ("os-windows", "Windows", "Windows"),
+        ("os-linux", "Linux", "Linux"),
+    ];
+
+    #[test]
+    fn plain_texts_match_the_contract() {
+        for (key, en, zh) in PLAIN {
+            assert_eq!(&t(Language::En, key), en, "en {key}");
+            assert_eq!(&t(Language::ZhHans, key), zh, "zh-Hans {key}");
+        }
+    }
+
+    #[test]
+    fn awaiting_messages_pluralize_and_substitute() {
+        let one = |n: i32| t_with(Language::En, "home-found-awaiting", |a| a.set("n", n));
+        assert_eq!(one(1), "Found 1 new computer waiting for you to allow it");
+        assert_eq!(
+            one(2),
+            "Found 2 new computers waiting for you to allow them"
+        );
+        let some = |m: i32| {
+            t_with(Language::En, "home-found-some-awaiting", |a| {
+                a.set("n", 2);
+                a.set("m", m)
+            })
+        };
+        assert_eq!(
+            some(1),
+            "Found 2 new computers, 1 waiting for you to allow it"
+        );
+        assert_eq!(
+            some(2),
+            "Found 2 new computers, 2 waiting for you to allow them"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "home-found-awaiting", |a| a.set("n", 2)),
+            "找到 2 台新电脑，等待你允许"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "home-found-some-awaiting", |a| {
+                a.set("n", 2);
+                a.set("m", 1)
+            }),
+            "找到 2 台新电脑，其中 1 台等待你允许"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "controlled-approve-hint", |a| a
+                .set("name", "sample-host")),
+            "如果“sample-host”上出现了提示，请点“允许”"
+        );
+    }
+
+    #[test]
+    fn connected_count_and_names_are_substituted() {
+        assert_eq!(
+            t_with(Language::En, "host-connected-count", |a| a.set("n", 2)),
+            "2 connected"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "host-connected-count", |a| a.set("n", 2)),
+            "已连接 2 台"
+        );
+        assert_eq!(
+            t_with(Language::En, "stranger-host-prompt", |a| a
+                .set("name", "Mac mini")),
+            "“Mac mini” wants to control this computer. Join it instead?"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "stranger-host-prompt", |a| a
+                .set("name", "Mac mini")),
+            "“Mac mini”想控制这台电脑。要改为加入它吗？"
+        );
+        assert_eq!(
+            t_with(Language::En, "reconnect-host", |a| a
+                .set("name", "Mac mini")),
+            "Reconnect to “Mac mini”"
+        );
+        assert_eq!(
+            t_with(Language::ZhHans, "reconnect-host", |a| a
+                .set("name", "Mac mini")),
+            "重新连接到“Mac mini”"
+        );
+        let dis = |lang| {
+            t_with(lang, "host-name-disambiguated", |a| {
+                a.set("name", "办公室的电脑");
+                a.set("suffix", ".23");
+            })
+        };
+        assert_eq!(dis(Language::ZhHans), "办公室的电脑（.23）");
+        assert_eq!(dis(Language::En), "办公室的电脑 (.23)");
+    }
+
+    #[test]
+    fn arrangement_texts_substitute() {
+        let named = |lang, key| {
+            t_with(lang, key, |a| {
+                a.set("name", "right");
+                a.set("position", "POS");
+                a.set("status", "S");
+            })
+        };
+        for (key, en, zh) in [
+            ("arrange-remove-title", "Remove “right”?", "移除“right”？"),
+            (
+                "follow-host-prompt",
+                "The host has handed over to “right”. Join it?",
+                "原主控端已交给“right”。要加入它吗？",
+            ),
+            ("tile-label", "right, POS, S", "right，在主控端POS，S"),
+            ("tile-label-host", "right, Host", "right，主控端"),
+        ] {
+            assert_eq!(named(Language::En, key), en);
+            assert_eq!(named(Language::ZhHans, key), zh);
+        }
+        for (key, en, zh) in [
+            ("right-below", "2 right and 1 down", "右侧 2 格、下方 1 格"),
+            ("right-above", "2 right and 1 up", "右侧 2 格、上方 1 格"),
+            ("left-below", "2 left and 1 down", "左侧 2 格、下方 1 格"),
+            ("left-above", "2 left and 1 up", "左侧 2 格、上方 1 格"),
+        ] {
+            let text = |lang| {
+                t_with(lang, &format!("tile-position-{key}"), |a| {
+                    a.set("n", 2);
+                    a.set("m", 1);
+                })
+            };
+            assert_eq!(text(Language::En), format!("{en} from the host"));
+            assert_eq!(text(Language::ZhHans), zh);
+        }
+        for dir in ["right", "left", "below", "above"] {
+            let key = format!("tile-position-{dir}");
+            for lang in [Language::En, Language::ZhHans] {
+                let one = t_with(lang, &key, |a| a.set("n", 1));
+                let two = t_with(lang, &key, |a| a.set("n", 2));
+                assert!(
+                    two.contains('2') && one != two && one != key,
+                    "{one} / {two}"
+                );
+            }
+        }
+    }
 }

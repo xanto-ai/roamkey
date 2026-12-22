@@ -469,7 +469,7 @@ T028 交付 `roamkey-i18n/glossary.toml` 一个文件：每个术语一个 `[[te
 | `language-follow-system` | settings | Same as System | 跟随系统 |
 | `language-font-missing` | settings | This computer has no font for this language | 这台电脑缺少显示这种语言的字体 |
 | `language-save-failed` | settings | Couldn't save the language setting | 没能保存语言设置 |
-| `macos-usage-input-monitoring` | shell | （沿用 `build-aux/macos-lsui-element.plist` 现有英文） RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network. | 漫键需要"输入监控"权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。 |
+| `macos-usage-input-monitoring` | shell | （沿用 `build-aux/macos-lsui-element.plist` 现有英文） RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network. | 漫键需要“输入监控”权限，才能读取键盘和鼠标操作并转发给局域网里的其他电脑。 |
 | `macos-usage-apple-events` | shell | （沿用现有英文） RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system. | 漫键通过 Apple 事件把模拟的键盘和鼠标操作交给系统。 |
 
 旧界面（R02.1、R02.2）搬进 `.ftl` 时**英文原样照搬**，不借机改写；发现英文本身有问题（例如 "Hostname &amp; Port" 的转义），只修转义，不改措辞，并在交接说明里列出。
