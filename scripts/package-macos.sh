@@ -75,6 +75,15 @@ for lib in "$LIBS"/*.dylib; do
     done < <(otool -L "$lib" | awk 'NR > 2 { print $1 }')
 done
 
+# The Rust crates are linked into the binary and the libraries were just replaced,
+# so both license sets are written here, before signing seals the bundle.
+LICENSES="$APP/Contents/Resources/licenses"
+rm -rf "$LICENSES"
+mkdir -p "$LICENSES"
+cp LICENSE NOTICE "$LICENSES/"
+python3 -I scripts/packaging/licenses.py rust aarch64-apple-darwin "$LICENSES/rust-crates.txt"
+python3 -I scripts/packaging/licenses.py macos "$CACHE" "$LICENSES"
+
 # --- sign, inside out ----------------------------------------------
 if [[ -n "$IDENTITY" ]]; then
     sign() { codesign --force --timestamp --sign "$IDENTITY" "$@"; }

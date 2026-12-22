@@ -149,7 +149,24 @@ Clipboard sync covers plain text up to 4 KiB per copy, and files. Images and ric
 
 ## Install
 
-There are no prebuilt downloads yet, so for now RoamKey is built from source. You need [Rust](https://www.rust-lang.org/tools/install), GTK 4 and libadwaita.
+| | Download | Needs |
+|---|---|---|
+| **macOS** | [RoamKey-0.19.0-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
+| **Windows** | [RoamKey-0.19.0-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-windows-x64-setup.exe) | 64-bit Windows 10 or later |
+| **Linux** | [Build from source](#build-from-source) | GTK 4 and libadwaita |
+
+On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).
+
+**Upgrading:** RoamKey does not update itself yet. Quit it, install the new version over the old one, and do the same on your other computers. Settings and connections are kept.
+
+macOS asks for Accessibility and Input Monitoring on first start; RoamKey walks you through it. Use the same version on all computers: RoamKey does not connect to Mousehop or lan-mouse.
+
+> [!WARNING]
+> Use RoamKey only on a network you trust, and only allow computers you recognize. [What it protects against, and what it doesn't →](docs/GUIDE.md#security-of-automatic-joining)
+
+### Build from source
+
+You need [Rust](https://www.rust-lang.org/tools/install), GTK 4 and libadwaita.
 
 **macOS**
 
@@ -171,11 +188,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ```
 
 **Windows**: GTK has to be built first, see [the Windows steps](docs/GUIDE.md#dependencies--compiling-from-source).
-
-macOS asks for Accessibility and Input Monitoring on first start; RoamKey walks you through it. Use the same version on all computers: RoamKey does not connect to Mousehop or lan-mouse.
-
-> [!WARNING]
-> Use RoamKey only on a network you trust, and only allow computers you recognize. [What it protects against, and what it doesn't →](docs/GUIDE.md#security-of-automatic-joining)
 
 ## Community and support
 

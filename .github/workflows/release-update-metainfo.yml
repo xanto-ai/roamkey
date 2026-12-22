@@ -13,6 +13,8 @@ name: release-update-metainfo
 # derived from the github context at runtime; do not hardcode anything
 # repo-specific. A drift-check guards the three copies.
 
+# A published release starts this only when the repository variable
+# RELEASE_BUILD_ENABLED is `true` (see RELEASING.md); running it by hand always works.
 on:
   release:
     types: [published]
@@ -25,6 +27,7 @@ on:
 
 jobs:
   update:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     name: Update metainfo from CHANGELOG
     runs-on: ubuntu-latest
     permissions:

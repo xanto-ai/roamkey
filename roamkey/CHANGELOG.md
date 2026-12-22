@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
 ### Added
 
 - *(gtk)* tiles show the computer's real wallpaper, sharp by default, and turn it into frosted glass while the pointer is on them; the same on the first screen and on a controlled computer's window. Until the picture arrives, or when it cannot be had, the tile keeps the colour blocks or the gradient
 - *(wallpaper)* a host fetches a reduced copy of the wallpaper (longest side 640 pixels) from each connected computer over the encrypted connection; it stays in memory and is not part of the local network announcement. Both computers need this version
 - *(wallpaper)* a wallpaper with a light and a dark version is shown in the one the desktop uses, and follows a switch between light and dark mode
 - new app, tray and menu bar icon: a keycap split between two computers, with the pointer crossing the seam
+- *(packaging)* the installers contain the license of RoamKey and those of the libraries they include
 
 ### Fixed
 
