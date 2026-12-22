@@ -25,3 +25,4 @@ toast-position-bottom = alt
 
 macos-usage-input-monitoring = RoamKey’in klavye ve fare girdisini yakalayıp ağınızdaki diğer bilgisayarlara iletebilmesi için “Giriş İzleme” izni gerekir.
 macos-usage-apple-events = RoamKey, sentezlenen klavye ve fare olaylarını sisteme iletmek için Apple Events kullanır.
+macos-usage-local-network = RoamKey, yerel ağdaki diğer bilgisayarlarınızı bulur ve onlara bağlanır. Bu izin olmadan hiçbirini bulamaz.

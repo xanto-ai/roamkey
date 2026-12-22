@@ -842,12 +842,16 @@ fn k12_no_markup(catalog: &Catalog) -> Problems {
     problems
 }
 
-const USAGE_TEXTS: [(&str, &str); 2] = [
+const USAGE_TEXTS: [(&str, &str); 3] = [
     (
         "NSInputMonitoringUsageDescription",
         "macos-usage-input-monitoring",
     ),
     ("NSAppleEventsUsageDescription", "macos-usage-apple-events"),
+    (
+        "NSLocalNetworkUsageDescription",
+        "macos-usage-local-network",
+    ),
 ];
 
 /// `read` returns the contents of `<tag>.lproj/InfoPlist.strings`.
@@ -860,9 +864,9 @@ fn k13_usage_texts(catalog: &Catalog, read: impl Fn(Language) -> Option<String>)
             continue;
         };
         let lines: Vec<_> = strings.lines().map(parse_strings_line).collect();
-        if lines.len() != 2 || lines.contains(&None) {
+        if lines.len() != USAGE_TEXTS.len() || lines.contains(&None) {
             problems.push(format!(
-                "{place}: must be two lines of \"name\" = \"text\";"
+                "{place}: must be three lines of \"name\" = \"text\";"
             ));
         }
         for (name, key) in USAGE_TEXTS {
@@ -1570,11 +1574,13 @@ mod examples {
 
     #[test]
     fn k13() {
-        let en = "macos-usage-input-monitoring = Say \"hi\"\nmacos-usage-apple-events = B\n";
+        let en = "macos-usage-input-monitoring = Say \"hi\"\nmacos-usage-apple-events = B\n\
+                  macos-usage-local-network = N\n";
         let files = Language::ALL.map(|lang| File::parse(lang, "shell", en));
         let catalog = Catalog(files.into());
         let good = "\"NSInputMonitoringUsageDescription\" = \"Say \\\"hi\\\"\";\n\
-                    \"NSAppleEventsUsageDescription\" = \"B\";\n";
+                    \"NSAppleEventsUsageDescription\" = \"B\";\n\
+                    \"NSLocalNetworkUsageDescription\" = \"N\";\n";
         assert_finds(k13_usage_texts(&catalog, |_| Some(good.into())), &[]);
         assert_finds(
             k13_usage_texts(&catalog, |lang| (lang != En).then(|| good.into())),
@@ -1588,7 +1594,10 @@ mod examples {
                     good.into()
                 })
             }),
-            &["must be two lines", "NSAppleEventsUsageDescription differs"],
+            &[
+                "must be three lines",
+                "NSAppleEventsUsageDescription differs",
+            ],
         );
     }
 

@@ -21,3 +21,4 @@ toast-position-bottom = снизу
 ## macOS permission texts
 macos-usage-input-monitoring = RoamKey нужен доступ «Мониторинг ввода», чтобы считывать ввод с клавиатуры и мыши и передавать его на другие компьютеры в вашей сети.
 macos-usage-apple-events = RoamKey использует Apple Events, чтобы передавать системе имитируемые события клавиатуры и мыши.
+macos-usage-local-network = RoamKey находит другие ваши компьютеры в локальной сети и подключается к ним. Без этого доступа он не сможет найти ни одного.

@@ -1,2 +1,3 @@
 "NSInputMonitoringUsageDescription" = "RoamKey memerlukan akses “Pengawasan Input” untuk menangkap input keyboard dan mouse lalu meneruskannya ke komputer lain di jaringan Anda.";
 "NSAppleEventsUsageDescription" = "RoamKey menggunakan Apple Events untuk menyampaikan peristiwa keyboard dan mouse sintetis ke sistem.";
+"NSLocalNetworkUsageDescription" = "RoamKey mencari dan menghubungkan komputer Anda yang lain di jaringan lokal. Tanpa akses ini, tidak ada komputer yang dapat ditemukan.";

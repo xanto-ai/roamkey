@@ -25,3 +25,4 @@ toast-position-bottom = bawah
 
 macos-usage-input-monitoring = RoamKey memerlukan akses “Pengawasan Input” untuk menangkap input keyboard dan mouse lalu meneruskannya ke komputer lain di jaringan Anda.
 macos-usage-apple-events = RoamKey menggunakan Apple Events untuk menyampaikan peristiwa keyboard dan mouse sintetis ke sistem.
+macos-usage-local-network = RoamKey mencari dan menghubungkan komputer Anda yang lain di jaringan lokal. Tanpa akses ini, tidak ada komputer yang dapat ditemukan.
