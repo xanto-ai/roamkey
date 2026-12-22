@@ -273,7 +273,11 @@ computer is already there, the two swap.
   public; nothing in 40 blocks can be read as text or a face, but any other
   device on the same network can see them.
 
-A change of wallpaper reaches the host in about 20 seconds, up to about 50
+When a wallpaper comes in a light and a dark version, the tile shows the one on
+that computer's desktop: the version you fixed in the system's settings, or
+otherwise the one that goes with light or dark mode.
+
+A change of wallpaper, or of light and dark mode, reaches the host in about 20 seconds, up to about 50
 seconds for the sharp picture if an announcement is lost. When a computer's
 wallpaper cannot be read, its tile shows the colour of its own instead. This is
 the case for a plain colour, a video wallpaper and a few image formats, and also

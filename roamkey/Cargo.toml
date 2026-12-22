@@ -135,6 +135,8 @@ objc2-foundation = { version = "0.3", features = [
     "NSPropertyList",
     "NSString",
     "NSURL",
+    "NSUserDefaults",
+    "NSValue",
 ] }
 objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSWorkspace"] }
 objc2-core-foundation = { version = "0.3", features = [
@@ -152,9 +154,16 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = [
 ] }
 objc2-image-io = { version = "0.3", default-features = false, features = [
     "std",
+    "CGImageMetadata",
     "CGImageProperties",
     "CGImageSource",
     "objc2-core-graphics",
+] }
+
+# Writing HEIC files with several pictures for the wallpaper tests.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-image-io = { version = "0.3", default-features = false, features = [
+    "CGImageDestination",
 ] }
 
 [features]
