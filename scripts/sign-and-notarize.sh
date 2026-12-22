@@ -129,9 +129,10 @@ if [[ -z "$IDENTITY" ]]; then
 fi
 echo "==> Signing identity: $IDENTITY"
 
-# No --entitlements: RoamKey needs none (Accessibility / Input
-# Monitoring go through runtime TCC prompts, not entitlements).
-# Add the flag here if that ever changes.
+# Accessibility / Input Monitoring go through runtime TCC prompts. Apple Events
+# (the clipboard privacy list asks System Events which app is in front) also
+# need an entitlement under the hardened runtime.
+ENTITLEMENTS="$(cd "$(dirname "$0")/.." && pwd)/build-aux/macos-entitlements.plist"
 
 # --- sign the .app, then stop ---------------------------------------
 # The .app pass only code-signs. package the signed bundle into the
@@ -165,12 +166,14 @@ if [[ "$KIND" == "app" ]]; then
     codesign --force --options runtime --timestamp \
         --keychain "$KEYCHAIN_PATH" \
         --sign "$IDENTITY" \
+        --entitlements "$ENTITLEMENTS" \
         "$TARGET/Contents/MacOS/roamkey"
 
     echo "==> Signing app bundle"
     codesign --force --options runtime --timestamp \
         --keychain "$KEYCHAIN_PATH" \
         --sign "$IDENTITY" \
+        --entitlements "$ENTITLEMENTS" \
         "$TARGET"
 
     codesign --verify --deep --strict --verbose=2 "$TARGET"
