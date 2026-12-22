@@ -15,6 +15,8 @@ name: release-flatpak
 # not hardcode anything repo-specific. A drift-check guards the three
 # copies.
 
+# A published release starts this only when the repository variable
+# RELEASE_BUILD_ENABLED is `true` (see RELEASING.md); running it by hand always works.
 on:
   release:
     types: [published]
@@ -35,6 +37,7 @@ on:
 
 jobs:
   flatpak-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     name: Build Flatpak bundle
     runs-on: ubuntu-latest
     permissions:

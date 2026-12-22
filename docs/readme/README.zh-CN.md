@@ -149,7 +149,24 @@
 
 ## 安装
 
-目前还没有现成的安装包，需要从源码构建。先准备好 [Rust](https://www.rust-lang.org/tools/install)、GTK 4 和 libadwaita。
+| | 下载 | 系统要求 |
+|---|---|---|
+| **macOS** | [RoamKey-0.19.0-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
+| **Windows** | [RoamKey-0.19.0-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
+| **Linux** | [从源码构建](#从源码构建) | GTK 4 和 libadwaita |
+
+Mac 上打开 `.dmg`，把漫键拖进“应用程序”。Windows 上直接运行安装程序，不需要管理员权限。两个安装包都有数字签名，Mac 版经过苹果公证。校验值和历史版本见[下载页](https://github.com/xanto-ai/roamkey/releases)。
+
+**升级：** 漫键目前不会自动更新。先退出漫键，把新版直接装到旧版上，其他电脑也同样操作。设置和连接都会保留。
+
+macOS 第一次启动时需要“辅助功能”和“输入监控”权限，漫键会一步步带你设置。所有电脑请使用同一版本；漫键不能与 Mousehop 或 lan-mouse 互连。
+
+> [!WARNING]
+> 请只在信任的网络里使用漫键，只允许你认识的电脑。[它能防住什么、防不住什么 →](../GUIDE.md#security-of-automatic-joining)
+
+### 从源码构建
+
+先准备好 [Rust](https://www.rust-lang.org/tools/install)、GTK 4 和 libadwaita。
 
 **macOS**
 
@@ -171,11 +188,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ```
 
 **Windows**：需要先编译 GTK，见 [Windows 构建步骤](../GUIDE.md#dependencies--compiling-from-source)。
-
-macOS 第一次启动时需要“辅助功能”和“输入监控”权限，漫键会一步步带你设置。所有电脑请使用同一版本；漫键不能与 Mousehop 或 lan-mouse 互连。
-
-> [!WARNING]
-> 请只在信任的网络里使用漫键，只允许你认识的电脑。[它能防住什么、防不住什么 →](../GUIDE.md#security-of-automatic-joining)
 
 ## 交流与支持
 

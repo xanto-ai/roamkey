@@ -3,6 +3,8 @@ run-name: "Release - ${{ github.event.release.tag_name || inputs.tag }}"
 
 # release-plz creates the GitHub Release; this workflow then builds the
 # platform binaries + Flatpak bundle and attaches them to it.
+# A published release starts this only when the repository variable
+# RELEASE_BUILD_ENABLED is `true` (see RELEASING.md); running it by hand always works.
 on:
   release:
     types: [published]
@@ -25,6 +27,7 @@ permissions:
 
 jobs:
   linux-release-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     runs-on: ubuntu-22.04
     steps:
     - uses: actions/checkout@v6
@@ -58,6 +61,7 @@ jobs:
       run: gh release upload "$TAG" roamkey-*-x86_64.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
 
   linux-arm64-release-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     runs-on: ubuntu-22.04-arm
     steps:
     - uses: actions/checkout@v6
@@ -88,6 +92,7 @@ jobs:
       run: gh release upload "$TAG" roamkey-*-aarch64.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
 
   windows-release-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     runs-on: windows-latest
     steps:
     - uses: actions/setup-python@v5
@@ -150,6 +155,7 @@ jobs:
       run: gh release upload "$env:TAG" roamkey-windows-x86_64.zip --clobber --repo "$env:GITHUB_REPOSITORY"
 
   macos-release-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     runs-on: macos-15-intel
     steps:
     - uses: actions/checkout@v6
@@ -219,6 +225,7 @@ jobs:
       run: gh release upload "$TAG" target/release/bundle/osx/roamkey-macos-intel.dmg --clobber --repo "$GITHUB_REPOSITORY"
 
   macos-arm64-release-build:
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_BUILD_ENABLED == 'true'
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v6

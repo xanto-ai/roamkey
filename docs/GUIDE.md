@@ -568,10 +568,14 @@ It can be used as a remote control for any device supported by RoamKey.
 
 ## Installation
 
-> RoamKey is a young fork. It is not yet packaged in distribution
-> repositories (Arch, Fedora, nixpkgs) and has no prebuilt releases yet, so
-> for now build it from source or use the Nix flake. The steps below that
-> mention a releases page apply once the first release is out.
+Installers for macOS and Windows are on the
+[releases page](https://github.com/xanto-ai/roamkey/releases). RoamKey is not yet
+packaged in distribution repositories (Arch, Fedora, nixpkgs), so on Linux build
+it from source or use the Nix flake.
+
+RoamKey does not update itself. To upgrade, quit it, install the new version over
+the old one, and do the same on your other computers; settings, connections and
+authorizations are kept.
 
 <details>
     <summary>Nix (flake)</summary>
@@ -582,7 +586,7 @@ It can be used as a remote control for any device supported by RoamKey.
 <details>
     <summary>MacOS</summary>
 
-- Download the `.dmg` for your Mac (Intel or Apple Silicon) from the releases page
+- Download the `.dmg` from the [releases page](https://github.com/xanto-ai/roamkey/releases). It needs Apple silicon and macOS 15 or later; on an Intel Mac, build from source
 - Open the `.dmg` and drag `RoamKey.app` into `Applications`
 - Launch the app — release builds are signed with a Developer ID and notarized by Apple, so it opens with no Gatekeeper prompt
 - Use the menu bar item to open the RoamKey window or quit RoamKey. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
@@ -595,8 +599,9 @@ It can be used as a remote control for any device supported by RoamKey.
 <details>
     <summary>Windows</summary>
 
-- Download `roamkey-windows-x86_64.zip` from the releases page and extract it somewhere permanent — the GTK DLLs next to `roamkey.exe` are required, so keep the folder intact
-- Run `roamkey.exe`. No console window appears, and none has to stay open
+- Download the `-setup.exe` from the [releases page](https://github.com/xanto-ai/roamkey/releases) and run it. It needs 64-bit Windows 10 or later, installs for the current user into `%LOCALAPPDATA%\Programs\RoamKey` and needs no administrator rights
+- Start RoamKey from the last page of the installer or the Start menu
+- Running a newer installer replaces the installed version, closing RoamKey first. Uninstalling keeps your settings
 
 **Notification area.** Closing the RoamKey window does not quit RoamKey — it
 hides to the notification area (the "system tray") and keeps sharing input.
@@ -638,8 +643,7 @@ Crashes are recorded either way, at
 
 First make sure to [install the necessary dependencies](#dependencies--compiling-from-source).
 
-Precompiled release binaries for Windows, MacOS and Linux are available in the [releases section](https://github.com/xanto-ai/roamkey/releases).
-For Windows, the depenedencies are included in the .zip file, for other operating systems see [Installing Dependencies](#dependencies--compiling-from-source).
+Installers for Windows and macOS, which include the dependencies, are available in the [releases section](https://github.com/xanto-ai/roamkey/releases).
 
 Alternatively, the `roamkey` binary can be compiled from source (see below).
 

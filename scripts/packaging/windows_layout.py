@@ -52,6 +52,12 @@ def layout(exe, gtk, packages, repo, out):
         shutil.copy(f"{repo}/{name}", out)
     shutil.copytree(f"{gtk}/share/licenses", f"{out}/licenses")
     shutil.copy(packages, f"{out}/licenses/PACKAGES.txt")
+    # Rust crates are statically linked; this must run before write_nsh lists the files.
+    subprocess.run(
+        [sys.executable, "-I", f"{repo}/scripts/packaging/licenses.py", "rust",
+         "x86_64-pc-windows-gnu", f"{out}/licenses/rust-crates.txt"],
+        check=True, cwd=repo,
+    )
     print(f"{len(bundled)} DLLs bundled")
 
 

@@ -1,9 +1,24 @@
 # Releasing roamkey
 
-Releases are automated by [release-plz](https://release-plz.dev) — there
-is no release script to run.
+Releases are currently made by hand, with signed installers. The automated
+path with [release-plz](https://release-plz.dev) further down is switched off.
 
-## Cutting a release
+## Cutting a release by hand
+
+1. Bump the version in `Cargo.toml` (workspace version and the internal
+   dependencies) and `Cargo.lock`, date the section in `roamkey/CHANGELOG.md`, add
+   a `<release>` to `build-aux/com.roamkey.RoamKey.metainfo.xml`, and update the
+   download links in `README.md` and `docs/readme/README.zh-CN.md`. Commit.
+2. From a clean checkout of that commit, run the tests and build both installers
+   as described in [Building signed installers locally](#building-signed-installers-locally).
+3. Install them and check that RoamKey starts.
+4. Push the commit to `main`, tag it `vX.Y.Z`, and create a GitHub Release for the
+   tag with both installers and a `SHA256SUMS.txt`. The tag has to contain exactly
+   the source the installers were built from.
+
+RoamKey has no update check: people only learn about a new version from GitHub.
+
+## Cutting a release with release-plz
 
 1. Land changes on `main` using [Conventional Commits](https://www.conventionalcommits.org)
    (`feat:`, `fix:`, `feat!:` …) — release-plz reads them to pick the
@@ -22,9 +37,14 @@ No local steps, no `release.sh`.
 
 ## One-time setup
 
-release-plz and the Nix cache build are switched off until their secrets
-exist. Set these repository variables to `true` to turn them on:
-`RELEASE_PLZ_ENABLED`, `CACHIX_ENABLED`.
+These are switched off until their secrets exist. Set the repository variable to
+`true` to turn one on:
+
+| Variable | Turns on |
+| --- | --- |
+| `RELEASE_PLZ_ENABLED` | release-plz |
+| `RELEASE_BUILD_ENABLED` | The packaging workflows whenever a GitHub Release is published. They upload packages without the signature of the installers below. Running them by hand always works. |
+| `CACHIX_ENABLED` | The Nix cache build |
 
 Repository secrets (Settings → Secrets and variables → Actions):
 
@@ -37,7 +57,7 @@ Repository secrets (Settings → Secrets and variables → Actions):
 
 ## Building signed installers locally
 
-The workflows above ship an unsigned Windows zip. These two scripts build
+The packaging workflows ship an unsigned Windows zip. These two scripts build
 the installers with a Developer ID and an Authenticode certificate, from a
 clean checkout on an Apple silicon Mac:
 
