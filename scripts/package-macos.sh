@@ -76,8 +76,10 @@ done
 if [[ -n "$IDENTITY" ]]; then
     sign() { codesign --force --timestamp --sign "$IDENTITY" "$@"; }
     sign --options runtime "$LIBS"/*.dylib
-    sign --options runtime "$APP/Contents/MacOS/roamkey"
-    sign --options runtime "$APP"
+    # The clipboard privacy list asks System Events which app is in front. With
+    # the hardened runtime, macOS refuses that without this entitlement.
+    sign --options runtime --entitlements build-aux/macos-entitlements.plist "$APP/Contents/MacOS/roamkey"
+    sign --options runtime --entitlements build-aux/macos-entitlements.plist "$APP"
 else
     echo "==> RELEASE_MAC_CODESIGN_IDENTITY unset: ad-hoc signature, for local testing only"
     codesign --force --deep --sign - "$APP"
