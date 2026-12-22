@@ -111,6 +111,10 @@ jobs:
         echo $env:PATH
     - name: Install dependencies
       if: steps.cache.outputs.cache-hit != 'true'
+      # cargo-c, which librsvg is built with, needs a newer Rust than the one
+      # pinned in rust-toolchain.toml.
+      env:
+        RUSTUP_TOOLCHAIN: stable
       run: |
         # choco install msys2
         # choco install visualstudio2022-workload-vctools
