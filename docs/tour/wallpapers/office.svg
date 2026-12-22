@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Lagoon seen from above: the wallpaper of "Office PC". Drawn for these animations. -->
+  <defs>
+    <radialGradient id="w" cx=".2" cy="1.05" r="1.15"><stop offset="0" stop-color="#d9efe2"/><stop offset=".3" stop-color="#6cc3bd"/><stop offset=".62" stop-color="#1f8597"/><stop offset="1" stop-color="#0d4a63"/></radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#w)"/>
+  <g fill="none" stroke="#fff">
+    <path d="M-20 214 Q150 150 268 250 T470 420" stroke-width="3" opacity=".55"/>
+    <path d="M-20 158 Q180 92 330 206 T560 420" stroke-width="2" opacity=".35"/>
+    <path d="M-20 98 Q220 30 402 164 T650 400" stroke-width="1.6" opacity=".22"/>
+  </g>
+  <path d="M-20 262 Q130 206 226 290 Q296 352 330 420 H-20Z" fill="#f2dfb8"/>
+  <path d="M-20 300 Q100 258 176 326 Q220 366 238 420 H-20Z" fill="#e5c78f"/>
+  <g fill="#0b3d52" opacity=".55"><ellipse cx="520" cy="96" rx="44" ry="24" transform="rotate(-18 520 96)"/><ellipse cx="580" cy="146" rx="20" ry="11" transform="rotate(-18 580 146)"/></g>
+  <g fill="#3f8f6b"><ellipse cx="518" cy="90" rx="38" ry="19" transform="rotate(-18 518 90)"/><ellipse cx="579" cy="142" rx="16" ry="8" transform="rotate(-18 579 142)"/></g>
+</svg>

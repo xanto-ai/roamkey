@@ -92,7 +92,7 @@ target/test-drag-preview
 #### Windows 跨机拖放与粘贴文件
 
 > Windows 这一部分是新的。到目前为止，验证过的是编译、在 Windows 上跑过的单元测试（不含需要桌面的几项），以及 macOS 上能跑的共享部分，
-> 没有在真实的 Windows 桌面上完整跑过。未验证的项目见 `specs/005-windows-file-transfer/acceptance.md`。
+> 没有在真实的 Windows 桌面上完整跑过。
 
 协议没有变化：`CAP_FILE_DRAG_V1`、`CAP_DRAG_PREVIEW_V1` 在 Windows 上也写入 `PROTOCOL_CAPABILITIES`，
 TCP 请求、`MHFILES1` 归档流、配置键都照旧。开关仍是每条连接的 `file_send`、`file_receive`。
@@ -313,7 +313,7 @@ live in the same file.
 
 This is how a host finds computers, how a computer decides to join a host, and
 what each side remembers. The user-facing description is in
-[README.md](./README.md#getting-started). The state logic is plain code that does
+[the guide](./docs/GUIDE.md#getting-started). The state logic is plain code that does
 not touch the network or the clock: `roamkey/src/roles.rs` (the join decision) and
 `roamkey/src/group.rs` (the host and controlled state). `roamkey/src/service.rs`
 feeds it events and carries out its actions.
@@ -1043,7 +1043,7 @@ failure the files written so far are removed so the next start retries.
 ## Interface languages
 
 The interface is available in 18 languages (list in `roamkey-i18n/src/lib.rs`, `Language::ALL`,
-in the order shown in the settings). User-facing behaviour is in the README; this section is
+in the order shown in the settings). User-facing behaviour is in docs/GUIDE.md; this section is
 for people who change texts or code.
 
 **`roamkey-i18n`.** Shared by the GTK frontend and the daemon (system notifications). The
