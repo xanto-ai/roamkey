@@ -1,2 +1,23 @@
 # Korean: tray, menu bar, application menu, short messages and macOS permission texts.
-# status: pending
+
+## Tray and menu bar
+tray-open = RoamKey 열기
+tray-quit = RoamKey 종료
+
+## Application menu, macOS only
+menu-file = 파일
+menu-close-window = 윈도우 닫기
+menu-quit = 종료
+
+## Short messages, shown for a few seconds at the bottom of the window
+toast-device-connected = PC 연결됨: { $addr }
+toast-device-entered = 다른 PC의 포인터가 들어왔습니다: { $addr }({ $pos })
+toast-device-disconnected = { $addr } 연결 해제됨
+toast-position-left = 왼쪽
+toast-position-right = 오른쪽
+toast-position-top = 위쪽
+toast-position-bottom = 아래쪽
+
+## macOS permission texts
+macos-usage-input-monitoring = RoamKey가 키보드와 마우스 입력을 읽어 네트워크의 다른 PC로 전달하려면 ‘입력 모니터링’ 접근 권한이 필요합니다.
+macos-usage-apple-events = RoamKey는 Apple Events를 사용하여 생성한 키보드 및 마우스 이벤트를 시스템에 전달합니다.

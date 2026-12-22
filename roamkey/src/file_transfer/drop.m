@@ -59,7 +59,7 @@ char *mh_drop_target(double x, double y, int *pid, int64_t *window) {
         AXError err = AXUIElementCopyElementAtPosition(system, x, y, &hit);
         CFRelease(system);
         if (err != kAXErrorSuccess || !hit) {
-            NSLog(@"无法读取落点，辅助功能错误 %d", err);
+            NSLog(@"cannot read the drop position, accessibility error %d", err);
             return NULL;
         }
         id item = CFBridgingRelease(hit);

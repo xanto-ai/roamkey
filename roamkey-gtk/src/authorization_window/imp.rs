@@ -4,10 +4,12 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use glib::subclass::InitializingObject;
 use gtk::{
-    Button, CompositeTemplate, Entry,
+    Button, CompositeTemplate, Entry, Label,
     glib::{self, subclass::Signal},
     template_callbacks,
 };
+
+use crate::i18n;
 
 #[derive(CompositeTemplate, Default)]
 #[template(resource = "/com/roamkey/RoamKey/authorization_window.ui")]
@@ -18,6 +20,10 @@ pub struct AuthorizationWindow {
     pub cancel_button: TemplateChild<Button>,
     #[template_child]
     pub confirm_button: TemplateChild<Button>,
+    #[template_child]
+    explain_label: TemplateChild<Label>,
+    #[template_child]
+    fingerprint_label: TemplateChild<Label>,
 }
 
 #[glib::object_subclass]
@@ -75,6 +81,11 @@ impl ObjectImpl for AuthorizationWindow {
         // Esc + Cmd/Ctrl+W close the modal.
         let obj = self.obj();
         crate::modal_keys::wire_close_shortcuts(&*obj);
+        i18n::bind(&*obj, "title", "authorize-title");
+        i18n::bind(&*self.explain_label, "label", "authorize-explain");
+        i18n::bind(&*self.fingerprint_label, "label", "fingerprint-sha256");
+        i18n::bind(&*self.cancel_button, "label", "arrange-remove-cancel");
+        i18n::bind(&*self.confirm_button, "label", "settings-authorize");
     }
 }
 

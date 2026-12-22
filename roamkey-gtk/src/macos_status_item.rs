@@ -9,6 +9,8 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::i18n::{self, tr};
+
 type Id = *mut c_void;
 type Class = *mut c_void;
 type Sel = *mut c_void;
@@ -20,6 +22,7 @@ struct StatusItem {
     _hold: gio::ApplicationHoldGuard,
     _delegate: Id,
     _status_item: Id,
+    _language: i18n::ChangedHandle,
 }
 
 thread_local! {
@@ -50,11 +53,15 @@ pub fn setup(app: &adw::Application, window: &gtk::Window) {
             msg_send_bool_usize(ns_app, sel(c"setActivationPolicy:"), 1);
 
             let delegate = new_delegate();
-            let menu = menu(&[
-                menu_item(c"Open RoamKey", c"showRoamKey:"),
-                separator_item(),
-                menu_item(c"Quit RoamKey", c"quitRoamKey:"),
-            ]);
+            let open = menu_item(&tr!("tray-open"), c"showRoamKey:");
+            let quit = menu_item(&tr!("tray-quit"), c"quitRoamKey:");
+            let menu = menu(&[open, separator_item(), quit]);
+            // The pointers stay valid: the reference from `alloc` is never
+            // released. Callbacks run on the GTK thread, here the main one.
+            let language = i18n::connect_changed(move || {
+                set_title(open, &tr!("tray-open"));
+                set_title(quit, &tr!("tray-quit"));
+            });
 
             let status_bar = msg_send_id(class(c"NSStatusBar"), sel(c"systemStatusBar"));
             assert!(
@@ -86,6 +93,7 @@ pub fn setup(app: &adw::Application, window: &gtk::Window) {
                 _hold: hold,
                 _delegate: delegate,
                 _status_item: status_item,
+                _language: language,
             }));
         }
     });
@@ -153,14 +161,18 @@ unsafe fn menu(items: &[Id]) -> Id {
     menu
 }
 
-unsafe fn menu_item(title: &CStr, action: &CStr) -> Id {
+unsafe fn menu_item(title: &str, action: &CStr) -> Id {
     msg_send_id_id_sel_id(
         msg_send_id(class(c"NSMenuItem"), sel(c"alloc")),
         sel(c"initWithTitle:action:keyEquivalent:"),
-        nsstring(title),
+        nsstring_from(title),
         sel(action),
         nsstring(c""),
     )
+}
+
+unsafe fn set_title(item: Id, title: &str) {
+    msg_send_void_id(item, sel(c"setTitle:"), nsstring_from(title));
 }
 
 unsafe fn separator_item() -> Id {
@@ -309,6 +321,10 @@ unsafe fn nsstring(value: &CStr) -> Id {
         sel(c"stringWithUTF8String:"),
         value.as_ptr(),
     )
+}
+
+unsafe fn nsstring_from(value: &str) -> Id {
+    nsstring(&CString::new(value).unwrap_or_default())
 }
 
 #[link(name = "objc")]

@@ -39,7 +39,7 @@ pub(crate) enum Source {
 
 impl Source {
     /// What a notice calls it, if known.
-    pub(crate) fn subject(&self) -> Option<String> {
+    pub(crate) fn subject(&self) -> Option<Subject> {
         match self {
             Self::Local(paths) => Some(subject_of(paths)),
             Self::Relay { .. } => None,
@@ -84,7 +84,7 @@ impl FileTransfer {
         self.rt().spawn(async move {
             let result = push_drag_stream(&ctx, addr, fp, token, source).await;
             if let Err(e) = result {
-                log::warn!("发送拖拽文件失败，{e}");
+                log::warn!("failed to send dropped files: {e}");
             }
         });
         true
@@ -134,13 +134,13 @@ impl FileTransfer {
 
     /// The user dropped files on the computer called `peer_name`, which did
     /// not get to know. `subject` as from [`Source::subject`].
-    pub(crate) fn drop_not_sent(&self, subject: Option<String>, peer_name: String) {
+    pub(crate) fn drop_not_sent(&self, subject: Option<Subject>, peer_name: String) {
         let e = failure::error(Reason::NotSent);
         conclude(Err(e), &self.drop_notices(peer_name, subject));
     }
 
     /// Notices about one drop, named after its preview if need be.
-    fn drop_notices(&self, peer_name: String, subject: Option<String>) -> Notices {
+    fn drop_notices(&self, peer_name: String, subject: Option<Subject>) -> Notices {
         let notices = self.ctx.notices(peer_name);
         let shown = SHOWN.take();
         if let Some(subject) = subject.or(shown) {
@@ -207,23 +207,21 @@ fn test_drop_dir() -> Option<PathBuf> {
 /// it ends the drag whose preview was just being refreshed.
 static SHOWN: Shown = Shown(Mutex::new(None));
 
-struct Shown(Mutex<Option<(String, Instant)>>);
+struct Shown(Mutex<Option<(Subject, Instant)>>);
 
 impl Shown {
     const VALID: Duration = Duration::from_secs(3);
 
     fn set(&self, image: &DragPreview) {
-        // How a drag without a preview is shown, see `file_drag::preview`.
-        let placeholder = image.count == 1 && !image.folder && image.name == "文件";
         let subject = match image.count {
-            _ if placeholder => None,
-            1 => Some(quoted(&image.name)),
-            count => Some(format!("{count} items")),
+            _ if image.is_unnamed() => None,
+            1 => Some(named(&image.name)),
+            count => Some(Subject::Count(count)),
         };
         *self.0.lock().unwrap() = subject.map(|subject| (subject, Instant::now()));
     }
 
-    fn take(&self) -> Option<String> {
+    fn take(&self) -> Option<Subject> {
         let (subject, at) = self.0.lock().unwrap().take()?;
         (at.elapsed() < Self::VALID).then_some(subject)
     }
@@ -254,7 +252,8 @@ impl Preview {
         self.refreshed = Some(Instant::now());
         if self.image.is_none() {
             if !isolated {
-                let Some(child) = spawn_preview(image) else {
+                let Some(child) = spawn_preview(&labelled(image, roamkey_i18n::current_language()))
+                else {
                     return;
                 };
                 self.child = Some(child);
@@ -279,6 +278,15 @@ impl Preview {
             self.hide();
         }
     }
+}
+
+/// `image` as shown to the user: with words where there is no name.
+fn labelled(image: &DragPreview, lang: Language) -> DragPreview {
+    let mut image = image.clone();
+    if image.is_unnamed() {
+        image.name = roamkey_i18n::translate_in(lang, "notify-unnamed-files", None);
+    }
+    image
 }
 
 fn spawn_preview(image: &DragPreview) -> Option<tokio::process::Child> {
@@ -306,12 +314,12 @@ fn spawn_preview(image: &DragPreview) -> Option<tokio::process::Child> {
 fn conclude(result: io::Result<Delivered>, notices: &Notices) {
     match result {
         Ok(Delivered { count, renames }) => {
-            log::info!("跨屏文件拖放完成，共 {count} 项");
+            log::info!("file drop finished: {count} items");
             // Drags with links in them fail, so none are ever skipped.
             notices.delivered(count, &renames, 0);
         }
         Err(e) => {
-            log::warn!("文件拖放失败，{e}");
+            log::warn!("file drop failed: {e}");
             notices.failed(&e);
         }
     }
@@ -411,7 +419,7 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
     .await??;
     let (roots, renames) = (unpacked.roots, unpacked.renames);
     if roots.is_empty() {
-        return Err(io::Error::other("没有可投递的文件"));
+        return Err(io::Error::other("nothing was sent"));
     }
     let count = roots.len();
     notices.set_subject(subject_of(&roots));
@@ -421,7 +429,10 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
                 tokio::task::spawn_blocking(move || publish_all(roots, &dir)).await?;
             if let Err(e) = result {
                 // What is out already is complete and stays there.
-                log::warn!("只放好了 {count} 项中的 {} 项", count - left.len());
+                log::warn!(
+                    "only {} of {count} items were put in place",
+                    count - left.len()
+                );
                 notices.set_subject(subject_of(&left));
                 return Err(e);
             }
@@ -444,7 +455,7 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
             staging.keep();
             #[cfg(windows)]
             if let Err(e) = platform::reveal(&roots).await {
-                log::warn!("无法显示接收文件夹，{e}");
+                log::warn!("cannot show the receive folder: {e}");
             }
             notices.renamed(&renames);
             return Err(failure::error(reason));
@@ -461,7 +472,7 @@ fn drops_root() -> Option<PathBuf> {
 
 /// Name for a transfer still running: archives don't announce their
 /// contents, so go by what has arrived in `staging`.
-fn arriving(staging: &Path) -> Option<String> {
+fn arriving(staging: &Path) -> Option<Subject> {
     let entries: Vec<PathBuf> = std::fs::read_dir(staging)
         .map(|dir| dir.flatten().map(|entry| entry.path()).collect())
         .unwrap_or_default();
@@ -497,7 +508,7 @@ impl Staging {
 
     /// Directory in the receive folder.
     async fn in_drops() -> io::Result<Self> {
-        let root = drops_root().ok_or_else(|| io::Error::other("没有缓存目录"))?;
+        let root = drops_root().ok_or_else(|| io::Error::other("no cache folder"))?;
         let create = async {
             tokio::fs::create_dir_all(&root).await?;
             let pruned = root.clone();
@@ -677,6 +688,20 @@ mod tests {
                 PreviewHidden
             ]
         );
+    }
+
+    #[test]
+    fn a_drag_without_a_name_is_labelled_in_every_language() {
+        for lang in Language::ALL {
+            for name in [input_event::UNNAMED, "文件"] {
+                let label = labelled(&image(name), lang);
+                assert!(label.valid(), "{label:?}");
+                let expected = roamkey_i18n::translate_in(lang, "notify-unnamed-files", None);
+                assert_eq!(label.name, expected);
+            }
+            assert_eq!(labelled(&image("a.txt"), lang), image("a.txt"));
+        }
+        assert_eq!(labelled(&image("文件"), Language::En).name, "File");
     }
 
     /// An archive of `names`, each holding `content`.
@@ -868,14 +893,16 @@ mod tests {
             });
         };
         show("a.txt", false, 1);
-        assert_eq!(shown.take().unwrap(), "\u{201c}a.txt\u{201d}");
+        assert_eq!(shown.take(), Some(Subject::Named("a.txt".into())));
         assert_eq!(shown.take(), None);
         show("a.txt", false, 3);
-        assert_eq!(shown.take().unwrap(), "3 items");
+        assert_eq!(shown.take(), Some(Subject::Count(3)));
         // Stands for "unknown", and hides what was there before.
-        show("a.txt", false, 1);
-        show("文件", false, 1);
-        assert_eq!(shown.take(), None);
+        for name in [input_event::UNNAMED, "文件"] {
+            show("a.txt", false, 1);
+            show(name, false, 1);
+            assert_eq!(shown.take(), None);
+        }
         show("文件", true, 1);
         shown.0.lock().unwrap().as_mut().unwrap().1 -= Shown::VALID;
         assert_eq!(shown.take(), None);

@@ -19,9 +19,11 @@ use adw::prelude::*;
 use async_channel::Sender;
 use gtk::{gdk_pixbuf::Pixbuf, gio, glib};
 use ksni::{
-    Icon, Tray, TrayService,
+    Icon, TextDirection, Tray, TrayService,
     menu::{MenuItem, StandardItem},
 };
+
+use crate::i18n::{self, tr};
 
 #[derive(Debug)]
 enum TrayCmd {
@@ -81,7 +83,16 @@ impl RoamKeyTray {
             }
         }
         self.last_toggle = Some(now);
-        let _ = self.tx.send_blocking(TrayCmd::TogglePresent);
+        self.send(TrayCmd::TogglePresent);
+    }
+
+    /// Never blocks: ksni holds the lock on `self` during callbacks, and the
+    /// GTK thread, which empties the queue, takes it when the language
+    /// changes. Waiting for room here could deadlock both.
+    fn send(&self, cmd: TrayCmd) {
+        if self.tx.try_send(cmd).is_err() {
+            log::debug!("linux_tray: dropped a tray command (channel full or closed)");
+        }
     }
 }
 
@@ -138,21 +149,29 @@ impl Tray for RoamKeyTray {
         self.try_emit_toggle("SecondaryActivate");
     }
 
+    fn text_direction(&self) -> TextDirection {
+        if roamkey_i18n::current_language().is_rtl() {
+            TextDirection::RightToLeft
+        } else {
+            TextDirection::LeftToRight
+        }
+    }
+
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
             StandardItem {
-                label: "Open RoamKey".into(),
+                label: tr!("tray-open"),
                 activate: Box::new(|tray: &mut Self| {
-                    let _ = tray.tx.send_blocking(TrayCmd::TogglePresent);
+                    tray.send(TrayCmd::TogglePresent);
                 }),
                 ..Default::default()
             }
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Quit RoamKey".into(),
+                label: tr!("tray-quit"),
                 activate: Box::new(|tray: &mut Self| {
-                    let _ = tray.tx.send_blocking(TrayCmd::Quit);
+                    tray.send(TrayCmd::Quit);
                 }),
                 ..Default::default()
             }
@@ -327,12 +346,18 @@ pub(crate) fn setup(app: &adw::Application, window: &gtk::Window) -> gio::Applic
         last_toggle: None,
         icon_pixmaps,
     });
+    let tray = service.handle();
     service.spawn();
     log::debug!("linux_tray: StatusNotifierItem registered");
+
+    // Only sets a flag: within 50 ms the tray thread calls `menu()` again
+    // and tells the host which labels changed.
+    let language = i18n::connect_changed(move || tray.update(|_| ()));
 
     let app = app.clone();
     let window = window.clone();
     glib::spawn_future_local(async move {
+        let _language = language;
         while let Ok(cmd) = rx.recv().await {
             match cmd {
                 TrayCmd::TogglePresent => {

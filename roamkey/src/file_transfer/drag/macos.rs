@@ -70,7 +70,9 @@ fn target(DropPoint { x, y, input_epoch }: DropPoint) -> io::Result<Target> {
             input_epoch,
         }));
     }
-    Err(io::Error::other("无法确定鼠标所在的目标窗口"))
+    Err(io::Error::other(
+        "cannot tell which window the files were dropped on",
+    ))
 }
 
 /// This executable in helper mode, killed with its handle.
@@ -102,17 +104,22 @@ pub(super) async fn deliver(app: AppTarget, dir: &Path, roots: &[PathBuf]) -> io
             .status()
             .await?;
         if !shown.success() {
-            return Err(io::Error::other("应用拒收文件，无法在访达中显示"));
+            return Err(io::Error::other(
+                "the app did not take the files, and Finder could not show them",
+            ));
         }
-        log::warn!("应用未确认接收，已在访达中显示 {} 项", roots.len());
+        log::warn!(
+            "the app did not confirm receiving the files; showing {} items in Finder",
+            roots.len()
+        );
         return Err(failure::error(Reason::NotAccepted));
     }
     if !status.success() {
         // The files are deleted: the user has moved on, so don't open Finder.
         let Some((reason, why)) = status.code().and_then(not_dropped) else {
-            return Err(io::Error::other("无法启动原生文件拖放"));
+            return Err(io::Error::other("cannot start the native file drop"));
         };
-        log::warn!("没有放入应用，{why}");
+        log::warn!("nothing was put into the app: {why}");
         return Err(failure::discarded(reason));
     }
     Ok(())
@@ -130,11 +137,26 @@ pub(super) fn remove_staging(dir: &Path, _patient: bool) {
 /// Why the helper, which exited with `code`, did not hand over the files.
 fn not_dropped(code: i32) -> Option<(Reason, &'static str)> {
     Some(match code {
-        2 => (Reason::InputChanged, "新的鼠标按压尚未结束"),
-        4 => (Reason::InputChanged, "原落点所在的窗口或目录发生变化"),
-        5 => (Reason::NotAccepted, "等待应用确认拖放超时"),
-        6 => (Reason::InputChanged, "传输期间检测到新的点击、按键或滚动"),
-        7 => (Reason::MovedAway, "应用未接收文件且光标已离开落点"),
+        2 => (
+            Reason::InputChanged,
+            "another mouse button press was going on",
+        ),
+        4 => (
+            Reason::InputChanged,
+            "the window or folder at the drop position changed",
+        ),
+        5 => (
+            Reason::NotAccepted,
+            "the app did not confirm the drop in time",
+        ),
+        6 => (
+            Reason::InputChanged,
+            "a click, key press or scroll happened during the transfer",
+        ),
+        7 => (
+            Reason::MovedAway,
+            "the app did not take the files and the cursor had left the drop position",
+        ),
         _ => return None,
     })
 }
@@ -143,7 +165,7 @@ fn not_dropped(code: i32) -> Option<(Reason, &'static str)> {
 pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
     let name = path
         .file_name()
-        .ok_or_else(|| io::Error::other("无效文件名"))?;
+        .ok_or_else(|| io::Error::other("invalid file name"))?;
     let src = CString::new(path.as_os_str().as_bytes())?;
     for index in 0..1000 {
         let dest = if index == 0 {
@@ -167,7 +189,7 @@ pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
             return Err(err);
         }
     }
-    Err(io::Error::other("同名文件过多"))
+    Err(io::Error::other("too many files with the same name"))
 }
 
 /// AppKit 拖拽会话需要独立的主线程事件循环，不能占用守护进程的 Tokio 线程。
@@ -233,7 +255,7 @@ mod tests {
         for code in [2, 4, 5, 6, 7] {
             let e = failure::discarded(not_dropped(code).unwrap().0);
             assert!(!failure::files_kept(&e));
-            let text = failure::failure_text(&e, "mac", "3 items");
+            let text = failure::failure_text(&e, "mac", &Subject::Count(3), Language::En);
             assert!(text.contains("into the app"), "{text}");
             assert!(!text.contains("saved"), "{text}");
         }

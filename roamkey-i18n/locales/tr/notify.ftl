@@ -1,2 +1,175 @@
 # Turkish: system notifications sent by the background service.
-# status: pending
+
+## While files arrive
+
+notify-receiving =
+    { $count ->
+        [0] “{ $name }” bilgisayarından dosyalar alınıyor…
+        [1] “{ $what }”, “{ $name }” bilgisayarından alınıyor…
+       *[other] “{ $name }” bilgisayarından { $count } dosya alınıyor…
+    }
+notify-receiving-no-name =
+    { $count ->
+        [0] Başka bir bilgisayardan dosyalar alınıyor…
+        [1] “{ $what }”, başka bir bilgisayardan alınıyor…
+       *[other] Başka bir bilgisayardan { $count } dosya alınıyor…
+    }
+notify-receiving-sized =
+    { $count ->
+        [0] “{ $name }” bilgisayarından dosyalar alınıyor ({ $size })…
+        [1] “{ $what }”, “{ $name }” bilgisayarından alınıyor ({ $size })…
+       *[other] “{ $name }” bilgisayarından { $count } dosya alınıyor ({ $size })…
+    }
+notify-receiving-sized-no-name =
+    { $count ->
+        [0] Başka bir bilgisayardan dosyalar alınıyor ({ $size })…
+        [1] “{ $what }”, başka bir bilgisayardan alınıyor ({ $size })…
+       *[other] Başka bir bilgisayardan { $count } dosya alınıyor ({ $size })…
+    }
+notify-paste-ready =
+    { $count ->
+        [0] Dosyalar hazır. Yapıştırmak için yapıştırma tuşlarına yeniden basın
+        [1] “{ $what }” hazır. Yapıştırmak için yapıştırma tuşlarına yeniden basın
+       *[other] { $count } dosya hazır. Yapıştırmak için yapıştırma tuşlarına yeniden basın
+    }
+
+## Files that did not arrive
+
+notify-failed-connection-lost =
+    { $count ->
+        [0] Dosyalar alınamadı: “{ $name }” bilgisayarıyla bağlantı koptu
+        [1] “{ $what }” alınamadı: “{ $name }” bilgisayarıyla bağlantı koptu
+       *[other] { $count } dosya alınamadı: “{ $name }” bilgisayarıyla bağlantı koptu
+    }
+notify-failed-connection-lost-no-name =
+    { $count ->
+        [0] Dosyalar alınamadı: başka bir bilgisayarla bağlantı koptu
+        [1] “{ $what }” alınamadı: başka bir bilgisayarla bağlantı koptu
+       *[other] { $count } dosya alınamadı: başka bir bilgisayarla bağlantı koptu
+    }
+notify-failed-no-space =
+    { $count ->
+        [0] Dosyalar alınamadı: bu bilgisayarda yer kalmadı
+        [1] “{ $what }” alınamadı: bu bilgisayarda yer kalmadı
+       *[other] { $count } dosya alınamadı: bu bilgisayarda yer kalmadı
+    }
+notify-failed-not-writable = Bu klasöre bırakılamıyor: oraya yazma izni yok
+notify-failed-path-too-long =
+    { $count ->
+        [0] Dosyalar alınamadı: hedef yolu çok uzun
+        [1] “{ $what }” alınamadı: hedef yolu çok uzun
+       *[other] { $count } dosya alınamadı: hedef yolu çok uzun
+    }
+notify-failed-contains-link =
+    { $count ->
+        [0] Dosyalar aktarılamadı: sembolik bağlantı içeriyor ve sürükleme bunları taşıyamaz. Bunun yerine kopyalayıp yapıştırın
+        [1] “{ $what }” aktarılamadı: sembolik bağlantı içeriyor ve sürükleme bunları taşıyamaz. Bunun yerine kopyalayıp yapıştırın
+       *[other] { $count } dosya aktarılamadı: sembolik bağlantı içeriyorlar ve sürükleme bunları taşıyamaz. Bunun yerine kopyalayıp yapıştırın
+    }
+notify-failed-return-lost =
+    { $count ->
+        [0] Bu bilgisayara geri sürüklenen dosyalar alınamadı. Yeniden sürükleyin veya kopyalayıp yapıştırın
+        [1] Bu bilgisayara geri sürüklenen “{ $what }” alınamadı. Yeniden sürükleyin veya kopyalayıp yapıştırın
+       *[other] Bu bilgisayara geri sürüklenen { $count } dosya alınamadı. Yeniden sürükleyin veya kopyalayıp yapıştırın
+    }
+notify-failed-not-sent =
+    { $count ->
+        [0] Dosyalar “{ $name }” bilgisayarına gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+        [1] “{ $what }”, “{ $name }” bilgisayarına gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+       *[other] { $count } dosya “{ $name }” bilgisayarına gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+    }
+notify-failed-not-sent-no-name =
+    { $count ->
+        [0] Dosyalar başka bir bilgisayara gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+        [1] “{ $what }” başka bir bilgisayara gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+       *[other] { $count } dosya başka bir bilgisayara gönderilemedi: o bilgisayar bağlı değil veya ona dosya gönderme kapalı
+    }
+notify-send-failed =
+    { $count ->
+        [0] Dosyalar gönderilemedi: bir dosya okunamadı veya gönderilirken değişti
+        [1] “{ $what }” gönderilemedi: dosya okunamadı veya gönderilirken değişti
+       *[other] { $count } dosya gönderilemedi: bir dosya okunamadı veya gönderilirken değişti
+    }
+notify-failed-other =
+    { $count ->
+        [0] Dosyalar alınamadı: ayrıntılar için RoamKey günlüğüne bakın
+        [1] “{ $what }” alınamadı: ayrıntılar için RoamKey günlüğüne bakın
+       *[other] { $count } dosya alınamadı: ayrıntılar için RoamKey günlüğüne bakın
+    }
+
+## Files dropped on an app that did not take them; they are kept
+
+notify-failed-cannot-drop = Dosyalar buraya bırakılamaz. Dosyalar alma klasörüne kaydedildi
+notify-failed-moved-away = İmleç bırakma konumundan ayrıldığı için uygulamaya hiçbir şey eklenmedi. Dosyalar alma klasörüne kaydedildi
+notify-failed-input-changed = Aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu; bu yüzden uygulamaya hiçbir şey eklenmedi. Dosyalar alma klasörüne kaydedildi
+notify-failed-not-accepted = Uygulama dosyaların alındığını onaylamadı. Dosyalar alma klasörüne kaydedildi. Uygulamayı kontrol edin, gerekirse dosyaları yeniden sürükleyin
+notify-failed-elevated = Bu pencere yönetici olarak çalışıyor ve bırakılanı kabul edemiyor. Dosyalar alma klasörüne kaydedildi
+
+## Files dropped on an app that did not take them; they are gone (macOS)
+
+notify-discarded-moved-away =
+    { $count ->
+        [0] Dosyalar uygulamaya eklenmedi: uygulama bunları almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
+        [1] “{ $what }” uygulamaya eklenmedi: uygulama onu almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
+       *[other] { $count } dosya uygulamaya eklenmedi: uygulama bunları almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
+    }
+notify-discarded-input-changed =
+    { $count ->
+        [0] Dosyalar uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
+        [1] “{ $what }” uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
+       *[other] { $count } dosya uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
+    }
+notify-discarded-not-accepted =
+    { $count ->
+        [0] Dosyalar uygulamaya eklenmedi: uygulama bunların alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
+        [1] “{ $what }” uygulamaya eklenmedi: uygulama onun alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
+       *[other] { $count } dosya uygulamaya eklenmedi: uygulama bunların alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
+    }
+
+## Links that were left out
+
+notify-links-skipped =
+    { $count ->
+        [one] { $count } bağlantı aktarılmadı (sembolik bağlantılar Windows’a gönderilemez)
+       *[other] { $count } bağlantı aktarılmadı (sembolik bağlantılar Windows’a gönderilemez)
+    }
+notify-links-skipped-rest =
+    { $count ->
+        [one] { $count } bağlantı aktarılmadı (sembolik bağlantılar Windows’a gönderilemez); diğer dosyalar alındı
+       *[other] { $count } bağlantı aktarılmadı (sembolik bağlantılar Windows’a gönderilemez); diğer dosyalar alındı
+    }
+notify-links-not-sent =
+    { $count ->
+        [one] { $count } bağlantı gönderilmedi (sembolik bağlantılar ve junction’lar diğer bilgisayarlara gönderilemez)
+       *[other] { $count } bağlantı gönderilmedi (sembolik bağlantılar ve junction’lar diğer bilgisayarlara gönderilemez)
+    }
+notify-links-not-sent-rest =
+    { $count ->
+        [one] { $count } bağlantı gönderilmedi (sembolik bağlantılar ve junction’lar diğer bilgisayarlara gönderilemez); diğer dosyalar gönderildi
+       *[other] { $count } bağlantı gönderilmedi (sembolik bağlantılar ve junction’lar diğer bilgisayarlara gönderilemez); diğer dosyalar gönderildi
+    }
+
+## Files that were renamed
+
+notify-renamed-head =
+    { $count ->
+        [one] { $count } ad bu bilgisayarda kullanılamıyor, değiştirildi:
+       *[other] { $count } ad bu bilgisayarda kullanılamıyor, değiştirildi:
+    }
+notify-renamed-item = { $from } → { $to }
+notify-renamed-more =
+    { $count ->
+        [one] ve { $count } tane daha; liste RoamKey günlüğünde
+       *[other] ve { $count } tane daha; liste RoamKey günlüğünde
+    }
+notify-renamed-more-short =
+    { $count ->
+        [one] ve { $count } tane daha
+       *[other] ve { $count } tane daha
+    }
+
+## Other
+
+notify-peer-unsupported = “{ $name }” bilgisayarı henüz dosya aktarımını desteklemiyor. Klavye, fare ve metin panosu çalışmaya devam ediyor.
+notify-peer-unsupported-no-name = Diğer bilgisayar henüz dosya aktarımını desteklemiyor. Klavye, fare ve metin panosu çalışmaya devam ediyor.
+notify-unnamed-files = Dosya

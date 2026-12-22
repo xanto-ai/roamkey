@@ -4,10 +4,12 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use glib::subclass::InitializingObject;
 use gtk::{
-    Button, CompositeTemplate, Entry,
+    Button, CompositeTemplate, Entry, Label,
     glib::{self, subclass::Signal},
     template_callbacks,
 };
+
+use crate::i18n;
 
 #[derive(CompositeTemplate, Default)]
 #[template(resource = "/com/roamkey/RoamKey/fingerprint_window.ui")]
@@ -18,6 +20,14 @@ pub struct FingerprintWindow {
     pub fingerprint: TemplateChild<Entry>,
     #[template_child]
     pub confirm_button: TemplateChild<Button>,
+    #[template_child]
+    explain_label: TemplateChild<Label>,
+    #[template_child]
+    where_label: TemplateChild<Label>,
+    #[template_child]
+    description_label: TemplateChild<Label>,
+    #[template_child]
+    fingerprint_label: TemplateChild<Label>,
 }
 
 #[glib::object_subclass]
@@ -86,6 +96,14 @@ impl ObjectImpl for FingerprintWindow {
         self.refresh_confirm_sensitivity();
 
         let obj = self.obj();
+        i18n::bind(&*obj, "title", "fingerprint-title");
+        i18n::bind(&*self.explain_label, "label", "fingerprint-explain");
+        // Mentions the title of the "General" group: fingerprint-where is
+        // kept in step with settings-general-title by its translators.
+        i18n::bind(&*self.where_label, "label", "fingerprint-where");
+        i18n::bind(&*self.description_label, "label", "fingerprint-description");
+        i18n::bind(&*self.fingerprint_label, "label", "fingerprint-sha256");
+        i18n::bind(&*self.confirm_button, "label", "fingerprint-confirm");
 
         // Esc + Cmd/Ctrl+W close the modal.
         crate::modal_keys::wire_close_shortcuts(&*obj);

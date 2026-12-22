@@ -69,7 +69,6 @@ pub(crate) fn set_language_for_dev(tag: &str) {
 }
 
 /// Whether this computer has the fonts to display `lang`.
-#[allow(dead_code)] // 004-R3
 pub(crate) fn usable(lang: Language) -> bool {
     USABLE.with_borrow(|u| u.as_ref().is_none_or(|u| u.contains(&lang)))
 }
@@ -81,7 +80,6 @@ pub(crate) fn usable(lang: Language) -> bool {
 /// The text is plain text: it is escaped for the libadwaita properties that
 /// parse Pango markup (set `use-markup` first). Do not also set the property
 /// elsewhere, the next language change would overwrite it.
-#[allow(dead_code)] // 004-R3
 pub(crate) fn bind(obj: &impl IsA<glib::Object>, property: &'static str, key: &'static str) {
     let obj = obj.upcast_ref::<glib::Object>();
     set_text(obj, property, key);
@@ -94,7 +92,6 @@ pub(crate) fn bind(obj: &impl IsA<glib::Object>, property: &'static str, key: &'
 /// the empty list selects its first item. A language change replaces all
 /// items in one step, for which GTK keeps the position and does not notify
 /// `selected` (it does notify `selected-item`).
-#[allow(dead_code)] // 004-R3
 pub(crate) fn bind_string_list(list: &gtk::StringList, keys: &'static [&'static str]) {
     set_items(list, keys);
     register(list.upcast_ref(), Target::Items(keys));
@@ -103,7 +100,6 @@ pub(crate) fn bind_string_list(list: &gtk::StringList, keys: &'static [&'static 
 /// Call `f` after every language change, once everything bound with [`bind`]
 /// and [`bind_string_list`] is up to date. `f` is not called right away.
 /// Dropping the handle unregisters `f`.
-#[allow(dead_code)] // 004-R3
 pub(crate) fn connect_changed(f: impl Fn() + 'static) -> ChangedHandle {
     let id = NEXT_CALLBACK.get();
     NEXT_CALLBACK.set(id + 1);

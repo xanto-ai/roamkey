@@ -337,7 +337,7 @@ with the Settings button in the header bar of the window. Everything is still th
 | Group | Contents |
 |---|---|
 | Capture / Emulation Status | Whether input capture and emulation are on, with **Reenable** |
-| General | The enable switch, host name and port, certificate fingerprint, **Launch at login** |
+| General | **Language**, the enable switch, host name and port, certificate fingerprint, **Launch at login** |
 | Outgoing Auto-Release | Release threshold |
 | Outgoing Connections | **Add** (by IP address), and one row per connection with its own options: clipboard and file sharing, Command as Control, required crossing modifier, connection address. Choosing **Details…** on a tile opens Settings with that computer's row expanded |
 | Incoming Connections | **Authorize**, the list of authorized computers, **Ask before joining a host** |
@@ -345,6 +345,54 @@ with the Settings button in the header bar of the window. Everything is still th
 | Clipboard Privacy | Suppressed apps |
 | Release Shortcut | The key combination that releases the mouse |
 | About | Version, build, source |
+
+### Language
+
+The interface is available in 18 languages, each listed in the language picker under its
+own name:
+
+English, 简体中文 (Chinese, Simplified), 繁體中文 (Chinese, Traditional), Español (Spanish),
+العربية (Arabic), Bahasa Indonesia (Indonesian), Português (Brasil) (Portuguese, Brazil),
+Français (French), 日本語 (Japanese), Русский (Russian), Deutsch (German), Italiano (Italian),
+Nederlands (Dutch), Polski (Polish), Türkçe (Turkish), Tiếng Việt (Vietnamese),
+한국어 (Korean) and हिन्दी (Hindi).
+
+Change it in **Settings › General › Language**. The interface switches at once, without
+restarting, and the choice is remembered. The first entry, **Same as System**, is the default.
+
+**Following the system.** RoamKey goes through the system's list of preferred languages and
+uses the first one it supports; if none is supported, it uses English. Regional variants map
+to the language they belong to, and each language has a single translation:
+
+- Portuguese from Portugal shows Brazilian Portuguese; Spanish from any region shows the
+  one Spanish translation.
+- Chinese with a Traditional script, or from Taiwan, Hong Kong or Macao, shows Traditional
+  Chinese; any other Chinese shows Simplified Chinese.
+- With the system languages Swedish, then German, the interface is German.
+
+The choice is stored as `ui_language` in `config.toml` (see [Configuration](#configuration)),
+and notifications sent by RoamKey use the same language. The command line output and the log
+stay in English.
+
+Arabic is shown right to left. The arrangement canvas is not mirrored: a computer on the
+right is still drawn on the right, so the real directions stay correct.
+
+**Known limitations**
+
+- A few texts come from GTK and libadwaita and do not follow the language chosen in RoamKey: the
+  context menu of text fields (Cut, Copy, Paste, Select All, Insert Emoji), the "Search" hint in
+  the list of apps, the tooltip of the close button of notices, and the button names read out
+  by screen readers.
+- A language is offered only if the computer has fonts that can display it (checked for
+  Chinese, Japanese, Korean, Russian, Arabic and Hindi). If the system language lacks them,
+  RoamKey uses English.
+- The text of the macOS permission prompts follows the system language, not the language chosen
+  in RoamKey.
+- The Linux desktop entry and software-centre information keep their existing languages
+  (English, German and Simplified Chinese).
+- The translations were produced by AI and have not been reviewed by native speakers.
+  Automatic checks cover missing translations, consistent terms and text that is cut off, not
+  whether a sentence reads naturally. Corrections are welcome.
 
 ## Encryption
 
@@ -994,6 +1042,12 @@ launch_at_login = true
 # (defaults to false; only true is written)
 # firewall_prompted = true
 
+# interface language (defaults to following the system; the key is removed
+# again by choosing "Same as System"). One of: en, zh-Hans, zh-Hant, es, ar,
+# id, pt-BR, fr, ja, ru, de, it, nl, pl, tr, vi, ko, hi. Anything else follows
+# the system.
+# ui_language = "de"
+
 # list of authorized tls certificate fingerprints that
 # are accepted for incoming traffic
 # (the short form below gives a description only; all four sharing
@@ -1228,7 +1282,7 @@ File copying and dragging on Windows is new. It has been built and unit-tested, 
 
 ### Windows limitations
 
-- **Notices need the window or tray icon.** Windows notices are tray balloons shown by the RoamKey app. With only the background service running (`roamkey daemon`) they are written to the log and not shown.
+- **Notices need the window or tray icon.** Windows notices are tray balloons shown by the RoamKey app. With only the background service running (`roamkey daemon`) they are not shown; the log only says that a notice was not shown, without its text.
 - **Controlled folder access.** If Windows Security's *Controlled folder access* is turned on (it is off by default), Windows may block RoamKey from writing to the Desktop or Documents and show its own prompt. Not tested.
 - **Explorer tabs and special places.** Dropping into a File Explorer window with tabs (Windows 11) works only when RoamKey can tell which tab is under the pointer; if it cannot, or if the window shows Home, This PC, a library, the Recycle Bin, search results or the inside of a zip, the files go to the receive folder (`%LOCALAPPDATA%\RoamKey\Cache\drops\`) and are shown in File Explorer. Let go over a subfolder icon and the files go into the folder the window is showing, not into the subfolder. Icons dropped on the desktop are placed by Windows, not at the pointer.
 - **Pointer must stay put for program windows** (see above); on macOS the pointer may be moved away after letting go, on Windows it may not.

@@ -36,7 +36,6 @@
                 </child>
                 <child>
                   <object class="GtkLabel" id="title_label">
-                    <property name="label">Mac is locked</property>
                     <property name="wrap">True</property>
                     <property name="justify">center</property>
                     <style>
@@ -46,7 +45,6 @@
                 </child>
                 <child>
                   <object class="GtkLabel" id="status_label">
-                    <property name="label">Waiting for confirmed unlock…</property>
                     <property name="wrap">True</property>
                     <property name="justify">center</property>
                     <style>
@@ -86,12 +84,10 @@
                   </object>
                 </child>
                 <child>
-                  <object class="GtkButton">
+                  <object class="GtkButton" id="hide_button">
                     <signal name="clicked" handler="handle_dismiss" swapped="true"/>
-                    <property name="label" translatable="yes">Hide</property>
                     <property name="halign">center</property>
                     <property name="can-shrink">True</property>
-                    <property name="tooltip-text" translatable="yes">Hide this guidance; it does not change the Mac’s lock state</property>
                     <style>
                       <class name="pill"/>
                     </style>

@@ -234,7 +234,7 @@ enum ProducerEvent {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct TapRecovery {
     generation: u64,
-    /// 需要配对发送 AutoRelease 的跨屏方向。
+    /// Crossing direction that needs a paired AutoRelease.
     interrupted_pos: Option<Position>,
     /// Set while holding the shared state lock before publishing AutoRelease.
     /// Carrying this bit into a superseding recovery generation prevents two
@@ -414,7 +414,7 @@ impl InputCaptureState {
         let location = CGPoint { x, y };
         self.enter_position = Some(location);
         self.reset_cursor()?;
-        // 与 Begin 在同一次回调内完成捕获，避免异步隐藏光标的操作晚于远程接管。
+        // Capture in the same callback as Begin so the async cursor-hide cannot run after the remote takeover.
         self.hide_cursor()?;
         self.current_pos = Some(position);
         Ok(())
@@ -1086,16 +1086,16 @@ fn get_events(
     Ok(())
 }
 
-/// 按 Quartz 事件来源区分软件注入和普通输入。RoamKey 自身回放的
-/// 移动仍要参与触边检测，才能从对端移回。回调中不查询进程路径。
+/// Tell software-injected events from normal input by Quartz event source. Moves replayed by RoamKey
+/// itself must still take part in edge detection so the cursor can move back from the peer. The callback does not query process paths.
 fn is_external_input(event: &CGEvent) -> bool {
     let pid = event.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID);
     if pid > 0 {
         return pid != i64::from(std::process::id());
     }
 
-    // 私有事件源会分配独立的状态表编号。缺少进程号时，保留系统和
-    // 共享会话的原有行为，以免实体设备或虚拟 HID 无法跨屏。
+    // A private event source gets its own state table ID. When the process ID is missing, keep the existing system and
+    // shared-session behavior so physical devices or virtual HID cannot be blocked from crossing screens.
     let state = event.get_integer_value_field(EventField::EVENT_SOURCE_STATE_ID);
     state != CGEventSourceStateID::HIDSystemState as i64
         && state != CGEventSourceStateID::CombinedSessionState as i64
@@ -1181,14 +1181,14 @@ fn event_tap_callback(
             return CallbackResult::Keep;
         }
 
-        // 在转换和触边检测之前放行原始事件，接管后指针触边也不会重新跨屏。
+        // Pass the raw event through before conversion and edge detection, so after a takeover the pointer touching an edge does not cross again.
         if is_external_input(cg_ev) {
             file_drag::cancel();
             if let Some(pos) = state.current_pos.take() {
-                state.retry_show_cursor_if_unowned("外部输入接管");
+                state.retry_show_cursor_if_unowned("external input takeover");
                 drop(state);
-                // 与 Begin 共用有序队列，通知上层清理对端按键，不回移光标。
-                log::info!("外部输入接管本机，结束向 {pos:?} 的转发");
+                // Share the ordered queue with Begin; tell the upper layer to clear peer keys without moving the cursor back.
+                log::info!("external input took over this machine, ending forwarding to {pos:?}");
                 let _ = event_tx.blocking_send((pos, CaptureEvent::AutoRelease));
             }
             return CallbackResult::Keep;
@@ -1208,7 +1208,7 @@ fn event_tap_callback(
                 }
                 file_drag::Release::Drop(edge, files) => {
                     let pos = state.current_pos.unwrap_or(edge);
-                    // 返回控制机时直接取松手事件的坐标，异步传输期间鼠标可能已经移开。
+                    // When returning to the controller, use the release event's coordinates directly; the mouse may have moved during the async transfer.
                     let local_point = state.current_pos.is_none().then(|| {
                         let point = cg_ev.location();
                         (point.x, point.y)
@@ -1322,7 +1322,9 @@ fn event_tap_callback(
                         normalize_cursor_in_layout(&state.display_layout, cursor_point);
                     let cursor = Some(cursor_point);
                     if let Err(error) = state.start_capture(cg_ev, new_pos) {
-                        log::warn!("无法开始跨屏捕获，保留本机输入，{error}");
+                        log::warn!(
+                            "failed to start cross-screen capture, keeping local input: {error}"
+                        );
                         return CallbackResult::Keep;
                     }
                     // The crossing is a MouseMoved event, but Quartz carries
@@ -2113,7 +2115,7 @@ mod event_tap_tests {
                 core_graphics::event::CGMouseButton::Left,
             )
             .unwrap();
-            // 本进程回放的鼠标必须保留触边返回路径。
+            // Mouse replayed by this process must keep the edge-return path.
             assert!(!is_external_input(&event));
             event.set_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID, external_pid());
             assert!(is_external_input(&event));
@@ -2172,7 +2174,7 @@ mod event_tap_tests {
                     callback(std::ptr::null(), kind, &event),
                     CallbackResult::Keep
                 ),
-                "本机必须收到 {kind:?}"
+                "local machine must receive {kind:?}"
             );
             assert_eq!(event.get_type() as u32, kind as u32);
             assert_eq!(state.blocking_lock().current_pos, None);
@@ -2221,7 +2223,7 @@ mod event_tap_tests {
                     callback(std::ptr::null(), kind, &event),
                     CallbackResult::Keep
                 ),
-                "本机应收到 {kind:?}"
+                "local machine should receive {kind:?}"
             );
             assert_eq!(event.get_type() as u32, kind as u32);
             assert_eq!(state.blocking_lock().current_pos, None);

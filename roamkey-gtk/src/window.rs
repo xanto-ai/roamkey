@@ -16,8 +16,12 @@ use roamkey_ipc::{
 };
 
 use crate::{
-    authorization_window::AuthorizationWindow, clipboard_privacy_window::ClipboardPrivacyWindow,
-    fingerprint_window::FingerprintWindow, key_object::KeyObject, key_row::KeyRow,
+    authorization_window::AuthorizationWindow,
+    clipboard_privacy_window::ClipboardPrivacyWindow,
+    fingerprint_window::FingerprintWindow,
+    i18n::{self, Choice, Language, tr},
+    key_object::KeyObject,
+    key_row::KeyRow,
     lock_recovery_window::LockRecoveryWindow,
 };
 
@@ -32,17 +36,6 @@ static LOCAL_FILE_TRANSFER_SUPPORTED: AtomicBool = AtomicBool::new(true);
 
 pub(crate) fn local_file_transfer_supported() -> bool {
     LOCAL_FILE_TRANSFER_SUPPORTED.load(Ordering::Relaxed)
-}
-
-#[cfg(target_os = "macos")]
-fn set_button_content_label(button: &gtk::Button, label: &str) {
-    // The Reenable/Grant/Relaunch button wraps its icon+label in an
-    // AdwButtonContent (see window.ui). Walk into it and swap the label
-    // rather than GtkButton::set_label, which would replace the content
-    // widget and drop the icon.
-    if let Some(content) = button.child().and_downcast::<adw::ButtonContent>() {
-        content.set_label(label);
-    }
 }
 
 /// Which window an event-driven notice (toast, dialog parent) belongs to.
@@ -74,6 +67,27 @@ glib::wrapper! {
         @extends adw::ApplicationWindow, gtk::Window, gtk::Widget,
         @implements gio::ActionGroup, gio::ActionMap, gtk::Accessible, gtk::Buildable,
                     gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
+}
+
+/// Entries of the language list: following the system, then the languages
+/// this computer has fonts for. The `current` choice is always there, as the
+/// list cannot show that nothing is selected.
+fn language_choices(usable: impl Fn(Language) -> bool, current: Choice) -> Vec<Choice> {
+    let languages = Language::ALL
+        .into_iter()
+        .filter(|l| usable(*l) || current == Choice::Fixed(*l));
+    std::iter::once(Choice::System)
+        .chain(languages.map(Choice::Fixed))
+        .collect()
+}
+
+fn language_position(choices: &[Choice], choice: Choice) -> Option<u32> {
+    let index = choices.iter().position(|c| *c == choice)?;
+    u32::try_from(index).ok()
+}
+
+fn language_at(choices: &[Choice], position: u32) -> Option<Choice> {
+    choices.get(usize::try_from(position).ok()?).copied()
 }
 
 impl Window {
@@ -554,6 +568,269 @@ impl Window {
         );
     }
 
+    /// Texts without variables; they follow the language by themselves.
+    fn bind_texts(&self) {
+        let imp = self.imp();
+        i18n::bind(self, "title", "settings-open");
+
+        i18n::bind(
+            &*imp.capture_emulation_group,
+            "title",
+            "settings-capture-status-title",
+        );
+        i18n::bind(
+            &*imp.capture_status_row,
+            "title",
+            "settings-capture-disabled-title",
+        );
+        i18n::bind(
+            &*imp.capture_status_row,
+            "subtitle",
+            "settings-capture-disabled-hint",
+        );
+        i18n::bind(&*imp.input_capture_content, "label", "settings-reenable");
+        i18n::bind(
+            &*imp.emulation_status_row,
+            "title",
+            "settings-emulation-disabled-title",
+        );
+        i18n::bind(
+            &*imp.emulation_status_row,
+            "subtitle",
+            "settings-emulation-disabled-hint",
+        );
+        i18n::bind(&*imp.input_emulation_content, "label", "settings-reenable");
+
+        i18n::bind(&*imp.general_group, "title", "settings-general-title");
+        i18n::bind(&*imp.language_row, "title", "language-title");
+        i18n::bind(
+            &*imp.hostname_port_row,
+            "title",
+            "settings-hostname-port-title",
+        );
+        i18n::bind(&*imp.fingerprint_row, "title", "settings-fingerprint-title");
+        i18n::bind(
+            &*imp.launch_at_login_row,
+            "title",
+            "settings-launch-at-login",
+        );
+        i18n::bind(
+            &*imp.launch_at_login_row,
+            "subtitle",
+            "settings-launch-at-login-hint",
+        );
+
+        i18n::bind(
+            &*imp.auto_release_group,
+            "title",
+            "settings-auto-release-title",
+        );
+        i18n::bind(
+            &*imp.auto_release_group,
+            "description",
+            "settings-auto-release-hint",
+        );
+        i18n::bind(
+            &*imp.release_threshold_row,
+            "title",
+            "settings-release-threshold-title",
+        );
+        i18n::bind(
+            &*imp.release_threshold_row,
+            "subtitle",
+            "settings-release-threshold-hint",
+        );
+
+        i18n::bind(&*imp.outgoing_group, "title", "settings-outgoing-title");
+        i18n::bind(&*imp.add_client_content, "label", "settings-add");
+        i18n::bind(
+            &*imp.client_placeholder,
+            "title",
+            "settings-no-connections-title",
+        );
+        i18n::bind(
+            &*imp.client_placeholder,
+            "subtitle",
+            "settings-no-connections-hint",
+        );
+
+        i18n::bind(&*imp.incoming_group, "title", "settings-incoming-title");
+        i18n::bind(&*imp.authorize_content, "label", "settings-authorize");
+        i18n::bind(
+            &*imp.ask_before_join_row,
+            "title",
+            "settings-ask-before-join",
+        );
+        i18n::bind(
+            &*imp.ask_before_join_row,
+            "subtitle",
+            "settings-ask-before-join-hint",
+        );
+        i18n::bind(
+            &*imp.authorized_placeholder,
+            "title",
+            "settings-no-devices-title",
+        );
+        i18n::bind(
+            &*imp.authorized_placeholder,
+            "subtitle",
+            "settings-no-devices-hint",
+        );
+
+        i18n::bind(&*imp.discovery_group, "title", "settings-discovery-title");
+        i18n::bind(
+            &*imp.discovery_group,
+            "description",
+            "settings-discovery-hint",
+        );
+        i18n::bind(&*imp.mdns_discovery_row, "title", "settings-mdns-title");
+        i18n::bind(&*imp.mdns_discovery_row, "subtitle", "settings-mdns-hint");
+
+        i18n::bind(
+            &*imp.clipboard_privacy_group,
+            "title",
+            "settings-clipboard-privacy-title",
+        );
+        i18n::bind(
+            &*imp.clipboard_privacy_group,
+            "description",
+            "settings-clipboard-privacy-hint",
+        );
+        i18n::bind(
+            &*imp.clipboard_privacy_row,
+            "title",
+            "settings-suppressed-apps",
+        );
+        i18n::bind(&*imp.clipboard_privacy_button, "label", "settings-manage");
+
+        i18n::bind(&*imp.shortcut_group, "title", "shortcut-title");
+        i18n::bind(&*imp.shortcut_group, "description", "shortcut-hint");
+        i18n::bind(
+            &*imp.release_shortcut_row,
+            "title",
+            "shortcut-release-title",
+        );
+        i18n::bind(
+            &*imp.release_shortcut_row,
+            "subtitle",
+            "shortcut-release-hint",
+        );
+        i18n::bind(
+            &*imp.release_shortcut_button,
+            "tooltip-text",
+            "shortcut-button-tooltip",
+        );
+
+        i18n::bind(&*imp.about_group, "title", "settings-about-title");
+        i18n::bind(&*imp.about_version_row, "title", "settings-version-title");
+        i18n::bind(
+            &*imp.about_copy_button,
+            "tooltip-text",
+            "settings-copy-version-tooltip",
+        );
+        i18n::bind(&*imp.about_build_row, "title", "settings-built-title");
+        i18n::bind(&*imp.about_source_row, "title", "settings-source-title");
+    }
+
+    /// Texts with variables, or that need more than setting a property.
+    fn refresh_texts(&self) {
+        let imp = self.imp();
+        // The label only has markup until it shows the actual name.
+        if imp.hostname_label.uses_markup() {
+            imp.hostname_label.set_markup(&format!(
+                "<span font_style=\"italic\" font_weight=\"light\" foreground=\"darkgrey\">{}</span>",
+                glib::markup_escape_text(&tr!("settings-hostname-unknown"))
+            ));
+        }
+
+        self.show_release_threshold(imp.release_threshold.get());
+        let scale = &imp.release_threshold_scale;
+        scale.clear_marks();
+        let off = glib::markup_escape_text(&tr!("settings-threshold-off"));
+        scale.add_mark(0.0, gtk::PositionType::Bottom, Some(off.as_str()));
+        for value in [50, 100, 200, 500] {
+            scale.add_mark(
+                value.into(),
+                gtk::PositionType::Bottom,
+                Some(&value.to_string()),
+            );
+        }
+
+        self.show_suppressed_apps_count();
+
+        if let Some(info) = crate::build_info() {
+            let version = tr!(
+                "settings-version-value",
+                version = info.version,
+                commit = crate::local_commit_str()
+            );
+            imp.about_version_row
+                .set_subtitle(&glib::markup_escape_text(&version));
+        }
+    }
+
+    fn setup_language_row(&self) {
+        let imp = self.imp();
+        imp.language_row.set_model(Some(&gtk::StringList::new(&[])));
+        self.sync_language_row();
+        let handler = imp.language_row.connect_selected_notify(clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |row| {
+                let picked = language_at(&window.imp().language_choices.borrow(), row.selected());
+                // Replacing the entries while the user's pick is still being
+                // handled can notify once more after the handler is unblocked.
+                if let Some(choice) = picked.filter(|c| *c != roamkey_i18n::choice()) {
+                    crate::request_ui_language(&window, choice);
+                }
+            }
+        ));
+        imp.language_handler.replace(Some(handler));
+        // The choice can change without the language, for example from
+        // "Same as System" to the system's language in the configuration
+        // file, which `connect_changed` does not report.
+        self.connect_is_active_notify(|window| window.sync_language_row());
+    }
+
+    /// Bring the language list up to date and show the current choice,
+    /// without sending `SetUiLanguage`.
+    pub(super) fn sync_language_row(&self) {
+        let imp = self.imp();
+        let row = &imp.language_row;
+        let Some(list) = row.model().and_downcast::<gtk::StringList>() else {
+            return;
+        };
+        let current = roamkey_i18n::choice();
+        let choices = language_choices(i18n::usable, current);
+        let position = language_position(&choices, current);
+        let names: Vec<String> = choices
+            .iter()
+            .map(|choice| match choice {
+                Choice::System => tr!("language-follow-system"),
+                Choice::Fixed(lang) if i18n::usable(*lang) => lang.autonym().to_owned(),
+                // Without a font its own name would be unreadable.
+                Choice::Fixed(lang) => lang.english_name().to_owned(),
+            })
+            .collect();
+
+        let handler = imp.language_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            row.block_signal(id);
+        }
+        imp.language_choices.replace(choices);
+        let shown = (0..list.n_items()).filter_map(|i| list.string(i));
+        if !shown.eq(names.iter().map(String::as_str)) {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            list.splice(0, list.n_items(), &names);
+        }
+        if let Some(position) = position {
+            row.set_selected(position);
+        }
+        if let Some(id) = handler.as_ref() {
+            row.unblock_signal(id);
+        }
+    }
+
     fn setup_icon(&self) {
         self.set_icon_name(Some("com.roamkey.RoamKey"));
     }
@@ -619,7 +896,7 @@ impl Window {
 
     pub(super) fn update_port(&self, port: u16, msg: Option<String>) {
         if let Some(msg) = msg {
-            self.show_toast(msg.as_str());
+            self.show_toast(&tr!("settings-port-failed", detail = msg));
         }
         self.imp().set_port(port);
     }
@@ -860,16 +1137,20 @@ impl Window {
     pub(super) fn set_suppressed_apps(&self, apps: Vec<String>) {
         let imp = self.imp();
         imp.suppressed_apps.replace(apps.clone());
-        let count = apps.len();
-        let subtitle = match count {
-            0 => "0 apps".to_owned(),
-            1 => "1 app".to_owned(),
-            n => format!("{n} apps"),
-        };
-        imp.clipboard_privacy_row.set_subtitle(&subtitle);
+        self.show_suppressed_apps_count();
         if let Some(window) = imp.clipboard_privacy_window.borrow().as_ref() {
             window.set_apps(apps);
         }
+    }
+
+    fn show_suppressed_apps_count(&self) {
+        let imp = self.imp();
+        let n = imp.suppressed_apps.borrow().len();
+        imp.clipboard_privacy_row
+            .set_subtitle(&glib::markup_escape_text(&tr!(
+                "settings-apps-count",
+                n = n
+            )));
     }
 
     /// Show (or re-present) the clipboard-privacy modal, populating
@@ -1018,8 +1299,7 @@ impl Window {
     /// Show text that is already valid Pango markup (callers must escape
     /// any peer-controlled parts).
     pub(super) fn show_toast_markup(&self, markup: &str) {
-        let toast = adw::Toast::new(markup);
-        self.add_toast(toast);
+        self.add_toast(crate::main_window::wrapping_toast(markup));
     }
 
     pub(super) fn add_toast(&self, toast: adw::Toast) {
@@ -1127,12 +1407,18 @@ impl Window {
         if let Some(id) = handler_id.as_ref() {
             scale.unblock_signal(id);
         }
-        let label = if threshold == 0 {
-            "Disabled".to_string()
+        self.show_release_threshold(threshold);
+    }
+
+    /// Show the value next to the slider.
+    fn show_release_threshold(&self, threshold: u32) {
+        let imp = self.imp();
+        imp.release_threshold.set(threshold);
+        imp.release_threshold_value.set_label(&if threshold == 0 {
+            tr!("settings-threshold-disabled")
         } else {
-            format!("{threshold} px")
-        };
-        imp.release_threshold_value.set_label(&label);
+            tr!("settings-threshold-px", n = threshold)
+        });
     }
 
     #[cfg(target_os = "macos")]
@@ -1174,21 +1460,22 @@ impl Window {
 
     #[cfg(target_os = "macos")]
     fn update_macos_warning_row_text(&self) {
-        let row = &self.imp().capture_status_row;
-        let button = &self.imp().input_capture_button;
+        let row = &*self.imp().capture_status_row;
+        let button = &*self.imp().input_capture_content;
 
+        // Binding replaces the texts bound before.
         if crate::macos_privacy::accessibility_granted() {
             // AX granted but capture/emulation still off → the backends
             // were created without permission and need a fresh process to
             // re-initialize with the new grant in place.
-            row.set_title("Relaunch Required");
-            row.set_subtitle("Accessibility granted — restart to activate capture and emulation.");
-            set_button_content_label(button, "Relaunch");
+            i18n::bind(row, "title", "settings-relaunch-required-title");
+            i18n::bind(row, "subtitle", "settings-relaunch-required-hint");
+            i18n::bind(button, "label", "settings-relaunch");
         } else {
             // AX missing → send the user to System Settings.
-            row.set_title("Input Capture Disabled");
-            row.set_subtitle("Grant accessibility permission to enable.");
-            set_button_content_label(button, "Grant");
+            i18n::bind(row, "title", "settings-capture-disabled-title");
+            i18n::bind(row, "subtitle", "settings-grant-hint");
+            i18n::bind(button, "label", "settings-grant");
         }
     }
 
@@ -1297,9 +1584,7 @@ impl Window {
                 if let Some(window) = imp.lock_recovery_window.borrow_mut().take() {
                     window.close();
                 }
-                self.show_toast(
-                    "Mac unlocked. Move across the configured screen edge to resume forwarding.",
-                );
+                self.show_toast(&tr!("settings-mac-unlocked"));
             }
             return;
         }
@@ -1333,21 +1618,29 @@ impl Window {
 /// names are escaped so they display literally. Window independent.
 fn file_transfer_notice_markup(notice: &roamkey_ipc::FileTransferNotice) -> String {
     use roamkey_ipc::FileTransferNotice;
-    match notice {
-        FileTransferNotice::PeerUnsupported { peer } => format!(
-            "\u{201c}{}\u{201d} doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working.",
-            glib::markup_escape_text(peer)
-        ),
-        FileTransferNotice::LocalUnsupported { source } => format!(
-            "{} copied files, but this device doesn't support file transfer yet.",
-            glib::markup_escape_text(source)
-        ),
-    }
+    let text = match notice {
+        FileTransferNotice::PeerUnsupported { peer } if peer.is_empty() => {
+            tr!("notify-peer-unsupported-no-name")
+        }
+        FileTransferNotice::PeerUnsupported { peer } => {
+            tr!("notify-peer-unsupported", name = peer.as_str())
+        }
+        FileTransferNotice::LocalUnsupported { source } if source.is_empty() => {
+            tr!("settings-local-unsupported-no-name")
+        }
+        FileTransferNotice::LocalUnsupported { source } => {
+            tr!("settings-local-unsupported", name = source.as_str())
+        }
+    };
+    glib::markup_escape_text(&text).into()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{NoticeHost, file_transfer_notice_markup, pick_notice_host};
+    use super::{
+        Choice, Language, NoticeHost, file_transfer_notice_markup, language_at, language_choices,
+        language_position, pick_notice_host,
+    };
     use roamkey_ipc::FileTransferNotice;
 
     fn peer(name: &str) -> String {
@@ -1388,13 +1681,44 @@ mod tests {
         ];
         for (raw, escaped) in cases {
             let p = peer(raw);
-            assert!(
-                p.starts_with(&format!("\u{201c}{escaped}\u{201d} doesn't")),
-                "{p}"
-            );
+            assert!(p.contains(escaped), "{p}");
             let l = local(raw);
-            assert!(l.starts_with(&format!("{escaped} copied files,")), "{l}");
+            assert!(l.contains(escaped), "{l}");
             assert!(!p.contains("<b>") && !p.contains("<a ") && !l.contains("<a "));
         }
+    }
+
+    #[test]
+    fn notice_without_a_name_is_a_sentence_of_its_own() {
+        for (text, key) in [
+            (peer(""), "notify-peer-unsupported-no-name"),
+            (local(""), "settings-local-unsupported-no-name"),
+        ] {
+            assert_eq!(text, gtk::glib::markup_escape_text(&crate::i18n::tr!(key)));
+        }
+    }
+
+    #[test]
+    fn language_list_maps_to_the_languages_it_offers() {
+        let usable = |l| !matches!(l, Language::ZhHant | Language::Hi);
+        let all = language_choices(|_| true, Choice::System);
+        let some = language_choices(usable, Choice::System);
+        // Stored, but this computer has no font for it.
+        let missing = Choice::Fixed(Language::Hi);
+        let with_missing = language_choices(usable, missing);
+        assert_eq!(all.len(), 1 + Language::ALL.len());
+        assert_eq!(some.len(), all.len() - 2);
+        assert_eq!(with_missing.len(), all.len() - 1);
+        for choices in [&all, &some, &with_missing] {
+            assert_eq!(choices[0], Choice::System);
+            for (i, choice) in choices.iter().enumerate() {
+                assert_eq!(language_position(choices, *choice), Some(i as u32));
+                assert_eq!(language_at(choices, i as u32), Some(*choice));
+            }
+            assert_eq!(language_at(choices, choices.len() as u32), None);
+            assert_eq!(language_at(choices, gtk::INVALID_LIST_POSITION), None);
+        }
+        assert_eq!(language_position(&some, missing), None);
+        assert!(!with_missing.contains(&Choice::Fixed(Language::ZhHant)));
     }
 }

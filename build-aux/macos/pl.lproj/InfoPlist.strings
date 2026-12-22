@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "RoamKey potrzebuje uprawnienia „Monitorowanie wprowadzania”, aby odczytywać działania klawiatury i myszy oraz przekazywać je do innych komputerów w Twojej sieci.";
+"NSAppleEventsUsageDescription" = "RoamKey używa Apple Events, aby przekazywać systemowi symulowane zdarzenia klawiatury i myszy.";

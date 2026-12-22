@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <interface>
 	<template class="ClientRow" parent="AdwExpanderRow">
-		<property name="title">Hostname</property>
 		<!-- enabled -->
 		<child type="prefix">
 			<object class="GtkSwitch" id="enable_switch">
 				<property name="valign">center</property>
 				<property name="halign">end</property>
-				<property name="tooltip-text" translatable="yes">Enable</property>
 			</object>
 		</child>
 		<child type="suffix">
@@ -17,7 +15,6 @@
 				<property name="icon-name">network-wired-symbolic</property>
 				<property name="valign">center</property>
 				<property name="halign">end</property>
-				<property name="tooltip-text" translatable="yes">Resolve host</property>
 			</object>
 		</child>
 		<child type="suffix">
@@ -26,9 +23,7 @@
 		</child>
 		<!-- hostname -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Hostname</property>
-				<property name="subtitle" translatable="yes">IP address or DNS hostname</property>
+			<object class="AdwActionRow" id="hostname_row">
 				<child>
 					<object class="GtkEntry" id="hostname">
 						<property name="xalign">0.5</property>
@@ -41,8 +36,7 @@
 		</child>
 		<!-- port -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Port</property>
+			<object class="AdwActionRow" id="port_row">
 				<child>
 					<object class="GtkEntry" id="port">
 						<property name="max-width-chars">5</property>
@@ -58,25 +52,14 @@
 		<!-- position -->
 		<child>
 			<object class="AdwComboRow" id="position">
-				<property name="title" translatable="yes">Position</property>
-				<property name="subtitle" translatable="yes">Where this device sits relative to your screen.</property>
 				<property name="model">
-					<object class="GtkStringList">
-						<items>
-							<item>Left</item>
-							<item>Right</item>
-							<item>Top</item>
-							<item>Bottom</item>
-						</items>
-					</object>
+					<object class="GtkStringList" id="position_options"/>
 				</property>
 			</object>
 		</child>
 		<!-- optional modifier-gated edge crossing -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Require Modifier to Cross</property>
-				<property name="subtitle" translatable="yes">Keep this edge local unless the selected modifier is held.</property>
+			<object class="AdwActionRow" id="require_crossing_modifier_row">
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="require_crossing_modifier_switch">
@@ -87,39 +70,19 @@
 		</child>
 		<child>
 			<object class="AdwComboRow" id="crossing_modifier_combo">
-				<property name="title" translatable="yes">Crossing Modifier</property>
-				<property name="subtitle" translatable="yes">Either the left or right key will allow the crossing.</property>
 				<property name="model">
-					<object class="GtkStringList">
-						<items>
-							<item translatable="yes">Control</item>
-							<item translatable="yes">Alt / Option</item>
-							<item translatable="yes">Shift</item>
-							<item translatable="yes">Super / Command / Windows</item>
-						</items>
-					</object>
+					<object class="GtkStringList" id="crossing_modifier_options"/>
 				</property>
 			</object>
 		</child>
 		<!-- connection address selector (multi-homed peers) -->
 		<child>
 			<object class="AdwComboRow" id="address_select">
-				<property name="title" translatable="yes">Connection Address</property>
-				<property name="subtitle" translatable="yes">Auto races all addresses; Fastest sticks to the lowest-latency one; or pin a specific address on this network.</property>
-				<property name="model">
-					<object class="GtkStringList">
-						<items>
-							<item translatable="yes">Auto</item>
-						</items>
-					</object>
-				</property>
 			</object>
 		</child>
 		<!-- macOS outgoing modifier alias (hidden by Rust on other OSes) -->
 		<child>
 			<object class="AdwActionRow" id="command_as_ctrl_row">
-				<property name="title" translatable="yes">Use Command as Control</property>
-				<property name="subtitle" translatable="yes">Send Command as Control when this Mac controls this peer. Useful for Windows and Linux peers.</property>
 				<!-- non-activatable so a click on the row doesn't
 				     collapse the surrounding AdwExpanderRow; the inner
 				     GtkSwitch handles its own clicks. -->
@@ -133,9 +96,7 @@
 		</child>
 		<!-- clipboard send toggle -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Share Clipboard With This Peer</property>
-				<property name="subtitle" translatable="yes">When you copy text on this device, send it to this peer.</property>
+			<object class="AdwActionRow" id="clipboard_send_row">
 				<!-- non-activatable so a click on the row doesn't
 				     collapse the surrounding AdwExpanderRow; the inner
 				     GtkSwitch handles its own clicks. -->
@@ -149,9 +110,7 @@
 		</child>
 		<!-- clipboard receive toggle (reverse direction) -->
 		<child>
-			<object class="AdwActionRow">
-				<property name="title" translatable="yes">Accept Clipboard From This Peer</property>
-				<property name="subtitle" translatable="yes">When this peer sends its copied text back over this connection, paste it into this device's clipboard. The peer must enable sending for this device.</property>
+			<object class="AdwActionRow" id="clipboard_receive_row">
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="clipboard_receive_switch">
@@ -163,8 +122,6 @@
 		<!-- file send toggle -->
 		<child>
 			<object class="AdwActionRow" id="file_send_row">
-				<property name="title" translatable="yes">Send files</property>
-				<property name="subtitle" translatable="yes">Files you copy or drag on this device can be sent to this peer.</property>
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="file_send_switch">
@@ -176,8 +133,6 @@
 		<!-- file receive toggle -->
 		<child>
 			<object class="AdwActionRow" id="file_receive_row">
-				<property name="title" translatable="yes">Receive files</property>
-				<property name="subtitle" translatable="yes">Files this peer copies or drags can be received on this device. Dropping files into other apps' windows is experimental.</property>
 				<property name="activatable">false</property>
 				<child type="suffix">
 					<object class="GtkSwitch" id="file_receive_switch">
@@ -189,7 +144,6 @@
 		<!-- delete button -->
 		<child>
 			<object class="AdwActionRow" id="delete_row">
-				<property name="title">Delete This Client</property>
 				<child>
 					<object class="GtkButton" id="delete_button">
 						<signal name="activate" handler="handle_client_delete" object="delete_row" swapped="true"/>

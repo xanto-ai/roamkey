@@ -140,7 +140,7 @@ impl Display for CaptureEvent {
             } => write!(f, "begin capture @ ({x}, {y})"),
             CaptureEvent::Input(e) => write!(f, "{e}"),
             #[cfg(any(target_os = "macos", windows))]
-            CaptureEvent::FileDrop { .. } => write!(f, "文件落下"),
+            CaptureEvent::FileDrop { .. } => write!(f, "file drop"),
             CaptureEvent::AutoRelease => write!(f, "auto-release"),
             CaptureEvent::HostInputState(state) => write!(f, "host input {state:?}"),
             CaptureEvent::EdgeReport {

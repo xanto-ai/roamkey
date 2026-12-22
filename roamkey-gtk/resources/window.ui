@@ -5,7 +5,6 @@
   <template class="RoamKeyWindow" parent="AdwApplicationWindow">
     <property name="default-width">600</property>
     <property name="default-height">720</property>
-    <property name="title" translatable="yes">Settings</property>
     <property name="show-menubar">True</property>
     <property name="content">
       <object class="GtkBox">
@@ -40,18 +39,14 @@
                     <property name="margin-bottom">36</property>
                     <child>
                       <object class="AdwPreferencesGroup" id="capture_emulation_group">
-                      <property name="title" translatable="yes">Capture / Emulation Status</property>
                         <child>
                           <object class="AdwActionRow" id="capture_status_row">
-                            <property name="title">Input Capture Disabled</property>
-                            <property name="subtitle">Required for outgoing and incoming connections.</property>
                             <property name="icon-name">dialog-warning-symbolic</property>
                             <child>
                               <object class="GtkButton" id="input_capture_button">
                                 <property name="child">
-                                  <object class="AdwButtonContent">
+                                  <object class="AdwButtonContent" id="input_capture_content">
                                     <property name="icon-name">object-rotate-right-symbolic</property>
-                                    <property name="label" translatable="yes">Reenable</property>
                                   </object>
                                 </property>
                                 <signal name="clicked" handler="handle_capture" swapped="true"/>
@@ -69,15 +64,12 @@
                         </child>
                         <child>
                           <object class="AdwActionRow" id="emulation_status_row">
-                            <property name="title">Input Emulation Disabled</property>
-                            <property name="subtitle">Required for incoming connections.</property>
                             <property name="icon-name">dialog-warning-symbolic</property>
                             <child>
                               <object class="GtkButton" id="input_emulation_button">
                                 <property name="child">
-                                  <object class="AdwButtonContent">
+                                  <object class="AdwButtonContent" id="input_emulation_content">
                                     <property name="icon-name">object-rotate-right-symbolic</property>
-                                    <property name="label" translatable="yes">Reenable</property>
                                   </object>
                                 </property>
                                 <property name="valign">center</property>
@@ -98,8 +90,7 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">General</property>
+                      <object class="AdwPreferencesGroup" id="general_group">
                         <!--
                         <child>
                           <object class="AdwActionRow">
@@ -114,8 +105,10 @@
                         </child>
                         -->
                         <child>
-                          <object class="AdwActionRow">
-                            <property name="title">Hostname &#38;amp; Port</property>
+                          <object class="AdwComboRow" id="language_row"/>
+                        </child>
+                        <child>
+                          <object class="AdwActionRow" id="hostname_port_row">
                             <child>
                               <object class="GtkButton" id="copy-hostname-button">
                                     <!--<property name="icon-name">edit-copy-symbolic</property>-->
@@ -126,7 +119,6 @@
                                     <property name="spacing">30</property>
                                     <child>
                                       <object class="GtkLabel" id="hostname_label">
-                                        <property name="label">&lt;span font_style=&quot;italic&quot; font_weight=&quot;light&quot; foreground=&quot;darkgrey&quot;&gt;could not determine hostname&lt;/span&gt;</property>
                                         <property name="use-markup">true</property>
                                         <property name="valign">center</property>
                                       </object>
@@ -179,7 +171,6 @@
                         </child>
                         <child>
                           <object class="AdwActionRow" id="fingerprint_row">
-                            <property name="title">Certificate Fingerprint</property>
                             <property name="icon-name">auth-fingerprint-symbolic</property>
                             <child>
                               <object class="GtkButton" id="copy-fingerprint-button">
@@ -192,8 +183,6 @@
                         </child>
                         <child>
                           <object class="AdwActionRow" id="launch_at_login_row">
-                            <property name="title" translatable="yes">Launch at login</property>
-                            <property name="subtitle" translatable="yes">Start RoamKey in the background when you sign in</property>
                             <property name="activatable">false</property>
                             <child type="suffix">
                               <object class="GtkSwitch" id="launch_at_login_switch">
@@ -205,16 +194,11 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Outgoing Auto-Release</property>
-                        <property name="description" translatable="yes">Fallback release when the peer can't tell us the cursor reached its edge — typically because the peer's screen is locked. No effect on peers that release themselves; the cursor-release keybind still works either way.</property>
+                      <object class="AdwPreferencesGroup" id="auto_release_group">
                         <child>
                           <object class="AdwActionRow" id="release_threshold_row">
-                            <property name="title" translatable="yes">Release Threshold</property>
-                            <property name="subtitle" translatable="yes">Pixels of wall-press past the entry edge before auto-release fires.</property>
                             <child type="suffix">
                               <object class="GtkLabel" id="release_threshold_value">
-                                <property name="label">Disabled</property>
                                 <property name="valign">center</property>
                                 <property name="width-chars">8</property>
                                 <property name="xalign">1.0</property>
@@ -233,6 +217,9 @@
                             <property name="draw-value">false</property>
                             <property name="round-digits">0</property>
                             <property name="margin-top">12</property>
+                            <!-- end-centred mark text ("Désactivé") sticks out up to ~15px -->
+                            <property name="margin-start">20</property>
+                            <property name="margin-end">20</property>
                             <property name="adjustment">
                               <object class="GtkAdjustment" id="release_threshold_adjustment">
                                 <property name="lower">0</property>
@@ -242,27 +229,18 @@
                                 <property name="value">0</property>
                               </object>
                             </property>
-                            <marks>
-                              <mark value="0" position="bottom">off</mark>
-                              <mark value="50" position="bottom">50</mark>
-                              <mark value="100" position="bottom">100</mark>
-                              <mark value="200" position="bottom">200</mark>
-                              <mark value="500" position="bottom">500</mark>
-                            </marks>
                           </object>
                         </child>
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Outgoing Connections</property>
+                      <object class="AdwPreferencesGroup" id="outgoing_group">
                         <property name="header-suffix">
                           <object class="GtkButton">
                             <signal name="clicked" handler="handle_add_client_pressed" swapped="true"/>
                             <property name="child">
-                              <object class="AdwButtonContent">
+                              <object class="AdwButtonContent" id="add_client_content">
                                 <property name="icon-name">list-add-symbolic</property>
-                                <property name="label" translatable="yes">Add</property>
                               </object>
                             </property>
                           <style>
@@ -275,8 +253,6 @@
                             <property name="selection-mode">none</property>
                             <child type="placeholder">
                               <object class="AdwActionRow" id="client_placeholder">
-                                <property name="title">No Connections</property>
-                                <property name="subtitle">Add a new client via the + button.</property>
                               </object>
                             </child>
                             <style>
@@ -287,15 +263,13 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Incoming Connections</property>
+                      <object class="AdwPreferencesGroup" id="incoming_group">
                         <property name="header-suffix">
                           <object class="GtkButton">
                             <signal name="clicked" handler="handle_add_cert_fingerprint" swapped="true"/>
                             <property name="child">
-                              <object class="AdwButtonContent">
+                              <object class="AdwButtonContent" id="authorize_content">
                                 <property name="icon-name">auth-fingerprint-symbolic</property>
-                                <property name="label" translatable="yes">Authorize</property>
                               </object>
                             </property>
                             <style>
@@ -326,8 +300,6 @@
                             <property name="selection-mode">none</property>
                             <child type="placeholder">
                               <object class="AdwActionRow" id="authorized_placeholder">
-                                <property name="title">No Devices Registered</property>
-                                <property name="subtitle">Authorize a new device via the "Authorize" button.</property>
                               </object>
                             </child>
                             <style>
@@ -338,13 +310,9 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Network Discovery</property>
-                        <property name="description" translatable="yes">Advertise (and consume) Bonjour records so peers can pick the OS-preferred interface on multi-homed hosts. Turn off on networks where mDNS multicast is firewalled.</property>
+                      <object class="AdwPreferencesGroup" id="discovery_group">
                         <child>
                           <object class="AdwActionRow" id="mdns_discovery_row">
-                            <property name="title" translatable="yes">mDNS Discovery</property>
-                            <property name="subtitle" translatable="yes">Use _roamkey._udp.local. for service order hints.</property>
                             <child type="suffix">
                               <object class="GtkSwitch" id="mdns_discovery_switch">
                                 <property name="valign">center</property>
@@ -355,16 +323,11 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Clipboard Privacy</property>
-                        <property name="description" translatable="yes">Apps in this list never share their clipboard with peers — useful for password managers and other tools whose clipboard you don't want syncing.</property>
+                      <object class="AdwPreferencesGroup" id="clipboard_privacy_group">
                         <child>
                           <object class="AdwActionRow" id="clipboard_privacy_row">
-                            <property name="title" translatable="yes">Suppressed Apps</property>
-                            <property name="subtitle" translatable="yes">0 apps</property>
                             <child type="suffix">
                               <object class="GtkButton" id="clipboard_privacy_button">
-                                <property name="label" translatable="yes">Manage</property>
                                 <property name="valign">center</property>
                                 <style>
                                   <class name="flat"/>
@@ -376,18 +339,13 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">Release Shortcut</property>
-                        <property name="description" translatable="yes">Hold this chord to release the cursor back to this host while another peer has captured it. Click the chip and press a new combination to change it.</property>
+                      <object class="AdwPreferencesGroup" id="shortcut_group">
                         <child>
                           <object class="AdwActionRow" id="release_shortcut_row">
-                            <property name="title" translatable="yes">Release Mouse</property>
-                            <property name="subtitle" translatable="yes">Default: Ctrl + Shift + Alt + Super.</property>
                             <property name="activatable-widget">release_shortcut_button</property>
                             <child type="suffix">
                               <object class="GtkButton" id="release_shortcut_button">
                                 <property name="valign">center</property>
-                                <property name="tooltip-text" translatable="yes">Click and press a key combination to set the release chord. Escape cancels.</property>
                                 <child>
                                   <object class="GtkLabel" id="release_shortcut_label">
                                     <property name="use-markup">true</property>
@@ -404,17 +362,14 @@
                       </object>
                     </child>
                     <child>
-                      <object class="AdwPreferencesGroup">
-                        <property name="title" translatable="yes">About</property>
+                      <object class="AdwPreferencesGroup" id="about_group">
                         <child>
                           <object class="AdwActionRow" id="about_version_row">
-                            <property name="title" translatable="yes">Version</property>
                             <property name="subtitle">—</property>
                             <child type="suffix">
                               <object class="GtkButton" id="about_copy_button">
                                 <property name="icon-name">edit-copy-symbolic</property>
                                 <property name="valign">center</property>
-                                <property name="tooltip-text" translatable="yes">Copy full version details</property>
                                 <signal name="clicked" handler="handle_copy_version" swapped="true"/>
                                 <style>
                                   <class name="flat"/>
@@ -425,13 +380,11 @@
                         </child>
                         <child>
                           <object class="AdwActionRow" id="about_build_row">
-                            <property name="title" translatable="yes">Built</property>
                             <property name="subtitle">—</property>
                           </object>
                         </child>
                         <child>
                           <object class="AdwActionRow" id="about_source_row">
-                            <property name="title" translatable="yes">Source</property>
                             <property name="subtitle">—</property>
                             <property name="activatable">true</property>
                             <signal name="activated" handler="handle_open_source" swapped="true"/>

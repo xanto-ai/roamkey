@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "RoamKey ha bisogno dell’accesso a “Monitoraggio input” per acquisire gli input di tastiera e mouse e inoltrarli ai computer remoti della tua rete.";
+"NSAppleEventsUsageDescription" = "RoamKey usa Apple Events per consegnare al sistema eventi di tastiera e mouse sintetizzati.";

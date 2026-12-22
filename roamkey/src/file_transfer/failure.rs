@@ -6,7 +6,10 @@
 use std::fmt;
 use std::io;
 
+use roamkey_i18n::{FluentArgs, Language, translate_in};
+
 use super::names;
+use crate::notify::peer_text;
 
 /// Failure category shown to the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -318,7 +321,8 @@ impl Reason {
 }
 
 // Notification bodies (contracts section 8). They never go through a
-// shell or script parser; names are shown verbatim.
+// shell or script parser; names are shown verbatim. The language is a
+// parameter so that a notice and its L11 record always agree on it.
 
 pub(crate) const WINDOWS_NOTICE_MAX_UTF16: usize = 255;
 pub(crate) const MACOS_NOTICE_MAX_UTF16: usize = 200;
@@ -332,89 +336,93 @@ pub(crate) fn notice_limit() -> usize {
     }
 }
 
-/// Peer name for a sentence; an unknown peer reads as "another computer".
-fn peer_phrase(peer: &str) -> String {
-    if peer.is_empty() {
-        "another computer".to_owned()
-    } else {
-        format!("\u{201c}{peer}\u{201d}")
+/// What a notice is about.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Subject {
+    /// The contents aren't known (yet).
+    #[default]
+    Unknown,
+    /// Name of a single entry, without quotation marks.
+    Named(String),
+    /// Number of entries.
+    Count(u32),
+}
+
+impl Subject {
+    /// The variables of a message that branches on `$count`.
+    fn args(&self) -> FluentArgs<'_> {
+        let mut args = FluentArgs::new();
+        let count = match self {
+            Self::Unknown => 0,
+            Self::Named(name) => {
+                args.set("what", name.as_str());
+                1
+            }
+            Self::Count(n) => *n,
+        };
+        args.set("count", count);
+        args
     }
 }
 
-/// Notice for the failed transfer `e`. `subject` is the quoted name or
-/// "N items", `peer` the display name.
-pub(crate) fn failure_text(e: &io::Error, peer: &str, subject: &str) -> String {
+fn text(lang: Language, key: &str, args: FluentArgs) -> String {
+    translate_in(lang, key, Some(&args))
+}
+
+/// Notice for the failed transfer `e`. `peer` is the display name of the
+/// other computer, empty if unknown.
+pub(crate) fn failure_text(e: &io::Error, peer: &str, subject: &Subject, lang: Language) -> String {
     let reason = reason_of(e);
     if !files_kept(e) {
-        if let Some(text) = reason.and_then(|r| discarded_text(r, subject)) {
-            return text;
+        if let Some(key) = reason.and_then(discarded_key) {
+            return text(lang, key, subject.args());
         }
     }
-    text_for(classify(e), reason, peer, subject)
+    text_for(classify(e), reason, peer, subject, lang)
 }
 
 /// Texts for drops on an app whose files are gone afterwards (macOS).
-fn discarded_text(reason: Reason, subject: &str) -> Option<String> {
-    let why = match reason {
-        Reason::MovedAway => {
-            "the app did not take it, and the cursor had left the drop position. Drag it in again"
-        }
-        Reason::InputChanged => {
-            "a click, key press or window change happened during the transfer. Drag it in again"
-        }
-        Reason::NotAccepted => {
-            "the app did not confirm receiving it. Check it before you try again"
-        }
-        _ => return None,
-    };
-    Some(format!("Did not put {subject} into the app: {why}"))
+fn discarded_key(reason: Reason) -> Option<&'static str> {
+    match reason {
+        Reason::MovedAway => Some("notify-discarded-moved-away"),
+        Reason::InputChanged => Some("notify-discarded-input-changed"),
+        Reason::NotAccepted => Some("notify-discarded-not-accepted"),
+        _ => None,
+    }
 }
 
-fn text_for(kind: FailureKind, reason: Option<Reason>, peer: &str, subject: &str) -> String {
-    const SAVED: &str = "The files were saved to the receive folder";
-    match (kind, reason) {
-        (FailureKind::ConnectionLost, _) => format!(
-            "Did not receive {subject}: the connection to {} was lost",
-            peer_phrase(peer)
-        ),
-        (FailureKind::NoSpace, _) => {
-            format!("Did not receive {subject}: this computer is out of space")
+fn text_for(
+    kind: FailureKind,
+    reason: Option<Reason>,
+    peer: &str,
+    subject: &Subject,
+    lang: Language,
+) -> String {
+    let key = match (kind, reason) {
+        (FailureKind::ConnectionLost, _) => {
+            let keys = [
+                "notify-failed-connection-lost",
+                "notify-failed-connection-lost-no-name",
+            ];
+            return peer_text(lang, keys, peer, subject.args());
         }
-        (FailureKind::NotWritable, _) => {
-            "Can't drop into this folder: no permission to write there".to_owned()
+        (FailureKind::NoSpace, _) => "notify-failed-no-space",
+        (FailureKind::NotWritable, _) => "notify-failed-not-writable",
+        (FailureKind::CannotDropHere, Some(Reason::MovedAway)) => "notify-failed-moved-away",
+        (FailureKind::CannotDropHere, Some(Reason::InputChanged)) => "notify-failed-input-changed",
+        (FailureKind::CannotDropHere, _) => "notify-failed-cannot-drop",
+        (FailureKind::NotAccepted, _) => "notify-failed-not-accepted",
+        (FailureKind::TargetElevated, _) => "notify-failed-elevated",
+        (FailureKind::PathTooLong, _) => "notify-failed-path-too-long",
+        (FailureKind::Other, Some(Reason::ContainsLink)) => "notify-failed-contains-link",
+        (FailureKind::Other, Some(Reason::ReturnLost)) => "notify-failed-return-lost",
+        (FailureKind::Other, Some(Reason::NotSent)) => {
+            let keys = ["notify-failed-not-sent", "notify-failed-not-sent-no-name"];
+            return peer_text(lang, keys, peer, subject.args());
         }
-        (FailureKind::CannotDropHere, Some(Reason::MovedAway)) => {
-            format!("The cursor left the drop position, so nothing was put into the app. {SAVED}")
-        }
-        (FailureKind::CannotDropHere, Some(Reason::InputChanged)) => format!(
-            "A click, key press or window change happened during the transfer, so nothing was put into the app. {SAVED}"
-        ),
-        (FailureKind::CannotDropHere, _) => {
-            format!("Files can't be dropped here. {SAVED}")
-        }
-        (FailureKind::NotAccepted, _) => format!(
-            "The app did not confirm receiving the files. {SAVED}; check it and drag them in again"
-        ),
-        (FailureKind::TargetElevated, _) => {
-            format!("This window runs as administrator and can't take a drop. {SAVED}")
-        }
-        (FailureKind::PathTooLong, _) => {
-            format!("Did not receive {subject}: the destination path is too long")
-        }
-        (FailureKind::Other, Some(Reason::ContainsLink)) => format!(
-            "Did not transfer {subject}: it contains symbolic links, which dragging can't carry. Use copy and paste instead"
-        ),
-        (FailureKind::Other, Some(Reason::ReturnLost)) => format!(
-            "Did not receive {subject} dragged back to this computer. Drag again, or use copy and paste"
-        ),
-        (FailureKind::Other, Some(Reason::NotSent)) => format!(
-            "Did not send {subject} to {}: it is not connected, or sending files to it is turned off",
-            peer_phrase(peer)
-        ),
-        (FailureKind::Other, _) => {
-            format!("Did not receive {subject}: see the RoamKey log for details")
-        }
-    }
+        (FailureKind::Other, _) => "notify-failed-other",
+    };
+    text(lang, key, subject.args())
 }
 
 fn size_text(bytes: u64) -> String {
@@ -432,55 +440,56 @@ fn size_text(bytes: u64) -> String {
 }
 
 /// Large transfer started. Pastes know the size; drags do not.
-pub(crate) fn receiving_text(peer: &str, subject: &str, bytes: Option<u64>) -> String {
-    let from = peer_phrase(peer);
-    match bytes {
-        Some(b) => format!("Receiving {subject} from {from} ({})\u{2026}", size_text(b)),
-        None => format!("Receiving {subject} from {from}\u{2026}"),
-    }
+pub(crate) fn receiving_text(
+    peer: &str,
+    subject: &Subject,
+    bytes: Option<u64>,
+    lang: Language,
+) -> String {
+    let mut args = subject.args();
+    let keys = match bytes {
+        Some(b) => {
+            args.set("size", size_text(b));
+            ["notify-receiving-sized", "notify-receiving-sized-no-name"]
+        }
+        None => ["notify-receiving", "notify-receiving-no-name"],
+    };
+    peer_text(lang, keys, peer, args)
 }
 
-pub(crate) fn paste_ready_text(subject: &str) -> String {
-    format!("{subject} is ready. Press paste again to paste it")
+pub(crate) fn paste_ready_text(subject: &Subject, lang: Language) -> String {
+    text(lang, "notify-paste-ready", subject.args())
 }
 
 /// Shown on the source computer when reading a file failed mid-send.
-pub(crate) fn send_failed_text(subject: &str) -> String {
-    format!("Did not send {subject}: the file could not be read or changed while sending")
+pub(crate) fn send_failed_text(subject: &Subject, lang: Language) -> String {
+    text(lang, "notify-send-failed", subject.args())
 }
 
-fn links(count: u32) -> String {
-    if count == 1 {
-        "1 link was".to_owned()
-    } else {
-        format!("{count} links were")
-    }
+fn count_text(lang: Language, key: &str, count: usize) -> String {
+    let mut args = FluentArgs::new();
+    args.set("count", count);
+    text(lang, key, args)
 }
 
 /// Windows receiving a paste (D15). `others`: something else was received.
-pub(crate) fn links_skipped_text(count: u32, others: bool) -> String {
-    let rest = if others {
-        "; the other files were received"
+pub(crate) fn links_skipped_text(count: u32, others: bool, lang: Language) -> String {
+    let key = if others {
+        "notify-links-skipped-rest"
     } else {
-        ""
+        "notify-links-skipped"
     };
-    format!(
-        "{} not transferred (symbolic links can't be sent to Windows){rest}",
-        links(count)
-    )
+    count_text(lang, key, count as usize)
 }
 
 /// Windows as the source of a paste, shown on the source (D15).
-pub(crate) fn links_not_sent_text(count: u32, others: bool) -> String {
-    let rest = if others {
-        "; the other files were sent"
+pub(crate) fn links_not_sent_text(count: u32, others: bool, lang: Language) -> String {
+    let key = if others {
+        "notify-links-not-sent-rest"
     } else {
-        ""
+        "notify-links-not-sent"
     };
-    format!(
-        "{} not sent (symbolic links and junctions can't be sent to other computers){rest}",
-        links(count)
-    )
+    count_text(lang, key, count as usize)
 }
 
 fn utf16_len(s: &str) -> usize {
@@ -517,23 +526,45 @@ fn short_name(path: &str) -> String {
     format!("{head}\u{2026}{}", tail.into_iter().collect::<String>())
 }
 
-fn more_line(more: usize) -> String {
-    format!("and {more} more; see the RoamKey log for the full list")
-}
-
 /// Rename notice that fits `limit` UTF-16 units (contracts section 8).
 /// Returns the text, how many renames it lists and how many it leaves out.
-pub(crate) fn renamed_text(renames: &[names::Rename], limit: usize) -> (String, u32, u32) {
+pub(crate) fn renamed_text(
+    renames: &[names::Rename],
+    limit: usize,
+    lang: Language,
+) -> (String, u32, u32) {
     let total = renames.len();
-    let mut text = if total == 1 {
-        "1 name can't be used on this computer and was renamed:".to_owned()
-    } else {
-        format!("{total} names can't be used on this computer and were renamed:")
+    let head = count_text(lang, "notify-renamed-head", total);
+    let item = |i: usize| {
+        let mut args = FluentArgs::new();
+        args.set("from", short_name(&renames[i].from));
+        args.set("to", short_name(&renames[i].to));
+        text(lang, "notify-renamed-item", args)
     };
-    let mut listed = 0u32;
-    for (i, r) in renames.iter().enumerate() {
-        let item = format!("{} \u{2192} {}", short_name(&r.from), short_name(&r.to));
-        let remaining = total - i - 1;
+    let more = |more| count_text(lang, "notify-renamed-more", more);
+    let more_short = |more| count_text(lang, "notify-renamed-more-short", more);
+    let (text, listed) = match fit_lines(&head, total, item, more, limit) {
+        // Rather a short last line than no name at all.
+        (_, 0) => fit_lines(&head, total, item, more_short, limit),
+        fitted => fitted,
+    };
+    (text, listed as u32, (total - listed) as u32)
+}
+
+/// `head` and as many of the `total` items as fit into `limit`, followed by
+/// a line about the rest. Returns the text and the number of items in it.
+fn fit_lines(
+    head: &str,
+    total: usize,
+    item: impl Fn(usize) -> String,
+    more_line: impl Fn(usize) -> String,
+    limit: usize,
+) -> (String, usize) {
+    let mut text = head.to_owned();
+    let mut listed = 0;
+    while listed < total {
+        let item = item(listed);
+        let remaining = total - listed - 1;
         let tail = if remaining > 0 {
             1 + utf16_len(&more_line(remaining))
         } else {
@@ -546,12 +577,11 @@ pub(crate) fn renamed_text(renames: &[names::Rename], limit: usize) -> (String, 
         text.push_str(&item);
         listed += 1;
     }
-    let more = total - listed as usize;
-    if more > 0 {
+    if listed < total {
         text.push('\n');
-        text.push_str(&more_line(more));
+        text.push_str(&more_line(total - listed));
     }
-    (text, listed, more as u32)
+    (text, listed)
 }
 
 #[cfg(test)]
@@ -559,6 +589,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
+    use roamkey_i18n::Language::En;
 
     const ALL: [(Reason, io::ErrorKind, FailureKind); 10] = [
         (
@@ -757,6 +788,148 @@ mod tests {
         );
     }
 
+    fn named() -> Subject {
+        Subject::Named("a.txt".into())
+    }
+
+    /// Every notice about `subject` and `peer`.
+    fn notices(peer: &str, subject: &Subject, lang: Language) -> Vec<String> {
+        let kinds = [
+            io::ErrorKind::BrokenPipe,
+            io::ErrorKind::StorageFull,
+            io::ErrorKind::PermissionDenied,
+            io::ErrorKind::Other,
+        ];
+        let errors = (ALL.iter().map(|(r, ..)| error(*r)))
+            .chain(ALL.iter().map(|(r, ..)| discarded(*r)))
+            .chain(kinds.map(io::Error::from));
+        let mut texts: Vec<String> = errors
+            .map(|e| failure_text(&e, peer, subject, lang))
+            .collect();
+        for bytes in [None, Some(10), Some(3 << 29)] {
+            texts.push(receiving_text(peer, subject, bytes, lang));
+        }
+        texts.push(paste_ready_text(subject, lang));
+        texts.push(send_failed_text(subject, lang));
+        texts
+    }
+
+    /// The current English texts, so that none changes by accident. Some were
+    /// reworded when they moved to `notify.ftl`.
+    const ENGLISH: &[&str] = &[
+        "Files can't be dropped here. The files were saved to the receive folder",
+        "The app did not confirm receiving the files. They were saved to the receive folder. Check the app, then drag them in again if needed",
+        "The cursor left the drop position, so nothing was put into the app. The files were saved to the receive folder",
+        "A click, key press or window change happened during the transfer, so nothing was put into the app. The files were saved to the receive folder",
+        "This window runs as administrator and can't take a drop. The files were saved to the receive folder",
+        "Can't drop into this folder: no permission to write there",
+        "Did not put WHAT into the app: the app did not confirm receiving THEM. Check the app before you try again",
+        "Did not put WHAT into the app: the app did not take THEM, and the cursor had left the drop position. Drag THEM in again",
+        "Did not put WHAT into the app: a click, key press or window change happened during the transfer. Drag THEM in again",
+        "Did not receive WHAT: the destination path is too long",
+        "Did not transfer WHAT: THEY symbolic links, which dragging can't carry. Use copy and paste instead",
+        "Did not receive WHAT: see the RoamKey log for details",
+        "Did not receive WHAT dragged back to this computer. Drag again, or use copy and paste",
+        "Did not send WHAT to PEER: that computer is not connected, or sending files to it is turned off",
+        "Did not receive WHAT: the connection to PEER was lost",
+        "Did not receive WHAT: this computer is out of space",
+        "Receiving WHAT from PEER\u{2026}",
+        "Receiving WHAT from PEER (10 B)\u{2026}",
+        "Receiving WHAT from PEER (1.5 GB)\u{2026}",
+        "READY",
+        "Did not send WHAT: a file could not be read, or it changed while being sent",
+    ];
+
+    #[test]
+    fn english_notices_match_the_expected_texts() {
+        // Wording that follows the number: what, them, they + verb, paste-ready.
+        for (subject, what, them, they, ready) in [
+            (
+                Subject::Unknown,
+                "the files",
+                "them",
+                "they contain",
+                "The files are ready. Press paste again to paste them",
+            ),
+            (
+                named(),
+                "\u{201c}a.txt\u{201d}",
+                "it",
+                "it contains",
+                "\u{201c}a.txt\u{201d} is ready. Press paste again to paste it",
+            ),
+            (
+                Subject::Count(2),
+                "2 items",
+                "them",
+                "they contain",
+                "2 items are ready. Press paste again to paste them",
+            ),
+            (
+                Subject::Count(21),
+                "21 items",
+                "them",
+                "they contain",
+                "21 items are ready. Press paste again to paste them",
+            ),
+        ] {
+            for (peer, phrase) in [("Mac", "\u{201c}Mac\u{201d}"), ("", "another computer")] {
+                let expected: HashSet<String> = ENGLISH
+                    .iter()
+                    .map(|t| {
+                        t.replace("READY", ready)
+                            .replace("WHAT", what)
+                            .replace("THEM", them)
+                            .replace("THEY", they)
+                            .replace("PEER", phrase)
+                    })
+                    .collect();
+                let texts: HashSet<String> = notices(peer, &subject, En).into_iter().collect();
+                assert_eq!(texts, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn notices_name_the_files_and_the_computer_in_every_language() {
+        // The longest that can be shown; host names have up to 63 characters.
+        let (name, peer) = ("n".repeat(40), "p".repeat(63));
+        let subjects = [
+            Subject::Unknown,
+            Subject::Named(name.clone()),
+            Subject::Count(2),
+            Subject::Count(5),
+            Subject::Count(21),
+            Subject::Count(100),
+        ];
+        for lang in Language::ALL {
+            for subject in &subjects {
+                let what = match subject {
+                    Subject::Unknown => String::new(),
+                    Subject::Named(name) => name.clone(),
+                    Subject::Count(n) => n.to_string(),
+                };
+                for peer in [peer.as_str(), ""] {
+                    let texts = notices(peer, subject, lang);
+                    for (text, english) in texts.iter().zip(notices("PEER", subject, En)) {
+                        let place = format!("{} {subject:?} {text}", lang.tag());
+                        assert!(!text.contains(['{', '}', '$']), "{place}");
+                        assert!(utf16_len(text) <= WINDOWS_NOTICE_MAX_UTF16, "{place}");
+                        // Arabic may express 2 by the form of the noun.
+                        if english.contains(&what) && *subject != Subject::Count(2) {
+                            assert!(text.contains(&what), "{place}");
+                        }
+                        assert_eq!(
+                            text.contains("ppp"),
+                            !peer.is_empty() && english.contains("PEER"),
+                            "{place}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_kind_has_its_own_text() {
         use FailureKind::*;
@@ -770,26 +943,19 @@ mod tests {
             PathTooLong,
             Other,
         ];
-        let mut seen = HashSet::new();
-        for k in kinds {
-            let t = text_for(k, None, "Mac", "\u{201c}a.txt\u{201d}");
-            assert!(!t.is_empty());
-            assert!(seen.insert(t), "{k:?} repeats another text");
+        for lang in Language::ALL {
+            let mut seen = HashSet::new();
+            for k in kinds {
+                let t = text_for(k, None, "Mac", &named(), lang);
+                assert!(!t.is_empty());
+                assert!(seen.insert(t), "{lang:?} {k:?} repeats another text");
+            }
         }
-        assert_eq!(
-            text_for(ConnectionLost, None, "Mac", "\u{201c}a.txt\u{201d}"),
-            "Did not receive \u{201c}a.txt\u{201d}: the connection to \u{201c}Mac\u{201d} was lost"
-        );
-        assert!(text_for(ConnectionLost, None, "", "3 items").contains("another computer"));
-        assert_ne!(
-            text_for(CannotDropHere, Some(Reason::MovedAway), "", ""),
-            text_for(CannotDropHere, Some(Reason::InputChanged), "", "")
-        );
     }
 
     #[test]
     fn saved_files_are_mentioned_exactly_when_they_are_kept() {
-        let text = |e: &io::Error| failure_text(e, "Mac", "3 items");
+        let text = |e: &io::Error| failure_text(e, "Mac", &Subject::Count(3), En);
         for (reason, ..) in ALL {
             let e = error(reason);
             assert_eq!(files_kept(&e), reason.keeps_files(), "{reason:?}");
@@ -810,47 +976,36 @@ mod tests {
 
     #[test]
     fn a_refusal_by_the_peer_is_not_a_missing_permission_here() {
-        let t = failure_text(&error(Reason::PeerRefused), "Mac", "3 items");
+        let t = failure_text(&error(Reason::PeerRefused), "Mac", &named(), En);
         assert!(!t.contains("permission"), "{t}");
     }
 
     #[test]
-    fn contains_link_text_names_the_cause() {
-        assert_eq!(Reason::ContainsLink.kind(), FailureKind::Other);
-        let t = text_for(
-            FailureKind::Other,
-            Some(Reason::ContainsLink),
-            "Mac",
-            "3 items",
-        );
-        assert!(t.contains("symbolic links"), "{t}");
-        assert!(t.contains("copy and paste"), "{t}");
-        assert_ne!(t, text_for(FailureKind::Other, None, "Mac", "3 items"));
-    }
-
-    #[test]
-    fn receiving_text_with_and_without_size() {
-        assert_eq!(
-            receiving_text("Mac", "3 items", None),
-            "Receiving 3 items from \u{201c}Mac\u{201d}\u{2026}"
-        );
-        assert_eq!(
-            receiving_text("Mac", "3 items", Some(50 * 1024 * 1024)),
-            "Receiving 3 items from \u{201c}Mac\u{201d} (50.0 MB)\u{2026}"
-        );
-        assert!(receiving_text("", "x", Some(10)).contains("(10 B)"));
-    }
-
-    #[test]
     fn link_counts_use_singular_and_plural() {
-        assert!(links_skipped_text(1, true).starts_with("1 link was not"));
-        assert!(links_skipped_text(4, true).starts_with("4 links were not"));
-        assert!(links_not_sent_text(2, true).contains("junctions"));
-        assert!(links_not_sent_text(1, true).starts_with("1 link was not sent"));
-        // Nothing else to mention when everything was a link.
-        assert!(links_skipped_text(1, true).contains("other files"));
-        assert!(!links_skipped_text(1, false).contains("other files"));
-        assert!(!links_not_sent_text(1, false).contains("other files"));
+        let skipped = "not transferred (symbolic links can't be sent to Windows)";
+        let not_sent = "not sent (symbolic links and junctions can't be sent to other computers)";
+        for (n, links) in [
+            (1, "1 link was"),
+            (2, "2 links were"),
+            (21, "21 links were"),
+        ] {
+            assert_eq!(
+                links_skipped_text(n, false, En),
+                format!("{links} {skipped}")
+            );
+            assert_eq!(
+                links_skipped_text(n, true, En),
+                format!("{links} {skipped}; the other files were received")
+            );
+            assert_eq!(
+                links_not_sent_text(n, false, En),
+                format!("{links} {not_sent}")
+            );
+            assert_eq!(
+                links_not_sent_text(n, true, En),
+                format!("{links} {not_sent}; the other files were sent")
+            );
+        }
     }
 
     fn renames(n: usize, name: impl Fn(usize) -> String) -> Vec<names::Rename> {
@@ -864,7 +1019,7 @@ mod tests {
 
     #[test]
     fn renamed_one_item_lists_it_without_a_tail() {
-        let (t, listed, more) = renamed_text(&renames(1, |_| "a:b".into()), 255);
+        let (t, listed, more) = renamed_text(&renames(1, |_| "a:b".into()), 255, En);
         assert_eq!(
             t,
             "1 name can't be used on this computer and was renamed:\na:b \u{2192} a:b_"
@@ -884,14 +1039,14 @@ mod tests {
                 to: "d".repeat(60),
             },
         ];
-        let (full, listed, more) = renamed_text(&list, 1000);
+        let (full, listed, more) = renamed_text(&list, 1000, En);
         assert_eq!((listed, more), (2, 0));
         assert!(!full.contains("more"));
         // Exactly the length of the full text: still no tail.
         let exact = utf16_len(&full);
-        assert_eq!(renamed_text(&list, exact), (full.clone(), 2, 0));
+        assert_eq!(renamed_text(&list, exact, En), (full.clone(), 2, 0));
         // One unit less: the long item drops out and the tail names it.
-        let (t, listed, more) = renamed_text(&list, exact - 1);
+        let (t, listed, more) = renamed_text(&list, exact - 1, En);
         assert_eq!((listed, more), (1, 1));
         assert_eq!(
             t,
@@ -905,7 +1060,7 @@ mod tests {
         for limit in [WINDOWS_NOTICE_MAX_UTF16, MACOS_NOTICE_MAX_UTF16] {
             for n in [1, 2, 5, 40, 1000] {
                 let long = "x".repeat(300);
-                let (t, listed, more) = renamed_text(&renames(n, |_| long.clone()), limit);
+                let (t, listed, more) = renamed_text(&renames(n, |_| long.clone()), limit, En);
                 assert!(
                     utf16_len(&t) <= limit,
                     "n={n} limit={limit}: {}",
@@ -917,6 +1072,41 @@ mod tests {
             }
         }
         assert!([200, 255].contains(&notice_limit()));
+    }
+
+    #[test]
+    fn a_rename_is_listed_in_every_language() {
+        for lang in Language::ALL {
+            for limit in [WINDOWS_NOTICE_MAX_UTF16, MACOS_NOTICE_MAX_UTF16] {
+                for n in [1, 2, 100, 1000] {
+                    let list = renames(n, |i| format!("{i:04}{}", "x".repeat(300)));
+                    let (t, listed, more) = renamed_text(&list, limit, lang);
+                    let place = format!("{} n={n} limit={limit}: {t}", lang.tag());
+                    assert!(utf16_len(&t) <= limit, "{place}");
+                    assert!(listed >= 1, "{place}");
+                    assert_eq!((listed + more) as usize, n, "{place}");
+                    for name in [&list[0].from, &list[0].to] {
+                        assert!(t.contains(&short_name(name)), "{place}");
+                    }
+                    assert_eq!(more > 0, t.lines().count() as u32 > 1 + listed, "{place}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_rename_is_listed_with_the_longest_lines_the_checks_allow() {
+        // The max-chars of notify.ftl, one digit more than those assume, and
+        // two isolation marks around each variable, as in Arabic.
+        let head = "h".repeat(59 + 1 + 2);
+        let item = |_| "i".repeat(2 * 40 + 3 + 4);
+        let long = |_| "l".repeat(51 + 1 + 2);
+        let short = |_| "s".repeat(20 + 1 + 2);
+        let limit = MACOS_NOTICE_MAX_UTF16;
+        assert_eq!(fit_lines(&head, 1000, item, long, limit).1, 0);
+        let (text, listed) = fit_lines(&head, 1000, item, short, limit);
+        assert_eq!(listed, 1);
+        assert!(utf16_len(&text) <= limit && text.ends_with("sss"));
     }
 
     #[test]

@@ -28,7 +28,7 @@ use roamkey_ipc::{
 
 use crate::arrangement_canvas::{ArrangementCanvas, CanvasEntry, CanvasItem, on_canvas};
 use crate::device_tile::{self, DeviceTile, STATUS_CSS_CLASSES, TileInfo, TileMenu, TileVariant};
-use crate::i18n::tr;
+use crate::i18n::{self, tr};
 use crate::modal_keys::wire_close_shortcuts;
 
 /// Which screen the window shows.
@@ -292,30 +292,14 @@ impl MainWindow {
         ensure_style();
         let imp = self.imp();
 
-        imp.window_title.set_title(&tr!("app-title"));
-        self.set_title(Some(&tr!("app-title")));
-        imp.settings_button
-            .set_tooltip_text(Some(&tr!("settings-open")));
-        imp.make_host_button.set_label(&tr!("home-make-host"));
-        imp.home_hint.set_text(&tr!("home-hint"));
-        imp.home_status.set_text(&tr!("home-status-waiting"));
-        imp.discover_button.set_label(&tr!("home-discover-button"));
-        imp.exit_host_button.set_label(&tr!("host-stop"));
-        imp.troubleshoot_title
-            .set_text(&tr!("home-troubleshoot-title"));
-        imp.troubleshoot_tip1
-            .set_text(&format!("•  {}", tr!("home-troubleshoot-1")));
-        imp.troubleshoot_tip2
-            .set_text(&format!("•  {}", tr!("home-troubleshoot-2")));
-        imp.troubleshoot_tip3.set_label(&tr!("home-troubleshoot-3"));
-        imp.approval_title.set_text(&tr!("host-approval-title"));
-        imp.approval_explain.set_text(&tr!("host-approval-explain"));
-        imp.arrange_hint.set_text(&tr!("arrange-hint"));
-        imp.canvas.set_fit_label(&tr!("arrange-fit"));
-        imp.member_hint.set_text(&tr!("controlled-hint"));
-        imp.disconnect_button
-            .set_label(&tr!("controlled-disconnect"));
-        imp.takeover_button.set_label(&tr!("takeover-button"));
+        self.bind_texts();
+        self.apply_static_texts();
+        let handle = i18n::connect_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || window.retranslate()
+        ));
+        imp.language_handle.replace(Some(handle));
 
         imp.home_tile.set_variant(TileVariant::Hero);
         imp.member_tile.set_variant(TileVariant::Hero);
@@ -346,6 +330,69 @@ impl MainWindow {
         }
 
         self.refresh_all();
+    }
+
+    /// Texts that never change except with the language.
+    fn bind_texts(&self) {
+        let imp = self.imp();
+        i18n::bind(self, "title", "app-title");
+        i18n::bind(&*imp.window_title, "title", "app-title");
+        i18n::bind(&*imp.settings_button, "tooltip-text", "settings-open");
+        for (button, key) in [
+            (&imp.make_host_button, "home-make-host"),
+            (&imp.discover_button, "home-discover-button"),
+            (&imp.exit_host_button, "host-stop"),
+            (&imp.troubleshoot_tip3, "home-troubleshoot-3"),
+            (&imp.disconnect_button, "controlled-disconnect"),
+            (&imp.takeover_button, "takeover-button"),
+        ] {
+            i18n::bind(&**button, "label", key);
+        }
+        for (label, key) in [
+            (&imp.home_hint, "home-hint"),
+            (&imp.home_status, "home-status-waiting"),
+            (&imp.troubleshoot_title, "home-troubleshoot-title"),
+            (&imp.approval_title, "host-approval-title"),
+            (&imp.approval_explain, "host-approval-explain"),
+            (&imp.arrange_hint, "arrange-hint"),
+        ] {
+            i18n::bind(&**label, "label", key);
+        }
+    }
+
+    /// Fixed texts that cannot be bound to a single property.
+    fn apply_static_texts(&self) {
+        let imp = self.imp();
+        imp.troubleshoot_tip1
+            .set_text(&format!("•  {}", tr!("home-troubleshoot-1")));
+        imp.troubleshoot_tip2
+            .set_text(&format!("•  {}", tr!("home-troubleshoot-2")));
+        imp.canvas.set_fit_label(&tr!("arrange-fit"));
+    }
+
+    /// The language changed: set every text again. Page, window size and
+    /// the canvas' arrangement stay untouched, so that a window the user
+    /// resized, a drag, or a drop the daemon has not answered yet go on.
+    fn retranslate(&self) {
+        let imp = self.imp();
+        self.apply_static_texts();
+        self.refresh_local();
+        self.refresh_member();
+        self.refresh_device_texts();
+        self.refresh_prompt();
+        // Tiles skip updates that change nothing but the language.
+        for tile in [&imp.home_tile, &imp.member_tile] {
+            tile.retranslate();
+        }
+        for item in imp.canvas.items() {
+            if let Some(tile) = self.canvas_tile_of(&item.key) {
+                tile.retranslate();
+            }
+        }
+    }
+
+    fn canvas_tile_of(&self, key: &str) -> Option<DeviceTile> {
+        self.imp().canvas.tile(key).and_downcast()
     }
 
     /// The canvas asks, the daemon decides (Q09–Q12); only "Remove" is
@@ -395,11 +442,9 @@ impl MainWindow {
     /// "Remove “X”?" for a computer on the canvas; Remove sends Q11.
     #[doc(hidden)]
     pub fn remove_dialog(&self, key: &str) -> adw::Window {
+        let key = key.to_owned();
         let name = self
-            .imp()
-            .canvas
-            .tile(key)
-            .and_downcast::<DeviceTile>()
+            .canvas_tile_of(&key)
             .map(|t| t.name())
             .unwrap_or_default();
         let dialog = adw::Window::builder()
@@ -413,30 +458,47 @@ impl MainWindow {
         let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
         content.add_css_class("confirm-dialog");
         content.set_valign(gtk::Align::Center);
-        for (text, class) in [
-            (tr!("arrange-remove-title", name = name), "title-3"),
-            (tr!("arrange-remove-explain"), "body"),
-        ] {
-            let label = gtk::Label::new(Some(&text));
+        let title = gtk::Label::new(Some(&tr!("arrange-remove-title", name = name.clone())));
+        let explain = gtk::Label::new(None);
+        i18n::bind(&explain, "label", "arrange-remove-explain");
+        for (label, class) in [(&title, "title-3"), (&explain, "body")] {
             label.add_css_class(class);
             label.set_wrap(true);
             label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
             label.set_max_width_chars(36);
             label.set_justify(gtk::Justification::Center);
-            content.append(&label);
+            content.append(label);
         }
+        let handle = i18n::connect_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[weak]
+            title,
+            #[strong]
+            key,
+            move || {
+                // The tile's name may have a translated suffix; the tile is
+                // gone when the computer left while the question is open.
+                let name = window
+                    .canvas_tile_of(&key)
+                    .map_or_else(|| name.clone(), |t| t.name());
+                title.set_text(&tr!("arrange-remove-title", name = name));
+            }
+        ));
+        self.imp().remove_dialog_handle.replace(Some(handle));
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_homogeneous(true);
         buttons.set_margin_top(10);
-        let cancel = gtk::Button::with_label(&tr!("arrange-remove-cancel"));
+        let cancel = gtk::Button::new();
+        i18n::bind(&cancel, "label", "arrange-remove-cancel");
         cancel.connect_clicked(glib::clone!(
             #[weak]
             dialog,
             move |_| dialog.close()
         ));
-        let remove = gtk::Button::with_label(&tr!("arrange-remove"));
+        let remove = gtk::Button::new();
+        i18n::bind(&remove, "label", "arrange-remove");
         remove.add_css_class("destructive-action");
-        let key = key.to_owned();
         remove.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
             self,
@@ -604,7 +666,7 @@ impl MainWindow {
 
     /// V10: a computer could not be moved in the direction asked for.
     pub fn arrange_rejected(&self) {
-        self.add_toast(adw::Toast::new(&tr!("arrange-no-room")));
+        self.add_toast(wrapping_toast_key("arrange-no-room"));
     }
 
     /// Current role as last reported by the daemon.
@@ -681,7 +743,11 @@ impl MainWindow {
         imp.member_status_dot.add_css_class(dot_class);
         imp.member_status_title.set_text(&tr!(title_key));
         let owner_line = owner.as_ref().map(|o| match o.address {
-            Some(addr) => format!("{} · {addr}", o.name),
+            Some(addr) => tr!(
+                "host-owner-line",
+                name = o.name.clone(),
+                addr = addr.to_string()
+            ),
             None => o.name.clone(),
         });
         imp.member_owner
@@ -698,7 +764,10 @@ impl MainWindow {
                 imp.member_hint.set_text(&tr!(key));
                 imp.member_hint.set_visible(true);
             }
-            None => imp.member_hint.set_visible(false),
+            None => {
+                imp.member_hint.set_text("");
+                imp.member_hint.set_visible(false);
+            }
         }
     }
 
@@ -726,6 +795,17 @@ impl MainWindow {
 
     fn refresh_devices(&self) {
         let imp = self.imp();
+        // Computers waiting for approval or for the other side to accept
+        // get no tile; the lists below the canvas show them (T15).
+        imp.canvas
+            .set_devices(imp.identity.borrow().as_ref(), &imp.devices.borrow());
+        self.refresh_device_texts();
+    }
+
+    /// What the tiles, lists and counters show for the devices the canvas
+    /// already has.
+    fn refresh_device_texts(&self) {
+        let imp = self.imp();
         let devices = imp.devices.borrow().clone();
         let identity = imp.identity.borrow().clone();
 
@@ -737,11 +817,8 @@ impl MainWindow {
         entries.extend(devices.iter().map(|d| (d.name.as_str(), d.address)));
         let names = disambiguate(&entries);
 
-        // Computers waiting for approval or for the other side to accept
-        // get no tile; the lists below the canvas show them (T15).
-        imp.canvas.set_devices(identity.as_ref(), &devices);
         for item in imp.canvas.items() {
-            let Some(tile) = imp.canvas.tile(&item.key).and_downcast::<DeviceTile>() else {
+            let Some(tile) = self.canvas_tile_of(&item.key) else {
                 continue;
             };
             let name = match item.device() {
@@ -1162,7 +1239,7 @@ impl MainWindow {
     /// Open the menu of the tile with this key once the window is shown.
     #[doc(hidden)]
     pub fn popup_device_menu_when_shown(&self, key: &str) {
-        let Some(tile) = self.imp().canvas.tile(key).and_downcast::<DeviceTile>() else {
+        let Some(tile) = self.canvas_tile_of(key) else {
             log::warn!("main window: no tile {key}");
             return;
         };
@@ -1241,6 +1318,50 @@ fn confirm_prompt_key(handed_over: bool) -> &'static str {
     } else {
         "stranger-host-prompt"
     }
+}
+
+/// A toast whose text wraps instead of ending in an ellipsis. `markup` is
+/// Pango markup, like the title of a plain `adw::Toast`; callers escape
+/// plain text first.
+pub(crate) fn wrapping_toast(markup: &str) -> adw::Toast {
+    let label = wrapping_toast_label();
+    label.set_markup(markup);
+    toast_with_label(markup, &label)
+}
+
+/// Like `wrapping_toast`, but the plain text follows the interface
+/// language through the translation `key`.
+pub(crate) fn wrapping_toast_key(key: &'static str) -> adw::Toast {
+    let label = wrapping_toast_label();
+    i18n::bind(&label, "label", key);
+    // Only shown by libadwaita versions without `custom-title`.
+    let title = glib::markup_escape_text(&roamkey_i18n::translate(key, None));
+    toast_with_label(&title, &label)
+}
+
+fn wrapping_toast_label() -> gtk::Label {
+    let label = gtk::Label::new(None);
+    label.set_wrap(true);
+    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    // Text that fits stays on one line (natural size is the unwrapped
+    // size); the cap keeps long text from asking for more width than the
+    // toast can give, which made the wrapped height come out too small.
+    label.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    label.set_max_width_chars(36);
+    label.set_xalign(0.0);
+    label.add_css_class("heading");
+    label.set_justify(gtk::Justification::Left);
+    label
+}
+
+fn toast_with_label(title: &str, label: &gtk::Label) -> adw::Toast {
+    // `custom-title` needs libadwaita 1.2, but the crate binding is built
+    // for 1.1, so set the property by name and fall back to the plain title.
+    let toast = adw::Toast::new(title);
+    if toast.find_property("custom-title").is_some() {
+        toast.set_property("custom-title", label);
+    }
+    toast
 }
 
 #[cfg(test)]

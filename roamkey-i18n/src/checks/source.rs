@@ -31,6 +31,9 @@ pub fn read_dir(dir: &Path, extension: &str) -> Vec<(PathBuf, String)> {
 pub struct Uses {
     /// Keys passed directly to `tr!`, `bind` and the like, with the place.
     pub keys: Vec<(String, String)>,
+    /// Keys written directly in `tr!`, with the names of the variables passed
+    /// and the place.
+    pub calls: Vec<(String, BTreeSet<String>, String)>,
     /// Every string outside test code, with the place.
     pub literals: Vec<(String, String)>,
 }
@@ -61,7 +64,10 @@ impl Uses {
                     self.literals.push((text.clone(), place(token.line)));
                 }
             }
-            for (key, line) in direct_keys(&tokens) {
+            for (key, line, variables) in direct_keys(&tokens) {
+                if let Some(variables) = variables {
+                    self.calls.push((key.clone(), variables, place(line)));
+                }
                 self.keys.push((key, place(line)));
             }
         }
@@ -290,8 +296,9 @@ fn item_end(tokens: &[Token], start: usize) -> usize {
     i
 }
 
-/// Keys written directly in calls that take one.
-fn direct_keys(tokens: &[Token]) -> Vec<(String, usize)> {
+/// Keys written directly in calls that take one, with the line and, for
+/// `tr!`, the names of the variables passed.
+fn direct_keys(tokens: &[Token]) -> Vec<(String, usize, Option<BTreeSet<String>>)> {
     let mut keys = vec![];
     for (i, token) in tokens.iter().enumerate() {
         let Some(name) = token.word() else { continue };
@@ -310,6 +317,15 @@ fn direct_keys(tokens: &[Token]) -> Vec<(String, usize)> {
             _ => None,
         };
         let Some(key) = key else { continue };
+        let variables = is_macro.then(|| {
+            args[1..]
+                .iter()
+                .filter_map(|arg| match arg {
+                    [name, equals, ..] if equals.is('=') => name.word().map(str::to_owned),
+                    _ => None,
+                })
+                .collect::<BTreeSet<_>>()
+        });
         let mut calls = 0;
         for (j, token) in key.iter().enumerate() {
             match &token.kind {
@@ -319,7 +335,7 @@ fn direct_keys(tokens: &[Token]) -> Vec<(String, usize)> {
                     // `match x { "pattern" => …`
                     let is_pattern = key.get(j + 1).is_some_and(|t| t.is('=') || t.is('|'));
                     if !is_pattern {
-                        keys.push((text.clone(), token.line));
+                        keys.push((text.clone(), token.line, variables.clone()));
                     }
                 }
                 _ => {}

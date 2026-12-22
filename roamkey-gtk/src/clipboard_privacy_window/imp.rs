@@ -17,6 +17,7 @@ use gtk::{
 };
 use roamkey_ipc::{HostKind, RunningApp};
 
+use crate::i18n;
 use crate::running_app_object::RunningAppObject;
 
 /// Cached display name + icon texture for one identifier. Used to
@@ -33,6 +34,8 @@ pub struct AppMetadata {
 pub struct ClipboardPrivacyWindow {
     #[template_child]
     pub entries_list: TemplateChild<ListBox>,
+    #[template_child]
+    suppressed_group: TemplateChild<PreferencesGroup>,
     #[template_child]
     pub empty_placeholder: TemplateChild<Label>,
     #[template_child]
@@ -103,9 +106,19 @@ impl ObjectImpl for ClipboardPrivacyWindow {
         // Picker title; subtitle gets rendered by the expression
         // (selected app's display name).
         let _ = HostKind::current();
-        self.app_picker.set_title("App");
-        self.add_group
-            .set_description(Some("Pick a running app to suppress."));
+        let obj = self.obj();
+        i18n::bind(&*obj, "title", "settings-clipboard-privacy-title");
+        i18n::bind(&*self.suppressed_group, "title", "settings-suppressed-apps");
+        i18n::bind(
+            &*self.suppressed_group,
+            "description",
+            "privacy-suppressed-hint",
+        );
+        i18n::bind(&*self.empty_placeholder, "label", "privacy-empty");
+        i18n::bind(&*self.add_group, "title", "privacy-add-title");
+        i18n::bind(&*self.add_group, "description", "privacy-pick-hint");
+        i18n::bind(&*self.app_picker, "title", "privacy-app-picker-title");
+        i18n::bind(&*self.add_button, "label", "privacy-add-button");
 
         // Selected-display: use a closure expression that pulls
         // display_name off the RunningAppObject. Without this the
@@ -232,7 +245,10 @@ impl ClipboardPrivacyWindow {
             let title = entry
                 .map(|m| m.display_name.clone())
                 .unwrap_or_else(|| value.clone());
-            let row = adw::ActionRow::builder().title(&title).build();
+            // The title is Pango markup.
+            let row = adw::ActionRow::builder()
+                .title(glib::markup_escape_text(&title))
+                .build();
             let icon_widget = Image::new();
             icon_widget.set_pixel_size(20);
             if let Some(texture) = entry.and_then(|m| m.icon.clone()) {
@@ -245,8 +261,8 @@ impl ClipboardPrivacyWindow {
                 .icon_name("user-trash-symbolic")
                 .valign(gtk::Align::Center)
                 .halign(gtk::Align::Center)
-                .tooltip_text("Remove from suppression list")
                 .build();
+            i18n::bind(&delete, "tooltip-text", "privacy-remove-tooltip");
             delete.add_css_class("error");
             let weak_self = self.obj().downgrade();
             let value_clone = value.clone();

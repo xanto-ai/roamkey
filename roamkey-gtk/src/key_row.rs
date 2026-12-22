@@ -5,6 +5,7 @@ use adw::subclass::prelude::*;
 use gtk::glib::{self, Object, clone};
 
 use super::KeyObject;
+use crate::i18n::{self, tr};
 
 glib::wrapper! {
     pub struct KeyRow(ObjectSubclass<imp::KeyRow>)
@@ -18,6 +19,11 @@ impl Default for KeyRow {
     }
 }
 
+/// The title of an `AdwExpanderRow` is parsed as markup; the name is user text.
+fn escape_title(name: &str) -> String {
+    glib::markup_escape_text(name).to_string()
+}
+
 impl KeyRow {
     pub fn new() -> Self {
         Object::builder().build()
@@ -28,6 +34,7 @@ impl KeyRow {
 
         let title_binding = key_object
             .bind_property("description", self, "title")
+            .transform_to(|_, description: String| Some(escape_title(&description)))
             .sync_create()
             .build();
         bindings.push(title_binding);
@@ -173,9 +180,26 @@ impl KeyRow {
             }
         ));
         handlers.push((key_object.clone(), h));
+
+        let handle = i18n::connect_changed(clone!(
+            #[weak(rename_to = row)]
+            self,
+            #[weak]
+            key_object,
+            move || {
+                row.refresh_identity_subtitle(&key_object.last_hostname(), &key_object.last_addr());
+                row.refresh_summary(
+                    key_object.natural_scroll(),
+                    key_object.mouse_sensitivity(),
+                    key_object.clipboard_receive() || key_object.clipboard_send(),
+                );
+            }
+        ));
+        self.imp().language_changed.replace(Some(handle));
     }
 
     pub fn unbind(&self) {
+        self.imp().language_changed.take();
         for binding in self.imp().bindings.borrow_mut().drain(..) {
             binding.unbind();
         }
@@ -271,39 +295,16 @@ impl KeyRow {
     /// computer or the peer can't transfer files; restore the normal
     /// text otherwise. Never touches the switches' stored values.
     pub fn refresh_file_gate(&self, key_object: &KeyObject) {
-        use crate::client_object::{
-            FILE_LOCAL_UNSUPPORTED_TEXT, FILE_PEER_UNSUPPORTED_TEXT, FileGate, file_gate,
-        };
+        use crate::client_object::{FileGate, file_gate};
         let imp = self.imp();
         let gate = file_gate(
             crate::window::local_file_transfer_supported(),
             key_object.file_transfer_support(),
         );
-        let mut normal = imp.file_normal_subtitles.borrow_mut();
-        let (send_normal, receive_normal) = normal.get_or_insert_with(|| {
-            (
-                imp.file_send_row.subtitle().unwrap_or_default().to_string(),
-                imp.file_receive_row
-                    .subtitle()
-                    .unwrap_or_default()
-                    .to_string(),
-            )
-        });
-        let (send_text, receive_text, usable) = match gate {
-            FileGate::Available => (send_normal.as_str(), receive_normal.as_str(), true),
-            FileGate::PeerUnsupported => (
-                FILE_PEER_UNSUPPORTED_TEXT,
-                FILE_PEER_UNSUPPORTED_TEXT,
-                false,
-            ),
-            FileGate::LocalUnsupported => (
-                FILE_LOCAL_UNSUPPORTED_TEXT,
-                FILE_LOCAL_UNSUPPORTED_TEXT,
-                false,
-            ),
-        };
-        imp.file_send_row.set_subtitle(send_text);
-        imp.file_receive_row.set_subtitle(receive_text);
+        let (send_key, receive_key) = gate.subtitle_keys();
+        i18n::bind(&imp.file_send_row.get(), "subtitle", send_key);
+        i18n::bind(&imp.file_receive_row.get(), "subtitle", receive_key);
+        let usable = gate == FileGate::Available;
         imp.file_send_switch.set_sensitive(usable);
         imp.file_receive_switch.set_sensitive(usable);
     }
@@ -315,16 +316,16 @@ impl KeyRow {
     /// that haven't been used yet.
     fn refresh_identity_subtitle(&self, hostname: &str, addr: &str) {
         let s = match (hostname.is_empty(), addr.is_empty()) {
-            (true, true) => "(not yet connected)".to_owned(),
+            (true, true) => tr!("peer-not-connected"),
             (true, false) => addr.to_owned(),
             (false, true) => hostname.to_owned(),
-            (false, false) => format!("{hostname} ({addr})"),
+            (false, false) => tr!("peer-identity", hostname = hostname, addr = addr),
         };
         // Bypass trait-name ambiguity (both ActionRow and ExpanderRow
         // define `set_subtitle`) by going through GObject property
         // dispatch. `subtitle` resolves to ExpanderRow's title-row
         // subtitle, which is what we want.
-        self.set_property("subtitle", s);
+        self.set_property("subtitle", glib::markup_escape_text(&s).as_str());
     }
 
     /// Update the title-row summary label so a collapsed row hints
@@ -353,13 +354,13 @@ fn format_summary_parts(
 ) -> Vec<String> {
     let mut parts = Vec::new();
     if natural_scroll {
-        parts.push("Natural".to_owned());
+        parts.push(tr!("peer-summary-natural"));
     }
     if (sensitivity - 1.0).abs() > 1e-6 {
         parts.push(format_sensitivity(sensitivity));
     }
     if clipboard_receive {
-        parts.push("Clipboard".to_owned());
+        parts.push(tr!("peer-summary-clipboard"));
     }
     parts
 }
@@ -371,5 +372,21 @@ fn format_sensitivity(v: f64) -> String {
     let s = format!("{v:.2}");
     let s = s.trim_end_matches('0');
     let s = s.trim_end_matches('.');
-    format!("{s}×")
+    if i18n::current_language().is_rtl() {
+        // Isolated, else the sign would be on the wrong side of the number.
+        format!("\u{2068}{s}×\u{2069}")
+    } else {
+        format!("{s}×")
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::escape_title;
+
+    #[test]
+    fn authorization_name_is_escaped_once() {
+        assert_eq!(escape_title("a&b <c>"), "a&amp;b &lt;c&gt;");
+        assert_eq!(escape_title("plain"), "plain");
+    }
 }

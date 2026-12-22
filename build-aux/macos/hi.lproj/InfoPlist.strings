@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "RoamKey को “इनपुट मॉनिटरिंग” की अनुमति चाहिए, ताकि वह कीबोर्ड और माउस का इनपुट पढ़कर उसे आपके नेटवर्क के दूसरे कंप्यूटरों पर भेज सके।";
+"NSAppleEventsUsageDescription" = "RoamKey अपने बनाए हुए कीबोर्ड और माउस इवेंट सिस्टम तक पहुँचाने के लिए Apple Events का इस्तेमाल करता है।";

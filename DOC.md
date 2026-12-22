@@ -39,7 +39,7 @@ RoamKey 自身回放的鼠标移动仍可触发跨屏返回。
 双机复测时，两端各打开一个可编辑的文本窗口，分别用不同远程软件重复以下步骤。
 
 1. 从甲机跨到乙机，不移回。远程控制甲机，单击定位、按住拖选、松开后再移动。
-   甲机应停止拖选，乙机的插入点和选区应保持不变。甲机日志应出现一次“外部输入接管本机”。
+   甲机应停止拖选，乙机的插入点和选区应保持不变。甲机日志应出现一次`external input took over this machine`。
 2. 再次跨屏，先用远程键盘输入文字，再滚动页面并将指针移到边缘。
    确认只有甲机响应。用实体鼠标从两端分别跨屏、输入文字并移回。
 3. 在跨屏转发期间按住 Shift 或鼠标左键，断开连接后松开，重新连接。
@@ -272,8 +272,8 @@ The frontend never looks at capability bits. A `PeerUnsupported` notice also
 produces a system notification on macOS (`roamkey/src/notify.rs`). On Windows the daemon
 has no notification of its own: `notify` sends the text to the frontend as
 `FrontendEvent::DesktopNotice(String)`, which shows it as a tray-icon balloon
-(`roamkey-gtk/src/windows_tray.rs`, text cut to 255 UTF-16 units). Without a frontend the text
-only goes to the log.
+(`roamkey-gtk/src/windows_tray.rs`, text cut to 255 UTF-16 units). Without a frontend the
+log gets a fixed English line without the text, which can contain file and computer names.
 
 `ClientConfig::new_connection()` and `IncomingPeerConfig::new_authorized(description)`
 build the initial value of a new connection or authorization with all four sharing
@@ -970,6 +970,119 @@ from the `mousehop` directory next to RoamKey's own when RoamKey has no configur
 (no `roamkey.pem`, and `config.toml` missing or blank). The source is only read; on
 failure the files written so far are removed so the next start retries.
 
+## Interface languages
+
+The interface is available in 18 languages (list in `roamkey-i18n/src/lib.rs`, `Language::ALL`,
+in the order shown in the settings). User-facing behaviour is in the README; this section is
+for people who change texts or code.
+
+**`roamkey-i18n`.** Shared by the GTK frontend and the daemon (system notifications). The
+command line and the log do not use it and stay English.
+
+```
+roamkey-i18n/
+  src/lib.rs        Language, Choice, locale matching, tr!, the process-wide current language
+  src/checks.rs     checks K01-K14 (test code only); src/checks/ holds their helpers
+  glossary.toml     fixed translations of the main terms, read by K07 and K08
+  locales/<tag>/    one folder per language, tag = en, zh-Hans, zh-Hant, es, ar, id, pt-BR,
+                    fr, ja, ru, de, it, nl, pl, tr, vi, ko, hi
+    main.ftl  settings.ftl  peers.ftl  dialogs.ftl  shell.ftl  notify.ftl
+  examples/locales.rs   prints the system languages and the language picked from them
+build-aux/macos/<tag>.lproj/InfoPlist.strings   macOS permission prompts (see K13)
+```
+
+The files are Fluent (`.ftl`) and are embedded in the binary. `en` is the source and the
+fallback: a message missing in another language is shown in English, and a key missing
+everywhere is shown as the key and logged. Which key goes in which file is decided by its
+prefix (`KEY_PREFIXES` in `checks.rs`, enforced by K02).
+
+**Choosing the language.** `Choice` is `System` or `Fixed(Language)`; its config form is the
+`ui_language` key in `config.toml` (`Choice::from_config` / `to_config`; absent means System,
+an unknown code counts as System and is logged). `pick_language` walks the system's language
+list and takes the first one `match_locale` supports, else English. Variants map to one
+translation (`pt-PT` to `pt-BR`, `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` to `zh-Hant`, other
+`zh` to `zh-Hans`). The GTK `i18n::init` asks Pango whether the fonts cover the languages
+that need it (`Language::needs_font_check`); an unusable language is not offered in the
+picker and, if chosen in the config, the interface uses the system language and then English
+while the stored choice is kept.
+
+**Using texts in code.**
+
+```rust
+use roamkey_i18n::tr;
+tr!("home-make-host");                       // plain text
+tr!("home-found-count", n = 3);              // variables; plurals are selected in the .ftl
+```
+
+In the GTK crate (`roamkey-gtk/src/i18n.rs`), text without variables is tied to its widget once
+and follows the language from then on:
+
+```rust
+i18n::bind(&*imp.language_row, "title", "language-title");   // object, property, key
+i18n::bind_string_list(&list, &["key-a", "key-b"]);          // all items of a StringList
+let _handle = i18n::connect_changed(move || label.set_label(&tr!("home-found-count", n = n)));
+```
+
+Text with variables uses `tr!` and is set again from a `connect_changed` callback; dropping the
+handle unregisters it. `.ui` files hold no visible text (K11). Switching goes through
+`i18n::switch`, which also sets the text direction (Arabic is right to left; the arrangement
+canvas stays left to right). Toasts that are already on screen are not translated again.
+
+**Adding or changing a text.**
+
+1. Add the key to the English file of the right area, with a comment for translators right
+   above it (where it appears, what the variables are; optionally `max-chars: N` and
+   `plural: n`, see the header of `locales/en/main.ftl`).
+2. Add the same key to the other 17 languages, in the same file name. Use the fixed terms of
+   `glossary.toml`, write "RoamKey" (or 漫键 / 漫鍵 in Chinese), and branch on plural categories
+   of the language.
+3. Use it in the code with `tr!` or `bind`.
+4. Run `cargo test -p roamkey-i18n`, then `ui_snapshot -- --check-layout` (below).
+
+**Checks.** `cargo test -p roamkey-i18n` runs these on the shipped files and the source code;
+each problem is one line naming the language, the file and the key. A second set of tests runs
+every check on a small bad example to confirm that it finds what it should.
+
+| Check | What it looks for |
+|---|---|
+| K01 | Every `.ftl` file parses: no syntax errors, byte order marks, terms, attributes or empty messages |
+| K02 | All languages have exactly the English keys in each file, none twice or extra; English keys have a known prefix |
+| K03 | Every key used in the code (`tr!`, `bind`, string lists) exists in English; strings that look like keys but are not need an entry in `NOT_KEYS` |
+| K04 | Every English key is used by the code (the `macos-usage-*` keys are used by the app bundle instead) |
+| K05 | A translation uses the same variables as the English text, and only the allowed Fluent features |
+| K06 | Plural selection covers every plural category of the language and ends in `*[other]`; numbers appear in the formatted text for sample values |
+| K07 | A translation is not left identical to English, and Chinese, Japanese, Korean, Russian, Arabic and Hindi texts contain no stray English words; exceptions are listed in `glossary.toml` |
+| K08 | Main terms (host, controlled computer and so on) appear in one of their fixed translations |
+| K09 | The brand name is right: "RoamKey" everywhere, 漫键 in `zh-Hans`, 漫鍵 in `zh-Hant`, never the other Chinese name |
+| K10 | A text with `max-chars` stays within it with typical values filled in (3 characters for a count, 6 for other variables) |
+| K11 | `.ui` files contain no user-visible text |
+| K12 | No `<`, `>` or `&` (texts are plain text; `&` only where English has it) |
+| K13 | The macOS permission prompts in `build-aux/macos/<tag>.lproj/InfoPlist.strings` equal the `macos-usage-*` messages of `shell.ftl` |
+| K14 | Every English message has a comment for translators; other languages have no comments; `max-chars` and `plural` lines are spelled correctly |
+| K15 | The fallback at run time (missing key gives English, then the key); a unit test in `lib.rs`, not in `checks.rs` |
+
+**`glossary.toml`.** Fixes how the main terms are translated so that one concept has one word
+per language. `[[term]]` entries give how the term is recognised in English text and the
+accepted forms in each language (K08); `[same_as_english]` lists the messages that may rightly
+equal English in given languages (K07), such as key names; a term can list keys to `skip` with
+the reason.
+
+**Frontend and daemon messages.** The language is kept by the daemon in `config.toml`:
+
+- `FrontendRequest::SetUiLanguage(Option<String>)`: the user picked a language in the settings
+  (a language code, `None` for System). The frontend switches at once; the daemon stores the
+  value, applies it to its own notifications, and answers with exactly one `UiLanguage`.
+- `FrontendEvent::UiLanguage { language, answer }` (V12): the stored value. `answer` is true for
+  the reply to `SetUiLanguage` and false on sync. If the file could not be written, the answer
+  carries the previous value; the frontend then switches back and shows a toast. While an answer
+  is outstanding, values with `answer: false` are ignored; otherwise the frontend adopts a
+  differing value (an edit of the config file reaches a running frontend). With several requests
+  outstanding, only the last answer counts.
+
+Only `request_ui_language` in `roamkey-gtk/src/lib.rs` sends `SetUiLanguage`, because
+answers are counted. The daemon's notifications follow the stored choice; on Windows they are
+translated by the daemon and shown by the frontend as `DesktopNotice`.
+
 ## Development tools
 
 **Isolated daemon instances.** `scripts/dev-instance.sh` runs background instances that
@@ -1094,10 +1207,26 @@ single-instance lock or the config:
 
 ```sh
 cargo run -p roamkey-gtk --example ui_snapshot -- list
-cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N]
+cargo run -p roamkey-gtk --example ui_snapshot -- <screen> <out.png> [width height] [--dark] [--scale N] [--lang CODE]
+cargo run -p roamkey-gtk --example ui_snapshot -- --all-langs <dir> [screen...] [--dark] [--scale N]
+cargo run -p roamkey-gtk --example ui_snapshot -- --check-layout [--lang CODE|all] [screen...] [--stretch KEY=N]
 ```
 
-`--dark` selects the dark style, `--scale` sets the pixel density (default 2). To add a
+`--dark` selects the dark style, `--scale` sets the pixel density (default 2). `--lang` picks
+one of the 18 language codes (default `en`). `--all-langs` writes `<dir>/<code>/<screen>.png` for
+every language. `--check-layout` lays the screens out without taking pictures (default: all
+screens, all languages) and prints one `FAIL` line per problem; the exit code is 1 if there is
+one. Its rules are `ellipsis` (text cut short with "…"), `outside`, `overlap`, `button-wrap`,
+`size`, `glyph` (missing font character), `mirror` and `canvas` (right to left). `--stretch`
+repeats the text of one message to show that the check notices it.
+
+**UI self-test.** `cargo run -p roamkey-gtk --example ui_selftest [-- --only GROUP]` drives the real
+widgets of the main and settings windows with fake data and checks the requests that come out.
+The groups are `requests` (what the controls send) and `switch` (changing the language while
+windows are open, including `SetUiLanguage`). It prints one line per check and a final
+`SUMMARY pass=N fail=M`; the exit code is non-zero if anything failed.
+
+To add a snapshot
 screen, write a function returning the `gtk::Window` and add one line to `SCREENS`;
 widgets that are private to the crate are reached through `roamkey_gtk::dev_snapshot`.
 

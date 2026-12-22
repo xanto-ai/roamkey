@@ -1,2 +1,67 @@
 # Russian: details of each connection in the settings window.
-# status: pending
+
+## Settings window, row of a computer this one connects to
+peer-no-hostname = Имя в сети не указано
+peer-enable-tooltip = Включить
+peer-no-ip-tooltip = IP-адреса того компьютера неизвестны
+peer-version-unknown = Версия на той стороне: неизвестна · здесь: { $local }
+peer-version-matched = Версия на той стороне: { $peer } · совпадает
+peer-version-differs = Версия на той стороне: { $peer } · здесь: { $local }
+peer-hostname-title = Имя в сети
+peer-hostname-hint = IP-адрес или имя DNS
+peer-port-title = Порт
+peer-position-title = Расположение
+peer-position-hint = Где находится тот компьютер относительно вашего экрана.
+peer-position-left = Слева
+peer-position-right = Справа
+peer-position-top = Сверху
+peer-position-bottom = Снизу
+peer-require-modifier-title = Переход только с клавишей-модификатором
+peer-require-modifier-hint = Указатель не перейдёт через этот край экрана, если не удерживать выбранную клавишу-модификатор.
+peer-crossing-modifier-title = Клавиша для перехода
+peer-crossing-modifier-hint = Подойдёт и левая, и правая клавиша.
+peer-modifier-control = Control
+peer-modifier-alt = Alt / Option
+peer-modifier-shift = Shift
+peer-modifier-super = Super / Command / Windows
+peer-address-title = Адрес подключения
+peer-address-hint = «Автоматически» — пробовать все адреса сразу и взять тот, что ответит первым; «Самый быстрый» — держаться адреса с наименьшей задержкой; или закрепите определённый адрес в этой сети.
+peer-address-auto = Автоматически
+peer-address-fastest = Самый быстрый
+peer-address-locked = { $ip } — закреплён
+peer-address-entry = { $marker }{ $ip } — { $detail }
+peer-address-detail = { $kind } · { $latency }
+peer-iface-wired = Проводная сеть
+peer-iface-wifi = Wi-Fi
+peer-iface-other = Другая сеть
+peer-latency-ms = { $ms } ms
+peer-command-as-ctrl-title = Использовать Command как Control
+peer-command-as-ctrl-hint = Когда этот Mac управляет тем компьютером, вместо Command передаётся Control. Удобно для компьютеров с Windows и Linux.
+peer-share-clipboard-title = Делиться буфером обмена с тем компьютером
+peer-share-clipboard-hint = Когда вы копируете текст на этом компьютере, отправлять его на тот компьютер.
+peer-accept-clipboard-title = Принимать буфер обмена с того компьютера
+peer-accept-clipboard-hint-out = Когда тот компьютер присылает по этому соединению скопированный на нём текст, помещать его в буфер обмена этого компьютера. На том компьютере должна быть включена отправка на этот компьютер.
+peer-send-files-title = Отправлять файлы
+peer-send-files-hint = Файлы, которые вы копируете или перетаскиваете на этом компьютере, можно отправлять на тот компьютер.
+peer-receive-files-title = Получать файлы
+peer-receive-files-hint = Файлы, которые копируют или перетаскивают на том компьютере, можно получать на этом компьютере. Перетаскивание файлов в окна других приложений — экспериментальная функция.
+peer-file-peer-unsupported = Тот компьютер пока не поддерживает передачу файлов
+peer-file-local-unsupported = Этот компьютер пока не поддерживает передачу файлов
+peer-delete-title = Удалить компьютер из списка
+
+## Settings window, row of a computer that may control this one
+peer-not-connected = (ещё не подключался)
+peer-identity = { $hostname } ({ $addr })
+peer-summary-natural = Естественная
+peer-summary-clipboard = Буфер обмена
+peer-fingerprint-title = Отпечаток сертификата
+peer-copy-fingerprint-tooltip = Скопировать отпечаток в буфер обмена
+peer-natural-scrolling-title = Естественная прокрутка
+peer-natural-scrolling-hint = Менять на обратное направление прокрутки, приходящей с того компьютера.
+peer-sensitivity-title = Чувствительность мыши
+peer-sensitivity-hint = Скорость указателя, когда мышь двигают с того компьютера.
+peer-accept-clipboard-hint-in = Помещать текст, скопированный на том компьютере, в ваш буфер обмена.
+peer-send-clipboard-back-title = Отправлять буфер обмена на тот компьютер
+peer-send-clipboard-back-hint = Когда вы копируете текст на этом компьютере, отправлять его на тот компьютер по входящему соединению с него. На том компьютере должен быть включён приём буфера обмена с этого компьютера.
+peer-revoke-title = Отозвать авторизацию
+peer-revoke-tooltip = Отозвать авторизацию

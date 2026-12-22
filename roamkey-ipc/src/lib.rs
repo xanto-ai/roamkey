@@ -868,7 +868,11 @@ pub enum FrontendEvent {
     /// following the system. Sent on Sync and in reply to
     /// [`FrontendRequest::SetUiLanguage`], where it is the old value if the
     /// new one could not be saved.
-    UiLanguage(Option<String>),
+    UiLanguage {
+        language: Option<String>,
+        /// Whether this is the reply, not a Sync.
+        answer: bool,
+    },
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -1058,7 +1062,7 @@ pub enum FrontendRequest {
     TakeOverHost,
     /// Q16: the user picked the language of the interface, a language code;
     /// `None` means following the system. Answered with exactly one
-    /// [`FrontendEvent::UiLanguage`].
+    /// [`FrontendEvent::UiLanguage`] with `answer` set.
     SetUiLanguage(Option<String>),
 }
 
@@ -1430,8 +1434,14 @@ mod tests {
             FrontendEvent::FileTransferNotice(FileTransferNotice::LocalUnsupported {
                 source: "mac".into(),
             }),
-            FrontendEvent::UiLanguage(Some("ja".into())),
-            FrontendEvent::UiLanguage(None),
+            FrontendEvent::UiLanguage {
+                language: Some("ja".into()),
+                answer: true,
+            },
+            FrontendEvent::UiLanguage {
+                language: None,
+                answer: false,
+            },
         ];
         for event in events {
             let json = serde_json::to_string(&event).unwrap();

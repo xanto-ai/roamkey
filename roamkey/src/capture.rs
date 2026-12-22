@@ -2570,7 +2570,7 @@ impl CaptureTask {
             .get(&(handle, session))
             .is_none_or(|c| c & roamkey_proto::CAP_FILE_DRAG_V1 == 0)
         {
-            log::warn!("对端不支持文件拖拽");
+            log::warn!("peer does not support file drag");
             let _ = self
                 .event_tx
                 .send(ICaptureEvent::FileDragUnsupported(handle));
@@ -2640,8 +2640,8 @@ impl CaptureTask {
             return Ok(());
         }
 
-        // 回放鼠标从受控机拖回控制端。即使同一屏幕边缘还注册了出站连接，
-        // 也只能沿原入站交接返回，不能再开启一次反向交接。
+        // replayed mouse dragging back from the controlled machine to the controller. Even if an outbound
+        // connection is also registered on the same screen edge, it must return along the original inbound handover and must not start a reverse handover.
         #[cfg(any(target_os = "macos", windows))]
         if let CaptureEvent::Begin {
             returning_files: Some(paths),

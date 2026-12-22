@@ -15,6 +15,7 @@ use roamkey_ipc::{
 
 use crate::arrangement_canvas::ArrangementCanvas;
 use crate::device_tile::DeviceTile;
+use crate::i18n::ChangedHandle;
 use crate::radar::Radar;
 
 /// Receives every request the window wants sent to the daemon.
@@ -136,6 +137,10 @@ pub struct MainWindow {
     /// `None` until the daemon reported it (V09).
     pub takeover: Cell<Option<TakeOverStatus>>,
     pub request_handler: RefCell<Option<RequestHandler>>,
+
+    pub(super) language_handle: RefCell<Option<ChangedHandle>>,
+    /// For the title of the last "Remove “X”?" question.
+    pub(super) remove_dialog_handle: RefCell<Option<ChangedHandle>>,
 }
 
 #[glib::object_subclass]

@@ -1,0 +1,2 @@
+"NSInputMonitoringUsageDescription" = "يحتاج RoamKey إلى إذن «مراقبة الإدخال» لقراءة ما يتم إدخاله بلوحة المفاتيح والماوس وإرساله إلى أجهزة الكمبيوتر الأخرى على شبكتك.";
+"NSAppleEventsUsageDescription" = "يستخدم RoamKey تقنية Apple Events لتسليم أحداث لوحة المفاتيح والماوس المُنشأة برمجيًا إلى النظام.";

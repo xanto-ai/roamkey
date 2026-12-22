@@ -1,2 +1,175 @@
 # French: system notifications sent by the background service.
-# status: pending
+
+## While files arrive
+
+notify-receiving =
+    { $count ->
+        [0] Réception des fichiers depuis « { $name } »…
+        [1] Réception de « { $what } » depuis « { $name } »…
+       *[other] Réception de { $count } fichiers depuis « { $name } »…
+    }
+notify-receiving-no-name =
+    { $count ->
+        [0] Réception des fichiers depuis un autre ordinateur…
+        [1] Réception de « { $what } » depuis un autre ordinateur…
+       *[other] Réception de { $count } fichiers depuis un autre ordinateur…
+    }
+notify-receiving-sized =
+    { $count ->
+        [0] Réception des fichiers depuis « { $name } » ({ $size })…
+        [1] Réception de « { $what } » depuis « { $name } » ({ $size })…
+       *[other] Réception de { $count } fichiers depuis « { $name } » ({ $size })…
+    }
+notify-receiving-sized-no-name =
+    { $count ->
+        [0] Réception des fichiers depuis un autre ordinateur ({ $size })…
+        [1] Réception de « { $what } » depuis un autre ordinateur ({ $size })…
+       *[other] Réception de { $count } fichiers depuis un autre ordinateur ({ $size })…
+    }
+notify-paste-ready =
+    { $count ->
+        [0] Les fichiers sont prêts. Appuyez de nouveau sur le raccourci de collage pour les coller
+        [1] « { $what } » est prêt. Appuyez de nouveau sur le raccourci de collage pour le coller
+       *[other] { $count } fichiers sont prêts. Appuyez de nouveau sur le raccourci de collage pour les coller
+    }
+
+## Files that did not arrive
+
+notify-failed-connection-lost =
+    { $count ->
+        [0] Fichiers non reçus : la connexion avec « { $name } » a été perdue
+        [1] « { $what } » non reçu : la connexion avec « { $name } » a été perdue
+       *[other] { $count } fichiers non reçus : la connexion avec « { $name } » a été perdue
+    }
+notify-failed-connection-lost-no-name =
+    { $count ->
+        [0] Fichiers non reçus : la connexion avec un autre ordinateur a été perdue
+        [1] « { $what } » non reçu : la connexion avec un autre ordinateur a été perdue
+       *[other] { $count } fichiers non reçus : la connexion avec un autre ordinateur a été perdue
+    }
+notify-failed-no-space =
+    { $count ->
+        [0] Fichiers non reçus : cet ordinateur n’a plus d’espace disponible
+        [1] « { $what } » non reçu : cet ordinateur n’a plus d’espace disponible
+       *[other] { $count } fichiers non reçus : cet ordinateur n’a plus d’espace disponible
+    }
+notify-failed-not-writable = Dépôt impossible dans ce dossier : pas d’autorisation d’y écrire
+notify-failed-path-too-long =
+    { $count ->
+        [0] Fichiers non reçus : le chemin de destination est trop long
+        [1] « { $what } » non reçu : le chemin de destination est trop long
+       *[other] { $count } fichiers non reçus : le chemin de destination est trop long
+    }
+notify-failed-contains-link =
+    { $count ->
+        [0] Fichiers non transférés : ils contiennent des liens symboliques, que le glisser-déposer ne peut pas transmettre. Utilisez plutôt copier-coller
+        [1] « { $what } » non transféré : il contient des liens symboliques, que le glisser-déposer ne peut pas transmettre. Utilisez plutôt copier-coller
+       *[other] { $count } fichiers non transférés : ils contiennent des liens symboliques, que le glisser-déposer ne peut pas transmettre. Utilisez plutôt copier-coller
+    }
+notify-failed-return-lost =
+    { $count ->
+        [0] Les fichiers ramenés par glisser-déposer vers cet ordinateur n’ont pas été reçus. Recommencez, ou utilisez copier-coller
+        [1] « { $what } », ramené par glisser-déposer vers cet ordinateur, n’a pas été reçu. Recommencez, ou utilisez copier-coller
+       *[other] Les { $count } fichiers ramenés par glisser-déposer vers cet ordinateur n’ont pas été reçus. Recommencez, ou utilisez copier-coller
+    }
+notify-failed-not-sent =
+    { $count ->
+        [0] Fichiers non envoyés à « { $name } » : l’autre ordinateur n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+        [1] « { $what } » non envoyé à « { $name } » : l’autre ordinateur n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+       *[other] { $count } fichiers non envoyés à « { $name } » : l’autre ordinateur n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+    }
+notify-failed-not-sent-no-name =
+    { $count ->
+        [0] Fichiers non envoyés à un autre ordinateur : il n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+        [1] « { $what } » non envoyé à un autre ordinateur : il n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+       *[other] { $count } fichiers non envoyés à un autre ordinateur : il n’est pas connecté, ou l’envoi de fichiers vers lui est désactivé
+    }
+notify-send-failed =
+    { $count ->
+        [0] Fichiers non envoyés : un fichier n’a pas pu être lu, ou il a changé pendant l’envoi
+        [1] « { $what } » non envoyé : il n’a pas pu être lu, ou il a changé pendant l’envoi
+       *[other] { $count } fichiers non envoyés : l’un d’eux n’a pas pu être lu, ou a changé pendant l’envoi
+    }
+notify-failed-other =
+    { $count ->
+        [0] Fichiers non reçus : consultez le journal de RoamKey pour plus de détails
+        [1] « { $what } » non reçu : consultez le journal de RoamKey pour plus de détails
+       *[other] { $count } fichiers non reçus : consultez le journal de RoamKey pour plus de détails
+    }
+
+## Files dropped on an app that did not take them; they are kept
+
+notify-failed-cannot-drop = Impossible de déposer des fichiers ici. Les fichiers ont été enregistrés dans le dossier de réception
+notify-failed-moved-away = Le curseur a quitté la zone de dépôt, donc rien n’a été placé dans l’application. Les fichiers ont été enregistrés dans le dossier de réception
+notify-failed-input-changed = Un clic, une touche ou un changement de fenêtre est survenu pendant le transfert, donc rien n’a été placé dans l’application. Les fichiers ont été enregistrés dans le dossier de réception
+notify-failed-not-accepted = L’application n’a pas confirmé la réception des fichiers. Ils ont été enregistrés dans le dossier de réception. Vérifiez l’application, puis glissez-les de nouveau si nécessaire
+notify-failed-elevated = Cette fenêtre s’exécute en administrateur et ne peut pas recevoir de dépôt. Les fichiers ont été enregistrés dans le dossier de réception
+
+## Files dropped on an app that did not take them; they are gone (macOS)
+
+notify-discarded-moved-away =
+    { $count ->
+        [0] Fichiers non placés dans l’application : elle ne les a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-les de nouveau
+        [1] « { $what } » non placé dans l’application : elle ne l’a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-le de nouveau
+       *[other] { $count } fichiers non placés dans l’application : elle ne les a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-les de nouveau
+    }
+notify-discarded-input-changed =
+    { $count ->
+        [0] Fichiers non placés dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-les de nouveau
+        [1] « { $what } » non placé dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-le de nouveau
+       *[other] { $count } fichiers non placés dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-les de nouveau
+    }
+notify-discarded-not-accepted =
+    { $count ->
+        [0] Fichiers non placés dans l’application : elle n’a pas confirmé leur réception. Vérifiez l’application avant de réessayer
+        [1] « { $what } » non placé dans l’application : elle n’a pas confirmé sa réception. Vérifiez l’application avant de réessayer
+       *[other] { $count } fichiers non placés dans l’application : elle n’a pas confirmé leur réception. Vérifiez l’application avant de réessayer
+    }
+
+## Links that were left out
+
+notify-links-skipped =
+    { $count ->
+        [one] { $count } lien n’a pas été transféré (les liens symboliques ne peuvent pas être envoyés vers Windows)
+       *[other] { $count } liens n’ont pas été transférés (les liens symboliques ne peuvent pas être envoyés vers Windows)
+    }
+notify-links-skipped-rest =
+    { $count ->
+        [one] { $count } lien n’a pas été transféré (les liens symboliques ne peuvent pas être envoyés vers Windows) ; les autres fichiers ont été reçus
+       *[other] { $count } liens n’ont pas été transférés (les liens symboliques ne peuvent pas être envoyés vers Windows) ; les autres fichiers ont été reçus
+    }
+notify-links-not-sent =
+    { $count ->
+        [one] { $count } lien n’a pas été envoyé (les liens symboliques et les jonctions ne peuvent pas être envoyés vers d’autres ordinateurs)
+       *[other] { $count } liens n’ont pas été envoyés (les liens symboliques et les jonctions ne peuvent pas être envoyés vers d’autres ordinateurs)
+    }
+notify-links-not-sent-rest =
+    { $count ->
+        [one] { $count } lien n’a pas été envoyé (les liens symboliques et les jonctions ne peuvent pas être envoyés vers d’autres ordinateurs) ; les autres fichiers ont été envoyés
+       *[other] { $count } liens n’ont pas été envoyés (les liens symboliques et les jonctions ne peuvent pas être envoyés vers d’autres ordinateurs) ; les autres fichiers ont été envoyés
+    }
+
+## Files that were renamed
+
+notify-renamed-head =
+    { $count ->
+        [one] { $count } nom inutilisable sur cet ordinateur, renommé :
+       *[other] { $count } noms inutilisables sur cet ordinateur, renommés :
+    }
+notify-renamed-item = { $from } → { $to }
+notify-renamed-more =
+    { $count ->
+        [one] et { $count } autre ; voir le journal de RoamKey
+       *[other] et { $count } autres ; voir le journal de RoamKey
+    }
+notify-renamed-more-short =
+    { $count ->
+        [one] et { $count } autre
+       *[other] et { $count } autres
+    }
+
+## Other
+
+notify-peer-unsupported = « { $name } » ne prend pas encore en charge le transfert de fichiers. Le clavier, la souris et le presse-papiers de texte continuent de fonctionner.
+notify-peer-unsupported-no-name = L’autre ordinateur ne gère pas encore le transfert de fichiers. Clavier, souris et presse-papiers de texte continuent de fonctionner.
+notify-unnamed-files = Fichier

@@ -1,2 +1,27 @@
 # Turkish: tray, menu bar, application menu, short messages and macOS permission texts.
-# status: pending
+
+## Tray and menu bar
+
+tray-open = RoamKey’i aç
+tray-quit = RoamKey’den çık
+
+## Application menu, macOS only
+
+menu-file = Dosya
+menu-close-window = Pencereyi kapat
+menu-quit = Çık
+
+## Short messages, shown for a few seconds at the bottom of the window
+
+toast-device-connected = Bilgisayar bağlandı: { $addr }
+toast-device-entered = Bilgisayarın imleci geldi: { $addr } ({ $pos })
+toast-device-disconnected = { $addr } bağlantısı kesildi
+toast-position-left = sol
+toast-position-right = sağ
+toast-position-top = üst
+toast-position-bottom = alt
+
+## macOS permission texts
+
+macos-usage-input-monitoring = RoamKey’in klavye ve fare girdisini yakalayıp ağınızdaki diğer bilgisayarlara iletebilmesi için “Giriş İzleme” izni gerekir.
+macos-usage-apple-events = RoamKey, sentezlenen klavye ve fare olaylarını sisteme iletmek için Apple Events kullanır.

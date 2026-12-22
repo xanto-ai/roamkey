@@ -49,13 +49,15 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-    DestroyMenu, DestroyWindow, GetCursorPos, GetSystemMetrics, HICON, ICONINFO, MF_SEPARATOR,
-    MF_STRING, PostMessageW, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON,
-    SetForegroundWindow, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP,
-    WM_DESTROY, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WM_SETTINGCHANGE, WNDCLASSW, WNDPROC,
-    WS_EX_TOOLWINDOW, WS_OVERLAPPED,
+    DestroyMenu, DestroyWindow, GetCursorPos, GetSystemMetrics, HICON, ICONINFO, MENU_ITEM_FLAGS,
+    MF_SEPARATOR, MF_STRING, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, PostMessageW, RegisterClassW,
+    RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow, TPM_LEFTALIGN,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_DESTROY, WM_LBUTTONUP, WM_NULL,
+    WM_RBUTTONUP, WM_SETTINGCHANGE, WNDCLASSW, WNDPROC, WS_EX_TOOLWINDOW, WS_OVERLAPPED,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
+
+use crate::i18n::{current_language, tr};
 
 /// Private message `Shell_NotifyIcon` posts back to us for mouse
 /// activity on the icon. Any value in `[WM_APP, 0xBFFF]` is ours to
@@ -367,10 +369,19 @@ unsafe fn show_menu(hwnd: HWND) {
         }
     };
 
+    // Built anew each time, so it is always in the current language.
+    let text = if current_language().is_rtl() {
+        MF_STRING | MENU_ITEM_FLAGS(MFT_RIGHTORDER.0 | MFT_RIGHTJUSTIFY.0)
+    } else {
+        MF_STRING
+    };
+    let open = HSTRING::from(tr!("tray-open"));
+    let quit = HSTRING::from(tr!("tray-quit"));
+
     unsafe {
-        let _ = AppendMenuW(menu, MF_STRING, IDM_OPEN, w!("Open RoamKey"));
+        let _ = AppendMenuW(menu, text, IDM_OPEN, &open);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, IDM_QUIT, w!("Quit RoamKey"));
+        let _ = AppendMenuW(menu, text, IDM_QUIT, &quit);
 
         // The documented dance (KB135788): a tray menu only dismisses
         // on an outside click while its owner is the foreground

@@ -33,6 +33,7 @@ host-approval-ignore = 忽略
 host-connected-count = 已连接 { $n } 台
 host-stop = 退出主控端
 host-badge = 主控端
+host-owner-line = { $name } · { $addr }
 host-details = 详情…
 host-name-disambiguated = { $name }（{ $suffix }）
 
@@ -67,6 +68,7 @@ device-status-waiting-approval = 等待你允许
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
+tile-subtitle-os-addr = { $os } · { $addr }
 
 ## Arrangement canvas
 arrange-hint = 拖动电脑，摆成和桌面上一样的位置
@@ -85,6 +87,7 @@ device-unreachable = 要经过的电脑离线，暂时到不了
 
 ## Canvas tiles, for screen readers
 tile-label = { $name }，在主控端{ $position }，{ $status }
+tile-label-no-position = { $name }，{ $status }
 tile-label-host = { $name }，主控端
 tile-position-right-below = 右侧 { $n } 格、下方 { $m } 格
 tile-position-right-above = 右侧 { $n } 格、上方 { $m } 格

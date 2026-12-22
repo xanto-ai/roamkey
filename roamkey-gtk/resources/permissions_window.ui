@@ -5,7 +5,6 @@
   <template class="PermissionsWindow" parent="AdwWindow">
     <property name="resizable">False</property>
     <property name="default-width">560</property>
-    <property name="title" translatable="yes">Set Up RoamKey</property>
     <property name="content">
       <object class="AdwToolbarView">
         <child type="top">
@@ -52,9 +51,7 @@
                   <class name="boxed-list"/>
                 </style>
                 <child>
-                  <object class="AdwActionRow">
-                    <property name="title" translatable="yes">Accessibility</property>
-                    <property name="subtitle" translatable="yes">Lets RoamKey move the pointer and type on this Mac while you control it from another computer.</property>
+                  <object class="AdwActionRow" id="accessibility_row">
                     <property name="activatable">False</property>
                     <child type="prefix">
                       <object class="GtkImage" id="accessibility_icon"/>
@@ -64,7 +61,6 @@
                     </child>
                     <child type="suffix">
                       <object class="GtkButton" id="accessibility_button">
-                        <property name="label" translatable="yes">Open Settings</property>
                         <property name="valign">center</property>
                         <signal name="clicked" handler="handle_open_accessibility" swapped="true"/>
                       </object>
@@ -72,9 +68,7 @@
                   </object>
                 </child>
                 <child>
-                  <object class="AdwActionRow">
-                    <property name="title" translatable="yes">Input Monitoring</property>
-                    <property name="subtitle" translatable="yes">Lets RoamKey follow this Mac's keyboard and mouse so they can move over to your other computers.</property>
+                  <object class="AdwActionRow" id="input_monitoring_row">
                     <property name="activatable">False</property>
                     <child type="prefix">
                       <object class="GtkImage" id="input_monitoring_icon"/>
@@ -84,7 +78,6 @@
                     </child>
                     <child type="suffix">
                       <object class="GtkButton" id="input_monitoring_button">
-                        <property name="label" translatable="yes">Open Settings</property>
                         <property name="valign">center</property>
                         <signal name="clicked" handler="handle_open_input_monitoring" swapped="true"/>
                       </object>
@@ -99,8 +92,7 @@
                 <property name="spacing">12</property>
                 <property name="visible">False</property>
                 <child>
-                  <object class="GtkLabel">
-                    <property name="label" translatable="yes">Accessibility is on, which is all RoamKey needs to work. Restart RoamKey to start using it; you can turn on Input Monitoring later.</property>
+                  <object class="GtkLabel" id="restart_explain">
                     <property name="wrap">True</property>
                     <property name="justify">center</property>
                     <property name="max-width-chars">60</property>
@@ -108,7 +100,6 @@
                 </child>
                 <child>
                   <object class="GtkButton" id="restart_button">
-                    <property name="label" translatable="yes">Restart RoamKey</property>
                     <property name="halign">center</property>
                     <signal name="clicked" handler="handle_restart" swapped="true"/>
                     <style>
