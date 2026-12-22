@@ -22,6 +22,10 @@ No local steps, no `release.sh`.
 
 ## One-time setup
 
+release-plz and the Nix cache build are switched off until their secrets
+exist. Set these repository variables to `true` to turn them on:
+`RELEASE_PLZ_ENABLED`, `CACHIX_ENABLED`.
+
 Repository secrets (Settings → Secrets and variables → Actions):
 
 | Secret | Purpose |

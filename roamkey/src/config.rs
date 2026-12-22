@@ -2633,21 +2633,15 @@ mod group_settings_tests {
     fn legacy_samples_infer_roles_and_keep_their_settings() {
         let samples = [
             (
-                include_str!(
-                    "../../specs/001-default-on-sharing/acceptance/legacy-config-center.toml"
-                ),
+                include_str!("testdata/legacy-config-center.toml"),
                 Role::Host,
             ),
             (
-                include_str!(
-                    "../../specs/001-default-on-sharing/acceptance/legacy-config-left.toml"
-                ),
+                include_str!("testdata/legacy-config-left.toml"),
                 Role::Member,
             ),
             (
-                include_str!(
-                    "../../specs/001-default-on-sharing/acceptance/legacy-config-right.toml"
-                ),
+                include_str!("testdata/legacy-config-right.toml"),
                 Role::Member,
             ),
         ];

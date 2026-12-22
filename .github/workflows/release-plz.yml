@@ -14,6 +14,9 @@ jobs:
   # which the packaging workflows (binaries, Flatpak, AUR) build on.
   release:
     name: release-plz release
+    # Off until the release secrets exist (see RELEASING.md); set the
+    # repository variable RELEASE_PLZ_ENABLED to `true` to turn it on.
+    if: vars.RELEASE_PLZ_ENABLED == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
