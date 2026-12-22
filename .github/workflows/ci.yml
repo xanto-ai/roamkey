@@ -37,8 +37,9 @@ jobs:
       matrix:
         os:
           - ubuntu-latest
+          # No Intel macOS: Homebrew has no Intel bottles any more, so
+          # installing GTK there compiles for hours.
           - macos-latest
-          - macos-15-intel
           - windows-latest
     steps:
       - uses: actions/checkout@v6
