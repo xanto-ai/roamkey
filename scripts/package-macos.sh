@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+#
+# Build the RoamKey installer for macOS 15 or later (Apple silicon):
+#   target/packages/RoamKey-<version>-macos-arm64.dmg
+#
+# With both variables set, the app and the DMG are signed, notarized and stapled.
+# Without them the app gets an ad-hoc signature, good for local testing only.
+#   RELEASE_MAC_CODESIGN_IDENTITY         "Developer ID Application: ..." or its SHA-1
+#   RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE   profile saved by `notarytool store-credentials`
+#
+# Needs: brew install gtk4 libadwaita imagemagick librsvg create-dmg
+#        cargo install cargo-bundle
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+IDENTITY="${RELEASE_MAC_CODESIGN_IDENTITY:-}"
+PROFILE="${RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE:-}"
+if [[ -n "$IDENTITY" && -z "$PROFILE" ]] || [[ -z "$IDENTITY" && -n "$PROFILE" ]]; then
+    echo "error: set both RELEASE_MAC_* variables, or neither" >&2
+    exit 2
+fi
+
+VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "roamkey").version')"
+APP=target/release/bundle/osx/RoamKey.app
+LIBS="$APP/Contents/Frameworks"
+CACHE=target/packaging/macos
+NAME="RoamKey-$VERSION-macos-arm64"
+[[ -n "$IDENTITY" ]] || NAME="$NAME-unsigned"
+DMG="target/packages/$NAME.dmg"
+MIN_MACOS=15.0
+mkdir -p "$CACHE" target/packages
+rm -f "$DMG"
+
+# Keep this machine's paths out of the binary.
+export RUSTFLAGS="--remap-path-prefix=$PWD=/src --remap-path-prefix=$HOME=/build"
+export CFLAGS="-ffile-prefix-map=$PWD=/src -ffile-prefix-map=$HOME=/build"
+export OBJCFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
+
+cargo build --release --locked
+scripts/makeicns.sh
+rm -rf "$APP"
+(cd roamkey && cargo bundle --release)
+scripts/copy-macos-dylib.sh "$APP/Contents/MacOS/roamkey"
+/usr/libexec/PlistBuddy -c "Delete :LSMinimumSystemVersion" "$APP/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string $MIN_MACOS" "$APP/Contents/Info.plist"
+
+# The libraries installed by Homebrew here only run on this macOS version or
+# later. Replace them with Homebrew's builds of the same libraries for macOS 15.
+formulae=()
+for lib in "$LIBS"/*.dylib; do
+    real="$(realpath "$(brew --prefix)/lib/$(basename "$lib")")"
+    formula="${real#*/Cellar/}"
+    formulae+=("${formula%%/*}")
+done
+# shellcheck disable=SC2207
+formulae=($(printf '%s\n' "${formulae[@]}" | sort -u))
+python3 -I scripts/packaging/gtk_libs.py macos "$CACHE" "${formulae[@]}"
+for lib in "$LIBS"/*.dylib; do
+    name="$(basename "$lib")"
+    found=("$CACHE"/x/*/*/lib/"$name")
+    [[ -e "${found[0]}" ]] || { echo "error: no macOS $MIN_MACOS build of $name" >&2; exit 1; }
+    cp -fL "${found[0]}" "$lib"
+    chmod 644 "$lib"
+    install_name_tool -id "@rpath/$name" "$lib"
+    while read -r dep; do
+        case "$dep" in
+            /usr/lib/* | /System/*) continue ;;
+        esac
+        [[ -e "$LIBS/$(basename "$dep")" ]] || { echo "error: $name also needs $dep" >&2; exit 1; }
+        install_name_tool -change "$dep" "@rpath/$(basename "$dep")" "$lib"
+    done < <(otool -L "$lib" | awk 'NR > 2 { print $1 }')
+done
+
+# --- sign, inside out ----------------------------------------------
+if [[ -n "$IDENTITY" ]]; then
+    sign() { codesign --force --timestamp --sign "$IDENTITY" "$@"; }
+    sign --options runtime "$LIBS"/*.dylib
+    sign --options runtime "$APP/Contents/MacOS/roamkey"
+    sign --options runtime "$APP"
+else
+    echo "==> RELEASE_MAC_CODESIGN_IDENTITY unset: ad-hoc signature, for local testing only"
+    codesign --force --deep --sign - "$APP"
+fi
+codesign --verify --deep --strict "$APP"
+"$APP/Contents/MacOS/roamkey" --version
+
+notarize() {
+    local result
+    result="$(xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait --timeout 60m --output-format json)" || true
+    if [[ "$(jq -r .status <<<"$result" || true)" != Accepted ]]; then
+        echo "error: notarization of $1 failed: $(jq -r '.status, .id' <<<"$result")" >&2
+        xcrun notarytool log "$(jq -r .id <<<"$result")" --keychain-profile "$PROFILE" >&2 || true
+        exit 1
+    fi
+}
+
+# The app carries its own ticket, so its first launch also works offline.
+if [[ -n "$IDENTITY" ]]; then
+    ditto -c -k --keepParent "$APP" "$CACHE/RoamKey.zip"
+    notarize "$CACHE/RoamKey.zip"
+    rm "$CACHE/RoamKey.zip"
+    xcrun stapler staple "$APP"
+fi
+
+# --skip-jenkins: no Finder window layout, which would need control of Finder.
+NEW="$CACHE/RoamKey.dmg"
+rm -f "$NEW"
+create-dmg --volname RoamKey --app-drop-link 450 200 --no-internet-enable --skip-jenkins "$NEW" "$APP"
+
+if [[ -n "$IDENTITY" ]]; then
+    sign "$NEW"
+    notarize "$NEW"
+    xcrun stapler staple "$NEW"
+    xcrun stapler validate "$NEW"
+    spctl --assess --type open --context context:primary-signature "$NEW"
+    spctl --assess --type execute "$APP"
+fi
+mv "$NEW" "$DMG"
+shasum -a 256 "$DMG"
