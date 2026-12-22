@@ -220,13 +220,19 @@ pub(crate) fn fix_component(name: &str, rules: NameRules) -> (String, bool);
 /// 同目录重名时的序号名：`报告 (1).txt`、`资料 (2)`；与 macOS publish 同规则。
 pub(crate) fn numbered(name: &str, n: u32) -> String;
 pub(crate) const WINDOWS_MAX_COMPONENT_UTF16: usize = 255;
-pub(crate) const MACOS_MAX_COMPONENT_BYTES: usize = 255;
+pub(crate) const MACOS_MAX_COMPONENT_UTF16: usize = 255;
 pub(crate) const WINDOWS_MAX_PATH_UTF16: usize = 259;
 /// 最终路径是否超长（Windows：UTF-16 单位数 > 259；macOS：恒为 false）。
 pub(crate) fn path_too_long(final_path: &Path, rules: NameRules) -> bool;
 ```
 
-改写顺序（Windows）：NFC → 非法字符换 `_` → 去掉结尾空格与句点（空则 `_`）→ 保留名加 `_`（比较时去掉扩展名、不分大小写、含 `¹²³`）→ 截短（保留扩展名；扩展名本身超长时整体截短）→ 同目录重名（不分大小写）加序号。macOS：只截短（按 UTF-8 字节，不切断字符）。
+改写顺序（Windows）：NFC → 非法字符换 `_` → 去掉结尾空格与句点（空则 `_`）→ 保留名加 `_`（比较时去掉扩展名、不分大小写、含 `¹²³`）→ 截短（保留扩展名；扩展名本身超长时整体截短）→ 同目录重名（不分大小写）加序号。macOS：只截短（255 个 UTF-16 单位，不切断字符）。
+
+> 第 1 轮实现后回写（2026-12-21，主 Agent 决定，用户没有看过）：
+>
+> - macOS 的上限原写 255 字节。在本机 APFS 上实测，255 个汉字（765 字节）的名字能建、256 个不能；按字节截短会改掉 Mac 之间本来能传的长名字，违反 FR-026。
+> - Windows 上只差字符编码形式（NFD 转 NFC）的名字照样转换，但不进 `renames()`、不发改名通知：用户看到的前后两个名字一样。只写日志。
+> - 截短后再查一次保留名；另挡 `CONIN$`、`CONOUT$`；扩展名超过 64 个单位时不保留。
 
 ### 4.2 归档读取（`roamkey/src/file_transfer/archive.rs`，改）
 
@@ -277,7 +283,7 @@ pub(crate) fn classify(e: &io::Error) -> FailureKind;
 pub(crate) fn failure_text(kind: FailureKind, reason: Option<Reason>, peer: &str, subject: &str) -> String;
 pub(crate) fn receiving_text(peer: &str, subject: &str, bytes: Option<u64>) -> String;
 pub(crate) fn paste_ready_text(subject: &str) -> String;
-pub(crate) fn renamed_text(renames: &[names::Rename], limit: usize) -> String;   // 规则见第 8 节
+pub(crate) fn renamed_text(renames: &[names::Rename], limit: usize) -> (String, u32, u32); // 文字、列出几个、还有几个   // 规则见第 8 节
 pub(crate) fn links_skipped_text(count: u32) -> String;      // Windows 接收的粘贴（D15）
 pub(crate) fn links_not_sent_text(count: u32) -> String;     // Windows 作来源的粘贴，在来源电脑上（D15）
 /// 本机通知正文的长度上限（UTF-16 单位）：Windows 255，macOS 200，其他系统 255。
@@ -352,7 +358,7 @@ pub(crate) use platform::{Preview, native_drop};
 
 辅助进程：`roamkey.exe --roamkey-native-drop <模式>`。模式：`--preview`、`--session [x y]`、`--reveal`。
 
-- 编码：UTF-8，一行一条，以 `\n` 结尾；字段用 `\t` 分隔。Windows 路径不可能含 `\t`、`\n`（1–31 是非法字符）；编码函数遇到它们返回错误。
+- 编码：UTF-8，一行一条，以 `\n` 结尾；字段用 `\t` 分隔。路径字段里的 `%`、制表符、换行、回车写成 `%25`、`%09`、`%0A`、`%0D`，解码时还原（第 1 轮实现后回写：原写"遇到就返回错误"）；空路径、含 NUL 或不是合法 Unicode 的路径返回错误。一行最长 256 KiB。
 - `--preview`：标准输入只有一段 `数量\n是否文件夹(0/1)\n名称`（与 macOS 相同，1050 字节以内）。
 
 `--session` 的对话：
@@ -412,8 +418,8 @@ pub(crate) fn set_frontend_sink(tx: tokio::sync::mpsc::UnboundedSender<String>);
 pub(crate) fn test_log(record: &TestRecord);
 pub(crate) enum TestRecord { PreviewShown { count: u32 }, PreviewHidden, DropTarget { kind: &'static str },
                              Delivered { count: usize, renamed: u32, skipped_links: u32 },
-                             Failed { kind: &'static str, reason: Option<&'static str> },
-                             Notice { kind: &'static str, count: Option<u32> }, PasteReplayed, Receiving }
+                             Failed { failure: &'static str, reason: Option<&'static str> },
+                             Notice { kind: &'static str, count: Option<u32>, listed: Option<u32>, more: Option<u32> }, PasteReplayed, Receiving }
 ```
 
 - macOS：不变（`osascript`）。Windows：有 sink 时发过去，否则写 `info` 日志。其他系统：写日志。

@@ -1,7 +1,27 @@
 //! Best-effort desktop notifications.
 //!
-//! macOS posts a Notification Center banner through `osascript`; other
-//! systems only log the message for now.
+//! macOS posts a Notification Center banner through `osascript`. Windows
+//! hands the text to the frontend through a sink (once the service installs
+//! one); other systems only log the message.
+//!
+//! [`test_log`] is the L11 milestone log used by acceptance scripts; it
+//! records categories and counts only, never paths or file names.
+
+use std::io::Write as _;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+#[cfg(windows)]
+static FRONTEND_SINK: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>> =
+    std::sync::Mutex::new(None);
+
+/// Windows: route notifications to the frontend (V11). A later call
+/// replaces the sink, e.g. after the service restarts.
+#[cfg(windows)]
+#[allow(dead_code)] // 005-R3
+pub(crate) fn set_frontend_sink(tx: tokio::sync::mpsc::UnboundedSender<String>) {
+    *FRONTEND_SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
+}
 
 /// Show `message` as a desktop notification titled "RoamKey". Never
 /// blocks and never fails: problems are logged at debug level.
@@ -17,7 +37,18 @@ pub(crate) fn notify(message: &str) {
             log::debug!("notification failed: {e}");
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let sent = FRONTEND_SINK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|tx| tx.send(message.to_owned()).is_ok());
+        if !sent {
+            log::info!("{message}");
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     log::info!("{message}");
 }
 
@@ -39,13 +70,113 @@ fn osascript_args(message: &str) -> [&str; 8] {
     ]
 }
 
-/// X07: files were dragged towards a peer without file transfer. Only
-/// macOS can start a file drag, so only it raises this notice.
-#[cfg(any(target_os = "macos", test))]
+/// X07: files were dragged towards a peer without file transfer. Raised by
+/// systems that can start a file drag.
+#[cfg(any(target_os = "macos", windows, test))]
+#[allow(dead_code)] // 005-R3 (Windows has no caller before the capture side lands)
 pub(crate) fn peer_unsupported_message(peer: &str) -> String {
     format!(
         "\u{201c}{peer}\u{201d} doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
     )
+}
+
+/// One L11 milestone (contracts 7.3). Fields hold categories and counts
+/// only: never a path, file name or peer name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(dead_code)] // 005-R3
+pub(crate) enum TestRecord {
+    PreviewShown {
+        count: u32,
+    },
+    PreviewHidden,
+    DropTarget {
+        kind: &'static str,
+    },
+    Delivered {
+        count: usize,
+        renamed: u32,
+        skipped_links: u32,
+    },
+    Failed {
+        kind: &'static str,
+        reason: Option<&'static str>,
+    },
+    /// `count` for `links_skipped`/`links_not_sent`; `listed` and `more`
+    /// for `renamed`.
+    Notice {
+        kind: &'static str,
+        count: Option<u32>,
+        listed: Option<u32>,
+        more: Option<u32>,
+    },
+    PasteReplayed,
+    Receiving,
+}
+
+impl TestRecord {
+    fn to_json(&self, t_ms: u128) -> serde_json::Value {
+        use serde_json::json;
+        let mut v = match self {
+            Self::PreviewShown { count } => json!({"kind": "preview_shown", "count": count}),
+            Self::PreviewHidden => json!({"kind": "preview_hidden"}),
+            Self::DropTarget { kind } => json!({"kind": "drop_target", "target": kind}),
+            Self::Delivered {
+                count,
+                renamed,
+                skipped_links,
+            } => json!({
+                "kind": "delivered",
+                "count": count,
+                "renamed": renamed,
+                "skipped_links": skipped_links,
+            }),
+            Self::Failed { kind, reason } => {
+                let mut v = json!({"kind": "failed", "failure": kind});
+                if let Some(reason) = reason {
+                    v["reason"] = json!(reason);
+                }
+                v
+            }
+            Self::Notice {
+                kind,
+                count,
+                listed,
+                more,
+            } => {
+                let mut v = json!({"kind": "notice", "notice": kind});
+                for (key, value) in [("count", count), ("listed", listed), ("more", more)] {
+                    if let Some(n) = value {
+                        v[key] = json!(n);
+                    }
+                }
+                v
+            }
+            Self::PasteReplayed => json!({"kind": "paste_replayed"}),
+            Self::Receiving => json!({"kind": "receiving"}),
+        };
+        v["t_ms"] = serde_json::json!(t_ms);
+        v
+    }
+}
+
+/// L11: append `record` to the file named by `ROAMKEY_TEST_FILE_LOG`, if
+/// set. Failures are logged at debug level and otherwise ignored.
+#[allow(dead_code)] // 005-R3
+pub(crate) fn test_log(record: &TestRecord) {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let Some(path) = std::env::var_os("ROAMKEY_TEST_FILE_LOG").filter(|p| !p.is_empty()) else {
+        return;
+    };
+    let t_ms = START.get_or_init(Instant::now).elapsed().as_millis();
+    let line = format!("{}\n", record.to_json(t_ms));
+    let result = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .and_then(|mut f| f.write_all(line.as_bytes()));
+    if let Err(e) = result {
+        log::debug!("test log write failed: {e}");
+    }
 }
 
 #[cfg(test)]
@@ -81,5 +212,114 @@ mod tests {
             peer_unsupported_message("win-pc"),
             "“win-pc” doesn't support file transfer yet. Keyboard, mouse and text clipboard keep working."
         );
+    }
+
+    fn shape(r: TestRecord) -> serde_json::Value {
+        r.to_json(7)
+    }
+
+    #[test]
+    fn l11_records_have_the_documented_shape() {
+        use serde_json::json;
+        assert_eq!(
+            shape(TestRecord::PreviewShown { count: 3 }),
+            json!({"kind": "preview_shown", "count": 3, "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::PreviewHidden),
+            json!({"kind": "preview_hidden", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::DropTarget { kind: "test_dir" }),
+            json!({"kind": "drop_target", "target": "test_dir", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Delivered {
+                count: 2,
+                renamed: 1,
+                skipped_links: 0
+            }),
+            json!({"kind": "delivered", "count": 2, "renamed": 1, "skipped_links": 0, "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Failed {
+                kind: "other",
+                reason: Some("contains_link")
+            }),
+            json!({"kind": "failed", "failure": "other", "reason": "contains_link", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Failed {
+                kind: "no_space",
+                reason: None
+            }),
+            json!({"kind": "failed", "failure": "no_space", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::PasteReplayed),
+            json!({"kind": "paste_replayed", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Receiving),
+            json!({"kind": "receiving", "t_ms": 7})
+        );
+    }
+
+    #[test]
+    fn l11_notice_fields_depend_on_the_notice() {
+        use serde_json::json;
+        let plain = |kind| TestRecord::Notice {
+            kind,
+            count: None,
+            listed: None,
+            more: None,
+        };
+        assert_eq!(
+            shape(plain("paste_ready")),
+            json!({"kind": "notice", "notice": "paste_ready", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Notice {
+                kind: "links_skipped",
+                count: Some(4),
+                listed: None,
+                more: None
+            }),
+            json!({"kind": "notice", "notice": "links_skipped", "count": 4, "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Notice {
+                kind: "renamed",
+                count: None,
+                listed: Some(5),
+                more: Some(0)
+            }),
+            json!({"kind": "notice", "notice": "renamed", "listed": 5, "more": 0, "t_ms": 7})
+        );
+    }
+
+    #[test]
+    fn l11_lines_are_single_line_json_appended_to_the_file() {
+        // Only this test touches the variable, so setting it is safe.
+        let dir = std::env::temp_dir().join(format!("roamkey-l11-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("l11.jsonl");
+        let _ = std::fs::remove_file(&file);
+        std::env::set_var("ROAMKEY_TEST_FILE_LOG", &file);
+        test_log(&TestRecord::PreviewHidden);
+        test_log(&TestRecord::Receiving);
+        std::env::remove_var("ROAMKEY_TEST_FILE_LOG");
+        test_log(&TestRecord::PasteReplayed);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let kinds: Vec<String> = text
+            .lines()
+            .map(|l| {
+                let v: serde_json::Value = serde_json::from_str(l).unwrap();
+                assert!(v["t_ms"].is_u64());
+                v["kind"].as_str().unwrap().to_owned()
+            })
+            .collect();
+        assert_eq!(kinds, ["preview_hidden", "receiving"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

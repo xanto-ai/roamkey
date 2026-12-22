@@ -23,6 +23,12 @@
 //! key <code> <down|up>            # keyboard key; <code> is the decimal scancode
 //! button <code> <down|up>         # pointer button; <code> is the decimal button code
 //! release                         # the backend ends the capture (like AutoRelease)
+//! dragfiles <path>[|<path>...]    # the next edge hit happens while dragging these files
+//! dragfiles-back <path>[|<path>...] # same, but the press was replayed for a host: the
+//!                                 # edge hit hands the files back to it
+//! dragtext                        # the next edge hit happens while dragging something
+//!                                 # that is not a file: it is blocked
+//! drop                            # let go of the left button (same as `button 272 up`)
 //! ```
 //!
 //! `move`, `key` and `button` are skipped (debug log) while not capturing,
@@ -30,6 +36,23 @@
 //! instruction or an upper-layer `Capture::release()`), until the next
 //! `begin`. `wait` always applies. A missing file or an unparsable line is
 //! logged as a warning and skipped; the backend never panics on bad input.
+//!
+//! # File drags (macOS and Windows)
+//!
+//! The paths of `dragfiles` and `dragfiles-back` are absolute, take the rest
+//! of the line literally (spaces and `#` belong to the path) and are separated
+//! by `|`. The three `drag…` instructions apply to one edge hit, whether it
+//! comes from `begin` or from the virtual desktop; hits on report-only edges
+//! do not count. Letting go of the button or Esc (`key 1 down`) before the
+//! hit ends the drag. A blocked `dragtext` hit starts no capture and appends
+//! `{"t_ms":..,"kind":"drag_blocked"}` to `ROAMKEY_TEST_FILE_LOG`.
+//!
+//! Everything runs through the press tracking of `file_drag`, but never asks
+//! the operating system for a drag nor sends a real Esc. `button 272 down`
+//! while capturing makes the press eligible for files a peer hands back;
+//! `drop`, `button 272 up` and Esc also work while not capturing, because the
+//! grab ends before returned files are dropped. A drop then reports the last
+//! release point as its position.
 //!
 //! # Virtual desktop (`ROAMKEY_DUMMY_SCREEN`)
 //!
@@ -71,10 +94,15 @@ use input_event::display::{DisplayEdge, DisplayLayout};
 use input_event::dummy_desktop::{self, EdgeHit, EdgeQueue};
 use tokio::time::{self, Instant, Interval, Sleep};
 
+#[cfg(any(target_os = "macos", windows))]
+use super::file_drag;
 use super::{Capture, CaptureError, CaptureEvent, Position};
 
 const SCRIPT_ENV: &str = "ROAMKEY_DUMMY_SCRIPT";
 const LOG_ENV: &str = "ROAMKEY_DUMMY_LOG";
+/// Shared with the milestones `roamkey` writes about file transfers.
+const FILE_LOG_ENV: &str = "ROAMKEY_TEST_FILE_LOG";
+const KEY_ESC: u32 = 1;
 /// How often `waitfile` looks for its file.
 const WAITFILE_POLL: Duration = Duration::from_millis(20);
 
@@ -97,6 +125,13 @@ enum Instruction {
         down: bool,
     },
     Release,
+    /// `dragfiles <paths>`, or `dragfiles-back <paths>` with `replay`
+    DragFiles {
+        paths: Vec<PathBuf>,
+        replay: bool,
+    },
+    DragText,
+    Drop,
 }
 
 fn parse_down_up(word: &str) -> Result<bool, String> {
@@ -141,8 +176,31 @@ fn parse_delta(word: &str, what: &str) -> Result<f64, String> {
     }
 }
 
+/// Parse the paths of `dragfiles`: the rest of the line, split at `|`.
+fn parse_paths(rest: &str) -> Result<Vec<PathBuf>, String> {
+    rest.split('|')
+        .map(|word| {
+            let path = PathBuf::from(word);
+            if path.is_absolute() && path.file_name().is_some() {
+                Ok(path)
+            } else {
+                Err(format!("expected an absolute path, got `{word}`"))
+            }
+        })
+        .collect()
+}
+
 /// Parse one script line. `Ok(None)` for blank lines and comments.
 fn parse_line(line: &str) -> Result<Option<Instruction>, String> {
+    // Before the comment is stripped: `#` may be part of a path.
+    if let Some((word, rest)) = line.trim().split_once(char::is_whitespace) {
+        if let "dragfiles" | "dragfiles-back" = word {
+            return Ok(Some(Instruction::DragFiles {
+                paths: parse_paths(rest.trim_start())?,
+                replay: word == "dragfiles-back",
+            }));
+        }
+    }
     let line = line.split('#').next().unwrap_or("").trim();
     if line.is_empty() {
         return Ok(None);
@@ -196,6 +254,17 @@ fn parse_line(line: &str) -> Result<Option<Instruction>, String> {
             arity(0)?;
             Instruction::Release
         }
+        "dragtext" => {
+            arity(0)?;
+            Instruction::DragText
+        }
+        "drop" => {
+            arity(0)?;
+            Instruction::Drop
+        }
+        "dragfiles" | "dragfiles-back" => {
+            return Err(format!("`{}` needs at least one path", words[0]));
+        }
         other => return Err(format!("unknown instruction `{other}`")),
     };
     Ok(Some(ins))
@@ -214,6 +283,14 @@ fn parse_script(text: &str, origin: &str) -> Vec<Instruction> {
     out
 }
 
+/// What the script drags towards the next edge hit.
+enum HeldDrag {
+    /// The selection itself waits in the press tracker.
+    #[cfg(any(target_os = "macos", windows))]
+    Files,
+    Text,
+}
+
 /// Scripted mode state (see the module documentation).
 struct Script {
     instructions: Vec<Instruction>,
@@ -223,6 +300,15 @@ struct Script {
     timer: Option<Pin<Box<Sleep>>>,
     /// Edge of the current capture; `None` while not capturing.
     capturing: Option<Position>,
+    drag: Option<HeldDrag>,
+    /// Where the last release put the cursor.
+    #[cfg(any(target_os = "macos", windows))]
+    landing: (i32, i32),
+    #[cfg(any(target_os = "macos", windows))]
+    presses: &'static file_drag::Tracker,
+    file_log: Option<PathBuf>,
+    /// Time zero of `file_log`: its first record.
+    file_log_start: Option<Instant>,
 }
 
 /// Virtual desktop state; present only when `ROAMKEY_DUMMY_SCREEN` is set.
@@ -254,6 +340,36 @@ fn normalized_edge_point(pos: Position, fraction: f32) -> (f32, f32) {
     }
 }
 
+/// A capture start that hands no files back.
+fn begin_event(normalized_cursor: Option<(f32, f32)>) -> CaptureEvent {
+    CaptureEvent::Begin {
+        cursor: None,
+        normalized_cursor,
+        #[cfg(any(target_os = "macos", windows))]
+        returning_files: None,
+    }
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn selection_of(paths: Vec<PathBuf>) -> file_drag::Selection {
+    let preview = paths
+        .first()
+        .and_then(|path| path.file_name()?.to_str())
+        .map(|name| input_event::DragPreview {
+            name: name.into(),
+            folder: paths[0].is_dir(),
+            count: paths.len() as u32,
+        })
+        .filter(input_event::DragPreview::valid);
+    file_drag::Selection { paths, preview }
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from)
+}
+
 fn position_of(edge: DisplayEdge) -> Position {
     match edge {
         DisplayEdge::Left => Position::Left,
@@ -283,7 +399,10 @@ impl DummyInputCapture {
             (Some(_), None) => Some(Vec::new()),
             (_, script) => script,
         };
-        let capture = Self::with_script(script);
+        let mut capture = Self::with_script(script);
+        if let Some(script) = capture.script.as_mut() {
+            script.file_log = env_path(FILE_LOG_ENV);
+        }
         let Some(layout) = layout else {
             return capture;
         };
@@ -322,6 +441,13 @@ impl DummyInputCapture {
                 next_at: Instant::now(),
                 timer: None,
                 capturing: None,
+                drag: None,
+                #[cfg(any(target_os = "macos", windows))]
+                landing: (0, 0),
+                #[cfg(any(target_os = "macos", windows))]
+                presses: file_drag::tracker(),
+                file_log: None,
+                file_log_start: None,
             }),
             desktop: None,
             created: HashSet::new(),
@@ -340,18 +466,11 @@ impl DummyInputCapture {
         if self.report_only.contains(&pos) {
             return Some((pos, CaptureEvent::EdgeReport { normalized_cursor }));
         }
-        if let Some(script) = self.script.as_mut() {
-            script.capturing = Some(pos);
-        }
-        Some((
-            pos,
-            CaptureEvent::Begin {
-                cursor: None,
-                normalized_cursor,
-                #[cfg(target_os = "macos")]
-                returning_files: None,
-            },
-        ))
+        let event = match self.script.as_mut() {
+            Some(script) => script.begin(pos, normalized_cursor)?,
+            None => begin_event(normalized_cursor),
+        };
+        Some((pos, event))
     }
 
     /// Append a `capture_release` record to the shared dummy log.
@@ -375,6 +494,139 @@ impl DummyInputCapture {
 }
 
 impl Script {
+    /// The cursor hit the `pos` edge. `None` when what is being dragged keeps
+    /// it on this side.
+    #[allow(unused_mut)] // only file drags change the event
+    fn begin(
+        &mut self,
+        pos: Position,
+        normalized_cursor: Option<(f32, f32)>,
+    ) -> Option<CaptureEvent> {
+        let mut event = begin_event(normalized_cursor);
+        match self.drag.take() {
+            Some(HeldDrag::Text) => {
+                log::debug!("dummy capture: hit on {pos} blocked, not dragging files");
+                self.log_drag_blocked();
+                return None;
+            }
+            #[cfg(any(target_os = "macos", windows))]
+            Some(HeldDrag::Files) => {
+                let crossing = self.presses.crossing()?;
+                if let CaptureEvent::Begin {
+                    returning_files, ..
+                } = &mut event
+                {
+                    *returning_files = self.presses.crossed(pos, crossing);
+                }
+            }
+            None => {}
+        }
+        self.capturing = Some(pos);
+        Some(event)
+    }
+
+    /// Replace what is being dragged; `None` ends the drag.
+    fn hold(&mut self, drag: Option<HeldDrag>) {
+        #[cfg(any(target_os = "macos", windows))]
+        if !matches!(drag, Some(HeldDrag::Files)) {
+            self.presses.set_test_selection(None);
+        }
+        self.drag = drag;
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    fn hold_files(&mut self, paths: Vec<PathBuf>, replay: bool) {
+        self.presses
+            .set_test_selection(Some((selection_of(paths), replay)));
+        self.hold(Some(HeldDrag::Files));
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    fn hold_files(&mut self, _paths: Vec<PathBuf>, _replay: bool) {
+        log::warn!("dummy capture script: file drags are not supported on this system; skipped");
+    }
+
+    /// Let the press tracking see an input instruction, as a real backend
+    /// does before forwarding anything. Returns whether the input is used up,
+    /// with the event to report instead.
+    #[cfg(any(target_os = "macos", windows))]
+    fn track_press(&mut self, ins: &Instruction) -> (bool, Option<(Position, CaptureEvent)>) {
+        match *ins {
+            Instruction::Button {
+                button: input_event::BTN_LEFT,
+                down: true,
+            } if self.capturing.is_some() => {
+                // A press outside a capture would be looked up in the native
+                // drag state, so scripts describe it with `dragfiles` only.
+                self.presses.down(self.capturing, false);
+            }
+            Instruction::Button {
+                button: input_event::BTN_LEFT,
+                down: false,
+            } => {
+                self.hold(None);
+                match self.presses.up() {
+                    file_drag::Release::Pass => {}
+                    file_drag::Release::Swallow => return (true, None),
+                    file_drag::Release::Drop(edge, files) => {
+                        let local_point = self
+                            .capturing
+                            .is_none()
+                            .then(|| (f64::from(self.landing.0), f64::from(self.landing.1)));
+                        let pos = self.capturing.unwrap_or(edge);
+                        let event = CaptureEvent::FileDrop { files, local_point };
+                        return (true, Some((pos, event)));
+                    }
+                }
+            }
+            Instruction::Key {
+                key: KEY_ESC,
+                down: true,
+            } => {
+                self.hold(None);
+                self.presses.cancel();
+            }
+            _ => {}
+        }
+        (false, None)
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    fn track_press(&mut self, ins: &Instruction) -> (bool, Option<(Position, CaptureEvent)>) {
+        if let Instruction::Button {
+            button: input_event::BTN_LEFT,
+            down: false,
+        }
+        | Instruction::Key {
+            key: KEY_ESC,
+            down: true,
+        } = ins
+        {
+            self.hold(None);
+        }
+        (false, None)
+    }
+
+    fn log_drag_blocked(&mut self) {
+        let Some(path) = self.file_log.as_ref() else {
+            return;
+        };
+        let start = *self.file_log_start.get_or_insert_with(Instant::now);
+        let line = format!(
+            "{{\"t_ms\":{},\"kind\":\"drag_blocked\"}}\n",
+            start.elapsed().as_millis()
+        );
+        // One write per record: `roamkey` appends to the same file.
+        let written = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .and_then(|mut file| file.write_all(line.as_bytes()));
+        if let Err(e) = written {
+            log::warn!("dummy capture: writing {FILE_LOG_ENV} failed: {e}");
+        }
+    }
+
     fn poll_next(&mut self, cx: &mut Context<'_>) -> Poll<(Position, CaptureEvent)> {
         loop {
             if let Some(timer) = self.timer.as_mut() {
@@ -393,29 +645,23 @@ impl Script {
                     self.timer = Some(Box::pin(time::sleep_until(self.next_at)));
                     continue;
                 }
-                Instruction::Begin(pos) => {
-                    self.capturing = Some(pos);
-                    (
-                        pos,
-                        CaptureEvent::Begin {
-                            cursor: None,
-                            normalized_cursor: None,
-                            #[cfg(target_os = "macos")]
-                            returning_files: None,
-                        },
-                    )
-                }
+                Instruction::Begin(pos) => match self.begin(pos, None) {
+                    Some(event) => (pos, event),
+                    None => continue,
+                },
                 Instruction::BeginAt(pos, fraction) => {
-                    self.capturing = Some(pos);
-                    (
-                        pos,
-                        CaptureEvent::Begin {
-                            cursor: None,
-                            normalized_cursor: Some(normalized_edge_point(pos, fraction)),
-                            #[cfg(target_os = "macos")]
-                            returning_files: None,
-                        },
-                    )
+                    match self.begin(pos, Some(normalized_edge_point(pos, fraction))) {
+                        Some(event) => (pos, event),
+                        None => continue,
+                    }
+                }
+                Instruction::DragFiles { paths, replay } => {
+                    self.hold_files(paths, replay);
+                    continue;
+                }
+                Instruction::DragText => {
+                    self.hold(Some(HeldDrag::Text));
+                    continue;
                 }
                 Instruction::WaitFile(path) => {
                     if path.exists() {
@@ -435,6 +681,18 @@ impl Script {
                     }
                 },
                 other => {
+                    let other = match other {
+                        Instruction::Drop => Instruction::Button {
+                            button: input_event::BTN_LEFT,
+                            down: false,
+                        },
+                        other => other,
+                    };
+                    match self.track_press(&other) {
+                        (_, Some(event)) => return Poll::Ready(event),
+                        (true, None) => continue,
+                        (false, None) => {}
+                    }
                     let Some(pos) = self.capturing else {
                         log::debug!("dummy capture script: {other:?} skipped, not capturing");
                         continue;
@@ -487,6 +745,10 @@ impl Capture for DummyInputCapture {
     async fn release(&mut self, warp_target: Option<(i32, i32)>) -> Result<(), CaptureError> {
         if let Some(script) = self.script.as_mut() {
             script.capturing = None;
+            #[cfg(any(target_os = "macos", windows))]
+            if let Some(target) = warp_target {
+                script.landing = target;
+            }
         }
         self.log_release(warp_target);
         Ok(())
@@ -545,12 +807,7 @@ impl Stream for DummyInputCapture {
         let event = match self.start {
             None => {
                 self.start.replace(current);
-                CaptureEvent::Begin {
-                    cursor: None,
-                    normalized_cursor: None,
-                    #[cfg(target_os = "macos")]
-                    returning_files: None,
-                }
+                begin_event(None)
             }
             Some(start) => {
                 let elapsed = start.elapsed();
@@ -987,5 +1244,339 @@ mod tests {
         assert!(c.report_only.contains(&Position::Left));
         assert!(c.set_report_only(Position::Left, false).await.unwrap());
         assert!(c.report_only.is_empty());
+    }
+
+    #[test]
+    fn parses_drag_instructions() {
+        // Absolute on the system the tests run on.
+        let root = std::env::temp_dir();
+        let (a, b) = (root.join("sample a #1.txt"), root.join("sample b"));
+        let line = format!("  dragfiles  {}|{} ", a.display(), b.display());
+        assert_eq!(
+            ok(&line),
+            Instruction::DragFiles {
+                paths: vec![a.clone(), b],
+                replay: false
+            }
+        );
+        assert_eq!(
+            ok(&format!("dragfiles-back {}", a.display())),
+            Instruction::DragFiles {
+                paths: vec![a.clone()],
+                replay: true
+            }
+        );
+        assert_eq!(ok("dragtext # comment"), Instruction::DragText);
+        assert_eq!(ok("drop"), Instruction::Drop);
+        for bad in [
+            "dragfiles".to_string(),
+            "dragfiles  ".into(),
+            "dragfiles # nothing".into(),
+            "dragfiles-back".into(),
+            "dragfiles relative/path".into(),
+            format!("dragfiles {}|", a.display()),
+            format!("dragfiles-forth {}", a.display()),
+            "dragtext now".into(),
+            "drop here".into(),
+        ] {
+            assert!(parse_line(&bad).is_err(), "`{bad}` should be rejected");
+        }
+    }
+}
+
+/// The scripted file drags. Every backend here gets its own press tracker on
+/// a platform that counts calls, so the tests neither touch the process-wide
+/// press state nor the operating system.
+#[cfg(all(test, any(target_os = "macos", windows)))]
+mod drag_tests {
+    use super::file_drag::{
+        Files, Selection, Tracker,
+        tests::{FakePlatform, tracker_on},
+    };
+    use super::*;
+    use input_event::{DragPreview, Event};
+    use std::future::poll_fn;
+    use std::sync::atomic::Ordering::SeqCst;
+
+    struct Rig {
+        capture: DummyInputCapture,
+        presses: &'static Tracker,
+        platform: &'static FakePlatform,
+        dir: tempfile::TempDir,
+    }
+
+    impl Drop for Rig {
+        fn drop(&mut self) {
+            if !std::thread::panicking() {
+                assert_eq!(self.platform.probes.load(SeqCst), 0, "asked for a drag");
+                assert_eq!(self.platform.cancels.load(SeqCst), 0, "sent an Esc");
+            }
+        }
+    }
+
+    impl Rig {
+        fn new(script: &str) -> Self {
+            Self::on_desktop(script, None)
+        }
+
+        /// `{dir}` in the script stands for a temporary directory.
+        fn on_desktop(script: &str, queue: Option<&EdgeQueue>) -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let text = script.replace("{dir}", dir.path().to_str().unwrap());
+            let script = parse_script(&text, "test");
+            assert_eq!(script.len(), text.lines().count(), "bad test script");
+            let mut capture = DummyInputCapture::with_script(Some(script));
+            let (presses, platform) = tracker_on(FakePlatform {
+                files: vec!["/must-not-be-asked".into()],
+                ..Default::default()
+            });
+            let state = capture.script.as_mut().unwrap();
+            state.presses = presses;
+            state.file_log = Some(dir.path().join("files.jsonl"));
+            if let Some(queue) = queue {
+                let layout = dummy_desktop::parse_screen_spec("1920x1080").unwrap();
+                capture = capture.with_desktop(layout, queue.clone(), None);
+            }
+            Self {
+                capture,
+                presses,
+                platform,
+                dir,
+            }
+        }
+
+        async fn next(&mut self) -> (Position, CaptureEvent) {
+            let item = poll_fn(|cx| Pin::new(&mut self.capture).poll_next(cx)).await;
+            item.expect("stream ended").expect("capture error")
+        }
+
+        async fn is_silent(&mut self) -> bool {
+            tokio::time::timeout(Duration::from_millis(50), self.next())
+                .await
+                .is_err()
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            // Joined as text, like the script does.
+            PathBuf::from(format!("{}/{name}", self.dir.path().display()))
+        }
+
+        fn blocked(&self) -> usize {
+            let Ok(text) = std::fs::read_to_string(self.dir.path().join("files.jsonl")) else {
+                return 0;
+            };
+            for line in text.lines() {
+                let record: serde_json::Value = serde_json::from_str(line).unwrap();
+                assert_eq!(record["kind"], "drag_blocked");
+                assert!(record["t_ms"].is_u64());
+                assert_eq!(record.as_object().unwrap().len(), 2);
+            }
+            text.lines().count()
+        }
+    }
+
+    fn begin(returning_files: Option<Selection>) -> CaptureEvent {
+        CaptureEvent::Begin {
+            cursor: None,
+            normalized_cursor: None,
+            returning_files,
+        }
+    }
+
+    fn button(state: u32) -> CaptureEvent {
+        CaptureEvent::Input(Event::Pointer(PointerEvent::Button {
+            time: 0,
+            button: input_event::BTN_LEFT,
+            state,
+        }))
+    }
+
+    fn key(key: u32, state: u8) -> CaptureEvent {
+        CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key {
+            time: 0,
+            key,
+            state,
+        }))
+    }
+
+    #[tokio::test]
+    async fn dragged_files_cross_and_drop_once() {
+        for release in ["drop", "button 272 up"] {
+            let mut rig = Rig::new(&format!(
+                "dragfiles {{dir}}/sample a #1.txt|{{dir}}/b\nbegin right\n{release}\n{release}\n"
+            ));
+            assert_eq!(rig.next().await, (Position::Right, begin(None)));
+            assert!(rig.presses.carrying());
+            assert_eq!(
+                rig.presses.preview(),
+                Some(DragPreview {
+                    name: "sample a #1.txt".into(),
+                    folder: false,
+                    count: 2
+                })
+            );
+            assert_eq!(
+                rig.next().await,
+                (
+                    Position::Right,
+                    CaptureEvent::FileDrop {
+                        files: Files::Local(vec![rig.path("sample a #1.txt"), rig.path("b")]),
+                        local_point: None
+                    }
+                )
+            );
+            assert!(!rig.presses.carrying());
+            // Nothing is carried any more: an ordinary button-up.
+            assert_eq!(rig.next().await, (Position::Right, button(0)));
+        }
+    }
+
+    #[tokio::test]
+    async fn replayed_files_are_handed_over_by_one_begin_only() {
+        let mut rig =
+            Rig::new("dragfiles-back {dir}/a\nbegin left\nrelease\nbegin left 0.5\ndrop\n");
+        let selection = Selection {
+            paths: vec![rig.path("a")],
+            preview: Some(DragPreview {
+                name: "a".into(),
+                folder: false,
+                count: 1,
+            }),
+        };
+        assert_eq!(rig.next().await, (Position::Left, begin(Some(selection))));
+        assert!(!rig.presses.carrying());
+        assert_eq!(rig.next().await.1, CaptureEvent::AutoRelease);
+        assert_eq!(
+            rig.next().await.1,
+            CaptureEvent::Begin {
+                cursor: None,
+                normalized_cursor: Some((0.0, 0.5)),
+                returning_files: None
+            }
+        );
+        assert_eq!(rig.next().await.1, button(0));
+    }
+
+    #[tokio::test]
+    async fn dragtext_blocks_one_begin_and_records_it() {
+        let mut rig = Rig::new("dragtext\nbegin right\nmove 1 1\ndrop\nbegin right\n");
+        assert_eq!(rig.next().await, (Position::Right, begin(None)));
+        assert_eq!(rig.blocked(), 1);
+        assert!(rig.is_silent().await);
+    }
+
+    #[tokio::test]
+    async fn the_last_drag_instruction_counts_and_letting_go_ends_it() {
+        let mut rig = Rig::new("dragfiles {dir}/a\ndragtext\nbegin right\n");
+        assert!(rig.is_silent().await);
+        assert_eq!(rig.blocked(), 1);
+
+        for end in ["drop", "button 272 up", "key 1 down"] {
+            for drag in ["dragfiles-back {dir}/a", "dragtext"] {
+                let mut rig = Rig::new(&format!("{drag}\n{end}\nbegin right\n"));
+                assert_eq!(rig.next().await, (Position::Right, begin(None)));
+                assert_eq!(rig.blocked(), 0);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn escape_cancels_carried_files_and_is_still_forwarded() {
+        let mut rig =
+            Rig::new("dragfiles {dir}/a\nbegin right\nkey 1 down\nkey 1 up\ndrop\nmove 2 0\n");
+        rig.next().await;
+        assert_eq!(rig.next().await.1, key(1, 1));
+        assert!(!rig.presses.carrying());
+        assert_eq!(rig.next().await.1, key(1, 0));
+        // The release of the cancelled press is swallowed.
+        assert!(matches!(
+            rig.next().await.1,
+            CaptureEvent::Input(Event::Pointer(PointerEvent::Motion { .. }))
+        ));
+    }
+
+    #[tokio::test]
+    async fn returned_files_drop_after_the_upper_layer_released() {
+        let files = Files::Peer {
+            handle: 1,
+            session: 2,
+            offer_id: 3,
+        };
+        let mut rig = Rig::new("begin right\nbutton 272 down\nwait 30\nmove 1 1\ndrop\ndrop\n");
+        rig.next().await;
+        assert!(
+            !rig.presses.arm_return(Position::Right, files.clone(), None),
+            "no press was forwarded yet"
+        );
+        assert_eq!(rig.next().await.1, button(1));
+        assert!(rig.presses.arm_return(Position::Right, files.clone(), None));
+        rig.capture.release(Some((10, 324))).await.unwrap();
+        assert_eq!(
+            rig.next().await,
+            (
+                Position::Right,
+                CaptureEvent::FileDrop {
+                    files,
+                    local_point: Some((10.0, 324.0))
+                }
+            )
+        );
+        assert!(rig.is_silent().await);
+    }
+
+    #[tokio::test]
+    async fn escape_after_the_release_cancels_returned_files() {
+        let mut rig = Rig::new("begin right\nbutton 272 down\nwait 30\nkey 1 down\ndrop\n");
+        rig.next().await;
+        rig.next().await;
+        let files = Files::Local(Vec::new());
+        assert!(rig.presses.arm_return(Position::Right, files, None));
+        rig.capture.release(None).await.unwrap();
+        assert!(rig.is_silent().await);
+        assert!(!rig.presses.held());
+    }
+
+    #[tokio::test]
+    async fn virtual_desktop_hits_carry_and_block_like_begin() {
+        let hit = |edge| EdgeHit {
+            edge,
+            fraction: 0.5,
+        };
+        let queue = EdgeQueue::new();
+        let mut rig = Rig::on_desktop("dragfiles-back {dir}/a\n", Some(&queue));
+        let c = &mut rig.capture;
+        c.create(Position::Left).await.unwrap();
+        c.create(Position::Right).await.unwrap();
+        c.set_report_only(Position::Right, true).await.unwrap();
+        assert!(rig.is_silent().await);
+        // A report-only edge neither takes nor ends the drag.
+        queue.push(hit(DisplayEdge::Right));
+        assert!(matches!(
+            rig.next().await.1,
+            CaptureEvent::EdgeReport { .. }
+        ));
+        queue.push(hit(DisplayEdge::Left));
+        let (pos, event) = rig.next().await;
+        assert_eq!(pos, Position::Left);
+        let CaptureEvent::Begin {
+            returning_files: Some(files),
+            normalized_cursor,
+            ..
+        } = event
+        else {
+            panic!("no files returned: {event:?}");
+        };
+        assert_eq!(files.paths, [rig.path("a")]);
+        assert_eq!(normalized_cursor, Some((0.0, 0.5)));
+
+        let queue = EdgeQueue::new();
+        let mut rig = Rig::on_desktop("dragtext\n", Some(&queue));
+        rig.capture.create(Position::Left).await.unwrap();
+        assert!(rig.is_silent().await);
+        queue.push(hit(DisplayEdge::Left));
+        assert!(rig.is_silent().await);
+        assert_eq!(rig.blocked(), 1);
+        queue.push(hit(DisplayEdge::Left));
+        assert!(matches!(rig.next().await.1, CaptureEvent::Begin { .. }));
     }
 }

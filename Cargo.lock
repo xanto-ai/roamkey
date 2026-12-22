@@ -3219,6 +3219,7 @@ dependencies = [
  "env_logger",
  "futures",
  "hostname",
+ "icu_normalizer",
  "if-addrs 0.13.4",
  "if-watch",
  "image",

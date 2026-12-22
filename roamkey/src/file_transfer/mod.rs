@@ -24,8 +24,17 @@
 pub(crate) mod archive;
 #[cfg(target_os = "macos")]
 pub(crate) mod drag;
+#[allow(dead_code)] // 005-R3
+pub(crate) mod failure;
+#[allow(dead_code)] // 005-R3
+pub(crate) mod helper_proto;
+#[allow(dead_code)] // 005-R3
+pub(crate) mod names;
 pub(crate) mod paste_filter;
 pub(crate) mod tls;
+#[cfg(windows)]
+#[allow(dead_code)] // 005-R3
+pub(crate) mod win_helper;
 
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
@@ -763,7 +772,7 @@ async fn download(
     if result.is_err() {
         let _ = tokio::fs::remove_dir_all(&dest).await;
     }
-    result
+    result.map(|unpacked| unpacked.roots)
 }
 
 /// Open a stream of `offer_id` from `upstream`.
@@ -845,7 +854,7 @@ async fn serve_offer<W: AsyncWrite + Unpin>(
             done: 0,
             last: Instant::now(),
         };
-        archive::write_archive(&paths, out, &mut progress).await?;
+        archive::write_archive(&paths, out, &mut progress, archive::paste_link_mode()).await?;
     } else if let Some(upstream) = relayed {
         log::info!("relaying offer {offer_id:016x} from {upstream:?}");
         let mut input = open_upstream(ctx, &upstream, offer_id).await?;
@@ -1074,7 +1083,9 @@ mod tests {
 
     async fn receive(mut stream: BoxedRead) -> io::Result<Vec<u8>> {
         let dest = scratch("dest");
-        let roots = archive::read_archive(&mut stream, &dest, &mut ()).await?;
+        let roots = archive::read_archive(&mut stream, &dest, &mut ())
+            .await?
+            .roots;
         assert_eq!(roots, vec![dest.join("payload.bin")]);
         let data = std::fs::read(&roots[0])?;
         let _ = std::fs::remove_dir_all(dest);

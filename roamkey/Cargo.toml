@@ -72,6 +72,8 @@ if-watch = { version = "3.2", features = ["tokio"] }
 mdns-sd = "0.19"
 netdev = "0.43"
 hostname = "0.4"
+# NFC for received file names (src/file_transfer/names.rs).
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # Wallpaper thumbnail decoding (src/wallpaper.rs). WebP is left out on
 # purpose: only the formats system wallpapers actually use.
 image = { version = "0.25", default-features = false, features = [
@@ -95,8 +97,11 @@ windows = { version = "0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+# Staging directories for received drags.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
 core-graphics = { version = "0.25.0", features = ["highsierra"] }
 # Wallpaper lookup and decoding (src/wallpaper/macos.rs). Same versions
 # input-capture and roamkey-gtk already use.

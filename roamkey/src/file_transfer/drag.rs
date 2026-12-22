@@ -110,7 +110,9 @@ pub(super) async fn serve<W: AsyncWrite + Unpin>(
     out: &mut W,
 ) -> io::Result<()> {
     match source {
-        Source::Local(paths) => archive::write_archive(&paths, out, &mut ()).await?,
+        Source::Local(paths) => {
+            archive::write_archive(&paths, out, &mut (), archive::LinkMode::Emit).await?;
+        }
         Source::Relay { offer_id, upstream } => {
             let mut stream = open_stream(ctx, &upstream, offer_id, REQ_DRAG_FETCH_V1, None).await?;
             tokio::io::copy(&mut stream, out).await?;
@@ -269,9 +271,10 @@ pub(super) async fn receive_into(
     let mut stream = open_stream(ctx, upstream, id, REQ_DRAG_FETCH_V1, expected).await?;
     let roots = tokio::time::timeout(
         Duration::from_secs(3600),
-        archive::read_drag_archive(&mut stream, staging.path()),
+        archive::read_drag_archive(&mut stream, staging.path(), None, &mut ()),
     )
-    .await??;
+    .await??
+    .roots;
     if roots.is_empty() {
         return Err(io::Error::other("没有可投递的文件"));
     }
