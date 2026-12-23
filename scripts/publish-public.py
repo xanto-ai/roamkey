@@ -6,7 +6,7 @@
 
 - 上游（Mousehop / lan-mouse）的提交原样保留，提交号、作者、日期都不变。
 - 本项目自己的提交逐个重建：去掉 EXCLUDE 里的内部过程文档，作者改成公开账号，
-  提交说明只留标题与 Co-Authored-By；去掉之后没有内容的提交不再出现。
+  提交说明只留英文标题与 Co-Authored-By；去掉之后没有内容的提交不再出现。
 - 不建分支、不动工作区与暂存区。同样的输入得到同样的提交号，所以再次发布是
   接着上次往后加；改了 EXCLUDE 等规则会改变已公开的提交号，不要随意改。
 - 命中 FORBIDDEN 就停止，不推送。个人专用的检查词放在 git 配置
@@ -25,12 +25,54 @@ BASE = "6b9a2733d6b8ca17f61f9d891a660ac295d95e28"  # Mousehop v0.17.1
 PUBLIC_URL = "https://xanto-ai@github.com/xanto-ai/roamkey.git"
 AUTHOR = ("xanto-ai", "260198906+xanto-ai@users.noreply.github.com")
 EXCLUDE = [".specify", "specs", "docs/handoff", ".xanto", "scripts/publish-public.py"]
-# 去掉过程文档后，标题里不再对应的半句也一并去掉。
+# 公开版的提交标题一律用英文。早期提交的英文标题列在这里；以后的提交在说明末尾写一行
+# `Public-Subject: <英文标题>`，不用再改这张表。改动已公开的标题会改变提交号。
 SUBJECTS = {
-    "8d03d9f": "Mac 打包脚本固定编译输出目录",
-    "375e4ea": "002 再次复查后的补充修复",
-    "664bd90": "0.18.0：正式安装包的打包脚本",
-    "da8024d": "004 第 1 轮：18 种语言的翻译引擎包与检查",
+    "b2d1da7": "fix(capture/macos): stop forwarding mouse events injected by UU Remote",
+    "3ee6f5b": "refactor(capture/macos): detect remote-control input by event source, not by app",
+    "5cbd1c1": "feat(macos): drag and paste files between Macs",
+    "7474ce3": "chore: rename the project to RoamKey",
+    "9e161d2": "feat: turn on clipboard and file sharing by default, add launch at login",
+    "840d646": "feat: minimal start screen and automatic discovery of computers by the host",
+    "375e4ea": "fix(discovery): harden session checks and host tracking after review",
+    "5ec4077": "feat(proto): add the building blocks for arranging computers on a grid",
+    "7df1457": "feat: add routing and exit rules, and a virtual desktop for tests",
+    "643c4de": "feat: ask to allow or ignore a new computer, and fix connection drops",
+    "fd51869": "feat(capture,emulation): switch targets and leave through a member's screen edge",
+    "d1c847b": "feat(group): replace the four sides with a grid arrangement",
+    "5d2b858": "fix(service): exit reliably when a stop signal arrives while busy",
+    "fc67166": "feat: add the arrangement canvas, wallpaper colours and Windows edge reporting",
+    "1e4d847": "feat: arrange computers by dragging, cross them in a row and switch hosts",
+    "57908d9": "feat(files): add safe file names, failure reasons and the drag helper protocol",
+    "13e8157": "feat(windows): capture and drop dragged files, show notifications",
+    "0986517": "feat(windows): drag and paste files to and from Windows, fix a daemon freeze",
+    "da8024d": "feat(i18n): add the translation crate for 18 languages and its checks",
+    "61529dd": "feat(i18n): add the language setting and macOS permission texts",
+    "7a39d47": "feat(i18n): translate the interface and notifications into 18 languages",
+    "85b7b46": "feat(macos): explain the Local Network permission in 18 languages",
+    "664bd90": "chore(release): 0.18.0, with packaging scripts for macOS and Windows",
+    "380dbfe": "build(windows): retry signing when the timestamp server fails",
+    "5202453": "build(windows): build the installer under its final name to avoid an NSIS warning",
+    "75157ae": "fix(macos): add the Apple Events entitlement so the clipboard privacy list works",
+    "797e770": "fix: keep keystrokes and clipboard text out of the log, fix a crash on long Chinese text",
+    "2330070": 'fix: stop reporting "disconnected" when the pointer crosses a computer in the middle',
+    "16cd866": "chore(release): 0.18.1",
+    "8d03d9f": "build(macos): pin the build output folder in the packaging script",
+    "5c0b0dd": "feat(gtk): show each computer's real wallpaper, frosted on hover",
+    "7eac881": "feat(wallpaper): follow light and dark mode",
+    "e733936": "feat: new logo, a keycap split between two computers",
+    "0570657": "chore: prepare the open-source release",
+    "8596862": "docs: new README with animated tour, move the manual to docs/GUIDE.md",
+    "7690eab": "docs(tour): compare frames when encoding to remove compression ghosts",
+    "1689d47": "ci: allow starting the tests by hand",
+    "8874d40": "fix(linux): silence warnings for code used only on macOS and Windows",
+    "f20038b": "fix(linux): silence a warning for a notification used only by file dragging",
+    "9d0a0aa": "ci(windows): build GTK with the latest stable Rust",
+    "0032de8": "ci: drop Intel Mac, where GTK takes hours to build from source",
+    "5b025b2": "fix: use LF line endings everywhere, fixing two tests on Windows",
+    "3824478": "ci(windows): skip a test with a known issue, add a time limit and cache GTK early",
+    "e6d6eee": "chore(release): 0.19.0",
+    "4ce847a": "test: fix a test that fails on a freshly started Windows machine",
 }
 FORBIDDEN = [
     r"\b192\.168\.5\.\d+",
@@ -63,7 +105,11 @@ def tree_of(commit, index):
 def public_message(commit):
     text = git("show", "-s", "--format=%B", commit)
     trailers = [x for x in text.splitlines() if x.startswith("Co-Authored-By:")]
-    lines = [SUBJECTS.get(commit[:7], text.splitlines()[0])]
+    own = [x.split(":", 1)[1].strip() for x in text.splitlines() if x.startswith("Public-Subject:")]
+    subject = SUBJECTS.get(commit[:7]) or (own[-1] if own else text.splitlines()[0])
+    if not subject.isascii():
+        sys.exit(f"提交 {commit[:7]} 缺少英文标题，请在提交说明里加一行 Public-Subject:（{subject}）")
+    lines = [subject]
     if trailers:
         lines += ["", *trailers]
     return "\n".join(lines) + "\n"
