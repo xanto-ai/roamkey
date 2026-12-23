@@ -1,19 +1,29 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-22 12:48
+- 更新时间：2026-12-22 16:13
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：3 项
+- 尚未说明的改动：13 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（3 项）
+## 尚未说明的改动（13 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
+- 配置项：`jobs.aur.if`（`.github/workflows/aur-publish.yml`）（mousehop）
 - 配置项：`jobs.check.steps`（`.github/workflows/ci.yml`）（mousehop）
 - 配置项：`jobs.check.strategy.matrix.os`（`.github/workflows/ci.yml`）（mousehop）
+- 配置项：`jobs.flatpak-build.if`（`.github/workflows/release-flatpak.yml`）（mousehop）
+- 配置项：`jobs.update.if`（`.github/workflows/release-update-metainfo.yml`）（mousehop）
+- 配置项：`jobs.sync.if`（`.github/workflows/release-update-site.yml`）（mousehop）
+- 配置项：`jobs.linux-arm64-release-build.if`（`.github/workflows/release.yml`）（mousehop）
+- 配置项：`jobs.linux-release-build.if`（`.github/workflows/release.yml`）（mousehop）
+- 配置项：`jobs.macos-arm64-release-build.if`（`.github/workflows/release.yml`）（mousehop）
+- 配置项：`jobs.macos-release-build.if`（`.github/workflows/release.yml`）（mousehop）
+- 配置项：`jobs.windows-release-build.if`（`.github/workflows/release.yml`）（mousehop）
 - 配置项：`jobs.windows-release-build.steps`（`.github/workflows/release.yml`）（mousehop）
+- 配置：`Cargo.toml`（mousehop）
 <!-- xanto-handoff:end -->
 
 # 交接：清理旧日志、新标志、动图教程与 GitHub 开源发布
@@ -26,6 +36,7 @@
 - 介绍页：英文与简体中文两版，七段动图。原来的长手册移到 `docs/GUIDE.md`。
 - 公开仓库：[xanto-ai/roamkey](https://github.com/xanto-ai/roamkey)，许可证 GPL-3.0-or-later，与上游相同。
 - 第一个公开版本：[RoamKey 0.19.0](https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0)，含 Mac 与 Windows 安装包，用公司证书签名。用户 2026-12-22 确认公司同意在签名里公开公司名称。
+- 四台电脑已升级：用户随后要求“全车升级”，三台 Mac（left、right、center）和 Windows 打包机都已从 0.18.1 升到 0.19.0，设置和配对保留，互相已连上。
 
 ## 改动范围
 
@@ -36,11 +47,19 @@
   - 安装包：`scripts/package-macos.sh`、`scripts/packaging/windows_layout.py`、新文件 `scripts/packaging/licenses.py`（把许可证放进安装包）；版本号改为 0.19.0。
   - 发布：`NOTICE`、`RELEASING.md`、`.github/workflows/`、`scripts/publish-public.py`；测试样例配置移到 `roamkey/src/testdata/`。
 - GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `e235d97110a23bd0b28ea8197cda0ef87392cd07`，对应本地 `4ce847a`。标签 `v0.19.0` 指向 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`，对应本地 `e6d6eee`，安装包就是用它构建的；`main` 只比它多一项测试写法的修正。原有的 `xanto-ai/mousehop` 没有动。
-- 三台 Mac（right、center、left）：只动了 `~/Library/Logs/Mousehop/` 与 `~/Library/Logs/RoamKey/`。Windows 电脑没有动。
+- 三台 Mac（right、center、left）：
+  - 清理旧日志时动了 `~/Library/Logs/Mousehop/` 与 `~/Library/Logs/RoamKey/`。
+  - 升级时把 `/Applications/RoamKey.app` 换成 0.19.0，旧版移进废纸篓，名为 `RoamKey 0.18.1.app`。
+  - 新增设置备份 `~/.config/roamkey.backup-0.18.1/`，含 `config.toml` 与 `roamkey.pem`（本机身份证书，属于密钥，目录只有本人可读）。
+- Windows 打包机：
+  - `%LOCALAPPDATA%\Programs\RoamKey` 升级为 0.19.0，由安装程序完成。
+  - 新增设置备份 `%LOCALAPPDATA%\RoamKey.backup-0.18.1\`，内容同上。
+  - 临时上传目录 `E:\roamkey-test` 和一次性计划任务都已删除。Jenkins 没有改动。
+- 以上四台的改动由 AI 说明，平台未核对；与远程实际状态已核对。仓库里没有对应文件。
 
 ## 需要你动手的事项
 
-- 给自己的电脑升级到 0.19.0。在哪做：每台 Mac 与 Windows 电脑；做什么：退出漫键，从发布页下载安装包，装到旧版上；不做会怎样：继续是 0.18.1 和旧图标，不影响使用。所有电脑要装同一版本。
+- 确认新版用着正常后，可以删掉四台电脑上的设置备份（位置见“改动范围”）和三台 Mac 废纸篓里的旧版。不删也不影响使用；备份里有身份证书，不要发给别人。
 - 决定是否开发“检查新版”功能。现在漫键不会提示有新版，用户只能自己去 GitHub 看。
 - `.github/workflows/release.yml`、`release-flatpak.yml`、`aur-publish.yml`、`release-update-metainfo.yml`、`release-update-site.yml`：新增运行条件，读 GitHub 仓库变量 `RELEASE_BUILD_ENABLED`。
   - 在哪填：`xanto-ai/roamkey` 的 Settings → Secrets and variables → Actions → Variables；只有这一处，不分环境；不是密钥。
@@ -93,6 +112,11 @@
 - 标志与介绍页：还原上面列出的本地提交，再运行发布脚本。
 - 公开仓库：可在 GitHub 上改为私有或删除；但已经公开过的内容可能已被别人复制，收不回来。
 - 0.19.0 安装包：可在 GitHub 上删除这个版本，并还原介绍页的下载链接；已被别人下载的收不回来。
+- 四台电脑退回 0.18.1（未验证）：
+  1. 退出漫键。
+  2. Mac：打开本仓库 `target/packages/RoamKey-0.18.1-macos-arm64.dmg`，把漫键拖进“应用程序”覆盖；也可以用废纸篓里的 `RoamKey 0.18.1.app`。Windows：运行 `target/packages/RoamKey-0.18.1-windows-x64-setup.exe`。这两个文件只在 right 这台 Mac 上，不在 git 里。
+  3. 设置格式没有变化，一般不用还原。确实需要时，先退出漫键，再把备份目录里的两个文件复制回 `~/.config/roamkey/`（Windows 为 `%LOCALAPPDATA%\RoamKey\`）。备份之后改过的设置会丢，例如 18:28 调整过的电脑排列。
+  4. 新旧版本能互相连接，可以逐台退回。
 - 旧日志：已删除，不可恢复。
 
 ## 关键决定
@@ -116,7 +140,8 @@
 - 菜单栏与托盘图标用程序实际的渲染方式出图检查过，没有在 Windows 和 Linux 的真实托盘里看过。
 - 本机 `~/Library/Logs/Mousehop/` 里留下 `ping-monitor.sh`、`ping-pro.log`，是 12 月上旬的网络测速记录，没有按键内容，没有删。
 - 长文字剪贴板功能已由另一个任务做完，但没有提交，也没有在两台真实电脑之间测过，所以 0.19.0 不含。见 `docs/handoff/在主设备中的剪贴版，复制了大段字符串，到当前机器，却复制不过来查明原因.md`。
-- 没有在真实电脑上完整走过 0.18.1 覆盖安装到 0.19.0；Windows 只核对了签名并运行过 `--version`，没有打开窗口。
+- 升级之后没有验证到的：没有用真实鼠标跨屏操作过，也没有看过四台电脑上的窗口画面，只核对了进程、版本、签名、设置和连接日志；没有试过退回 0.18.1。
+- 屏幕休眠时，漫键每 2 秒往日志写一条“没有可用显示器”（`update_bounds: no usable active displays`），0.18.1 就有，只会让日志变多，没有改。
 - 少数 Rust 依赖库的源码包本身没带许可证全文，安装包里只列出了名称、许可证类型和源码地址。
 
 ## 证据
@@ -130,6 +155,13 @@
   - Windows：1194 项通过、0 失败、3 项跳过；其中一项是“风险与未完成”里写的已知问题，另两项会弹出窗口，默认不跑。
   - Apple 芯片 Mac：1286 项通过、0 失败、1 项跳过。
   - 标签 `v0.19.0` 那一轮，Linux 和 Mac 通过，Windows 有 1 项失败：`fastest_switch_blocked_while_pointer_on_client` 的写法在刚开机的机器上会算错时间。正式代码没有同类写法，安装包不受影响；测试已在 `4ce847a` 修正。
+- 四台电脑升级（2026-12-22，美东时间）：
+  - 安装包重新从 GitHub Releases 下载，与 `SHA256SUMS.txt` 一致；换上之前逐台再验一次校验值和签名。
+  - 顺序与时间：left 17:08、right 17:10、center 17:31、Windows 19:12。Windows 等到 Jenkins 两个任务之间的空档才装，用时 16 秒，装前装后都没有 Jenkins 任务在跑。
+  - 四台都是 0.19.0，签名有效，界面与后台都在运行；三台 Mac 的键鼠权限仍然有效，不用重新授权。
+  - center 的日志里有与另外三台的 `connected @` 记录，三台都显示已连接。
+  - 设置：身份证书四台都没变。升级后立即核对，三台 Mac 的设置内容与备份一致，只有自动记录的最近连接地址不同。Windows 与备份只差 18:28 有人在主控端拖动方块带来的位置变化，这次拖动早于 Windows 升级。
+  - 新版日志里按键记录为 0 行，错误为 0 条，三台 Mac 没有崩溃记录。
 - 0.19.0 安装包：
   - 从公开提交 `c866b3acdab2a862f7fc5ae60cd08d52265f5985` 的干净副本构建，打包前测试 1286 项通过、0 失败；程序自报的提交号与标签一致。
   - Mac：通过苹果公证；用独立设置目录实际启动过，窗口正常打开，系统取到的是新图标。
