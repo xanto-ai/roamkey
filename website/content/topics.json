@@ -200,6 +200,14 @@
     "article": null
   },
   {
+    "id": "t046",
+    "question": "What works like Mouse Without Borders when one of the computers is a Mac or runs Linux?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-24 suggests \"mouse without borders alternative for mac\", \"mouse without borders alternative for linux\" and \"mouse without borders alternative free\".",
+    "status": "pending",
+    "article": null
+  },
+  {
     "id": "t021",
     "question": "Why can I not paste a screenshot or a picture on the other computer?",
     "section": "guides",
@@ -208,10 +216,26 @@
     "article": null
   },
   {
+    "id": "t047",
+    "question": "What works like Logitech Flow without a Logitech mouse?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-24 suggests \"logitech flow alternative\" and \"logitech flow open source alternative\".",
+    "status": "pending",
+    "article": null
+  },
+  {
     "id": "t023",
     "question": "How do I set up RoamKey on Sway, Hyprland or Wayfire?",
     "section": "guides",
     "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: Wayland support. Google autocomplete on 2026-12-23 suggests \"software kvm linux\". The manual has specific notes for wlroots compositors and for Wayfire.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t048",
+    "question": "Which software KVMs are open source, and under which licenses?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-24 suggests \"software kvm open source\", \"sharemouse open source alternative\" and \"mouse without borders alternative open source\".",
     "status": "pending",
     "article": null
   },
