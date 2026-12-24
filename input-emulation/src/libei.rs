@@ -201,6 +201,9 @@ impl Emulation for LibeiEmulation {
                             },
                         );
                         d.frame(self.conn.serial(), now);
+                    } else {
+                        // Paused or not announced yet.
+                        return Err(EmulationError::Refused);
                     }
                 }
                 PointerEvent::Axis { axis, value, .. } => {
@@ -240,6 +243,9 @@ impl Emulation for LibeiEmulation {
                             },
                         );
                         d.frame(self.conn.serial(), now);
+                    } else {
+                        // Paused or not announced yet.
+                        return Err(EmulationError::Refused);
                     }
                 }
                 KeyboardEvent::Modifiers { .. } => {}

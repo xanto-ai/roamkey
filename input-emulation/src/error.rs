@@ -31,6 +31,10 @@ pub enum EmulationError {
     EndOfStream,
     #[error("display topology is unavailable for an absolute cursor warp")]
     DisplayTopologyUnavailable,
+    /// The system did not take this one event. The backend is still usable:
+    /// the event may be tried again, and the session must not end over it.
+    #[error("the system refused the event")]
+    Refused,
     #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
     #[error("libei error: `{0}`")]
     Libei(#[from] reis::Error),

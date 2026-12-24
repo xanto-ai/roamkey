@@ -1,4 +1,5 @@
-use super::{Emulation, EmulationHandle, error::EmulationError};
+use super::key_repeat::{RepeatGate, run_repeat};
+use super::{Emulation, EmulationHandle, RepeatMode, error::EmulationError};
 use async_trait::async_trait;
 use bitflags::bitflags;
 use core_foundation::base::{CFRelease, kCFAllocatorDefault};
@@ -27,11 +28,14 @@ use super::error::MacOSEmulationCreationError;
 
 /// Fallback initial key-repeat delay used only when the host's
 /// `InitialKeyRepeat` global preference can't be read (see
-/// [`read_key_repeat_prefs`]).
+/// [`read_key_repeat_prefs`]). Matches `NSEvent.keyRepeatDelay` (0.5 s) on a
+/// Mac whose repeat settings were never changed.
 const DEFAULT_REPEAT_DELAY: Duration = Duration::from_millis(500);
 /// Fallback key-repeat interval used only when the host's `KeyRepeat`
-/// global preference can't be read (see [`read_key_repeat_prefs`]).
-const DEFAULT_REPEAT_INTERVAL: Duration = Duration::from_millis(32);
+/// global preference can't be read (see [`read_key_repeat_prefs`]). Matches
+/// `NSEvent.keyRepeatInterval` (0.0833 s) on a Mac whose repeat settings were
+/// never changed.
+const DEFAULT_REPEAT_INTERVAL: Duration = Duration::from_millis(83);
 const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 /// How far (global display points, per axis) a press may land from the
 /// previous press and still extend it into a double/triple click. Forwarded
@@ -59,13 +63,23 @@ const DOUBLE_CLICK_SLOP: CGFloat = 5.0;
 /// `DEFAULT_*` constants above. We re-read on every press so changing
 /// the sliders takes effect without restarting roamkey.
 fn read_key_repeat_prefs() -> (Duration, Duration) {
-    let initial = read_global_int_pref("InitialKeyRepeat")
-        .map(ticks_to_duration)
-        .unwrap_or(DEFAULT_REPEAT_DELAY);
-    let interval = read_global_int_pref("KeyRepeat")
-        .map(ticks_to_duration)
-        .unwrap_or(DEFAULT_REPEAT_INTERVAL);
-    (initial, interval)
+    key_repeat_from_prefs(
+        read_global_int_pref("InitialKeyRepeat"),
+        read_global_int_pref("KeyRepeat"),
+    )
+}
+
+/// `(initial_delay, repeat_interval)` from the raw preference values (1/60 s
+/// ticks), falling back to the defaults for missing ones.
+fn key_repeat_from_prefs(initial: Option<i64>, interval: Option<i64>) -> (Duration, Duration) {
+    (
+        initial
+            .map(ticks_to_duration)
+            .unwrap_or(DEFAULT_REPEAT_DELAY),
+        interval
+            .map(ticks_to_duration)
+            .unwrap_or(DEFAULT_REPEAT_INTERVAL),
+    )
 }
 
 /// Converts a key-repeat preference value (1/60 second ticks) into a
@@ -119,6 +133,11 @@ pub(crate) struct MacOSEmulation {
     /// task prevents releasing an unrelated key from stopping the key that is
     /// actually repeating.
     repeat_key: Option<CGKeyCode>,
+    /// Peer whose press started `repeat_task`; set and cleared with
+    /// `repeat_key`, so one peer's lease never limits another peer's repeat.
+    repeat_handle: Option<EmulationHandle>,
+    /// Key-lease limit for `repeat_task`; fresh (unrestricted) per task.
+    repeat_gate: RepeatGate,
     /// current state of the mouse buttons (tracked by evdev button code)
     pressed_buttons: HashSet<u32>,
     /// previous button press, which a following press may extend into a
@@ -261,6 +280,8 @@ impl MacOSEmulation {
             button_click_state: 0,
             repeat_task: None,
             repeat_key: None,
+            repeat_handle: None,
+            repeat_gate: RepeatGate::new(),
             modifier_state: Rc::new(Cell::new(XMods::empty())),
             physical_modifiers: Cell::new(PhysicalModifiers::empty()),
             user_activity_assertion: Cell::new(0),
@@ -341,17 +362,17 @@ impl MacOSEmulation {
     /// Create and post one button transition without changing local tracking.
     /// The caller commits `pressed_buttons` only after this succeeds, so a
     /// locked-session/event-creation failure cannot turn later motion into a
-    /// phantom drag.
+    /// phantom drag. `Ok(false)`: macOS has no such event, nothing was posted.
     fn post_button_event(
         &self,
         button: u32,
         state: u32,
         click_state: i64,
         location: CGPoint,
-    ) -> bool {
+    ) -> Result<bool, EmulationError> {
         let Some(spec) = button_event_spec(button, state) else {
             log::warn!("invalid button event: {button},{state}");
-            return false;
+            return Ok(false);
         };
         let Ok(event) = CGEvent::new_mouse_event(
             self.event_source.clone(),
@@ -360,14 +381,14 @@ impl MacOSEmulation {
             spec.mouse_button,
         ) else {
             log::warn!("mouse event creation failed!");
-            return false;
+            return Err(EmulationError::Refused);
         };
         event.set_integer_value_field(EventField::MOUSE_EVENT_CLICK_STATE, click_state);
         if let Some(button_number) = spec.button_number {
             event.set_integer_value_field(EventField::MOUSE_EVENT_BUTTON_NUMBER, button_number);
         }
         self.post_pointer_event(&event);
-        true
+        Ok(true)
     }
 
     fn release_tracked_buttons(&mut self) {
@@ -380,6 +401,7 @@ impl MacOSEmulation {
         for button in pressed {
             let posted = location.is_some_and(|location| {
                 self.post_button_event(button, 0, self.button_click_state, location)
+                    .unwrap_or(false)
             });
             if !posted {
                 log::warn!("unable to synthesize release for stuck mouse button {button}");
@@ -393,12 +415,16 @@ impl MacOSEmulation {
         self.button_click_state = 0;
     }
 
-    async fn spawn_repeat_task(&mut self, key: u16) {
+    async fn spawn_repeat_task(
+        &mut self,
+        key: u16,
+        handle: EmulationHandle,
+    ) -> Result<(), EmulationError> {
         // there can only be one repeating key and it's
         // always the last to be pressed
-        self.cancel_repeat_task().await;
+        self.cancel_repeat_task().await?;
         // initial key event
-        key_event(self.event_source.clone(), key, 1, self.modifier_state.get());
+        key_event(self.event_source.clone(), key, 1, self.modifier_state.get())?;
         // Use the host's own keyboard repeat settings so forwarded keys
         // feel identical to typing directly on this Mac, rather than a
         // fixed hardcoded rate.
@@ -406,36 +432,55 @@ impl MacOSEmulation {
         // repeat task
         let event_source = self.event_source.clone();
         let modifiers = self.modifier_state.clone();
+        self.repeat_gate = RepeatGate::new();
+        let gate = self.repeat_gate.clone();
         let repeat_task = tokio::task::spawn_local(async move {
-            tokio::time::sleep(repeat_delay).await;
-            loop {
-                key_event(event_source.clone(), key, 1, modifiers.get());
-                tokio::time::sleep(repeat_interval).await;
-            }
+            run_repeat(repeat_delay, repeat_interval, gate, || {
+                // A repeat that fails is made up for by the next one.
+                let _ = key_event(event_source.clone(), key, 1, modifiers.get());
+            })
+            .await;
         });
         self.repeat_task = Some(repeat_task);
         self.repeat_key = Some(key);
+        self.repeat_handle = Some(handle);
+        Ok(())
     }
 
-    async fn cancel_repeat_task(&mut self) {
+    /// Stop the repeat and release its key. If the release fails, the key
+    /// stays recorded, so that calling this again tries it again.
+    async fn cancel_repeat_task(&mut self) -> Result<(), EmulationError> {
         if let Some(task) = self.repeat_task.take() {
             task.abort();
             let _ = task.await;
         }
-        if let Some(key) = self.repeat_key.take() {
-            key_event(self.event_source.clone(), key, 0, self.modifier_state.get());
+        if let Some(key) = self.repeat_key {
+            key_event(self.event_source.clone(), key, 0, self.modifier_state.get())?;
+            self.repeat_key = None;
+            self.repeat_handle = None;
         }
+        Ok(())
     }
 
-    async fn release_key(&mut self, key: CGKeyCode) {
+    async fn release_key(&mut self, key: CGKeyCode) -> Result<(), EmulationError> {
         if self.repeat_key == Some(key) {
-            self.cancel_repeat_task().await;
+            self.cancel_repeat_task().await
         } else {
             // Pressing a second character ends repeat for the first one and
             // emits its synthetic key-up. Its later physical key-up still
             // needs to pass through, but must not cancel the second key.
-            key_event(self.event_source.clone(), key, 0, self.modifier_state.get());
+            key_event(self.event_source.clone(), key, 0, self.modifier_state.get())
         }
+    }
+
+    /// Everything the last peer left behind; nothing of it may reach the next.
+    async fn reset(&mut self) {
+        let _ = self.cancel_repeat_task().await;
+        self.repeat_key = None;
+        self.repeat_handle = None;
+        self.release_tracked_buttons();
+        self.physical_modifiers.set(PhysicalModifiers::empty());
+        self.modifier_state.set(XMods::empty());
     }
 }
 
@@ -525,29 +570,40 @@ extern "C" {
 /// here since we ARE the source generating local HID-style input).
 const K_IOPM_USER_ACTIVE_LOCAL: c_int = 0;
 
-fn key_event(event_source: CGEventSource, key: u16, state: u8, modifiers: XMods) {
-    let event = match CGEvent::new_keyboard_event(event_source, key, state != 0) {
-        Ok(e) => e,
-        Err(_) => {
-            log::warn!("unable to create key event");
-            return;
-        }
+fn new_key_event(
+    event_source: CGEventSource,
+    key: u16,
+    state: u8,
+    modifiers: XMods,
+) -> Result<CGEvent, EmulationError> {
+    let Ok(event) = CGEvent::new_keyboard_event(event_source, key, state != 0) else {
+        log::warn!("unable to create key event");
+        return Err(EmulationError::Refused);
     };
     event.set_flags(to_cgevent_flags(modifiers));
-    event.post(CGEventTapLocation::HID);
-    log::trace!("key event: {key} {state}");
+    Ok(event)
 }
 
-fn modifier_event(event_source: CGEventSource, depressed: XMods) {
+fn key_event(
+    event_source: CGEventSource,
+    key: u16,
+    state: u8,
+    modifiers: XMods,
+) -> Result<(), EmulationError> {
+    new_key_event(event_source, key, state, modifiers)?.post(CGEventTapLocation::HID);
+    Ok(())
+}
+
+fn modifier_event(event_source: CGEventSource, depressed: XMods) -> Result<(), EmulationError> {
     let Ok(event) = CGEvent::new(event_source) else {
         log::warn!("could not create CGEvent");
-        return;
+        return Err(EmulationError::Refused);
     };
     let flags = to_cgevent_flags(depressed);
     event.set_type(CGEventType::FlagsChanged);
     event.set_flags(flags);
     event.post(CGEventTapLocation::HID);
-    log::trace!("modifiers updated: {depressed:?}");
+    Ok(())
 }
 
 /// Union of every active display's rectangle, as `(origin_x,
@@ -632,9 +688,13 @@ impl Emulation for MacOSEmulation {
     async fn consume(
         &mut self,
         event: Event,
-        _handle: EmulationHandle,
+        handle: EmulationHandle,
     ) -> Result<(), EmulationError> {
-        log::trace!("{event:?}");
+        // Which failures are errors: `Err` makes a reliable peer send the event
+        // again and holds back everything behind it. Keys, buttons and wheel
+        // steps are worth that. Motion is not, the next one makes up for it,
+        // and an event macOS has no equivalent for would never succeed.
+        //
         // Wake the display + reset idle timer for every incoming
         // event. CGEventPost-synthesized events alone don't trigger
         // display wake on macOS — the kernel power-manager only
@@ -691,12 +751,12 @@ impl Emulation for MacOSEmulation {
                     } => {
                         let Some(location) = self.get_mouse_location() else {
                             log::warn!("could not get mouse location!");
-                            return Ok(());
+                            return Err(EmulationError::Refused);
                         };
                         let now = Instant::now();
                         let click_state =
                             self.next_button_click_state(button, state, location, now);
-                        if !self.post_button_event(button, state, click_state, location) {
+                        if !self.post_button_event(button, state, click_state, location)? {
                             return Ok(());
                         }
 
@@ -738,7 +798,7 @@ impl Emulation for MacOSEmulation {
                             Ok(e) => e,
                             Err(()) => {
                                 log::warn!("scroll event creation failed!");
-                                return Ok(());
+                                return Err(EmulationError::Refused);
                             }
                         };
                         self.post_pointer_event(&event);
@@ -764,7 +824,7 @@ impl Emulation for MacOSEmulation {
                             Ok(e) => e,
                             Err(()) => {
                                 log::warn!("scroll event creation failed!");
-                                return Ok(());
+                                return Err(EmulationError::Refused);
                             }
                         };
                         self.post_pointer_event(&event);
@@ -798,23 +858,20 @@ impl Emulation for MacOSEmulation {
                     // downs until the connection closes.
                     if is_caps_lock(key) {
                         if state == 1 {
-                            key_event(
-                                self.event_source.clone(),
-                                code,
-                                1,
-                                self.modifier_state.get(),
-                            );
-                            key_event(
-                                self.event_source.clone(),
-                                code,
-                                0,
-                                self.modifier_state.get(),
-                            );
+                            // Both or none: repeating half a tap would toggle
+                            // twice.
+                            let source = &self.event_source;
+                            let modifiers = self.modifier_state.get();
+                            let down = new_key_event(source.clone(), code, 1, modifiers)?;
+                            let up = new_key_event(source.clone(), code, 0, modifiers)?;
+                            down.post(CGEventTapLocation::HID);
+                            up.post(CGEventTapLocation::HID);
                             toggle_caps_lock(&self.modifier_state);
                         }
                         return Ok(());
                     }
 
+                    let before = (self.physical_modifiers.get(), self.modifier_state.get());
                     let is_modifier = update_modifiers(
                         &self.physical_modifiers,
                         &self.modifier_state,
@@ -822,22 +879,27 @@ impl Emulation for MacOSEmulation {
                         state,
                     );
                     if is_modifier {
-                        modifier_event(self.event_source.clone(), self.modifier_state.get());
                         // Modifier presses are state transitions, not
                         // repeatable characters. Preserve the key event that
                         // applications expect without creating a repeat task.
-                        key_event(
-                            self.event_source.clone(),
-                            code,
-                            state,
-                            self.modifier_state.get(),
-                        );
-                        return Ok(());
+                        let source = &self.event_source;
+                        let modifiers = self.modifier_state.get();
+                        let result = new_key_event(source.clone(), code, state, modifiers)
+                            .and_then(|key| {
+                                modifier_event(source.clone(), modifiers)?;
+                                key.post(CGEventTapLocation::HID);
+                                Ok(())
+                            });
+                        if result.is_err() {
+                            self.physical_modifiers.set(before.0);
+                            self.modifier_state.set(before.1);
+                        }
+                        return result;
                     }
                     match state {
                         // pressed
-                        1 => self.spawn_repeat_task(code).await,
-                        _ => self.release_key(code).await,
+                        1 => self.spawn_repeat_task(code, handle).await?,
+                        _ => self.release_key(code).await?,
                     }
                 }
                 KeyboardEvent::Modifiers {
@@ -846,6 +908,7 @@ impl Emulation for MacOSEmulation {
                     locked,
                     group,
                 } => {
+                    // Repeating it sets the same state again.
                     set_modifiers(
                         &self.physical_modifiers,
                         &self.modifier_state,
@@ -854,7 +917,7 @@ impl Emulation for MacOSEmulation {
                         locked,
                         group,
                     );
-                    modifier_event(self.event_source.clone(), self.modifier_state.get());
+                    modifier_event(self.event_source.clone(), self.modifier_state.get())?;
                 }
             },
             Event::Clipboard(_) => {
@@ -863,24 +926,17 @@ impl Emulation for MacOSEmulation {
                 // emulation backend.
             }
         }
-        // FIXME
         Ok(())
     }
 
     async fn create(&mut self, _handle: EmulationHandle) {}
 
     async fn destroy(&mut self, _handle: EmulationHandle) {
-        self.cancel_repeat_task().await;
-        self.release_tracked_buttons();
-        self.physical_modifiers.set(PhysicalModifiers::empty());
-        self.modifier_state.set(XMods::empty());
+        self.reset().await;
     }
 
     async fn terminate(&mut self) {
-        self.cancel_repeat_task().await;
-        self.release_tracked_buttons();
-        self.physical_modifiers.set(PhysicalModifiers::empty());
-        self.modifier_state.set(XMods::empty());
+        self.reset().await;
     }
 
     fn display_bounds(&mut self) -> Option<(u32, u32)> {
@@ -911,6 +967,28 @@ impl Emulation for MacOSEmulation {
 
     fn supports_edge_warp(&self) -> bool {
         true
+    }
+
+    fn repeat_mode(&self) -> RepeatMode {
+        RepeatMode::Synthesized
+    }
+
+    fn set_repeat_confirmed(
+        &mut self,
+        handle: EmulationHandle,
+        key: u32,
+        confirmed_at: Option<tokio::time::Instant>,
+    ) {
+        if self.repeat_handle != Some(handle) {
+            return;
+        }
+        // The lease speaks evdev codes; the repeat task owns a CG key code.
+        let Ok(code) = KeyMap::from_key_mapping(KeyMapping::Evdev(key as u16)) else {
+            return;
+        };
+        if self.repeat_key == Some(code.mac as CGKeyCode) {
+            self.repeat_gate.set(confirmed_at);
+        }
     }
 
     async fn warp_cursor_in_layout(
@@ -1145,8 +1223,9 @@ bitflags! {
 mod tests {
     use super::{
         DOUBLE_CLICK_INTERVAL, DOUBLE_CLICK_SLOP, PhysicalModifiers, PreviousClick, XMods,
-        button_event_spec, commit_button_state, ends_click_chain, is_caps_lock, next_click_state,
-        pointer_event_flags, set_modifiers, toggle_caps_lock, union_to_global, update_modifiers,
+        button_event_spec, commit_button_state, ends_click_chain, is_caps_lock,
+        key_repeat_from_prefs, next_click_state, pointer_event_flags, set_modifiers,
+        toggle_caps_lock, union_to_global, update_modifiers,
     };
     use core_graphics::display::CGPoint;
     use core_graphics::event::CGEventFlags;
@@ -1399,6 +1478,21 @@ mod tests {
             0
         ));
         assert!(modifiers.get().is_empty());
+    }
+
+    #[test]
+    fn missing_repeat_prefs_fall_back_to_the_macos_defaults() {
+        // NSEvent.keyRepeatDelay / keyRepeatInterval on a Mac whose repeat
+        // settings were never changed: 0.5 s and 0.0833 s.
+        assert_eq!(
+            key_repeat_from_prefs(None, None),
+            (Duration::from_millis(500), Duration::from_millis(83))
+        );
+        // The fallback interval is the system's default tick count of 5.
+        assert_eq!(
+            key_repeat_from_prefs(Some(30), Some(5)),
+            key_repeat_from_prefs(None, None)
+        );
     }
 
     #[test]
