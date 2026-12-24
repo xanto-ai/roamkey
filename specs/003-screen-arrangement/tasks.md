@@ -423,8 +423,8 @@ description: "屏幕排列画布 的任务清单"
   - 状态（2026-12-24）：模拟通过，见 `acceptance.md` 13.3–13.6：规则层全覆盖；界面层一种布局、左右方向、模拟的后台答复；后台层真实程序、左右方向，被控端同步一致。没有人用鼠标在真实窗口里拖过，界面与后台没有在同一次运行里连起来
 - [x] T137 质量门：`cargo fmt`、`cargo clippy --workspace --all-targets --all-features`、`cargo test --workspace`；记录到 `specs/003-screen-arrangement/acceptance.md`
   - 状态（2026-12-24）：通过，见 `acceptance.md` 13.7：测试 1318 过 0 败，界面自测 164 过 0 败，Windows 交叉检查通过
-- [ ] T138 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
-  - 状态（2026-12-24）：两次复核都没有必须修的问题，建议与指出的表述问题都已处理，见 `acceptance.md` 13.8、13.10；剩余条件：复核者对修后的验收记录、交接说明与回复稿全文的最后确认
+- [x] T138 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-24）：共三次核对（第一版代码；修改后的代码与文稿；提交 `1621b3b` 与修后全文），都没有必须修的代码问题；指出的建议与表述问题都已处理，最后两处文字改后经复核者看过，与事实一致、没有必须改的，见 `acceptance.md` 13.8、13.10。复核者的结论是：可以按“已提交到本地、模拟通过、没有用真实鼠标试过、没有打包”交付，不能称为完整实测通过
 - [x] T139 [P] [US1] 更新“Moving a tile”一段，`docs/GUIDE.md`
   - 状态（2026-12-24）：已更新，并按复核意见把“相邻”写清
 - [x] T140 [P] [US1] 更新未发布一节，`roamkey/CHANGELOG.md`
