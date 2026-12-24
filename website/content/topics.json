@@ -76,8 +76,8 @@
     "question": "Which free software KVM works between a Mac and a Windows PC?",
     "section": "compare",
     "evidence": "Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows free\" and \"synergy alternative free\". The first-batch comparisons go product by product; this one starts from the reader's two computers.",
-    "status": "pending",
-    "article": null
+    "status": "published",
+    "article": "compare/free-software-kvm-for-mac-and-windows"
   },
   {
     "id": "t010",
