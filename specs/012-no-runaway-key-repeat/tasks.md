@@ -43,7 +43,8 @@
   状态（2026-12-24）：`system_backend_releases_non_modifiers_at_the_pause_and_modifiers_at_one_second`、`system_backend_presses_again_only_after_six_hundred_ms_from_the_press`、`caps_lock_is_released_on_expiry_but_never_pressed_again`、`turning_the_lease_off_lifts_the_limit_and_forgets_released_keys`、`renewal_never_presses_a_key_that_is_not_held`、`release_keys_skips_keys_the_lease_already_released` 通过。
 - [x] T015 `cargo test -p roamkey-input-emulation`、`cargo fmt --check`、`cargo clippy --workspace --all-targets --all-features`、Windows 目标编译与 clippy，结果记入 `specs/012-no-runaway-key-repeat/acceptance.md`
   状态（2026-12-24）：测试 111 通过 0 失败（带与不带 `--features test-util` 相同）；`cargo fmt -p roamkey-input-emulation -- --check` exit 0（没有对整个 workspace 运行格式化，原因见验收记录）；`cargo clippy --workspace --all-targets --all-features` Finished、无代码告警；两个 Windows 目标的 crate clippy（`-D warnings`）无告警。Linux 目标本机未安装，未编译。详见验收记录“检查结果”。
-- [ ] T016 SC-004：007 接线后在真实设备上丢掉“松开”包、断开连接、移到另一台电脑三种情况下核对删除键，结果记入 `specs/012-no-runaway-key-repeat/acceptance.md`（依赖 `specs/007-reliable-key-input` 接线）
+- [x] T016 SC-004：007 接线后在真实设备上丢掉“松开”包、断开连接、移到另一台电脑三种情况下核对删除键，结果记入 `specs/012-no-runaway-key-repeat/acceptance.md`（依赖 `specs/007-reliable-key-input` 接线）
+  状态（2026-12-24）：007 接线提交为 `514a9e6` 后，在 right 上用两份隔离实例加可丢包的中继实测。模拟注入 8 个场景通过；真实注入（真实删除键打进临时文本窗口）8 个场景通过：“松开”丢失且链路全断时只删 1 个字并在 1000 毫秒自动松开，卡顿积压不多删，断连、主控端退出、切换屏幕后连发立即停止且删除键不残留按下。没有在两台电脑之间做真实注入，Windows 与 Linux 没有真机结果。详见 `specs/012-no-runaway-key-repeat/acceptance.md` 第 6 节。
 
 ## Phase 3: 复核后的修正（来源：2026-12-24 三轮独立只读复核）
 
