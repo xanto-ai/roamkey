@@ -1,0 +1,362 @@
+[
+  {
+    "id": "t001",
+    "question": "What is a software KVM, and how is it different from a hardware KVM switch?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"software kvm free\", \"software kvm mac\" and \"software kvm linux\"; the term itself needs an explanation before the rest of the site makes sense.",
+    "status": "published",
+    "article": "guides/what-is-a-software-kvm"
+  },
+  {
+    "id": "t002",
+    "question": "What do I check when the computers do not find each other or do not connect?",
+    "section": "guides",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"无界鼠标连不上\" (cannot connect) for a similar tool: connection trouble is what people search for first. The published FAQ has a short answer and needed a full one.",
+    "status": "published",
+    "article": "guides/computers-cannot-connect"
+  },
+  {
+    "id": "t003",
+    "question": "How do I share one keyboard and mouse between a Mac and a Windows PC?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows\" and the same phrase with \"free\"; Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制mac和win\".",
+    "status": "published",
+    "article": "guides/share-keyboard-and-mouse-between-mac-and-windows"
+  },
+  {
+    "id": "t004",
+    "question": "How do I copy and paste between two computers, and what are the limits?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable, and pictures and files are not copied. The 0.19.0 limits (plain text up to 4 KiB, files on macOS and Windows) need to be stated in one place.",
+    "status": "published",
+    "article": "guides/copy-and-paste-between-computers"
+  },
+  {
+    "id": "t005",
+    "question": "Does RoamKey work on Linux, under Wayland and under X11?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"software kvm linux\" and \"deskflow wayland support\"; Recurring complaint in public discussions and issue trackers of similar tools: Wayland support.",
+    "status": "published",
+    "article": "guides/roamkey-on-linux"
+  },
+  {
+    "id": "t006",
+    "question": "How do I use one keyboard and mouse with three or more computers?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers. Several similar tools state a maximum number of computers on their own pages; RoamKey has no limit, and the arrangement grid needs a walk-through.",
+    "status": "published",
+    "article": "guides/three-or-more-computers"
+  },
+  {
+    "id": "t007",
+    "question": "What is RoamKey, and where does it come from?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks and unmaintained projects. The first public release, 0.19.0, needs a post that says what it is, what it is derived from and what is missing.",
+    "status": "published",
+    "article": "blog/introducing-roamkey"
+  },
+  {
+    "id": "t008",
+    "question": "Is the connection encrypted, and what does automatic joining allow?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paying extra for encryption, and worries about unencrypted traffic.",
+    "status": "published",
+    "article": "blog/encryption-by-default"
+  },
+  {
+    "id": "t009",
+    "question": "Which languages does RoamKey speak, and how good are the translations?",
+    "section": "blog",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"键鼠共享软件\" and \"一套键鼠控制两台电脑\": people search for this in languages other than English. The interface and the site come in 18 languages, made by AI, and readers should be told so.",
+    "status": "published",
+    "article": "blog/eighteen-languages"
+  },
+  {
+    "id": "t010",
+    "question": "Why did the text I copied not arrive on the other computer?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 4 KiB limit, the switches on both computers, excluded apps, a copy made before Allow or while disconnected.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t011",
+    "question": "Which free software KVM works between a Mac and a Windows PC?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows free\" and \"synergy alternative free\". The first-batch comparisons go product by product; this one starts from the reader's two computers.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t012",
+    "question": "How do I get the keyboard and mouse back when the pointer is stuck on the other computer?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: stuck modifier keys and a pointer that does not come back. The manual describes the release shortcut, the Reenable button and what happens when the other computer goes offline.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t013",
+    "question": "Which keyboard and mouse sharing programs work under Wayland?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"deskflow wayland support\" and \"software kvm linux\"; Recurring complaint in public discussions and issue trackers of similar tools: Wayland support.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t014",
+    "question": "What happens when a computer sleeps, restarts or changes to another network?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: computers do not reconnect after sleep. The manual and the published FAQ describe what reconnects by itself and the one known exception in 0.19.0.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t015",
+    "question": "Is encryption a paid extra? What is in RoamKey's one free edition?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers, and paying extra for encryption. Google autocomplete on 2026-12-23 suggests \"synergy alternative free\".",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t016",
+    "question": "How do I make Command+C and Command+V work when a Mac keyboard controls a Windows PC?",
+    "section": "guides",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制mac和win\"; Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows\". Follows from the Mac and Windows guide: the manual has a setting for exactly this, Use Command as Control.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t017",
+    "question": "How are Synergy, Barrier, Input Leap and Deskflow related, and which are still maintained?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks and unmaintained projects. Google autocomplete on 2026-12-23 suggests \"synergy alternative open source\".",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t018",
+    "question": "How do I share one keyboard and mouse between two Windows PCs?",
+    "section": "guides",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"键鼠共享软件\" and \"无界鼠标连不上\" (a tool for Windows PCs that does not connect).",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t019",
+    "question": "The pointer feels slow over Wi-Fi: what can I check?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: latency on Wi-Fi. It can be answered without measurements: the manual describes the Connection Address setting, which shows the measured delay of each address and prefers the quickest one.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t020",
+    "question": "What can other devices on my network see of RoamKey?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: worries about unencrypted traffic. The manual and the FAQ list what an announcement on the local network contains and what travels only over the encrypted connection.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t021",
+    "question": "Why can I not paste a screenshot or a picture on the other computer?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: pictures are not copied. Follows from the 0.19.0 known limits: the clipboard carries plain text, and files on macOS and Windows.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t022",
+    "question": "Which software KVMs encrypt the connection without a paid upgrade?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paying extra for encryption, and worries about unencrypted traffic.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t023",
+    "question": "How do I set up RoamKey on Sway, Hyprland or Wayfire?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: Wayland support. Google autocomplete on 2026-12-23 suggests \"software kvm linux\". The manual has specific notes for wlroots compositors and for Wayfire.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t024",
+    "question": "How do I share one keyboard and mouse between two Macs?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"software kvm mac\". Copying and dragging files is fully supported between Macs, so this pair has the fewest limits.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t025",
+    "question": "What changed between Mousehop and RoamKey?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks. The product changelog lists what the first versions under the name RoamKey added.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t026",
+    "question": "How do I move files between a Mac and a Windows PC without a USB stick or a cloud service?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: pictures and files are not copied. Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows\". The manual describes copy, paste and dragging, and says what is new on Windows.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t027",
+    "question": "Which software KVMs copy text, pictures and files between computers?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: unreliable clipboard, pictures and files not copied.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t028",
+    "question": "How do I use RoamKey on a guest Wi-Fi or a network I do not fully trust?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: worries about unencrypted traffic. The manual has a section on known risks and on the settings that reduce them; the published FAQ has a short answer.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t029",
+    "question": "How do I control a Linux computer under X11 from a Mac or a Windows PC?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"software kvm linux\". Follows from the 0.19.0 known limits: under X11 a computer can be controlled but cannot be the host.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t030",
+    "question": "How do files travel between computers in RoamKey?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: unreliable clipboard, pictures and files not copied. The manual explains that files are sent only on paste, over TLS, straight through the host.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t031",
+    "question": "How do I keep my password manager out of the shared clipboard?",
+    "section": "guides",
+    "evidence": "Follows from the published FAQ, which answers it in one sentence, and from the manual: the Clipboard Privacy list and the automatic exclusion on macOS.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t032",
+    "question": "How many computers can each software KVM control?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers. Several similar tools state a maximum number of computers on their own pages. Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制两台电脑\".",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t033",
+    "question": "How do I stop the pointer from crossing to the other computer by accident?",
+    "section": "guides",
+    "evidence": "Follows from a setting in the manual, Require Modifier to Cross, that the first batch mentions only in passing.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t034",
+    "question": "What do the status messages in the RoamKey window mean?",
+    "section": "guides",
+    "evidence": "A message in the window is what a reader has in front of them when something does not work. The first-batch troubleshooting guide explains six of them; the manual lists more.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t035",
+    "question": "What are the known problems of RoamKey on Windows, and how do I work around them?",
+    "section": "guides",
+    "evidence": "Follows from the 0.19.0 known limits and the Windows notes in the manual: file copying is new, the pointer is invisible without a real mouse, the tray icon is hidden in the overflow area.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t036",
+    "question": "What does the GPL license mean for people who use RoamKey?",
+    "section": "blog",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"synergy alternative open source\" and \"logitech flow open source alternative\"; Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t037",
+    "question": "How do I install RoamKey on an Intel Mac?",
+    "section": "guides",
+    "evidence": "Follows from the 0.19.0 known limits: the installer is for Apple silicon only, and the README has the build steps for macOS.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t038",
+    "question": "Which software KVMs find the other computers by themselves, and which need an IP address?",
+    "section": "compare",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"无界鼠标连不上\" (cannot connect): connection setup is a searched problem.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t039",
+    "question": "How do I remove a computer from RoamKey or take back its access?",
+    "section": "guides",
+    "evidence": "Follows from the security section of the manual: Remove, Disconnect and the list of authorized computers, and the fact that deleting a computer is not permanent.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t040",
+    "question": "How do I check that a RoamKey download is genuine?",
+    "section": "guides",
+    "evidence": "Follows from the download page: the installers are signed and their SHA-256 checksums are published, and a reader should know how to use them.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t041",
+    "question": "How do the wallpaper tiles work, and what leaves my computer?",
+    "section": "blog",
+    "evidence": "New in 0.19.0. Recurring complaint in public discussions and issue trackers of similar tools: worries about unencrypted traffic.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t042",
+    "question": "How do I move from Mousehop to RoamKey?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks. The manual has a section on what RoamKey imports and why the two cannot connect to each other.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t043",
+    "question": "Which software KVMs need an account, a special mouse or an internet connection?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"logitech flow open source alternative\" and \"apple universal control for windows\".",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t044",
+    "question": "Where is the RoamKey log, and what belongs in a bug report?",
+    "section": "guides",
+    "evidence": "Follows from the manual's section on logs; the project asks for reports from Windows and Linux desktops.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t045",
+    "question": "How do I share one keyboard and mouse between a Windows PC and a Linux computer?",
+    "section": "guides",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"software kvm linux\" and \"software kvm free\".",
+    "status": "pending",
+    "article": null
+  }
+]

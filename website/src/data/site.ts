@@ -101,19 +101,22 @@ export const OG_IMAGE = `${SITE_URL}/og.png`;
  * The words are in the text files (faq.items.<id>.q / .a).
  */
 export const FAQ_ITEMS: { id: string; guide?: LinkName; doc?: string }[] = [
-  { id: 'network', guide: 'guideNetworkUrl' },
-  { id: 'encryption', guide: 'guideEncryptionUrl' },
-  { id: 'local', guide: 'guideSecurityUrl' },
-  { id: 'linux', guide: 'guideOsUrl' },
-  { id: 'sleep', guide: 'guideOfflineUrl' },
-  { id: 'modifiers', guide: 'guideCommandUrl' },
-  { id: 'monitors', guide: 'guideArrangeUrl' },
-  { id: 'related', guide: 'guideMousehopUrl' },
-  { id: 'free' },
-  { id: 'clipboard', guide: 'guideClipboardUrl' },
-  { id: 'discovery', guide: 'guideIpUrl' },
-  { id: 'update', guide: 'guideInstallUrl' },
-  { id: 'trust', guide: 'guideSecurityUrl' },
+  { id: 'network', guide: 'guideNetworkUrl', doc: 'docs/configuration' },
+  { id: 'encryption', guide: 'guideEncryptionUrl', doc: 'docs/encryption' },
+  { id: 'local', guide: 'guideSecurityUrl', doc: 'docs/encryption' },
+  { id: 'linux', guide: 'guideOsUrl', doc: 'guides/roamkey-on-linux' },
+  { id: 'sleep', guide: 'guideOfflineUrl', doc: 'docs/who-may-control' },
+  { id: 'modifiers', guide: 'guideCommandUrl', doc: 'docs/configuration' },
+  { id: 'monitors', guide: 'guideArrangeUrl', doc: 'docs/arranging-computers' },
+  { id: 'related', guide: 'guideMousehopUrl', doc: 'blog/introducing-roamkey' },
+  { id: 'free', doc: 'blog/introducing-roamkey' },
+  { id: 'clipboard', guide: 'guideClipboardUrl', doc: 'docs/clipboard-sync' },
+  { id: 'discovery', guide: 'guideIpUrl', doc: 'guides/computers-cannot-connect' },
+  { id: 'update', guide: 'guideInstallUrl', doc: 'docs/installation' },
+  { id: 'trust', guide: 'guideSecurityUrl', doc: 'docs/encryption' },
+  { id: 'compare', doc: 'compare/software-kvm-overview' },
+  { id: 'count', doc: 'guides/three-or-more-computers' },
+  { id: 'files', guide: 'guideFilesUrl', doc: 'docs/copying-files' },
 ];
 
 /** The questions repeated on the home page. */

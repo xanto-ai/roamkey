@@ -446,6 +446,18 @@
       "trust": {
         "q": "Is it safe on a public or guest network?",
         "a": "Use RoamKey only on a network you trust. Discovery relies on announcements that any device on the local network can send; RoamKey limits what such a device can do, but it does not remove the risk. A new computer gets no input, no clipboard text and no files until you click <strong>Allow</strong>, so only allow computers you recognize: the name shown in the prompt can be forged. Where you cannot avoid an untrusted network, turn on <strong>Ask before joining a host</strong> and press <strong>Ignore</strong> on computers you do not know."
+      },
+      "compare": {
+        "q": "How is RoamKey different from Synergy, Deskflow or Mouse Without Borders?",
+        "a": "RoamKey is free and open source, runs on macOS, Windows and Linux, encrypts every connection and finds your other computers on the local network by itself. How that compares with each of the other programs depends on details that change over time, so they are on separate pages. Every comparison names its sources and the day they were checked, and says when the other product is the better choice."
+      },
+      "count": {
+        "q": "How many computers can I use?",
+        "a": "There is no stated maximum. On the host, every computer is a tile on a grid with one cell for each computer, and there is no limit on how many computers you can arrange; the pointer can cross several of them in a row. No edition of RoamKey limits the number either, because there is only the one free edition. Arranging several computers has not been tested on Linux yet."
+      },
+      "files": {
+        "q": "Can I copy files between computers?",
+        "a": "Yes, between Macs and Windows computers, in every combination. Copy files or folders in Finder or File Explorer, move to the other computer and paste; they are sent, encrypted, only when you paste. You can also drag files across the screen edge, but not from one controlled computer to another. On Windows, copying and dragging files is new and needs more testing, and Linux does not support it yet. <strong>Send files</strong> and <strong>Receive files</strong> in Settings turn it off for one computer."
       }
     },
     "contact": "Is your question missing? <a href=\"{issuesUrl}\">Open an issue on GitHub</a> or write to <a href=\"mailto:{email}\">{email}</a>."

@@ -1,0 +1,54 @@
+---
+title: "Encryption by default: what RoamKey protects and what it does not"
+description: RoamKey encrypts everything it sends between your computers. What that covers, what automatic joining allows and does not allow, and which risks remain.
+author: team
+published: 2026-12-24
+updated: 2026-12-24
+coverAlt: The title of this post next to the RoamKey logo
+related: [docs/encryption, docs/who-may-control, guides/computers-cannot-connect]
+---
+
+A program that shares a keyboard carries everything you type from one computer to another, including passwords. RoamKey encrypts all of this traffic. Encryption is part of the one free edition; it is not an extra and it costs nothing. This post describes what is protected, how computers join each other, and which risks remain.
+
+## What is encrypted
+
+- **Keyboard and mouse input** travels over DTLS. RoamKey uses the DTLS implementation of [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
+- **Files** travel over TLS.
+- **The wallpaper on a tile.** The host fetches a reduced copy of each computer's wallpaper over the same encrypted connection, and only from a computer it is connected to.
+
+Every computer has its own certificate, and the fingerprint of the certificate is how computers recognize each other.
+
+A computer that joined a host automatically is protected exactly like one you set up by hand. Joining only decides which fingerprint is written to the list of authorized computers. The encryption is the same.
+
+## What is public on your network
+
+Before two computers connect, they have to find each other. Each computer announces itself on the local network, and these announcements are public and not authenticated. Any device on the same network can see them, and any device can send one.
+
+Among other things, an announcement contains 40 average colours of the computer's wallpaper, which the host uses for a blurred tile. Nothing can be read in 40 colour blocks, but other devices on the network can see them.
+
+## What automatic joining allows
+
+RoamKey sets itself up without typed addresses. Two rules limit what this allows.
+
+**The host never connects to a new computer by itself.** A computer that announces that it belongs to your host is only listed under **New computers found**. Until you click **Allow**, the host does not connect to it, sends it no keyboard or mouse input, no clipboard text and no file notices, and does not let it change the host's clipboard.
+
+**A controlled computer joins by itself in one case only.** It has never joined a host, and it has seen exactly one host since RoamKey started. In every other case it asks you. A computer that already belongs to a host never lets another host control it without your answer on that computer.
+
+When the host connects to a computer that joined it, it checks that the certificate fingerprint is the one that computer announced. If it is not, the host closes the connection, the tile shows Offline, and a warning is written to the log.
+
+## What it does not protect against
+
+- **Clicking Allow on the wrong computer.** The name and the address in the prompt can be forged. The fingerprint cannot be forged, but the prompt does not show it. After **Allow**, that computer receives your keyboard and mouse input and shares the clipboard and files.
+- **A false host that appears first.** A computer that has never joined a host joins the only host it sees. If an attacker's host appears before yours, the computer joins the attacker's host.
+- **Interference on an untrusted network.** A device can make a computer look offline, or fill the **New computers found** section with prompts. This disturbs your work, but it does not give that device control.
+- **Computers added by IP address.** Such a connection has no recorded fingerprint, so the host does not check which computer answers, and it does not show the **Allow** prompt for it.
+- **Timing attacks.** There are currently no mitigations against timing side-channel attacks.
+
+## What you can do
+
+- Use RoamKey only on a network you trust.
+- Only allow computers you recognize. If you are not sure, click **Ignore**.
+- On a computer that should never join a host by itself, turn on **Ask before joining a host** in Settings, under Incoming Connections. Every new host is then asked about first.
+- If you allowed a computer by mistake, delete it in Settings, under Outgoing Connections. On a controlled computer, removing a host from the list of authorized computers closes its connection at once.
+
+The full rules are in the documentation: [Encryption](/docs/encryption/) and [Who may control a computer](/docs/who-may-control/). Short answers to the common questions are in the [FAQ](/faq/).
