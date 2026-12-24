@@ -246,8 +246,10 @@ their own requests (`SetClientClipboardSend` and friends).
 
 The arrangement canvas adds these requests, all handled by the host's group state
 (`roamkey/src/group.rs`): `AllowDevice(fingerprint)` and `IgnoreDevice(fingerprint)`
-for a computer in `WaitingApproval`; `ArrangeDrop { key, cell }` (a tile was dropped
-on a cell; the daemon checks the cell again against the allowed drop targets);
+for a computer in `WaitingApproval`; `ArrangeDrop { key, cell, push }` (a tile was dropped
+on a cell, or, with the optional `push`, between two computers, the side named
+by `push` making room; the daemon checks the cell and the push again against the
+allowed drop targets);
 `ArrangeStep { key, dir }` (one cell by arrow key or tile menu; answered with the new
 arrangement, or with a "no room" notice); `RemoveDevice { key }`;
 `IdentifyDevice { key }`; and, on a controlled computer, `TakeOverHost`. A

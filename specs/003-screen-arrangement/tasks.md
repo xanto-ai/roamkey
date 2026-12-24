@@ -397,6 +397,56 @@ description: "屏幕排列画布 的任务清单"
 - [x] T126 [P] [US2] 更新未发布一节，`roamkey/CHANGELOG.md`
   - 状态（2026-12-22）：已更新
 
+### 缺陷：拖不进两台之间（2026-12-24，spec US1 场景 7、FR-030）
+
+自检（2026-12-24）：作者文件 11 个（T127–T135、T139、T140），验收条件 1 条（T136），编号连续（T127–T140），没有通配符与多文件行。复核后新增 T141–T147（7 条，各一个文件，其中 5 条改的文件前面已有任务，属于对同一文件的后续修改）。未单列的生成文件：`specs/003-screen-arrangement/acceptance/host-dragging-insert-zh-CN.png`（由 T135 的截图产出）。
+
+- [x] T127 [US1] 插入落法的纯函数：`DropTarget`、`DropKind::Insert`、`pick_drop`、`apply_target`，含单元测试（契约 1.3.2 的三个例子、上下相邻、距离相等时的先后、不合法的 `push`、随机操作保持不变量），`roamkey-ipc/src/arrangement.rs`
+  - 状态（2026-12-24）：已实现（Opus），主 Agent 读过差异；复核者另写对照实现逐点比对一致，见 `acceptance.md` 13.8
+- [x] T128 [US1] `ArrangeDrop` 增加可省略的 `push`，含序列化测试（不带 `push` 时 JSON 与原来相同），`roamkey-ipc/src/lib.rs`（依赖 T127）
+  - 状态（2026-12-24）：已实现；不带 `push` 时 JSON 与原来逐字相同，旧 JSON 能读入
+- [x] T129 [US1] 后台按 `apply_target` 处理 Q09 并复核 `push`，含单元测试，`roamkey/src/group.rs`（依赖 T128）
+  - 状态（2026-12-24）：已实现；单元测试与真实后台都通过，见 `acceptance.md` 13.3、13.5
+- [x] T130 [US1] 画布的预览与落位信号带上让位方向，含单元测试，`roamkey-gtk/src/arrangement_canvas.rs`（依赖 T127）
+  - 状态（2026-12-24）：已实现
+- [x] T131 [US1] 拖动时用 `pick_drop` 选落法、虚线框画在落点格，`roamkey-gtk/src/arrangement_canvas/imp.rs`（依赖 T130）
+  - 状态（2026-12-24）：已实现；系统手势到按下、移动、松手入口之间的代码没有改
+- [x] T132 [US1] 主窗口把让位方向放进 `ArrangeDrop`，`roamkey-gtk/src/main_window.rs`（依赖 T128、T130）
+  - 状态（2026-12-24）：已实现；界面自测读回了实际发出的请求
+- [x] T133 [P] [US1] 演示脚本跟着新的请求字段，`roamkey-gtk/examples/ui_tour.rs`（依赖 T128）
+  - 状态（2026-12-24）：已跟着改，能编译；演示本身没有重新录制
+- [x] T134 [US1] 界面自测：上三下一时把下面一台拖到两台之间，发出的请求与预览都是插入；拖到方块正中仍是对调，`roamkey-gtk/examples/ui_selftest.rs`（依赖 T131、T132）
+  - 状态（2026-12-24）：6 项通过，见 `acceptance.md` 13.4
+- [x] T135 [P] [US1] 截图：拖到两台之间时的预览，`roamkey-gtk/examples/ui_snapshot.rs`（依赖 T131）
+  - 状态（2026-12-24）：已产出；最终这一张是 T143 之后重拍的，四台完整可见
+- [x] T136 [US1] 验证 US1 场景 7（上三下一，拖到任意相邻两台之间一次排进去，仍连成一片；原有的对调、移到空位、方向键不变）；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-24）：模拟通过，见 `acceptance.md` 13.3–13.6：规则层全覆盖；界面层一种布局、左右方向、模拟的后台答复；后台层真实程序、左右方向，被控端同步一致。没有人用鼠标在真实窗口里拖过，界面与后台没有在同一次运行里连起来
+- [x] T137 质量门：`cargo fmt`、`cargo clippy --workspace --all-targets --all-features`、`cargo test --workspace`；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-24）：通过，见 `acceptance.md` 13.7：测试 1318 过 0 败，界面自测 164 过 0 败，Windows 交叉检查通过
+- [ ] T138 没有参与实施的子代理只读复核；记录到 `specs/003-screen-arrangement/acceptance.md`
+  - 状态（2026-12-24）：两次复核都没有必须修的问题，建议与指出的表述问题都已处理，见 `acceptance.md` 13.8、13.10；剩余条件：复核者对修后的验收记录、交接说明与回复稿全文的最后确认
+- [x] T139 [P] [US1] 更新“Moving a tile”一段，`docs/GUIDE.md`
+  - 状态（2026-12-24）：已更新，并按复核意见把“相邻”写清
+- [x] T140 [P] [US1] 更新未发布一节，`roamkey/CHANGELOG.md`
+  - 状态（2026-12-24）：已加一行
+
+独立复核（T138）之后新增的工作（2026-12-24，来源见 `acceptance.md` 13.8）：
+
+- [x] T141 [US1] 补两处测试：插入后补位以被拖方块那一片为锚（与以主控端为锚结果不同的排列）；上下方向对调与插入的分界，`roamkey-ipc/src/arrangement.rs`（来源 T127）
+  - 状态（2026-12-24）：已补两条；实施者与复核者各自改坏验证过
+- [x] T142 [US1] 插入预览的平移量 `preview_offset`，含单元测试，`roamkey-gtk/src/arrangement_canvas.rs`（来源 T130）
+  - 状态（2026-12-24）：已实现，含单元测试
+- [x] T143 [US1] 插入预览整体向让位的反方向平移半格（方块、接缝、虚线框），让位的方块不再被画布边缘裁掉，`roamkey-gtk/src/arrangement_canvas/imp.rs`（依赖 T142；来源 T131）
+  - 状态（2026-12-24）：已实现；复核者逐项走查没有发现问题；动画过程只读过代码
+- [x] T144 [US1] 界面自测补一项：插入预览里四台都在画布之内、虚线框正对两台之间，`roamkey-gtk/examples/ui_selftest.rs`（依赖 T143；来源 T134）
+  - 状态（2026-12-24）：2 项通过；实施者报告改坏后失败
+- [x] T145 [P] [US1] 请求字段的说明补上 `push`，`DOC.md`
+  - 状态（2026-12-24）：已补
+- [x] T146 [P] [US1] 单元测试对照表补上插入一行，`specs/003-screen-arrangement/quickstart.md`
+  - 状态（2026-12-24）：已补
+- [x] T147 [US1] 界面自测补一项：松手并收到后台答复后，四台排成一排、没有残留的半格偏移，`roamkey-gtk/examples/ui_selftest.rs`（依赖 T143、T144；来源 T134）
+  - 状态（2026-12-24）：2 项通过；实施者报告改坏后失败；后台答复是模拟的，不带动画
+
 ---
 
 ## Dependencies & Execution Order

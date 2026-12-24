@@ -29,7 +29,8 @@
 | --- | --- | --- | --- |
 | G11 | `Cell { x: i32, y: i32 }` | `roamkey-ipc/src/arrangement.rs` | 一格；x 向右、y 向下。可序列化、可比较、可哈希 |
 | G12 | `Arrangement` | `roamkey-ipc/src/arrangement.rs` | 键到格子的有序映射（`BTreeMap<String, Cell>`），含主控端自己。纯函数见 1.3 |
-| G13 | `DropKind` | `roamkey-ipc/src/arrangement.rs` | `Stay`（原地）、`Move`（落到空格）、`Swap(键)`（与那台对调） |
+| G13 | `DropKind` | `roamkey-ipc/src/arrangement.rs` | `Stay`（原地）、`Move`（落到空格）、`Swap(键)`（与那台对调）、`Insert`（插到两台之间，2026-12-24 新增） |
+| G13a | `DropTarget { cell: Cell, push: Option<Position> }` | `roamkey-ipc/src/arrangement.rs` | 松手的落法（2026-12-24 新增，1.3.2“插入到两台之间”）。`DropTarget::cell(c)` 与 `From<Cell>` 得到不带 `push` 的落法。可序列化、可比较、可哈希 |
 | G14 | `Thumb` | `roamkey-ipc/src/thumb.rs` | 壁纸色块：`pub struct Thumb([u8; 120])`，8×5 个 sRGB 像素，行优先；`Thumb::new([u8; 120])`、`Thumb::rgb(&self) -> &[u8; 120]`。实现 `Clone`、`PartialEq`、`Eq`、`Debug`。`Serialize`、`Deserialize` **手写**：序列化成 `to_wp` 的文本，反序列化用 `from_wp`，失败时报错（serde 派生不支持超过 32 个元素的数组，而 `DeviceTile`、`LocalIdentity` 派生了序列化） |
 | G15 | `TakeOverStatus` | `roamkey-ipc/src/group.rs` | `Available`；`Unavailable(TakeOverBlock)`；`InProgress`；`Failed(TakeOverFailure)` |
 | G16 | 壁纸与配色的纯函数 | `roamkey-ipc/src/thumb.rs` | 见 1.4 |
@@ -52,6 +53,8 @@
 | `drop_candidates(&self, mover) -> Vec<Cell>` | 拖动时可以落下的格子（1.3.2） |
 | `pick_target(&self, mover, center: (f64, f64)) -> Cell` | 松手时落哪一格；`center` 是被拖方块中心，以"格"为单位，坐标系见 1.3.2 |
 | `apply_drop(&self, host, mover, target) -> (Arrangement, DropKind)` | 含对调、补位与归一 |
+| `pick_drop(&self, mover, center: (f64, f64)) -> DropTarget` | 松手时的落法：落到某一格（同 `pick_target`），或插到两台之间（2026-12-24 新增，1.3.2“插入”） |
+| `apply_target(&self, host, mover, target: DropTarget) -> (Arrangement, DropKind)` | 按 `DropTarget` 落位：`push` 为空时等同 `apply_drop(target.cell)`；否则插入（2026-12-24 新增） |
 | `apply_step(&self, host, mover, dir) -> Option<Arrangement>` | 方向键与菜单；`None` 表示"这边没有可以放的位置" |
 | `heal(&mut self, anchor)` | 把落单的各片贴向锚所在的那一片 |
 | `seams(&self) -> Vec<(String, String, Side)>` | 相邻的两台与共用的边，画蓝色接缝用。`(a, b, side)` 表示 b 紧挨在 a 的 `side` 一侧；`side` 只取右和下，所以每条接缝只出现一次 |
@@ -95,6 +98,16 @@
   - 移动后与拖动一样补位、归一。
   - 例（供单元测试）：只有主控端 A 在 `(0,0)`、B 在 `(1,0)`。对 B 按"上"：`t = (1,-1)` 不紧挨 A，不可落；上方的可落空格只有 `(0,-1)`，B 到 `(0,-1)`。再按"右"：`t = (1,-1)` 仍不可落；右方的可落空格只有 `(1,0)`，B 回到 `(1,0)`。B 在 `(0,-1)` 时按"上"：`t = (0,-2)` 不可落，`y < -1` 的可落空格没有，返回 `None`。这就是 US7 的"只用键盘把一台从右侧移到上方"。
 - 离线的电脑照样占位、照样可以被拖。
+- **插入到两台之间**（2026-12-24 新增，spec FR-030、托管推导 T24–T26）：
+  - 类型：`DropTarget { cell: Cell, push: Option<Position> }`。`push` 为空表示落到 `cell`（原有的三种落法）；`push = Some(d)` 表示被拖方块落到 `cell`，`cell` 上原有的方块连同它在 `d` 方向上连着的那一串各向 `d` 挪一格。`DropKind` 增加 `Insert`。
+  - 插入点：其他方块里每一对上下左右紧挨的两台（不含被拖方块自己，它原来的格子当作空格）各有一个，位置是两格共用边的中点——左右相邻的 `a=(x,y)`、`b=(x+1,y)` 是 `(x+1, y+0.5)`，上下相邻的 `a=(x,y)`、`b=(x,y+1)` 是 `(x+0.5, y+1)`。
+  - 让位方向：从 `b` 起向正方向（右或下）连续被其他方块占着的格数记为 `n⁺`，从 `a` 起向负方向（左或上）记为 `n⁻`。`n⁺ ≤ n⁻` 时正方向让位：`cell = b`、`push =` 右或下；否则负方向让位：`cell = a`、`push =` 左或上。
+  - `pick_drop`：候选是 `drop_candidates` 的各格中心加上全部插入点，取离 `center` 最近的。距离相等时：原格子、对调、插入、空格；同为插入时按 `cell` 的 `(y, x)` 从小到大，再左右相邻先于上下相邻。`mover` 不存在时返回 `center` 所在的那一格、`push` 为空。
+  - `apply_target`：`push` 有值且合法——`cell` 不是被拖方块原来的格子、`cell` 上是别的方块、`cell` 在 `push` 反方向上紧挨的那一格也是别的方块——才按插入处理；不合法时丢掉 `push`，按 `apply_drop(cell)` 处理。插入的步骤：先把被拖方块拿走；从 `cell` 起沿 `push` 方向连续被占的那一串各挪一格；被拖方块放到 `cell`；以被拖方块所在的一片为锚 `heal`；归一。
+  - 不变量：键的集合不变（I4）；结果仍满足 I1–I3。挪动只让被占的格子多出那一串尽头的一格，所以除了被拖方块原来的格子空出之外，不会新造出落单的片。
+  - 例（供单元测试）：主控端 A `(0,0)`、B `(1,0)`、C `(2,0)`、D `(1,1)`。D 的中心在 `(1.0, 0.5)`（A、B 之间）：`n⁺ = 2`、`n⁻ = 1`，负方向让位，`DropTarget { cell: (0,0), push: 左 }`，归一后 A `(0,0)`、D `(1,0)`、B `(2,0)`、C `(3,0)`。D 的中心在 `(2.0, 0.5)`（B、C 之间）：`n⁺ = 1`、`n⁻ = 2`，`DropTarget { cell: (2,0), push: 右 }`，结果 A `(0,0)`、B `(1,0)`、D `(2,0)`、C `(3,0)`。D 的中心在 `(1.5, 0.5)`（B 的正中）：与 B 对调，`push` 为空。
+  - `pick_target`、`apply_drop`、`apply_step` 的规则不变（方向键与菜单不提供插入，T26）。
+  - 画布上的预览（`roamkey-gtk/src/arrangement_canvas.rs` 的 `preview` 与 `preview_offset`）：`preview` 给出 `apply_target` 的结果并平移回使被拖方块位于 `cell`。目标是插入时，画布把整张预览（各方块、接缝、虚线框）再向 `push` 的反方向平移半格（`preview_offset` 返回这个量，以格为单位；不是插入时为 `(0, 0)`）。效果：让位的那一串向外挪半格，其余向另一侧挪半格，虚线框正对两台之间、也就是被拖方块中心所在的位置。拖动期间视图不重新缩放，四周只留半格余白；平移半格后，一排（列）多出的一格正好两侧各占半格，让位的方块不会被画布边缘裁掉。松手后保持这个画法，直到后台回 V04。
 
 ### 1.4 壁纸与配色的纯函数（`roamkey-ipc/src/thumb.rs`）
 
@@ -124,7 +137,7 @@
 | 编号 | 名称 | 作用 | 结果 |
 | --- | --- | --- | --- |
 | Q08 | `MoveDevice(连接编号, 一侧)` | **删除**（第 3 轮）。第 2a 轮到第 3 轮之间解释为"落到主控端那一侧的格子" | — |
-| Q09 | `ArrangeDrop { key, cell }` | 拖动后松手 | 按 `apply_drop` 改排列，`seq` 加一，保存；回 V04 |
+| Q09 | `ArrangeDrop { key, cell, push }` | 拖动后松手 | 按 `apply_target` 改排列，`seq` 加一，保存；回 V04。`push` 可省略（2026-12-24 新增，见下） |
 | Q10 | `ArrangeStep { key, dir }` | 方向键或菜单移一格 | 按 `apply_step`；返回 `None` 时不改并回 V10 |
 | Q11 | `RemoveDevice { key }` | 从画布移除 | data-model 3.3；回 V04 |
 | Q12 | `IdentifyDevice { key }` | 识别 | 向那台电脑发 `Identify`；对方没有 `CAP_GROUP_V1` 或不在线时忽略并记日志 |
@@ -134,7 +147,8 @@
 - 003 对 Q14、Q15 结果的影响（2026-12-21 补充）：Q14 生效后组状态对这台电脑调用 `insert` 自动落位（不再有 002 的"四侧已满时等待排列"），`seq` 加一并保存；Q15 生效后记入 `dismissed` 并写盘（data-model E04，托管推导 T16）。
 - Q09–Q12 的 `key` 指向一台"等待你允许"的电脑（它不在排列里）时：忽略并记一条日志，与 `key` 不存在时相同。
 - 不属于当前角色的请求：忽略并记一条日志，不改变状态（同 002）。
-- `ArrangeDrop` 的 `key` 可以是主控端自己（FR-009）。`cell` 是界面按 `pick_target` 算出的格子；后台复核：`cell` 在 `drop_candidates` 里就照用，不在时以该格的中心 `(x+0.5, y+0.5)` 为 `center` 调用 `pick_target`，用它的结果。
+- `ArrangeDrop` 的 `key` 可以是主控端自己（FR-009）。`cell` 是界面按 `pick_drop` 算出的落点格（2026-12-24 之前是 `pick_target`；不带 `push` 时两者结果相同）；后台复核：`cell` 在 `drop_candidates` 里就照用，不在时以该格的中心 `(x+0.5, y+0.5)` 为 `center` 调用 `pick_target`，用它的结果。
+- `ArrangeDrop` 的 `push`（2026-12-24 新增）：界面按 `pick_drop` 算出的让位方向，取值同 `ArrangeStep` 的 `dir`；落到某一格时不带这个字段，JSON 与原来完全相同（`{"ArrangeDrop":{"key":…,"cell":{…}}}`），所以原有的脚本和测试不用改。后台复核：`push` 有值但不合法（1.3.2“插入”）时丢掉它，按只有 `cell` 处理。这个请求只在同一台电脑的界面与后台之间传，两者同一版本；电脑之间同步的仍是排列结果，网络协议不变、不用升版本号。
 - 设置窗口和命令行已有的 `UpdatePosition(连接编号, 一侧)`：解释为"落到主控端那一侧紧挨着的格子（有电脑就对调）"，与 Q09 走同一条路（托管推导 T12）。
 
 ## 3. 后台发给界面的事件（`FrontendEvent`）

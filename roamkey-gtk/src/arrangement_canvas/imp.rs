@@ -16,14 +16,15 @@ use std::{
 use gtk::{gio, glib, glib::subclass::Signal, graphene, gsk, prelude::*, subclass::prelude::*};
 use roamkey_ipc::{
     Position,
-    arrangement::{Arrangement, Cell},
+    arrangement::{Arrangement, Cell, DropTarget},
 };
 
 use super::{
     ACTION_GROUP, CLASS_HOST, CLASS_LIFTED, CLASS_OFFLINE, CLASS_TILE, CLASS_UNREACHABLE,
     CanvasItem, DROP_FALLBACK_MS, GridBounds, Rect, SLIDE_MS, Slide, TILE_SIZE, TileFactory, View,
     arrow_step, cell_pos, clamp_view, dragged_pos, exceeds_drag_threshold, fit_view, glide_view,
-    hit_test, model_arrangement, preview, seam_rects, tile_center, zoom_allowed, zoom_view,
+    hit_test, model_arrangement, preview, preview_offset, seam_rects, tile_center, zoom_allowed,
+    zoom_view,
 };
 
 /// One tile widget and where it is heading.
@@ -46,7 +47,8 @@ struct Drag {
     start_view: View,
     /// The tile's own cursor, replaced while it is held.
     cursor: Option<gtk::gdk::Cursor>,
-    target: Option<Cell>,
+    /// The current `pick_drop` result: the dashed box sits on its cell.
+    target: Option<DropTarget>,
 }
 
 #[derive(Default)]
@@ -58,6 +60,10 @@ pub struct ArrangementCanvas {
     /// Where tiles are shown: the model, or a drag preview, or the
     /// preview of a drop the daemon has not answered yet.
     display: RefCell<Arrangement>,
+    /// Grid units the whole display is shifted by: half a cell while an
+    /// insertion is previewed (`preview_offset`), else zero. Tiles slide to
+    /// their cell plus this; seams and the dashed box are drawn with it.
+    display_offset: StdCell<(f64, f64)>,
     /// Last view used for allocation (hit tests use the same one).
     view: StdCell<View>,
     /// `Some` after the user zoomed or panned.
@@ -95,12 +101,14 @@ impl ObjectImpl for ArrangementCanvas {
         static SIGNALS: OnceLock<Vec<Signal>> = OnceLock::new();
         SIGNALS.get_or_init(|| {
             vec![
-                // key, x, y
+                // key, x, y, push ("" when dropped on a cell; otherwise
+                // the side that makes room, written as for arrange-step)
                 Signal::builder("arrange-drop")
                     .param_types([
                         String::static_type(),
                         i32::static_type(),
                         i32::static_type(),
+                        String::static_type(),
                     ])
                     .build(),
                 // key, dir ("left", "right", "top", "bottom")
@@ -209,13 +217,21 @@ impl WidgetImpl for ArrangementCanvas {
             allocate_scaled(&tile.widget, view.tile_rect(pos));
         }
 
-        let rects = seam_rects(&view, &self.display.borrow());
+        // Seams and the dashed box follow the display's offset (the tiles
+        // already have it in their slides).
+        let (dx, dy) = self.display_offset.get();
+        let shifted = View {
+            ox: view.ox + view.scale * super::PITCH.0 * dx,
+            oy: view.oy + view.scale * super::PITCH.1 * dy,
+            ..view
+        };
+        let rects = seam_rects(&shifted, &self.display.borrow());
         for (seam, rect) in self.seams.borrow().iter().zip(rects) {
             allocate_plain(seam.upcast_ref(), rect);
         }
 
         if let (Some(drop_box), Some(target)) = (self.drop_box.get(), self.drop_target()) {
-            allocate_plain(drop_box.upcast_ref(), view.cell_rect(target));
+            allocate_plain(drop_box.upcast_ref(), shifted.cell_rect(target));
         }
 
         if let Some(fit) = self.fit_button.get().filter(|f| f.is_visible()) {
@@ -377,6 +393,7 @@ impl ArrangementCanvas {
             .as_ref()
             .filter(|d| d.active && d.key.is_some())
             .and_then(|d| d.target)
+            .map(|t| t.cell)
     }
 
     // ---- Tiles ----
@@ -505,7 +522,7 @@ impl ArrangementCanvas {
             }
             _ => {
                 self.glide_from(self.view.get());
-                self.show(model);
+                self.show(model, (0.0, 0.0));
             }
         }
         obj.queue_resize();
@@ -528,13 +545,16 @@ impl ArrangementCanvas {
     }
 
     /// Slide every tile to its place in `cells`.
-    fn show(&self, cells: Arrangement) {
+    /// Show `cells`, everything shifted by `offset` grid units (non-zero
+    /// only for an insertion preview, see `preview_offset`).
+    fn show(&self, cells: Arrangement, offset: (f64, f64)) {
         let now = glib::monotonic_time();
         let animate = self.obj().is_mapped();
         let lifted = self.lifted_key();
         for (key, tile) in self.tiles.borrow_mut().iter_mut() {
             let Some(cell) = cells.get(key) else { continue };
-            let to = cell_pos(cell);
+            let (x, y) = cell_pos(cell);
+            let to = (x + offset.0, y + offset.1);
             if lifted.as_deref() == Some(key) {
                 // Follows the pointer; picks up its slide on release.
                 tile.slide = Slide::still(to);
@@ -548,6 +568,7 @@ impl ArrangementCanvas {
         }
         self.sync_seams(&cells);
         self.display.replace(cells);
+        self.display_offset.set(offset);
         self.start_ticking();
         self.obj().queue_allocate();
     }
@@ -676,14 +697,15 @@ impl ArrangementCanvas {
             Some(key) => {
                 let pos = dragged_pos(&d.start_view, d.start_pos, delta);
                 let model = self.model.borrow().clone();
-                let target = model.pick_target(&key, tile_center(pos));
+                let target = model.pick_drop(&key, tile_center(pos));
                 let new_target = d.target != Some(target);
                 d.target = Some(target);
                 self.drag.replace(Some(d));
                 if new_target {
-                    // One preview per new candidate cell.
+                    // One preview per new candidate (a cell, or a place
+                    // between two tiles).
                     let host = self.host.borrow().clone();
-                    self.show(preview(&model, &host, &key, target));
+                    self.show(preview(&model, &host, &key, target), preview_offset(target));
                     if let Some(b) = self.drop_box.get() {
                         b.set_child_visible(true);
                     }
@@ -720,7 +742,13 @@ impl ArrangementCanvas {
         let own = self.model.borrow().get(&key);
         let animate = self.obj().is_mapped();
         if let Some(tile) = self.tiles.borrow_mut().get_mut(&key) {
-            let to = self.display.borrow().get(&key).map(cell_pos).unwrap_or(pos);
+            let (dx, dy) = self.display_offset.get();
+            let to = self
+                .display
+                .borrow()
+                .get(&key)
+                .map(|c| (f64::from(c.x) + dx, f64::from(c.y) + dy))
+                .unwrap_or(pos);
             tile.slide = if animate {
                 Slide {
                     from: pos,
@@ -732,13 +760,15 @@ impl ArrangementCanvas {
             };
         }
         self.start_ticking();
+        // An insertion never lands on the mover's own cell (`pick_drop`).
         match target {
-            Some(cell) if Some(cell) != own => {
+            Some(t) if Some(t.cell) != own => {
+                let push = t.push.map(|p| p.to_string()).unwrap_or_default();
                 self.obj()
-                    .emit_by_name::<()>("arrange-drop", &[&key, &cell.x, &cell.y]);
+                    .emit_by_name::<()>("arrange-drop", &[&key, &t.cell.x, &t.cell.y, &push]);
                 self.arm_fallback();
             }
-            _ => self.show(self.model.borrow().clone()),
+            _ => self.show(self.model.borrow().clone(), (0.0, 0.0)),
         }
         self.obj().queue_allocate();
     }
@@ -754,7 +784,7 @@ impl ArrangementCanvas {
                 tile.slide = Slide::still(pos);
             }
             self.glide_from(d.start_view);
-            self.show(self.model.borrow().clone());
+            self.show(self.model.borrow().clone(), (0.0, 0.0));
         }
         if let Some(g) = self.drag_gesture.get() {
             g.reset();
@@ -793,7 +823,7 @@ impl ArrangementCanvas {
                     let imp = obj.imp();
                     if imp.generation.get() == generation && imp.drag.borrow().is_none() {
                         log::debug!("canvas: no answer to the drop, showing the last arrangement");
-                        imp.show(imp.model.borrow().clone());
+                        imp.show(imp.model.borrow().clone(), (0.0, 0.0));
                     }
                 }
             ),

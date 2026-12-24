@@ -207,6 +207,12 @@ const SCREENS: &[Screen] = &[
         build: host_dragging_swap,
     },
     Screen {
+        name: "host-dragging-insert",
+        about: "Arrangement canvas: a tile dragged between two others (one side makes room)",
+        size: (900, 580),
+        build: host_dragging_insert,
+    },
+    Screen {
         name: "host-dragging-host",
         about: "Arrangement canvas: the host's own tile being dragged",
         size: (900, 580),
@@ -1064,6 +1070,26 @@ fn host_dragging() -> gtk::Window {
 fn host_dragging_swap() -> gtk::Window {
     let window = canvas_window(three_in_a_row());
     when_shown(&window, |w| drag_tile(w, FP_1, (-1.8, 0.25)));
+    window.upcast()
+}
+
+/// Three in a row and `below` under the host, dragged onto the edge
+/// between `left` and the host: `left` makes room to the left.
+fn host_dragging_insert() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    let mut below = device(
+        Some(3),
+        FP_3,
+        "below",
+        DeviceOs::Linux,
+        15,
+        Some((0, 1)),
+        DeviceStatus::Connected,
+    );
+    below.wallpaper = Some(sample_wallpaper("wallpaper-busy.png"));
+    devices.push(below);
+    let window = canvas_window(devices);
+    when_shown(&window, |w| drag_tile(w, FP_3, (-0.45, -0.95)));
     window.upcast()
 }
 

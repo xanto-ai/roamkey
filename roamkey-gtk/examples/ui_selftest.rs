@@ -41,9 +41,9 @@ mod selftest {
     use gtk::{gdk_pixbuf, gio, glib};
     use roamkey_gtk::{
         BuildInfo, dev_snapshot,
-        dev_snapshot::{DeviceTile, MainWindow},
+        dev_snapshot::{ArrangementCanvas, DeviceTile, MainWindow},
     };
-    use roamkey_ipc::arrangement::Cell as GridCell;
+    use roamkey_ipc::arrangement::{Arrangement, Cell as GridCell, DropTarget};
     use roamkey_ipc::picture::Picture;
     use roamkey_ipc::{
         ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
@@ -57,6 +57,7 @@ mod selftest {
     const FP_STRANGER: &str = "sample-fp-stranger";
     const FP_PC: &str = "sample-fp-pc";
     const FP_MAC: &str = "sample-fp-mac";
+    const FP_LAPTOP: &str = "sample-fp-laptop";
 
     fn net(last: u8) -> Option<IpAddr> {
         Some(IpAddr::V4(Ipv4Addr::new(192, 0, 2, last)))
@@ -494,6 +495,7 @@ mod selftest {
         });
 
         canvas_checks(report, daemon, settings, &host);
+        insert_checks(report, daemon, settings);
 
         // Member.
         let member = main_in(settings, Role::Member, Some(owner()), vec![]);
@@ -668,13 +670,28 @@ mod selftest {
         report.check("canvas: a drop sends ArrangeDrop with its cell", {
             let canvas = host.arrangement_canvas();
             daemon.requests(
-                || canvas.emit_by_name::<()>("arrange-drop", &[&FP_PC, &-1i32, &2i32]),
+                || canvas.emit_by_name::<()>("arrange-drop", &[&FP_PC, &-1i32, &2i32, &""]),
                 Some(FrontendRequest::ArrangeDrop {
                     key: FP_PC.into(),
                     cell: GridCell::new(-1, 2),
+                    push: None,
                 }),
             )
         });
+        report.check(
+            "canvas: a drop between two tiles sends ArrangeDrop with push",
+            {
+                let canvas = host.arrangement_canvas();
+                daemon.requests(
+                    || canvas.emit_by_name::<()>("arrange-drop", &[&FP_PC, &0i32, &0i32, &"left"]),
+                    Some(FrontendRequest::ArrangeDrop {
+                        key: FP_PC.into(),
+                        cell: GridCell::new(0, 0),
+                        push: Some(Position::Left),
+                    }),
+                )
+            },
+        );
 
         // The menu item would open the dialog on screen, so the dialog is
         // built directly here.
@@ -710,6 +727,291 @@ mod selftest {
                 format!("before={before} after={}", shown())
             })
         });
+    }
+
+    /// Spec US1 scenario 7: three tiles in a row and one below; dragging
+    /// the lower one onto the edge between two of the row inserts it there
+    /// (contracts 1.3.2), dragging it onto the middle of a tile swaps.
+    fn insert_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+        // The device list (V04) for the cells of the PC, the Mac and the
+        // laptop, in that order.
+        let devices = |cells: [(i32, i32); 3]| {
+            FrontendEvent::Devices(vec![
+                tile(1, FP_PC, "sample-office-pc", cells[0]),
+                tile(2, FP_MAC, "sample-mac-mini", cells[1]),
+                tile(3, FP_LAPTOP, "sample-laptop", cells[2]),
+            ])
+        };
+        let window_with =
+            |cells: [(i32, i32); 3]| main_in(settings, Role::Host, None, vec![devices(cells)]);
+        // The host at (0, 0), then (1, 0), (2, 0) and (1, 1).
+        let start = [(1, 0), (2, 0), (1, 1)];
+        let window = || window_with(start);
+        // The window is never shown: lay the canvas out by hand.
+        let lay_out = |canvas: &ArrangementCanvas| {
+            canvas.measure(gtk::Orientation::Horizontal, -1);
+            canvas.measure(gtk::Orientation::Vertical, 900);
+            canvas.size_allocate(&gtk::Allocation::new(0, 0, 900, 580), -1);
+        };
+        let bounds = |canvas: &ArrangementCanvas, widget: &gtk::Widget| {
+            widget
+                .compute_bounds(canvas)
+                .ok_or_else(|| format!("{} has no bounds", widget.type_().name()))
+        };
+        // Pick up the laptop and move its centre by `cells` grid steps.
+        let drag = |canvas: &ArrangementCanvas, cells: (f64, f64)| -> Result<(), String> {
+            lay_out(canvas);
+            let laptop = canvas.tile(FP_LAPTOP).ok_or("no laptop tile")?;
+            let b = bounds(canvas, &laptop)?;
+            let center = b.center();
+            if !canvas.simulate_press((center.x().into(), center.y().into())) {
+                return Err("nothing to drag at the laptop's centre".into());
+            }
+            // Tile plus gap (184 × 104 plus 16), at the current scale.
+            let pitch = (
+                f64::from(b.width()) * 200.0 / 184.0,
+                f64::from(b.height()) * 120.0 / 104.0,
+            );
+            canvas.simulate_motion((cells.0 * pitch.0, cells.1 * pitch.1));
+            lay_out(canvas);
+            Ok(())
+        };
+        // The tiles in the order the preview shows them, when they form a
+        // single row of side-by-side cells: the lifted laptop counts where
+        // its dashed drop box is.
+        let preview_row = |canvas: &ArrangementCanvas| -> Result<Vec<String>, String> {
+            let drop_box = descendants(canvas)
+                .into_iter()
+                .find(|w| w.has_css_class("arrangement-drop-target"))
+                .ok_or("no drop box")?;
+            if !drop_box.is_child_visible() {
+                return Err("the drop box is hidden".into());
+            }
+            let mut placed = vec![("laptop".to_owned(), bounds(canvas, &drop_box)?)];
+            for (name, key) in [
+                ("host", canvas.host_key()),
+                ("pc", FP_PC.to_owned()),
+                ("mac", FP_MAC.to_owned()),
+            ] {
+                let tile = canvas.tile(&key).ok_or_else(|| format!("no tile {key}"))?;
+                placed.push((name.to_owned(), bounds(canvas, &tile)?));
+            }
+            placed.sort_by(|a, b| a.1.x().total_cmp(&b.1.x()));
+            let (first, width) = (placed[0].1, placed[0].1.width());
+            let pitch = f64::from(width) * 200.0 / 184.0;
+            for (i, (name, b)) in placed.iter().enumerate() {
+                let want_x = f64::from(first.x()) + i as f64 * pitch;
+                if (f64::from(b.y()) - f64::from(first.y())).abs() > 1.5
+                    || (f64::from(b.x()) - want_x).abs() > 1.5
+                {
+                    return Err(format!(
+                        "not one row: {name} at ({}, {}), expected ({want_x:.1}, {})",
+                        b.x(),
+                        b.y(),
+                        first.y()
+                    ));
+                }
+            }
+            Ok(placed.into_iter().map(|(name, _)| name).collect())
+        };
+        // Every tile (the lifted one included) and the dashed box lie wholly
+        // inside the canvas' 900 × 580 allocation, and the box is centred
+        // under the dragged tile (contracts 1.3.2 "画布上的预览").
+        let inside_and_under = |canvas: &ArrangementCanvas| -> Result<(), String> {
+            let drop_box = descendants(canvas)
+                .into_iter()
+                .find(|w| w.has_css_class("arrangement-drop-target"))
+                .ok_or("no drop box")?;
+            let mut rects = vec![("drop box".to_owned(), bounds(canvas, &drop_box)?)];
+            for key in [
+                canvas.host_key(),
+                FP_PC.into(),
+                FP_MAC.into(),
+                FP_LAPTOP.into(),
+            ] {
+                let tile = canvas.tile(&key).ok_or_else(|| format!("no tile {key}"))?;
+                rects.push((key, bounds(canvas, &tile)?));
+            }
+            for (name, r) in &rects {
+                let (x0, y0) = (f64::from(r.x()), f64::from(r.y()));
+                let (x1, y1) = (x0 + f64::from(r.width()), y0 + f64::from(r.height()));
+                if x0 < 0.0 || y0 < 0.0 || x1 > 900.0 || y1 > 580.0 {
+                    return Err(format!(
+                        "{name} at {x0:.1}..{x1:.1} × {y0:.1}..{y1:.1}, outside 900 × 580"
+                    ));
+                }
+            }
+            let box_x = rects[0].1.center().x();
+            let tile_x = rects[4].1.center().x();
+            expect(
+                "drop box centred under the dragged tile",
+                (box_x - tile_x).abs() <= 2.0,
+                || format!("box centre x {box_x:.1}, dragged tile centre x {tile_x:.1}"),
+            )
+        };
+        // After the answer to a drop: the four tiles form one row in
+        // `order` (after the host) one pitch apart, inside the canvas, the
+        // dashed box is gone, and every tile sits where a fresh window with
+        // the final `cells` lays it out.
+        let settled = |canvas: &ArrangementCanvas,
+                       order: &[&str; 3],
+                       cells: [(i32, i32); 3]|
+         -> Result<(), String> {
+            let drop_box = descendants(canvas)
+                .into_iter()
+                .find(|w| w.has_css_class("arrangement-drop-target"))
+                .ok_or("no drop box")?;
+            expect("drop box hidden", !drop_box.is_child_visible(), || {
+                "still visible".into()
+            })?;
+            let fresh = window_with(cells);
+            let fresh_canvas = fresh.arrangement_canvas();
+            lay_out(&fresh_canvas);
+            let mut placed = Vec::new();
+            let mut result = Ok(());
+            for (name, key) in [
+                ("host", canvas.host_key()),
+                ("pc", FP_PC.to_owned()),
+                ("mac", FP_MAC.to_owned()),
+                ("laptop", FP_LAPTOP.to_owned()),
+            ] {
+                let tile = canvas.tile(&key).ok_or_else(|| format!("no tile {key}"))?;
+                let b = bounds(canvas, &tile)?;
+                let want = fresh_canvas
+                    .tile(&key)
+                    .ok_or_else(|| format!("no fresh tile {key}"))
+                    .and_then(|t| bounds(&fresh_canvas, &t))?;
+                let (x0, y0) = (f64::from(b.x()), f64::from(b.y()));
+                let (x1, y1) = (x0 + f64::from(b.width()), y0 + f64::from(b.height()));
+                if result.is_ok() && (x0 < 0.0 || y0 < 0.0 || x1 > 900.0 || y1 > 580.0) {
+                    result = Err(format!("{name} at {x0:.1}..{x1:.1} × {y0:.1}..{y1:.1}"));
+                }
+                let (dx, dy) = (x0 - f64::from(want.x()), y0 - f64::from(want.y()));
+                if result.is_ok() && (dx.abs() > 1.5 || dy.abs() > 1.5) {
+                    result = Err(format!(
+                        "{name} at ({x0:.1}, {y0:.1}), a fresh window puts it at ({:.1}, {:.1})",
+                        want.x(),
+                        want.y()
+                    ));
+                }
+                placed.push((name, b));
+            }
+            fresh.destroy();
+            result?;
+            placed.sort_by(|a, b| a.1.x().total_cmp(&b.1.x()));
+            let names: Vec<&str> = placed.iter().map(|(n, _)| *n).collect();
+            let want: Vec<&str> = std::iter::once("host")
+                .chain(order.iter().copied())
+                .collect();
+            expect("order", names == want, || {
+                format!("{names:?}, expected {want:?}")
+            })?;
+            let first = placed[0].1;
+            let pitch = f64::from(first.width()) * 200.0 / 184.0;
+            for (i, (name, b)) in placed.iter().enumerate() {
+                let want_x = f64::from(first.x()) + i as f64 * pitch;
+                if (f64::from(b.y()) - f64::from(first.y())).abs() > 1.5
+                    || (f64::from(b.x()) - want_x).abs() > 1.5
+                {
+                    return Err(format!(
+                        "not one row a pitch apart: {name} at ({}, {}), expected ({want_x:.1}, {})",
+                        b.x(),
+                        b.y(),
+                        first.y()
+                    ));
+                }
+            }
+            Ok(())
+        };
+        let insert = |cell: (i32, i32), push| {
+            Some(FrontendRequest::ArrangeDrop {
+                key: FP_LAPTOP.into(),
+                cell: GridCell::new(cell.0, cell.1),
+                push,
+            })
+        };
+        for (what, cells, order, expected) in [
+            (
+                "between the 1st and 2nd tile",
+                (-0.5, -1.0),
+                ["laptop", "pc", "mac"],
+                insert((0, 0), Some(Position::Left)),
+            ),
+            (
+                "between the 2nd and 3rd tile",
+                (0.5, -1.0),
+                ["pc", "laptop", "mac"],
+                insert((2, 0), Some(Position::Right)),
+            ),
+        ] {
+            let window = window();
+            let canvas = window.arrangement_canvas();
+            let dragged = drag(&canvas, cells);
+            report.check(
+                &format!("canvas: dragged {what}, the preview shows one row in order"),
+                dragged.clone().and_then(|()| {
+                    let row = preview_row(&canvas)?;
+                    let want: Vec<&str> = std::iter::once("host").chain(order).collect();
+                    expect("order", row == want, || {
+                        format!("{row:?}, expected {want:?}")
+                    })
+                }),
+            );
+            report.check(
+                &format!(
+                    "canvas: dragged {what}, all tiles and the drop box are inside the canvas, \
+                     the box under the dragged tile"
+                ),
+                dragged.clone().and_then(|()| inside_and_under(&canvas)),
+            );
+            let released = dragged
+                .and_then(|()| daemon.requests(|| canvas.simulate_release(true), expected.clone()));
+            report.check(
+                &format!("canvas: dropped {what}, ArrangeDrop inserts with push"),
+                released.clone(),
+            );
+            // The daemon's answer (V04): the request applied with the same
+            // pure function, host back at the origin.
+            report.check(
+                &format!(
+                    "canvas: dropped {what}, after the new device list the tiles sit in \
+                     one row without any half-cell offset, as in a fresh window"
+                ),
+                released.and_then(|()| {
+                    let Some(FrontendRequest::ArrangeDrop { key, cell, push }) = expected else {
+                        return Err("no expected request".into());
+                    };
+                    let host = canvas.host_key();
+                    let before: Arrangement = [
+                        (host.clone(), GridCell::new(0, 0)),
+                        (FP_PC.to_owned(), GridCell::new(1, 0)),
+                        (FP_MAC.to_owned(), GridCell::new(2, 0)),
+                        (FP_LAPTOP.to_owned(), GridCell::new(1, 1)),
+                    ]
+                    .into_iter()
+                    .collect();
+                    let (after, _) = before.apply_target(&host, &key, DropTarget { cell, push });
+                    let at = |k: &str| after.get(k).map(|c| (c.x, c.y)).ok_or(format!("no {k}"));
+                    expect("host at the origin", at(&host)? == (0, 0), || {
+                        format!("{after:?}")
+                    })?;
+                    let cells = [at(FP_PC)?, at(FP_MAC)?, at(FP_LAPTOP)?];
+                    dev_snapshot::dispatch_event(&window, settings, devices(cells));
+                    lay_out(&canvas);
+                    settled(&canvas, &order, cells)
+                }),
+            );
+            window.destroy();
+        }
+        let window = window();
+        let canvas = window.arrangement_canvas();
+        report.check(
+            "canvas: dropped on the middle of the 2nd tile, ArrangeDrop swaps without push",
+            drag(&canvas, (0.0, -1.0)).and_then(|()| {
+                daemon.requests(|| canvas.simulate_release(true), insert((1, 0), None))
+            }),
+        );
+        window.destroy();
     }
 
     fn takeover_checks(

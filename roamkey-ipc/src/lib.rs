@@ -1058,8 +1058,17 @@ pub enum FrontendRequest {
     IgnoreDevice(String),
     /// Q09: the user dropped the tile `key` (the host's own included) on
     /// `cell` of the arrangement. The daemon re-checks the cell against
-    /// the drop candidates and replies with V04.
-    ArrangeDrop { key: String, cell: Cell },
+    /// the drop candidates and replies with V04. `push` is set when the
+    /// tile was dropped between two computers: the one on `cell` and the
+    /// run behind it towards `push` make room (`Arrangement::apply_target`);
+    /// an illegal `push` is dropped. Omitted from the JSON when `None`, so
+    /// a plain drop serialises exactly as before.
+    ArrangeDrop {
+        key: String,
+        cell: Cell,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        push: Option<Position>,
+    },
     /// Q10: move the tile `key` one step towards `dir` (arrow keys or the
     /// tile menu). Replies with V04, or V10 when there is no place.
     ArrangeStep { key: String, dir: Position },
@@ -1477,6 +1486,12 @@ mod tests {
             FrontendRequest::ArrangeDrop {
                 key: fp.clone(),
                 cell: Cell::new(-1, 2),
+                push: None,
+            },
+            FrontendRequest::ArrangeDrop {
+                key: fp.clone(),
+                cell: Cell::new(0, 0),
+                push: Some(Position::Left),
             },
             FrontendRequest::ArrangeStep {
                 key: "legacy:3".into(),
@@ -1589,11 +1604,34 @@ mod tests {
         let request = FrontendRequest::ArrangeDrop {
             key: "sample-key".into(),
             cell: Cell::new(2, -1),
+            push: None,
         };
         assert_eq!(
             serde_json::to_string(&request).unwrap(),
             r#"{"ArrangeDrop":{"key":"sample-key","cell":{"x":2,"y":-1}}}"#
         );
+        // Old JSON without `push` still reads.
+        let old: FrontendRequest =
+            serde_json::from_str(r#"{"ArrangeDrop":{"key":"sample-key","cell":{"x":2,"y":-1}}}"#)
+                .unwrap();
+        assert!(matches!(
+            old,
+            FrontendRequest::ArrangeDrop { ref key, cell, push: None }
+                if key == "sample-key" && cell == Cell::new(2, -1)
+        ));
+        // A drop between two computers carries the side that makes room.
+        let insert = FrontendRequest::ArrangeDrop {
+            key: "sample-key".into(),
+            cell: Cell::new(2, 0),
+            push: Some(Position::Right),
+        };
+        let json = r#"{"ArrangeDrop":{"key":"sample-key","cell":{"x":2,"y":0},"push":"right"}}"#;
+        assert_eq!(serde_json::to_string(&insert).unwrap(), json);
+        assert!(matches!(
+            serde_json::from_str::<FrontendRequest>(json).unwrap(),
+            FrontendRequest::ArrangeDrop { ref key, cell, push: Some(Position::Right) }
+                if key == "sample-key" && cell == Cell::new(2, 0)
+        ));
         assert_eq!(
             serde_json::to_string(&FrontendRequest::TakeOverHost).unwrap(),
             r#""TakeOverHost""#

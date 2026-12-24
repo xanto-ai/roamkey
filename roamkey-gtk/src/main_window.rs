@@ -403,9 +403,10 @@ impl MainWindow {
         canvas.connect_arrange_drop(glib::clone!(
             #[weak(rename_to = window)]
             self,
-            move |_, key, cell| window.send(FrontendRequest::ArrangeDrop {
+            move |_, key, target| window.send(FrontendRequest::ArrangeDrop {
                 key: key.to_owned(),
-                cell,
+                cell: target.cell,
+                push: target.push,
             })
         ));
         canvas.connect_arrange_step(glib::clone!(
