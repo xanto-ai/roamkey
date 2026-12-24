@@ -8,7 +8,6 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::Sender;
-use tokio::sync::mpsc::error::TrySendError;
 use windows::Win32::Foundation::{FALSE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     DEVMODEW, DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, DISPLAY_DEVICEW, ENUM_CURRENT_SETTINGS,
@@ -48,6 +47,7 @@ use crate::drag_logic::{
     ProbeResult, Settle, Source, VK_CONTROL, classify_local_paste, edge_action, primary_button_key,
     source_of, still_swallowing,
 };
+use crate::outbox::{LIMIT, Outbox};
 
 pub(crate) struct EventThread {
     request_buffer: Arc<Mutex<Vec<ClientUpdate>>>,
@@ -136,12 +136,55 @@ const HOOK_WATCHDOG_TIMER: usize = 1;
 const HOOK_WATCHDOG_INTERVAL_MS: u32 = 3000;
 /// `SetTimer` id for a postponed `settle_button`.
 const SETTLE_TIMER: usize = 2;
+/// `SetTimer` id for sending events held back, and the time between two tries.
+const OUTBOX_TIMER: usize = 3;
+const OUTBOX_RETRY_MS: u32 = 10;
 
-fn try_send_event(
-    pos: Position,
-    event: CaptureEvent,
-) -> Result<(), TrySendError<(Position, CaptureEvent)>> {
-    EVENT_TX.with_borrow_mut(|tx| tx.as_mut().unwrap().try_send((pos, event)))
+/// Pass an event on, in order and without blocking: a blocked low-level hook
+/// freezes input system-wide and the OS then removes the hook outright.
+/// `false` if too many events are held back to go on capturing.
+fn send_event(pos: Position, event: CaptureEvent) -> bool {
+    let room = EVENT_TX.with_borrow(|tx| {
+        let tx = tx.as_ref().expect("event channel");
+        OUTBOX.with_borrow_mut(|outbox| outbox.push(tx, pos, event))
+    });
+    if OUTBOX.with_borrow(Outbox::is_waiting) && !OUTBOX_TIMER_SET.get() {
+        log::warn!("the capture task is not keeping up; holding events back");
+        // SAFETY: the window belongs to this thread and handles the timer.
+        let timer = unsafe { SetTimer(MSG_WINDOW.get(), OUTBOX_TIMER, OUTBOX_RETRY_MS, None) };
+        if timer == 0 {
+            log::warn!("SetTimer failed, held back events wait for the next one");
+        }
+        OUTBOX_TIMER_SET.set(timer != 0);
+    }
+    room
+}
+
+/// Timer tick: send what is held back. Returns whether anything is left.
+fn flush_outbox() -> bool {
+    EVENT_TX.with_borrow(|tx| {
+        let tx = tx.as_ref().expect("event channel");
+        OUTBOX.with_borrow_mut(|outbox| {
+            outbox.flush(tx);
+            outbox.is_waiting()
+        })
+    })
+}
+
+/// Pass on input taken by the capture at `pos`. Gives the capture up when the
+/// events held back reach their limit; this one is still delivered.
+fn forward_input(pos: Position, event: Event) {
+    if send_event(pos, CaptureEvent::Input(event)) {
+        return;
+    }
+    log::error!("{LIMIT} events wait for the capture task; ending the capture");
+    ACTIVE_CLIENT.set(None);
+    file_drag::cancel();
+    send_event(pos, CaptureEvent::AutoRelease);
+    /* called from a hook procedure, so the button has to wait */
+    if !post_to_self(RequestType::SettleButton) {
+        log::warn!("could not request the release of the left button");
+    }
 }
 
 thread_local! {
@@ -151,6 +194,10 @@ thread_local! {
     static ACTIVE_CLIENT: Cell<Option<Position>> = const { Cell::new(None) };
     /// input event channel
     static EVENT_TX: RefCell<Option<Sender<(Position, CaptureEvent)>>> = const { RefCell::new(None) };
+    /// Events the channel had no room for. Nothing may be sent past it.
+    static OUTBOX: RefCell<Outbox> = const { RefCell::new(Outbox::new()) };
+    /// Whether `OUTBOX_TIMER` is running.
+    static OUTBOX_TIMER_SET: Cell<bool> = const { Cell::new(false) };
     /// position of barrier entry
     static ENTRY_POINT: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
     /// previous mouse position
@@ -348,7 +395,13 @@ fn start_routine(
             match msg.wParam.0 {
                 x if x == RequestType::Exit as usize => break,
                 x if x == RequestType::Release as usize => {
-                    ACTIVE_CLIENT.take();
+                    /* Answer every release, also when the capture had already
+                     * ended by itself. The edge does not matter then: the
+                     * wrapper knows which capture it released. The hook
+                     * procedures run on this thread as well, so all input the
+                     * capture took is already queued. */
+                    let released = ACTIVE_CLIENT.take().unwrap_or(Position::Left);
+                    send_event(released, CaptureEvent::Stopped);
                     settle_button();
                 }
                 x if x == RequestType::ClientUpdate as usize => {
@@ -389,6 +442,7 @@ fn start_routine(
     unsafe {
         let _ = KillTimer(Some(msg_window), HOOK_WATCHDOG_TIMER);
         let _ = KillTimer(Some(msg_window), SETTLE_TIMER);
+        let _ = KillTimer(Some(msg_window), OUTBOX_TIMER);
         let _ = WTSUnRegisterSessionNotification(msg_window);
     }
     uninstall_hooks();
@@ -670,10 +724,7 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
             let normalized_cursor = DISPLAYS
                 .with_borrow(|(displays, _)| display_util::normalized_cursor(displays, clamped));
             log::debug!("report-only edge {pos:?} hit @ {clamped:?}");
-            /* advisory and re-sent on the next push: never block the hook */
-            if let Err(e) = try_send_event(pos, CaptureEvent::EdgeReport { normalized_cursor }) {
-                log::debug!("forwarding channel full — dropped edge report: {e}");
-            }
+            send_event(pos, CaptureEvent::EdgeReport { normalized_cursor });
         }
         return ret;
     }
@@ -689,6 +740,13 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
     let entry_point = DISPLAYS.with_borrow(|(displays, _)| {
         display_util::clamp_to_display_bounds(displays, prev_pos, curr_pos)
     });
+
+    /* Nobody is ready to take over input while earlier events still wait. Stay
+     * inside, so that the next push is recognised as a crossing again. */
+    if OUTBOX.with_borrow(Outbox::is_waiting) {
+        PREV_POS.replace(Some(entry_point));
+        return ret;
+    }
 
     /* with the primary button held, only files may leave */
     let mut returning_files = None;
@@ -727,32 +785,22 @@ fn check_client_activation(wparam: WPARAM, lparam: LPARAM) -> bool {
     let normalized_cursor = DISPLAYS
         .with_borrow(|(displays, _)| display_util::normalized_cursor(displays, entry_point));
 
-    /* notify main thread. This runs inside the WH_MOUSE_LL hook
-     * proc, so it must not block: a blocked low-level hook freezes
-     * input system-wide and the OS then removes the hook outright.
-     * try_send it instead. With the deep channel a drop here is
-     * essentially impossible; if it ever happens it means ~1024
-     * events are already backlogged, in which case blocking would
-     * be far worse than a logged drop. */
+    /* notify main thread */
     log::debug!("ENTERED @ {prev_pos:?} -> {curr_pos:?}");
     let active = ACTIVE_CLIENT.get().expect("active client");
     let returning = returning_files.is_some();
-    if let Err(e) = try_send_event(
+    send_event(
         active,
         CaptureEvent::Begin {
             cursor: None,
             normalized_cursor,
             returning_files,
         },
-    ) {
-        log::error!("forwarding channel full — dropped capture-begin event: {e}");
-    }
+    );
     /* returned files end the visit, there is nobody to send modifiers to */
     if !returning {
         for event in host_modifier_snapshot() {
-            if let Err(e) = try_send_event(active, event) {
-                log::error!("forwarding channel full — dropped modifier snapshot: {e}");
-            }
+            send_event(active, event);
         }
     }
 
@@ -805,12 +853,10 @@ fn finish_press(active: Option<Position>, event: &MSLLHOOKSTRUCT) -> bool {
             let local_point = active
                 .is_none()
                 .then(|| (f64::from(event.pt.x), f64::from(event.pt.y)));
-            if let Err(e) = try_send_event(
+            send_event(
                 active.unwrap_or(edge),
                 CaptureEvent::FileDrop { files, local_point },
-            ) {
-                log::error!("forwarding channel full — dropped files: {e}");
-            }
+            );
             true
         }
     }
@@ -838,11 +884,9 @@ unsafe extern "system" fn mouse_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM)
     };
 
     if captured {
-        /* notify mainthread (drop events if sending too fast) */
+        /* notify mainthread */
         if let Some((pos, event)) = ACTIVE_CLIENT.get().zip(to_mouse_event(wparam, lparam)) {
-            if let Err(e) = try_send_event(pos, CaptureEvent::Input(Event::Pointer(event))) {
-                log::warn!("e: {e}");
-            }
+            forward_input(pos, Event::Pointer(event));
         }
     }
 
@@ -894,9 +938,7 @@ unsafe extern "system" fn kybrd_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM)
         return CallNextHookEx(None, ncode, wparam, lparam);
     };
 
-    if let Err(e) = try_send_event(client, CaptureEvent::Input(Event::Keyboard(key_event))) {
-        log::warn!("e: {e}");
-    }
+    forward_input(client, Event::Keyboard(key_event));
 
     /* don't pass event to applications */
     LRESULT(1)
@@ -923,7 +965,7 @@ fn swallow_local_paste(down: bool) -> bool {
         }
     };
     if swallow && action == LocalPaste::Trigger {
-        log::info!("intercepted Ctrl+V for pending clipboard file offer");
+        log::info!("intercepted a paste for a pending clipboard file offer");
     }
     SWALLOWED_V.set((swallow && down).then_some(now));
     swallow
@@ -945,6 +987,11 @@ unsafe extern "system" fn window_proc(
             // SAFETY: a timer of this very window.
             let _ = unsafe { KillTimer(Some(hwnd), SETTLE_TIMER) };
             settle_button();
+        } else if wparam.0 == OUTBOX_TIMER && !flush_outbox() {
+            // SAFETY: a timer of this very window.
+            let _ = unsafe { KillTimer(Some(hwnd), OUTBOX_TIMER) };
+            OUTBOX_TIMER_SET.set(false);
+            log::info!("all events held back were passed on");
         }
     } else if uint == WM_WTSSESSION_CHANGE {
         match wparam.0 as u32 {
@@ -955,7 +1002,7 @@ unsafe extern "system" fn window_proc(
                 update_button(PrimaryButton::locked);
                 if let Some(pos) = ACTIVE_CLIENT.take() {
                     log::info!("host session locked mid-capture; releasing");
-                    let _ = try_send_event(pos, CaptureEvent::AutoRelease);
+                    send_event(pos, CaptureEvent::AutoRelease);
                 } else {
                     log::info!("host session locked");
                 }
@@ -1171,20 +1218,18 @@ fn update_clients(request: ClientUpdate) {
 fn to_key_event(wparam: WPARAM, lparam: LPARAM) -> Option<KeyboardEvent> {
     let kybrdllhookstruct: KBDLLHOOKSTRUCT = unsafe { *(lparam.0 as *const KBDLLHOOKSTRUCT) };
     let mut scan_code = kybrdllhookstruct.scanCode;
-    log::trace!("scan_code: {scan_code}");
+    /* never log which key: this would record everything typed */
     if kybrdllhookstruct.flags.contains(LLKHF_EXTENDED) {
         scan_code |= 0xE000;
     }
     let Ok(win_scan_code) = scancode::Windows::try_from(scan_code) else {
-        log::warn!("failed to translate to windows scancode: {scan_code}");
+        log::warn!("ignoring a key with an unknown scan code");
         return None;
     };
-    log::trace!("windows_scan: {win_scan_code:?}");
     let Ok(linux_scan_code): Result<Linux, ()> = win_scan_code.try_into() else {
-        log::warn!("failed to translate into linux scancode: {win_scan_code:?}");
+        log::warn!("ignoring a key without a Linux scan code");
         return None;
     };
-    log::trace!("windows_scan: {linux_scan_code:?}");
     let scan_code = linux_scan_code as u32;
     match wparam {
         WPARAM(p) if p == WM_KEYDOWN as usize => Some(KeyboardEvent::Key {

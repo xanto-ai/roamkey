@@ -1,25 +1,30 @@
 use crate::config::local_commit;
 use crate::exit_edges::{EdgeReportLimiter, accept_exit_edges, serial_is_newer};
 use crate::file_transfer::paste_filter::{PasteFilter, PasteKey};
-use crate::listen::{ListenEvent, ListenerCreationError, ListenerSession, RoamKeyListener};
+use crate::listen::{
+    ForLog, ListenEvent, ListenerCreationError, ListenerSession, RoamKeyListener, is_authorized,
+};
+use crate::reliable_input::{Attempt, AttemptGate, Batch, ReceiveLog};
 use crate::route::ExitSpec;
-use futures::StreamExt;
+use futures::{FutureExt, StreamExt};
 use input_emulation::{
-    EdgeWarpOutcome, EmulationHandle, InputEmulation, InputEmulationError, ReceivePostProcessing,
+    EdgeWarpOutcome, EmulationError, EmulationHandle, InputEmulation, InputEmulationError,
+    ReceivePostProcessing,
 };
 use input_event::{
-    Event,
+    Event, PointerEvent,
     display::{DisplayEdge, DisplayLayout},
 };
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::IncomingPeerConfig;
 use roamkey_proto::{
-    CAP_GRID_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload, HandoverWarpStatus, HostInputState,
-    LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
+    CAP_GRID_V1, CAP_RELIABLE_INPUT_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload,
+    HandoverWarpStatus, HostInputState, InputFrame, LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position,
+    ProtoEvent, encode_clipboard_event,
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     net::{IpAddr, SocketAddr},
     rc::Rc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -360,6 +365,152 @@ fn entry_edge(pos: Position) -> DisplayEdge {
     }
 }
 
+/// Whether a handover from this peer uses numbered, confirmed input. This side
+/// always supports it (`PROTOCOL_CAPABILITIES`).
+fn reliable_session(capabilities: Option<u32>) -> bool {
+    const REQUIRED: u32 = CAP_TRANSACTIONAL_HANDOVER | CAP_RELIABLE_INPUT_V1;
+    capabilities.is_some_and(|capabilities| capabilities & REQUIRED == REQUIRED)
+}
+
+/// Time of the clock that also drives the timers.
+fn now() -> Instant {
+    tokio::time::Instant::now().into_std()
+}
+
+/// Never ready without a time.
+async fn wait_until(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// One inbound connection.
+type Link = (SocketAddr, ListenerSession);
+
+/// How long a new crossing of the same host waits for the input of its last
+/// one that is still on its way. The host repeats the `HandoverEnter` every
+/// 100 ms and gives a hop up after 600 ms (`HOP_ACK_TIMEOUT`). This waits for
+/// the first repetition after that time, up to 100 ms more. The rest has to
+/// suffice for a lost one, the way there and back, and the entry itself.
+const MAKE_WAY: Duration = Duration::from_millis(300);
+/// The host answers an exit at once with `InputLeave`. If it is there, but has
+/// not done so after this many retries (100 ms each), it is not going to.
+const UNANSWERED_EXITS: u32 = 20;
+/// The host pings every 500 ms while it controls this computer.
+const LINK_ALIVE: Duration = Duration::from_millis(700);
+/// `InputAck`s before an `OwnershipLost`, which makes the host report every key
+/// it has not seen confirmed. It asks no more once it got that, so a lost
+/// `InputAck` could not be made up for. If the `OwnershipLost` is lost too, the
+/// host's next packet brings the whole answer again.
+const LAST_ACKS: usize = 3;
+/// Finished controls remembered to answer late packets.
+const MAX_ENDED: usize = 64;
+
+/// This computer being controlled by a host with `CAP_RELIABLE_INPUT_V1`,
+/// identified by the host's certificate and the handover serial.
+///
+/// Unlike everything keyed by address and session it outlives the connection:
+/// the host continues on the next one. It does not say where the cursor is;
+/// that is `input_owner_sessions`, as for every other host. Once the cursor is
+/// gone the control only delivers what is still on its way.
+struct Control {
+    fingerprint: String,
+    log: ReceiveLog,
+    /// `None` while the host is disconnected.
+    link: Option<Link>,
+    /// Session of the last link. Late packets of an earlier one must not move
+    /// the control back.
+    session: ListenerSession,
+    /// Session of the `HandoverEnter`.
+    entered: ListenerSession,
+    pos: Position,
+    grid: bool,
+    completed: CompletedHandover,
+    /// Kept for the next link while there is none.
+    exits: Option<StoredExits>,
+    paste: PasteFilter,
+    /// Tells the host that the cursor left; repeated until its `InputLeave`.
+    exit: Option<ProtoEvent>,
+    unanswered: u32,
+    /// When the host first asked to enter again.
+    superseded: Option<Instant>,
+}
+
+impl Control {
+    fn is(&self, fingerprint: &str, serial: u32) -> bool {
+        self.log.serial() == serial && self.fingerprint == fingerprint
+    }
+
+    /// Whether the cursor may still be here.
+    fn holds_cursor(&self) -> bool {
+        !self.log.is_draining() && !self.log.leave_requested()
+    }
+}
+
+struct EndedControl {
+    fingerprint: String,
+    serial: u32,
+    applied: u64,
+    /// The host had asked to leave, and got everything it asked for.
+    completed: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EndOfControl {
+    /// Everything up to the host's `InputLeave` was executed.
+    Left,
+    /// This side ends it: the host has to take the control back and tell the
+    /// user what did not arrive.
+    Lost,
+    /// The host knows already.
+    Silent,
+}
+
+/// Result of [`ListenTask::find_control`].
+enum Lookup {
+    /// Index in `controls`.
+    Found(usize),
+    Unknown,
+    /// Known, but it can't continue here yet. The host asks again.
+    Later,
+}
+
+/// The maps of [`ListenTask::run`] that say where the cursor is.
+struct Crossings<'a> {
+    owners: &'a mut HashMap<Link, u32>,
+    completed: &'a mut HashMap<Link, CompletedHandover>,
+    exits: &'a mut HashMap<Link, StoredExits>,
+    leaves: &'a mut HashMap<(SocketAddr, ListenerSession, u32), ProtoEvent>,
+}
+
+impl Crossings<'_> {
+    /// The cursor is not here any more on behalf of `serial`.
+    fn disown(&mut self, link: Link, serial: u32) {
+        if self.owners.get(&link) == Some(&serial) {
+            self.owners.remove(&link);
+        }
+    }
+}
+
+/// `None` if `event` is a paste that has to wait for a download, or belongs to
+/// one.
+fn filter_paste(filter: &mut PasteFilter, event: Event, addr: SocketAddr) -> Option<Event> {
+    let armed = input_capture::paste_hook::is_armed();
+    match filter.classify(&event, armed) {
+        PasteKey::Pass => Some(event),
+        PasteKey::Swallow => None,
+        PasteKey::Intercept => {
+            if input_capture::paste_hook::trigger() {
+                log::info!("intercepted ⌘V from {addr} for pending clipboard file offer");
+                None
+            } else {
+                Some(event)
+            }
+        }
+    }
+}
+
 /// Bound on [`Emulation::flush`]: the main loop waits for it, and the
 /// listen task may in turn be waiting for the main loop.
 const FLUSH_TIMEOUT: Duration = Duration::from_millis(200);
@@ -529,7 +680,16 @@ impl Emulation {
         backend: Option<input_emulation::Backend>,
         listener: RoamKeyListener,
     ) -> Self {
-        let emulation_proxy = EmulationProxy::new(backend);
+        let (report_tx, report_rx) = channel();
+        let emulation_proxy = EmulationProxy::new(backend.into(), report_tx);
+        Self::with_proxy(emulation_proxy, report_rx, listener)
+    }
+
+    fn with_proxy(
+        emulation_proxy: EmulationProxy,
+        report_rx: Receiver<Report>,
+        listener: RoamKeyListener,
+    ) -> Self {
         let (request_tx, request_rx) = channel();
         let (event_tx, event_rx) = channel();
         let emulation_task = ListenTask {
@@ -543,6 +703,9 @@ impl Emulation {
             locked_hosts: HashSet::new(),
             latest_host_input_states: HashMap::new(),
             paste_filters: HashMap::new(),
+            controls: Vec::new(),
+            ended_controls: VecDeque::new(),
+            report_rx,
         };
         let task = spawn_local(emulation_task.run());
         Self {
@@ -700,29 +863,515 @@ struct ListenTask {
     latest_host_input_states: HashMap<SocketAddr, (u32, HostInputState)>,
     /// Per-peer ⌘V detection for lazy clipboard file transfer.
     paste_filters: HashMap<SocketAddr, PasteFilter>,
+    /// Hosts with `CAP_RELIABLE_INPUT_V1` whose input is (still) executed.
+    controls: Vec<Control>,
+    ended_controls: VecDeque<EndedControl>,
+    /// What became of their input.
+    report_rx: Receiver<Report>,
 }
 
 impl ListenTask {
     /// Hand peer input to emulation, unless it is a ⌘V that should first
     /// download a pending clipboard file offer.
     fn consume_input(&mut self, event: Event, addr: SocketAddr) {
-        let armed = input_capture::paste_hook::is_armed();
-        match self
-            .paste_filters
-            .entry(addr)
-            .or_default()
-            .classify(&event, armed)
+        let filter = self.paste_filters.entry(addr).or_default();
+        if let Some(event) = filter_paste(filter, event, addr) {
+            self.emulation_proxy.consume(event, addr);
+        }
+    }
+
+    /// Whether handover `serial` of the peer at `addr` uses numbered input.
+    fn is_reliable(&self, addr: SocketAddr, serial: u32) -> bool {
+        self.addr_to_fingerprint
+            .get(&addr)
+            .is_some_and(|fp| self.controls.iter().any(|control| control.is(fp, serial)))
+    }
+
+    fn controls_linked_to(&mut self, link: Link) -> impl Iterator<Item = &mut Control> {
+        self.controls
+            .iter_mut()
+            .filter(move |control| control.link == Some(link))
+    }
+
+    async fn reply_to(&self, link: Option<Link>, event: ProtoEvent) {
+        if let Some((addr, session)) = link {
+            self.listener.reply(addr, session, event).await;
+        }
+    }
+
+    /// The control `serial` belongs to. If it arrived on a newer connection
+    /// than the last one, the control continues there. The cursor stays where
+    /// it is. `leave` is the `last_seq` if the host asks to leave.
+    async fn find_control(
+        &mut self,
+        link: Link,
+        serial: u32,
+        leave: Option<u64>,
+        crossings: &mut Crossings<'_>,
+    ) -> Lookup {
+        let fingerprint = self.addr_to_fingerprint.get(&link.0);
+        let index = fingerprint.and_then(|fingerprint| {
+            self.controls
+                .iter()
+                .position(|control| control.is(fingerprint, serial))
+        });
+        let Some(index) = index else {
+            return Lookup::Unknown;
+        };
+        let control = &self.controls[index];
+        if control.link == Some(link) || (control.link.is_some() && link.1 < control.session) {
+            return Lookup::Found(index);
+        }
+        let (addr, session) = link;
+        // Meanwhile the local mouse may have been moved to another computer.
+        // The capture takes what is executed here as well and would forward it
+        // there, so end that first, as for every entry.
+        let more = leave.is_none_or(|last_seq| last_seq > control.log.applied_seq());
+        if more
+            && (!self.request_capture_release().await || !self.session_is_current(addr, session))
         {
-            PasteKey::Pass => self.emulation_proxy.consume(event, addr),
-            PasteKey::Swallow => {}
-            PasteKey::Intercept => {
-                if input_capture::paste_hook::trigger() {
-                    log::info!("intercepted ⌘V from {addr} for pending clipboard file offer");
-                } else {
-                    self.emulation_proxy.consume(event, addr);
+            log::debug!("handover {serial} can't continue: capture was not released");
+            return Lookup::Later;
+        }
+        let leaving = leave.is_some();
+        let control = &mut self.controls[index];
+        log::info!("handover {serial} continues on a new connection from {addr}");
+        let previous = control.link.replace(link);
+        control.session = session;
+        control.unanswered = 0;
+        control.log.resumed(now());
+        if let Some(previous) = previous {
+            // Not known to be dead yet. The way back that was set up for it
+            // must go, or the cursor would leave through the wrong one.
+            let exits = crossings.exits.get(&previous);
+            control.exits = exits.filter(|exits| exits.serial == serial).copied();
+            crossings.disown(previous, serial);
+            crossings.leaves.remove(&(previous.0, previous.1, serial));
+            self.event_tx
+                .send(EmulationEvent::Disconnected {
+                    addr: previous.0,
+                    session: previous.1,
+                    fingerprint: None,
+                })
+                .expect("channel closed");
+        }
+        let current = crossings.completed.get(&link).map(|c| c.serial);
+        if classify_handover(current, serial) == HandoverDisposition::Apply {
+            crossings.completed.insert(link, control.completed.clone());
+            if let Some(exits) = control.exits.take() {
+                let stored = crossings.exits.get(&link).map(|e| (e.serial, e.rev));
+                if accept_exit_edges(stored, exits.serial, exits.rev) {
+                    crossings.exits.insert(link, exits);
                 }
             }
+            if control.holds_cursor() && !leaving {
+                crossings.owners.insert(link, serial);
+                self.event_tx
+                    .send(EmulationEvent::Entered {
+                        addr,
+                        session,
+                        pos: to_ipc_pos(control.pos),
+                        fingerprint: control.fingerprint.clone(),
+                        exits: exits_for_entry(crossings.exits.get(&link), serial),
+                        grid: control.grid,
+                    })
+                    .expect("channel closed");
+            }
         }
+        if let Some(exit) = control.exit.clone().filter(|_| !leaving) {
+            crossings
+                .leaves
+                .insert((addr, session, serial), exit.clone());
+            self.listener.reply(addr, session, exit).await;
+        }
+        Lookup::Found(index)
+    }
+
+    /// Hosts never ask to enter again on a later connection. One that does was
+    /// restarted and counts from 1 again: its input is not a repetition.
+    async fn end_control_before_restart(
+        &mut self,
+        link: Link,
+        serial: u32,
+        crossings: &mut Crossings<'_>,
+    ) {
+        let Some(fingerprint) = self.addr_to_fingerprint.get(&link.0) else {
+            return;
+        };
+        let index = self
+            .controls
+            .iter()
+            .position(|control| control.is(fingerprint, serial) && control.entered < link.1);
+        if let Some(index) = index {
+            self.end_control(index, EndOfControl::Silent, crossings)
+                .await;
+            crossings.completed.remove(&link);
+        }
+    }
+
+    async fn on_input_frame(
+        &mut self,
+        frame: InputFrame,
+        link: Link,
+        crossings: &mut Crossings<'_>,
+    ) {
+        let serial = frame.serial;
+        let index = match self.find_control(link, serial, None, crossings).await {
+            Lookup::Found(index) => index,
+            Lookup::Later => return,
+            Lookup::Unknown => {
+                let last = frame.first_seq + frame.items.len() as u64 - 1;
+                return self.answer_ended(link, serial, last).await;
+            }
+        };
+        let control = &mut self.controls[index];
+        let paste = &mut control.paste;
+        let batch = control
+            .log
+            .accept(frame, now(), |event| filter_paste(paste, event, link.0));
+        let id = control.log.id();
+        let post_processing = self.incoming_peers.get(&control.fingerprint).map(to_pp);
+        if let Some(batch) = batch {
+            self.emulation_proxy
+                .execute(id, batch, post_processing.unwrap_or_default());
+        }
+        self.send_ack(index).await;
+    }
+
+    /// The host moved on, or gave up.
+    async fn on_input_leave(
+        &mut self,
+        (serial, mode, last_seq): (u32, u32, u64),
+        link: Link,
+        crossings: &mut Crossings<'_>,
+    ) {
+        crossings.leaves.remove(&(link.0, link.1, serial));
+        // The answer may be the last one: count everything that was executed.
+        self.absorb_reports();
+        let found = self
+            .find_control(link, serial, Some(last_seq), crossings)
+            .await;
+        if matches!(found, Lookup::Later) {
+            return;
+        }
+        let Lookup::Found(index) = found else {
+            // A `HandoverEnter` this overtook must not take effect any more.
+            let current = crossings.completed.get(&link).map(|c| c.serial);
+            if classify_handover(current, serial) == HandoverDisposition::Apply {
+                let completed = CompletedHandover {
+                    serial,
+                    warp: HandoverWarpStatus::NotRequested,
+                    layout: None,
+                    topology_generation: 0,
+                };
+                crossings.completed.insert(link, completed);
+            }
+            return self.answer_ended_leave(link, serial, last_seq).await;
+        };
+        crossings.disown(link, serial);
+        let control = &mut self.controls[index];
+        control.exit = None;
+        if let Some(void) = control.log.leave(last_seq, mode, now()) {
+            self.emulation_proxy.void(void);
+        }
+        self.finish_leave(index, crossings).await;
+    }
+
+    async fn on_report(&mut self, report: Report, crossings: &mut Crossings<'_>) {
+        if let Some(index) = self.record(&report) {
+            if !self.finish_leave(index, crossings).await {
+                self.send_ack(index).await;
+            }
+        }
+    }
+
+    /// What was executed until now counts, though nobody looked at the reports
+    /// yet. The timer of the logs takes care of the answers.
+    fn absorb_reports(&mut self) {
+        while let Some(Some(report)) = self.report_rx.recv().now_or_never() {
+            self.record(&report);
+        }
+    }
+
+    fn record(&mut self, report: &Report) -> Option<usize> {
+        let id = report.control;
+        let index = self.controls.iter().position(|c| c.log.id() == id)?;
+        let log = &mut self.controls[index].log;
+        if let Some(seq) = report.applied {
+            log.applied(report.attempt, seq, now());
+        }
+        if report.failed {
+            log.failed(report.attempt);
+        }
+        Some(index)
+    }
+
+    async fn send_ack(&mut self, index: usize) {
+        let control = &mut self.controls[index];
+        if let Some(applied_seq) = control.log.poll_ack(now()) {
+            let serial = control.log.serial();
+            let link = control.link;
+            self.reply_to(
+                link,
+                ProtoEvent::InputAck {
+                    serial,
+                    applied_seq,
+                },
+            )
+            .await;
+        }
+    }
+
+    /// End the control if everything up to its `InputLeave` was executed.
+    async fn finish_leave(&mut self, index: usize, crossings: &mut Crossings<'_>) -> bool {
+        let ready = self.controls[index].log.leave_ready().is_some();
+        if ready {
+            self.end_control(index, EndOfControl::Left, crossings).await;
+        }
+        ready
+    }
+
+    /// Release what the host holds and answer it. Nothing more of its input is
+    /// executed.
+    async fn end_control(
+        &mut self,
+        index: usize,
+        mut end: EndOfControl,
+        crossings: &mut Crossings<'_>,
+    ) {
+        // The answer is final.
+        self.absorb_reports();
+        let control = self.controls.remove(index);
+        if end == EndOfControl::Lost && control.log.leave_ready().is_some() {
+            end = EndOfControl::Left;
+        }
+        let serial = control.log.serial();
+        self.emulation_proxy.void(control.log.current_attempt());
+        self.emulation_proxy.end_control(control.log.id());
+        if let Some(link) = control.link {
+            crossings.disown(link, serial);
+            crossings.leaves.remove(&(link.0, link.1, serial));
+        }
+        let stats = control.log.finish();
+        log::info!("handover {serial}: {stats}");
+        let ended = EndedControl {
+            fingerprint: control.fingerprint,
+            serial,
+            applied: stats.applied,
+            completed: end == EndOfControl::Left,
+        };
+        self.answer_end(control.link, &ended, end).await;
+        self.ended_controls.push_back(ended);
+        if self.ended_controls.len() > MAX_ENDED {
+            self.ended_controls.pop_front();
+        }
+    }
+
+    async fn answer_end(&self, link: Option<Link>, ended: &EndedControl, end: EndOfControl) {
+        let serial = ended.serial;
+        let (answer, acks) = match end {
+            // Confirms everything the host asked for by itself.
+            EndOfControl::Left => (ProtoEvent::HandoverLeaveAck { serial }, 1),
+            EndOfControl::Lost => (ProtoEvent::OwnershipLost { serial }, LAST_ACKS),
+            EndOfControl::Silent => return,
+        };
+        // First, so that the host reports only what really did not arrive.
+        let applied_seq = ended.applied;
+        for _ in 0..acks {
+            self.reply_to(
+                link,
+                ProtoEvent::InputAck {
+                    serial,
+                    applied_seq,
+                },
+            )
+            .await;
+        }
+        self.reply_to(link, answer).await;
+    }
+
+    fn ended_control(&self, link: Link, serial: u32) -> Option<&EndedControl> {
+        let fingerprint = self.addr_to_fingerprint.get(&link.0)?;
+        // The last one: a host that was restarted counts from 1 again.
+        self.ended_controls
+            .iter()
+            .rfind(|ended| ended.serial == serial && ended.fingerprint == *fingerprint)
+    }
+
+    /// Input up to `last` for a control that is over or was never known.
+    async fn answer_ended(&self, link: Link, serial: u32, last: u64) {
+        match self.ended_control(link, serial) {
+            // A repetition from before the answer to its `InputLeave`.
+            Some(ended) if ended.completed && last <= ended.applied => {
+                let applied_seq = ended.applied;
+                self.reply_to(
+                    Some(link),
+                    ProtoEvent::InputAck {
+                        serial,
+                        applied_seq,
+                    },
+                )
+                .await;
+            }
+            Some(ended) => self.answer_end(Some(link), ended, EndOfControl::Lost).await,
+            None => {
+                self.reply_to(Some(link), ProtoEvent::OwnershipLost { serial })
+                    .await;
+            }
+        }
+    }
+
+    /// `InputLeave` for a control that is over or was never known.
+    async fn answer_ended_leave(&self, link: Link, serial: u32, last_seq: u64) {
+        let ended = self.ended_control(link, serial);
+        let end = if last_seq <= ended.map_or(0, |ended| ended.applied) {
+            EndOfControl::Left
+        } else {
+            EndOfControl::Lost
+        };
+        match ended {
+            Some(ended) => self.answer_end(Some(link), ended, end).await,
+            None if end == EndOfControl::Left => {
+                self.reply_to(Some(link), ProtoEvent::HandoverLeaveAck { serial })
+                    .await;
+            }
+            None => {
+                self.reply_to(Some(link), ProtoEvent::OwnershipLost { serial })
+                    .await;
+            }
+        }
+    }
+
+    /// A crossing by `fingerprint` is about to replace the running controls.
+    /// `serial` is the one to come; `None` for a host without numbered input.
+    /// Returns `false` if it has to wait: input of the same host is still on
+    /// its way and must come first. The host asks again.
+    async fn make_way(
+        &mut self,
+        fingerprint: &str,
+        serial: Option<u32>,
+        crossings: &mut Crossings<'_>,
+    ) -> bool {
+        let now = now();
+        let mut clear = true;
+        for index in (0..self.controls.len()).rev() {
+            let control = &mut self.controls[index];
+            let end = if control.fingerprint != fingerprint {
+                EndOfControl::Lost
+            } else if Some(control.log.serial()) == serial {
+                // The host was restarted and counts from 1 again.
+                EndOfControl::Silent
+            } else {
+                control.log.drain();
+                if let Some(link) = control.link {
+                    crossings.disown(link, control.log.serial());
+                }
+                let since = *control.superseded.get_or_insert(now);
+                if serial.is_some() && now < since + MAKE_WAY {
+                    clear = false;
+                    continue;
+                }
+                EndOfControl::Lost
+            };
+            self.end_control(index, end, crossings).await;
+        }
+        clear
+    }
+
+    async fn end_all_controls(&mut self, reason: &str, crossings: &mut Crossings<'_>) {
+        self.end_controls(reason, |_| true, crossings).await;
+    }
+
+    async fn end_controls(
+        &mut self,
+        reason: &str,
+        mut which: impl FnMut(&Control) -> bool,
+        crossings: &mut Crossings<'_>,
+    ) {
+        for index in (0..self.controls.len()).rev() {
+            if which(&self.controls[index]) {
+                let serial = self.controls[index].log.serial();
+                log::warn!("ending handover {serial}: {reason}");
+                self.end_control(index, EndOfControl::Lost, crossings).await;
+            }
+        }
+    }
+
+    /// The connection `link` is gone; its controls wait for the next one.
+    fn unlink_controls(&mut self, link: Link, exits: &HashMap<Link, StoredExits>) {
+        for control in self.controls_linked_to(link) {
+            let serial = control.log.serial();
+            log::info!("handover {serial} waits for a new connection");
+            control.link = None;
+            control.exits = exits.get(&link).filter(|e| e.serial == serial).copied();
+        }
+    }
+
+    /// The cursor left through the way back. What the host sent before it
+    /// learns about that still belongs here.
+    fn drain_control(&mut self, link: Link, serial: u32, exit: &ProtoEvent) {
+        let proxy = &self.emulation_proxy;
+        let control = self
+            .controls
+            .iter_mut()
+            .find(|c| c.link == Some(link) && c.log.serial() == serial);
+        let Some(control) = control else {
+            return;
+        };
+        control.log.drain();
+        control.exit = Some(exit.clone());
+        control.unanswered = 0;
+        if matches!(
+            exit,
+            ProtoEvent::FileReturn { .. } | ProtoEvent::FilePreview { .. }
+        ) {
+            // The host keeps the button for the files it takes over. The drag
+            // that ends here must not wait for the network.
+            proxy.release_buttons(control.log.id());
+        }
+    }
+
+    /// Every 100 ms: a control the cursor has left needs an end even if the
+    /// host is there but does not ask for it.
+    async fn check_drained_controls(&mut self, crossings: &mut Crossings<'_>) {
+        let now = now();
+        for control in &mut self.controls {
+            let waiting = control.log.is_draining()
+                && !control.log.leave_requested()
+                && control.link.is_some()
+                && control.log.heard_within(LINK_ALIVE, now);
+            control.unanswered = if waiting { control.unanswered + 1 } else { 0 };
+        }
+        self.end_controls(
+            "the host does not take the cursor back",
+            |control| control.unanswered >= UNANSWERED_EXITS,
+            crossings,
+        )
+        .await;
+    }
+
+    fn next_control_wakeup(&self) -> Option<Instant> {
+        self.controls.iter().map(|c| c.log.next_wakeup()).min()
+    }
+
+    async fn on_control_wakeup(&mut self, crossings: &mut Crossings<'_>) {
+        for index in (0..self.controls.len()).rev() {
+            if !self.finish_leave(index, crossings).await {
+                self.send_ack(index).await;
+            }
+        }
+        let now = now();
+        for control in &mut self.controls {
+            if control.log.host_gave_up(now) {
+                self.emulation_proxy.release_buttons(control.log.id());
+            }
+        }
+        self.end_controls(
+            "the host has been silent for too long",
+            |control| control.log.expired(now),
+            crossings,
+        )
+        .await;
     }
 
     fn post_processing_for_addr(&self, addr: SocketAddr) -> ReceivePostProcessing {
@@ -851,12 +1500,32 @@ impl ListenTask {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos() as u64;
+        macro_rules! crossings {
+            () => {
+                &mut Crossings {
+                    owners: &mut input_owner_sessions,
+                    completed: &mut completed_handovers,
+                    exits: &mut exit_specs,
+                    leaves: &mut pending_leaves,
+                }
+            };
+        }
         loop {
+            let control_wakeup = self.next_control_wakeup();
             select! {
+                report = self.report_rx.recv() => {
+                    self.on_report(report.expect("channel closed"), crossings!()).await;
+                }
+                _ = wait_until(control_wakeup) => {
+                    self.on_control_wakeup(crossings!()).await;
+                }
                 e = self.listener.next() => {match e {
                     Some(ListenEvent::Msg { event, addr, session }) => {
-                        log::trace!("{event} <-<-<-<-<- {addr} session {session}");
-                        last_response.insert(addr, (session, Instant::now()));
+                        log::trace!("{} <-<-<-<-<- {addr} session {session}", ForLog(&event));
+                        last_response.insert(addr, (session, now()));
+                        for control in self.controls_linked_to((addr, session)) {
+                            control.log.touch(now());
+                        }
                         match event {
                             ProtoEvent::Enter(pos) => {
                                 if !remote_input_allowed(&self.locked_hosts, addr) {
@@ -865,6 +1534,7 @@ impl ListenTask {
                                     if !self.session_is_current(addr, session) {
                                         continue;
                                     }
+                                    self.make_way(&fingerprint, None, crossings!()).await;
                                     log::info!("releasing capture before legacy entry from {addr} session {session}");
                                     if !self.request_capture_release().await
                                         || !self.session_is_current(addr, session)
@@ -927,6 +1597,7 @@ impl ListenTask {
                                     log::debug!("dropping handover {serial} from locked host {addr}");
                                     continue;
                                 }
+                                self.end_control_before_restart(key, serial, crossings!()).await;
                                 match classify_handover(
                                     completed_handovers.get(&key).map(|completed| completed.serial),
                                     serial,
@@ -994,6 +1665,15 @@ impl ListenTask {
                                     continue;
                                 };
                                 if !self.session_is_current(addr, session) {
+                                    continue;
+                                }
+                                let capabilities = peer_capabilities.get(&key).copied();
+                                let reliable = reliable_session(capabilities);
+                                if !self
+                                    .make_way(&fingerprint, reliable.then_some(serial), crossings!())
+                                    .await
+                                {
+                                    log::debug!("handover {serial} waits for the input of the last one");
                                     continue;
                                 }
                                 log::info!(
@@ -1066,15 +1746,30 @@ impl ListenTask {
                                     continue;
                                 }
                                 input_owner_sessions.insert(key, serial);
-                                completed_handovers.insert(
-                                    key,
-                                    CompletedHandover {
-                                        serial,
-                                        warp,
-                                        layout: completed_layout,
-                                        topology_generation,
-                                    },
-                                );
+                                let completed = CompletedHandover {
+                                    serial,
+                                    warp,
+                                    layout: completed_layout,
+                                    topology_generation,
+                                };
+                                completed_handovers.insert(key, completed.clone());
+                                if reliable {
+                                    self.controls.push(Control {
+                                        fingerprint: fingerprint.clone(),
+                                        log: ReceiveLog::new(serial, now()),
+                                        link: Some(key),
+                                        session,
+                                        entered: session,
+                                        pos,
+                                        grid: grid_session(capabilities),
+                                        completed,
+                                        exits: None,
+                                        paste: PasteFilter::default(),
+                                        exit: None,
+                                        unanswered: 0,
+                                        superseded: None,
+                                    });
+                                }
                                 self.reply_handover_ack(
                                     addr,
                                     session,
@@ -1148,6 +1843,13 @@ impl ListenTask {
                                     legacy_enter_ready.remove(&key);
                                     input_owner_sessions.remove(&key);
                                 }
+                                // Not what such a host sends, but as final.
+                                let ended = self.addr_to_fingerprint.get(&addr).and_then(|fp| {
+                                    self.controls.iter().position(|c| c.is(fp, serial))
+                                });
+                                if let Some(index) = ended {
+                                    self.end_control(index, EndOfControl::Silent, crossings!()).await;
+                                }
                                 // The host answers a return `EdgeExit` with a
                                 // `HandoverLeave` of the same serial (H7): that
                                 // ends its retransmission like an Ack does.
@@ -1170,6 +1872,18 @@ impl ListenTask {
                                 host_side,
                             } => {
                                 let key = (addr, session);
+                                // May be the first the host sends on a new
+                                // connection. What it says there counts, also
+                                // under a known revision: it may have been
+                                // restarted.
+                                let known = exit_specs.contains_key(&key);
+                                let found = self.find_control(key, serial, None, crossings!()).await;
+                                if matches!(found, Lookup::Later) {
+                                    continue;
+                                }
+                                if !known {
+                                    exit_specs.remove(&key);
+                                }
                                 match classify_exit_edges(
                                     self.session_is_current(addr, session),
                                     peer_capabilities.get(&key).copied(),
@@ -1299,6 +2013,17 @@ impl ListenTask {
                                     addr, session, offer_id,
                                 });
                             }
+                            ProtoEvent::InputFrame(frame) => {
+                                self.on_input_frame(frame, (addr, session), crossings!()).await;
+                            }
+                            ProtoEvent::InputLeave { serial, mode, last_seq } => {
+                                #[cfg(any(target_os = "macos", windows))]
+                                if input_owner_sessions.get(&(addr, session)) == Some(&serial) {
+                                    preview.hide();
+                                }
+                                let leave = (serial, mode, last_seq);
+                                self.on_input_leave(leave, (addr, session), crossings!()).await;
+                            }
                             ProtoEvent::HandoverInput { serial, event } => {
                                 if classify_transactional_input(
                                     &self.locked_hosts,
@@ -1307,6 +2032,8 @@ impl ListenTask {
                                     session,
                                     serial,
                                 ) == TransactionalInputDisposition::Consume
+                                    // One control never mixes both ways.
+                                    && !self.is_reliable(addr, serial)
                                 {
                                     self.consume_input(event, addr);
                                 } else {
@@ -1375,6 +2102,12 @@ impl ListenTask {
                                             self.emulation_proxy.remove(addr);
                                             self.paste_filters.remove(&addr);
                                             input_owner_sessions.remove(&(addr, session));
+                                            // It stopped capturing before it
+                                            // reported the lock; keys from
+                                            // before that still belong here.
+                                            for control in self.controls_linked_to((addr, session)) {
+                                                control.log.drain();
+                                            }
                                         }
                                         self.event_tx
                                             .send(EmulationEvent::RemoteHostState {
@@ -1471,6 +2204,11 @@ impl ListenTask {
                         // session. Do not let the old heartbeat make it look
                         // responsive before this connection speaks.
                         last_response.remove(&addr);
+                        let mut replaced: Vec<_> = self.controls.iter().filter_map(|c| c.link).collect();
+                        replaced.retain(|link| link.0 == addr);
+                        for link in replaced {
+                            self.unlink_controls(link, &exit_specs);
+                        }
                         completed_handovers.retain(|(candidate, _), _| *candidate != addr);
                         legacy_enter_ready.retain(|(candidate, _)| *candidate != addr);
                         input_owner_sessions.retain(|(candidate, _), _| *candidate != addr);
@@ -1511,6 +2249,7 @@ impl ListenTask {
                         self.locked_hosts.remove(&addr);
                         self.latest_host_input_states.remove(&addr);
                         let fingerprint = self.addr_to_fingerprint.remove(&addr);
+                        self.unlink_controls((addr, session), &exit_specs);
                         completed_handovers.remove(&(addr, session));
                         legacy_enter_ready.remove(&(addr, session));
                         input_owner_sessions.remove(&(addr, session));
@@ -1537,6 +2276,9 @@ impl ListenTask {
                     None => break
                 }}
                 event = self.emulation_proxy.event() => {
+                    if matches!(event, EmulationEvent::EmulationDisabled) {
+                        self.end_all_controls("input emulation stopped", crossings!()).await;
+                    }
                     self.event_tx.send(event).expect("channel closed");
                 }
                 request = self.request_rx.recv() => match request.expect("channel closed") {
@@ -1584,6 +2326,7 @@ impl ListenTask {
                                 // A return `EdgeExit` rides the same retry queue
                                 // as the `HandoverLeave` it replaces.
                                 pending_leaves.insert((addr, session, serial), leave.clone());
+                                self.drain_control((addr, session), serial, &leave);
                                 self.listener.reply(addr, session, leave).await;
                             } else if !transactional {
                                 self.listener
@@ -1622,6 +2365,13 @@ impl ListenTask {
                     }
                     EmulationRequest::SetIncomingPeers(peers) => {
                         self.incoming_peers = peers;
+                        let peers = self.incoming_peers.clone();
+                        self.end_controls(
+                            "the host is no longer authorized",
+                            |control| !is_authorized(&peers, &control.fingerprint),
+                            crossings!(),
+                        )
+                        .await;
                         // Re-resolve every known address so the live
                         // backend picks up changes for currently-
                         // active peers, not just future ones.
@@ -1668,7 +2418,7 @@ impl ListenTask {
                     EmulationRequest::SendToPeer { addr, event } => {
                         match self.listener.current_session(addr) {
                             Some(session) => self.listener.reply(addr, session, event).await,
-                            None => log::debug!("no session to {addr}; dropping {event}"),
+                            None => log::debug!("no session to {addr}; dropping {}", ForLog(&event)),
                         }
                     }
                     EmulationRequest::CaptureRunning(running) => self.capture_running = running,
@@ -1681,7 +2431,7 @@ impl ListenTask {
                     let timed_out: Vec<_> = last_response
                         .iter()
                         .filter_map(|(&addr, &(session, instant))| {
-                            (instant.elapsed() > Duration::from_secs(1))
+                            (now().saturating_duration_since(instant) > Duration::from_secs(1))
                                 .then_some((addr, session))
                         })
                         .collect();
@@ -1691,8 +2441,14 @@ impl ListenTask {
                         // could have been superseded by a newer session.
                         if !last_response.get(&addr).is_some_and(|(current, instant)| {
                             *current == session
-                                && instant.elapsed() > Duration::from_secs(1)
+                                && now().saturating_duration_since(*instant) > Duration::from_secs(1)
                         }) {
+                            continue;
+                        }
+                        // Such a host keeps the control through a stall. Its
+                        // keys are released by their lease, and the control
+                        // ends by itself if the silence goes on.
+                        if self.controls_linked_to((addr, session)).next().is_some() {
                             continue;
                         }
                         last_response.remove(&addr);
@@ -1763,6 +2519,7 @@ impl ListenTask {
                             pending_leaves.remove(&(addr, session, serial));
                         }
                     }
+                    self.check_drained_controls(crossings!()).await;
                 }
                 _ = topology_interval.tick() => {
                     // Republish the complete current topology to every
@@ -1815,6 +2572,7 @@ impl ListenTask {
                 }
             }
         }
+        self.end_all_controls("shutting down", crossings!()).await;
         self.listener.terminate().await;
         self.emulation_proxy.terminate().await;
     }
@@ -1836,10 +2594,55 @@ pub(crate) struct EmulationProxy {
     /// Cached full monitor topology paired with `display_bounds` from the same
     /// backend query. Refreshed every two seconds while emulation is active.
     display_layout: Rc<RefCell<Option<DisplayLayout>>>,
+    /// Shared with the task, so that input already in its queue can be voided.
+    gate: Rc<RefCell<AttemptGate>>,
+}
+
+/// What became of a [`Batch`]. `applied` comes before `failed`.
+struct Report {
+    /// [`ReceiveLog::id`]
+    control: u64,
+    attempt: Attempt,
+    applied: Option<u64>,
+    failed: bool,
+}
+
+/// Where the emulation comes from.
+enum Source {
+    System(Option<input_emulation::Backend>),
+    #[cfg(test)]
+    Test(Box<dyn Fn() -> Result<InputEmulation, InputEmulationError>>),
+}
+
+impl From<Option<input_emulation::Backend>> for Source {
+    fn from(backend: Option<input_emulation::Backend>) -> Self {
+        Self::System(backend)
+    }
+}
+
+impl Source {
+    async fn create(&self) -> Result<InputEmulation, InputEmulationError> {
+        match self {
+            Self::System(backend) => Ok(InputEmulation::new(*backend).await?),
+            #[cfg(test)]
+            Self::Test(create) => create(),
+        }
+    }
 }
 
 enum ProxyRequest {
     Input(Event, SocketAddr),
+    /// Input of a [`Control`]; answered with a [`Report`] in any case, also
+    /// while there is no emulation.
+    Execute {
+        control: u64,
+        batch: Batch,
+        post_processing: ReceivePostProcessing,
+    },
+    /// Release the mouse buttons a control holds without waiting for the host.
+    ReleaseButtons(u64),
+    /// Release everything a control holds.
+    EndControl(u64),
     Remove(SocketAddr),
     /// Terminal DTLS teardown. Unlike `Remove`, also discard per-address
     /// settings because a reconnect normally arrives from a new ephemeral
@@ -1864,7 +2667,8 @@ enum ProxyRequest {
 }
 
 impl EmulationProxy {
-    fn new(backend: Option<input_emulation::Backend>) -> Self {
+    fn new(backend: Source, report_tx: Sender<Report>) -> Self {
+        let gate = Rc::new(RefCell::new(AttemptGate::default()));
         let (request_tx, request_rx) = channel();
         let (event_tx, event_rx) = channel();
         let emulation_active = Rc::new(Cell::new(false));
@@ -1883,6 +2687,13 @@ impl EmulationProxy {
             next_id: 0,
             #[cfg(windows)]
             peer_buttons: Default::default(),
+            executor: Executor {
+                gate: gate.clone(),
+                report_tx,
+            },
+            controls: HashMap::new(),
+            retired: Vec::new(),
+            refusing: false,
         };
         let task = spawn_local(emulation_task.run());
         Self {
@@ -1893,6 +2704,7 @@ impl EmulationProxy {
             event_rx,
             display_bounds,
             display_layout,
+            gate,
         }
     }
 
@@ -1978,6 +2790,32 @@ impl EmulationProxy {
                 .send(ProxyRequest::Input(event, addr))
                 .expect("channel closed");
         }
+    }
+
+    /// Unlike [`Self::consume`] this never drops input silently.
+    fn execute(&self, control: u64, batch: Batch, post_processing: ReceivePostProcessing) {
+        self.request(ProxyRequest::Execute {
+            control,
+            batch,
+            post_processing,
+        });
+    }
+
+    /// Whatever is queued under `attempt` is not executed any more.
+    fn void(&self, attempt: Attempt) {
+        self.gate.borrow_mut().fail(attempt);
+    }
+
+    fn release_buttons(&self, control: u64) {
+        self.request(ProxyRequest::ReleaseButtons(control));
+    }
+
+    fn end_control(&self, control: u64) {
+        self.request(ProxyRequest::EndControl(control));
+    }
+
+    fn request(&self, request: ProxyRequest) {
+        self.request_tx.send(request).expect("channel closed");
     }
 
     fn remove(&self, addr: SocketAddr) {
@@ -2069,8 +2907,105 @@ impl PeerButtons {
     }
 }
 
+/// Answers for the input of controls.
+struct Executor {
+    gate: Rc<RefCell<AttemptGate>>,
+    report_tx: Sender<Report>,
+}
+
+impl Executor {
+    fn admits(&self, attempt: Attempt) -> bool {
+        self.gate.borrow().admits(attempt)
+    }
+
+    fn report(&self, control: u64, attempt: Attempt, applied: Option<u64>, failed: bool) {
+        if failed {
+            self.gate.borrow_mut().fail(attempt);
+        }
+        if applied.is_some() || failed {
+            let _ = self.report_tx.send(Report {
+                control,
+                attempt,
+                applied,
+                failed,
+            });
+        }
+    }
+
+    /// There is no emulation that could execute `batch`.
+    fn refuse(&self, control: u64, batch: &Batch) {
+        if !batch.events.is_empty() && self.admits(batch.attempt) {
+            self.report(control, batch.attempt, None, true);
+        }
+    }
+}
+
+/// What the emulation keeps for one [`Control`].
+struct ControlInput {
+    handle: EmulationHandle,
+    post_processing: ReceivePostProcessing,
+    /// Not every backend releases them together with the handle.
+    buttons: HashSet<u32>,
+    /// Released ahead of the host, whose own release is still to come.
+    released_early: HashSet<u32>,
+}
+
+fn button_up(button: u32) -> Event {
+    Event::Pointer(PointerEvent::Button {
+        time: 0,
+        button,
+        state: 0,
+    })
+}
+
+impl ControlInput {
+    async fn consume(
+        &mut self,
+        emulation: &mut InputEmulation,
+        event: Event,
+    ) -> Result<(), EmulationError> {
+        let Event::Pointer(PointerEvent::Button { button, state, .. }) = event else {
+            return emulation.consume(event, self.handle).await;
+        };
+        if self.released_early.remove(&button) && state == 0 {
+            return Ok(());
+        }
+        emulation.consume(event, self.handle).await?;
+        if state == 0 {
+            self.buttons.remove(&button);
+        } else {
+            self.buttons.insert(button);
+        }
+        Ok(())
+    }
+
+    async fn release_buttons(
+        &mut self,
+        emulation: &mut InputEmulation,
+    ) -> Result<(), EmulationError> {
+        for button in self.buttons.clone() {
+            emulation.consume(button_up(button), self.handle).await?;
+            self.buttons.remove(&button);
+            self.released_early.insert(button);
+        }
+        Ok(())
+    }
+}
+
+/// A handle nobody uses any more, with what still has to be released.
+struct Retired {
+    handle: EmulationHandle,
+    buttons: Vec<Event>,
+}
+
+/// While a leased key is down its lease is checked at least this often.
+const LEASE_CHECK: Duration = Duration::from_millis(50);
+/// Something may block input for minutes (Windows: elevation prompt, lock
+/// screen). A key left down would stay down.
+const RELEASE_RETRY: Duration = Duration::from_millis(250);
+
 struct EmulationTask {
-    backend: Option<input_emulation::Backend>,
+    backend: Source,
     exit_requested: Rc<Cell<bool>>,
     /// Shared cache; refreshed each time we (re)create the inner
     /// InputEmulation. Read by `EmulationProxy::display_bounds`.
@@ -2089,6 +3024,12 @@ struct EmulationTask {
     next_id: EmulationHandle,
     #[cfg(windows)]
     peer_buttons: PeerButtons,
+    executor: Executor,
+    /// By [`ReceiveLog::id`].
+    controls: HashMap<u64, ControlInput>,
+    retired: Vec<Retired>,
+    /// The system refused the last event; logged once, not per event.
+    refusing: bool,
 }
 
 impl EmulationTask {
@@ -2096,6 +3037,116 @@ impl EmulationTask {
         self.display_bounds
             .set(layout.as_ref().and_then(DisplayLayout::size));
         self.display_layout.replace(layout);
+    }
+
+    /// `Ok(false)`: the system refused a single event, which is no reason to
+    /// end the session.
+    fn accepted(&mut self, result: Result<(), EmulationError>) -> Result<bool, EmulationError> {
+        let refused = matches!(result, Err(EmulationError::Refused));
+        if refused && !self.refusing {
+            log::warn!("the system refuses input at the moment");
+        } else if !refused && self.refusing {
+            log::info!("the system takes input again");
+        }
+        self.refusing = refused;
+        if refused {
+            Ok(false)
+        } else {
+            result.map(|()| true)
+        }
+    }
+
+    async fn execute(
+        &mut self,
+        emulation: &mut InputEmulation,
+        control: u64,
+        batch: Batch,
+        post_processing: ReceivePostProcessing,
+    ) -> Result<(), InputEmulationError> {
+        let attempt = batch.attempt;
+        if !self.executor.admits(attempt) {
+            return Ok(()); // its failure was reported already
+        }
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.controls.entry(control) {
+            let handle = self.next_id;
+            self.next_id += 1;
+            emulation.create(handle).await;
+            emulation.set_key_lease(handle, true);
+            emulation.set_post_processing(handle, post_processing);
+            entry.insert(ControlInput {
+                handle,
+                post_processing,
+                buttons: HashSet::new(),
+                released_early: HashSet::new(),
+            });
+        }
+        let input = self.controls.get_mut(&control).expect("inserted above");
+        if input.post_processing != post_processing {
+            input.post_processing = post_processing;
+            emulation.set_post_processing(input.handle, post_processing);
+        }
+        let handle = input.handle;
+
+        let mut applied = None;
+        let mut result = Ok(());
+        for (seq, event) in batch.numbered() {
+            // Voided meanwhile: the host gave the rest up.
+            if result.is_err() || !self.executor.admits(attempt) {
+                break;
+            }
+            if let Some(event) = event {
+                result = input.consume(emulation, event.clone()).await;
+            }
+            if result.is_ok() {
+                applied = Some(seq);
+            }
+        }
+        self.executor
+            .report(control, attempt, applied, result.is_err());
+        if result.is_ok() {
+            if let Some(held) = &batch.held {
+                // Not tied to an item. The next frame renews again.
+                result = emulation.renew_key_lease(handle, held).await;
+            }
+        }
+        self.accepted(result)?;
+        Ok(())
+    }
+
+    /// Release what `handle` holds and destroy it.
+    async fn retire(
+        &mut self,
+        emulation: &mut InputEmulation,
+        handle: EmulationHandle,
+        buttons: Vec<Event>,
+    ) -> Result<(), InputEmulationError> {
+        self.retired.push(Retired { handle, buttons });
+        self.release_retired(emulation).await
+    }
+
+    /// Those that the system refuses to release stay for another try.
+    async fn release_retired(
+        &mut self,
+        emulation: &mut InputEmulation,
+    ) -> Result<(), InputEmulationError> {
+        for mut retired in std::mem::take(&mut self.retired) {
+            let mut refused = false;
+            for event in std::mem::take(&mut retired.buttons) {
+                let result = emulation.consume(event.clone(), retired.handle).await;
+                if !self.accepted(result)? {
+                    refused = true;
+                    retired.buttons.push(event);
+                }
+            }
+            let result = emulation.release_keys(retired.handle).await;
+            refused |= matches!(result, Err(EmulationError::Refused));
+            if refused {
+                self.retired.push(retired);
+            } else {
+                emulation.destroy(retired.handle).await;
+            }
+        }
+        Ok(())
     }
 
     async fn run(mut self) {
@@ -2112,6 +3163,11 @@ impl EmulationTask {
                     ProxyRequest::Reenable => break,
                     ProxyRequest::Terminate => return,
                     ProxyRequest::Input(..) => { /* emulation inactive => ignore */ }
+                    ProxyRequest::Execute { control, batch, .. } => {
+                        self.executor.refuse(control, &batch);
+                    }
+                    // Everything was released when the emulation ended.
+                    ProxyRequest::ReleaseButtons(_) | ProxyRequest::EndControl(_) => {}
                     ProxyRequest::Remove(..) => { /* emulation inactive => ignore */ }
                     ProxyRequest::Forget(addr) => {
                         forget_peer_state(&mut self.handles, &mut self.post_processing, addr);
@@ -2136,13 +3192,14 @@ impl EmulationTask {
     async fn do_emulation(&mut self) -> Result<(), InputEmulationError> {
         log::info!("creating input emulation ...");
         let mut emulation = tokio::select! {
-            r = InputEmulation::new(self.backend) => r?,
+            r = self.backend.create() => r?,
             // Keep cache/handle teardown effective while the backend is being
             // requested; this branch returns only for Terminate.
             _ = wait_for_termination(
                 &mut self.request_rx,
                 &mut self.handles,
                 &mut self.post_processing,
+                &self.executor,
             ) => return Ok(()),
         };
 
@@ -2189,6 +3246,12 @@ impl EmulationTask {
                 log::warn!("failed to release a mouse button: {e}");
             }
         }
+        for (_, mut input) in std::mem::take(&mut self.controls) {
+            if let Err(e) = input.release_buttons(&mut emulation).await {
+                log::warn!("failed to release a mouse button: {e}");
+            }
+        }
+        self.retired.clear();
         // FIXME replace with async drop when stabilized
         emulation.terminate().await;
         res
@@ -2223,6 +3286,7 @@ impl EmulationTask {
                     &mut self.request_rx,
                     &mut self.handles,
                     &mut self.post_processing,
+                    &self.executor,
                 ) => return Ok(true),
             }
         }
@@ -2241,8 +3305,28 @@ impl EmulationTask {
         // clamping — left stale, it pins the cursor to the old
         // display size until roamkey is quit.
         let mut bounds_poll = tokio::time::interval(Duration::from_secs(2));
+        let mut lease_check: Option<Instant> = None;
+        // Kept across iterations: steady input must not put the retry off.
+        let mut release_retry: Option<Instant> = None;
         loop {
+            release_retry = match self.retired.is_empty() {
+                true => None,
+                false => release_retry.or_else(|| Some(now() + RELEASE_RETRY)),
+            };
             tokio::select! {
+                _ = wait_until(lease_check) => {
+                    let result = emulation.expire_key_leases().await;
+                    let latest = now() + LEASE_CHECK;
+                    lease_check = match result {
+                        Ok(next) => next.map(|at| at.min(latest)),
+                        Err(EmulationError::Refused) => Some(latest),
+                        Err(e) => return Err(e.into()),
+                    };
+                }
+                _ = wait_until(release_retry) => {
+                    release_retry = None;
+                    self.release_retired(emulation).await?;
+                }
                 _ = bounds_poll.tick() => {
                     let current_layout = emulation.display_layout();
                     let current_bounds = current_layout.as_ref().and_then(DisplayLayout::size);
@@ -2278,15 +3362,35 @@ impl EmulationTask {
                         };
                         #[cfg(windows)]
                         self.peer_buttons.track(addr, &event);
-                        emulation.consume(event, handle).await?;
+                        let result = emulation.consume(event, handle).await;
+                        self.accepted(result)?;
                     },
+                    ProxyRequest::Execute { control, batch, post_processing } => {
+                        self.execute(emulation, control, batch, post_processing).await?;
+                        // It may have pressed a key, also after the last check
+                        // found none.
+                        let latest = now() + LEASE_CHECK;
+                        lease_check = Some(lease_check.map_or(latest, |at| at.min(latest)));
+                    }
+                    ProxyRequest::ReleaseButtons(control) => {
+                        if let Some(input) = self.controls.get_mut(&control) {
+                            let result = input.release_buttons(emulation).await;
+                            self.accepted(result)?;
+                        }
+                    }
+                    ProxyRequest::EndControl(control) => {
+                        if let Some(input) = self.controls.remove(&control) {
+                            let buttons = input.buttons.into_iter().map(button_up).collect();
+                            self.retire(emulation, input.handle, buttons).await?;
+                        }
+                    }
                     ProxyRequest::Remove(addr) => {
                         if let Some(handle) = self.handles.remove(&addr) {
                             #[cfg(windows)]
-                            for event in self.peer_buttons.release(addr) {
-                                emulation.consume(event, handle).await?;
-                            }
-                            emulation.destroy(handle).await;
+                            let buttons = self.peer_buttons.release(addr);
+                            #[cfg(not(windows))]
+                            let buttons = Vec::new();
+                            self.retire(emulation, handle, buttons).await?;
                         }
                         // Intentionally keep `post_processing[addr]`
                         // alive across handle removal. `Remove` fires
@@ -2310,10 +3414,10 @@ impl EmulationTask {
                             addr,
                         ) {
                             #[cfg(windows)]
-                            for event in self.peer_buttons.release(addr) {
-                                emulation.consume(event, handle).await?;
-                            }
-                            emulation.destroy(handle).await;
+                            let buttons = self.peer_buttons.release(addr);
+                            #[cfg(not(windows))]
+                            let buttons = Vec::new();
+                            self.retire(emulation, handle, buttons).await?;
                         }
                     }
                     ProxyRequest::WarpToEdge(edge, cross_fraction, completion) => {
@@ -2383,11 +3487,14 @@ async fn wait_for_termination(
     rx: &mut Receiver<ProxyRequest>,
     handles: &mut HashMap<SocketAddr, EmulationHandle>,
     post_processing: &mut HashMap<SocketAddr, ReceivePostProcessing>,
+    executor: &Executor,
 ) {
     loop {
         match rx.recv().await.expect("channel closed") {
             ProxyRequest::Terminate => return,
             ProxyRequest::Input(_, _) => continue,
+            ProxyRequest::Execute { control, batch, .. } => executor.refuse(control, &batch),
+            ProxyRequest::ReleaseButtons(_) | ProxyRequest::EndControl(_) => continue,
             ProxyRequest::Remove(addr) => {
                 handles.remove(&addr);
             }
@@ -3119,6 +4226,1070 @@ mod peer_button_tests {
         // Repeated, or of an earlier crossing.
         for allowed in [true, false] {
             assert!(!accepts_file_frame(&drop, false, allowed));
+        }
+    }
+}
+
+/// The whole controlled side: real codecs, tasks and key handling between a
+/// simulated network and a recorded system, in virtual time.
+#[cfg(test)]
+mod reliable_control_tests {
+    use super::*;
+    use crate::listen::testing::{Network, listener};
+    use crate::reliable_input::{Push, SendQueue};
+    use input_emulation::SinkCall;
+    use input_event::{BTN_LEFT, KeyboardEvent};
+    use roamkey_proto::PROTOCOL_CAPABILITIES;
+    use std::sync::{Arc, Mutex};
+
+    const A: u32 = 30;
+    const B: u32 = 48;
+    const SHIFT: u32 = 42;
+    const HOST: &str = "aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa:aa";
+    const OTHER: &str = "bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb:bb";
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    fn addr(last: u8) -> SocketAddr {
+        ([192, 0, 2, last], 4252).into()
+    }
+
+    fn key(key: u32, state: u8) -> Event {
+        Event::Keyboard(KeyboardEvent::Key {
+            time: 0,
+            key,
+            state,
+        })
+    }
+
+    fn button(state: u32) -> Event {
+        Event::Pointer(PointerEvent::Button {
+            time: 0,
+            button: BTN_LEFT,
+            state,
+        })
+    }
+
+    fn motion() -> Event {
+        Event::Pointer(PointerEvent::Motion {
+            time: 0,
+            dx: 3.0,
+            dy: 0.0,
+        })
+    }
+
+    /// How the recorded system answers.
+    #[derive(Clone, Copy, PartialEq)]
+    enum System {
+        Works,
+        Refuses,
+        Breaks,
+        /// Takes that many more calls.
+        BreaksAfter(u32),
+        /// The emulation can't even be created.
+        Absent,
+    }
+
+    struct Rig {
+        emulation: Emulation,
+        net: Network,
+        system: Arc<Mutex<System>>,
+        calls: Arc<Mutex<Vec<SinkCall>>>,
+        events: Vec<EmulationEvent>,
+        /// This computer controls another one: its capture takes everything
+        /// that is executed here and forwards it.
+        capturing: bool,
+        capture_stuck: bool,
+    }
+
+    impl Rig {
+        async fn new(system: System) -> Self {
+            let system = Arc::new(Mutex::new(system));
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let source = {
+                let (system, calls) = (system.clone(), calls.clone());
+                Source::Test(Box::new(move || {
+                    if *system.lock().unwrap() == System::Absent {
+                        return Err(EmulationError::EndOfStream.into());
+                    }
+                    let (system, calls) = (system.clone(), calls.clone());
+                    Ok(InputEmulation::with_sink(move |call| {
+                        let mut system = system.lock().unwrap();
+                        match &mut *system {
+                            System::BreaksAfter(calls) if *calls == 0 => {
+                                return Err(EmulationError::EndOfStream);
+                            }
+                            System::BreaksAfter(left) => {
+                                *left -= 1;
+                                calls.lock().unwrap().push(call);
+                            }
+                            System::Works => calls.lock().unwrap().push(call),
+                            System::Refuses => return Err(EmulationError::Refused),
+                            _ => return Err(EmulationError::EndOfStream),
+                        }
+                        Ok(())
+                    }))
+                }))
+            };
+            let (listener, net) = listener();
+            let (report_tx, report_rx) = channel();
+            let proxy = EmulationProxy::new(source, report_tx);
+            let emulation = Emulation::with_proxy(proxy, report_rx, listener);
+            let peers = [HOST, OTHER].map(|fp| (fp.to_owned(), IncomingPeerConfig::default()));
+            emulation.set_incoming_peers(HashMap::from(peers));
+            let mut rig = Self {
+                emulation,
+                net,
+                system,
+                calls,
+                events: Vec::new(),
+                capturing: false,
+                capture_stuck: false,
+            };
+            rig.wait(ms(10)).await;
+            rig
+        }
+
+        /// Let time pass; stands for the service meanwhile.
+        async fn wait(&mut self, time: Duration) {
+            let end = tokio::time::Instant::now() + time;
+            loop {
+                tokio::select! {
+                    biased;
+                    event = self.emulation.event() => match event {
+                        EmulationEvent::ReleaseNotify(done) => {
+                            self.capturing &= self.capture_stuck;
+                            let _ = done.send(!self.capture_stuck);
+                        }
+                        event => self.events.push(event),
+                    },
+                    _ = tokio::time::sleep_until(end) => break,
+                }
+            }
+        }
+
+        async fn connect(&mut self, addr: SocketAddr, fp: &str, capabilities: u32) -> Link {
+            let session = self.net.accept(addr, fp).await;
+            let ProtoEvent::Hello { magic, commit, .. } = ProtoEvent::hello([0; 8]) else {
+                unreachable!();
+            };
+            let hello = ProtoEvent::Hello {
+                magic,
+                commit,
+                capabilities,
+            };
+            self.net.deliver(addr, session, hello);
+            self.wait(ms(1)).await;
+            (addr, session)
+        }
+
+        async fn send(&mut self, link: Link, event: ProtoEvent) {
+            self.net.deliver(link.0, link.1, event);
+            self.wait(ms(1)).await;
+        }
+
+        /// The peer enters from the left; its exits arrive first.
+        async fn enter(&mut self, link: Link, serial: u32) -> bool {
+            self.send(link, exits(serial)).await;
+            let enter = ProtoEvent::HandoverEnter {
+                serial,
+                pos: Position::Left,
+                cross_fraction: Some(0.5),
+            };
+            self.send(link, enter).await;
+            self.answers(link)
+                .iter()
+                .any(|e| matches!(e, ProtoEvent::HandoverAck { serial: s, .. } if *s == serial))
+        }
+
+        async fn frame(&mut self, link: Link, serial: u32, first_seq: u64, items: Vec<Event>) {
+            let frame = InputFrame {
+                serial,
+                first_seq,
+                held_keys: Vec::new(),
+                items,
+            };
+            self.send(link, ProtoEvent::InputFrame(frame)).await;
+        }
+
+        async fn leave(&mut self, link: Link, serial: u32, last_seq: u64) {
+            let leave = ProtoEvent::InputLeave {
+                serial,
+                mode: LEAVE_HANDOVER,
+                last_seq,
+            };
+            self.send(link, leave).await;
+        }
+
+        /// The local cursor hits the way back.
+        async fn exit(&mut self, link: Link) {
+            let side = Some(roamkey_ipc::Position::Left);
+            self.emulation
+                .send_leave_event(link.0, link.1, false, None, side, Some(0.5));
+            self.wait(ms(1)).await;
+        }
+
+        /// What was sent to the peer about the control since the last call.
+        fn answers(&self, link: Link) -> Vec<ProtoEvent> {
+            let mut sent = self.net.take_sent(link.1);
+            sent.retain(|event| {
+                matches!(
+                    event,
+                    ProtoEvent::HandoverAck { .. }
+                        | ProtoEvent::InputAck { .. }
+                        | ProtoEvent::HandoverLeaveAck { .. }
+                        | ProtoEvent::OwnershipLost { .. }
+                        | ProtoEvent::EdgeExit { .. }
+                        | ProtoEvent::FileReturn { .. }
+                        | ProtoEvent::ExitEdgesAck { .. }
+                )
+            });
+            sent
+        }
+
+        fn said(&self, link: Link) -> Vec<String> {
+            self.answers(link).iter().map(|e| e.to_string()).collect()
+        }
+
+        /// What the system was given since the last call, without modifier
+        /// states.
+        fn executed(&self) -> Vec<Event> {
+            let calls = std::mem::take(&mut *self.calls.lock().unwrap());
+            calls
+                .into_iter()
+                .filter_map(|call| match call {
+                    SinkCall::Consume(_, event) => Some(event),
+                    SinkCall::Warp(..) => None,
+                })
+                .filter(|e| !matches!(e, Event::Keyboard(KeyboardEvent::Modifiers { .. })))
+                .collect()
+        }
+
+        fn warps(&self) -> usize {
+            let calls = self.calls.lock().unwrap();
+            calls
+                .iter()
+                .filter(|call| matches!(call, SinkCall::Warp(..)))
+                .count()
+        }
+
+        fn entered(&mut self) -> Vec<(Link, Option<ExitSpec>)> {
+            std::mem::take(&mut self.events)
+                .into_iter()
+                .filter_map(|event| match event {
+                    EmulationEvent::Entered {
+                        addr,
+                        session,
+                        exits,
+                        ..
+                    } => Some(((addr, session), exits)),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn set(&self, system: System) {
+            *self.system.lock().unwrap() = system;
+        }
+    }
+
+    fn exits(serial: u32) -> ProtoEvent {
+        ProtoEvent::ExitEdges {
+            serial,
+            rev: 1,
+            report_mask: 0,
+            host_side: Some(Position::Left),
+        }
+    }
+
+    /// The end of a control that this side decided on.
+    fn gave_back(serial: u32, applied_seq: u64) -> [String; 4] {
+        let ack = || ack(serial, applied_seq);
+        [ack(), ack(), ack(), lost(serial)]
+    }
+
+    fn presses(events: &[Event], wanted: u32) -> usize {
+        let press = key(wanted, 1);
+        events.iter().filter(|event| **event == press).count()
+    }
+
+    fn ack(serial: u32, applied_seq: u64) -> String {
+        let ack = ProtoEvent::InputAck {
+            serial,
+            applied_seq,
+        };
+        ack.to_string()
+    }
+
+    fn lost(serial: u32) -> String {
+        ProtoEvent::OwnershipLost { serial }.to_string()
+    }
+
+    fn leave_ack(serial: u32) -> String {
+        ProtoEvent::HandoverLeaveAck { serial }.to_string()
+    }
+
+    /// The real sending half, step by step.
+    struct Host {
+        queue: SendQueue,
+        link: Link,
+        /// Packets to lose, counted from the next one.
+        lose: Vec<usize>,
+        offline: bool,
+    }
+
+    impl Host {
+        fn new(link: Link, serial: u32) -> Self {
+            let mut queue = SendQueue::new(serial, now());
+            queue.on_entered(now(), Some);
+            Self {
+                queue,
+                link,
+                lose: Vec::new(),
+                offline: false,
+            }
+        }
+
+        fn transmit(&mut self, rig: &Rig, event: ProtoEvent) {
+            let lost = self.lose.contains(&0);
+            self.lose = self.lose.iter().filter_map(|n| n.checked_sub(1)).collect();
+            if !lost && !self.offline {
+                rig.net.deliver(self.link.0, self.link.1, event);
+            }
+        }
+
+        async fn push(&mut self, rig: &mut Rig, event: Event) {
+            assert_eq!(self.queue.push(event, now()), Push::Queued);
+            self.step(rig).await;
+        }
+
+        async fn step(&mut self, rig: &mut Rig) {
+            for frame in self.queue.poll_frames(now()) {
+                self.transmit(rig, ProtoEvent::InputFrame(frame));
+            }
+            if let Some(last_seq) = self.queue.poll_leave(now()) {
+                let leave = ProtoEvent::InputLeave {
+                    serial: self.queue.serial(),
+                    mode: LEAVE_HANDOVER,
+                    last_seq,
+                };
+                self.transmit(rig, leave);
+            }
+            rig.wait(ms(2)).await;
+            for answer in rig.answers(self.link) {
+                if self.offline {
+                    continue;
+                }
+                match answer {
+                    ProtoEvent::InputAck { applied_seq, .. } => {
+                        assert!(self.queue.on_ack(applied_seq, now()));
+                    }
+                    ProtoEvent::HandoverLeaveAck { .. } => self.queue.on_leave_acked(now()),
+                    ProtoEvent::OwnershipLost { .. } => panic!("control was lost"),
+                    _ => {}
+                }
+            }
+        }
+
+        async fn run(&mut self, rig: &mut Rig, time: Duration) {
+            let end = now() + time;
+            while now() < end {
+                self.step(rig).await;
+            }
+        }
+    }
+
+    const OLD: u32 = PROTOCOL_CAPABILITIES & !CAP_RELIABLE_INPUT_V1;
+
+    macro_rules! paused_test {
+        ($(#[$meta:meta])* async fn $name:ident() $body:block) => {
+            $(#[$meta])*
+            #[tokio::test(start_paused = true)]
+            async fn $name() {
+                tokio::task::LocalSet::new().run_until(async $body).await;
+            }
+        };
+    }
+
+    paused_test! {
+        /// The reported defect. One lost packet in "aaaa": the next press looks
+        /// like a repetition of the last and is dropped.
+        async fn a_lost_release_swallows_a_letter_without_numbered_input_only() {
+            let mut rig = Rig::new(System::Works).await;
+            let old = rig.connect(addr(1), HOST, OLD).await;
+            assert!(rig.enter(old, 1).await);
+            for (index, state) in [1, 0, 1, 0, 1, 0, 1, 0].into_iter().enumerate() {
+                if index != 3 {
+                    let event = key(A, state);
+                    rig.send(old, ProtoEvent::HandoverInput { serial: 1, event }).await;
+                }
+            }
+            assert_eq!(presses(&rig.executed(), A), 3);
+
+            let mut rig = Rig::new(System::Works).await;
+            let new = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(new, 1).await);
+            let mut host = Host::new(new, 1);
+            for index in 0..8 {
+                host.lose = if index == 3 { vec![0] } else { Vec::new() };
+                host.push(&mut rig, key(A, u8::from(index % 2 == 0))).await;
+            }
+            host.run(&mut rig, ms(100)).await;
+            let executed = rig.executed();
+            assert_eq!(presses(&executed, A), 4);
+            assert_eq!(executed.len(), 8);
+        }
+    }
+
+    paused_test! {
+        /// Nothing follows that could carry the lost release along.
+        async fn a_lost_last_release_leaves_the_key_down_without_numbered_input_only() {
+            let mut rig = Rig::new(System::Works).await;
+            let old = rig.connect(addr(1), HOST, OLD).await;
+            assert!(rig.enter(old, 1).await);
+            let event = key(A, 1);
+            rig.send(old, ProtoEvent::HandoverInput { serial: 1, event }).await;
+            for _ in 0..5 {
+                rig.wait(ms(400)).await;
+                rig.send(old, ProtoEvent::Ping).await;
+            }
+            assert_eq!(rig.executed(), [key(A, 1)]);
+
+            let mut rig = Rig::new(System::Works).await;
+            let new = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(new, 1).await);
+            let mut host = Host::new(new, 1);
+            host.push(&mut rig, key(A, 1)).await;
+            host.lose = vec![0];
+            host.push(&mut rig, key(A, 0)).await;
+            host.run(&mut rig, ms(60)).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+        }
+    }
+
+    paused_test! {
+        async fn only_executed_input_is_confirmed_and_refused_input_is_repeated() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            assert_eq!(rig.said(link), [ack(1, 2)]);
+            rig.set(System::Refuses);
+            rig.frame(link, 1, 3, vec![key(B, 1)]).await;
+            rig.frame(link, 1, 3, vec![key(B, 1), key(B, 0)]).await;
+            assert!(!rig.said(link).contains(&ack(1, 3)));
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            rig.set(System::Works);
+            rig.frame(link, 1, 3, vec![key(B, 1), key(B, 0)]).await;
+            assert_eq!(rig.said(link), [ack(1, 4)]);
+            assert_eq!(rig.executed(), [key(B, 1), key(B, 0)]);
+        }
+    }
+
+    paused_test! {
+        async fn a_broken_emulation_confirms_nothing_and_hands_the_control_back() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            rig.said(link);
+            rig.set(System::Breaks);
+            rig.frame(link, 1, 2, vec![key(A, 0)]).await;
+            assert_eq!(rig.said(link), gave_back(1, 1));
+            rig.frame(link, 1, 2, vec![key(A, 0)]).await;
+            assert_eq!(rig.said(link), gave_back(1, 1));
+
+            // There never was one; the host gives up by itself.
+            let mut rig = Rig::new(System::Absent).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            let enter = ProtoEvent::HandoverEnter {
+                serial: 1,
+                pos: Position::Left,
+                cross_fraction: None,
+            };
+            rig.send(link, enter).await;
+            rig.said(link);
+            for _ in 0..3 {
+                rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            }
+            assert!(!rig.said(link).contains(&ack(1, 1)));
+        }
+    }
+
+    paused_test! {
+        async fn a_refused_event_does_not_end_the_emulation_of_older_hosts() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, OLD).await;
+            assert!(rig.enter(link, 1).await);
+            rig.set(System::Refuses);
+            let event = key(A, 1);
+            rig.send(link, ProtoEvent::HandoverInput { serial: 1, event }).await;
+            rig.set(System::Works);
+            let event = key(B, 1);
+            rig.send(link, ProtoEvent::HandoverInput { serial: 1, event }).await;
+            assert_eq!(rig.executed(), [key(B, 1)]);
+            assert!(!rig.events.iter().any(|e| matches!(e, EmulationEvent::EmulationDisabled)));
+            // A release that is refused when the cursor leaves is made up for.
+            rig.set(System::Refuses);
+            let mode = LEAVE_HANDOVER;
+            rig.send(link, ProtoEvent::HandoverLeave { serial: 1, mode }).await;
+            rig.set(System::Works);
+            rig.wait(ms(600)).await;
+            assert_eq!(rig.executed(), [key(B, 0)]);
+        }
+    }
+
+    paused_test! {
+        async fn a_silent_host_keeps_the_control_but_not_its_keys() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.events.clear();
+            rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            rig.said(link);
+            rig.wait(ms(1100)).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            // Longer than any heartbeat check.
+            rig.wait(ms(6500)).await;
+            assert!(rig.said(link).is_empty());
+            assert!(rig.events.is_empty());
+            // The release arrives at last: no second letter, nothing down.
+            rig.frame(link, 1, 2, vec![key(A, 0), key(B, 1), key(B, 0)]).await;
+            assert_eq!(rig.executed(), [key(B, 1), key(B, 0)]);
+            assert_eq!(rig.said(link), [ack(1, 4)]);
+            // Silent for good.
+            rig.wait(ms(10_100)).await;
+            assert_eq!(rig.said(link), gave_back(1, 4));
+        }
+    }
+
+    paused_test! {
+        async fn a_silent_older_host_loses_the_control_as_before() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, OLD).await;
+            assert!(rig.enter(link, 1).await);
+            rig.said(link);
+            rig.events.clear();
+            rig.wait(ms(6500)).await;
+            assert_eq!(rig.said(link), [lost(1)]);
+            assert!(matches!(
+                rig.events[..],
+                [EmulationEvent::Disconnected { fingerprint: None, .. }]
+            ));
+        }
+    }
+
+    paused_test! {
+        async fn a_held_key_survives_as_long_as_the_host_confirms_it() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            let mut host = Host::new(link, 1);
+            host.push(&mut rig, key(A, 1)).await;
+            host.run(&mut rig, ms(3000)).await;
+            assert_eq!(rig.executed(), [key(A, 1)]);
+        }
+    }
+
+    paused_test! {
+        async fn keys_on_their_way_arrive_after_the_cursor_left_but_motion_does_not() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![motion(), button(1)]).await;
+            rig.exit(link).await;
+            rig.said(link);
+            assert_eq!(rig.executed(), [motion(), button(1)]);
+            rig.frame(link, 1, 3, vec![motion(), key(A, 1), key(A, 0), motion()]).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            // Ahead of number 7, which releases the button, and repeated.
+            rig.leave(link, 1, 7).await;
+            rig.leave(link, 1, 7).await;
+            assert!(!rig.said(link).contains(&leave_ack(1)));
+            rig.frame(link, 1, 7, vec![button(0)]).await;
+            assert_eq!(rig.executed(), [button(0)]);
+            assert_eq!(rig.said(link), [ack(1, 7), leave_ack(1)]);
+            // The answer was lost.
+            rig.leave(link, 1, 7).await;
+            assert_eq!(rig.said(link), [ack(1, 7), leave_ack(1)]);
+            rig.frame(link, 1, 6, vec![motion(), button(0)]).await;
+            assert_eq!(rig.said(link), [ack(1, 7)]);
+            // The way out is not repeated any more, and nothing runs twice.
+            rig.wait(ms(300)).await;
+            assert!(rig.said(link).is_empty() && rig.executed().is_empty());
+        }
+    }
+
+    paused_test! {
+        async fn leaving_releases_what_the_host_still_holds() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1), button(1)]).await;
+            rig.executed();
+            rig.leave(link, 1, 2).await;
+            assert_eq!(rig.executed(), [button(0), key(A, 0)]);
+        }
+    }
+
+    paused_test! {
+        async fn a_host_that_gives_up_stops_what_is_still_queued() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            rig.set(System::Refuses);
+            rig.frame(link, 1, 3, vec![key(B, 1), key(B, 0)]).await;
+            rig.leave(link, 1, 4).await;
+            rig.said(link);
+            rig.set(System::Works);
+            rig.executed();
+            // In one burst: queued for execution, then taken back.
+            let frame = InputFrame {
+                serial: 1,
+                first_seq: 3,
+                held_keys: Vec::new(),
+                items: vec![key(B, 1), key(B, 0)],
+            };
+            rig.net.deliver(link.0, link.1, ProtoEvent::InputFrame(frame));
+            rig.leave(link, 1, 2).await;
+            // Whichever came first, the host learns what really happened.
+            let applied = 2 + rig.executed().len() as u64;
+            assert_eq!(rig.said(link).last_chunk(), Some(&[ack(1, applied), leave_ack(1)]));
+            rig.frame(link, 1, 3, vec![key(B, 1), key(B, 0)]).await;
+            assert!(rig.executed().is_empty());
+        }
+    }
+
+    paused_test! {
+        async fn a_new_connection_continues_without_moving_the_cursor() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(first, 5).await);
+            let before = rig.entered();
+            assert_eq!(before.len(), 1);
+            rig.frame(first, 5, 1, vec![key(SHIFT, 1), key(A, 1)]).await;
+            assert_eq!(rig.warps(), 1);
+            rig.executed();
+            rig.net.disconnect(first.0, first.1).await;
+            rig.wait(ms(500)).await;
+            // Not released yet: that is up to the lease.
+            assert!(rig.executed().is_empty());
+
+            // Another address, as after a change of the network.
+            let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+            let items = vec![key(SHIFT, 1), key(A, 1), key(A, 0), key(SHIFT, 0)];
+            rig.frame(second, 5, 1, items).await;
+            assert_eq!(rig.warps(), 0);
+            assert_eq!(rig.executed(), [key(A, 0), key(SHIFT, 0)]);
+            assert!(rig.said(second).contains(&ack(5, 4)));
+            // The way back exists again, with the same exits.
+            assert_eq!(rig.entered(), [(second, before[0].1)]);
+            assert!(before[0].1.is_some());
+            rig.exit(second).await;
+            rig.leave(second, 5, 4).await;
+            let said = rig.said(second);
+            assert!(said.contains(&leave_ack(5)) && !said.contains(&lost(5)));
+        }
+    }
+
+    paused_test! {
+        async fn exits_repeated_on_a_new_connection_are_confirmed_and_continue_it() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.emulation.set_capture_running(true);
+            assert!(rig.enter(first, 5).await);
+            rig.entered();
+            // The old connection is not known to be dead yet.
+            let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.send(second, exits(5)).await;
+            let said = rig.said(second);
+            assert!(said.contains(&ProtoEvent::ExitEdgesAck { serial: 5, rev: 1 }.to_string()));
+            assert!(rig.events.iter().any(|event| matches!(
+                event,
+                EmulationEvent::Disconnected { addr, fingerprint: None, .. } if *addr == first.0
+            )));
+            assert_eq!(rig.entered().len(), 1);
+            // A straggler does not move it back, but counts.
+            rig.frame(first, 5, 1, vec![key(A, 1)]).await;
+            assert_eq!(rig.executed(), [key(A, 1)]);
+            assert_eq!(rig.said(second), [ack(5, 1)]);
+            assert!(rig.entered().is_empty());
+        }
+    }
+
+    paused_test! {
+        async fn a_connection_lost_while_leaving_still_delivers_the_rest() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(first, 5).await);
+            rig.exit(first).await;
+            rig.net.disconnect(first.0, first.1).await;
+            let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.entered();
+            rig.frame(second, 5, 1, vec![motion(), key(A, 1), key(A, 0)]).await;
+            // The host may not have heard that the cursor left.
+            assert!(rig.said(second).iter().any(|e| e.starts_with("EdgeExit")));
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            assert!(rig.entered().is_empty());
+            rig.leave(second, 5, 3).await;
+            assert!(rig.said(second).contains(&leave_ack(5)));
+        }
+    }
+
+    paused_test! {
+        async fn unknown_handovers_are_refused_and_a_late_enter_stays_without_effect() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.frame(link, 9, 1, vec![key(A, 1)]).await;
+            assert_eq!(rig.said(link), [lost(9)]);
+            rig.leave(link, 9, 3).await;
+            assert_eq!(rig.said(link), [lost(9)]);
+            // The user turned around before the enter request arrived.
+            rig.leave(link, 10, 0).await;
+            assert_eq!(rig.said(link), [leave_ack(10)]);
+            assert!(!rig.enter(link, 10).await);
+            assert!(rig.executed().is_empty() && rig.entered().is_empty());
+        }
+    }
+
+    paused_test! {
+        async fn another_host_takes_over_at_once() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            let second = rig.connect(addr(2), OTHER, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(first, 1).await);
+            rig.frame(first, 1, 1, vec![key(A, 1)]).await;
+            rig.said(first);
+            rig.executed();
+            // Both count their handovers on their own.
+            assert!(rig.enter(second, 1).await);
+            assert_eq!(rig.executed(), [key(A, 0)]);
+            assert_eq!(rig.said(first), gave_back(1, 1));
+            rig.frame(first, 1, 2, vec![key(B, 1)]).await;
+            rig.frame(second, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            assert_eq!(rig.said(first), gave_back(1, 1));
+            assert_eq!(rig.said(second), [ack(1, 2)]);
+        }
+    }
+
+    paused_test! {
+        async fn entering_again_waits_for_the_input_of_the_last_time() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.exit(link).await;
+            rig.leave(link, 1, 2).await;
+            assert!(!rig.enter(link, 2).await);
+            rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            assert!(rig.enter(link, 2).await);
+            rig.frame(link, 2, 1, vec![key(B, 1)]).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0), key(B, 1)]);
+            // But not forever.
+            assert!(!rig.enter(link, 3).await);
+            rig.wait(ms(300)).await;
+            assert!(rig.enter(link, 3).await);
+            rig.frame(link, 2, 2, vec![key(B, 0)]).await;
+            assert!(rig.said(link).contains(&lost(2)));
+        }
+    }
+
+    paused_test! {
+        /// The report about executed input and the reason to end the control
+        /// arrive in any order.
+        async fn the_last_answer_counts_everything_that_was_executed() {
+            for round in 0..200 {
+                let mut rig = Rig::new(System::Works).await;
+                let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+                assert!(rig.enter(link, 1).await);
+                rig.executed();
+                let broken = round % 2 == 0;
+                if broken {
+                    rig.set(System::BreaksAfter(3));
+                }
+                let frame = InputFrame {
+                    serial: 1,
+                    first_seq: 1,
+                    held_keys: Vec::new(),
+                    items: vec![key(A, 1), key(A, 0), key(B, 1), key(B, 0)],
+                };
+                rig.net.deliver(link.0, link.1, ProtoEvent::InputFrame(frame));
+                for _ in 0..round / 2 % 8 {
+                    tokio::task::yield_now().await;
+                }
+                if !broken {
+                    rig.emulation.set_incoming_peers(HashMap::new());
+                }
+                rig.wait(ms(1)).await;
+                let applied = rig.executed().len() as u64;
+                let said = rig.said(link);
+                assert_eq!(said.last_chunk(), Some(&gave_back(1, applied)), "round {round}");
+                rig.emulation.terminate().await;
+            }
+        }
+    }
+
+    paused_test! {
+        async fn a_lost_last_confirmation_does_not_report_executed_keys_as_missing() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            let mut queue = SendQueue::new(1, now());
+            queue.on_entered(now(), Some);
+            assert_eq!(queue.push(key(A, 1), now()), Push::Queued);
+            for frame in queue.poll_frames(now()) {
+                rig.send(link, ProtoEvent::InputFrame(frame)).await;
+            }
+            assert_eq!(rig.said(link), [ack(1, 1)]); // lost
+            let other = rig.connect(addr(2), OTHER, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(other, 1).await);
+            // Two more are lost.
+            for answer in rig.answers(link).into_iter().skip(2) {
+                match answer {
+                    ProtoEvent::InputAck { applied_seq, .. } => {
+                        assert!(queue.on_ack(applied_seq, now()));
+                    }
+                    ProtoEvent::OwnershipLost { .. } => break,
+                    other => panic!("unexpected {other}"),
+                }
+            }
+            assert_eq!(queue.finish().undelivered, 0);
+        }
+    }
+
+    paused_test! {
+        async fn a_mouse_button_is_released_once_the_host_can_not_come_back() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(first, 5).await);
+            rig.frame(first, 5, 1, vec![button(1)]).await;
+            rig.net.disconnect(first.0, first.1).await;
+            rig.executed();
+            rig.wait(ms(5900)).await;
+            assert!(rig.executed().is_empty());
+            rig.wait(ms(200)).await;
+            assert_eq!(rig.executed(), [button(0)]);
+            // The record stays, and the button is not released twice.
+            let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.leave(second, 5, 2).await;
+            rig.frame(second, 5, 2, vec![button(0)]).await;
+            assert!(rig.executed().is_empty());
+            assert!(rig.said(second).contains(&leave_ack(5)));
+
+            // Back in time, twice: a drag goes on.
+            let mut rig = Rig::new(System::Works).await;
+            let mut link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 5).await);
+            rig.frame(link, 5, 1, vec![button(1)]).await;
+            rig.executed();
+            for seq in 2..4 {
+                rig.net.disconnect(link.0, link.1).await;
+                rig.wait(ms(5800)).await;
+                link = rig.connect(addr(seq as u8), HOST, PROTOCOL_CAPABILITIES).await;
+                rig.frame(link, 5, seq, vec![motion()]).await;
+                assert_eq!(rig.executed(), [motion()]);
+            }
+            rig.frame(link, 5, 4, vec![button(0)]).await;
+            assert_eq!(rig.executed(), [button(0)]);
+        }
+    }
+
+    paused_test! {
+        /// Somebody used the mouse of this computer during the interruption
+        /// and controls a third one now.
+        async fn continuing_stops_the_control_of_another_computer_first() {
+            for left in [false, true] {
+                let mut rig = Rig::new(System::Works).await;
+                let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+                assert!(rig.enter(first, 5).await);
+                if left {
+                    rig.exit(first).await;
+                }
+                rig.net.disconnect(first.0, first.1).await;
+                rig.wait(ms(500)).await;
+                rig.entered();
+                (rig.capturing, rig.capture_stuck) = (true, true);
+                let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+                rig.send(second, exits(5)).await;
+                rig.frame(second, 5, 1, vec![key(A, 1), key(A, 0)]).await;
+                if left {
+                    rig.leave(second, 5, 2).await;
+                }
+                // Would go to the wrong computer. The host asks again.
+                assert!(rig.executed().is_empty(), "left: {left}");
+                assert!(rig.said(second).is_empty() && rig.entered().is_empty());
+                rig.capture_stuck = false;
+                rig.frame(second, 5, 1, vec![key(A, 1), key(A, 0)]).await;
+                assert!(!rig.capturing);
+                assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+                assert!(rig.said(second).contains(&ack(5, 2)));
+                assert_eq!(rig.entered().len(), usize::from(!left));
+                // From now on it is a control like any other.
+                rig.capturing = true;
+                rig.frame(second, 5, 3, vec![key(B, 1), key(B, 0)]).await;
+                assert!(rig.capturing);
+                rig.emulation.terminate().await;
+            }
+        }
+    }
+
+    paused_test! {
+        async fn a_leave_request_with_nothing_left_does_not_disturb_the_local_user() {
+            let mut rig = Rig::new(System::Works).await;
+            let first = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(first, 5).await);
+            rig.frame(first, 5, 1, vec![key(A, 1), key(A, 0)]).await;
+            rig.net.disconnect(first.0, first.1).await;
+            rig.capturing = true;
+            let second = rig.connect(addr(2), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.leave(second, 5, 2).await;
+            assert!(rig.said(second).contains(&leave_ack(5)));
+            assert!(rig.capturing);
+        }
+    }
+
+    paused_test! {
+        /// The host asks at once and then with its 100 ms timer, whatever
+        /// that shows, and gives up after 600 ms.
+        async fn waiting_for_the_last_input_does_not_cost_the_next_crossing() {
+            for phase in [1, 50, 99] {
+                for lost in 0..7 {
+                    let mut rig = Rig::new(System::Works).await;
+                    let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+                    assert!(rig.enter(link, 1).await);
+                    rig.exit(link).await;
+                    let start = now();
+                    let mut entered = None;
+                    let timer = (0..6).map(|tick| phase + 100 * tick);
+                    for (index, at) in std::iter::once(0).chain(timer).enumerate() {
+                        let at = start + ms(at);
+                        rig.wait(at.saturating_duration_since(now())).await;
+                        if index != lost && rig.enter(link, 2).await {
+                            entered.get_or_insert(now() - start);
+                        }
+                    }
+                    // Something has to remain for the way there and back.
+                    let in_time = entered.is_some_and(|after| after < ms(510));
+                    assert!(in_time, "phase {phase}, lost {lost}: {entered:?}");
+                    rig.emulation.terminate().await;
+                }
+            }
+        }
+    }
+
+    paused_test! {
+        async fn a_restarted_host_may_use_the_same_number_again() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(B, 1)]).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0), key(B, 1)]);
+            assert_eq!(rig.said(link), [ack(1, 1)]);
+            // Both on the new connection: the exits of the restarted host count,
+            // though they carry the number and revision of the old ones.
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            rig.entered();
+            let moved = ProtoEvent::ExitEdges {
+                serial: 1,
+                rev: 1,
+                report_mask: 1,
+                host_side: None,
+            };
+            rig.send(link, moved).await;
+            let enter = ProtoEvent::HandoverEnter {
+                serial: 1,
+                pos: Position::Left,
+                cross_fraction: None,
+            };
+            rig.send(link, enter).await;
+            let entered = rig.entered();
+            let last = entered.last().expect("entered again");
+            assert_eq!(*last, (link, Some(ExitSpec::from_wire(1, None))));
+        }
+    }
+
+    paused_test! {
+        async fn a_host_that_ignores_the_exit_is_told_after_two_seconds() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.exit(link).await;
+            for _ in 0..4 {
+                rig.send(link, ProtoEvent::Ping).await;
+                rig.wait(ms(400)).await;
+            }
+            assert!(!rig.said(link).contains(&lost(1)));
+            for _ in 0..2 {
+                rig.send(link, ProtoEvent::Ping).await;
+                rig.wait(ms(400)).await;
+            }
+            assert!(rig.said(link).contains(&lost(1)));
+        }
+    }
+
+    paused_test! {
+        async fn a_locked_host_delivers_what_it_sent_before() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            let locked = ProtoEvent::HostInputState {
+                state: HostInputState::Locked,
+                generation: 1,
+            };
+            rig.send(link, locked).await;
+            rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            rig.leave(link, 1, 2).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            assert!(rig.said(link).contains(&leave_ack(1)));
+            assert!(!rig.enter(link, 2).await);
+        }
+    }
+
+    paused_test! {
+        async fn revoking_and_quitting_release_the_keys_and_tell_the_host() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            rig.said(link);
+            rig.emulation.set_incoming_peers(HashMap::new());
+            rig.wait(ms(1)).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            assert_eq!(rig.said(link), gave_back(1, 1));
+
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![key(A, 1)]).await;
+            rig.said(link);
+            rig.emulation.terminate().await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+            assert_eq!(rig.said(link), gave_back(1, 1));
+        }
+    }
+
+    paused_test! {
+        /// The host keeps the button of files it takes over.
+        async fn files_taken_back_release_the_button_at_once_and_only_once() {
+            let mut rig = Rig::new(System::Works).await;
+            let caps = PROTOCOL_CAPABILITIES | roamkey_proto::CAP_FILE_DRAG_V1;
+            let link = rig.connect(addr(1), HOST, caps).await;
+            assert!(rig.enter(link, 1).await);
+            rig.frame(link, 1, 1, vec![button(1)]).await;
+            rig.emulation
+                .send_leave_event(link.0, link.1, false, Some((7, None)), None, None);
+            rig.wait(ms(1)).await;
+            assert_eq!(rig.executed(), [button(1), button(0)]);
+            rig.frame(link, 1, 2, vec![button(0)]).await;
+            rig.leave(link, 1, 2).await;
+            assert!(rig.executed().is_empty());
+            assert!(rig.said(link).contains(&leave_ack(1)));
         }
     }
 }

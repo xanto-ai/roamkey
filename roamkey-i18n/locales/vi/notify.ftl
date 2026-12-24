@@ -145,3 +145,7 @@ notify-renamed-more-short = và { $count } tệp nữa
 notify-peer-unsupported = “{ $name }” chưa hỗ trợ truyền tệp. Bàn phím, chuột và bảng nhớ tạm văn bản vẫn hoạt động.
 notify-peer-unsupported-no-name = Máy tính kia chưa hỗ trợ truyền tệp. Bàn phím, chuột và bảng nhớ tạm văn bản vẫn hoạt động.
 notify-unnamed-files = Tệp
+
+## Keys not delivered
+notify-keys-undelivered = Có { $count } lần nhấn phím chưa đến được “{ $name }”. Hãy kiểm tra nội dung đã gõ ở đó.
+notify-keys-undelivered-no-name = Có { $count } lần nhấn phím chưa đến được máy tính kia. Hãy kiểm tra nội dung đã gõ ở đó.

@@ -191,3 +191,17 @@ notify-renamed-more-short =
 notify-peer-unsupported = Komputer „{ $name }” nie obsługuje jeszcze przesyłania plików. Klawiatura, mysz i schowek tekstowy nadal działają.
 notify-peer-unsupported-no-name = Drugi komputer nie obsługuje jeszcze przesyłania plików. Klawiatura, mysz i schowek tekstowy nadal działają.
 notify-unnamed-files = Plik
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } naciśnięcie klawisza nie dotarło do komputera „{ $name }”. Sprawdź wpisany tam tekst.
+        [few] { $count } naciśnięcia klawiszy nie dotarły do komputera „{ $name }”. Sprawdź wpisany tam tekst.
+       *[many] { $count } naciśnięć klawiszy nie dotarło do komputera „{ $name }”. Sprawdź wpisany tam tekst.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } naciśnięcie klawisza nie dotarło do drugiego komputera. Sprawdź wpisany tam tekst.
+        [few] { $count } naciśnięcia klawiszy nie dotarły do drugiego komputera. Sprawdź wpisany tam tekst.
+       *[many] { $count } naciśnięć klawiszy nie dotarło do drugiego komputera. Sprawdź wpisany tam tekst.
+    }

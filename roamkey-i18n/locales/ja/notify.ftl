@@ -138,3 +138,7 @@ notify-renamed-more-short = ほか{ $count }件
 notify-peer-unsupported = 「{ $name }」はまだファイル転送に対応していません。キーボード、マウス、テキストのクリップボードは引き続き使えます。
 notify-peer-unsupported-no-name = 相手のPCはまだファイル転送に対応していません。キーボード、マウス、テキストのクリップボードは引き続き使えます。
 notify-unnamed-files = ファイル
+
+## Keys not delivered
+notify-keys-undelivered = 「{ $name }」に届かなかったキー入力が{ $count }回あります。そちらの内容を確認してください。
+notify-keys-undelivered-no-name = 相手のPCに届かなかったキー入力が{ $count }回あります。そちらの内容を確認してください。

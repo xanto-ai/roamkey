@@ -312,3 +312,24 @@ notify-peer-unsupported-no-name = The other computer doesn't support file transf
 # not known. It takes the place of a file name, so use one or two words.
 # max-chars: 20
 notify-unnamed-files = File
+
+## Keys not delivered
+
+# Shown when the connection to another computer broke while the user was typing, and
+# some key presses could not be delivered before control came back to this computer. They are
+# not typed afterwards. $count: how many key presses, at least 1; $name: the computer they were
+# meant for, never empty, see notify-keys-undelivered-no-name. The text never says which keys.
+# max-chars: 150
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } key press didn't reach “{ $name }”. Check what you typed there.
+       *[other] { $count } key presses didn't reach “{ $name }”. Check what you typed there.
+    }
+
+# Same as notify-keys-undelivered, when the name of that computer is not known.
+# max-chars: 150
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } key press didn't reach the other computer. Check what you typed there.
+       *[other] { $count } key presses didn't reach the other computer. Check what you typed there.
+    }

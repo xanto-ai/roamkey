@@ -396,6 +396,21 @@ right is still drawn on the right, so the real directions stay correct.
   Automatic checks cover missing translations, consistent terms and text that is cut off, not
   whether a sentence reads naturally. Corrections are welcome.
 
+### Typing over a poor connection
+
+While you control another computer, every key press and click is numbered and repeated
+until that computer confirms it, so a short drop-out or a hiccup on the network does not lose
+or double a key: what you typed is carried out in order, as soon as the link recovers.
+
+- If the connection stays down for more than 5 seconds, the mouse and keyboard come
+  back to the host. A notification says how many key presses did not arrive and for which
+  computer (never which keys). They are not typed later by themselves, because by then you
+  may be working somewhere else; look at what is on that computer and type again what is
+  missing.
+- The shortcut that takes the mouse back always works, also while the connection is down.
+- Both computers need a version with this feature. With an older version on either side,
+  keys behave as before.
+
 ## Encryption
 
 RoamKey encrypts all network traffic using the DTLS implementation provided by [WebRTC.rs](https://github.com/webrtc-rs/webrtc).

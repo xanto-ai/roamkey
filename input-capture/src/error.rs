@@ -56,8 +56,8 @@ pub enum CaptureError {
     #[error("core-graphics error: {0}")]
     CoreGraphics(CGError),
     #[cfg(target_os = "macos")]
-    #[error("unable to map key event: {0}")]
-    KeyMapError(i64),
+    #[error("unable to map key event")]
+    KeyMapError,
     #[cfg(target_os = "macos")]
     #[error("Event tap disabled")]
     EventTapDisabled,

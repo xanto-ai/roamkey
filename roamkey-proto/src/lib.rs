@@ -81,6 +81,9 @@ pub const CAP_GRID_V1: u32 = 1 << 4;
 pub const CAP_GROUP_V1: u32 = 1 << 5;
 /// Answers requests for its wallpaper picture on the file channel.
 pub const CAP_WALLPAPER_V1: u32 = 1 << 6;
+/// Supports events 38-40 (`InputFrame`, `InputAck`, `InputLeave`): input that is
+/// numbered, acknowledged once executed, and repeated until then.
+pub const CAP_RELIABLE_INPUT_V1: u32 = 1 << 8;
 pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
 
 /// Capability bitmap for a build with or without file drag support.
@@ -90,6 +93,7 @@ const fn capabilities_for(file_drag: bool) -> u32 {
         | CAP_GRID_V1
         | CAP_GROUP_V1
         | CAP_WALLPAPER_V1
+        | CAP_RELIABLE_INPUT_V1
         | if file_drag {
             CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
         } else {
@@ -116,6 +120,16 @@ pub const GROUP_LAYOUT_MAX_SIZE: usize = GROUP_LAYOUT_HEADER_SIZE
 const _: () = assert!(GROUP_LAYOUT_MAX_SIZE < 1200);
 /// `GroupControl` header: tag, ver, op, id.
 const GROUP_CONTROL_HEADER_SIZE: usize = 11;
+
+/// Version byte of [`ProtoEvent::InputFrame`].
+pub const INPUT_FRAME_VERSION: u8 = 1;
+/// Maximum length of one encoded [`ProtoEvent::InputFrame`].
+pub const MAX_INPUT_FRAME_SIZE: usize = 1200;
+/// Maximum number of held keys listed in one [`ProtoEvent::InputFrame`].
+pub const MAX_HELD_KEYS: usize = 32;
+/// `InputFrame` header without the held keys: tag, ver, serial, first_seq,
+/// held count, item count.
+const INPUT_FRAME_HEADER_SIZE: usize = 17;
 
 /// error type for protocol violations
 #[derive(Debug, Error)]
@@ -183,6 +197,12 @@ pub enum ProtocolError {
     /// other structural errors in events 32-36 (out of range, truncated, extra bytes, etc.)
     #[error("invalid grid/group frame: {0}")]
     InvalidGroupFrame(&'static str),
+    /// version byte of an [`ProtoEvent::InputFrame`] is unsupported; carries the received version
+    #[error("unsupported input frame version: {0}")]
+    UnsupportedInputFrameVersion(u8),
+    /// structural error in an [`ProtoEvent::InputFrame`]
+    #[error("invalid input frame: {0}")]
+    InvalidInputFrame(&'static str),
 }
 
 /// Position of a client
@@ -407,6 +427,21 @@ pub enum ProtoEvent {
     /// Bidirectional group notice. Variable-length frame, goes through [`encode_group_control`] /
     /// [`decode_group_control`]; the fixed-length encoder panics on it.
     GroupControl(GroupControl),
+    /// Host -> controlled: consecutively numbered input of one handover.
+    /// Variable-length frame, goes through [`encode_input_frame`] /
+    /// [`decode_input_frame`]; the fixed-length encoder panics on it.
+    InputFrame(InputFrame),
+    /// Controlled -> host: every item up to and including `applied_seq` was
+    /// executed. 0 means none was.
+    InputAck { serial: u32, applied_seq: u64 },
+    /// Host -> controlled: the handover ends once `last_seq` was executed.
+    /// Confirmed with [`ProtoEvent::HandoverLeaveAck`]; `mode` is the one of
+    /// [`ProtoEvent::HandoverLeave`].
+    InputLeave {
+        serial: u32,
+        mode: u32,
+        last_seq: u64,
+    },
 }
 
 impl Display for ProtoEvent {
@@ -551,6 +586,16 @@ impl Display for ProtoEvent {
                 write!(f, "HandoverLeaveAck({serial})")
             }
             ProtoEvent::OwnershipLost { serial } => write!(f, "OwnershipLost({serial})"),
+            ProtoEvent::InputFrame(frame) => write!(f, "{frame}"),
+            ProtoEvent::InputAck {
+                serial,
+                applied_seq,
+            } => write!(f, "InputAck({serial}, applied={applied_seq})"),
+            ProtoEvent::InputLeave {
+                serial,
+                mode,
+                last_seq,
+            } => write!(f, "InputLeave({serial}, mode={mode}, last={last_seq})"),
         }
     }
 }
@@ -618,6 +663,12 @@ pub enum EventType {
     GroupLayout,
     /// 36: variable-length group notice, see [`decode_group_control`].
     GroupControl,
+    /// 38: variable-length numbered input, see [`decode_input_frame`].
+    InputFrame = 38,
+    /// 39: executed-up-to acknowledgement of [`EventType::InputFrame`] (fixed 13 bytes).
+    InputAck,
+    /// 40: end of a handover that uses [`EventType::InputFrame`] (fixed 17 bytes).
+    InputLeave,
 }
 
 impl EventType {
@@ -758,6 +809,9 @@ impl ProtoEvent {
             ProtoEvent::EdgeExit { .. } => EventType::EdgeExit,
             ProtoEvent::GroupLayout(_) => EventType::GroupLayout,
             ProtoEvent::GroupControl(_) => EventType::GroupControl,
+            ProtoEvent::InputFrame(_) => EventType::InputFrame,
+            ProtoEvent::InputAck { .. } => EventType::InputAck,
+            ProtoEvent::InputLeave { .. } => EventType::InputLeave,
         }
     }
 }
@@ -954,6 +1008,17 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             }
             // Layout and group frames are variable-length and decoded by decode_group_layout / decode_group_control.
             EventType::GroupLayout | EventType::GroupControl => Err(ProtocolError::BufferTooSmall),
+            // Variable-length, decoded by decode_input_frame.
+            EventType::InputFrame => Err(ProtocolError::BufferTooSmall),
+            EventType::InputAck => Ok(Self::InputAck {
+                serial: decode_nonzero_handover_serial(&mut buf)?,
+                applied_seq: decode_u64(&mut buf)?,
+            }),
+            EventType::InputLeave => Ok(Self::InputLeave {
+                serial: decode_nonzero_handover_serial(&mut buf)?,
+                mode: decode_u32(&mut buf)?,
+                last_seq: decode_u64(&mut buf)?,
+            }),
         }
     }
 }
@@ -1013,12 +1078,15 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         EventType::HandoverLeaveAck | EventType::OwnershipLost => (bytes.len() == 5, "5 bytes"),
         EventType::ExitEdges | EventType::EdgeExit => (bytes.len() == 12, "12 bytes"),
         EventType::ExitEdgesAck => (bytes.len() == 10, "10 bytes"),
+        EventType::InputAck => (bytes.len() == 13, "13 bytes"),
+        EventType::InputLeave => (bytes.len() == 17, "17 bytes"),
         EventType::Clipboard
         | EventType::ClipboardFileOffer
         | EventType::ClipboardFilePull
         | EventType::FilePreview
         | EventType::DisplayLayout
         | EventType::GroupLayout
+        | EventType::InputFrame
         | EventType::GroupControl => (false, "a dedicated variable-length frame"),
     };
     if !length_is_valid {
@@ -1234,6 +1302,28 @@ impl From<ProtoEvent> for ([u8; MAX_EVENT_SIZE], usize) {
                          route via encode_group_control"
                     );
                 }
+                ProtoEvent::InputFrame(_) => {
+                    panic!(
+                        "ProtoEvent::InputFrame cannot use the fixed-buffer encoder; \
+                         route via encode_input_frame"
+                    );
+                }
+                ProtoEvent::InputAck {
+                    serial,
+                    applied_seq,
+                } => {
+                    encode_u32(buf, len, serial);
+                    encode_u64(buf, len, applied_seq);
+                }
+                ProtoEvent::InputLeave {
+                    serial,
+                    mode,
+                    last_seq,
+                } => {
+                    encode_u32(buf, len, serial);
+                    encode_u32(buf, len, mode);
+                    encode_u64(buf, len, last_seq);
+                }
             }
         }
         (buf, len)
@@ -1289,6 +1379,154 @@ encode_impl!(u64);
 encode_impl!(i32);
 encode_impl!(f32);
 encode_impl!(f64);
+
+/// Content of a [`ProtoEvent::InputFrame`]: the input numbered `first_seq`,
+/// `first_seq + 1`, ... of handover `serial`.
+#[derive(Clone, PartialEq)]
+pub struct InputFrame {
+    pub serial: u32,
+    /// Number of the first item; numbering starts at 1. An empty frame carries
+    /// the number the next item will get.
+    pub first_seq: u64,
+    /// Keys the host still holds at the time of sending, at most [`MAX_HELD_KEYS`].
+    pub held_keys: Vec<u32>,
+    pub items: Vec<InputEvent>,
+}
+
+impl InputFrame {
+    /// Encoded length of a frame with `held_keys` held keys and no items.
+    pub const fn empty_len(held_keys: usize) -> usize {
+        INPUT_FRAME_HEADER_SIZE + held_keys * size_of::<u32>()
+    }
+
+    /// Length `item` adds to a frame. `None` if it can't travel in one.
+    pub fn item_len(item: &InputEvent) -> Option<usize> {
+        match item {
+            InputEvent::Clipboard(_) => None,
+            item => input_event_wire_len(ProtoEvent::Input(item.clone()).event_type()),
+        }
+    }
+}
+
+/// Ends up in logs: never shows which keys were pressed.
+impl Display for InputFrame {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "InputFrame({}, first={}, {} items, {} held)",
+            self.serial,
+            self.first_seq,
+            self.items.len(),
+            self.held_keys.len()
+        )
+    }
+}
+
+impl Debug for InputFrame {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+/// Encode one input frame (event 38).
+///
+/// Wire format: `[tag=38][ver=1][serial u32][first_seq u64][held count u8]
+/// [item count u16][held keys u32 each]`, followed by the items, each in the
+/// encoding of [`ProtoEvent::Input`] including its tag and without padding.
+/// Integers are big-endian.
+pub fn encode_input_frame(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
+    let ProtoEvent::InputFrame(frame) = event else {
+        return Err(ProtocolError::InvalidInputFrame("not an input frame"));
+    };
+    if frame.serial == 0 {
+        return Err(ProtocolError::InvalidHandoverSerial);
+    }
+    check_input_seq(frame.first_seq, frame.items.len())?;
+    if frame.held_keys.len() > MAX_HELD_KEYS {
+        return Err(ProtocolError::InvalidInputFrame("too many held keys"));
+    }
+    let mut len = InputFrame::empty_len(frame.held_keys.len());
+    for item in &frame.items {
+        len += InputFrame::item_len(item)
+            .ok_or(ProtocolError::InvalidInputFrame("item is not input"))?;
+    }
+    if len > MAX_INPUT_FRAME_SIZE {
+        return Err(ProtocolError::InvalidInputFrame("frame too large"));
+    }
+    let mut buf = Vec::with_capacity(len);
+    buf.push(EventType::InputFrame as u8);
+    buf.push(INPUT_FRAME_VERSION);
+    buf.extend_from_slice(&frame.serial.to_be_bytes());
+    buf.extend_from_slice(&frame.first_seq.to_be_bytes());
+    buf.push(frame.held_keys.len() as u8);
+    buf.extend_from_slice(&(frame.items.len() as u16).to_be_bytes());
+    for key in &frame.held_keys {
+        buf.extend_from_slice(&key.to_be_bytes());
+    }
+    for item in &frame.items {
+        let (bytes, item_len): ([u8; MAX_EVENT_SIZE], usize) =
+            ProtoEvent::Input(item.clone()).into();
+        buf.extend_from_slice(&bytes[..item_len]);
+    }
+    debug_assert_eq!(buf.len(), len);
+    Ok(buf)
+}
+
+/// Decode a frame produced by [`encode_input_frame`]. Unknown versions, serial
+/// or number zero, items that are not input, truncation and extra bytes are
+/// rejected.
+pub fn decode_input_frame(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
+    let mut data = buf;
+    if take(&mut data, 1)?[0] != EventType::InputFrame as u8 {
+        return Err(ProtocolError::InvalidInputFrame("unexpected event tag"));
+    }
+    let version = take(&mut data, 1)?[0];
+    if version != INPUT_FRAME_VERSION {
+        return Err(ProtocolError::UnsupportedInputFrameVersion(version));
+    }
+    if buf.len() > MAX_INPUT_FRAME_SIZE {
+        return Err(ProtocolError::InvalidInputFrame("frame too large"));
+    }
+    let serial = take_u32(&mut data)?;
+    if serial == 0 {
+        return Err(ProtocolError::InvalidHandoverSerial);
+    }
+    let first_seq = take_u64(&mut data)?;
+    let held_count = usize::from(take(&mut data, 1)?[0]);
+    let item_count = usize::from(take_u16(&mut data)?);
+    check_input_seq(first_seq, item_count)?;
+    if held_count > MAX_HELD_KEYS {
+        return Err(ProtocolError::InvalidInputFrame("too many held keys"));
+    }
+    let mut held_keys = Vec::with_capacity(held_count);
+    for _ in 0..held_count {
+        held_keys.push(take_u32(&mut data)?);
+    }
+    // Not reserved from the claimed count: the frame may be far shorter.
+    let mut items = Vec::new();
+    for _ in 0..item_count {
+        let tag = EventType::try_from(*data.first().ok_or(ProtocolError::BufferTooSmall)?)?;
+        let len = input_event_wire_len(tag).ok_or(ProtocolError::InvalidTransactionalInput(tag))?;
+        let mut item = &take(&mut data, len)?[1..];
+        items.push(decode_input_payload(tag, &mut item)?);
+    }
+    if !data.is_empty() {
+        return Err(ProtocolError::InvalidInputFrame("trailing data"));
+    }
+    Ok(ProtoEvent::InputFrame(InputFrame {
+        serial,
+        first_seq,
+        held_keys,
+        items,
+    }))
+}
+
+fn check_input_seq(first_seq: u64, items: usize) -> Result<(), ProtocolError> {
+    if first_seq == 0 || first_seq.checked_add(items as u64).is_none() {
+        return Err(ProtocolError::InvalidInputFrame("number out of range"));
+    }
+    Ok(())
+}
 
 /// Variable-length frame with its own version. The file name limit keeps one packet under 1200 bytes.
 pub fn encode_drag_preview(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolError> {
@@ -2817,6 +3055,10 @@ mod grid_group_tests {
         assert_eq!(EventType::GroupLayout as u8, 35);
         assert_eq!(EventType::GroupControl as u8, 36);
         assert!(EventType::try_from(37u8).is_err());
+        assert_eq!(EventType::InputFrame as u8, 38);
+        assert_eq!(EventType::InputAck as u8, 39);
+        assert_eq!(EventType::InputLeave as u8, 40);
+        assert!(EventType::try_from(41u8).is_err());
     }
 
     #[test]
@@ -2865,13 +3107,19 @@ mod grid_group_tests {
         assert_eq!(CAP_GRID_V1, 1 << 4);
         assert_eq!(CAP_GROUP_V1, 1 << 5);
         assert_eq!(CAP_WALLPAPER_V1, 1 << 6);
+        assert_eq!(CAP_RELIABLE_INPUT_V1, 1 << 8);
         let existing = [
             CAP_ATOMIC_HANDOVER,
             CAP_TRANSACTIONAL_HANDOVER,
             CAP_FILE_DRAG_V1,
             CAP_DRAG_PREVIEW_V1,
         ];
-        for cap in [CAP_GRID_V1, CAP_GROUP_V1, CAP_WALLPAPER_V1] {
+        for cap in [
+            CAP_GRID_V1,
+            CAP_GROUP_V1,
+            CAP_WALLPAPER_V1,
+            CAP_RELIABLE_INPUT_V1,
+        ] {
             assert!(existing.iter().all(|old| old & cap == 0));
             // Advertised on every platform.
             assert_eq!(capabilities_for(false) & cap, cap);
@@ -3474,5 +3722,227 @@ mod grid_group_tests {
                 name: "n".repeat(64),
             }
         ))));
+    }
+}
+
+#[cfg(test)]
+mod input_frame_tests {
+    use super::*;
+
+    fn all_items() -> Vec<InputEvent> {
+        vec![
+            InputEvent::Pointer(PointerEvent::Motion {
+                time: 1,
+                dx: -1.5,
+                dy: 2.25,
+            }),
+            InputEvent::Pointer(PointerEvent::Button {
+                time: 2,
+                button: input_event::BTN_LEFT,
+                state: 1,
+            }),
+            InputEvent::Pointer(PointerEvent::Axis {
+                time: 3,
+                axis: 1,
+                value: -9.5,
+                momentum: true,
+            }),
+            InputEvent::Pointer(PointerEvent::AxisDiscrete120 {
+                axis: 0,
+                value: -120,
+            }),
+            InputEvent::Keyboard(KeyboardEvent::Key {
+                time: 4,
+                key: 0xE05B,
+                state: 1,
+            }),
+            InputEvent::Keyboard(KeyboardEvent::Modifiers {
+                depressed: 1,
+                latched: 2,
+                locked: 3,
+                group: 4,
+            }),
+        ]
+    }
+
+    fn frame(held_keys: Vec<u32>, items: Vec<InputEvent>) -> InputFrame {
+        InputFrame {
+            serial: 0x0102_0304,
+            first_seq: 0x1122_3344_5566_7788,
+            held_keys,
+            items,
+        }
+    }
+
+    fn encode(frame: &InputFrame) -> Result<Vec<u8>, ProtocolError> {
+        encode_input_frame(&ProtoEvent::InputFrame(frame.clone()))
+    }
+
+    fn decode(bytes: &[u8]) -> InputFrame {
+        match decode_input_frame(bytes).expect("decode") {
+            ProtoEvent::InputFrame(frame) => frame,
+            other => panic!("expected InputFrame, got {other}"),
+        }
+    }
+
+    #[test]
+    fn input_frame_has_a_stable_layout() {
+        let key = InputEvent::Keyboard(KeyboardEvent::Key {
+            time: 5,
+            key: 30,
+            state: 1,
+        });
+        let bytes = encode(&frame(vec![30], vec![key])).expect("encode");
+        let mut expected = vec![38, 1, 1, 2, 3, 4];
+        expected.extend([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
+        expected.extend([1, 0, 1, 0, 0, 0, 30]);
+        expected.extend([4, 0, 0, 0, 5, 0, 0, 0, 30, 1]);
+        assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn input_frame_round_trips_every_item_and_an_empty_frame() {
+        for (held, items) in [
+            (vec![], vec![]),
+            (vec![30, 42], vec![]),
+            (vec![], all_items()),
+            ((1..=32).collect(), [all_items(), all_items()].concat()),
+        ] {
+            let frame = frame(held, items);
+            let bytes = encode(&frame).expect("encode");
+            let len = InputFrame::empty_len(frame.held_keys.len())
+                + frame
+                    .items
+                    .iter()
+                    .map(|item| InputFrame::item_len(item).unwrap())
+                    .sum::<usize>();
+            assert_eq!(bytes.len(), len);
+            assert!(decode(&bytes) == frame);
+        }
+    }
+
+    #[test]
+    fn input_frame_rejects_truncated_and_extra_bytes() {
+        let mut bytes = encode(&frame(vec![30, 42], all_items())).expect("encode");
+        for len in 0..bytes.len() {
+            assert!(decode_input_frame(&bytes[..len]).is_err(), "{len}");
+        }
+        bytes.push(0);
+        assert!(matches!(
+            decode_input_frame(&bytes),
+            Err(ProtocolError::InvalidInputFrame(_))
+        ));
+        // The fixed-size path refuses it instead of panicking.
+        assert!(decode_fixed_event(&bytes).is_err());
+        assert!(decode_fixed_event(&bytes[..MAX_EVENT_SIZE]).is_err());
+    }
+
+    #[test]
+    fn input_frame_rejects_malformed_headers_and_items() {
+        let good = encode(&frame(vec![], all_items())).expect("encode");
+        let with = |at: usize, value: &[u8]| {
+            let mut bytes = good.clone();
+            bytes[at..at + value.len()].copy_from_slice(value);
+            decode_input_frame(&bytes)
+        };
+        assert!(with(0, &[36]).is_err());
+        assert!(matches!(
+            with(1, &[2]),
+            Err(ProtocolError::UnsupportedInputFrameVersion(2))
+        ));
+        assert!(matches!(
+            with(2, &[0; 4]),
+            Err(ProtocolError::InvalidHandoverSerial)
+        ));
+        assert!(with(6, &[0; 8]).is_err());
+        assert!(with(6, &[0xFF; 8]).is_err());
+        assert!(with(14, &[33]).is_err());
+        assert!(with(15, &[0xFF; 2]).is_err());
+        assert!(matches!(
+            with(17, &[EventType::Ping as u8]),
+            Err(ProtocolError::InvalidTransactionalInput(EventType::Ping))
+        ));
+        assert!(with(17, &[EventType::InputFrame as u8]).is_err());
+        assert!(with(17, &[0xEE]).is_err());
+    }
+
+    #[test]
+    fn input_frame_encoder_enforces_the_limits() {
+        let motion = all_items()[0].clone();
+        let fits = (MAX_INPUT_FRAME_SIZE - InputFrame::empty_len(0))
+            / InputFrame::item_len(&motion).unwrap();
+        let largest = encode(&frame(vec![], vec![motion.clone(); fits])).expect("encode");
+        assert!(largest.len() <= MAX_INPUT_FRAME_SIZE);
+        assert_eq!(decode(&largest).items.len(), fits);
+        assert!(encode(&frame(vec![], vec![motion; fits + 1])).is_err());
+        assert!(encode(&frame(vec![1; MAX_HELD_KEYS], vec![])).is_ok());
+        assert!(encode(&frame(vec![1; MAX_HELD_KEYS + 1], vec![])).is_err());
+
+        let clipboard = InputEvent::Clipboard(ClipboardEvent::Text("x".into()));
+        assert_eq!(InputFrame::item_len(&clipboard), None);
+        assert!(encode(&frame(vec![], vec![clipboard])).is_err());
+        for (serial, first_seq) in [(0, 1), (1, 0)] {
+            let frame = InputFrame {
+                serial,
+                first_seq,
+                held_keys: vec![],
+                items: vec![],
+            };
+            assert!(encode(&frame).is_err());
+        }
+        assert!(encode_input_frame(&ProtoEvent::Ping).is_err());
+    }
+
+    #[test]
+    fn input_ack_and_leave_round_trip_with_exact_lengths() {
+        for (event, tag, len) in [
+            (
+                ProtoEvent::InputAck {
+                    serial: 7,
+                    applied_seq: u64::MAX,
+                },
+                39,
+                13,
+            ),
+            (
+                ProtoEvent::InputLeave {
+                    serial: 7,
+                    mode: LEAVE_RELEASE_ONLY,
+                    last_seq: 0,
+                },
+                40,
+                17,
+            ),
+        ] {
+            let text = event.to_string();
+            let (bytes, n): ([u8; MAX_EVENT_SIZE], usize) = event.into();
+            assert_eq!((bytes[0], n), (tag, len));
+            assert_eq!(decode_fixed_event(&bytes[..n]).unwrap().to_string(), text);
+            for wrong in (1..=MAX_EVENT_SIZE).filter(|wrong| *wrong != len) {
+                assert!(decode_fixed_event(&bytes[..wrong]).is_err(), "{wrong}");
+            }
+            let mut zero_serial = bytes;
+            zero_serial[1..5].fill(0);
+            assert!(matches!(
+                decode_fixed_event(&zero_serial[..n]),
+                Err(ProtocolError::InvalidHandoverSerial)
+            ));
+        }
+    }
+
+    #[test]
+    fn input_is_never_displayed() {
+        let frame = InputFrame {
+            serial: 9,
+            first_seq: 5,
+            held_keys: vec![30],
+            items: all_items(),
+        };
+        let expected = "InputFrame(9, first=5, 6 items, 1 held)";
+        assert_eq!(frame.to_string(), expected);
+        assert_eq!(format!("{frame:?}"), expected);
+        let event = ProtoEvent::InputFrame(frame);
+        assert_eq!(event.to_string(), expected);
+        assert_eq!(format!("{event:?}"), format!("InputFrame({expected})"));
     }
 }

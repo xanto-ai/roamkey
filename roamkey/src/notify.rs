@@ -105,6 +105,27 @@ fn peer_unsupported_in(lang: Language, peer: &str) -> String {
     peer_text(lang, keys, peer, FluentArgs::new())
 }
 
+/// Tell the user that `count` key presses never reached `peer`, which may be
+/// empty. Says how many, never which.
+pub(crate) fn keys_undelivered(count: u64, peer: &str) {
+    if count == 0 {
+        return;
+    }
+    test_log(&TestRecord::KeysUndelivered { count });
+    notify(&keys_undelivered_in(
+        roamkey_i18n::current_language(),
+        count,
+        peer,
+    ));
+}
+
+fn keys_undelivered_in(lang: Language, count: u64, peer: &str) -> String {
+    let keys = ["notify-keys-undelivered", "notify-keys-undelivered-no-name"];
+    let mut args = FluentArgs::new();
+    args.set("count", count);
+    peer_text(lang, keys, peer, args)
+}
+
 /// One L11 milestone (contracts 7.3). Fields hold categories and counts
 /// only: never a path, file name or peer name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,6 +160,10 @@ pub(crate) enum TestRecord {
     },
     PasteReplayed,
     Receiving,
+    /// Key presses that did not reach the controlled computer.
+    KeysUndelivered {
+        count: u64,
+    },
 }
 
 impl TestRecord {
@@ -182,6 +207,9 @@ impl TestRecord {
             }
             Self::PasteReplayed => json!({"kind": "paste_replayed"}),
             Self::Receiving => json!({"kind": "receiving"}),
+            Self::KeysUndelivered { count } => {
+                json!({"kind": "keys_undelivered", "count": count})
+            }
         };
         v["t_ms"] = serde_json::json!(t_ms);
         v
@@ -249,6 +277,28 @@ mod tests {
             let nameless = peer_unsupported_in(lang, "");
             assert!(!nameless.contains(['{', '\u{201c}']), "{nameless}");
         }
+    }
+
+    #[test]
+    fn undelivered_keys_are_counted_and_the_computer_is_named() {
+        assert_eq!(
+            keys_undelivered_in(Language::En, 1, "win-pc"),
+            "1 key press didn't reach “win-pc”. Check what you typed there."
+        );
+        assert_eq!(
+            keys_undelivered_in(Language::En, 12, ""),
+            "12 key presses didn't reach the other computer. Check what you typed there."
+        );
+        for lang in Language::ALL {
+            let named = keys_undelivered_in(lang, 7, "win-pc");
+            assert!(named.contains("win-pc") && !named.contains('{'), "{named}");
+            let nameless = keys_undelivered_in(lang, 7, "");
+            assert!(!nameless.contains('{'), "{nameless}");
+        }
+        assert_eq!(
+            shape(TestRecord::KeysUndelivered { count: 7 }),
+            serde_json::json!({"kind": "keys_undelivered", "count": 7, "t_ms": 7})
+        );
     }
 
     fn shape(r: TestRecord) -> serde_json::Value {

@@ -16,7 +16,10 @@ use std::{
     io,
     net::{IpAddr, SocketAddr},
     rc::Rc,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 use thiserror::Error;
@@ -46,9 +49,24 @@ struct ConnectionSlot {
 struct SessionTracker {
     next: Rc<Cell<ConnectionSession>>,
     current: Rc<RefCell<HashMap<ClientHandle, ConnectionSession>>>,
+    /// When anything arrived for the last time, and on which session. Outlives
+    /// that session.
+    heard: Rc<RefCell<HashMap<ClientHandle, (ConnectionSession, Instant)>>>,
 }
 
 impl SessionTracker {
+    fn note_heard(&self, handle: ClientHandle, session: ConnectionSession) {
+        let heard = (session, Instant::now());
+        self.heard.borrow_mut().insert(handle, heard);
+    }
+
+    fn heard_since(&self, handle: ClientHandle, session: ConnectionSession, at: Instant) -> bool {
+        let heard = self.heard.borrow();
+        heard
+            .get(&handle)
+            .is_some_and(|(on, last)| *on == session && *last >= at)
+    }
+
     fn allocate(&self, handle: ClientHandle) -> ConnectionSession {
         let mut session = self.next.get().wrapping_add(1);
         if session == 0 {
@@ -161,6 +179,8 @@ pub(crate) enum RoamKeyConnectionEvent {
 
 /// Events that don't drive the receiver's input emulation, so they are
 /// still delivered to a peer whose latest Pong reported emulation disabled.
+/// Numbered input is among them: a peer that can't execute it doesn't confirm
+/// it, and what was queued before a reconnect must not wait for the first Pong.
 fn sendable_without_emulation(event: &ProtoEvent) -> bool {
     matches!(
         event,
@@ -168,6 +188,8 @@ fn sendable_without_emulation(event: &ProtoEvent) -> bool {
             | ProtoEvent::Clipboard { .. }
             | ProtoEvent::GroupLayout(_)
             | ProtoEvent::GroupControl(_)
+            | ProtoEvent::InputFrame(_)
+            | ProtoEvent::InputLeave { .. }
     )
 }
 
@@ -188,6 +210,7 @@ fn is_session_cleanup_event(event: &ProtoEvent) -> bool {
         event,
         ProtoEvent::Leave(_)
             | ProtoEvent::HandoverLeave { .. }
+            | ProtoEvent::InputLeave { .. }
             | ProtoEvent::Input(InputEvent::Keyboard(KeyboardEvent::Key { state: 0, .. }))
             | ProtoEvent::HandoverInput {
                 event: InputEvent::Keyboard(KeyboardEvent::Key { state: 0, .. }),
@@ -211,7 +234,44 @@ fn is_session_cleanup_event(event: &ProtoEvent) -> bool {
     )
 }
 
+/// What the log shows of an event: of a keyboard event only that it is one.
+fn log_label(event: &ProtoEvent) -> String {
+    match event {
+        ProtoEvent::Input(InputEvent::Keyboard(_)) => "keyboard event".into(),
+        ProtoEvent::HandoverInput {
+            serial,
+            event: InputEvent::Keyboard(_),
+        } => format!("HandoverInput({serial}, keyboard event)"),
+        event => event.to_string(),
+    }
+}
+
 const DEFAULT_CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How patient one dial is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct DialPace {
+    timeout: Duration,
+    /// Time between two repetitions of an unanswered handshake message.
+    flight_interval: Duration,
+}
+
+const NORMAL_DIAL: DialPace = DialPace {
+    timeout: DEFAULT_CONNECTION_TIMEOUT,
+    flight_interval: Duration::from_secs(1),
+};
+
+/// For a peer that was lost while being controlled. Short attempts, because
+/// one started before this computer or the peer got its new address can't
+/// succeed any more; frequent repetitions, so that a short attempt still copes
+/// with packet loss.
+const URGENT_DIAL: DialPace = DialPace {
+    timeout: Duration::from_secs(2),
+    flight_interval: Duration::from_millis(250),
+};
+
+/// Pause between two urgent dials, some of which fail at once (no network).
+const URGENT_DIAL_PAUSE: Duration = Duration::from_millis(200);
 
 /// Initial backoff between connect attempts that find no usable address
 /// (no static IPs, no DNS-resolved IPs, no mDNS primary hint). Doubles
@@ -270,6 +330,8 @@ fn record_retry_failure(
 async fn connect(
     addr: SocketAddr,
     cert: Certificate,
+    pace: DialPace,
+    answered: Arc<AtomicBool>,
 ) -> Result<(Arc<dyn Conn + Sync + Send>, SocketAddr), (SocketAddr, RoamKeyConnectionError)> {
     log::info!("connecting to {addr} ...");
     // Bind family must match the target's: a 0.0.0.0 socket fails
@@ -291,9 +353,16 @@ async fn connect(
         server_name: "ignored".to_owned(),
         insecure_skip_verify: true,
         extended_master_secret: ExtendedMasterSecretType::Require,
+        flight_interval: pace.flight_interval,
+        // Only takes note of the answer. Which computer it is gets checked
+        // after the handshake, by `connect_to_handle`.
+        verify_peer_certificate: Some(Arc::new(move |_: &[Vec<u8>], _: &[_]| {
+            answered.store(true, Ordering::Relaxed);
+            Ok(())
+        })),
         ..Default::default()
     };
-    let timeout = tokio::time::sleep(DEFAULT_CONNECTION_TIMEOUT);
+    let timeout = tokio::time::sleep(pace.timeout);
     tokio::select! {
         _ = timeout => Err((addr, RoamKeyConnectionError::Timeout)),
         result = DTLSConn::new(conn, config, true, None) => match result {
@@ -314,6 +383,8 @@ async fn connect_any(
     addrs: &[SocketAddr],
     preferred: Option<SocketAddr>,
     cert: Certificate,
+    pace: DialPace,
+    answered: &Arc<AtomicBool>,
 ) -> Result<(Arc<dyn Conn + Send + Sync>, SocketAddr), RoamKeyConnectionError> {
     let mut joinset = JoinSet::new();
     if let Some(p) = preferred {
@@ -322,7 +393,7 @@ async fn connect_any(
         // before the others even start — the dialer biases toward
         // the OS-preferred interface (Mac service order, Linux
         // default route) without relying on RTT racing alone.
-        joinset.spawn_local(connect(p, cert.clone()));
+        joinset.spawn_local(connect(p, cert.clone(), pace, answered.clone()));
         let head_start = tokio::time::sleep(PREFERRED_ADDR_HEAD_START);
         tokio::pin!(head_start);
         loop {
@@ -340,7 +411,7 @@ async fn connect_any(
             // already racing; don't dial the same socket twice
             continue;
         }
-        joinset.spawn_local(connect(addr, cert.clone()));
+        joinset.spawn_local(connect(addr, cert.clone(), pace, answered.clone()));
     }
     loop {
         match joinset.join_next().await {
@@ -386,6 +457,9 @@ pub(crate) struct RoamKeyConnection {
     /// event. Cleared on successful connect; bypassed automatically
     /// when the candidate-set signature changes.
     retry_state: Rc<RefCell<HashMap<ClientHandle, RetryState>>>,
+    /// Clients dialed without backoff until the given time, see
+    /// [`Self::redial_urgently`].
+    urgent: UrgentDials,
     /// Dials refused because the peer's fingerprint did not match.
     mismatches: MismatchQueue,
 }
@@ -409,6 +483,7 @@ impl RoamKeyConnection {
             ping_sent_at: Default::default(),
             primary_hints,
             retry_state: Default::default(),
+            urgent: Default::default(),
             mismatches: Default::default(),
         }
     }
@@ -418,6 +493,12 @@ impl RoamKeyConnection {
             let event = self.recv_rx.recv().await.expect("channel closed");
             let is_current =
                 match &event {
+                    // Names its handover and stays true after the connection
+                    // is gone: without it, executed keys count as undelivered.
+                    RoamKeyConnectionEvent::Received {
+                        event: ProtoEvent::InputAck { .. },
+                        ..
+                    } => true,
                     RoamKeyConnectionEvent::Received {
                         handle,
                         addr,
@@ -451,6 +532,29 @@ impl RoamKeyConnection {
         self.sessions.current(handle)
     }
 
+    /// Certificate of the peer behind the last established session.
+    pub(crate) fn peer_fingerprint(&self, handle: ClientHandle) -> Option<String> {
+        self.client_manager.peer_fingerprint(handle)
+    }
+
+    /// When anything arrived on `session` for the last time. Unknown once
+    /// something arrived on a later one.
+    pub(crate) fn last_heard(
+        &self,
+        handle: ClientHandle,
+        session: ConnectionSession,
+    ) -> Option<Instant> {
+        let heard = self.sessions.heard.borrow().get(&handle).copied();
+        heard.and_then(|(on, at)| (on == session).then_some(at))
+    }
+
+    /// Whether `handle` answers an urgent dial that is still going on.
+    pub(crate) fn answers_urgent_dial(&self, handle: ClientHandle) -> bool {
+        let urgent = self.urgent.borrow();
+        let dial = urgent.get(&handle);
+        dial.is_some_and(|dial| dial.answered.load(Ordering::Relaxed))
+    }
+
     #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn may_send_drag(&self, handle: ClientHandle) -> bool {
         self.client_manager.file_send_enabled(handle)
@@ -480,6 +584,7 @@ impl RoamKeyConnection {
             ping_sent_at: self.ping_sent_at.clone(),
             primary_hints: self.primary_hints.clone(),
             retry_state: self.retry_state.clone(),
+            urgent: self.urgent.clone(),
             mismatches: self.mismatches.clone(),
         }
     }
@@ -522,11 +627,43 @@ impl RoamKeyConnection {
         self.start_dial(handle).await;
     }
 
+    /// The connection to `handle` broke while input for it is waiting: dial
+    /// again and again for `window`, ignoring the retry backoff and leaving it
+    /// as it is. Ends early once there is a session or the client is disabled.
+    pub(crate) fn redial_urgently(&self, handle: ClientHandle, window: Duration) {
+        let until = Instant::now() + window;
+        if let Some(dial) = self.urgent.borrow_mut().get_mut(&handle) {
+            // Already at it, now with the new deadline.
+            dial.until = until;
+            return;
+        }
+        let dial = UrgentDial {
+            until,
+            answered: Default::default(),
+        };
+        self.urgent.borrow_mut().insert(handle, dial);
+        let conn = self.sender_clone();
+        spawn_local(async move {
+            while is_urgent(&conn.urgent, handle)
+                && conn.current_session(handle).is_none()
+                && conn
+                    .client_manager
+                    .get_state(handle)
+                    .is_some_and(|(_, state)| state.active)
+            {
+                conn.start_dial(handle).await;
+                tokio::time::sleep(URGENT_DIAL_PAUSE).await;
+            }
+            conn.urgent.borrow_mut().remove(&handle);
+        });
+    }
+
     /// Spawn a dial for `handle` unless one is in flight or the retry
     /// gate says not yet.
     async fn start_dial(&self, handle: ClientHandle) {
         let mut connecting = self.connecting.lock().await;
-        if !connecting.contains_key(&handle) && self.should_attempt(handle) {
+        let urgent = is_urgent(&self.urgent, handle);
+        if !connecting.contains_key(&handle) && (urgent || self.should_attempt(handle)) {
             // A prospective session is not established yet. Clear any stale
             // address first so `current_session()` cannot expose the dial token
             // to Capture as a usable DTLS generation.
@@ -549,6 +686,7 @@ impl RoamKeyConnection {
                 self.primary_hints.clone(),
                 self.retry_state.clone(),
                 self.mismatches.clone(),
+                self.urgent.clone(),
             ));
         }
     }
@@ -558,7 +696,7 @@ impl RoamKeyConnection {
         event: ProtoEvent,
         handle: ClientHandle,
     ) -> Result<(), RoamKeyConnectionError> {
-        let event_display = format!("{event}");
+        let event_label = log::log_enabled!(log::Level::Trace).then(|| log_label(&event));
         // Lock-recovery status is control-plane information, not input
         // emulation. It must still reach a peer whose latest Pong reported
         // emulation unavailable (including the reconnect window before the
@@ -597,6 +735,13 @@ impl RoamKeyConnection {
                 Ok(v) => Some(v),
                 Err(e) => {
                     log::warn!("dropping invalid group layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::InputFrame(_) => match roamkey_proto::encode_input_frame(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("failed to encode input for client {handle}: {e}");
                     return Ok(());
                 }
             },
@@ -658,7 +803,9 @@ impl RoamKeyConnection {
                         return Err(e.into());
                     }
                 }
-                log::trace!("{event_display} >->->->->- {addr}");
+                if let Some(label) = event_label {
+                    log::trace!("{label} >->->->->- {addr}");
+                }
                 return Ok(());
             }
         }
@@ -679,7 +826,7 @@ impl RoamKeyConnection {
         handle: ClientHandle,
         session: ConnectionSession,
     ) -> Result<(), RoamKeyConnectionError> {
-        let event_display = format!("{event}");
+        let event_label = log::log_enabled!(log::Level::Trace).then(|| log_label(&event));
         let send_when_emulation_inactive = sendable_without_emulation(&event);
         let session_cleanup = is_session_cleanup_event(&event);
         let bytes_owned: Option<Vec<u8>> = match &event {
@@ -708,6 +855,13 @@ impl RoamKeyConnection {
                 Ok(v) => Some(v),
                 Err(e) => {
                     log::warn!("dropping invalid group layout for client {handle}: {e}");
+                    return Ok(());
+                }
+            },
+            ProtoEvent::InputFrame(_) => match roamkey_proto::encode_input_frame(&event) {
+                Ok(v) => Some(v),
+                Err(e) => {
+                    log::warn!("failed to encode input for client {handle}: {e}");
                     return Ok(());
                 }
             },
@@ -774,7 +928,9 @@ impl RoamKeyConnection {
             }
             return Err(e.into());
         }
-        log::trace!("{event_display} >->->->->- {addr} session {session}");
+        if let Some(label) = event_label {
+            log::trace!("{label} >->->->->- {addr} session {session}");
+        }
         Ok(())
     }
 
@@ -814,6 +970,7 @@ impl RoamKeyConnection {
             remove_connecting_if_current(&self.connecting, handle, session).await;
         }
         self.retry_state.borrow_mut().remove(&handle);
+        self.urgent.borrow_mut().remove(&handle);
     }
 
     /// Decide whether to spawn another `connect_to_handle` for `handle`.
@@ -845,6 +1002,21 @@ impl RoamKeyConnection {
             Some(s) => Instant::now() >= s.next_attempt_at,
         }
     }
+}
+
+struct UrgentDial {
+    until: Instant,
+    /// The peer has answered the handshake that is going on now.
+    answered: Arc<AtomicBool>,
+}
+
+type UrgentDials = Rc<RefCell<HashMap<ClientHandle, UrgentDial>>>;
+
+fn is_urgent(urgent: &UrgentDials, handle: ClientHandle) -> bool {
+    urgent
+        .borrow()
+        .get(&handle)
+        .is_some_and(|dial| Instant::now() < dial.until)
 }
 
 async fn remove_connecting_if_current(
@@ -883,7 +1055,9 @@ async fn connect_to_handle(
     primary_hints: PrimaryCache,
     retry_state: Rc<RefCell<HashMap<ClientHandle, RetryState>>>,
     mismatches: MismatchQueue,
+    urgent_dials: UrgentDials,
 ) -> Result<(), RoamKeyConnectionError> {
+    let urgent = is_urgent(&urgent_dials, handle);
     log::info!("client {handle} connecting ...");
     // sending did not work, figure out active conn.
     if let Some(ips_set) = client_manager.get_ips(handle) {
@@ -934,15 +1108,26 @@ async fn connect_to_handle(
             // DTLS work or spamming logs on every subsequent mouse
             // event — `should_attempt` will keep gating until either
             // the backoff elapses or new info arrives.
-            record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
+            if !urgent {
+                record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
+            }
             finish_failed_dial(&connecting, &sessions, handle, session).await;
             return Err(RoamKeyConnectionError::NotConnected);
         }
-        let res = connect_any(&addrs, preferred, cert).await;
+        let pace = if urgent { URGENT_DIAL } else { NORMAL_DIAL };
+        let answered = Arc::new(AtomicBool::new(false));
+        if let Some(dial) = urgent_dials.borrow_mut().get_mut(&handle) {
+            dial.answered = answered.clone();
+        }
+        let res = connect_any(&addrs, preferred, cert, pace, &answered).await;
+        // From now on there is a session, or the attempt failed.
+        answered.store(false, Ordering::Relaxed);
         let (conn, addr) = match res {
             Ok(c) => c,
             Err(e) => {
-                record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
+                if !urgent {
+                    record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
+                }
                 finish_failed_dial(&connecting, &sessions, handle, session).await;
                 return Err(e);
             }
@@ -972,6 +1157,8 @@ async fn connect_to_handle(
                 expected.as_deref().unwrap_or("(none)"),
             );
             client_manager.set_peer_fingerprint(handle, None);
+            // Another computer answers there: no use in hurrying.
+            urgent_dials.borrow_mut().remove(&handle);
             record_retry_failure(&retry_state, handle, &ips_set, port, primary_ip);
             let current = sessions.is_current(handle, session);
             finish_failed_dial(&connecting, &sessions, handle, session).await;
@@ -1154,6 +1341,7 @@ async fn ping_pong(
             return;
         }
         let (buf, len) = ProtoEvent::Ping.into();
+        let round = Instant::now();
 
         // send 4 pings, at least one must be answered
         for _ in 0..4 {
@@ -1204,7 +1392,10 @@ async fn ping_pong(
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
 
-        if !ping_response.borrow_mut().remove(&(addr, session)) {
+        // On a lossy link all four may get lost while the acknowledgements of
+        // input keep arriving: anything received shows that the peer is there.
+        let answered = ping_response.borrow_mut().remove(&(addr, session));
+        if !answered && !sessions.heard_since(handle, session, round) {
             log::warn!("{addr} did not respond, closing connection");
             disconnect(
                 &client_manager,
@@ -1258,15 +1449,19 @@ async fn receive_loop(
                 continue;
             }
         };
-        log::trace!("{addr} <==<==<== {event}");
+        log::trace!("{addr} <==<==<== {}", log_label(&event));
         if client_manager.get_state(handle).is_none()
             || !connection_is_current(&conns, &sessions, handle, addr, session).await
         {
             log::debug!("ending replaced outbound DTLS receive session {session} for {addr}");
             break;
         }
+        sessions.note_heard(handle, session);
         if !handshake_allows_event(hello_ok.get(), &event) {
-            log::debug!("ignoring pre-Hello event from {addr}: {event}");
+            log::debug!(
+                "ignoring pre-Hello event from {addr}: {}",
+                log_label(&event)
+            );
             continue;
         }
         match event {
@@ -1363,6 +1558,9 @@ fn decode_proto_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     if tag == EventType::GroupControl as u8 {
         return roamkey_proto::decode_group_control(bytes).ok();
     }
+    if tag == EventType::InputFrame as u8 {
+        return roamkey_proto::decode_input_frame(bytes).ok();
+    }
     decode_fixed_event(bytes).ok()
 }
 
@@ -1456,6 +1654,59 @@ fn clear_session_ping_state(
 ) {
     ping_response.borrow_mut().remove(&(addr, session));
     ping_sent_at.borrow_mut().remove(&(addr, session));
+}
+
+/// Sessions over a transport the test provides instead of DTLS.
+#[cfg(test)]
+impl RoamKeyConnection {
+    pub(crate) async fn open_test_session(
+        &self,
+        handle: ClientHandle,
+        addr: SocketAddr,
+        conn: ArcConn,
+    ) -> ConnectionSession {
+        let session = self.sessions.allocate(handle);
+        let slot = ConnectionSlot {
+            handle,
+            session,
+            conn,
+        };
+        self.conns.lock().await.insert(addr, slot);
+        self.client_manager.set_active_addr(handle, Some(addr));
+        self.client_manager.set_alive(handle, true);
+        session
+    }
+
+    pub(crate) async fn close_test_session(&self, handle: ClientHandle) {
+        let addr = self.client_manager.active_addr(handle).expect("connected");
+        let session = self.sessions.current(handle).expect("connected");
+        disconnect(
+            &self.client_manager,
+            handle,
+            addr,
+            session,
+            &self.conns,
+            &self.sessions,
+            &self.ping_response,
+            &self.ping_sent_at,
+            &self.recv_tx,
+        )
+        .await;
+    }
+
+    /// As if `event` had arrived on the current session of `handle`.
+    pub(crate) fn receive_in_test(&self, handle: ClientHandle, event: ProtoEvent) {
+        let addr = self.client_manager.active_addr(handle).expect("connected");
+        let session = self.sessions.current(handle).expect("connected");
+        self.sessions.note_heard(handle, session);
+        let received = RoamKeyConnectionEvent::Received {
+            handle,
+            addr,
+            session,
+            event,
+        };
+        self.recv_tx.send(received).expect("channel");
+    }
 }
 
 #[cfg(test)]
@@ -2257,5 +2508,227 @@ mod tests {
                 assert!(!conn.should_attempt(inactive), "backoff applies");
             })
             .await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn an_urgent_redial_ignores_the_backoff_and_leaves_it_alone() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+                let client_manager = ClientManager::default();
+                let handle = client_manager.add_client();
+                client_manager.activate_client(handle);
+                let conn =
+                    RoamKeyConnection::new(cert, client_manager.clone(), PrimaryCache::default());
+                // Without an address every dial ends at once.
+                conn.ensure_dialing(handle).await;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                let gate = |conn: &RoamKeyConnection| {
+                    let state = conn.retry_state.borrow();
+                    (state[&handle].next_attempt_at, state[&handle].backoff)
+                };
+                let armed = gate(&conn);
+                let dials = || conn.sessions.next.get();
+                let before = dials();
+                conn.ensure_dialing(handle).await;
+                assert_eq!(dials(), before, "backoff applies");
+
+                conn.redial_urgently(handle, Duration::from_millis(700));
+                conn.redial_urgently(handle, Duration::from_millis(700));
+                tokio::time::sleep(Duration::from_millis(1200)).await;
+                let made = dials() - before;
+                assert!((2..=5).contains(&made), "{made} dials, by one loop");
+                assert!(conn.urgent.borrow().is_empty(), "over in time");
+                assert_eq!(gate(&conn), armed);
+
+                // Disabling the client ends it early.
+                conn.redial_urgently(handle, Duration::from_secs(60));
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                client_manager.deactivate_client(handle);
+                tokio::time::sleep(URGENT_DIAL_PAUSE * 2).await;
+                assert!(conn.urgent.borrow().is_empty());
+            })
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_confirmation_still_counts_after_the_connection_broke() {
+        let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        let mut conn =
+            RoamKeyConnection::new(cert, client_manager.clone(), PrimaryCache::default());
+        let (transport, _receiver, addr) = connected_test_conn().await;
+        conn.open_test_session(handle, addr, transport).await;
+        conn.receive_in_test(handle, ProtoEvent::Ping);
+        conn.receive_in_test(
+            handle,
+            ProtoEvent::InputAck {
+                serial: 4,
+                applied_seq: 9,
+            },
+        );
+        conn.close_test_session(handle).await;
+        assert!(matches!(
+            conn.recv().await,
+            RoamKeyConnectionEvent::Received {
+                event: ProtoEvent::InputAck { applied_seq: 9, .. },
+                ..
+            }
+        ));
+        assert!(matches!(
+            conn.recv().await,
+            RoamKeyConnectionEvent::Disconnected { .. }
+        ));
+    }
+
+    #[test]
+    fn input_frames_are_decoded_and_no_log_line_names_a_key() {
+        use input_event::{Event, KeyboardEvent};
+        let key = |key| {
+            Event::Keyboard(KeyboardEvent::Key {
+                time: 0,
+                key,
+                state: 1,
+            })
+        };
+        let frame = ProtoEvent::InputFrame(roamkey_proto::InputFrame {
+            serial: 3,
+            first_seq: 5,
+            held_keys: vec![7919],
+            items: vec![key(7919)],
+        });
+        let bytes = roamkey_proto::encode_input_frame(&frame).unwrap();
+        let Some(ProtoEvent::InputFrame(decoded)) = decode_proto_datagram(&bytes) else {
+            panic!("not decoded");
+        };
+        assert_eq!((decoded.serial, decoded.first_seq), (3, 5));
+        assert_eq!(decoded.items, [key(7919)]);
+        assert!(decode_proto_datagram(&bytes[..bytes.len() - 1]).is_none());
+
+        for event in [
+            frame,
+            ProtoEvent::Input(key(7919)),
+            ProtoEvent::HandoverInput {
+                serial: 3,
+                event: key(7919),
+            },
+        ] {
+            let label = log_label(&event);
+            assert!(!label.contains("7919"), "{label}");
+        }
+    }
+
+    /// Dials `addr` urgently and returns whether it answered before `time`.
+    async fn urgent_dial_is_answered(addr: SocketAddr, time: Duration) -> bool {
+        let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        client_manager.set_fix_ips(handle, vec![addr.ip()]);
+        client_manager.set_port(handle, addr.port());
+        client_manager.activate_client(handle);
+        let conn = RoamKeyConnection::new(cert, client_manager, PrimaryCache::default());
+        assert!(!conn.answers_urgent_dial(handle));
+        conn.redial_urgently(handle, time);
+        let until = Instant::now() + time;
+        while Instant::now() < until {
+            // `answered` holds only during the handshake; then there is a session.
+            if conn.answers_urgent_dial(handle) || conn.current_session(handle).is_some() {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        false
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn only_a_peer_that_answers_counts_as_coming_back() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let silent = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+                let addr = silent.local_addr().unwrap();
+                assert!(!urgent_dial_is_answered(addr, Duration::from_millis(600)).await);
+
+                let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+                let config = Config {
+                    certificates: vec![cert],
+                    extended_master_secret: ExtendedMasterSecretType::Require,
+                    ..Default::default()
+                };
+                let listener = webrtc_dtls::listener::listen("127.0.0.1:0", config)
+                    .await
+                    .unwrap();
+                let addr = webrtc_util::conn::Listener::addr(&listener).await.unwrap();
+                spawn_local(async move {
+                    let accepted = webrtc_util::conn::Listener::accept(&listener).await;
+                    tokio::time::sleep(Duration::from_secs(5)).await;
+                    drop(accepted);
+                });
+                assert!(urgent_dial_is_answered(addr, Duration::from_secs(3)).await);
+            })
+            .await;
+    }
+
+    #[tokio::test]
+    async fn lost_pongs_do_not_end_a_connection_that_still_receives() {
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        let (current, _receiver, addr) = connected_test_conn().await;
+        let conns = Rc::new(connection_map());
+        let sessions = SessionTracker::default();
+        let session = sessions.allocate(handle);
+        let slot = ConnectionSlot {
+            handle,
+            session,
+            conn: current.clone(),
+        };
+        conns.lock().await.insert(addr, slot);
+        let (tx, _rx) = channel();
+        let started = Instant::now();
+        let watch = ping_pong(
+            client_manager,
+            handle,
+            addr,
+            session,
+            current,
+            conns.clone(),
+            sessions.clone(),
+            tx,
+            Default::default(),
+            Default::default(),
+        );
+        let receive = async {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            sessions.note_heard(handle, session);
+        };
+        tokio::join!(watch, receive);
+
+        // One round of two seconds with a sign of life, one without.
+        assert!(started.elapsed() >= Duration::from_millis(3900));
+        assert!(conns.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_last_sign_of_life_outlives_its_session_only() {
+        let cert = Certificate::generate_self_signed(["ignored".to_owned()]).unwrap();
+        let client_manager = ClientManager::default();
+        let handle = client_manager.add_client();
+        let conn = RoamKeyConnection::new(cert, client_manager, PrimaryCache::default());
+        let (transport, _receiver, addr) = connected_test_conn().await;
+        let old = conn
+            .open_test_session(handle, addr, transport.clone())
+            .await;
+        assert_eq!(conn.last_heard(handle, old), None);
+        conn.receive_in_test(handle, ProtoEvent::Ping);
+        let heard = conn.last_heard(handle, old);
+        assert!(heard.is_some());
+        conn.close_test_session(handle).await;
+        assert_eq!(conn.last_heard(handle, old), heard);
+        let new = conn.open_test_session(handle, addr, transport).await;
+        conn.receive_in_test(handle, ProtoEvent::Ping);
+        assert_eq!(conn.last_heard(handle, old), None);
+        assert!(conn.last_heard(handle, new).is_some());
     }
 }

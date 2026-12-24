@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, HashSet, VecDeque},
+    future::Future,
     net::SocketAddr,
     rc::Rc,
     time::{Duration, Instant},
@@ -15,14 +16,16 @@ use input_event::{Event, KeyboardEvent, PointerEvent, scancode};
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::CrossingModifier;
 use roamkey_proto::{
-    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_TRANSACTIONAL_HANDOVER, HandoverWarpStatus,
-    HostInputState as ProtoHostInputState, LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, ProtoEvent,
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_RELIABLE_INPUT_V1, CAP_TRANSACTIONAL_HANDOVER,
+    HandoverWarpStatus, HostInputState as ProtoHostInputState, LEAVE_HANDOVER, LEAVE_RELEASE_ONLY,
+    ProtoEvent,
 };
 use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, spawn_local};
 use tokio_util::sync::CancellationToken;
 
 use crate::connect::{ConnectionSession, RoamKeyConnection, RoamKeyConnectionEvent};
+use crate::reliable_input::{GIVE_UP_AFTER, Push, RECONNECT_GRACE, SendQueue};
 use crate::route::{
     ExitContext, ExitDecision, ExitSpec, HOP_COOLDOWN, HeldButtons, HopCtx, HopTimeout, RouteTable,
     decide_exit, exit_spec, hop_timeout, stranded,
@@ -92,6 +95,12 @@ pub(crate) enum ICaptureEvent {
     /// either the remote client leaving its device region,
     /// a new device entering the screen or the release bind.
     ClientEntered(u64),
+    /// The connection to the computer being controlled broke, and the control
+    /// goes on over a new one (L7-09).
+    ControlResumed(CaptureHandle),
+    /// A control is over and `count` key presses meant for `handle` were not
+    /// confirmed (L7-08). At most once per control, never with 0.
+    InputUndelivered { handle: CaptureHandle, count: u64 },
     /// The connect-side received the peer's `Hello` echo and
     /// updated `client_manager.peer_commit` for `handle`. Forwarded
     /// upward so Service can broadcast `FrontendEvent::State` and
@@ -233,6 +242,7 @@ impl Capture {
             #[cfg(target_os = "macos")]
             user_activity: Default::default(),
             grid: Default::default(),
+            reliable: Default::default(),
         };
         let task = spawn_local(capture_task.run());
         Self {
@@ -896,6 +906,416 @@ struct GridState {
     last_modifiers: Option<Event>,
 }
 
+/// How long to wait after a release for the backend to report that it stopped
+/// (L7-06). Usually takes a few milliseconds.
+const STOP_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// Time the last input gets to arrive when the application quits.
+const EXIT_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// Interval and total time in which a peer is told that its control ended
+/// although input is missing. It forgets a silent control after that time.
+const FAREWELL_INTERVAL: Duration = Duration::from_millis(100);
+const FAREWELL_TIME: Duration = Duration::from_secs(10);
+
+/// Control of a peer with [`CAP_RELIABLE_INPUT_V1`], from the enter request
+/// until everything was confirmed or given up. Its input takes the way through
+/// the queue only; [`PendingInput`] and [`PendingLeave`] are for older peers.
+struct ReliableControl {
+    handle: CaptureHandle,
+    /// Session it runs on, or ran on until the connection broke.
+    session: ConnectionSession,
+    connected: bool,
+    /// While disconnected: the new session, until its `Hello` arrives.
+    next_session: Option<ConnectionSession>,
+    /// Certificate of the peer. Only the same computer may get the rest of the
+    /// input after a reconnect.
+    fingerprint: Option<String>,
+    queue: SendQueue,
+    /// Sender-side key aliases, applied from the confirmation of the enter
+    /// request on; until then the queue holds what was captured.
+    mapper: CommandCtrlMapper,
+    /// Highest number sent, and the one confirmed.
+    sent: u64,
+    applied: u64,
+    /// [`InputCapture::recovered_key_releases`] at the start, and since.
+    recovered_before: Option<u64>,
+    recovered: u64,
+}
+
+impl ReliableControl {
+    fn new(
+        handle: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        fingerprint: Option<String>,
+        command_as_ctrl: bool,
+        now: Instant,
+    ) -> Self {
+        Self {
+            handle,
+            session,
+            connected: true,
+            next_session: None,
+            fingerprint,
+            queue: SendQueue::new(serial, now),
+            mapper: CommandCtrlMapper {
+                enabled: command_as_ctrl,
+                ..Default::default()
+            },
+            sent: 0,
+            applied: 0,
+            recovered_before: None,
+            recovered: 0,
+        }
+    }
+
+    fn is(&self, handle: CaptureHandle, serial: u32) -> bool {
+        self.handle == handle && self.queue.serial() == serial
+    }
+
+    /// Queue captured input. Returns it as the peer will see it, if it changes
+    /// anything there.
+    fn push(&mut self, event: &Event, now: Instant) -> Option<Event> {
+        let mut event = event.clone();
+        if self.queue.is_entered() {
+            event = self.mapper.transform(event)?;
+        }
+        match self.queue.push(event.clone(), now) {
+            Push::Queued => Some(event),
+            // `Full` makes `gave_up` true, which ends the control.
+            Push::Full | Push::Ignored | Push::Sealed => None,
+        }
+    }
+
+    /// The peer confirmed the enter request. `sent` sees every queued event as
+    /// the peer will.
+    fn entered(&mut self, now: Instant, mut sent: impl FnMut(&Event)) {
+        let mapper = &mut self.mapper;
+        self.queue.on_entered(now, |event| {
+            let event = mapper.transform(event)?;
+            sent(&event);
+            Some(event)
+        });
+    }
+
+    /// `InputAck` for this control.
+    fn acknowledged(&mut self, applied: u64, now: Instant) {
+        if self.queue.on_ack(applied, now) {
+            self.applied = self.applied.max(applied);
+        } else {
+            log::debug!(
+                "client {} confirmed input {applied} of handover {}, which was never sent",
+                self.handle,
+                self.queue.serial()
+            );
+        }
+    }
+
+    fn disconnected(&mut self, last_heard: Option<Instant>, now: Instant) {
+        if self.connected {
+            self.connected = false;
+            self.queue.on_disconnected(last_heard, now);
+            log::info!(
+                "client {} disconnected during handover {}; keeping the input for {:.1} s more, \
+                 {} s after the last answer",
+                self.handle,
+                self.queue.serial(),
+                self.queue.patience(now).as_secs_f32(),
+                GIVE_UP_AFTER.as_secs()
+            );
+        }
+    }
+
+    /// There is a new session with `handle`. Returns `false` if this control
+    /// can't go on there.
+    fn resume(
+        &mut self,
+        session: ConnectionSession,
+        reliable: bool,
+        fingerprint: Option<String>,
+        now: Instant,
+    ) -> bool {
+        if !reliable || !self.queue.is_entered() || self.fingerprint != fingerprint {
+            return false;
+        }
+        self.disconnected(None, now);
+        log::info!(
+            "handover {} to client {} continues on session {session}",
+            self.queue.serial(),
+            self.handle
+        );
+        self.session = session;
+        self.connected = true;
+        self.next_session = None;
+        self.queue.on_reconnected(now);
+        true
+    }
+
+    /// Notice a broken connection (its event may have been superseded by a new
+    /// dial), and whether the peer is coming back. Call before
+    /// [`SendQueue::gave_up`]. An enter request that was not confirmed yet does
+    /// not outlive its connection, see [`CaptureTask::outlives_connection`].
+    fn check_connection(&mut self, conn: &RoamKeyConnection, now: Instant) {
+        let current = conn.current_session(self.handle);
+        if !self.queue.is_entered() || (self.connected && current == Some(self.session)) {
+            return;
+        }
+        let broke = if self.connected {
+            self.disconnected(conn.last_heard(self.handle, self.session), now);
+            true
+        } else {
+            // The new one did not even last until its `Hello`.
+            self.next_session.is_some() && current.is_none()
+        };
+        self.next_session = current;
+        if broke {
+            let window = self.queue.patience(now) + RECONNECT_GRACE;
+            conn.redial_urgently(self.handle, window);
+        }
+        let coming_back = current.is_some() || conn.answers_urgent_dial(self.handle);
+        self.queue.set_coming_back(coming_back);
+    }
+
+    /// Send what is due. Input that can't be sent stays queued.
+    async fn drive(&mut self, conn: &RoamKeyConnection, now: Instant) {
+        for frame in self.queue.poll_frames(now) {
+            self.sent = self
+                .sent
+                .max(frame.first_seq + frame.items.len() as u64 - 1);
+            self.send(conn, ProtoEvent::InputFrame(frame)).await;
+        }
+        if let Some(last_seq) = self.queue.poll_leave(now) {
+            let leave = ProtoEvent::InputLeave {
+                serial: self.queue.serial(),
+                mode: LEAVE_HANDOVER,
+                last_seq,
+            };
+            self.send(conn, leave).await;
+        }
+    }
+
+    async fn send(&self, conn: &RoamKeyConnection, event: ProtoEvent) {
+        if let Err(e) = conn.send_on_session(event, self.handle, self.session).await {
+            log::debug!(
+                "input for client {} not sent yet, will be repeated: {e}",
+                self.handle
+            );
+        }
+    }
+
+    /// Whether everything captured so far was executed. Only right after
+    /// [`Self::drive`]: with nothing in flight, that sends whatever is left.
+    fn all_applied(&self) -> bool {
+        self.connected && self.queue.is_entered() && self.applied == self.sent
+    }
+}
+
+/// What to do with a control that is over for the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ending {
+    /// Deliver the rest, then let the peer go.
+    Deliver,
+    /// Deliver nothing more. The peer is told, as the user was.
+    GiveUp,
+    /// Nothing more to say to the peer: it gave up the control itself, or the
+    /// connection was removed.
+    Silent,
+}
+
+/// Input the backend took before it noticed the release still belongs to the
+/// control that just ended, up to [`CaptureEvent::Stopped`] (L7-06).
+struct Stopping {
+    barrier: BarrierId,
+    until: Instant,
+    /// Set if the release-bind chord ended the control: the key that completed
+    /// it. That key was not forwarded, so neither are its repeats, nor the
+    /// modifier state that includes it.
+    chord_key: Option<u32>,
+}
+
+/// A control the user has left, or that was given up.
+struct Departing {
+    control: ReliableControl,
+    ending: Ending,
+    stopping: Option<Stopping>,
+}
+
+impl Departing {
+    /// No more input belongs to this control.
+    fn stopped(&mut self, now: Instant) {
+        self.stopping = None;
+        if self.ending == Ending::Deliver {
+            self.control.queue.seal(now);
+        }
+    }
+}
+
+/// `InputLeave` for a control that ended without all of its input. `last_seq`
+/// is what the peer had confirmed, so that it doesn't wait for the rest.
+struct Farewell {
+    handle: CaptureHandle,
+    serial: u32,
+    last_seq: u64,
+    next: Instant,
+    until: Instant,
+}
+
+#[derive(Default)]
+struct ReliableInput {
+    /// Present while `CaptureTask::active_client` has the capability.
+    active: Option<ReliableControl>,
+    departing: Vec<Departing>,
+    farewells: Vec<Farewell>,
+    /// Input for a computer that never confirmed being entered, on its way to
+    /// the next one.
+    carried: Vec<Event>,
+}
+
+impl ReliableInput {
+    /// Nothing left to deliver or to say after the end of a capture.
+    fn is_idle(&self) -> bool {
+        self.departing.is_empty() && self.farewells.is_empty()
+    }
+
+    fn next_wakeup(&self) -> Option<Instant> {
+        let active = self.active.as_ref().and_then(|c| c.queue.next_wakeup());
+        let departing = self.departing.iter().filter_map(|departing| {
+            let until = departing.stopping.as_ref().map(|stopping| stopping.until);
+            let queue = match departing.ending {
+                Ending::Deliver => departing.control.queue.next_wakeup(),
+                Ending::GiveUp | Ending::Silent => None,
+            };
+            until.into_iter().chain(queue).min()
+        });
+        let farewells = self.farewells.iter().map(|farewell| farewell.next);
+        active.into_iter().chain(departing).chain(farewells).min()
+    }
+
+    /// Consume what the backend had already taken when it was released.
+    fn take_trailing(&mut self, barrier: BarrierId, event: &CaptureEvent, now: Instant) -> bool {
+        let Some(departing) = self
+            .departing
+            .iter_mut()
+            .find(|d| d.stopping.as_ref().is_some_and(|s| s.barrier == barrier))
+        else {
+            return false;
+        };
+        match event {
+            CaptureEvent::Input(input) => {
+                let chord_key = departing.stopping.as_ref().and_then(|s| s.chord_key);
+                let of_chord = chord_key.is_some_and(|chord_key| match input {
+                    Event::Keyboard(KeyboardEvent::Key { key, .. }) => *key == chord_key,
+                    Event::Keyboard(KeyboardEvent::Modifiers { .. }) => true,
+                    _ => false,
+                });
+                if !of_chord {
+                    departing.control.push(input, now);
+                }
+                true
+            }
+            CaptureEvent::Stopped => {
+                departing.stopped(now);
+                true
+            }
+            CaptureEvent::Begin { .. } => {
+                departing.stopped(now);
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn end_stopping(&mut self, now: Instant) {
+        for departing in &mut self.departing {
+            if departing.stopping.is_some() {
+                departing.stopped(now);
+            }
+        }
+    }
+
+    /// Answers for a control that may be over already, whoever is being
+    /// controlled. Returns whether `event` was one.
+    fn on_event(&mut self, handle: CaptureHandle, event: &ProtoEvent, now: Instant) -> bool {
+        let departing = |list: &mut Vec<Departing>, serial| {
+            list.iter()
+                .position(|d| d.control.is(handle, serial) && d.ending == Ending::Deliver)
+        };
+        match event {
+            ProtoEvent::InputAck {
+                serial,
+                applied_seq,
+            } => {
+                let controls = self
+                    .active
+                    .iter_mut()
+                    .chain(self.departing.iter_mut().map(|d| &mut d.control));
+                if let Some(control) = { controls }.find(|c| c.is(handle, *serial)) {
+                    control.acknowledged(*applied_seq, now);
+                }
+                true
+            }
+            ProtoEvent::HandoverLeaveAck { serial } => {
+                let farewells = self.farewells.len();
+                self.farewells
+                    .retain(|f| f.handle != handle || f.serial != *serial);
+                match departing(&mut self.departing, *serial) {
+                    Some(at) => {
+                        self.departing[at].control.queue.on_leave_acked(now);
+                        true
+                    }
+                    None => self.farewells.len() != farewells,
+                }
+            }
+            ProtoEvent::OwnershipLost { serial } => {
+                let farewells = self.farewells.len();
+                self.farewells
+                    .retain(|f| f.handle != handle || f.serial != *serial);
+                match departing(&mut self.departing, *serial) {
+                    Some(at) => {
+                        self.departing[at].ending = Ending::Silent;
+                        true
+                    }
+                    None => self.farewells.len() != farewells,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// `session` ended. If it was to replace a broken one but did not get that
+    /// far, [`ReliableControl::check_connection`] has to know that it existed.
+    fn session_ended(&mut self, handle: CaptureHandle, session: ConnectionSession) {
+        let controls = self
+            .active
+            .iter_mut()
+            .chain(self.departing.iter_mut().map(|d| &mut d.control));
+        for control in controls {
+            if control.handle == handle && !control.connected && control.session != session {
+                control.next_session = Some(session);
+            }
+        }
+    }
+
+    /// `handle` was disabled or removed: don't wait for it any longer.
+    fn forget(&mut self, handle: CaptureHandle) {
+        self.farewells.retain(|f| f.handle != handle);
+        for departing in &mut self.departing {
+            if departing.control.handle == handle {
+                departing.ending = Ending::Silent;
+            }
+        }
+    }
+}
+
+/// Waits forever without a time.
+async fn wait_until(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
 struct CaptureTask {
     active_client: Option<CaptureHandle>,
     /// DTLS generation that owns `active_client`. Every event after Begin is
@@ -954,6 +1374,7 @@ struct CaptureTask {
     #[cfg(target_os = "macos")]
     user_activity: crate::macos_power::UserActivity,
     grid: GridState,
+    reliable: ReliableInput,
 }
 
 #[derive(Clone, Debug)]
@@ -1318,6 +1739,8 @@ impl CaptureTask {
     fn no_way_back(&self, now: Instant) -> bool {
         self.state == State::Sending
             && self.grid.wall_model_suspended
+            // It can't confirm anything while the connection is being restored.
+            && self.reliable.active.as_ref().is_none_or(|c| c.connected)
             && self.grid.pending_exit_edges.is_some_and(|p| {
                 !p.acked
                     && self.active_client == Some(p.handle)
@@ -1528,6 +1951,7 @@ impl CaptureTask {
         self.modeling_disabled_for = None;
         let command_as_ctrl = cfg!(target_os = "macos") && self.command_as_ctrl(to);
         self.command_ctrl_mapper.reset(command_as_ctrl);
+        self.queue_for_next(to, session, serial, command_as_ctrl);
         let enter = ProtoEvent::HandoverEnter {
             serial,
             pos: ipc_to_proto_pos(entry),
@@ -1549,6 +1973,61 @@ impl CaptureTask {
             .send(ICaptureEvent::ClientEntered(to))
             .expect("channel closed");
         (enter, exits)
+    }
+
+    /// Whether input for `handle` is numbered and confirmed (L7-01).
+    fn is_reliable(&self, handle: CaptureHandle, session: ConnectionSession) -> bool {
+        const NEEDED: u32 =
+            CAP_ATOMIC_HANDOVER | CAP_TRANSACTIONAL_HANDOVER | CAP_RELIABLE_INPUT_V1;
+        self.peer_capabilities
+            .get(&(handle, session))
+            .is_some_and(|capabilities| capabilities & NEEDED == NEEDED)
+    }
+
+    fn reliable_control(
+        &self,
+        handle: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        command_as_ctrl: bool,
+    ) -> Option<ReliableControl> {
+        self.is_reliable(handle, session).then(|| {
+            ReliableControl::new(
+                handle,
+                session,
+                serial,
+                self.conn.peer_fingerprint(handle),
+                command_as_ctrl,
+                Instant::now(),
+            )
+        })
+    }
+
+    /// Give the input waiting for the computer being entered to the queue its
+    /// version needs.
+    fn queue_for_next(
+        &mut self,
+        to: CaptureHandle,
+        session: ConnectionSession,
+        serial: u32,
+        command_as_ctrl: bool,
+    ) {
+        let mut waiting = std::mem::take(&mut self.reliable.carried);
+        waiting.extend(self.pending_input.events.drain(..));
+        self.reliable.active = self.reliable_control(to, session, serial, command_as_ctrl);
+        for event in waiting {
+            match self.reliable.active.as_mut() {
+                Some(control) => {
+                    control.push(&event, Instant::now());
+                }
+                None => {
+                    if !self.pending_input.push(event) {
+                        log::warn!("too much input waiting for client {to}; dropping the rest");
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /// H8 without I/O, after the previous target was left: switch to `to`,
@@ -1762,9 +2241,15 @@ impl CaptureTask {
         }
 
         log::info!("client {handle} session {session} acknowledged handover {serial}");
+        if let Some(control) = self.reliable.active.as_mut() {
+            let buttons = &mut self.grid.peer_pressed_buttons;
+            control.entered(Instant::now(), |event| {
+                update_peer_pressed_buttons(buttons, event);
+            });
+        }
         // Flush before returning to select so no live input can overtake the
         // snapshot/keystrokes captured in the Enter/Ack window.
-        if !self.flush_pending_input(handle, session).await {
+        else if !self.flush_pending_input(handle, session).await {
             self.clear_failed_session(handle, session);
             capture.release().await?;
         }
@@ -1789,6 +2274,8 @@ impl CaptureTask {
                 log::warn!("input capture exited: {e}");
             }
             loop {
+                self.drive_departing(None, Instant::now()).await;
+                let wakeup = self.reliable.next_wakeup();
                 tokio::select! {
                     r = self.request_rx.recv() => match r.expect("channel closed") {
                         CaptureRequest::Reenable => break,
@@ -1825,7 +2312,11 @@ impl CaptureTask {
                         }
                     },
                     event = self.conn.recv() => self.forward_without_backend(event),
-                    _ = self.cancellation_token.cancelled() => return,
+                    _ = wait_until(wakeup) => {}
+                    _ = self.cancellation_token.cancelled() => {
+                        self.finish_departing().await;
+                        return;
+                    }
                 }
             }
         }
@@ -1849,8 +2340,14 @@ impl CaptureTask {
     /// capturing input. Everything else belongs to a crossing, and there is
     /// none.
     fn forward_without_backend(&mut self, event: RoamKeyConnectionEvent) {
+        if let RoamKeyConnectionEvent::Received { handle, event, .. } = &event {
+            if self.reliable.on_event(*handle, event, Instant::now()) {
+                return;
+            }
+        }
         let up = match event {
             RoamKeyConnectionEvent::Disconnected { handle, session } => {
+                self.reliable.session_ended(handle, session);
                 self.peer_capabilities.remove(&(handle, session));
                 self.pending_leaves
                     .retain(|(peer, generation, _), _| *peer != handle || *generation != session);
@@ -1867,6 +2364,7 @@ impl CaptureTask {
                         .retain(|(peer, generation), _| *peer != handle || *generation == session);
                     self.peer_capabilities
                         .insert((handle, session), capabilities);
+                    self.resume_departing(handle, session);
                     return self.announce_peer_hello(handle, capabilities);
                 }
                 msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
@@ -1889,10 +2387,18 @@ impl CaptureTask {
 
     async fn do_capture(&mut self) -> Result<(), InputCaptureError> {
         /* allow cancelling capture request */
-        let mut capture = tokio::select! {
-            r = InputCapture::new(self.backend) => r?,
-            _ = self.cancellation_token.cancelled() => return Ok(()),
+        let created = InputCapture::new(self.backend);
+        let cancelled = self.cancellation_token.clone();
+        let created = self.deliver_during(async {
+            tokio::select! {
+                r = created => Some(r),
+                _ = cancelled.cancelled() => None,
+            }
+        });
+        let Some(capture) = created.await else {
+            return Ok(());
         };
+        let mut capture = capture?;
 
         let _capture_guard = DropGuard::new(
             self.event_tx.clone(),
@@ -1927,9 +2433,10 @@ impl CaptureTask {
         } else {
             Ok(())
         };
+        self.collect_trailing(&mut capture).await;
 
         // FIXME replace with async drop when stabilized
-        let terminate_result = capture.terminate().await;
+        let terminate_result = self.deliver_during(capture.terminate()).await;
         // The backend and every barrier in it are gone; a restart creates
         // the registered barriers afresh.
         self.end_grab();
@@ -1993,6 +2500,10 @@ impl CaptureTask {
         handover_retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {
+            let now = Instant::now();
+            self.drive_active(capture, now).await?;
+            self.drive_departing(Some(capture), now).await;
+            let wakeup = self.reliable.next_wakeup();
             // Every release path ends the grab; tear down what waited for it.
             self.after_grab_ended(capture).await?;
             if self.wall_model_obsolete() {
@@ -2000,6 +2511,7 @@ impl CaptureTask {
             }
             tokio::select! {
                 _ = user_activity_tick.tick() => self.pulse_user_activity(),
+                _ = wait_until(wakeup) => {}
                 _ = lock_recovery_tick.tick() => {
                     let _ = self.retry_lock_recovery().await;
                 },
@@ -2091,6 +2603,7 @@ impl CaptureTask {
                             (handle, session, event)
                         }
                         RoamKeyConnectionEvent::Disconnected { handle, session } => {
+                            self.reliable.session_ended(handle, session);
                             self.peer_capabilities.remove(&(handle, session));
                             #[cfg(any(target_os = "macos", windows))]
                             self.settled_returns.remove(&(handle, session));
@@ -2101,6 +2614,11 @@ impl CaptureTask {
                             self.pending_leaves.retain(|_, pending| {
                                 pending.handle != handle || pending.session != session
                             });
+                            if self.outlives_connection(handle, session) {
+                                // L7-09: keep the grab and the queue. The next
+                                // round notices the loss and dials again.
+                                continue;
+                            }
                             if self
                                 .modeling_disabled_for
                                 .is_some_and(|(peer, generation, _)| {
@@ -2123,6 +2641,19 @@ impl CaptureTask {
                             continue;
                         }
                     };
+                    let now = Instant::now();
+                    if self.reliable.on_event(handle, &event, now) {
+                        continue;
+                    }
+                    if let ProtoEvent::OwnershipLost { serial } = event {
+                        if self.reliable.active.as_ref().is_some_and(|c| c.is(handle, serial)) {
+                            log::warn!(
+                                "client {handle} lost ownership of handover {serial}; releasing capture"
+                            );
+                            self.abandon_active(capture, Ending::Silent).await?;
+                            continue;
+                        }
+                    }
                     if !accepts_peer_event(self.active_client, handle, &event) {
                         // Capture events belong to the active client, but
                         // connection and recovery control-plane events can
@@ -2375,6 +2906,8 @@ impl CaptureTask {
                             });
                             self.peer_capabilities
                                 .insert((handle, session), capabilities);
+                            self.resume_departing(handle, session);
+                            self.resume_active(handle, session);
                             // Same-handle reconnects supersede the old DTLS
                             // generation. Their stale Disconnect is filtered
                             // at the transport, so the new Hello is also the
@@ -2464,6 +2997,7 @@ impl CaptureTask {
                                 "releasing capture: active client {h} is being removed"
                             );
                             self.release_capture(capture).await?;
+                            self.reliable.forget(h);
                         }
                     }
                     CaptureRequest::SetRoutes(table) => {
@@ -2565,6 +3099,11 @@ impl CaptureTask {
         else {
             return;
         };
+        // Its capabilities are not known until it is back.
+        if self.reliable.active.as_ref().is_some_and(|c| !c.connected) {
+            self.pending_drop = Some(files);
+            return;
+        }
         if self
             .peer_capabilities
             .get(&(handle, session))
@@ -2576,7 +3115,9 @@ impl CaptureTask {
                 .send(ICaptureEvent::FileDragUnsupported(handle));
             return;
         }
-        if self.state == State::WaitingForAck {
+        // The files go where the pointer is when they arrive, so the motion
+        // before has to be there first: `drive_active` sends them then.
+        if self.state == State::WaitingForAck || self.reliable.active.is_some() {
             self.pending_drop = Some(files);
             return;
         }
@@ -2592,6 +3133,14 @@ impl CaptureTask {
         event: (BarrierId, CaptureEvent),
     ) -> Result<(), CaptureError> {
         let (barrier, capture_event) = &event;
+
+        if self
+            .reliable
+            .take_trailing(*barrier, capture_event, Instant::now())
+            || matches!(capture_event, CaptureEvent::Stopped)
+        {
+            return Ok(());
+        }
 
         // Lifecycle events must never wait behind the crossing gate. In
         // particular, a lock or backend release has to relinquish the local
@@ -2727,7 +3276,7 @@ impl CaptureTask {
         event: (BarrierId, CaptureEvent),
     ) -> Result<(), CaptureError> {
         let (barrier, event) = event;
-        log::trace!("(barrier {barrier}): {event:?}");
+        log::trace!("(barrier {barrier}): {event}");
 
         if let CaptureEvent::HostInputState(state) = &event {
             return self.handle_host_input_state(capture, *state).await;
@@ -2773,7 +3322,17 @@ impl CaptureTask {
             #[cfg(any(target_os = "macos", windows))]
             input_capture::file_drag::cancel();
             log::info!("releasing capture: release-bind pressed");
-            return self.release_capture(capture).await;
+            self.release_capture(capture).await?;
+            let chord_key = match &event {
+                CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { key, .. })) => *key,
+                _ => 0,
+            };
+            for departing in &mut self.reliable.departing {
+                if let Some(stopping) = departing.stopping.as_mut() {
+                    stopping.chord_key = Some(chord_key);
+                }
+            }
+            return Ok(());
         }
 
         // Backend self-released (currently only macOS, when sustained
@@ -2821,6 +3380,23 @@ impl CaptureTask {
             }
             // we dont care about events from incoming handles except for releasing the capture
             return Ok(());
+        }
+
+        if let CaptureEvent::Input(input) = &event {
+            // A second barrier at this edge gets the same input once more.
+            if self.grid.grab_barrier.is_some_and(|grab| grab != barrier) {
+                return Ok(());
+            }
+            if let Some(control) = self.reliable.active.as_mut() {
+                if matches!(input, Event::Keyboard(KeyboardEvent::Modifiers { .. })) {
+                    self.grid.last_modifiers = Some(input.clone());
+                }
+                let entered = control.queue.is_entered();
+                if let Some(sent) = control.push(input, Instant::now()).filter(|_| entered) {
+                    update_peer_pressed_buttons(&mut self.grid.peer_pressed_buttons, &sent);
+                }
+                return Ok(());
+            }
         }
 
         let opposite_pos = to_proto_pos(registration.pos.opposite());
@@ -2897,6 +3473,10 @@ impl CaptureTask {
             }
             self.pending_input.clear();
             self.pending_handover = None;
+            if let Some(control) = self.reliable.active.take() {
+                // Begin without an end of the previous capture.
+                self.depart(control, Ending::Deliver, false);
+            }
             if !self.peer_pressed_keys.is_empty() {
                 if let (Some(previous_handle), Some(previous_session)) =
                     (self.active_client, self.active_session)
@@ -2980,6 +3560,12 @@ impl CaptureTask {
                     )
                 };
                 self.active_handover_serial = supports_transactional.then_some(serial);
+                self.reliable.active = self.reliable_control(
+                    handle,
+                    session,
+                    serial,
+                    self.command_ctrl_mapper.enabled,
+                );
                 self.modeling_disabled_for = None;
                 self.pending_handover = Some(PendingHandover {
                     handle,
@@ -3034,6 +3620,7 @@ impl CaptureTask {
             #[cfg(any(target_os = "macos", windows))]
             CaptureEvent::FileDrop { .. } => unreachable!(),
             CaptureEvent::AutoRelease => unreachable!("handled in early return above"),
+            CaptureEvent::Stopped => unreachable!("handled before the crossing gate"),
             CaptureEvent::HostInputState(_) => {
                 unreachable!("handled in early return above")
             }
@@ -3146,6 +3733,8 @@ impl CaptureTask {
                 let _ = self.retry_lock_recovery().await;
                 log::info!("host locked; releasing outgoing capture");
                 self.release_capture(capture).await?;
+                // Nothing captured from here on may reach another computer.
+                self.reliable.end_stopping(Instant::now());
             }
             HostInputState::Unlocked => {
                 // Inform the same peer, but deliberately do not restart the
@@ -3204,6 +3793,9 @@ impl CaptureTask {
             return false;
         }
 
+        if let Some(control) = self.reliable.active.take() {
+            self.depart(control, Ending::GiveUp, true);
+        }
         #[cfg(any(target_os = "macos", windows))]
         input_capture::file_drag::cancel();
         self.stop_user_activity();
@@ -3266,6 +3858,12 @@ impl CaptureTask {
 
     async fn notify_peer_of_leave(&mut self) {
         self.stop_user_activity();
+        if let Some(control) = self.reliable.active.take() {
+            // The caller releases the backend next; what it took until then
+            // still belongs to this control.
+            self.depart(control, Ending::Deliver, true);
+            self.active_client = None;
+        }
         #[cfg(any(target_os = "macos", windows))]
         {
             self.pending_drop = None;
@@ -3284,6 +3882,13 @@ impl CaptureTask {
     /// drag. Shared by every release and by a retarget (H7, H8, H5).
     async fn leave_active_peer(&mut self) {
         self.grid.pending_exit_edges = None;
+        if let Some(mut control) = self.reliable.active.take() {
+            // The backend keeps capturing for the next computer: whatever comes
+            // from now on belongs to that one, as does what this one never saw.
+            self.reliable.carried = control.queue.take_unsent();
+            self.depart(control, Ending::Deliver, false);
+            self.active_client = None;
+        }
         // If we have an active client, notify them we're leaving
         if let Some(handle) = self.active_client.take() {
             let session = self.active_session.take();
@@ -3369,6 +3974,303 @@ impl CaptureTask {
         self.command_ctrl_mapper.reset(false);
     }
 
+    /// Hand a control over to [`Self::drive_departing`]. `grab_ends`: the
+    /// caller also releases the backend.
+    fn depart(&mut self, control: ReliableControl, ending: Ending, grab_ends: bool) {
+        #[cfg(any(target_os = "macos", windows))]
+        if let Some(files) = self
+            .pending_drop
+            .take()
+            .filter(|_| control.queue.is_entered())
+        {
+            // Service tells the user if they can't be sent any more.
+            let target = DropTarget::Peer(control.handle, control.session, control.queue.serial());
+            let _ = self
+                .event_tx
+                .send(ICaptureEvent::FileDrop { files, target });
+        }
+        let now = Instant::now();
+        let mut departing = Departing {
+            control,
+            ending,
+            stopping: self
+                .grid
+                .grab_barrier
+                .filter(|_| grab_ends)
+                .map(|barrier| Stopping {
+                    barrier,
+                    until: now + STOP_TIMEOUT,
+                    chord_key: None,
+                }),
+        };
+        if departing.stopping.is_none() {
+            departing.stopped(now);
+        }
+        self.reliable.departing.push(departing);
+    }
+
+    /// End the current control without delivering the rest (L7-09), and give
+    /// the pointer back like after a lost connection.
+    async fn abandon_active(
+        &mut self,
+        capture: &mut InputCapture,
+        ending: Ending,
+    ) -> Result<(), CaptureError> {
+        let Some((handle, session)) = self.active_client.zip(self.active_session) else {
+            return Ok(());
+        };
+        self.clear_failed_session(handle, session);
+        if let Some(departing) = self.reliable.departing.last_mut() {
+            departing.ending = ending;
+        }
+        capture.release().await
+    }
+
+    /// Whether the current control goes on although `session` broke. One that
+    /// was not confirmed yet does not: nothing was delivered to go on with.
+    fn outlives_connection(&self, handle: CaptureHandle, session: ConnectionSession) -> bool {
+        self.reliable
+            .active
+            .as_ref()
+            .is_some_and(|c| c.handle == handle && c.session == session && c.queue.is_entered())
+    }
+
+    /// Send what is due for the computer being controlled, or give up.
+    async fn drive_active(
+        &mut self,
+        capture: &mut InputCapture,
+        now: Instant,
+    ) -> Result<(), CaptureError> {
+        let Some(control) = self.reliable.active.as_mut() else {
+            return Ok(());
+        };
+        let recovered = capture.recovered_key_releases();
+        control.recovered = recovered - *control.recovered_before.get_or_insert(recovered);
+        control.check_connection(&self.conn, now);
+        if control.queue.gave_up(now) {
+            log::warn!(
+                "releasing capture: client {} does not confirm its input",
+                control.handle
+            );
+            return self.abandon_active(capture, Ending::GiveUp).await;
+        }
+        if control.queue.is_entered() {
+            control.drive(&self.conn, now).await;
+        }
+        #[cfg(any(target_os = "macos", windows))]
+        if self.pending_drop.is_some() && control.all_applied() {
+            let target = DropTarget::Peer(control.handle, control.session, control.queue.serial());
+            if let Some(files) = self.pending_drop.take() {
+                let _ = self
+                    .event_tx
+                    .send(ICaptureEvent::FileDrop { files, target });
+            }
+        }
+        Ok(())
+    }
+
+    /// Deliver the rest of the controls that are over for the user, and finish
+    /// those that are done or given up. Works without a backend.
+    async fn drive_departing(&mut self, capture: Option<&InputCapture>, now: Instant) {
+        let stop_pending = capture.is_some_and(InputCapture::stop_pending);
+        let mut remaining = Vec::with_capacity(self.reliable.departing.len());
+        for mut departing in std::mem::take(&mut self.reliable.departing) {
+            if let Some(stopping) = &departing.stopping {
+                let overdue = now >= stopping.until;
+                if overdue {
+                    log::warn!(
+                        "capture did not report its end within {} ms",
+                        STOP_TIMEOUT.as_millis()
+                    );
+                }
+                if overdue || !stop_pending {
+                    departing.stopped(now);
+                }
+            }
+            let control = &mut departing.control;
+            if let (Some(capture), Some(before)) = (capture, control.recovered_before) {
+                if departing.stopping.is_some() {
+                    control.recovered = capture.recovered_key_releases().saturating_sub(before);
+                }
+            }
+            if departing.ending == Ending::Deliver {
+                control.check_connection(&self.conn, now);
+                if control.queue.gave_up(now) {
+                    departing.ending = Ending::GiveUp;
+                } else if control.queue.is_entered() {
+                    control.drive(&self.conn, now).await;
+                } else if departing.stopping.is_none() {
+                    // Nothing was ever sent, so there is nothing to wait for.
+                    departing.ending = Ending::GiveUp;
+                }
+            }
+            let done = departing.control.queue.is_done();
+            if departing.stopping.is_some() || (departing.ending == Ending::Deliver && !done) {
+                remaining.push(departing);
+            } else {
+                self.finish_control(departing, now);
+            }
+        }
+        self.reliable.departing = remaining;
+
+        for mut farewell in std::mem::take(&mut self.reliable.farewells) {
+            if now >= farewell.until {
+                continue;
+            }
+            if now >= farewell.next {
+                farewell.next = now + FAREWELL_INTERVAL;
+                if let Some(session) = self.conn.current_session(farewell.handle) {
+                    let leave = ProtoEvent::InputLeave {
+                        serial: farewell.serial,
+                        mode: LEAVE_HANDOVER,
+                        last_seq: farewell.last_seq,
+                    };
+                    let sent = self.conn.send_on_session(leave, farewell.handle, session);
+                    if let Err(e) = sent.await {
+                        log::debug!("InputLeave to client {} not sent: {e}", farewell.handle);
+                    }
+                }
+            }
+            self.reliable.farewells.push(farewell);
+        }
+    }
+
+    /// The one place where a control ends: writes its summary and reports what
+    /// was not delivered.
+    fn finish_control(&mut self, departing: Departing, now: Instant) {
+        let Departing {
+            control, ending, ..
+        } = departing;
+        let (handle, serial) = (control.handle, control.queue.serial());
+        let stats = control.queue.finish();
+        log::info!(
+            "handover {serial} to client {handle}: {stats} recovered={}",
+            control.recovered
+        );
+        if ending == Ending::GiveUp {
+            self.reliable.farewells.push(Farewell {
+                handle,
+                serial,
+                last_seq: stats.applied,
+                next: now,
+                until: now + FAREWELL_TIME,
+            });
+        }
+        if stats.undelivered > 0 {
+            let count = stats.undelivered;
+            let _ = self
+                .event_tx
+                .send(ICaptureEvent::InputUndelivered { handle, count });
+        }
+    }
+
+    /// The `Hello` of a new session with `handle` arrived.
+    fn resume_departing(&mut self, handle: CaptureHandle, session: ConnectionSession) {
+        let reliable = self.is_reliable(handle, session);
+        let fingerprint = self.conn.peer_fingerprint(handle);
+        for departing in &mut self.reliable.departing {
+            let control = &mut departing.control;
+            if departing.ending == Ending::Deliver
+                && control.handle == handle
+                && control.session != session
+                && !control.resume(session, reliable, fingerprint.clone(), Instant::now())
+            {
+                departing.ending = Ending::Silent;
+            }
+        }
+    }
+
+    /// As [`Self::resume_departing`] for the computer being controlled. If the
+    /// control can't go on, `active_session` stays behind and the caller
+    /// releases, as with older peers.
+    fn resume_active(&mut self, handle: CaptureHandle, session: ConnectionSession) {
+        let reliable = self.is_reliable(handle, session);
+        let fingerprint = self.conn.peer_fingerprint(handle);
+        let now = Instant::now();
+        let Some(control) = self
+            .reliable
+            .active
+            .as_mut()
+            .filter(|c| c.handle == handle && c.session != session)
+        else {
+            return;
+        };
+        if !control.resume(session, reliable, fingerprint, now) {
+            return;
+        }
+        self.active_session = Some(session);
+        if let Some((_, generation, _)) = self.modeling_disabled_for.as_mut() {
+            *generation = session;
+        }
+        if let Some(exits) = self.grid.pending_exit_edges.as_mut() {
+            // Announced again under the same number: the confirmation shows
+            // that the pointer has its way back there. The connection may
+            // still be losing packets, so the peer gets as long for it as for
+            // any other sign of life.
+            exits.session = session;
+            exits.acked = false;
+            exits.since = now + (GIVE_UP_AFTER - EXIT_ACK_TIMEOUT);
+        }
+        self.event_tx
+            .send(ICaptureEvent::ControlResumed(handle))
+            .expect("channel closed");
+    }
+
+    /// Await `work` while the rest of earlier controls is being delivered.
+    async fn deliver_during<T>(&mut self, work: impl Future<Output = T>) -> T {
+        let mut work = std::pin::pin!(work);
+        while !self.reliable.is_idle() {
+            self.drive_departing(None, Instant::now()).await;
+            let wakeup = self.reliable.next_wakeup();
+            tokio::select! {
+                result = &mut work => return result,
+                event = self.conn.recv() => self.forward_without_backend(event),
+                _ = wait_until(wakeup) => {}
+            }
+        }
+        work.await
+    }
+
+    /// The session loop has ended: take over the input up to the end of the
+    /// capture that was just released.
+    async fn collect_trailing(&mut self, capture: &mut InputCapture) {
+        let deadline = tokio::time::Instant::now() + STOP_TIMEOUT;
+        while self.reliable.departing.iter().any(|d| d.stopping.is_some()) && capture.stop_pending()
+        {
+            let Ok(Some(Ok((barrier, event)))) =
+                tokio::time::timeout_at(deadline, capture.next()).await
+            else {
+                break;
+            };
+            self.reliable.take_trailing(barrier, &event, Instant::now());
+        }
+        self.reliable.end_stopping(Instant::now());
+    }
+
+    /// The application quits: a last, short chance for what is on its way.
+    async fn finish_departing(&mut self) {
+        let deadline = Instant::now() + EXIT_TIMEOUT;
+        loop {
+            let now = Instant::now();
+            self.drive_departing(None, now).await;
+            let waiting = |d: &Departing| d.control.connected;
+            if now >= deadline || !self.reliable.departing.iter().any(waiting) {
+                break;
+            }
+            let wakeup = self
+                .reliable
+                .next_wakeup()
+                .map_or(deadline, |at| at.min(deadline));
+            tokio::select! {
+                event = self.conn.recv() => self.forward_without_backend(event),
+                _ = wait_until(Some(wakeup)) => {}
+            }
+        }
+        for departing in std::mem::take(&mut self.reliable.departing) {
+            self.finish_control(departing, Instant::now());
+        }
+    }
+
     async fn release_peer_buttons(
         &mut self,
         handle: CaptureHandle,
@@ -3397,6 +4299,7 @@ impl CaptureTask {
         if self.lock_recovery_client == Some(handle) {
             self.lock_recovery_client = None;
         }
+        self.reliable.forget(handle);
         self.grid.peer_settings.remove(&handle);
         self.grid.cooldown.remove(&handle);
         // A retarget away from a removed computer must not fall back to it.
@@ -3487,8 +4390,6 @@ impl CaptureTask {
                 log::info!(
                     "client {cool} did not take over; cooling it down and returning to client {prev}"
                 );
-                // It may have taken over and only the Ack got lost.
-                self.leave_active_peer().await;
                 let routable = self.routable_set();
                 if self.conn.current_session(prev) != Some(prev_session)
                     || !routable.contains(&prev)
@@ -3497,6 +4398,8 @@ impl CaptureTask {
                     log::info!("releasing capture: client {prev} is gone as well");
                     return self.release_capture(capture).await;
                 }
+                // It may have taken over and only the Ack got lost.
+                self.leave_active_peer().await;
                 let (enter, exits) = self.enter_fallback(
                     (cool, cool_until),
                     (prev, prev_session),
@@ -3821,6 +4724,7 @@ mod command_ctrl_tests {
                 grab_handle: active_client,
                 ..Default::default()
             },
+            reliable: Default::default(),
         };
         (task, event_rx)
     }
@@ -5380,5 +6284,1052 @@ mod multihop_tests {
                 ..
             })
         ));
+    }
+}
+
+/// Reliable input of the controlling computer (feature 007): the real session
+/// loop with a scripted capture backend, against peers that answer over UDP
+/// with the real receiving state machine.
+#[cfg(test)]
+mod reliable_tests {
+    use super::command_ctrl_tests::capture_task_with_events;
+    use super::*;
+    use crate::client::ClientManager;
+    use crate::reliable_input::ReceiveLog;
+    use futures::FutureExt;
+    use roamkey_ipc::arrangement::Cell as GridCell;
+    use roamkey_proto::{InputFrame, PROTOCOL_CAPABILITIES};
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use tokio::net::UdpSocket;
+
+    const OLDER: u32 = PROTOCOL_CAPABILITIES & !CAP_RELIABLE_INPUT_V1;
+
+    /// Runs a session with `script` on the capture side.
+    struct Rig {
+        task: CaptureTask,
+        events: Receiver<ICaptureEvent>,
+        requests: Sender<CaptureRequest>,
+        clients: ClientManager,
+        capture: InputCapture,
+        dir: PathBuf,
+    }
+
+    impl Rig {
+        async fn new(name: &str, script: &str) -> Self {
+            static ENVIRONMENT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+            let dir = std::env::temp_dir().join(format!("rk007-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("script");
+            let script = script.replace("$DIR", dir.to_str().unwrap());
+            std::fs::write(&path, script).unwrap();
+            let capture = {
+                let _guard = ENVIRONMENT.lock().await;
+                std::env::set_var("ROAMKEY_DUMMY_SCRIPT", &path);
+                let capture = InputCapture::new(Some(input_capture::Backend::Dummy)).await;
+                std::env::remove_var("ROAMKEY_DUMMY_SCRIPT");
+                capture.unwrap()
+            };
+            let (mut task, events) = capture_task_with_events(None);
+            let (requests, request_rx) = channel();
+            task.request_rx = request_rx;
+            let clients = ClientManager::default();
+            let names = ["roamkey-reliable-test".to_owned()];
+            let cert = webrtc_dtls::crypto::Certificate::generate_self_signed(names).unwrap();
+            task.conn = RoamKeyConnection::new(cert, clients.clone(), Default::default());
+            *task.release_bind.borrow_mut() =
+                vec![scancode::Linux::KeyF11, scancode::Linux::KeyF12];
+            Self {
+                task,
+                events,
+                requests,
+                clients,
+                capture,
+                dir,
+            }
+        }
+
+        async fn peer(&mut self, capabilities: u32) -> Peer {
+            let handle = self.clients.add_client();
+            let mut peer = Peer {
+                handle,
+                clients: self.clients.clone(),
+                conn: self.task.conn.sender_clone(),
+                socket: UdpSocket::bind("127.0.0.1:0").await.unwrap(),
+                capabilities,
+                confirm_enter: true,
+                execute: true,
+                lose: 0,
+                serial: 0,
+                log: None,
+                frames: 0,
+                events: Vec::new(),
+                left: None,
+                kinds: Vec::new(),
+            };
+            // Otherwise the script may be faster than the Hello.
+            let session = peer.connect().await;
+            self.task
+                .peer_capabilities
+                .insert((handle, session), capabilities);
+            peer
+        }
+
+        async fn barrier(&mut self, peer: &Peer, pos: Position) {
+            let barrier =
+                self.task
+                    .add_capture(peer.handle, pos, CaptureType::Default, false, None);
+            self.capture.create(barrier, pos).await.unwrap();
+        }
+
+        /// Run the session until `scenario` is over.
+        async fn run<T>(&mut self, scenario: impl Future<Output = T>) -> T {
+            tokio::select! {
+                result = self.task.do_capture_session(&mut self.capture) => {
+                    panic!("the session ended: {result:?}")
+                }
+                result = tokio::time::timeout(Duration::from_secs(15), scenario) => {
+                    result.expect("the scenario takes too long")
+                }
+            }
+        }
+
+        fn go(&self) -> impl Fn(&str) + use<> {
+            let dir = self.dir.clone();
+            move |name| std::fs::write(dir.join(name), "").unwrap()
+        }
+
+        fn events(&mut self) -> Vec<ICaptureEvent> {
+            std::iter::from_fn(|| self.events.recv().now_or_never().flatten()).collect()
+        }
+
+        fn undelivered(&mut self) -> Vec<(CaptureHandle, u64)> {
+            self.events()
+                .iter()
+                .filter_map(|event| match event {
+                    ICaptureEvent::InputUndelivered { handle, count } => Some((*handle, *count)),
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
+    impl Drop for Rig {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    struct Peer {
+        handle: CaptureHandle,
+        clients: ClientManager,
+        conn: RoamKeyConnection,
+        socket: UdpSocket,
+        capabilities: u32,
+        confirm_enter: bool,
+        /// Whether input is executed, and so confirmed.
+        execute: bool,
+        /// Input frames to lose from now on.
+        lose: usize,
+        serial: u32,
+        log: Option<ReceiveLog>,
+        frames: usize,
+        /// Executed input.
+        events: Vec<Event>,
+        left: Option<u64>,
+        /// Tags of everything received, without repetitions in a row.
+        kinds: Vec<u8>,
+    }
+
+    impl Peer {
+        async fn connect(&mut self) -> ConnectionSession {
+            let session = self.open().await;
+            self.say_hello();
+            session
+        }
+
+        /// The new connection stands, but the `Hello` is still on its way.
+        async fn open(&mut self) -> ConnectionSession {
+            self.socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            let addr = self.socket.local_addr().unwrap();
+            let sender = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            sender.connect(addr).await.unwrap();
+            let session = self
+                .conn
+                .open_test_session(self.handle, addr, Arc::new(sender))
+                .await;
+            session
+        }
+
+        fn say_hello(&self) {
+            self.answer(ProtoEvent::Hello {
+                magic: roamkey_proto::PROTOCOL_MAGIC,
+                commit: *b"deadbeef",
+                capabilities: self.capabilities,
+            });
+        }
+
+        async fn disconnect(&self) {
+            self.conn.close_test_session(self.handle).await;
+        }
+
+        fn answer(&self, event: ProtoEvent) {
+            self.conn.receive_in_test(self.handle, event);
+        }
+
+        fn confirm_enter(&mut self) {
+            self.confirm_enter = true;
+            self.log = Some(ReceiveLog::new(self.serial, Instant::now()));
+            self.answer(ProtoEvent::HandoverAck {
+                serial: self.serial,
+                warp: HandoverWarpStatus::Applied,
+            });
+        }
+
+        /// Answer until `done`, or for `time`.
+        async fn serve(&mut self, time: Duration, done: impl Fn(&Peer) -> bool) {
+            let deadline = tokio::time::Instant::now() + time;
+            while !done(self) {
+                let mut buf = [0; 2048];
+                let received = tokio::time::timeout_at(deadline, self.socket.recv(&mut buf));
+                let Ok(len) = received.await else { return };
+                self.receive(&buf[..len.unwrap()]);
+            }
+        }
+
+        /// As [`Self::serve`], but `done` has to happen.
+        async fn until(&mut self, what: &str, done: impl Fn(&Peer) -> bool) {
+            self.serve(Duration::from_secs(8), &done).await;
+            assert!(done(self), "{what} did not happen");
+        }
+
+        fn receive(&mut self, bytes: &[u8]) {
+            if self.kinds.last() != Some(&bytes[0]) {
+                self.kinds.push(bytes[0]);
+            }
+            let event = roamkey_proto::decode_input_frame(bytes)
+                .or_else(|_| roamkey_proto::decode_fixed_event(bytes))
+                .unwrap();
+            match event {
+                ProtoEvent::HandoverEnter { serial, .. } => {
+                    if serial > self.serial {
+                        self.serial = serial;
+                        self.left = None;
+                    }
+                    if self.confirm_enter && self.log.as_ref().is_none_or(|l| l.serial() != serial)
+                    {
+                        self.confirm_enter();
+                    }
+                }
+                ProtoEvent::ExitEdges { serial, rev, .. } => {
+                    self.answer(ProtoEvent::ExitEdgesAck { serial, rev });
+                }
+                ProtoEvent::InputFrame(frame) => self.frame(frame),
+                ProtoEvent::InputLeave {
+                    serial,
+                    mode,
+                    last_seq,
+                } => {
+                    match self.log.as_mut().filter(|log| log.serial() == serial) {
+                        Some(log) => {
+                            // Executed at once here, so there is nothing to void.
+                            let _ = log.leave(last_seq, mode, Instant::now());
+                        }
+                        None => self.answer(ProtoEvent::HandoverLeaveAck { serial }),
+                    }
+                    self.finish_leave();
+                }
+                ProtoEvent::HandoverInput { event, .. } => self.events.push(event),
+                ProtoEvent::HandoverLeave { serial, .. } => {
+                    self.left = Some(0);
+                    self.answer(ProtoEvent::HandoverLeaveAck { serial });
+                }
+                _ => {}
+            }
+        }
+
+        fn frame(&mut self, frame: InputFrame) {
+            self.frames += 1;
+            if self.lose > 0 {
+                self.lose -= 1;
+                return;
+            }
+            let Some(log) = self.log.as_mut().filter(|_| self.execute) else {
+                return;
+            };
+            let now = Instant::now();
+            if let Some(batch) = log.accept(frame, now, Some) {
+                if let Some((last, _)) = batch.numbered().last() {
+                    log.applied(batch.attempt, last, now);
+                }
+                self.events.extend(batch.events.into_iter().flatten());
+            }
+            if let Some(applied_seq) = log.poll_ack(now + Duration::from_millis(10)) {
+                let serial = log.serial();
+                self.answer(ProtoEvent::InputAck {
+                    serial,
+                    applied_seq,
+                });
+            }
+            self.finish_leave();
+        }
+
+        fn finish_leave(&mut self) {
+            if let Some(leave) = self.log.as_ref().and_then(ReceiveLog::leave_ready) {
+                let serial = self.log.take().unwrap().serial();
+                self.left = Some(leave.last_seq);
+                self.answer(ProtoEvent::HandoverLeaveAck { serial });
+            }
+        }
+
+        fn keys(&self) -> Vec<(u32, u8)> {
+            self.events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::Keyboard(KeyboardEvent::Key { key, state, .. }) => Some((*key, *state)),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn pressed(&self) -> Vec<u32> {
+            let presses = self.keys().into_iter().filter(|(_, state)| *state == 1);
+            presses.map(|(key, _)| key).collect()
+        }
+    }
+
+    fn type_keys(keys: impl IntoIterator<Item = u32>) -> String {
+        keys.into_iter()
+            .map(|key| format!("key {key} down\nkey {key} up\n"))
+            .collect()
+    }
+
+    async fn local<T>(test: impl Future<Output = T>) -> T {
+        tokio::task::LocalSet::new().run_until(test).await
+    }
+
+    const SECOND: Duration = Duration::from_secs(1);
+
+    #[tokio::test]
+    async fn lost_frames_are_repeated_without_further_input() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/leave\nrelease\n",
+                type_keys([30, 48])
+            );
+            let mut rig = Rig::new("lost", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.lose = 4;
+                peer.until("the last key", |p| p.keys().len() == 4).await;
+                go("leave");
+                peer.until("the end", |p| p.left.is_some()).await;
+                // The last answer has to get back.
+                peer.serve(Duration::from_millis(50), |_| false).await;
+            })
+            .await;
+            assert_eq!(peer.keys(), [(30, 1), (30, 0), (48, 1), (48, 0)]);
+            assert_eq!(peer.left, Some(5), "four keys and the cleared modifiers");
+            assert!(rig.undelivered().is_empty());
+            assert!(rig.task.reliable.is_idle());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn keys_typed_before_the_confirmation_arrive_in_order() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys(2..12));
+            let mut rig = Rig::new("early", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.confirm_enter = false;
+                peer.serve(Duration::from_millis(250), |_| false).await;
+                assert_eq!(peer.frames, 0, "nothing goes out before");
+                peer.confirm_enter();
+                peer.until("all keys", |p| p.keys().len() == 20).await;
+            })
+            .await;
+            assert_eq!(peer.pressed(), (2..12).collect::<Vec<_>>());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn input_up_to_the_end_of_the_capture_belongs_to_the_computer_left() {
+        local(async {
+            // The peer gives the control back; the backend stops 150 ms later.
+            let script = format!(
+                "stoplag 150\nwaitfile $DIR/go\nbegin left\n{}waitfile $DIR/tail\n{}wait 300\n{}\
+                 begin left\n{}",
+                type_keys([30]),
+                type_keys([48, 46]),
+                type_keys([18]),
+                type_keys([33]),
+            );
+            let mut rig = Rig::new("trailing", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the first key", |p| p.keys().len() == 2).await;
+                let serial = peer.serial;
+                peer.answer(ProtoEvent::HandoverLeave {
+                    serial,
+                    mode: LEAVE_RELEASE_ONLY,
+                });
+                peer.serve(Duration::from_millis(20), |_| false).await;
+                go("tail");
+                peer.until("the end", |p| p.left.is_some()).await;
+                assert_eq!(peer.pressed(), [30, 48, 46]);
+                assert_eq!(peer.left, Some(7));
+                // The next visit is a new control.
+                peer.until("the next visit", |p| p.pressed().contains(&33))
+                    .await;
+                assert!(peer.serial > serial);
+            })
+            .await;
+            assert_eq!(peer.pressed(), [30, 48, 46, 33], "18 was typed at home");
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_missing_end_of_the_capture_is_not_waited_for_long() {
+        local(async {
+            let script = "stoplag 60000\nwaitfile $DIR/go\nbegin left\nkey 30 down\n";
+            let mut rig = Rig::new("marker", script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the key", |p| p.keys().len() == 1).await;
+                let released = Instant::now();
+                peer.answer(ProtoEvent::HandoverLeave {
+                    serial: peer.serial,
+                    mode: LEAVE_RELEASE_ONLY,
+                });
+                peer.until("the end", |p| p.left.is_some()).await;
+                assert!(released.elapsed() >= STOP_TIMEOUT);
+                assert!(released.elapsed() < STOP_TIMEOUT * 2);
+            })
+            .await;
+            assert_eq!(peer.keys(), [(30, 1), (30, 0)], "released at the end");
+        })
+        .await;
+    }
+
+    /// Host – B – C in a row, both reachable from the right edge.
+    async fn row(name: &str, script: &str) -> (Rig, Peer, Peer) {
+        let mut rig = Rig::new(name, script).await;
+        let b = rig.peer(PROTOCOL_CAPABILITIES).await;
+        let c = rig.peer(PROTOCOL_CAPABILITIES).await;
+        rig.barrier(&b, Position::Right).await;
+        let table = RouteTable::from_cells([
+            (b.handle, GridCell::new(1, 0)),
+            (c.handle, GridCell::new(2, 0)),
+        ]);
+        rig.task.apply_routes(table, &|_| true);
+        (rig, b, c)
+    }
+
+    fn typing(keys: impl IntoIterator<Item = u32>) -> String {
+        keys.into_iter()
+            .map(|key| format!("key {key} down\nwait 4\nkey {key} up\nwait 4\n"))
+            .collect()
+    }
+
+    fn cross_to_c(b: &Peer) {
+        b.answer(ProtoEvent::EdgeExit {
+            serial: b.serial,
+            side: roamkey_proto::Position::Right,
+            fraction: Some(0.5),
+        });
+    }
+
+    #[tokio::test]
+    async fn crossing_to_the_next_computer_splits_the_keys_between_both() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin right\n{}", typing(2..50));
+            let (mut rig, mut b, mut c) = row("cross", &script).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                b.until("some keys", |p| p.pressed().len() >= 10).await;
+                b.lose = 2;
+                cross_to_c(&b);
+                tokio::join!(
+                    b.until("the end on B", |p| p.left.is_some()),
+                    c.until("the last key", |p| p.keys().last() == Some(&(49, 0))),
+                );
+            })
+            .await;
+            let (mut on_b, on_c) = (b.pressed(), c.pressed());
+            // Only a key held at that moment is pressed again on C.
+            if on_b.last() == on_c.first() {
+                on_b.pop();
+            }
+            assert!(!on_b.is_empty() && !on_c.is_empty());
+            on_b.extend(on_c);
+            assert_eq!(on_b, (2..50).collect::<Vec<_>>());
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn keys_for_a_computer_that_does_not_answer_go_to_the_previous_one() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin right\nwaitfile $DIR/type\n{}",
+                typing(2..12)
+            );
+            let (mut rig, mut b, mut c) = row("fallback", &script).await;
+            c.confirm_enter = false;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                b.until("the first visit", |p| p.log.is_some()).await;
+                cross_to_c(&b);
+                c.until("the enter request", |p| p.serial != 0).await;
+                go("type");
+                tokio::join!(
+                    b.until("all keys on B", |p| p.keys().len() == 20),
+                    c.serve(SECOND, |_| false),
+                );
+            })
+            .await;
+            assert_eq!(b.pressed(), (2..12).collect::<Vec<_>>());
+            assert!(c.keys().is_empty());
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_connection_restored_in_time_goes_on_where_it_broke() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/offline\n{}waitfile $DIR/back\n{}",
+                type_keys([30]),
+                type_keys(2..8),
+                type_keys([48]),
+            );
+            let mut rig = Rig::new("resume", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the first key", |p| p.keys().len() == 2).await;
+                let serial = peer.serial;
+                peer.disconnect().await;
+                go("offline");
+                tokio::time::sleep(3 * SECOND).await;
+                peer.connect().await;
+                peer.until("the keys typed meanwhile", |p| p.keys().len() == 14)
+                    .await;
+                go("back");
+                peer.until("further keys", |p| p.keys().len() == 16).await;
+                assert_eq!(peer.serial, serial, "never entered again");
+            })
+            .await;
+            assert_eq!(peer.pressed(), [30, 2, 3, 4, 5, 6, 7, 48]);
+            assert_eq!(peer.left, None);
+            assert_eq!(rig.task.active_client, Some(peer.handle));
+            let events = rig.events();
+            assert!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, ICaptureEvent::ControlResumed(h) if *h == peer.handle))
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn after_five_seconds_offline_the_user_is_told_how_many_keys_are_lost() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/offline\nkey 42 down\n{}",
+                type_keys([30]),
+                type_keys(2..9)
+            );
+            let mut rig = Rig::new("offline", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the first key", |p| p.keys().len() == 2).await;
+                peer.disconnect().await;
+                go("offline");
+                tokio::time::sleep(GIVE_UP_AFTER - SECOND / 2).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, Some(peer.handle), "not earlier");
+            rig.run(async {
+                tokio::time::sleep(SECOND).await;
+                // Too late: it is told to end the control, and gets no keys.
+                peer.connect().await;
+                peer.until("the end", |p| p.left.is_some()).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert_eq!(rig.undelivered(), [(peer.handle, 7)], "Shift doesn't count");
+            assert_eq!(peer.pressed(), [30]);
+            assert_eq!(peer.left, Some(2));
+        })
+        .await;
+    }
+
+    /// Types a key every 100 ms. The network goes after the first ten, which is
+    /// noticed 2.5 seconds later. Returns the moment it went.
+    async fn typing_while_the_network_goes(name: &str) -> (Rig, Peer, Instant) {
+        let keys: String = (0..80)
+            .map(|n| format!("key {0} down\nkey {0} up\nwait 100\n", 2 + n % 40))
+            .collect();
+        let mut rig = Rig::new(name, &format!("waitfile $DIR/go\nbegin left\n{keys}")).await;
+        let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+        rig.barrier(&peer, Position::Left).await;
+        let go = rig.go();
+        let gone = rig
+            .run(async {
+                go("go");
+                peer.until("some keys", |p| p.pressed().len() >= 10).await;
+                peer.serve(SECOND / 50, |_| false).await;
+                let gone = Instant::now();
+                tokio::time::sleep(SECOND * 5 / 2).await;
+                peer.disconnect().await;
+                gone
+            })
+            .await;
+        (rig, peer, gone)
+    }
+
+    async fn at(time: Instant) {
+        tokio::time::sleep_until(time.into()).await;
+    }
+
+    #[tokio::test]
+    async fn the_control_ends_5_seconds_after_the_network_went() {
+        local(async {
+            let (mut rig, peer, gone) = typing_while_the_network_goes("gone").await;
+            rig.run(at(gone + SECOND * 48 / 10)).await;
+            assert_eq!(rig.task.active_client, Some(peer.handle), "not earlier");
+            rig.run(at(gone + SECOND * 53 / 10)).await;
+            assert_eq!(rig.task.active_client, None);
+            let undelivered = rig.undelivered();
+            assert!(
+                matches!(undelivered[..], [(handle, 45..=52)] if handle == peer.handle),
+                "{undelivered:?}"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_network_gone_for_less_than_5_seconds_loses_nothing() {
+        local(async {
+            // Back after 4.5 seconds, and after 4.9 with a slow handshake.
+            for (name, back, hello) in [("back", 45, 45), ("late", 49, 54)] {
+                let (mut rig, mut peer, gone) = typing_while_the_network_goes(name).await;
+                rig.run(async {
+                    at(gone + SECOND * back / 10).await;
+                    peer.open().await;
+                    at(gone + SECOND * hello / 10).await;
+                    peer.say_hello();
+                    peer.until("all keys", |p| p.pressed().len() == 80).await;
+                })
+                .await;
+                assert_eq!(rig.task.active_client, Some(peer.handle));
+                let typed: Vec<_> = (0..80).map(|n| 2 + n % 40).collect();
+                assert_eq!(peer.pressed(), typed);
+                assert!(rig.undelivered().is_empty());
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn new_connections_that_break_again_do_not_extend_the_wait() {
+        local(async {
+            let (mut rig, mut peer, gone) = typing_while_the_network_goes("breaking").await;
+            rig.run(async {
+                for round in 0..8 {
+                    at(gone + SECOND * (30 + 4 * round) / 10).await;
+                    peer.open().await;
+                    tokio::time::sleep(SECOND / 5).await;
+                    peer.disconnect().await;
+                }
+            })
+            .await;
+            // 5 seconds, and one more at most if it was just connected then.
+            assert!(gone.elapsed() < SECOND * 62 / 10);
+            assert_eq!(rig.task.active_client, None);
+            assert_eq!(rig.undelivered().len(), 1);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_shortcut_works_at_once_while_offline() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/offline\n{}\
+                 key 87 down\nkey 88 down\nkey 88 down\nkey 88 up\nkey 87 up\n{}",
+                type_keys([30]),
+                type_keys([48]),
+                type_keys([46]),
+            );
+            let mut rig = Rig::new("chord", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the first key", |p| p.keys().len() == 2).await;
+                peer.disconnect().await;
+                go("offline");
+                tokio::time::sleep(SECOND / 4).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert!(!rig.capture.keys_pressed(&[scancode::Linux::KeyF12]));
+            // What was typed before is still delivered if the peer comes back.
+            rig.run(async {
+                peer.connect().await;
+                peer.until("the end", |p| p.left.is_some()).await;
+            })
+            .await;
+            assert_eq!(peer.pressed(), [30, 48, 87], "not the key ending the chord");
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn repeats_of_the_key_that_ends_the_chord_are_not_forwarded() {
+        local(async {
+            let script = "stoplag 100\nwaitfile $DIR/go\nbegin left\nwaitfile $DIR/type\n\
+                          key 87 down\nkey 88 down\nkey 88 up\nkey 88 down\nkey 30 down\nkey 30 up\n";
+            let mut rig = Rig::new("chord-tail", script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the visit", |p| p.log.is_some()).await;
+                tokio::time::sleep(SECOND / 20).await;
+                go("type");
+                peer.until("the end", |p| p.left.is_some()).await;
+            })
+            .await;
+            assert_eq!(peer.pressed(), [87, 30]);
+            assert_eq!(peer.keys().last(), Some(&(87, 0)));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_peer_that_lost_the_control_ends_it_at_once() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys([30, 48, 46]));
+            let mut rig = Rig::new("lost-ownership", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.execute = false;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("a frame", |p| p.frames > 5).await;
+                peer.answer(ProtoEvent::OwnershipLost {
+                    serial: peer.serial,
+                });
+                peer.serve(SECOND / 5, |_| false).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert!(rig.task.reliable.is_idle(), "nothing more to say to it");
+            assert_eq!(rig.undelivered(), [(peer.handle, 3)]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_peer_that_can_not_execute_input_gets_five_seconds() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys([30, 48]));
+            let mut rig = Rig::new("disabled", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            peer.execute = false;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("a frame", |p| p.frames > 0).await;
+                // As its Pong says when the permission is withdrawn. Input is
+                // still sent: the permission may come back.
+                peer.clients.set_alive(peer.handle, false);
+                let (frames, since) = (peer.frames, Instant::now());
+                peer.until("the end", |p| p.left.is_some()).await;
+                assert!(peer.frames > frames + 10);
+                assert!(since.elapsed() > GIVE_UP_AFTER - SECOND / 2);
+            })
+            .await;
+            assert_eq!(rig.undelivered(), [(peer.handle, 2)]);
+            assert_eq!(peer.left, Some(0), "nothing was executed");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_enter_request_that_is_never_confirmed_reports_its_keys() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}wait 300\nrelease\n",
+                type_keys([30, 48])
+            );
+            let mut rig = Rig::new("unconfirmed", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.confirm_enter = false;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.serve(SECOND, |_| false).await;
+            })
+            .await;
+            assert_eq!(rig.undelivered(), [(peer.handle, 2)]);
+            assert!(rig.task.reliable.is_idle(), "the peer confirmed the leave");
+            assert_eq!(peer.frames, 0);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_full_queue_ends_the_control() {
+        local(async {
+            let mut rig = Rig::new("full", "begin left\n").await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.execute = false;
+            rig.barrier(&peer, Position::Left).await;
+            rig.run(peer.until("the visit", |p| p.log.is_some())).await;
+            rig.run(tokio::time::sleep(SECOND / 20)).await;
+            let control = rig.task.reliable.active.as_mut().unwrap();
+            for i in 0..3000 {
+                for state in [1, 0] {
+                    let key = KeyboardEvent::Key {
+                        time: 0,
+                        key: 30 + i % 2,
+                        state,
+                    };
+                    control.push(&Event::Keyboard(key), Instant::now());
+                }
+            }
+            rig.run(peer.until("the end", |p| p.left.is_some())).await;
+            assert_eq!(rig.task.active_client, None);
+            assert_eq!(rig.undelivered(), [(peer.handle, 3000)]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_removed_peer_is_not_waited_for() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys([30]));
+            let mut rig = Rig::new("removed", &script).await;
+            let requests = rig.requests.clone();
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.execute = false;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("a frame", |p| p.frames > 2).await;
+                requests
+                    .send(CaptureRequest::PeerRemoved(peer.handle))
+                    .unwrap();
+                peer.disconnect().await;
+                tokio::time::sleep(SECOND / 5).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert!(rig.task.reliable.is_idle());
+            assert_eq!(rig.undelivered(), [(peer.handle, 1)]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_peer_that_comes_back_with_an_older_version_can_not_go_on() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\nwaitfile $DIR/offline\n{}",
+                type_keys([30, 48])
+            );
+            let mut rig = Rig::new("downgrade", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the visit", |p| p.log.is_some()).await;
+                tokio::time::sleep(SECOND / 20).await;
+                peer.disconnect().await;
+                go("offline");
+                tokio::time::sleep(SECOND / 5).await;
+                peer.capabilities = OLDER;
+                peer.connect().await;
+                tokio::time::sleep(SECOND / 5).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert_eq!(rig.undelivered(), [(peer.handle, 2)]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_older_peer_gets_input_the_old_way() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/leave\nrelease\n",
+                type_keys([30, 48])
+            );
+            let mut rig = Rig::new("older", &script).await;
+            let mut peer = rig.peer(OLDER).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("the keys", |p| p.keys().len() == 4).await;
+                assert!(peer.kinds.iter().all(|kind| *kind < 38));
+                go("leave");
+                peer.until("the end", |p| p.left.is_some()).await;
+                assert!(peer.kinds.iter().all(|kind| *kind < 38));
+            })
+            .await;
+            assert!(rig.task.reliable.is_idle());
+
+            // And loses the control with the connection.
+            let mut rig = Rig::new("older-lost", "begin left\nkey 30 down\n").await;
+            let mut peer = rig.peer(OLDER).await;
+            rig.barrier(&peer, Position::Left).await;
+            rig.run(async {
+                peer.until("the key", |p| p.keys().len() == 1).await;
+                peer.disconnect().await;
+                tokio::time::sleep(SECOND / 20).await;
+            })
+            .await;
+            assert_eq!(rig.task.active_client, None);
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
+    }
+
+    /// Coming back within the 5 seconds, a computer gets a second barrier at
+    /// the edge that is grabbing.
+    #[tokio::test]
+    async fn a_second_barrier_at_the_edge_does_not_double_the_input() {
+        local(async {
+            let script = format!(
+                "waitfile $DIR/go\nbegin left\n{}waitfile $DIR/type\n{}move 5 0\n{}",
+                type_keys([30]),
+                type_keys([48, 46]),
+                type_keys([32]),
+            );
+            let mut rig = Rig::new("two-barriers", &script).await;
+            let mut peer = rig.peer(OLDER).await;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            let requests = rig.requests.clone();
+            let handle = peer.handle;
+            rig.run(async {
+                go("go");
+                peer.until("the first key", |p| p.keys().len() == 2).await;
+                requests
+                    .send(CaptureRequest::Create(
+                        handle,
+                        Position::Left,
+                        CaptureType::Default,
+                        false,
+                        None,
+                    ))
+                    .unwrap();
+                tokio::time::sleep(SECOND / 10).await;
+                go("type");
+                peer.until("the last key", |p| p.keys().last() == Some(&(32, 0)))
+                    .await;
+            })
+            .await;
+            assert_eq!(peer.pressed(), [30, 48, 46, 32]);
+        })
+        .await;
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[tokio::test]
+    async fn dropped_files_follow_the_motion_before_them() {
+        local(async {
+            let mut rig = Rig::new("drop", "begin left\nmove 40 0\n").await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.execute = false;
+            rig.barrier(&peer, Position::Left).await;
+            rig.run(peer.until("the motion", |p| p.frames > 0)).await;
+            let files = input_capture::file_drag::Files::Local(vec!["/example".into()]);
+            rig.task.deliver_drop(peer.handle, files);
+            rig.run(peer.serve(SECOND / 10, |_| false)).await;
+            let dropped = |events: Vec<ICaptureEvent>| {
+                events
+                    .iter()
+                    .any(|e| matches!(e, ICaptureEvent::FileDrop { .. }))
+            };
+            assert!(!dropped(rig.events()));
+            peer.execute = true;
+            rig.run(async {
+                peer.until("the motion", |p| !p.events.is_empty()).await;
+                tokio::time::sleep(SECOND / 20).await;
+            })
+            .await;
+            assert!(dropped(rig.events()));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn quitting_gives_the_last_keys_a_chance() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys([30, 48]));
+            let mut rig = Rig::new("quit", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            rig.barrier(&peer, Position::Left).await;
+            peer.lose = 3;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.until("a lost frame", |p| p.frames >= 1).await;
+            })
+            .await;
+            rig.task.release_capture(&mut rig.capture).await.unwrap();
+            rig.task.collect_trailing(&mut rig.capture).await;
+            tokio::join!(
+                rig.task.finish_departing(),
+                peer.until("the end", |p| p.left.is_some())
+            );
+            assert_eq!(peer.pressed(), [30, 48]);
+            assert!(rig.undelivered().is_empty());
+        })
+        .await;
     }
 }

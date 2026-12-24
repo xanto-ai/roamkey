@@ -394,7 +394,6 @@ async fn libei_event_handler(
             .next()
             .await
             .ok_or(CaptureError::EndOfStream)??;
-        log::trace!("from ei: {ei_event:?}");
         let client = current_pos.get();
         handle_ei_event(ei_event, client, &context, &event_tx, &release_session).await?;
     }

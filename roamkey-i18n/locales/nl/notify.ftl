@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = “{ $name }” ondersteunt bestandsoverdracht nog niet. Toetsenbord, muis en het klembord voor tekst blijven werken.
 notify-peer-unsupported-no-name = De andere computer ondersteunt bestandsoverdracht nog niet. Toetsenbord, muis en het klembord voor tekst blijven werken.
 notify-unnamed-files = Bestanden
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } toetsaanslag is niet aangekomen op “{ $name }”. Controleer wat je daar hebt getypt.
+       *[other] { $count } toetsaanslagen zijn niet aangekomen op “{ $name }”. Controleer wat je daar hebt getypt.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } toetsaanslag is niet aangekomen op de andere computer. Controleer wat je daar hebt getypt.
+       *[other] { $count } toetsaanslagen zijn niet aangekomen op de andere computer. Controleer wat je daar hebt getypt.
+    }

@@ -42,7 +42,7 @@ use std::{
 };
 use tokio::sync::{
     Mutex,
-    mpsc::{self, Receiver, Sender},
+    mpsc::{self, Receiver, Sender, UnboundedSender},
     oneshot,
 };
 
@@ -198,6 +198,12 @@ struct InputCaptureState {
     /// between the callback's direct `Begin` channel and the producer's later
     /// `AutoRelease` lifecycle event.
     tap_recovery_pending: Option<TapRecovery>,
+    /// Edge of a released capture whose `Stopped` is not queued yet. Until
+    /// then no new capture may begin, or its input could get in front.
+    stop_unannounced: Option<Position>,
+    /// Held by the callback from before it lets go of this state until its
+    /// events are queued, so the producer can wait for them.
+    forwarding: Arc<Mutex<()>>,
     /// position where the cursor was captured
     enter_position: Option<CGPoint>,
     /// bounds of the input capture area
@@ -323,6 +329,8 @@ impl InputCaptureState {
             cursor_hidden: false,
             tap_recovery_generation: 0,
             tap_recovery_pending: None,
+            stop_unannounced: None,
+            forwarding: Arc::default(),
             enter_position: None,
             bounds: Bounds::default(),
             display_layout: DisplayLayout::default(),
@@ -337,6 +345,11 @@ impl InputCaptureState {
             &mut self.tap_recovery_generation,
             &mut self.tap_recovery_pending,
         )
+    }
+
+    /// Whether the end of the previous capture has been reported.
+    fn may_begin(&self) -> bool {
+        self.tap_recovery_pending.is_none() && self.stop_unannounced.is_none()
     }
 
     fn crossed(&mut self, event: &CGEvent) -> Option<Position> {
@@ -468,7 +481,12 @@ impl InputCaptureState {
                     "[release-warp] handle_producer_event Release: current_pos={:?} warp_target={warp_target:?}",
                     self.current_pos
                 );
-                if self.current_pos.take().is_some() {
+                let released = self.current_pos.take();
+                // Answer every release, also when the capture had already
+                // ended by itself. The edge does not matter then: the wrapper
+                // knows which capture it released.
+                self.stop_unannounced = Some(released.unwrap_or(Position::Left));
+                if released.is_some() {
                     // We hold the callback's state mutex for this whole
                     // transition, so clearing ownership first prevents any
                     // later callback from swallowing input. Warp while the
@@ -677,6 +695,28 @@ fn host_input_transition(
     Some((next, active_clients.iter().copied().collect()))
 }
 
+/// Queue `Stopped` for a capture that was just released. The callback decides
+/// what is captured while it holds the state but queues it after letting go,
+/// so wait for what it is still queueing.
+async fn announce_stop(
+    state: &Mutex<InputCaptureState>,
+    event_tx: &Sender<(Position, CaptureEvent)>,
+) {
+    let (pos, forwarding) = {
+        let state = state.lock().await;
+        let Some(pos) = state.stop_unannounced else {
+            return;
+        };
+        (pos, Arc::clone(&state.forwarding))
+    };
+    // Not kept while sending: a full queue must not stall the callback.
+    drop(forwarding.lock().await);
+    if event_tx.send((pos, CaptureEvent::Stopped)).await.is_err() {
+        log::debug!("outer capture task exited before the release was completed");
+    }
+    state.lock().await.stop_unannounced = None;
+}
+
 async fn publish_host_input_state(
     event_tx: &Sender<(Position, CaptureEvent)>,
     positions: Vec<Position>,
@@ -841,7 +881,7 @@ fn get_events(
         let code = ev.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
         match KeyMap::from_key_mapping(KeyMapping::Mac(code as u16)) {
             Ok(k) => Ok(k.evdev as u32),
-            Err(()) => Err(CaptureError::KeyMapError(code)),
+            Err(()) => Err(CaptureError::KeyMapError),
         }
     }
 
@@ -1103,7 +1143,7 @@ fn is_external_input(event: &CGEvent) -> bool {
 
 fn event_tap_callback(
     client_state: Arc<Mutex<InputCaptureState>>,
-    notify_tx: Sender<ProducerEvent>,
+    notify_tx: UnboundedSender<ProducerEvent>,
     event_tx: Sender<(Position, CaptureEvent)>,
     tap_mach_port_cb: Arc<OnceLock<usize>>,
 ) -> impl Fn(CGEventTapProxy, CGEventType, &CGEvent) -> CallbackResult + Send {
@@ -1159,11 +1199,9 @@ fn event_tap_callback(
             // Never block the producer while holding its state mutex: it must
             // acquire the same lock to turn this event into AutoRelease.
             drop(state);
-            notify_tx
-                .blocking_send(producer_event)
-                .unwrap_or_else(|error| {
-                    log::error!("failed to send CGEventTap-disabled notification: {error}");
-                });
+            notify_tx.send(producer_event).unwrap_or_else(|error| {
+                log::error!("failed to send CGEventTap-disabled notification: {error}");
+            });
 
             // Re-enable last so no racing callback observes the stale capture
             // state and so the producer cleanup is already queued if Quartz
@@ -1186,6 +1224,8 @@ fn event_tap_callback(
             file_drag::cancel();
             if let Some(pos) = state.current_pos.take() {
                 state.retry_show_cursor_if_unowned("external input takeover");
+                let forwarding = Arc::clone(&state.forwarding);
+                let _forwarding = forwarding.blocking_lock();
                 drop(state);
                 // Share the ordered queue with Begin; tell the upper layer to clear peer keys without moving the cursor back.
                 log::info!("external input took over this machine, ending forwarding to {pos:?}");
@@ -1213,6 +1253,8 @@ fn event_tap_callback(
                         let point = cg_ev.location();
                         (point.x, point.y)
                     });
+                    let forwarding = Arc::clone(&state.forwarding);
+                    let _forwarding = forwarding.blocking_lock();
                     drop(state);
                     let _ = event_tx
                         .blocking_send((pos, CaptureEvent::FileDrop { files, local_point }));
@@ -1256,7 +1298,7 @@ fn event_tap_callback(
         } else if matches!(
             event_type,
             CGEventType::MouseMoved | CGEventType::LeftMouseDragged
-        ) && state.tap_recovery_pending.is_none()
+        ) && state.may_begin()
         {
             // Did we cross a barrier?
             if let Some(new_pos) = state.crossed(cg_ev) {
@@ -1296,8 +1338,7 @@ fn event_tap_callback(
                 let required_modifier = state.crossing_modifiers.get(&new_pos).copied();
                 if !crossing_preflight_allows(required_modifier, cg_ev.get_flags()) {
                     log::debug!(
-                        "crossing preflight blocked {new_pos:?}: {:?} is not held",
-                        required_modifier.expect("checked above")
+                        "crossing preflight blocked {new_pos:?}: required modifier not held"
                     );
                 } else if is_screen_locked() {
                     log::info!("host screen locked; suppressing cross to {new_pos:?}");
@@ -1346,6 +1387,14 @@ fn event_tap_callback(
         }
 
         if let Some(pos) = capture_position {
+            // Sending may block. The producer needs the state to handle what
+            // the capture task asks for, and that task is the one to empty the
+            // queue, so do not hold the state meanwhile. `_forwarding` keeps
+            // these events in front of the `Stopped` of a release that gets
+            // in between.
+            let forwarding = Arc::clone(&state.forwarding);
+            let _forwarding = forwarding.blocking_lock();
+            drop(state);
             for e in res_events {
                 // This callback runs on the kernel's event-delivery
                 // thread: time spent here delays input for the whole
@@ -1373,7 +1422,8 @@ fn event_tap_callback(
                         ) {
                             log::debug!("forwarding channel full — dropping pointer-motion sample");
                         } else {
-                            log::warn!("forwarding channel full — blocking to preserve {e}");
+                            // Not the event itself: it may be a key press.
+                            log::warn!("forwarding channel full — blocking to preserve an event");
                             // Closed only happens on shutdown; ignore.
                             let _ = event_tx.blocking_send((pos, e));
                         }
@@ -1395,7 +1445,7 @@ fn event_tap_callback(
 
 fn create_event_tap<'a>(
     client_state: Arc<Mutex<InputCaptureState>>,
-    notify_tx: Sender<ProducerEvent>,
+    notify_tx: UnboundedSender<ProducerEvent>,
     event_tx: Sender<(Position, CaptureEvent)>,
 ) -> Result<(CGEventTap<'a>, Arc<OnceLock<usize>>), MacosCaptureCreationError> {
     // Shared slot for the tap's mach port pointer. Stored as `usize`
@@ -1494,7 +1544,7 @@ fn paste_hook_swallows(event_type: CGEventType, event: &CGEvent) -> bool {
         return false;
     }
     PASTE_KEY_UP_PENDING.store(true, Ordering::SeqCst);
-    log::info!("intercepted ⌘V for pending clipboard file offer");
+    log::info!("intercepted a paste for a pending clipboard file offer");
     true
 }
 
@@ -1505,7 +1555,7 @@ fn is_roamkey_keep_awake_event(event: &CGEvent) -> bool {
 fn event_tap_thread(
     client_state: Arc<Mutex<InputCaptureState>>,
     event_tx: Sender<(Position, CaptureEvent)>,
-    notify_tx: Sender<ProducerEvent>,
+    notify_tx: UnboundedSender<ProducerEvent>,
     ready: std::sync::mpsc::Sender<Result<CFRunLoop, MacosCaptureCreationError>>,
     exit: oneshot::Sender<()>,
 ) {
@@ -1616,7 +1666,7 @@ fn event_tap_thread(
         // Reclaim the leaked sender Box so we don't leak a tokio
         // channel sender on every capture create/destroy cycle.
         drop(Box::from_raw(
-            display_user_info as *mut Sender<ProducerEvent>,
+            display_user_info as *mut UnboundedSender<ProducerEvent>,
         ));
 
         // Tear down the screen-unlock observer and reclaim its
@@ -1679,7 +1729,7 @@ fn is_screen_locked() -> bool {
 /// event-tap thread, used only by the callback on the same thread —
 /// never crosses thread boundaries, so no Send/Sync needed.
 struct PowerCtx {
-    sender: Sender<ProducerEvent>,
+    sender: UnboundedSender<ProducerEvent>,
     root_port: u32,
 }
 
@@ -1723,7 +1773,7 @@ extern "C" fn power_callback(
             // the sleep window) — e.g. clamshell-disconnect →
             // lid-open transitions.
             log::info!("system woke from sleep; refreshing display bounds");
-            if let Err(e) = ctx.sender.blocking_send(ProducerEvent::DisplayReconfigured) {
+            if let Err(e) = ctx.sender.send(ProducerEvent::DisplayReconfigured) {
                 log::warn!("failed to post wake → DisplayReconfigured: {e}");
             }
         }
@@ -1745,13 +1795,13 @@ extern "C" fn display_reconfiguration_callback(_display: u32, flags: u32, user_i
     if user_info.is_null() {
         return;
     }
-    // SAFETY: user_info is a Box::into_raw of Sender<ProducerEvent>
+    // SAFETY: user_info is a Box::into_raw of UnboundedSender<ProducerEvent>
     // owned by `event_tap_thread`. It's valid for the lifetime of
     // that thread; the registration is removed before the box is
     // freed. The callback only fires while the run loop is running
     // on that thread, so we know the box is live here.
-    let sender = unsafe { &*(user_info as *const Sender<ProducerEvent>) };
-    if let Err(e) = sender.blocking_send(ProducerEvent::DisplayReconfigured) {
+    let sender = unsafe { &*(user_info as *const UnboundedSender<ProducerEvent>) };
+    if let Err(e) = sender.send(ProducerEvent::DisplayReconfigured) {
         log::warn!("failed to notify display reconfiguration: {e}");
     }
 }
@@ -1763,7 +1813,7 @@ extern "C" fn display_reconfiguration_callback(_display: u32, flags: u32, user_i
 /// thread's run loop — never crosses threads after construction.
 struct UnlockObserverCtx {
     tap_mach_port: Arc<OnceLock<usize>>,
-    sender: Sender<ProducerEvent>,
+    sender: UnboundedSender<ProducerEvent>,
 }
 
 /// CFNotificationCenter callback for `com.apple.screenIsUnlocked`.
@@ -1792,7 +1842,7 @@ extern "C" fn screen_unlocked_callback(
         Some(&port) => {
             log::info!("screen unlocked — re-enabling CGEventTap");
             unsafe { CGEventTapEnable(port as *mut c_void, true) };
-            if let Err(e) = ctx.sender.blocking_send(ProducerEvent::ScreenUnlocked) {
+            if let Err(e) = ctx.sender.send(ProducerEvent::ScreenUnlocked) {
                 log::warn!("failed to publish screen-unlocked transition: {e}");
             }
         }
@@ -1802,7 +1852,7 @@ extern "C" fn screen_unlocked_callback(
 
 pub struct MacOSInputCapture {
     event_rx: Receiver<(Position, CaptureEvent)>,
-    notify_tx: Sender<ProducerEvent>,
+    notify_tx: UnboundedSender<ProducerEvent>,
     run_loop: CFRunLoop,
 }
 
@@ -1819,7 +1869,11 @@ impl MacOSInputCapture {
         // samples or blocking the callback.
         let (event_tx, event_rx) = mpsc::channel(1024);
         let lifecycle_event_tx = event_tx.clone();
-        let (notify_tx, mut notify_rx) = mpsc::channel(32);
+        // Unbounded, so that the capture task never waits for the task below.
+        // That one may itself be waiting for room in the event channel, which
+        // only the capture task makes: with a bound here all three could wait
+        // for each other. Requests are few, they follow user actions.
+        let (notify_tx, mut notify_rx) = mpsc::unbounded_channel();
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let (tap_exit_tx, mut tap_exit_rx) = oneshot::channel();
 
@@ -1890,6 +1944,7 @@ impl MacOSInputCapture {
                         });
                         let auto_release = outcome.auto_release;
                         drop(capture_state);
+                        announce_stop(&state, &lifecycle_event_tx).await;
                         if let Some(pos) = auto_release {
                             if lifecycle_event_tx
                                 .send((pos, CaptureEvent::AutoRelease))
@@ -2132,7 +2187,7 @@ mod event_tap_tests {
         let mut state = InputCaptureState::new().unwrap();
         state.current_pos = Some(Position::Right);
         let state = Arc::new(Mutex::new(state));
-        let (notify_tx, _notifications) = mpsc::channel(1);
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(1);
         let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
         let event = mouse_event(CGEventType::MouseMoved, external_pid());
@@ -2155,7 +2210,7 @@ mod event_tap_tests {
         state.active_clients.insert(Position::Left);
         state.display_layout = DisplayLayout::new([(0, 0, 1920, 1080)]);
         let state = Arc::new(Mutex::new(state));
-        let (notify_tx, mut notifications) = mpsc::channel(8);
+        let (notify_tx, mut notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
         let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
 
@@ -2202,7 +2257,7 @@ mod event_tap_tests {
     #[test]
     fn external_keyboard_modifiers_and_scroll_can_each_take_over_first() {
         let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
-        let (notify_tx, _notifications) = mpsc::channel(8);
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
         let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
         for kind in [
@@ -2238,7 +2293,7 @@ mod event_tap_tests {
     #[test]
     fn ordinary_input_still_forwards_and_disconnect_restores_local_clicks() {
         let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
-        let (notify_tx, _notifications) = mpsc::channel(8);
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
         let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
         for pos in [Position::Right, Position::Left] {
@@ -2296,6 +2351,115 @@ mod event_tap_tests {
             ));
             assert!(events.try_recv().is_err());
         }
+    }
+
+    /// The callback has swallowed an event that becomes two, and has queued
+    /// neither when the release is handled.
+    #[tokio::test]
+    async fn stopped_is_queued_behind_input_the_callback_is_still_sending() {
+        const PATIENCE: Duration = Duration::from_secs(5);
+        let mut state = InputCaptureState::new().unwrap();
+        state.current_pos = Some(Position::Right);
+        let state = Arc::new(Mutex::new(state));
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
+        let (event_tx, mut events) = mpsc::channel(1);
+        let filler = CaptureEvent::HostInputState(HostInputState::Unlocked);
+        event_tx
+            .try_send((Position::Right, filler.clone()))
+            .unwrap();
+
+        let callback =
+            event_tap_callback(state.clone(), notify_tx, event_tx.clone(), Arc::default());
+        let forwarding = state.lock().await.forwarding.clone();
+        let tap = thread::spawn(move || {
+            const LEFT_SHIFT: u16 = 56;
+            let source = CGEventSource::new(CGEventSourceStateID::Private).unwrap();
+            let event = CGEvent::new_keyboard_event(source, LEFT_SHIFT, true).unwrap();
+            event.set_type(CGEventType::FlagsChanged);
+            assert!(matches!(
+                callback(std::ptr::null(), event.get_type(), &event),
+                CallbackResult::Drop
+            ));
+        });
+        while forwarding.try_lock().is_ok() {
+            tokio::task::yield_now().await;
+        }
+
+        // The callback blocks, but not with the state in its hands.
+        let mut capture = tokio::time::timeout(PATIENCE, state.lock())
+            .await
+            .expect("state is available");
+        capture
+            .handle_producer_event(ProducerEvent::Release { warp_target: None })
+            .await
+            .unwrap();
+        assert_eq!(capture.current_pos, None);
+        assert!(!capture.may_begin(), "nothing begins before the marker");
+        drop(capture);
+
+        let drain = async {
+            let mut got = vec![];
+            while got.last() != Some(&CaptureEvent::Stopped) {
+                // Let both sides queue up for the next free place.
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                got.push(events.recv().await.unwrap().1);
+            }
+            got
+        };
+        let ((), got) = tokio::time::timeout(PATIENCE, async {
+            tokio::join!(announce_stop(&state, &event_tx), drain)
+        })
+        .await
+        .expect("no deadlock");
+        assert_eq!(got[0], filler);
+        assert!(matches!(
+            got[1..],
+            [
+                CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { .. })),
+                CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Modifiers { .. })),
+                CaptureEvent::Stopped,
+            ]
+        ));
+        assert!(state.lock().await.may_begin());
+        tap.join().unwrap();
+        assert!(events.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_release_without_a_capture_is_answered_too() {
+        let state = Mutex::new(InputCaptureState::new().unwrap());
+        let (event_tx, mut events) = mpsc::channel(4);
+        // Nothing released: nothing to announce.
+        announce_stop(&state, &event_tx).await;
+        assert!(events.try_recv().is_err());
+        state
+            .lock()
+            .await
+            .handle_producer_event(ProducerEvent::Release { warp_target: None })
+            .await
+            .unwrap();
+        announce_stop(&state, &event_tx).await;
+        announce_stop(&state, &event_tx).await;
+        assert_eq!(events.try_recv().unwrap().1, CaptureEvent::Stopped);
+        assert!(events.try_recv().is_err());
+    }
+
+    #[test]
+    fn key_state_queries_use_the_key_code_the_event_came_with() {
+        let mut known = 0;
+        for code in 0..=0x7f {
+            let Ok(key) = KeyMap::from_key_mapping(KeyMapping::Mac(code)) else {
+                continue;
+            };
+            let Ok(key) = scancode::Linux::try_from(key.evdev as u32) else {
+                continue;
+            };
+            assert_eq!(mac_key_code(key), Some(code), "{key:?}");
+            known += 1;
+        }
+        assert!(known > 90, "{known}");
+        assert_eq!(mac_key_code(scancode::Linux::KeyLeftbrace), Some(0x21));
+        assert_eq!(mac_key_code(scancode::Linux::KeyWww), None);
     }
 
     #[test]
@@ -2686,6 +2850,8 @@ mod modifier_tests {
             cursor_hidden: true,
             tap_recovery_generation: 0,
             tap_recovery_pending: None,
+            stop_unannounced: None,
+            forwarding: Arc::default(),
             enter_position: Some(CGPoint {
                 x: 1919.0,
                 y: 900.0,
@@ -2778,6 +2944,8 @@ mod modifier_tests {
             cursor_hidden: false,
             tap_recovery_generation: 0,
             tap_recovery_pending: None,
+            stop_unannounced: None,
+            forwarding: Arc::default(),
             enter_position: None,
             bounds: layout_bounds(&layout).expect("bounds"),
             display_layout: layout,
@@ -2847,7 +3015,6 @@ impl Capture for MacOSInputCapture {
         log::debug!("creating capture, {pos}");
         self.notify_tx
             .send(ProducerEvent::Create(pos))
-            .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)?;
         log::debug!("done !");
         Ok(())
@@ -2857,7 +3024,6 @@ impl Capture for MacOSInputCapture {
         log::debug!("destroying capture {pos}");
         self.notify_tx
             .send(ProducerEvent::Destroy(pos))
-            .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)?;
         log::debug!("done !");
         Ok(())
@@ -2868,9 +3034,23 @@ impl Capture for MacOSInputCapture {
         log::debug!("notifying Release");
         self.notify_tx
             .send(ProducerEvent::Release { warp_target })
-            .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)?;
         Ok(())
+    }
+
+    /// `release` only queues the request, see `announce_stop`.
+    fn announces_stop(&self) -> bool {
+        true
+    }
+
+    fn reports_key_state(&self) -> bool {
+        true
+    }
+
+    fn key_is_down(&self, key: scancode::Linux) -> Option<bool> {
+        let key = mac_key_code(key)?;
+        // SAFETY: a query without preconditions.
+        Some(unsafe { CGEventSourceKeyState(CGEventSourceStateID::HIDSystemState as i32, key) })
     }
 
     async fn set_crossing_modifier(
@@ -2880,7 +3060,6 @@ impl Capture for MacOSInputCapture {
     ) -> Result<(), CaptureError> {
         self.notify_tx
             .send(ProducerEvent::SetCrossingModifier(pos, modifier))
-            .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)
     }
 
@@ -2889,7 +3068,6 @@ impl Capture for MacOSInputCapture {
         // be overtaken by an earlier destroy of the same edge.
         self.notify_tx
             .send(ProducerEvent::SetReportOnly(pos, on))
-            .await
             .map_err(|_| CaptureError::CaptureUpdatesClosed)?;
         Ok(true)
     }
@@ -2921,6 +3099,14 @@ impl Capture for MacOSInputCapture {
         let layout = query_display_layout().ok()?;
         (!layout.is_empty()).then_some(layout)
     }
+}
+
+/// The inverse of the translation done for key events.
+fn mac_key_code(key: scancode::Linux) -> Option<u16> {
+    // How the key table marks keys macOS does not have.
+    const NO_KEY: u16 = 0xffff;
+    let key = KeyMap::from_key_mapping(KeyMapping::Evdev(key as u16)).ok()?;
+    (key.mac != NO_KEY).then_some(key.mac)
 }
 
 impl Stream for MacOSInputCapture {
@@ -2989,6 +3175,9 @@ extern "C" {
         seconds: CFTimeInterval,
     );
     fn CGPreflightListenEventAccess() -> bool;
+    /// Whether a key is down in the given state table. The HID system table
+    /// follows the hardware, below the level of the event tap.
+    fn CGEventSourceKeyState(state_id: i32, key: u16) -> bool;
     /// Re-enable an event tap that was disabled by a
     /// `kCGEventTapDisabledByTimeout` event. The Apple-documented
     /// recovery path: see Quartz Event Services Reference. The `tap`
