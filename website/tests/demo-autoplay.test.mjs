@@ -129,3 +129,47 @@ test('where the wall may not grow the example keeps the number of computers', ()
   assert.ok(visited(5).has('d'));
   assert.ok(visited(9).has('ur'));
 });
+
+test('on a slow computer the example stays with three computers and plays act 1 alone', () => {
+  const steps = script(3, true, true);
+  const seen = walk(steps, 3);
+  // The only number it asks for is three; it never adds a computer.
+  assert.deepEqual(layoutsOf(seen), [3]);
+  assert.ok(seen.every((s) => s.layout === 3));
+  assert.deepEqual(new Set(seen.map((s) => s.at)), new Set(['host', 'r', 'l']));
+  assert.deepEqual(did(seen, 'write').map((s) => s.at), ['r']);
+  assert.deepEqual(did(seen, 'copy').map((s) => s.at), ['host']);
+  assert.deepEqual(did(seen, 'paste').map((s) => s.at), ['l']);
+  assert.ok('reset' in steps[0], 'a round starts from the notes as they were');
+  steps.forEach((step, i) => {
+    if ('click' in step) assert.equal(steps[i - 1].to, step.click);
+  });
+});
+
+test('on a slow computer a round that begins on a bigger wall returns to three and stays', () => {
+  for (const start of [5, 9]) {
+    const steps = script(start, true, true);
+    assert.deepEqual(steps.find((step) => 'layout' in step), { layout: 3 });
+    // The pointer may be on a corner then; it is sent to the host and goes on.
+    const seen = walk(steps, start, start === 9 ? 'ul' : 'd');
+    assert.deepEqual(layoutsOf(seen), [3]);
+  }
+});
+
+test('on a slow computer, where the number may not change, act 1 is all that plays', () => {
+  for (const layout of [3, 5, 9]) {
+    const steps = script(layout, false, true);
+    assert.equal(steps.filter((step) => 'layout' in step).length, 0);
+    const seen = walk(steps, layout);
+    assert.deepEqual(new Set(seen.map((s) => s.at)), new Set(['host', 'r', 'l']));
+  }
+});
+
+test('a computer that is not slow gets the same rounds as before', () => {
+  for (const layout of [3, 5, 9]) {
+    for (const grows of [true, false]) {
+      assert.deepEqual(script(layout, grows, false), script(layout, grows));
+    }
+  }
+  assert.notDeepEqual(script(3, true, true), script(3, true));
+});

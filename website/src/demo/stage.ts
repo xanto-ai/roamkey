@@ -295,6 +295,8 @@ export function start(root: HTMLElement): void {
       },
     },
     root.dataset.typed ?? '',
+    // A slow computer, marked by the script that loaded this one (DemoWall.astro).
+    document.documentElement.hasAttribute('data-lowpower'),
   );
 
   function example(): void {

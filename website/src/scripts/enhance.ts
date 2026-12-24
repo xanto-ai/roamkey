@@ -5,7 +5,8 @@
 //   2. offer the page in the visitor's language, once, without redirecting;
 //   3. record a download click with sendBeacon (no cookie, no third party);
 //   4. play the demo pictures while they are in view (a still picture is
-//      swapped for its animation, and swapped back once it has left);
+//      swapped for its animation, and swapped back once it has left; on a
+//      slow computer one at a time);
 //   5. show the appearance switch of the header and remember the choice.
 //
 // Nothing here reads or writes a cookie. Two things are stored, both in
@@ -32,11 +33,18 @@ function detectOs(): Os | null {
   return null;
 }
 
+// A slow computer: at most two processor cores or 2 GB of memory, where the
+// browser says. The loading script of the demo wall (DemoWall.astro) asks the
+// same question on its own; neither waits for the other.
+const few = (n?: number) => n != null && n <= 2;
+const LOW = few(navigator.hardwareConcurrency) || few((navigator as Navigator & { deviceMemory?: number }).deviceMemory);
+
 // ------------------------------------------------------- 1. download button
 
 function markSystem(): void {
   const os = detectOs();
   if (os) document.documentElement.dataset.os = os;
+  if (LOW) document.documentElement.dataset.lowpower = '';
 
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
     if (!navigator.clipboard) continue;
@@ -137,6 +145,9 @@ function animatePictures(): void {
   const play = (img: HTMLImageElement) => {
     const animation = img.dataset.anim;
     if (!animation || inView.has(img)) return;
+    // One at a time on a slow computer: the newest plays and the one before
+    // goes back to its still. Nothing takes its place when it leaves.
+    if (LOW) inView.forEach(stop);
     inView.add(img);
     // The address of the still, written down once, before the first swap.
     img.dataset.still ??= img.getAttribute('src') ?? '';
@@ -166,7 +177,8 @@ function animatePictures(): void {
       return;
     }
     // In both directions: a picture plays from a little before it scrolls
-    // into view until it is that far out again.
+    // into view until it is that far out again. Not before on a slow computer,
+    // or the only one playing would be one that cannot be seen yet.
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -175,7 +187,7 @@ function animatePictures(): void {
           else stop(img);
         }
       },
-      { rootMargin: '200px 0px' },
+      { rootMargin: LOW ? '0px' : '200px 0px' },
     );
     document
       .querySelectorAll<HTMLImageElement>('img[data-anim]')

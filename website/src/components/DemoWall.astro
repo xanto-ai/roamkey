@@ -191,8 +191,17 @@ const paste = t('paste');
   // on top of it), and not at all when the visitor asked for reduced motion or
   // for saving data, or when the browser lacks what the stage is built on. If
   // the script cannot be loaded or fails to start, the still picture stays.
+  //
+  // A slow computer (at most two processor cores or 2 GB of memory, where the
+  // browser says) is marked on <html>: the example the demo plays by itself
+  // then stays with three computers. enhance.ts sets the same mark on its own.
   const root = document.querySelector<HTMLElement>('[data-demo]');
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  const few = (n?: number) => n != null && n <= 2;
+
+  if (few(navigator.hardwareConcurrency) || few((navigator as Navigator & { deviceMemory?: number }).deviceMemory)) {
+    document.documentElement.dataset.lowpower = '';
+  }
 
   if (
     root &&

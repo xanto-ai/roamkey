@@ -11,6 +11,8 @@
 //                            corner and returns the way it came;
 //   then back to three, the notes as they were, and again.
 //
+// On a slow computer (`small`) there is only act 1, with three computers.
+//
 // The pointer only ever moves to a computer that shares an edge with the one
 // it is on, first to that edge and then across it, as a hand would move it.
 // Nothing here touches the page: the stage hands in the few things an example
@@ -85,9 +87,14 @@ const STAY = 4000;
 /**
  * One round of the example. With `grows` it starts from three computers and
  * adds the others; without, it stays with the `layout` it finds and plays the
- * acts that fit in it.
+ * acts that fit in it. A `small` round is act 1 alone: it still returns to
+ * three computers where it may change the number, and never adds any.
  */
-export function script(layout: LayoutSize, grows: boolean): Step[] {
+export function script(layout: LayoutSize, grows: boolean, small = false): Step[] {
+  if (small) {
+    const back: Step[] = grows ? [{ layout: 3 }] : [];
+    return [{ reset: true }, ...back, ...ACT_1, { rest: STAY }];
+  }
   if (!grows) {
     return [
       { reset: true },
@@ -127,7 +134,8 @@ export interface Autoplay {
   stop(): void;
 }
 
-export function createAutoplay(player: Player, text: string): Autoplay {
+/** `small` keeps the example to three computers (a slow computer). */
+export function createAutoplay(player: Player, text: string, small = false): Autoplay {
   let timer = 0;
   let running = false;
   let steps: Step[] = [];
@@ -140,7 +148,7 @@ export function createAutoplay(player: Player, text: string): Autoplay {
   function next(): void {
     if (!running) return;
     if (index >= steps.length) {
-      steps = script(player.layout(), player.grows());
+      steps = script(player.layout(), player.grows(), small);
       index = 0;
     }
     const step = steps[index];
