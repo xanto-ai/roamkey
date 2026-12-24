@@ -34,11 +34,16 @@ use std::{
 };
 
 use local_channel::mpsc::Sender;
-use mdns_sd::{ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo};
+use mdns_sd::{
+    DaemonEvent, ResolvedService, ServiceDaemon, ServiceEvent, ServiceInfo, VERIFY_TIMEOUT_DEFAULT,
+};
 use roamkey_ipc::{
     DeviceOs, IfaceKind, LocalIdentity, Role, group::normalize_fingerprint, thumb::Thumb,
 };
-use tokio::task::{JoinHandle, spawn_local};
+use tokio::{
+    sync::Notify,
+    task::{JoinHandle, spawn_local},
+};
 
 use crate::{
     group::{Advert, AdvertContent, JoinMode},
@@ -81,24 +86,35 @@ const INSTANCE_FP_DIGITS: usize = 8;
 /// A peer's mDNS service resolved. Carries everything the daemon needs
 /// to fold the peer's interfaces into a client's candidate set and
 /// label them — emitted to the service over a channel so it can match
-/// the instance to a configured client and broadcast to the GUI.
+/// the peer to a configured client and broadcast to the GUI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ResolvedPeer {
+    /// Normalized instance label, matched against a client's
+    /// configured hostname (see [`normalize_mdns_name`]).
+    pub(crate) instance: String,
+    /// Every routable address the peer advertises (all its
+    /// interfaces), so a dual-homed peer surfaces all of them
+    /// without the user pinning anything.
+    pub(crate) addresses: Vec<IpAddr>,
+    /// Per-address interface kind from the peer's TXT record.
+    pub(crate) interfaces: HashMap<IpAddr, IfaceKind>,
+    /// Normalized certificate fingerprint; `None` for a legacy
+    /// advertisement.
+    pub(crate) fingerprint: Option<String>,
+    /// Several instances claim `fingerprint` with contradicting content
+    /// (see [`ClaimBook`]), so it does not tell which computer this is.
+    pub(crate) disputed: bool,
+}
+
 pub(crate) enum DiscoveryEvent {
-    Resolved {
-        /// Normalized instance label, matched against a client's
-        /// configured hostname (see [`normalize_mdns_name`]).
-        instance: String,
-        /// Every routable address the peer advertises (all its
-        /// interfaces), so a dual-homed peer surfaces all of them
-        /// without the user pinning anything.
-        addresses: Vec<IpAddr>,
-        /// Per-address interface kind from the peer's TXT record.
-        interfaces: HashMap<IpAddr, IfaceKind>,
-    },
+    Resolved(ResolvedPeer),
     /// A parsed version-1 advertisement of another computer (also
     /// emitted again when it changes or after a re-query).
     Advert(Advert),
     /// The library reported that a version-1 advertisement went away.
-    Gone { fingerprint: String },
+    Gone {
+        fingerprint: String,
+    },
 }
 
 fn iface_kind_str(kind: IfaceKind) -> &'static str {
@@ -486,6 +502,55 @@ fn spawn_reannounce(
     })
 }
 
+/// Whether the library starting to use the local address `added` calls
+/// for registering `latest` again.
+fn announces_address(latest: Option<&ServiceInfo>, added: IpAddr) -> bool {
+    latest.is_some_and(|info| info.get_addresses().contains(&added))
+}
+
+/// Register the latest service again whenever the library starts to use
+/// one of its addresses.
+///
+/// The library looks for new local addresses only every few seconds. A
+/// service registered on an address it does not know yet is not
+/// announced, and only services with automatic addresses (not ours) are
+/// announced once it does. An address found *before* it is registered
+/// needs nothing here: that registration is announced normally.
+///
+/// Registering adds no address, so this cannot trigger itself. The
+/// library never blocks on the (bounded) channel: it drops events when
+/// full. Ends with the daemon, or when aborted.
+fn spawn_address_watch(
+    daemon: &ServiceDaemon,
+    latest: Rc<RefCell<Option<ServiceInfo>>>,
+) -> Option<JoinHandle<()>> {
+    let events = match daemon.monitor() {
+        Ok(rx) => rx,
+        Err(e) => {
+            log::warn!("mdns monitor failed: {e}; new addresses may not be announced");
+            return None;
+        }
+    };
+    let daemon = daemon.clone();
+    Some(spawn_local(async move {
+        while let Ok(event) = events.recv_async().await {
+            let DaemonEvent::IpAdd(ip) = event else {
+                continue;
+            };
+            let info = latest.borrow().clone();
+            if !announces_address(info.as_ref(), ip) {
+                continue;
+            }
+            if let Some(info) = info {
+                log::info!("mdns: {ip} is usable now; announcing again");
+                if let Err(e) = daemon.register(info) {
+                    log::warn!("mdns: re-register for {ip} failed: {e}");
+                }
+            }
+        }
+    }))
+}
+
 /// Whether `new` has to be (re-)registered: only when it differs from
 /// what is already on the network. Re-registering unchanged content
 /// would be pointless; unregistering first would make peers see the
@@ -701,11 +766,30 @@ fn parse_round(txt: &HashMap<String, String>) -> Option<u32> {
 /// ignored; those already in the book keep being updated and withdrawn.
 #[derive(Debug, Default)]
 struct ClaimBook {
-    /// Lower-cased instance fullname -> (arrival order, advertisement).
-    instances: HashMap<String, (u64, Advert)>,
+    /// Lower-cased instance fullname -> its claim.
+    instances: HashMap<String, Claim>,
     seq: u64,
     /// The "book is full" warning was logged since the book last had room.
     full_warned: bool,
+}
+
+/// One instance's claim in [`ClaimBook`].
+#[derive(Debug)]
+struct Claim {
+    /// Arrival order.
+    seq: u64,
+    /// Fullname as announced; the library's cache is case-sensitive.
+    fullname: String,
+    advert: Advert,
+}
+
+/// The instances contradicting each other about one fingerprint.
+#[derive(Debug, PartialEq, Eq)]
+struct Dispute {
+    /// `seq` of the latest claim, to tell whether anything is new.
+    seq: u64,
+    /// Fullnames, the longest unheard first.
+    instances: Vec<String>,
 }
 
 /// Most version-1 instances [`ClaimBook`] tracks at once. Far above any
@@ -739,9 +823,14 @@ impl ClaimBook {
         }
         self.seq += 1;
         let fingerprint = advert.fingerprint.clone();
-        let previous = self.instances.insert(key, (self.seq, advert));
+        let claim = Claim {
+            seq: self.seq,
+            fullname: fullname.to_string(),
+            advert,
+        };
+        let previous = self.instances.insert(key, claim).map(|c| c.advert);
         let mut out = Vec::new();
-        if let Some((_, old)) = previous.filter(|(_, old)| old.fingerprint != fingerprint) {
+        if let Some(old) = previous.filter(|old| old.fingerprint != fingerprint) {
             // The instance now claims another fingerprint: the one it
             // used to claim may have lost its last claimant.
             out.push(self.state_of(old.fingerprint));
@@ -753,9 +842,44 @@ impl ClaimBook {
     /// `fullname` was withdrawn. Returns the events to emit.
     fn removed(&mut self, fullname: &str) -> Vec<DiscoveryEvent> {
         match self.instances.remove(&fullname.to_ascii_lowercase()) {
-            Some((_, old)) => vec![self.state_of(old.fingerprint)],
+            Some(old) => vec![self.state_of(old.advert.fingerprint)],
             None => Vec::new(),
         }
+    }
+
+    /// Whether `fingerprint`, claimed by `fullname`, is disputed. An
+    /// instance that is not tracked (book full) can't be checked against
+    /// the others, so it counts as disputed.
+    fn disputed(&self, fullname: &str, fingerprint: &str) -> bool {
+        !self.instances.contains_key(&fullname.to_ascii_lowercase())
+            || self.view(fingerprint).is_some_and(|a| a.disputed)
+    }
+
+    /// Every disputed fingerprint and who claims it.
+    fn disputes(&self) -> BTreeMap<String, Dispute> {
+        let mut claims: Vec<&Claim> = self.instances.values().collect();
+        claims.sort_by_key(|c| c.seq);
+        let mut by_fingerprint: BTreeMap<&str, Vec<&Claim>> = BTreeMap::new();
+        for claim in claims {
+            by_fingerprint
+                .entry(&claim.advert.fingerprint)
+                .or_default()
+                .push(claim);
+        }
+        by_fingerprint
+            .into_iter()
+            .filter_map(|(fingerprint, claims)| {
+                let latest = claims.last()?;
+                claims
+                    .iter()
+                    .any(|c| !same_claim(&c.advert, &latest.advert))
+                    .then(|| {
+                        let instances = claims.iter().map(|c| c.fullname.clone()).collect();
+                        let seq = latest.seq;
+                        (fingerprint.to_string(), Dispute { seq, instances })
+                    })
+            })
+            .collect()
     }
 
     /// Forget every instance (discovery turned off). Returns a `Gone` for
@@ -767,7 +891,7 @@ impl ClaimBook {
         let fingerprints: std::collections::BTreeSet<String> = self
             .instances
             .drain()
-            .map(|(_, (_, advert))| advert.fingerprint)
+            .map(|(_, claim)| claim.advert.fingerprint)
             .collect();
         self.full_warned = false;
         fingerprints
@@ -789,18 +913,18 @@ impl ClaimBook {
     /// there is one, so a computer that only joins hosts counts it as a
     /// host whenever anyone says it is one.
     fn view(&self, fingerprint: &str) -> Option<Advert> {
-        let mut claims: Vec<&(u64, Advert)> = self
+        let mut claims: Vec<&Claim> = self
             .instances
             .values()
-            .filter(|(_, a)| a.fingerprint == fingerprint)
+            .filter(|c| c.advert.fingerprint == fingerprint)
             .collect();
-        claims.sort_by_key(|(seq, _)| std::cmp::Reverse(*seq));
-        let (_, latest) = claims.first()?;
-        let disputed = claims.iter().any(|(_, a)| !same_claim(a, latest));
+        claims.sort_by_key(|c| std::cmp::Reverse(c.seq));
+        let latest = &claims.first()?.advert;
+        let disputed = claims.iter().any(|c| !same_claim(&c.advert, latest));
         let chosen = if disputed {
             claims
                 .iter()
-                .map(|(_, a)| a)
+                .map(|c| &c.advert)
                 .find(|a| a.role == Role::Host)
                 .unwrap_or(latest)
         } else {
@@ -811,6 +935,113 @@ impl ClaimBook {
             ..chosen.clone()
         })
     }
+}
+
+// ===== checking disputed claims ========================================
+
+/// One dispute is checked at most this often, and [`CHECK_BUDGET`] counts
+/// per this time. Not shorter than the library takes to give up on an
+/// instance that does not answer.
+const CHECK_GAP_MS: u64 = 10_000;
+/// Most instances asked for per [`CHECK_GAP_MS`], over all disputes.
+const CHECK_BUDGET: usize = 32;
+/// Most instances asked for in one dispute. A computer that keeps
+/// changing networks leaves one or two behind.
+const CHECK_PER_DISPUTE: usize = 8;
+/// How long until a check that had to wait is looked at again.
+const CHECK_POLL: Duration = Duration::from_millis(500);
+
+/// Decides which disputed instances to ask the network for.
+///
+/// A computer that changes its name along with the network usually cannot
+/// withdraw its old instance: it has no usable address at that moment. The
+/// old instance then disputes the new one until it expires (2 minutes).
+/// Asking for it ([`ServiceDaemon::verify`]) makes the library drop it
+/// after [`VERIFY_TIMEOUT_DEFAULT`]; whoever is still there answers and
+/// stays, so a real dispute remains one.
+///
+/// Anyone can cause disputes, so the queries are limited. A dispute is
+/// checked again only after another claim arrived: whoever did not answer
+/// is gone by then, and whoever did would just answer again.
+///
+/// Pure: the caller passes the time and runs the queries.
+#[derive(Debug, Default)]
+struct DisputeChecks {
+    /// Fingerprint -> when it was last checked, and up to which claim.
+    checked: HashMap<String, (u64, u64)>,
+    /// Start of the current budget period and what it has used.
+    period: u64,
+    used: usize,
+}
+
+impl DisputeChecks {
+    /// The instances to ask for now; they count as asked for.
+    fn poll(&mut self, now: u64, disputes: &BTreeMap<String, Dispute>) -> Vec<String> {
+        let gap_over = |at: u64| now >= at.saturating_add(CHECK_GAP_MS);
+        self.checked
+            .retain(|fp, (at, _)| disputes.contains_key(fp) || !gap_over(*at));
+        if gap_over(self.period) {
+            self.period = now;
+            self.used = 0;
+        }
+        let mut due: Vec<_> = disputes
+            .iter()
+            .filter(|(fp, dispute)| {
+                self.unchecked(fp, dispute)
+                    && self.checked.get(*fp).is_none_or(|(at, _)| gap_over(*at))
+            })
+            .collect();
+        // Never checked first, so old disputes can't use up the budget.
+        due.sort_by_key(|(fp, _)| self.checked.get(*fp).map(|(at, _)| *at));
+        let mut out = Vec::new();
+        for (fp, dispute) in due {
+            let count = dispute.instances.len().min(CHECK_PER_DISPUTE);
+            if self.used + count > CHECK_BUDGET {
+                break;
+            }
+            self.used += count;
+            self.checked.insert(fp.clone(), (now, dispute.seq));
+            out.extend(dispute.instances.iter().take(count).cloned());
+        }
+        out
+    }
+
+    /// Whether a check is still to be made, i.e. [`Self::poll`] has to be
+    /// called again without a new claim.
+    fn waiting(&self, disputes: &BTreeMap<String, Dispute>) -> bool {
+        disputes.iter().any(|(fp, d)| self.unchecked(fp, d))
+    }
+
+    fn unchecked(&self, fingerprint: &str, dispute: &Dispute) -> bool {
+        self.checked
+            .get(fingerprint)
+            .is_none_or(|(_, seq)| *seq < dispute.seq)
+    }
+}
+
+/// Run [`DisputeChecks`] against the claim book. The outcome arrives as
+/// `ServiceRemoved` in the browse task.
+fn spawn_dispute_checks(daemon: &ServiceDaemon, ctx: BrowseCtx) -> JoinHandle<()> {
+    let daemon = daemon.clone();
+    spawn_local(async move {
+        let start = tokio::time::Instant::now();
+        let mut checks = DisputeChecks::default();
+        loop {
+            let disputes = ctx.claims.borrow().disputes();
+            let now = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            for instance in checks.poll(now, &disputes) {
+                log::info!("mdns: {instance} is contradicted; asking whether it is still there");
+                if let Err(e) = daemon.verify(instance, ctx.verify_timeout) {
+                    log::warn!("mdns verify failed: {e}");
+                }
+            }
+            if checks.waiting(&disputes) {
+                tokio::time::sleep(CHECK_POLL).await;
+            } else {
+                ctx.dispute.notified().await;
+            }
+        }
+    })
 }
 
 // ===== re-query after a withdrawal =====================================
@@ -886,6 +1117,15 @@ struct BrowseCtx {
     /// Version-1 advertisements per service instance, to tell who went
     /// away and which fingerprints are disputed.
     claims: Rc<RefCell<ClaimBook>>,
+    /// Peers reported while their fingerprint was disputed, per
+    /// lower-cased instance fullname (only ones in `claims`). The library
+    /// does not resolve them again when the dispute ends, so they are
+    /// reported again from here.
+    held: Rc<RefCell<HashMap<String, ResolvedPeer>>>,
+    /// Signals a claim that is disputed ([`spawn_dispute_checks`]).
+    dispute: Rc<Notify>,
+    /// How long a disputed instance has to answer.
+    verify_timeout: Duration,
 }
 
 pub(crate) struct Discovery {
@@ -915,6 +1155,12 @@ pub(crate) struct Discovery {
     /// Timer task for the forced re-registers; aborted on a new change
     /// and on shutdown.
     reannounce_task: Option<JoinHandle<()>>,
+    /// Re-registers when the library finds one of our addresses late
+    /// ([`spawn_address_watch`]); aborted on shutdown.
+    address_task: Option<JoinHandle<()>>,
+    /// Checks disputed claims ([`spawn_dispute_checks`]); aborted on
+    /// shutdown.
+    dispute_task: Option<JoinHandle<()>>,
     /// Background task that consumes browse events. Aborted when
     /// discovery is disabled or torn down.
     browse_task: Option<JoinHandle<()>>,
@@ -944,6 +1190,9 @@ impl Discovery {
             event_tx,
             own_fp: Rc::new(RefCell::new(None)),
             claims: Rc::new(RefCell::new(ClaimBook::default())),
+            held: Default::default(),
+            dispute: Default::default(),
+            verify_timeout: VERIFY_TIMEOUT_DEFAULT,
         };
         Self::inert(port, ctx, None, None, None)
     }
@@ -957,30 +1206,31 @@ impl Discovery {
         wallpaper: Option<Thumb>,
     ) -> Self {
         match ServiceDaemon::new() {
-            Ok(daemon) => {
-                let browse_task = start_browse(&daemon, ctx.clone());
-                let mut this = Self {
-                    daemon: Some(daemon),
-                    registered_fullname: None,
-                    last_registration: None,
-                    published,
-                    network,
-                    wallpaper,
-                    wp_skip_logged: false,
-                    latest_info: Rc::new(RefCell::new(None)),
-                    reannounce_task: None,
-                    browse_task,
-                    port,
-                    ctx,
-                };
-                this.register();
-                this
-            }
+            Ok(daemon) => Self::with_daemon(daemon, port, ctx, published, network, wallpaper),
             Err(e) => {
                 log::warn!("mdns ServiceDaemon::new failed: {e}; discovery disabled");
                 Self::inert(port, ctx, published, network, wallpaper)
             }
         }
+    }
+
+    /// Browse on `daemon` and register what is already known.
+    fn with_daemon(
+        daemon: ServiceDaemon,
+        port: u16,
+        ctx: BrowseCtx,
+        published: Option<Published>,
+        network: Option<NetworkSnapshot>,
+        wallpaper: Option<Thumb>,
+    ) -> Self {
+        let mut this = Self::inert(port, ctx, published, network, wallpaper);
+        // Before the first registration, so no address is missed.
+        this.address_task = spawn_address_watch(&daemon, this.latest_info.clone());
+        this.dispute_task = Some(spawn_dispute_checks(&daemon, this.ctx.clone()));
+        this.browse_task = start_browse(&daemon, this.ctx.clone());
+        this.daemon = Some(daemon);
+        this.register();
+        this
     }
 
     fn inert(
@@ -1000,6 +1250,8 @@ impl Discovery {
             wp_skip_logged: false,
             latest_info: Rc::new(RefCell::new(None)),
             reannounce_task: None,
+            address_task: None,
+            dispute_task: None,
             browse_task: None,
             port,
             ctx,
@@ -1241,6 +1493,12 @@ impl Discovery {
         if let Some(task) = self.reannounce_task.take() {
             task.abort();
         }
+        if let Some(task) = self.address_task.take() {
+            task.abort();
+        }
+        if let Some(task) = self.dispute_task.take() {
+            task.abort();
+        }
         if let Some(task) = self.browse_task.take() {
             task.abort();
         }
@@ -1255,6 +1513,7 @@ impl Discovery {
 
     /// Empty the claim book and report every fingerprint it held as gone.
     fn forget_claims(&mut self) {
+        self.ctx.held.borrow_mut().clear();
         let events = self.ctx.claims.borrow_mut().clear();
         for event in events {
             let _ = self.ctx.event_tx.send(event);
@@ -1268,11 +1527,19 @@ impl Drop for Discovery {
     }
 }
 
-/// Feed the legacy manual-connection path: remember the peer's primary
+/// Feed the existing-connection path: remember the peer's primary
 /// address for the dialer and tell the service which addresses and
 /// interface kinds the peer advertises. `key` is the normalized name
-/// the service matches against a client's configured host name.
-fn emit_legacy(ctx: &BrowseCtx, key: String, obs: &ObservedService) {
+/// the service matches against a client's configured host name;
+/// `fingerprint` (version 1 only) takes precedence over it unless
+/// `disputed`. Returns what was sent.
+fn emit_resolved(
+    ctx: &BrowseCtx,
+    key: String,
+    obs: &ObservedService,
+    fingerprint: Option<String>,
+    disputed: bool,
+) -> ResolvedPeer {
     let view = legacy_view(obs);
     // primary= biases the dialer's head-start (kept in the shared
     // cache the dialer reads directly).
@@ -1287,11 +1554,67 @@ fn emit_legacy(ctx: &BrowseCtx, key: String, obs: &ObservedService) {
         addrs = view.addresses,
         port = obs.port,
     );
-    let _ = ctx.event_tx.send(DiscoveryEvent::Resolved {
+    let peer = ResolvedPeer {
         instance: key,
         addresses: view.addresses,
         interfaces: view.interfaces,
-    });
+        fingerprint,
+        disputed,
+    };
+    let _ = ctx.event_tx.send(DiscoveryEvent::Resolved(peer.clone()));
+    peer
+}
+
+/// `fullname` (re)announced the version-1 `advert`, read from `obs`.
+fn on_advert(ctx: &BrowseCtx, fullname: &str, obs: &ObservedService, advert: Advert) {
+    let fingerprint = advert.fingerprint.clone();
+    let events = ctx.claims.borrow_mut().resolved(fullname, advert);
+    // Judged with this advertisement included.
+    let disputed = ctx.claims.borrow().disputed(fullname, &fingerprint);
+    // The instance label is "<host>-<fp8>" now; connections without a
+    // fingerprint are matched by the SRV host name instead.
+    let key = normalize_mdns_name(&obs.hostname);
+    let peer = emit_resolved(ctx, key, obs, Some(fingerprint), disputed);
+    if disputed {
+        ctx.dispute.notify_one();
+    }
+    let id = fullname.to_ascii_lowercase();
+    if disputed && ctx.claims.borrow().instances.contains_key(&id) {
+        ctx.held.borrow_mut().insert(id, peer);
+    } else {
+        ctx.held.borrow_mut().remove(&id);
+    }
+    emit_claims(ctx, events);
+}
+
+/// `fullname` was withdrawn.
+fn on_removed(ctx: &BrowseCtx, fullname: &str) {
+    ctx.held.borrow_mut().remove(&fullname.to_ascii_lowercase());
+    let events = ctx.claims.borrow_mut().removed(fullname);
+    emit_claims(ctx, events);
+}
+
+/// Send what the claim book reported. For a fingerprint that is not (or
+/// no longer) disputed, also send again the peers held back for it.
+fn emit_claims(ctx: &BrowseCtx, events: Vec<DiscoveryEvent>) {
+    for event in events {
+        if let DiscoveryEvent::Advert(advert) = &event {
+            if !advert.disputed {
+                ctx.held.borrow_mut().retain(|_, peer| {
+                    let ended = peer.fingerprint.as_ref() == Some(&advert.fingerprint);
+                    if ended {
+                        let peer = ResolvedPeer {
+                            disputed: false,
+                            ..peer.clone()
+                        };
+                        let _ = ctx.event_tx.send(DiscoveryEvent::Resolved(peer));
+                    }
+                    !ended
+                });
+            }
+        }
+        let _ = ctx.event_tx.send(event);
+    }
 }
 
 /// Spawn a background task that browses `_roamkey._udp.local.` and
@@ -1323,30 +1646,17 @@ fn start_browse(daemon: &ServiceDaemon, ctx: BrowseCtx) -> Option<JoinHandle<()>
                         Observed::Legacy => {
                             let instance =
                                 instance_from_fullname(resolved.get_fullname(), SERVICE_TYPE);
-                            emit_legacy(&ctx, normalize_mdns_name(instance), &obs);
+                            let key = normalize_mdns_name(instance);
+                            emit_resolved(&ctx, key, &obs, None, false);
                         }
                         Observed::V1(advert) => {
-                            // The instance label is "<host>-<fp8>" now;
-                            // manual connections are matched by the SRV
-                            // host name instead.
-                            let key = normalize_mdns_name(&obs.hostname);
-                            emit_legacy(&ctx, key, &obs);
-                            let events = ctx
-                                .claims
-                                .borrow_mut()
-                                .resolved(resolved.get_fullname(), *advert);
-                            for event in events {
-                                let _ = ctx.event_tx.send(event);
-                            }
+                            on_advert(&ctx, resolved.get_fullname(), &obs, *advert);
                         }
                     }
                 }
                 ServiceEvent::ServiceRemoved(_, fullname) => {
                     log::debug!("mdns: service removed {fullname}");
-                    let events = ctx.claims.borrow_mut().removed(&fullname);
-                    for event in events {
-                        let _ = ctx.event_tx.send(event);
-                    }
+                    on_removed(&ctx, &fullname);
                 }
                 _ => {}
             }
@@ -2669,5 +2979,601 @@ mod tests {
         assert_eq!(a.wallpaper, Some(t));
         assert_eq!(a.round, Some(5));
         assert_eq!(a.role, Role::Host);
+    }
+
+    // ----- addresses the library finds late -------------------------------
+
+    fn service_info(addresses: &[&str]) -> ServiceInfo {
+        let addresses: Vec<IpAddr> = addresses.iter().map(|a| ip(a)).collect();
+        ServiceInfo::new(
+            SERVICE_TYPE,
+            "sample",
+            "sample.local.",
+            addresses.as_slice(),
+            4252,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn only_a_registered_address_calls_for_announcing_again() {
+        let info = service_info(&["192.0.2.10", "2001:db8::10"]);
+        assert!(announces_address(Some(&info), ip("192.0.2.10")));
+        assert!(announces_address(Some(&info), ip("2001:db8::10")));
+        // E.g. a tunnel or link-local address we deliberately don't publish.
+        assert!(!announces_address(Some(&info), ip("192.0.2.11")));
+        assert!(!announces_address(Some(&info), ip("fe80::10")));
+        assert!(!announces_address(None, ip("192.0.2.10")));
+    }
+
+    /// A real library daemon that uses no interface yet. Together with
+    /// its private port nothing here reaches the network: the tests only
+    /// ever turn on the loopback interface.
+    fn isolated_daemon() -> (ServiceDaemon, mdns_sd::Receiver<DaemonEvent>) {
+        isolated_daemon_on(free_port())
+    }
+
+    fn free_port() -> u16 {
+        std::net::UdpSocket::bind("0.0.0.0:0")
+            .and_then(|s| s.local_addr())
+            .unwrap()
+            .port()
+    }
+
+    fn isolated_daemon_on(port: u16) -> (ServiceDaemon, mdns_sd::Receiver<DaemonEvent>) {
+        let daemon = ServiceDaemon::new_with_port(port).unwrap();
+        daemon.disable_interface(mdns_sd::IfKind::All).unwrap();
+        let events = daemon.monitor().unwrap();
+        (daemon, events)
+    }
+
+    /// Our service on `daemon`, published on the loopback address.
+    fn loopback_discovery(daemon: ServiceDaemon) -> Discovery {
+        let (tx, _rx) = local_channel::mpsc::channel();
+        let ctx = Discovery::new(4252, PrimaryCache::default(), tx)
+            .ctx
+            .clone();
+        let network = snapshot(Some("127.0.0.1"), &[("127.0.0.1", IfaceKind::Other)]);
+        Discovery::with_daemon(daemon, 4252, ctx, None, Some(network), None)
+    }
+
+    /// Everything the library reports within `time`.
+    async fn events_during(
+        events: &mdns_sd::Receiver<DaemonEvent>,
+        time: Duration,
+    ) -> Vec<DaemonEvent> {
+        tokio::time::sleep(time).await;
+        events.try_iter().collect()
+    }
+
+    async fn wait_for_announce(events: &mdns_sd::Receiver<DaemonEvent>, fullname: &str) {
+        let announced = async {
+            loop {
+                match events.recv_async().await.expect("daemon ended") {
+                    DaemonEvent::Announce(name, _) if name.eq_ignore_ascii_case(fullname) => break,
+                    _ => {}
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(10), announced)
+            .await
+            .expect("the service was never announced");
+    }
+
+    async fn registrations(daemon: &ServiceDaemon) -> i64 {
+        let metrics = daemon.get_metrics().unwrap().recv_async().await.unwrap();
+        metrics.get("register").copied().unwrap_or(0)
+    }
+
+    /// D01: after a network change the service is registered on the new
+    /// address before the library knows that address.
+    #[tokio::test(flavor = "current_thread")]
+    async fn address_found_after_registering_is_still_announced() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let (daemon, events) = isolated_daemon();
+                let mut discovery = loopback_discovery(daemon.clone());
+                let fullname = discovery.registered_fullname.clone().unwrap();
+                let before = events_during(&events, Duration::from_secs(1)).await;
+                assert_eq!(registrations(&daemon).await, 1);
+                assert!(
+                    !before
+                        .iter()
+                        .any(|e| matches!(e, DaemonEvent::Announce(..))),
+                    "announced without a usable address: {before:?}"
+                );
+
+                daemon
+                    .enable_interface(mdns_sd::IfKind::LoopbackV4)
+                    .unwrap();
+                wait_for_announce(&events, &fullname).await;
+
+                // Announcing again must not call for yet another round.
+                let after = events_during(&events, Duration::from_millis(1500)).await;
+                assert!(
+                    !after.iter().any(|e| matches!(e, DaemonEvent::IpAdd(_))),
+                    "{after:?}"
+                );
+                assert_eq!(registrations(&daemon).await, 2);
+
+                // Turning discovery off ends the watch.
+                let watch = discovery.address_task.as_ref().unwrap().abort_handle();
+                assert!(!watch.is_finished());
+                discovery.set_enabled(false);
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                assert!(watch.is_finished());
+            })
+            .await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn address_found_before_registering_is_announced() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let (daemon, events) = isolated_daemon();
+                daemon
+                    .enable_interface(mdns_sd::IfKind::LoopbackV4)
+                    .unwrap();
+                let discovery = loopback_discovery(daemon);
+                let fullname = discovery.registered_fullname.clone().unwrap();
+                wait_for_announce(&events, &fullname).await;
+            })
+            .await;
+    }
+
+    // ----- what an existing connection is told ----------------------------
+
+    fn browse_ctx() -> (BrowseCtx, local_channel::mpsc::Receiver<DiscoveryEvent>) {
+        let (tx, rx) = local_channel::mpsc::channel();
+        let discovery = Discovery::new(4252, PrimaryCache::default(), tx);
+        (discovery.ctx.clone(), rx)
+    }
+
+    fn resolved_peers(rx: &mut local_channel::mpsc::Receiver<DiscoveryEvent>) -> Vec<ResolvedPeer> {
+        use futures::{FutureExt, StreamExt};
+        let mut peers = Vec::new();
+        while let Some(Some(event)) = rx.next().now_or_never() {
+            if let DiscoveryEvent::Resolved(peer) = event {
+                peers.push(peer);
+            }
+        }
+        peers
+    }
+
+    fn observed_at(hostname: &str, address: &str) -> ObservedService {
+        ObservedService {
+            hostname: hostname.to_string(),
+            addresses: vec![ip(address)],
+            ..observed_v1(v1_txt(&fp(1)))
+        }
+    }
+
+    fn announce(ctx: &BrowseCtx, fullname: &str, obs: &ObservedService) {
+        let Observed::V1(advert) = classify(obs, None) else {
+            panic!("not a version-1 advertisement");
+        };
+        on_advert(ctx, fullname, obs, *advert);
+    }
+
+    #[test]
+    fn resolved_peer_carries_its_fingerprint() {
+        let (ctx, mut rx) = browse_ctx();
+        announce(&ctx, REAL_A, &observed_at("desk.local.", "192.0.2.20"));
+        let peers = resolved_peers(&mut rx);
+        assert_eq!(peers.len(), 1);
+        assert_eq!(peers[0].instance, "desk");
+        assert_eq!(peers[0].addresses, vec![ip("192.0.2.20")]);
+        assert_eq!(peers[0].fingerprint, Some(fp(1)));
+        assert!(!peers[0].disputed);
+
+        emit_resolved(&ctx, "old".into(), &observed(&[]), None, false);
+        let peers = resolved_peers(&mut rx);
+        assert_eq!(peers[0].fingerprint, None);
+    }
+
+    /// A computer whose name and address changed without its old
+    /// advertisement being withdrawn contradicts itself until that one
+    /// expires. The library reports nothing about the new one then.
+    #[test]
+    fn peer_is_reported_again_when_the_dispute_ends() {
+        let (ctx, mut rx) = browse_ctx();
+        announce(&ctx, REAL_A, &observed_at("old-name.local.", "192.0.2.20"));
+        assert!(!resolved_peers(&mut rx)[0].disputed);
+
+        announce(&ctx, FAKE, &observed_at("new-name.local.", "192.0.2.30"));
+        let peers = resolved_peers(&mut rx);
+        assert_eq!(peers.len(), 1);
+        assert!(peers[0].disputed, "judged including this advertisement");
+
+        on_removed(&ctx, REAL_A);
+        let again = resolved_peers(&mut rx);
+        assert_eq!(
+            again,
+            vec![ResolvedPeer {
+                disputed: false,
+                ..peers[0].clone()
+            }]
+        );
+        // Only once, and nothing is kept.
+        assert!(ctx.held.borrow().is_empty());
+        on_removed(&ctx, FAKE);
+        assert!(resolved_peers(&mut rx).is_empty());
+    }
+
+    #[test]
+    fn withdrawn_claim_is_not_reported_when_the_dispute_ends() {
+        let (ctx, mut rx) = browse_ctx();
+        announce(&ctx, REAL_A, &observed_at("desk.local.", "192.0.2.20"));
+        announce(&ctx, FAKE, &observed_at("fake.local.", "192.0.2.66"));
+        resolved_peers(&mut rx);
+        on_removed(&ctx, FAKE);
+        assert!(resolved_peers(&mut rx).is_empty());
+        assert!(ctx.held.borrow().is_empty());
+    }
+
+    // ----- disputes left behind by a changed name -------------------------
+
+    fn disputes(entries: &[(u8, u64, usize)]) -> BTreeMap<String, Dispute> {
+        entries
+            .iter()
+            .map(|&(n, seq, count)| {
+                let instances = (0..count).map(|i| format!("{n}-{i}")).collect();
+                (fp(n), Dispute { seq, instances })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_dispute_is_checked_at_once_and_again_only_after_a_new_claim() {
+        let mut checks = DisputeChecks::default();
+        let first = disputes(&[(1, 5, 2)]);
+        assert_eq!(checks.poll(100, &first), vec!["1-0", "1-1"]);
+        assert!(!checks.waiting(&first));
+        assert!(checks.poll(1_000_000, &first).is_empty(), "nothing new");
+
+        // A new claim is checked, but not within the gap.
+        let mut checks = DisputeChecks::default();
+        checks.poll(100, &first);
+        let second = disputes(&[(1, 6, 3)]);
+        assert!(checks.poll(99 + CHECK_GAP_MS, &second).is_empty());
+        assert!(checks.waiting(&second));
+        assert_eq!(checks.poll(100 + CHECK_GAP_MS, &second).len(), 3);
+        assert!(!checks.waiting(&second));
+    }
+
+    #[test]
+    fn ending_and_restarting_a_dispute_does_not_avoid_the_gap() {
+        let mut checks = DisputeChecks::default();
+        assert_eq!(checks.poll(0, &disputes(&[(1, 2, 2)])).len(), 2);
+        let mut asked = 0;
+        for i in 1..100 {
+            let now = i * CHECK_GAP_MS / 100;
+            checks.poll(now, &BTreeMap::new());
+            asked += checks.poll(now, &disputes(&[(1, 2 + i, 2)])).len();
+        }
+        assert_eq!(asked, 0);
+    }
+
+    #[test]
+    fn forged_disputes_share_one_budget_and_old_ones_wait() {
+        let mut checks = DisputeChecks::default();
+        let many: Vec<(u8, u64, usize)> = (0..200).map(|n| (n, 1, 2)).collect();
+        assert_eq!(checks.poll(0, &disputes(&many)).len(), CHECK_BUDGET);
+        assert!(checks.poll(CHECK_GAP_MS - 1, &disputes(&many)).is_empty());
+        assert_eq!(checks.checked.len(), CHECK_BUDGET / 2);
+        // One crowded dispute can't take everything either.
+        let mut checks = DisputeChecks::default();
+        let crowded = disputes(&[(1, 1, 500), (2, 1, 2)]);
+        assert_eq!(checks.poll(0, &crowded).len(), CHECK_PER_DISPUTE + 2);
+        // Re-announced disputes come after ones never checked.
+        let mut again: Vec<(u8, u64, usize)> = (0..200).map(|n| (n, 2, 2)).collect();
+        let mut checks = DisputeChecks::default();
+        checks.poll(0, &disputes(&again));
+        again.iter_mut().for_each(|d| d.1 = 3);
+        let next = checks.poll(CHECK_GAP_MS, &disputes(&again));
+        assert_eq!(next[0], "16-0");
+    }
+
+    #[test]
+    fn the_book_lists_disputes_with_the_names_as_announced() {
+        let mut book = ClaimBook::default();
+        book.resolved("Old.Example.", claim(1, Role::Member));
+        book.resolved("Other.Example.", claim(2, Role::Member));
+        assert!(book.disputes().is_empty());
+        book.resolved("New.Example.", claim(1, Role::Host));
+        let expected = Dispute {
+            seq: 3,
+            instances: vec!["Old.Example.".into(), "New.Example.".into()],
+        };
+        assert_eq!(book.disputes(), BTreeMap::from([(fp(1), expected)]));
+        book.removed("old.example.");
+        assert!(book.disputes().is_empty());
+    }
+
+    /// Shorter than the default so the tests stay quick; the library asks
+    /// a second time after 1 s.
+    const TEST_VERIFY: Duration = Duration::from_secs(2);
+    /// Until a dispute has to be over: far below the 2 minutes the old
+    /// instance would otherwise live.
+    const TEST_LIMIT: Duration = Duration::from_secs(6);
+
+    fn receiver_on(port: u16) -> (Discovery, local_channel::mpsc::Receiver<DiscoveryEvent>) {
+        let (daemon, _) = isolated_daemon_on(port);
+        daemon
+            .enable_interface(mdns_sd::IfKind::LoopbackV4)
+            .unwrap();
+        let (mut ctx, rx) = browse_ctx();
+        ctx.verify_timeout = TEST_VERIFY;
+        (
+            Discovery::with_daemon(daemon, 4252, ctx, None, None, None),
+            rx,
+        )
+    }
+
+    async fn wait_for_peer(
+        rx: &mut local_channel::mpsc::Receiver<DiscoveryEvent>,
+        limit: Duration,
+        wanted: impl Fn(&ResolvedPeer) -> bool,
+    ) -> Option<ResolvedPeer> {
+        let found = async {
+            loop {
+                match rx.recv().await {
+                    Some(DiscoveryEvent::Resolved(peer)) if wanted(&peer) => break peer,
+                    Some(_) => {}
+                    None => std::future::pending().await,
+                }
+            }
+        };
+        tokio::time::timeout(limit, found).await.ok()
+    }
+
+    /// The version-1 service of the computer `fp(1)` under `host`.
+    fn peer_service(host: &str, primary: &str) -> ServiceInfo {
+        let mut txt: HashMap<String, String> = v1_txt(&fp(1)).into_iter().collect();
+        txt.insert(TXT_PRIMARY_KEY.into(), primary.into());
+        ServiceInfo::new(
+            SERVICE_TYPE,
+            &instance_name(host, &fp(1)),
+            &format!("{host}.local."),
+            "127.0.0.1",
+            4252,
+            Some(txt),
+        )
+        .unwrap()
+    }
+
+    /// The library on both sides: a computer changes its name while it has
+    /// no usable address, so the goodbye for the old one reaches nobody.
+    #[tokio::test(flavor = "current_thread")]
+    async fn renamed_computer_without_a_goodbye_is_undisputed_soon() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                use mdns_sd::IfKind::{All, LoopbackV4};
+                let port = free_port();
+                let (peer, _events) = isolated_daemon_on(port);
+                peer.enable_interface(LoopbackV4).unwrap();
+                let old = peer_service("Old-Name", "192.0.2.20");
+                peer.register(old.clone()).unwrap();
+                let (discovery, mut rx) = receiver_on(port);
+                wait_for_peer(&mut rx, Duration::from_secs(10), |p| {
+                    p.instance == "old-name"
+                })
+                .await
+                .expect("old instance never seen");
+
+                peer.disable_interface(All).unwrap();
+                peer.unregister(old.get_fullname()).unwrap();
+                peer.enable_interface(LoopbackV4).unwrap();
+                peer.register(peer_service("New-Name", "192.0.2.30"))
+                    .unwrap();
+                let new = wait_for_peer(&mut rx, Duration::from_secs(10), |p| {
+                    p.instance == "new-name"
+                })
+                .await
+                .expect("new instance never seen");
+                assert!(new.disputed, "the goodbye was not lost");
+
+                let start = std::time::Instant::now();
+                let settled = wait_for_peer(&mut rx, TEST_LIMIT, |p| !p.disputed)
+                    .await
+                    .expect("still disputed");
+                println!("dispute over after {:?}", start.elapsed());
+                assert_eq!(settled.instance, "new-name");
+                assert!(start.elapsed() >= TEST_VERIFY - Duration::from_millis(200));
+
+                // The one that is still there answered and stays.
+                tokio::time::sleep(TEST_VERIFY).await;
+                let book = discovery.ctx.claims.borrow();
+                assert_eq!(book.instances.len(), 1);
+                assert_eq!(book.view(&fp(1)).unwrap().hostname.unwrap(), "New-Name");
+            })
+            .await;
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_dispute_between_present_computers_stays_one() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let port = free_port();
+                let (a, _a_events) = isolated_daemon_on(port);
+                let (b, b_events) = isolated_daemon_on(port);
+                for (daemon, host, primary) in
+                    [(&a, "real", "192.0.2.20"), (&b, "fake", "192.0.2.66")]
+                {
+                    daemon
+                        .enable_interface(mdns_sd::IfKind::LoopbackV4)
+                        .unwrap();
+                    daemon.register(peer_service(host, primary)).unwrap();
+                }
+                let (discovery, mut rx) = receiver_on(port);
+                wait_for_peer(&mut rx, Duration::from_secs(10), |p| p.disputed)
+                    .await
+                    .expect("no dispute");
+                b_events.try_iter().for_each(drop);
+                let settled = wait_for_peer(&mut rx, TEST_LIMIT, |p| !p.disputed).await;
+                assert_eq!(settled, None);
+                assert_eq!(discovery.ctx.claims.borrow().instances.len(), 2);
+                assert!(
+                    b_events
+                        .try_iter()
+                        .any(|e| matches!(e, DaemonEvent::Respond(_))),
+                    "nobody asked"
+                );
+            })
+            .await;
+    }
+
+    /// A computer reduced to its mDNS answers. The library announces only
+    /// addresses of its own interfaces, and loopback ones are never
+    /// dialed, so a peer with a LAN address has to be played by hand. It
+    /// answers every query until dropped, and never says goodbye.
+    struct FakePeer(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+    impl FakePeer {
+        fn start(port: u16, host: &str, address: Ipv4Addr) -> Self {
+            use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+            use std::{net::SocketAddrV4, sync::atomic::Ordering};
+            let group = Ipv4Addr::new(224, 0, 0, 251);
+            let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).unwrap();
+            socket.set_reuse_address(true).unwrap();
+            #[cfg(unix)]
+            socket.set_reuse_port(true).unwrap();
+            let any = SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, port);
+            socket.bind(&SockAddr::from(any)).unwrap();
+            socket
+                .join_multicast_v4(&group, &Ipv4Addr::LOCALHOST)
+                .unwrap();
+            socket.set_multicast_if_v4(&Ipv4Addr::LOCALHOST).unwrap();
+            let socket = std::net::UdpSocket::from(socket);
+            socket
+                .set_read_timeout(Some(Duration::from_millis(50)))
+                .unwrap();
+            let answer = fake_answer(host, address);
+            let present = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let running = present.clone();
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 9000];
+                let _ = socket.send_to(&answer, (group, port));
+                while running.load(Ordering::Relaxed) {
+                    let Ok((len, _)) = socket.recv_from(&mut buf) else {
+                        continue;
+                    };
+                    // The top bit of the flags tells answers from queries.
+                    if len > 2 && buf[2] & 0x80 == 0 && running.load(Ordering::Relaxed) {
+                        let _ = socket.send_to(&answer, (group, port));
+                    }
+                }
+            });
+            Self(present)
+        }
+    }
+
+    impl Drop for FakePeer {
+        fn drop(&mut self) {
+            self.0.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// The PTR, SRV, TXT and A records of the computer `fp(1)` on the wire.
+    fn fake_answer(host: &str, address: Ipv4Addr) -> Vec<u8> {
+        fn name(labels: &str) -> Vec<u8> {
+            let mut out = Vec::new();
+            for label in labels.split('.').filter(|l| !l.is_empty()) {
+                out.push(label.len() as u8);
+                out.extend(label.as_bytes());
+            }
+            out.push(0);
+            out
+        }
+        let fullname = format!("{}.{SERVICE_TYPE}", instance_name(host, &fp(1)));
+        let target = format!("{host}.local.");
+        let mut srv = vec![0, 0, 0, 0];
+        srv.extend(4252u16.to_be_bytes());
+        srv.extend(name(&target));
+        let mut txt = Vec::new();
+        for (key, value) in v1_txt(&fp(1)) {
+            let value = match key.as_str() {
+                TXT_PRIMARY_KEY => address.to_string(),
+                _ => value,
+            };
+            let entry = format!("{key}={value}");
+            txt.push(entry.len() as u8);
+            txt.extend(entry.as_bytes());
+        }
+        // Id 0, authoritative answer, four answer records.
+        let mut out = vec![0, 0, 0x84, 0, 0, 0, 0, 4, 0, 0, 0, 0];
+        // Class IN; the top bit marks a record only one computer has.
+        for (owner, kind, class, ttl, data) in [
+            (SERVICE_TYPE, 12u16, 0x0001u16, 4500u32, name(&fullname)),
+            (&fullname, 33, 0x8001, 120, srv),
+            (&fullname, 16, 0x8001, 4500, txt),
+            (&target, 1, 0x8001, 120, address.octets().to_vec()),
+        ] {
+            out.extend(name(owner));
+            out.extend(kind.to_be_bytes());
+            out.extend(class.to_be_bytes());
+            out.extend(ttl.to_be_bytes());
+            out.extend((data.len() as u16).to_be_bytes());
+            out.extend(data);
+        }
+        out
+    }
+
+    /// D02 from the network to the connection: name and address changed,
+    /// the old instance was never withdrawn.
+    #[tokio::test(flavor = "current_thread")]
+    async fn connection_follows_a_renamed_computer_without_a_goodbye() {
+        let local = tokio::task::LocalSet::new();
+        local
+            .run_until(async {
+                let clients = crate::client::ClientManager::default();
+                let handle = clients.add_client();
+                clients.set_config(
+                    handle,
+                    roamkey_ipc::ClientConfig {
+                        hostname: Some("old-name".into()),
+                        fingerprint: Some(fp(1)),
+                        ..Default::default()
+                    },
+                );
+                let port = free_port();
+                let (discovery, mut rx) = receiver_on(port);
+                let hints = discovery.ctx.primary_cache.clone();
+                let dialed = |clients: &crate::client::ClientManager| {
+                    clients.get_ips(handle).unwrap().into_iter().collect()
+                };
+
+                let old = FakePeer::start(port, "old-name", Ipv4Addr::new(192, 0, 2, 20));
+                let seen = wait_for_peer(&mut rx, Duration::from_secs(10), |p| !p.disputed)
+                    .await
+                    .expect("old instance never seen");
+                crate::service::apply_resolved(&clients, &hints, &seen);
+                let ips: Vec<IpAddr> = dialed(&clients);
+                assert_eq!(ips, vec![ip("192.0.2.20")]);
+
+                drop(old);
+                let _new = FakePeer::start(port, "new-name", Ipv4Addr::new(192, 0, 2, 30));
+                let seen = wait_for_peer(&mut rx, Duration::from_secs(10), |p| p.disputed)
+                    .await
+                    .expect("no dispute");
+                crate::service::apply_resolved(&clients, &hints, &seen);
+                let ips: Vec<IpAddr> = dialed(&clients);
+                assert_eq!(ips, vec![ip("192.0.2.20")], "disputed: not by certificate");
+
+                let start = std::time::Instant::now();
+                let seen = wait_for_peer(&mut rx, TEST_LIMIT, |p| !p.disputed)
+                    .await
+                    .expect("still disputed, the connection keeps the old address");
+                crate::service::apply_resolved(&clients, &hints, &seen);
+                let ips: Vec<IpAddr> = dialed(&clients);
+                assert_eq!(ips, vec![ip("192.0.2.30")]);
+                println!("new address after {:?}", start.elapsed());
+            })
+            .await;
     }
 }

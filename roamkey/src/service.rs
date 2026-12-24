@@ -8,7 +8,10 @@ use crate::{
     config::{Config, ConfigClient},
     connect::{ConnectionSession, RoamKeyConnection},
     crypto,
-    discovery::{Discovery, DiscoveryEvent, PrimaryCache, RequeryAfterGone},
+    discovery::{
+        Discovery, DiscoveryEvent, PrimaryCache, RequeryAfterGone, ResolvedPeer,
+        normalize_mdns_name,
+    },
     dns::{DnsEvent, DnsResolver},
     emulation::{Emulation, EmulationEvent},
     exit_edges::{BarrierKind, diff_barriers, fraction_for, plan_barriers},
@@ -2841,17 +2844,11 @@ impl Service {
         }
     }
 
-    /// Fold a resolved peer advertisement into every client whose
-    /// configured hostname matches the mDNS instance: add the
-    /// discovered addresses to the candidate set and record per-address
-    /// interface kinds. Re-broadcasts only the clients that changed.
+    /// Fold a resolved peer advertisement into the clients it is about
+    /// (see [`apply_resolved`]) and re-broadcast only those that changed.
     async fn handle_discovery_event(&mut self, event: DiscoveryEvent) {
-        let (instance, addresses, interfaces) = match event {
-            DiscoveryEvent::Resolved {
-                instance,
-                addresses,
-                interfaces,
-            } => (instance, addresses, interfaces),
+        let peer = match event {
+            DiscoveryEvent::Resolved(peer) => peer,
             // Version-1 advertisements drive the group logic (a `Resolved`
             // for the same computer follows separately).
             DiscoveryEvent::Advert(advert) => {
@@ -2868,32 +2865,16 @@ impl Service {
                 return self.group_input(Input::AdvertRemoved { fingerprint }).await;
             }
         };
-        for handle in self.client_manager.registered_clients() {
-            let matches = self
-                .client_manager
-                .get_hostname(handle)
-                .is_some_and(|h| crate::discovery::normalize_mdns_name(&h) == instance);
-            if !matches {
-                continue;
-            }
-            // Discovered ips must land before interface labels so the
-            // label filter (which keeps only current candidates) sees
-            // the freshly-added addresses.
-            let discovered_changed = self
-                .client_manager
-                .set_discovered_ips(handle, addresses.clone());
-            let interfaces_changed = self
-                .client_manager
-                .set_interfaces(handle, interfaces.clone());
-            if discovered_changed {
+        for (handle, addresses_changed) in
+            apply_resolved(&self.client_manager, &self.primary_cache, &peer)
+        {
+            if addresses_changed {
                 // The candidate set moved, so any in-progress
                 // Fastest-upgrade streak no longer describes the
                 // current candidates — start it fresh.
                 self.fastest_streak.remove(&handle);
             }
-            if discovered_changed || interfaces_changed {
-                self.broadcast_client(handle);
-            }
+            self.broadcast_client(handle);
         }
     }
 
@@ -4031,6 +4012,61 @@ async fn recv_discovery(rx: &mut Receiver<DiscoveryEvent>) -> DiscoveryEvent {
         Some(event) => event,
         None => std::future::pending().await,
     }
+}
+
+/// Whether a resolved peer is the computer a client connects to. `own` is
+/// the client's fingerprint, `same_name` whether the host names match.
+/// The certificate decides when both sides have one — a host name can
+/// change with the network, or be used by two computers — and the name
+/// alone when one is missing. A disputed fingerprint proves nothing, so
+/// the name has to match as well.
+fn is_peer_of_client(own: Option<&str>, same_name: bool, peer: &ResolvedPeer) -> bool {
+    match (own, peer.fingerprint.as_deref()) {
+        (Some(own), Some(advertised)) => own == advertised && (same_name || !peer.disputed),
+        _ => same_name,
+    }
+}
+
+/// Fold a resolved peer into every client it is about
+/// ([`is_peer_of_client`]): replace the discovered addresses (never the
+/// ones the user entered) and record the interface kinds. Returns the
+/// clients that changed, and whether their address set did.
+pub(crate) fn apply_resolved(
+    clients: &ClientManager,
+    primary_hints: &PrimaryCache,
+    peer: &ResolvedPeer,
+) -> Vec<(ClientHandle, bool)> {
+    let mut changed = Vec::new();
+    for handle in clients.registered_clients() {
+        let Some((config, _)) = clients.get_state(handle) else {
+            continue;
+        };
+        let own = config
+            .fingerprint
+            .as_deref()
+            .and_then(normalize_fingerprint);
+        let name = config.hostname.as_deref().map(normalize_mdns_name);
+        let same_name = name.as_ref() == Some(&peer.instance);
+        let matches = is_peer_of_client(own.as_deref(), same_name, peer);
+        // The dialer looks its head-start address up by name. Where name
+        // and certificate disagree, that address is an outdated one of
+        // this computer or belongs to another: dial all candidates alike.
+        if let Some(name) = name.filter(|_| matches != same_name) {
+            primary_hints.borrow_mut().remove(&name);
+        }
+        if !matches {
+            continue;
+        }
+        // Discovered ips must land before interface labels so the
+        // label filter (which keeps only current candidates) sees
+        // the freshly-added addresses.
+        let addresses_changed = clients.set_discovered_ips(handle, peer.addresses.clone());
+        let interfaces_changed = clients.set_interfaces(handle, peer.interfaces.clone());
+        if addresses_changed || interfaces_changed {
+            changed.push((handle, addresses_changed));
+        }
+    }
+    changed
 }
 
 /// What a pointer moving in from another computer means for its connection.
@@ -5220,5 +5256,121 @@ mod tests {
             (false, false)
         );
         assert_eq!(group_caps(CAP_GROUP_V1), (false, true));
+    }
+
+    // ----- which connection a discovered computer belongs to -------------
+
+    fn resolved_peer(name: &str, fp: Option<u8>, address: u8) -> ResolvedPeer {
+        ResolvedPeer {
+            instance: normalize_mdns_name(name),
+            addresses: vec![ip(address)],
+            interfaces: HashMap::from([(ip(address), roamkey_ipc::IfaceKind::Wired)]),
+            fingerprint: fp.map(sample_fp),
+            disputed: false,
+        }
+    }
+
+    /// A connection added by hand to `old-name`, last seen at address 10
+    /// and with the user's own address 5.
+    fn manual_connection(fp: Option<u8>) -> (ClientManager, ClientHandle, PrimaryCache) {
+        let clients = ClientManager::default();
+        let handle = clients.add_client();
+        clients.set_config(
+            handle,
+            roamkey_ipc::ClientConfig {
+                hostname: Some("Old-Name.local".into()),
+                // Upper case, as a hand-edited file may have it.
+                fingerprint: fp.map(|b| sample_fp(b).to_uppercase()),
+                fix_ips: vec![ip(5)],
+                ..Default::default()
+            },
+        );
+        clients.set_fix_ips(handle, vec![ip(5)]);
+        clients.set_discovered_ips(handle, vec![ip(10)]);
+        let hints = PrimaryCache::default();
+        hints.borrow_mut().insert("old-name".into(), ip(10));
+        (clients, handle, hints)
+    }
+
+    fn dialed(clients: &ClientManager, handle: ClientHandle) -> Vec<IpAddr> {
+        let mut ips: Vec<IpAddr> = clients.get_ips(handle).unwrap().into_iter().collect();
+        ips.sort();
+        ips
+    }
+
+    /// D02: the host name can change together with the network.
+    #[test]
+    fn same_certificate_under_a_new_name_updates_the_address() {
+        let (clients, handle, hints) = manual_connection(Some(0xaa));
+        let peer = resolved_peer("new-name", Some(0xaa), 20);
+        hints.borrow_mut().insert("new-name".into(), ip(20));
+        assert_eq!(
+            apply_resolved(&clients, &hints, &peer),
+            vec![(handle, true)]
+        );
+        assert_eq!(dialed(&clients, handle), vec![ip(5), ip(20)]);
+        let (config, state) = clients.get_state(handle).unwrap();
+        assert_eq!(config.fix_ips, vec![ip(5)]);
+        assert_eq!(config.hostname.as_deref(), Some("Old-Name.local"));
+        assert!(state.interfaces.contains_key(&ip(20)));
+        // The old address no longer gets a head start.
+        assert_eq!(hints.borrow().get("old-name"), None);
+        assert_eq!(hints.borrow().get("new-name"), Some(&ip(20)));
+        // The same advertisement again changes nothing.
+        assert!(apply_resolved(&clients, &hints, &peer).is_empty());
+    }
+
+    #[test]
+    fn same_name_with_another_certificate_does_not_touch_the_connection() {
+        let (clients, handle, hints) = manual_connection(Some(0xaa));
+        for disputed in [false, true] {
+            // Discovery files the hint under the name before this runs.
+            hints.borrow_mut().insert("old-name".into(), ip(66));
+            let peer = ResolvedPeer {
+                disputed,
+                ..resolved_peer("old-name", Some(0xbb), 66)
+            };
+            assert!(apply_resolved(&clients, &hints, &peer).is_empty());
+            assert_eq!(dialed(&clients, handle), vec![ip(5), ip(10)]);
+            assert_eq!(hints.borrow().get("old-name"), None, "never dialed first");
+        }
+    }
+
+    #[test]
+    fn disputed_certificate_counts_only_together_with_the_name() {
+        let (clients, handle, hints) = manual_connection(Some(0xaa));
+        let elsewhere = ResolvedPeer {
+            disputed: true,
+            ..resolved_peer("new-name", Some(0xaa), 20)
+        };
+        assert!(apply_resolved(&clients, &hints, &elsewhere).is_empty());
+        assert_eq!(dialed(&clients, handle), vec![ip(5), ip(10)]);
+        assert_eq!(hints.borrow().get("old-name"), Some(&ip(10)));
+
+        let same_name = ResolvedPeer {
+            disputed: true,
+            ..resolved_peer("old-name", Some(0xaa), 20)
+        };
+        assert_eq!(
+            apply_resolved(&clients, &hints, &same_name),
+            vec![(handle, true)]
+        );
+        assert_eq!(dialed(&clients, handle), vec![ip(5), ip(20)]);
+    }
+
+    #[test]
+    fn without_a_certificate_on_both_sides_the_name_decides() {
+        for (own, advertised) in [(None, Some(0xaa)), (Some(0xaa), None), (None, None)] {
+            let (clients, handle, hints) = manual_connection(own);
+            let other = resolved_peer("new-name", advertised, 20);
+            assert!(apply_resolved(&clients, &hints, &other).is_empty());
+            let same = resolved_peer("old-name", advertised, 30);
+            assert_eq!(
+                apply_resolved(&clients, &hints, &same),
+                vec![(handle, true)]
+            );
+            assert_eq!(dialed(&clients, handle), vec![ip(5), ip(30)]);
+            assert_eq!(hints.borrow().get("old-name"), Some(&ip(10)));
+        }
     }
 }
