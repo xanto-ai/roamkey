@@ -1,28 +1,16 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-22 20:23
+- 更新时间：2026-12-23 20:19
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：13 项
+- 尚未说明的改动：1 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（13 项）
+## 尚未说明的改动（1 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
-- 配置项：`jobs.aur.if`（`.github/workflows/aur-publish.yml`）（mousehop）
-- 配置项：`jobs.check.steps`（`.github/workflows/ci.yml`）（mousehop）
-- 配置项：`jobs.check.strategy.matrix.os`（`.github/workflows/ci.yml`）（mousehop）
-- 配置项：`jobs.flatpak-build.if`（`.github/workflows/release-flatpak.yml`）（mousehop）
-- 配置项：`jobs.update.if`（`.github/workflows/release-update-metainfo.yml`）（mousehop）
-- 配置项：`jobs.sync.if`（`.github/workflows/release-update-site.yml`）（mousehop）
-- 配置项：`jobs.linux-arm64-release-build.if`（`.github/workflows/release.yml`）（mousehop）
-- 配置项：`jobs.linux-release-build.if`（`.github/workflows/release.yml`）（mousehop）
-- 配置项：`jobs.macos-arm64-release-build.if`（`.github/workflows/release.yml`）（mousehop）
-- 配置项：`jobs.macos-release-build.if`（`.github/workflows/release.yml`）（mousehop）
-- 配置项：`jobs.windows-release-build.if`（`.github/workflows/release.yml`）（mousehop）
-- 配置项：`jobs.windows-release-build.steps`（`.github/workflows/release.yml`）（mousehop）
 - 配置：`Cargo.toml`（mousehop）
 <!-- xanto-handoff:end -->
 
@@ -134,6 +122,10 @@
 
 ## 风险与未完成
 
+- 已知问题，没有修：电脑换到另一个网络后，主控端可能一直拨旧地址，连不上已经发现的电脑（0.19.0，2026-12-23 路由器重启后在 center 上出现）。
+  - 现象：center 和 right 一起换到另一个路由器的网络，center 收到了 right 的新地址，之后约 7 分钟仍只拨旧地址，共 17 次；同一时间 Windows 正常连上。
+  - 原因：从旧版沿用的连接（设置里没有 `managed = true`）靠电脑名对应新地址，见 `roamkey/src/service.rs` 的 `handle_discovery_event`。right 在原网络里的名字是它的 IP 地址，换网后名字变了，对不上。按身份证书更新地址的逻辑在 `roamkey/src/group.rs` 的 `reconcile_host`，只处理 `managed` 的连接。
+  - 改法建议：发现的地址改为按证书指纹对应，名字只作后备。没有实施。
 - 0.19.0 安装包里写的提交号是 `c866b3ac`，与标签 `v0.19.0` 现在的提交号不同。原因是公开历史的标题后来改成了英文，代码完全一致；下一版起恢复一致。
 - 改标题之前的旧提交已不在公开仓库的任何分支或标签上，但知道旧提交号的人可能仍能在 GitHub 上打开，直到 GitHub 自行清理。
 - 自动测试的结果见“证据”。
