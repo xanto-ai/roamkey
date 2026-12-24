@@ -17,11 +17,11 @@ RoamKey and Deskflow are both free, open-source programs that share one keyboard
 | --- | --- | --- |
 | Price and license | Free. GPL-3.0-or-later. No paid tier. | Free and open source, under GPL-2.0 with an OpenSSL exception[^dreadme]. |
 | Operating systems | Installers for macOS 15 or later on Apple silicon and for 64-bit Windows 10 or later. Linux is built from source: GNOME 45 or later, KDE Plasma 6.1 or later and most wlroots-based compositors. Under X11 a Linux computer can be controlled but cannot control other computers. | Windows 10 v1809 or higher. macOS 13 or higher for the project's builds for Apple silicon; macOS 12 or higher for Intel Macs or local builds. Linux needs libei 1.3+ and libportal 0.8+ for the server and client, and Qt 6.7+ for the interface; for systems that do not meet this, the README suggests Flatpak. FreeBSD is officially supported. Wayland is supported, with the note "Some features may be unavailable or broken on Wayland"[^dreadme]. |
-| Account or special hardware | No account, no special hardware. | Not verified. The pages we read mention neither an account nor special hardware. |
+| Account or special hardware | No account. The host is the computer with the keyboard and mouse attached. | Not verified. The pages we read mention neither an account nor special hardware. |
 | Clipboard and files | Plain text, up to 4 KiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | Clipboard sharing is supported[^dreadme]. A setting limits the clipboard size, in megabytes, and another turns clipboard sharing off[^dconfig]. The notes of v1.27.0 list clipboard support for Wayland[^d127]. Which formats, such as text and images: Not verified. Copying or dragging files: Not verified. |
 | Encryption | Always on: DTLS for keyboard and mouse input, TLS for files. Every computer has its own certificate. | TLS encryption is enabled by default[^dreadme]. The setting `tlsEnabled` has the default `true`[^dconfig]. |
 | Setup | Open RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; click **Allow** on each. The installers are signed, and the macOS app is notarized by Apple. | An interface and a plain-text configuration file; the client is given the IP address or host name of the server[^dconfig]. No automatic discovery, and the project does not intend to develop one, according to a wiki page marked accurate as of October 2024[^forks]. It can run from the command line without the interface[^dwiki]. The README says that macOS reports unsigned apps as damaged, because the project does not use an Apple certificate for notarization, and that Windows needs the Microsoft Visual C++ Redistributable installed separately[^dreadme]. Arranging the computers by dragging: Not verified. |
-| Maintenance | Version 0.19.0, released on 2026-12-22, is the first public release. RoamKey does not update itself. | Latest release v1.27.0, published on 2026-10-01[^dlatest]. A continuous pre-release build, "Continuous v1.27.0.38", is dated 2026-12-23[^dreleases]. The repository is not archived, and the last commit on its default branch is from 2026-12-23[^drepo]. |
+| Maintenance | Version 0.19.0, released on 2026-12-22, is the first public release. RoamKey does not update itself. | Latest release v1.27.0, published on 2026-10-01[^dlatest]. A continuous pre-release build, "Continuous v1.27.0.38", is dated 2026-12-23[^dreleases]. The repository is not archived, and its last push is from 2026-12-23[^drepo]. |
 
 ## When Deskflow is the better choice
 
@@ -29,21 +29,20 @@ RoamKey and Deskflow are both free, open-source programs that share one keyboard
 - **Some of your computers already run a related program.** Deskflow from v1.17.0.96 is network compatible with Input Leap, Barrier and Synergy 1; Synergy 3 is not compatible yet[^dreadme]. With RoamKey, every computer has to run RoamKey.
 - **You do not want to build from source on Linux.** For Linux systems that do not meet its library requirements, the Deskflow README suggests the Flatpak[^dreadme]. RoamKey has no Linux package yet.
 - **You want to set the clipboard limit yourself.** Deskflow has a setting for the clipboard size limit, counted in megabytes[^dconfig]. In RoamKey the limit for text is 4 KiB per copy, and longer text is not sent.
-- **You value a long history.** Deskflow was first created as Synergy in 2001 by Chris Schoeneman[^dreadme]. It is the upstream project of Synergy, which funds it and whose engineers help maintain it[^drel].
+- **You value a long history.** Deskflow was first created as Synergy in 2001 by Chris Schoeneman[^dreadme]. It is the official upstream project of Synergy, which sponsors it by contributing code and providing financial support[^drel].
 
 ## When RoamKey is the better choice
 
 - **You do not want to type addresses.** In RoamKey the host finds the other computers on the local network by itself, and a new computer gets nothing until you click **Allow**. According to its wiki, Deskflow has no automatic discovery[^forks].
-- **You want installers that open without extra steps.** The RoamKey app for macOS is signed with a Developer ID and notarized by Apple, the Windows installer is signed and needs no administrator rights, and both include what RoamKey depends on. For Deskflow, see the notes on notarization and on the Visual C++ Redistributable in its README[^dreadme].
-- **Your Linux desktops run Wayland.** RoamKey can control and be controlled under Wayland on GNOME 45 or later, KDE Plasma 6.1 or later and most wlroots-based compositors, and clipboard text works there. The Deskflow README warns that some features may be unavailable or broken on Wayland[^dreadme]. RoamKey has its own limits on Linux: no file copying yet, and arranging several computers has not been tested there.
+- **You want installers that open without extra steps.** The RoamKey app for macOS is signed with a Developer ID and notarized by Apple, and the Windows installer is signed and needs no administrator rights. For Deskflow, see the notes on notarization and on the Visual C++ Redistributable in its README[^dreadme].
+- **Your Linux desktops run Wayland.** RoamKey can control and be controlled under Wayland on GNOME 45 or later, KDE Plasma 6.1 or later and most wlroots-based compositors, and clipboard text works there. The Deskflow README says that Wayland is supported and that some features may be unavailable or broken on Wayland[^dreadme]. RoamKey has its own limits on Linux: no file copying yet, and arranging several computers has not been tested there.
 
 ## How to switch
 
 Deskflow is set up with a server and clients, and each client is given the address of the server[^dconfig]. RoamKey has no addresses to enter: you choose the host, which is the computer with the keyboard and mouse, and it finds the others.
 
 1. Install RoamKey on every computer, from the [download page](/download/) or, on Linux, by [building from source](/docs/building-from-source/).
-2. Quit the program you used before, so that one program handles the screen edges.
-3. Follow [Getting started](/docs/getting-started/): **Make This the Host**, then **Allow**.
+2. Follow [Getting started](/docs/getting-started/): **Make This the Host**, then **Allow**.
 
 If a computer is not found, RoamKey can also add it by IP address; see [Adding a computer](/docs/adding-a-computer/). The other programs are in the [overview](/compare/software-kvm-overview/).
 

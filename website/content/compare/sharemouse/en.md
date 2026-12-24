@@ -9,17 +9,17 @@ checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 ---
 
-ShareMouse is closed-source commercial software for Windows and macOS that comes in the editions Free, Standard and Professional[^shop][^dl]. RoamKey is free, open-source software for macOS, Windows and Linux with a single edition. ShareMouse is for people on Windows and macOS who want a richer clipboard, monitor features and a setup with no host, and who accept a paid edition for them. RoamKey is for people who want one free program with encryption that is always on, also at work and on Linux.
+ShareMouse is commercial software for Windows and macOS that comes in the editions Free, Standard and Professional[^shop][^dl]. RoamKey is free, open-source software for macOS, Windows and Linux with a single edition. ShareMouse is for people on Windows and macOS who want a richer clipboard, monitor features and a setup with no host, and who accept a paid edition for them. RoamKey is for people who want one free program with encryption that is always on, also at work and on Linux.
 
 ## Side by side
 
 | | RoamKey | ShareMouse |
 | --- | --- | --- |
-| Price and license | Free. GPL-3.0-or-later. No paid tier and no limit on the number of computers. | Closed-source commercial software in three editions: Free, Standard and Professional. The paid editions are a one-time payment for a license that is valid for life and includes 12 months of maintenance; there is no refund policy[^shop]. Prices of Standard and Professional: Not verified. The Free edition is for personal use[^home]. Number of computers: Free 2, Standard 2, Professional up to 9[^shop]. The download can try all features for 30 minutes, and for another 30 after a restart[^dl]. |
+| Price and license | Free. GPL-3.0-or-later. No paid tier and no limit on the number of computers. | Commercial software in three editions: Free, Standard and Professional. The paid editions are a one-time payment for a license that is valid for life and includes 12 months of maintenance; there is no refund policy[^shop]. Prices of Standard and Professional: Not verified. The Free edition is for personal use[^home]. Number of computers: Free 2, Standard 2, Professional up to 9[^shop]. The download can try all features for 30 minutes, and for another 30 after a restart[^dl]. |
 | Operating systems | Installers for macOS 15 or later on Apple silicon and for 64-bit Windows 10 or later. Linux is built from source, for Wayland desktops; under X11 a Linux computer can be controlled but cannot control other computers. | "ShareMouse works with any mix of Microsoft Windows 10/11 and/or Apple macOS 14-15, 26-27"[^dl]. Not compatible with Linux, with no plans for it at this time; no iPhone, iPad or Android[^faq]. |
-| Account or special hardware | No account, no license key, no special hardware. | Whether an account is needed: Not verified; the pages we read do not mention one. The paid editions need a short internet connection when the license is activated. ShareMouse is for the local network and cannot be used across the internet[^faq]. |
-| Clipboard and files | Plain text, up to 4 KiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | In the paid editions the clipboard carries "formatted text, bitmaps, files and folders containing multiple files"[^features]. Files and folders can be dragged and dropped, also between Mac and Windows[^drag]. The clipboard is transferred when you press a dedicated paste hotkey on the target computer, not at the moment of copying[^clip]. The Free edition has no clipboard sharing and no file drag and drop[^shop]. |
-| Encryption | Always on: DTLS for keyboard and mouse input, TLS for files. | Not on by default. Setting a password turns on AES 128 (CBC mode) encryption of the network data: keyboard input, mouse coordinates, clipboard transfer and file transmission[^net]. Password protection is in Standard and Professional only[^shop]. |
+| Account or special hardware | No account and no license key. The host is the computer with the keyboard and mouse attached. | Whether an account is needed: Not verified; the pages we read do not mention one. The paid editions need a short internet connection when the license is activated. ShareMouse is for the local network and cannot be used across the internet[^faq]. |
+| Clipboard and files | Plain text, up to 4 KiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | In the paid editions the clipboard carries "formatted text, bitmaps, files and folders containing multiple files"[^features]. Files and folders can be dragged and dropped[^drag], also between Mac and Windows[^shop]. The clipboard is transferred when you press a dedicated paste hotkey on the target computer, not at the moment of copying[^clip]. The Free edition has no clipboard sharing and no file drag and drop[^shop]. |
+| Encryption | Always on: DTLS for keyboard and mouse input, TLS for files. | Encryption comes with the optional password protection[^features]. Setting a password turns on AES 128 (CBC mode) encryption of the network data: keyboard input, mouse coordinates, clipboard transfer and file transmission[^net]. Password protection is in Standard and Professional only[^shop]. |
 | Setup | Open RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; click **Allow** on each, then drag the tiles to match your desk. | By default ShareMouse adds every other ShareMouse installation on the local network to the setup automatically[^net]. It describes itself as "Zero configuration" and works out the monitor positions by itself. There is no fixed host: any computer can control the others[^features]. Arranging the monitors by hand: Not verified. |
 | Maintenance | Version 0.19.0, released on 2026-12-22, is the first public release. RoamKey does not update itself. | The download page shows version 7.0.33 for Windows and for Mac, both released on 12/15/2026[^dl]. |
 
@@ -30,7 +30,7 @@ ShareMouse is closed-source commercial software for Windows and macOS that comes
 - **You want it to set itself up.** ShareMouse adds other installations on the local network by itself[^net] and works out the monitor positions[^features].
 - **You need its monitor features.** The edition table lists sharing one monitor between several computers, locking the computers and starting their screen savers together, and sending CTRL-ALT-DEL to a remote Windows computer, in the Professional edition[^shop].
 - **Your Mac runs macOS 14.** ShareMouse lists macOS 14-15 and 26-27[^dl]. The RoamKey installer needs macOS 15 or later on Apple silicon.
-- **You cannot install software.** ShareMouse has a portable edition that runs without installation[^dl].
+- **You want a portable edition.** The ShareMouse download page offers a Portable Edition for Windows and for Mac[^dl].
 
 ## When RoamKey is the better choice
 
@@ -46,7 +46,7 @@ RoamKey has limits of its own: clipboard text stops at 4 KiB per copy, and copyi
 
 RoamKey has a host, so decide first which computer has the keyboard and mouse.
 
-1. Install RoamKey on every computer from the [download page](/download/), and quit the program you used before.
+1. Install RoamKey on every computer from the [download page](/download/).
 2. Click **Make This the Host** on the computer with the keyboard and mouse.
 3. Click **Allow** on each computer you recognize. A new computer gets nothing before this click.
 4. Drag the tiles until they match your desk.
