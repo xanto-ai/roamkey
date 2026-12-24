@@ -570,6 +570,10 @@ hi = ["फ़िंगरप्रिंट*"]
 id = "release"
 note = "把鼠标交还给本机，不再控制另一台电脑。德语 freigeben 只用于此义，“共享剪贴板”用 teilen。不是“发布版本”。"
 en = ["release", "releases"]
+skip = [
+    # The mouse button is let go of to drop a computer's card, not the pointer given back.
+    "host-pending-drop-hint",
+]
 [term.forms]
 en = ["release", "releases"]
 zh-Hans = ["释放"]

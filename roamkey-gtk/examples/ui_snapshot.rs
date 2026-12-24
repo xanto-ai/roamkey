@@ -53,7 +53,7 @@ use adw::prelude::*;
 use gtk::{gdk, gdk_pixbuf, glib};
 use roamkey_gtk::{
     dev_snapshot,
-    dev_snapshot::{DeviceTile, MainWindow},
+    dev_snapshot::{DeviceTile, MainWindow, PendingCard},
 };
 use roamkey_i18n::Language;
 use roamkey_ipc::{
@@ -316,33 +316,75 @@ const SCREENS: &[Screen] = &[
     },
     Screen {
         name: "host-waiting-confirm",
-        about: "Host screen: one computer still has to accept, listed below the canvas",
+        about: "Host screen: a computer that still has to accept is not shown at all",
         size: (900, 580),
         build: host_waiting_confirm,
     },
     Screen {
         name: "host-many-pending",
-        about: "Host screen: 8 computers on the canvas, 4 to allow and 2 that have to accept",
+        about: "Host screen: 8 computers on the canvas, 6 cards waiting below (they scroll), 2 that have to accept not shown",
         size: (900, 580),
         build: host_many_pending,
     },
     Screen {
-        name: "host-approval-one",
-        about: "Host screen: one computer waiting to be allowed (New computers found section)",
+        name: "host-pending-one",
+        about: "Host screen: one computer waiting to be added, as a card below the canvas",
         size: (900, 580),
-        build: host_approval_one,
+        build: host_pending_one,
     },
     Screen {
-        name: "host-approval-two",
-        about: "Host screen: one connected computer, two waiting to be allowed",
+        name: "host-pending-two",
+        about: "Host screen: one connected computer, two cards waiting to be added",
         size: (900, 580),
-        build: host_approval_two,
+        build: host_pending_two,
     },
     Screen {
-        name: "host-approval-same-name",
-        about: "Host screen: one connected computer, two waiting to be allowed with the same name",
+        name: "host-pending-same-name",
+        about: "Host screen: one connected computer, two waiting cards with the same name",
         size: (900, 580),
-        build: host_approval_same_name,
+        build: host_pending_same_name,
+    },
+    Screen {
+        name: "host-pending-hover",
+        about: "Host screen: the pointer on a waiting card shows its round Don't Add button",
+        size: (900, 580),
+        build: host_pending_hover,
+    },
+    Screen {
+        name: "host-pending-dragging",
+        about: "Host screen: a waiting card dragged over a free cell of the canvas",
+        size: (900, 580),
+        build: host_pending_dragging,
+    },
+    Screen {
+        name: "host-pending-dragging-outside",
+        about: "Host screen: a waiting card picked up, not over the canvas yet",
+        size: (900, 580),
+        build: host_pending_dragging_outside,
+    },
+    Screen {
+        name: "host-pending-dragging-insert",
+        about: "Host screen: a waiting card dragged between two computers, which make room",
+        size: (900, 580),
+        build: host_pending_dragging_insert,
+    },
+    Screen {
+        name: "host-pending-menu",
+        about: "Host screen: the menu of a waiting card (Add, Don't Add)",
+        size: (900, 580),
+        build: host_pending_menu,
+    },
+    Screen {
+        name: "host-pending-busy",
+        about: "Host screen: a waiting card greyed out after a request for it was sent",
+        size: (900, 580),
+        build: host_pending_busy,
+    },
+    Screen {
+        name: "host-pending-guide",
+        about: "Host screen: the guide animation half-way from the first card to the dashed box",
+        size: (900, 580),
+        build: host_pending_guide,
     },
     Screen {
         name: "host-found-awaiting",
@@ -1484,6 +1526,9 @@ fn host_window_with(devices: Vec<GroupTile>, round: Option<(u32, u32)>) -> MainW
         });
     }
     window.freeze_discovery_animation(0.3);
+    // The guide animation would start by itself a moment after the window
+    // appears: here it only plays where a screen asks for it.
+    window.set_guide_manual(true);
     window
 }
 
@@ -1521,14 +1566,17 @@ fn host_waiting_confirm() -> gtk::Window {
 
 fn host_many_pending() -> gtk::Window {
     let mut devices = many_devices(8);
-    for (n, fp) in [FP_1, FP_2, FP_3, FP_4].into_iter().enumerate() {
-        let n = n as u8;
-        devices.push(waiting_approval(
-            fp,
+    for n in 0..6u8 {
+        let mut waiting = waiting_approval(
+            &vec![format!("{:02x}", 0xa0 + n); 32].join(":"),
             &format!("sample-new-{n}"),
-            DeviceOs::Macos,
+            [DeviceOs::Macos, DeviceOs::Windows, DeviceOs::Linux][usize::from(n) % 3],
             60 + n,
-        ));
+        );
+        waiting.wallpaper = WALLPAPERS
+            .get(usize::from(n) % 6)
+            .map(|file| sample_wallpaper(file));
+        devices.push(waiting);
     }
     devices.push(waiting_confirm(FP_5, "sample-reception-pc", 77));
     devices.push(waiting_confirm(FP_6, "sample-meeting-pc", 78));
@@ -1547,28 +1595,23 @@ fn waiting_approval(fp: &str, name: &str, os: DeviceOs, last: u8) -> GroupTile {
     )
 }
 
-fn host_approval_one() -> gtk::Window {
+fn host_pending_one() -> gtk::Window {
     let mut devices = four_devices();
     devices.truncate(2);
-    devices.push(waiting_approval(
-        FP_5,
-        "sample-studio-display-pc",
-        DeviceOs::Windows,
-        63,
-    ));
+    let mut waiting = waiting_approval(FP_5, "sample-studio-display-pc", DeviceOs::Windows, 63);
+    waiting.wallpaper = Some(sample_wallpaper("wallpaper-cool.png"));
+    devices.push(waiting);
     host_window_with(devices, Some((1, 1))).upcast()
 }
 
-/// One computer already connected, two waiting for the user.
+/// One computer already connected, two waiting to be added: the first
+/// announces a wallpaper, the second none (it gets its gradient).
 fn two_waiting_devices() -> Vec<GroupTile> {
     let mut devices = four_devices();
     devices.truncate(1);
-    devices.push(waiting_approval(
-        FP_5,
-        "sample-studio-display-pc",
-        DeviceOs::Windows,
-        63,
-    ));
+    let mut first = waiting_approval(FP_5, "sample-studio-display-pc", DeviceOs::Windows, 63);
+    first.wallpaper = Some(sample_wallpaper("wallpaper-cool.png"));
+    devices.push(first);
     devices.push(waiting_approval(
         FP_6,
         "sample-reception-imac",
@@ -1578,13 +1621,13 @@ fn two_waiting_devices() -> Vec<GroupTile> {
     devices
 }
 
-fn host_approval_two() -> gtk::Window {
+fn host_pending_two() -> gtk::Window {
     host_window_with(two_waiting_devices(), Some((0, 0))).upcast()
 }
 
 /// One computer connected, two waiting that share the same computer name
-/// (the list tells them apart by appending the address suffix).
-fn host_approval_same_name() -> gtk::Window {
+/// (the cards tell them apart by appending the address suffix).
+fn host_pending_same_name() -> gtk::Window {
     let mut devices = four_devices();
     devices.truncate(1);
     devices.push(waiting_approval(
@@ -1600,6 +1643,137 @@ fn host_approval_same_name() -> gtk::Window {
         77,
     ));
     host_window_with(devices, Some((0, 0))).upcast()
+}
+
+/// The card of `fingerprint`, with a complaint when there is none.
+fn pending_card(window: &MainWindow, fingerprint: &str) -> Option<PendingCard> {
+    let card = window.pending_card(fingerprint);
+    if card.is_none() {
+        eprintln!("ui_snapshot: no card for {fingerprint}");
+    }
+    card
+}
+
+/// Pick up the card of `fingerprint` in its middle and move the pointer to
+/// the middle of the cell `cells` grid steps away from the host's, without
+/// letting go.
+fn drag_card(window: &MainWindow, fingerprint: &str, cells: (f64, f64)) {
+    let canvas = window.arrangement_canvas();
+    let Some(card) = pending_card(window, fingerprint) else {
+        return;
+    };
+    let host = canvas
+        .tile(&canvas.host_key())
+        .and_then(|t| t.compute_bounds(&canvas));
+    let Some(host) = host else {
+        eprintln!("ui_snapshot: no host tile");
+        return;
+    };
+    // Tile plus gap, at the current scale.
+    let to = gtk::graphene::Point::new(
+        host.center().x() + cells.0 as f32 * host.width() * 200.0 / 184.0,
+        host.center().y() + cells.1 as f32 * host.height() * 120.0 / 104.0,
+    );
+    let Some(to) = canvas.compute_point(&card, &to) else {
+        eprintln!("ui_snapshot: the card and the canvas are not laid out together");
+        return;
+    };
+    let press = (
+        f64::from(card.width()) / 2.0,
+        f64::from(card.height()) / 2.0,
+    );
+    if !card.simulate_press(press) {
+        eprintln!("ui_snapshot: the card of {fingerprint} cannot be pressed");
+        return;
+    }
+    card.simulate_motion((f64::from(to.x()) - press.0, f64::from(to.y()) - press.1));
+}
+
+fn host_pending_hover() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| {
+        if let Some(card) = pending_card(w, FP_5) {
+            card.simulate_hover(true);
+        }
+    });
+    window.upcast()
+}
+
+/// The first waiting card over the free cell left of the host.
+fn host_pending_dragging() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| drag_card(w, FP_5, (-1.0, 0.0)));
+    window.upcast()
+}
+
+fn host_pending_dragging_outside() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| {
+        let Some(card) = pending_card(w, FP_5) else {
+            return;
+        };
+        let press = (
+            f64::from(card.width()) / 2.0,
+            f64::from(card.height()) / 2.0,
+        );
+        // Towards the middle of the window: the cards start at the right
+        // edge in right-to-left languages.
+        let sideways = match card.direction() {
+            gtk::TextDirection::Rtl => -150.0,
+            _ => 150.0,
+        };
+        if card.simulate_press(press) {
+            card.simulate_motion((sideways, -34.0));
+        }
+    });
+    window.upcast()
+}
+
+/// Three in a row, and the waiting card dragged onto the edge between the
+/// host and `right`: `right` makes room.
+fn host_pending_dragging_insert() -> gtk::Window {
+    let mut devices = three_in_a_row();
+    let mut waiting = waiting_approval(FP_5, "sample-studio-display-pc", DeviceOs::Windows, 63);
+    waiting.wallpaper = Some(sample_wallpaper("wallpaper-busy.png"));
+    devices.push(waiting);
+    let window = canvas_window(devices);
+    when_shown(&window, |w| drag_card(w, FP_5, (0.5, 0.05)));
+    window.upcast()
+}
+
+fn host_pending_menu() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| {
+        if let Some(card) = pending_card(w, FP_5) {
+            card.popup_menu();
+        }
+    });
+    window.upcast()
+}
+
+/// "Don't Add" was clicked on the second card: it is grey until the
+/// daemon's next list (there is no daemon here, nothing is sent).
+fn host_pending_busy() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| {
+        if let Some(card) = pending_card(w, FP_6) {
+            card.close_button().emit_clicked();
+        }
+    });
+    window.upcast()
+}
+
+/// The guide, pinned a little before the middle of its first round.
+fn host_pending_guide() -> gtk::Window {
+    let window = host_window_with(two_waiting_devices(), Some((0, 0)));
+    when_shown(&window, |w| {
+        w.guide_fire();
+        if w.guide_rounds().is_none() {
+            eprintln!("ui_snapshot: the guide does not play (are animations turned off?)");
+        }
+        w.guide_seek(0.4);
+    });
+    window.upcast()
 }
 
 fn host_found_awaiting() -> gtk::Window {
@@ -2639,13 +2813,13 @@ mod layout {
     ///
     /// - `.tile-name`, `.tile-subtitle`: computer name; system and address
     /// - `.computer-name`: this computer's name on the home and member screens
-    /// - `.approval-row`, `.host-choice`: computer name and address in the
-    ///   lists (their buttons are not exempt)
+    /// - `.host-choice`: computer name and address in the list of hosts
+    ///   (its buttons are not exempt)
     /// - `GtkListItemWidget` and `AdwComboRow#app_picker` of the clipboard
     ///   privacy dialog: names of apps
     fn may_ellipsize(label: &gtk::Widget) -> bool {
         const NAMES: [&str; 3] = ["tile-name", "tile-subtitle", "computer-name"];
-        const ROWS: [&str; 2] = ["approval-row", "host-choice"];
+        const ROWS: [&str; 1] = ["host-choice"];
         if NAMES.iter().any(|class| label.has_css_class(class)) {
             return true;
         }
@@ -2839,14 +3013,18 @@ mod layout {
         }
     }
 
-    /// Things that lie on top of others on purpose: a toast, and on the
-    /// canvas the tile being dragged and the "Fit to Window" button.
+    /// Things that lie on top of others on purpose: a toast, on the canvas
+    /// the tile being dragged and the "Fit to Window" button, the picture of
+    /// a waiting card that is dragged (and the guide's copy of one), and a
+    /// waiting card's round button, which only shows under the pointer.
     fn may_cover(a: &gtk::Widget, b: &gtk::Widget) -> bool {
         let on_top = |w: &gtk::Widget| {
             above(w).any(|w| {
                 w.type_().name() == "AdwToastWidget"
                     || w.has_css_class("lifted")
                     || w.has_css_class("arrangement-fit")
+                    || w.has_css_class("drag-ghost")
+                    || w.has_css_class("pending-close")
             })
         };
         on_top(a) != on_top(b)

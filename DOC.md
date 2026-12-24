@@ -263,8 +263,8 @@ as the client's state or the authorized-peers table. The text switches keep
 their own requests (`SetClientClipboardSend` and friends).
 
 The arrangement canvas adds these requests, all handled by the host's group state
-(`roamkey/src/group.rs`): `AllowDevice(fingerprint)` and `IgnoreDevice(fingerprint)`
-for a computer in `WaitingApproval`; `ArrangeDrop { key, cell, push }` (a tile was dropped
+(`roamkey/src/group.rs`): `AllowDevice(fingerprint)`, `AllowDeviceAt { fingerprint, cell, push }` and
+`IgnoreDevice(fingerprint)` for a computer in `WaitingApproval`; `ArrangeDrop { key, cell, push }` (a tile was dropped
 on a cell, or, with the optional `push`, between two computers, the side named
 by `push` making room; the daemon checks the cell and the push again against the
 allowed drop targets);
@@ -320,7 +320,7 @@ pick the key from the `ClipboardPayload` variant) and `roamkey/src/service.rs`
 the drop handling), plus `RoamKeyConnection::may_send_drag` / `may_receive_drag` for
 drags. A pull for files we offered is allowed only while `file_send` is on.
 
-On top of these switches, a connection that discovery created (`managed`) carries no clipboard text or file traffic in either direction until `ClientConfig::entered` is true. A connection created by the user's **Allow** starts with `entered = true`; an older discovery connection gets it once the pointer has entered it. See [Data gate](#data-gate-for-automatic-connections).
+On top of these switches, a connection that discovery created (`managed`) carries no clipboard text or file traffic in either direction until `ClientConfig::entered` is true. A connection created by the user adding the computer (`AllowDevice` or `AllowDeviceAt`) starts with `entered = true`; an older discovery connection gets it once the pointer has entered it. See [Data gate](#data-gate-for-automatic-connections).
 
 `config.toml` serialization: the file keys are always written; a stored entry without
 them takes the clipboard value of the same entry once on load (`TomlClient` to
@@ -391,8 +391,8 @@ hash of the bytes (0 becomes 1).
 - *Who is refused.* The server side answers only a peer whose certificate is
   authorized **and** that has an established incoming session with this
   computer right now (the service keeps that list and removes the peer when the
-  session ends). Certificates that are not authorized (a computer waiting for
-  **Allow**, controlled computers among themselves) already fail the TLS
+  session ends). Certificates that are not authorized (a computer waiting to
+  be added, controlled computers among themselves) already fail the TLS
   handshake; an authorized peer that is not connected gets `STATUS_DENIED`. `file_send` and `clipboard_send` do not apply.
 - *When the host asks* (`roamkey/src/pictures.rs`). Only a host with at least
   one frontend connected, and only a computer whose session announced the
@@ -542,16 +542,25 @@ there is no separate list.
 
 A computer that says `owner` is the host's fingerprint but has no such connection
 is not dialed. It appears in the host's device list with the status
-`DeviceStatus::WaitingApproval` ("Waiting for you to allow it"), with no handle
-and no side, and the GTK frontend shows it in the **New computers found**
-section with **Allow** and **Ignore** buttons. Nothing is sent to it: no
+`DeviceStatus::WaitingApproval` ("Waiting to be added"), with no handle
+and no side, and the GTK frontend shows it as a card in the **Computers waiting
+to be added** section; the user drags the card into the arrangement to add it,
+or closes it (**Don’t Add**). Nothing is sent to it: no
 connection, no input events, no clipboard text, no file notices, and anything it
 sends toward this computer's clipboard is not accepted, because there is no
 session for it.
 
-Two frontend requests act on it, both keyed by the normalized fingerprint:
+Three frontend requests act on it, all keyed by the normalized fingerprint:
 
-- `AllowDevice(fingerprint)` (Q14). Only for a fingerprint currently in
+- `AllowDeviceAt { fingerprint, cell, push }` (Q17). Sent when a card is dropped
+  on the arrangement. Same precondition and same steps as `AllowDevice`, except
+  that the computer is placed by `Arrangement::apply_entry` with the dropped
+  `DropTarget { cell, push }` (a free cell next to a computer, or between two
+  computers with `push` naming the side that makes room) instead of the automatic
+  cell. A target that is no longer valid falls back to the nearest legal spot.
+  Ignored, with a log line, for anything not in `WaitingApproval`.
+- `AllowDevice(fingerprint)` (Q14). Now sent by the card's **Add** menu item.
+  Only for a fingerprint currently in
   `WaitingApproval`. It creates the automatic connection with `entered = true`
   (`ClientManager::add_managed_connection` takes an `entered` argument), inserts
   it into the arrangement at the free cell nearest to the host that touches a
@@ -561,13 +570,18 @@ Two frontend requests act on it, both keyed by the normalized fingerprint:
   more and no limit on the number of computers. While the claims for that fingerprint are
   disputed (see [Offline](#offline)) it can be allowed, but no connection is made
   until the dispute ends.
-- `IgnoreDevice(fingerprint)` (Q15). Only for a fingerprint currently in
+- `IgnoreDevice(fingerprint)` (Q15). Sent by the card's close button and its
+  **Don’t Add** menu item. Only for a fingerprint currently in
   `WaitingApproval`. It adds the fingerprint to `Group::dismissed`, the set that
   also holds computers the user removed from the canvas or whose connection the
   user deleted; the entry leaves the device list and nothing is sent to that
   computer. The set is cleared by **Discover** and by becoming a host (both start
   a round), and it is written to the configuration (`dismissed`), so it survives a
   restart.
+
+The host window draws `WaitingApproval` entries as cards below the canvas (a
+`DeviceTile` in the canvas size with the advertised, blurred wallpaper). It does
+not draw `WaitingConfirm` entries at all; they are still part of the device list.
 
 A waiting entry survives a short withdrawal of the computer's announcement. The
 rows without a connection (`WaitingApproval`, `WaitingConfirm`) and
@@ -655,7 +669,7 @@ What follows describes a computer that has been allowed:
 - A connection the user deleted (in Settings, in the file, or by **Remove** on
   the canvas) is not re-created by the host until **Discover** is pressed or the
   computer becomes a host again (`Group::dismissed`, saved as `dismissed`, so a
-  restart does not clear it). After that it waits for the user's **Allow**
+  restart does not clear it). After that it waits for the user to add it
   again, because deleting the connection withdrew the allowance.
 - Announcements are reduced per fingerprint by `discovery::ClaimBook` (see
   [Offline](#offline)). When the claims for one fingerprint disagree, the
@@ -672,18 +686,18 @@ What follows describes a computer that has been allowed:
 
 A computer that already belongs to the host but is not connected yet has no new
 state. Its title changes from "Connecting to the host…" to "Waiting for the host
-to connect" (key `controlled-connecting`), with a line under it, "If “<host>”
-shows a prompt, click Allow there". It cannot tell whether the host has not dialed
-yet, is waiting for the user's **Allow**, or has no free side, so the line applies
+to connect" (key `controlled-connecting`), with a line under it, "On “<host>”,
+drag this computer into the arrangement" (key `controlled-approve-hint`). It cannot tell whether the host has not dialed
+yet, is waiting for the user to add it, or has no free side, so the line applies
 to all three.
 
 The host side still believes unauthenticated announcements, so a device can still
-appear as a prompt, and an announcement flood can fill the section (denial of
-service, not control). The prompt shows the name and address, which can be
+appear as a card, and an announcement flood can fill the section (denial of
+service, not control). The card shows the name and address, which can be
 forged, and not the certificate fingerprint. The one-sided join of a controlled
 computer that sees a single host is unchanged. Connections added by IP address and
 the claiming of an older manual connection (which takes place when that peer
-connects and presents the same fingerprint) do not go through **Allow**.
+connects and presents the same fingerprint) do not go through the adding step.
 
 #### Data gate for automatic connections
 
@@ -692,8 +706,8 @@ A connection with `managed = true` and `entered = false`
 word of an unauthenticated announcement. The host enforces it; the controlled
 computer does not know about it.
 
-The meaning of `entered` changed with **Allow**. A connection created by the
-user's **Allow** is written with `entered = true` from the start, so the gate
+The meaning of `entered` changed when adding was introduced. A connection created by the
+user adding the computer is written with `entered = true` from the start, so the gate
 does not apply to it: clipboard and files are shared under the usual switches as
 soon as it connects, and `Service::on_client_entry` has nothing to open.
 Clipboard text copied before the allowance is not sent at that point; it goes out
@@ -757,15 +771,16 @@ again until the host announces a different `r`. When it finishes, `FrontendEvent
 `new_devices` and `awaiting_approval` (the latter `#[serde(default)]`).
 `new_devices` counts the computers that first appeared in this round and are
 still listed when it ends; one that was ignored or left meanwhile is not counted. If
-`awaiting_approval` equals `new_devices` the result reads "Found N new computers
-waiting for you to allow them"; if it is smaller but non-zero, "Found N new
-computers, M waiting for you to allow them"; if it is zero, the usual "Found N
+`awaiting_approval` equals `new_devices` the result reads "Found N new computers;
+drag them into the arrangement to add them"; if it is smaller but non-zero, "Found
+N new computers, M waiting to be added"; if it is zero, the usual "Found N
 computers" or "No new computers nearby". The frontend shows the two "waiting"
-texts only while a row is still waiting and falls back to "Found N computers"
-afterwards; it hides "No new computers nearby" while rows are waiting
-(`visible_discovery_message`). A clicked row greys its two buttons and makes them
-clickable again after five seconds if the daemon's list still has the row
-(`approval_clickable`), so a request the daemon dropped can be repeated.
+texts only while a card is still waiting and falls back to "Found N computers"
+afterwards; it hides "No new computers nearby" while cards are waiting
+(`visible_discovery_message`). A card that sent a request (dropped on the canvas,
+**Add** or **Don’t Add**) is greyed and cannot be used, and becomes usable again
+after five seconds if the daemon's list still has it (`approval_clickable`), so a
+request the daemon dropped can be repeated.
 
 ## Arrangement and crossing several computers
 
@@ -936,7 +951,7 @@ and records `declined_rounds[host] = round`. The host deletes the computer's
 connection, adds it to `dismissed` and closes the gap in the arrangement. If the
 computer is offline the host still removes it; the computer then shows "Waiting for
 the host to connect". After the next **Discover** (`r` changes) the computer is a
-candidate again and appears under **New computers found**.
+candidate again and appears under **Computers waiting to be added**.
 
 ## Reliable key input (events 38–40)
 
@@ -1002,7 +1017,7 @@ stop RoamKey before editing them by hand.
 | `owner_name` | top level | Computer name of `owner`, so the name can be shown while the host is offline | none | Together with `owner` |
 | `require_join_confirm` | top level | **Ask before joining a host**: new hosts are asked about first | `false` | Only `true` is written |
 | `suspended` | top level | The user pressed **Disconnect**; nothing joins automatically until the user acts on this computer | `false` | Only `true` is written. Cleared by **Join**/**Reconnect** and by making the computer a host |
-| `dismissed` | top level | List of fingerprints. On a host: computers that are not to be prompted or connected until the next **Discover** (or until this computer becomes a host again). It holds three kinds of entry without telling them apart: computers removed from the canvas, computers **Ignore**d, and computers whose connection was deleted in Settings or in the file | none | Only when not empty |
+| `dismissed` | top level | List of fingerprints. On a host: computers that are not to be prompted or connected until the next **Discover** (or until this computer becomes a host again). It holds three kinds of entry without telling them apart: computers removed from the canvas, computers dismissed with **Don’t Add**, and computers whose connection was deleted in Settings or in the file | none | Only when not empty |
 | `discover_round` | top level | Discovery round counter of a host, announced as `r` (see [Discovery rounds](#discovery-rounds)) | `0` | Only when not 0 |
 | `declined_rounds` | `[declined_rounds]` table | On a controlled or standby computer: host fingerprint = the round `r` in which that host removed this computer. While that host still announces the same `r`, it is not treated as a candidate and is not asked about | none | Only when not empty |
 | `handover_to` | top level | On the old host: fingerprint of the computer it is handing the host role over to; present only while the handover is in progress, so it can be completed after a restart | none | Only during a handover |
@@ -1011,7 +1026,7 @@ stop RoamKey before editing them by hand.
 | `cell` | `[[clients]]` | `[x, y]`: the cell of a manual connection that has no fingerprint (it cannot be listed in `[arrangement]`) | none | Only on such connections |
 | `fingerprint` | `[[clients]]` | Certificate fingerprint the peer must present. Required for an automatic connection | none (manual connections are not verified) | When the connection is created automatically, or when an old connection is claimed |
 | `managed` | `[[clients]]` | The connection was created by discovery | `false` | Only `true` is written |
-| `entered` | `[[clients]]` | `bool`. Clipboard text and files are shared with this computer. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Written as `true` when the connection is created by the user's **Allow**; on a connection from an earlier version, set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
+| `entered` | `[[clients]]` | `bool`. Clipboard text and files are shared with this computer. Only meaningful with `managed = true`; manual connections ignore it | `false` | Only `true` is written. Written as `true` when the connection is created by the user adding the computer; on a connection from an earlier version, set by the host on the first entry with a session up. Read by the host (`awaits_first_entry`) on every clipboard or file send and receive |
 
 A fingerprint in the configuration that is not in the accepted form is kept, but
 can never match anything: it still counts as "belongs to a host", so it can only

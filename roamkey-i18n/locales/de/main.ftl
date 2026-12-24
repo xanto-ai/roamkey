@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } neuer Computer gefunden, wartet auf Ihre Erlaubnis
-       *[other] { $n } neue Computer gefunden, warten auf Ihre Erlaubnis
+        [one] { $n } neuer Computer gefunden; ziehen Sie ihn in die Anordnung, um ihn hinzuzufügen
+       *[other] { $n } neue Computer gefunden; ziehen Sie sie in die Anordnung, um sie hinzuzufügen
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } neue Computer gefunden, { $m } wartet auf Ihre Erlaubnis
-       *[other] { $n } neue Computer gefunden, { $m } warten auf Ihre Erlaubnis
+        [one] { $n } neue Computer gefunden, { $m } wartet aufs Hinzufügen
+       *[other] { $n } neue Computer gefunden, { $m } warten aufs Hinzufügen
     }
 home-none-new = Keine neuen Computer in der Nähe
 home-troubleshoot-title = Keine anderen Computer gefunden
@@ -31,10 +31,12 @@ home-discover-button = Suchen
 
 ## Host screen
 
-host-approval-title = Neue Computer gefunden
-host-approval-explain = Sobald Sie einen Computer erlauben, erhält er Ihre Tastatur- und Mauseingaben und teilt die Zwischenablage und Dateien mit diesem Computer. Erlauben Sie nur Computer, die Sie kennen.
-host-approval-allow = Erlauben
-host-approval-ignore = Ignorieren
+host-pending-title = Computer, die aufs Hinzufügen warten
+host-pending-admit = Hinzufügen
+host-pending-dismiss = Nicht hinzufügen
+host-pending-card-label = { $name }, wartet aufs Hinzufügen. Ziehen Sie den Computer in die Anordnung, um ihn hinzuzufügen, oder drücken Sie die Eingabetaste für das Menü
+host-pending-drag-hint = Lassen Sie ihn über der Anordnung oben los, um ihn hinzuzufügen; an anderer Stelle losgelassen wird abgebrochen
+host-pending-drop-hint = Loslassen, um ihn an der gestrichelten Stelle hinzuzufügen
 host-connected-count =
     { $n ->
         [one] { $n } verbunden
@@ -76,8 +78,8 @@ device-status-offline = Offline
 device-status-disconnected = Getrennt
 device-status-waiting-confirm = Wartet auf Bestätigung
 controlled-connecting = Warten auf die Verbindung des Hauptcomputers
-controlled-approve-hint = Falls „{ $name }“ eine Rückfrage anzeigt, klicken Sie dort auf „Erlauben“
-device-status-waiting-approval = Wartet auf Ihre Erlaubnis
+controlled-approve-hint = Ziehen Sie auf „{ $name }“ diesen Computer in die Anordnung
+device-status-waiting-approval = Wartet aufs Hinzufügen
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Entfernen
 arrange-no-room = Auf dieser Seite ist kein Platz mehr
 arrange-fit = An Fenstergröße anpassen
 arrange-remove-title = „{ $name }“ entfernen?
-arrange-remove-explain = Der Computer kehrt zu seinem Startbildschirm zurück. Wenn Sie auf „Suchen“ klicken, erscheint er wieder, und Sie können ihn mit „Erlauben“ erneut hinzufügen.
+arrange-remove-explain = Der Computer kehrt zu seinem Startbildschirm zurück. Wenn Sie auf „Suchen“ klicken, erscheint er wieder, und Sie können ihn in die Anordnung ziehen, um ihn erneut hinzuzufügen.
 arrange-remove-cancel = Abbrechen
 device-unreachable = Ein Computer dazwischen ist offline, dieser ist gerade nicht erreichbar
 

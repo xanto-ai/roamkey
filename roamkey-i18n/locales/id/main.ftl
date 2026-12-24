@@ -8,8 +8,8 @@ home-status-waiting = Menunggu komputer utama…
 home-no-network = Tidak terhubung ke jaringan
 home-discovering = Mencari komputer di sekitar…
 home-found-count = Ditemukan { $n } komputer
-home-found-awaiting = Ditemukan { $n } komputer baru yang menunggu izin Anda
-home-found-some-awaiting = Ditemukan { $n } komputer baru, { $m } di antaranya menunggu izin Anda
+home-found-awaiting = Ditemukan { $n } komputer baru; seret ke susunan untuk menambahkannya
+home-found-some-awaiting = Ditemukan { $n } komputer baru, { $m } di antaranya menunggu ditambahkan
 home-none-new = Tidak ada komputer baru di sekitar
 home-troubleshoot-title = Tidak ada komputer lain yang ditemukan
 home-troubleshoot-1 = Pastikan komputer tersebut berada di jaringan yang sama dengan komputer ini
@@ -19,10 +19,12 @@ home-discover-button = Temukan
 
 ## Host screen
 
-host-approval-title = Komputer baru ditemukan
-host-approval-explain = Setelah diizinkan, komputer tersebut menerima input keyboard dan mouse Anda serta berbagi papan klip dan file dengan komputer ini. Izinkan hanya komputer yang Anda kenali.
-host-approval-allow = Izinkan
-host-approval-ignore = Abaikan
+host-pending-title = Komputer yang menunggu ditambahkan
+host-pending-admit = Tambahkan
+host-pending-dismiss = Jangan tambahkan
+host-pending-card-label = { $name }, menunggu ditambahkan. Seret ke susunan untuk menambahkannya, atau tekan Enter untuk membuka menu
+host-pending-drag-hint = Lepaskan di susunan di atas untuk menambahkannya; lepaskan di tempat lain untuk membatalkan
+host-pending-drop-hint = Lepaskan untuk menambahkannya di tempat garis putus-putus
 host-connected-count = { $n } terhubung
 host-stop = Berhenti jadi komputer utama
 host-badge = Komputer utama
@@ -60,8 +62,8 @@ device-status-offline = Offline
 device-status-disconnected = Terputus
 device-status-waiting-confirm = Menunggu konfirmasi di sana
 controlled-connecting = Menunggu komputer utama terhubung
-controlled-approve-hint = Jika “{ $name }” menampilkan permintaan, klik “Izinkan” di sana
-device-status-waiting-approval = Menunggu izin Anda
+controlled-approve-hint = Di “{ $name }”, seret komputer ini ke susunan
+device-status-waiting-approval = Menunggu ditambahkan
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -79,7 +81,7 @@ arrange-remove = Hapus
 arrange-no-room = Tidak ada ruang di sisi itu
 arrange-fit = Sesuaikan ke jendela
 arrange-remove-title = Hapus “{ $name }”?
-arrange-remove-explain = Komputer tersebut kembali ke layar awalnya. Setelah Anda mengklik “Temukan”, komputer itu muncul lagi dan Anda dapat mengklik “Izinkan” untuk menambahkannya kembali.
+arrange-remove-explain = Komputer tersebut kembali ke layar awalnya. Setelah Anda mengklik “Temukan”, komputer itu muncul lagi dan Anda dapat menyeretnya ke susunan untuk menambahkannya kembali.
 arrange-remove-cancel = Batalkan
 device-unreachable = Komputer di jalurnya offline, jadi kursor belum bisa sampai ke tujuan
 

@@ -270,7 +270,7 @@ pub struct KnownClient {
     pub cell: Option<Cell>,
 }
 
-/// User requests handled here (Q01–Q15, `UpdatePosition`).
+/// User requests handled here (Q01–Q15, Q17, `UpdatePosition`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     BecomeHost,
@@ -284,6 +284,13 @@ pub enum Request {
     AllowDevice(String),
     /// Q15: ignore a computer that is waiting for approval.
     IgnoreDevice(String),
+    /// Q17: allow a computer that is waiting for approval and place it
+    /// on `cell`; with `push`, between two computers.
+    AllowDeviceAt {
+        fingerprint: String,
+        cell: Cell,
+        push: Option<Position>,
+    },
     /// Q09: drop `key` on `cell`; with `push`, between two computers.
     ArrangeDrop {
         key: String,
@@ -324,6 +331,15 @@ impl Request {
             FrontendRequest::SetRequireJoinConfirm(on) => Self::SetRequireJoinConfirm(*on),
             FrontendRequest::AllowDevice(fp) => Self::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp) => Self::IgnoreDevice(fp.clone()),
+            FrontendRequest::AllowDeviceAt {
+                fingerprint,
+                cell,
+                push,
+            } => Self::AllowDeviceAt {
+                fingerprint: fingerprint.clone(),
+                cell: *cell,
+                push: *push,
+            },
             FrontendRequest::ArrangeDrop { key, cell, push } => Self::ArrangeDrop {
                 key: key.clone(),
                 cell: *cell,
@@ -1197,19 +1213,27 @@ impl GroupState {
                     None => log::info!("ignoring move of unknown client {handle}"),
                 }
             }
-            Request::AllowDevice(raw) => match self.waiting_for_approval(&raw) {
-                Some(_) if self.approved.len() >= MAX_APPROVED => {
-                    log::info!("not allowing: too many computers allowed but not yet connected");
-                }
-                Some(fp) => {
-                    log::info!("allowed {}", self.peer_name(&fp));
+            Request::AllowDevice(raw) => {
+                if let Some(fp) = self.allowable(&raw) {
                     // Placed right away, in the order allowed (FR-014).
                     let placed = self.arrangement.insert(&self.me, &fp);
-                    self.set_arrangement(placed);
-                    self.approved.insert(fp);
+                    self.allow(fp, placed);
                 }
-                None => log::info!("ignoring allow: that computer is not waiting for approval"),
-            },
+            }
+            Request::AllowDeviceAt {
+                fingerprint,
+                cell,
+                push,
+            } => {
+                if let Some(fp) = self.allowable(&fingerprint) {
+                    // Placed where the card was dropped; a target that does
+                    // not fit this arrangement is replaced (contracts 1.2 of
+                    // feature 013).
+                    let target = DropTarget { cell, push };
+                    let placed = self.arrangement.apply_entry(&self.me, &fp, target);
+                    self.allow(fp, placed);
+                }
+            }
             Request::IgnoreDevice(raw) => match self.waiting_for_approval(&raw) {
                 Some(fp) => {
                     log::info!("ignoring {} until the next discovery", self.peer_name(&fp));
@@ -1322,6 +1346,34 @@ impl GroupState {
     }
 
     // ----- arrangement (host) -----------------------------------------
+
+    /// The normalized fingerprint in a Q14/Q17 request, if that computer
+    /// may be allowed right now: it is waiting for approval and fewer than
+    /// [`MAX_APPROVED`] computers are allowed without a connection yet.
+    /// Otherwise the reason is logged and nothing may change.
+    fn allowable(&self, raw: &str) -> Option<String> {
+        match self.waiting_for_approval(raw) {
+            Some(_) if self.approved.len() >= MAX_APPROVED => {
+                log::info!("not allowing: too many computers allowed but not yet connected");
+                None
+            }
+            Some(fp) => Some(fp),
+            None => {
+                log::info!("ignoring allow: that computer is not waiting for approval");
+                None
+            }
+        }
+    }
+
+    /// Allow `fp` (from [`Self::allowable`]) with `placed`, the
+    /// arrangement that holds its cell (Q14: auto placed, Q17: where it
+    /// was dropped). The connection, the saving and the sharing follow
+    /// from the approval, the same way for both.
+    fn allow(&mut self, fp: String, placed: Arrangement) {
+        log::info!("allowed {}", self.peer_name(&fp));
+        self.set_arrangement(placed);
+        self.approved.insert(fp);
+    }
 
     /// Whether `key` may be arranged by a request: part of the
     /// arrangement. A computer waiting for approval is not (1.3.1).
@@ -3328,7 +3380,7 @@ impl GroupState {
             && !self.handover_approved.contains(fp)
     }
 
-    /// The normalized fingerprint in a Q14/Q15 request, if it names a
+    /// The normalized fingerprint in a Q14/Q15/Q17 request, if it names a
     /// computer that is waiting for approval right now (T26).
     fn waiting_for_approval(&self, raw: &str) -> Option<String> {
         let fp = normalize_fingerprint(raw)?;
@@ -3695,7 +3747,7 @@ mod tests {
             self.run(Input::AdvertRemoved { fingerprint: fp(n) })
         }
 
-        /// The user clicks "Allow" for computer `n` (Q14).
+        /// The user chooses "Add" for computer `n` without dragging (Q14).
         fn allow(&mut self, n: u8) -> Vec<Action> {
             self.request(Request::AllowDevice(fp(n)))
         }
@@ -3703,6 +3755,16 @@ mod tests {
         /// The user clicks "Ignore" for computer `n` (Q15).
         fn ignore(&mut self, n: u8) -> Vec<Action> {
             self.request(Request::IgnoreDevice(fp(n)))
+        }
+
+        /// The user drags the card of computer `n` into the arrangement
+        /// and releases it as `cell` and `push` say (Q17).
+        fn allow_at(&mut self, n: u8, cell: Cell, push: Option<Position>) -> Vec<Action> {
+            self.request(Request::AllowDeviceAt {
+                fingerprint: fp(n),
+                cell,
+                push,
+            })
         }
 
         /// Computer `n` shows up as owned by this host and the user
@@ -5440,6 +5502,20 @@ mod tests {
             Request::from_frontend(&FrontendRequest::IgnoreDevice("x".into())),
             Some(Request::IgnoreDevice("x".into()))
         );
+        for push in [None, Some(Right)] {
+            assert_eq!(
+                Request::from_frontend(&FrontendRequest::AllowDeviceAt {
+                    fingerprint: "x".into(),
+                    cell: Cell::new(-1, 0),
+                    push,
+                }),
+                Some(Request::AllowDeviceAt {
+                    fingerprint: "x".into(),
+                    cell: Cell::new(-1, 0),
+                    push,
+                })
+            );
+        }
         assert_eq!(
             Request::from_frontend(&FrontendRequest::ArrangeDrop {
                 key: "x".into(),
@@ -7610,5 +7686,458 @@ mod tests {
         a.request(Request::RemoveDevice { key: fp(2) });
         let actions = a.see(advert(2, Role::Standby, None));
         assert!(connection_changes(&actions).is_empty());
+    }
+
+    // ===== feature 013: a card dragged into the arrangement (Q17) =======
+
+    /// The connection `actions` create for computer `n`, without its cell.
+    fn created_without_cell(actions: &[Action], n: u8) -> Vec<Action> {
+        actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::CreateClient {
+                    fingerprint,
+                    name,
+                    hostname,
+                    addresses,
+                    port,
+                    ..
+                } if *fingerprint == fp(n) => Some(Action::CreateClient {
+                    fingerprint: fingerprint.clone(),
+                    name: name.clone(),
+                    hostname: hostname.clone(),
+                    addresses: addresses.clone(),
+                    port: *port,
+                    cell: Cell::ORIGIN,
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Whether anything in `actions` reaches out to computer `n`: a
+    /// connection, an entry in the authorized list, a group frame, or a
+    /// place in an arrangement that is applied or saved.
+    fn anything_for(actions: &[Action], n: u8) -> bool {
+        let fp = fp(n);
+        actions.iter().any(|a| match a {
+            Action::CreateClient { fingerprint, .. }
+            | Action::ClaimClient { fingerprint, .. }
+            | Action::Authorize { fingerprint, .. } => *fingerprint == fp,
+            Action::SendGroup { to, .. } => *to == fp,
+            Action::ArrangementChanged(arr) => arr.contains(&fp),
+            Action::StoreArrangement(store) => store
+                .arrangement
+                .as_ref()
+                .is_some_and(|saved| saved.cells.contains(&fp)),
+            _ => false,
+        })
+    }
+
+    #[test]
+    fn card_dropped_left_of_the_host_is_allowed_and_placed_there() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.tile(2).unwrap().cell, None);
+        let seq = a.state.seq;
+        let actions = a.allow_at(2, Cell::new(-1, 0), None);
+        // Allowed and on the cell it was dropped on (G13-03).
+        assert_eq!(a.cell_of(2), Some(Cell::new(-1, 0)));
+        assert_eq!(a.state.seq, seq + 1);
+        assert!(actions.iter().any(|act| matches!(
+            act,
+            Action::CreateClient { fingerprint, cell, .. }
+                if *fingerprint == fp(2) && *cell == Cell::new(-1, 0)
+        )));
+        assert_eq!(a.side_of(2), Some(Left));
+        // The connection now records the approval.
+        assert!(a.state.approved.is_empty());
+        // The device list sent right away carries the cell (G13-04).
+        let shown = device_lists(&actions).pop().expect("device list sent");
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].status, DeviceStatus::Connecting);
+        assert_eq!(shown[0].cell, Some(Cell::new(-1, 0)));
+        // Saved like any other cell.
+        let saved = last_store(&actions)
+            .and_then(|s| s.arrangement)
+            .expect("arrangement saved");
+        assert_eq!(saved.cells.get(&fp(2)), Some(Cell::new(-1, 0)));
+        assert_eq!(saved.seq, a.state.seq);
+        assert!(actions.contains(&Action::SaveConfig));
+        assert!(
+            actions
+                .iter()
+                .any(|act| matches!(act, Action::ArrangementChanged(arr) if arr.contains(&fp(2))))
+        );
+        a.connect_client(2, true);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+
+        // The same connection as a click on "Allow" makes (`CreateClient`
+        // makes an entered, sharing connection, see
+        // `service::create_allowed_client`); only the cell differs.
+        let mut clicked = Harness::host(1);
+        clicked.see(advert(2, Role::Member, Some(1)));
+        let clicked_actions = clicked.allow(2);
+        assert_eq!(connection_changes(&actions).len(), 1);
+        assert_eq!(connection_changes(&clicked_actions).len(), 1);
+        assert_eq!(
+            created_without_cell(&actions, 2),
+            created_without_cell(&clicked_actions, 2)
+        );
+        assert_eq!(clicked.cell_of(2), Some(Cell::new(1, 0)));
+
+        // Dragging it in again, or allowing it again, changes nothing.
+        let seq = a.state.seq;
+        let again = a.allow_at(2, Cell::new(1, 0), None);
+        assert!(connection_changes(&again).is_empty());
+        assert!(connection_changes(&a.allow(2)).is_empty());
+        assert_eq!(a.cell_of(2), Some(Cell::new(-1, 0)));
+        assert_eq!(a.state.seq, seq);
+    }
+
+    #[test]
+    fn card_dropped_between_the_host_and_a_computer_makes_that_one_move_over() {
+        // host – 2, both connected; 3 is dragged onto the edge they share
+        // (US1 scenario 4).
+        let mut a = host_with_members(&[2]);
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)));
+        a.see(advert(3, Role::Member, Some(1)));
+        let target = a.state.arrangement.pick_entry((1.0, 0.5));
+        assert_eq!(
+            target,
+            DropTarget {
+                cell: Cell::new(1, 0),
+                push: Some(Right)
+            }
+        );
+        let actions = a.allow_at(3, target.cell, target.push);
+        assert_eq!(
+            a.state.arrangement,
+            arrangement(&[(1, 0, 0), (3, 1, 0), (2, 2, 0)])
+        );
+        // Only the newcomer's connection is touched: 2 moved one cell over
+        // and is still connected.
+        assert_eq!(
+            connection_changes(&actions),
+            actions
+                .iter()
+                .filter(|act| matches!(
+                    act,
+                    Action::CreateClient { fingerprint, cell, .. }
+                        if *fingerprint == fp(3) && *cell == Cell::new(1, 0)
+                ))
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(creates(&actions), vec![fp(3)]);
+        let tile = a.tile(2).unwrap();
+        assert_eq!(
+            (tile.status, tile.cell),
+            (DeviceStatus::Connected, Some(Cell::new(2, 0)))
+        );
+        assert!(
+            a.clients
+                .iter()
+                .any(|c| c.connected && c.fingerprint == Some(fp(2)))
+        );
+        assert_eq!(a.tile(3).unwrap().cell, Some(Cell::new(1, 0)));
+        // The member is told about the new arrangement.
+        assert!(!layouts_to(&actions, 2).is_empty());
+    }
+
+    #[test]
+    fn two_cards_dropped_one_after_another_do_not_affect_each_other() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        // 2 to the right of the host; 3's card is untouched meanwhile.
+        let actions = a.allow_at(2, Cell::new(1, 0), None);
+        assert_eq!(creates(&actions), vec![fp(2)]);
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.tile(3).unwrap().cell, None);
+        assert!(!a.state.arrangement.contains(&fp(3)));
+        // Then 3 above the host; 2 keeps its cell and its connection.
+        let actions = a.allow_at(3, Cell::new(0, -1), None);
+        assert_eq!(creates(&actions), vec![fp(3)]);
+        assert_eq!(connection_changes(&actions).len(), 1);
+        assert_eq!(
+            a.state.arrangement,
+            arrangement(&[(1, 0, 0), (2, 1, 0), (3, 0, -1)])
+        );
+        assert_eq!((a.side_of(2), a.side_of(3)), (Some(Right), Some(Top)));
+        assert_eq!(a.clients.len(), 2);
+        for n in [2, 3] {
+            a.connect_client(n, true);
+            assert_eq!(a.status_of(n), Some(DeviceStatus::Connected));
+        }
+    }
+
+    #[test]
+    fn allow_at_applies_only_to_waiting_computers() {
+        let mut a = Harness::host(1);
+        // Already allowed and connected.
+        a.see_and_allow(advert(2, Role::Member, Some(1)));
+        a.connect_client(2, true);
+        // Never waiting: another owner, no owner, a host, joining off.
+        a.see(advert(3, Role::Member, Some(9)));
+        a.see(advert(4, Role::Standby, None));
+        a.see(advert(5, Role::Host, Some(1)));
+        let mut off = advert(6, Role::Standby, Some(1));
+        off.join = JoinMode::Off;
+        a.see(off);
+        // Ignored.
+        a.see(advert(8, Role::Member, Some(1)));
+        a.ignore(8);
+        // Left the network for longer than the grace: its card is gone.
+        a.see(advert(9, Role::Member, Some(1)));
+        a.remove(9);
+        a.advance(OFFLINE_GRACE_MS);
+        assert_eq!(a.tile(9), None);
+
+        let before = a.log.len();
+        let (arranged, seq) = (a.state.arrangement.clone(), a.state.seq);
+        for target in [
+            fp(2),
+            fp(3),
+            fp(4),
+            fp(5),
+            fp(6),
+            // Not on the network at all, not a fingerprint, this computer.
+            fp(7),
+            "sample-not-a-fingerprint".to_string(),
+            fp(1),
+            fp(8),
+            fp(9),
+        ] {
+            for (cell, push) in [
+                (Cell::new(-1, 0), None),
+                (Cell::new(1, 0), Some(Right)),
+                (Cell::new(0, 0), None),
+            ] {
+                a.request(Request::AllowDeviceAt {
+                    fingerprint: target.clone(),
+                    cell,
+                    push,
+                });
+            }
+        }
+        a.advance(10_000);
+        assert!(connection_changes(&a.log[before..]).is_empty());
+        assert!(a.state.approved.is_empty());
+        assert_eq!(a.state.dismissed, BTreeSet::from([fp(8)]));
+        assert_eq!((a.state.arrangement.clone(), a.state.seq), (arranged, seq));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)));
+        assert_eq!(a.tile(8), None);
+        assert_eq!(a.clients.len(), 1);
+    }
+
+    #[test]
+    fn allow_at_does_nothing_unless_this_computer_is_the_host() {
+        // Standby.
+        let mut b = Harness::standby(1);
+        b.see(advert(2, Role::Member, Some(1)));
+        b.allow_at(2, Cell::new(-1, 0), None);
+        assert!(connection_changes(&b.log).is_empty());
+        assert!(b.state.approved.is_empty());
+        assert!(!b.state.arrangement.contains(&fp(2)));
+        // Nothing was left behind: once host, it is asked about.
+        b.request(Request::ExitHost);
+        let actions = b.request(Request::BecomeHost);
+        assert!(creates(&actions).is_empty());
+        assert_eq!(b.status_of(2), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(b.tile(2).unwrap().cell, None);
+
+        // A member of another host.
+        let mut m = joined_member();
+        m.see(advert(3, Role::Member, Some(2)));
+        let before = m.log.len();
+        let arranged = m.state.arrangement.clone();
+        m.allow_at(3, Cell::new(-1, 0), None);
+        m.advance(10_000);
+        assert_eq!(m.state.role(), Role::Member);
+        assert!(connection_changes(&m.log[before..]).is_empty());
+        assert!(!anything_for(&m.log[before..], 3));
+        assert!(m.state.approved.is_empty());
+        assert_eq!(m.state.arrangement, arranged);
+        assert!(m.clients.is_empty());
+    }
+
+    #[test]
+    fn allow_at_is_capped_like_allow() {
+        let mut a = Harness::host(1);
+        // Disputed, so allowed ones stay without a connection. Every drop
+        // names the same cell; all but the first are placed nearby.
+        for n in 100..132 {
+            a.see(disputed(advert(n, Role::Member, Some(1))));
+            a.allow_at(n, Cell::new(-1, 0), None);
+            assert_eq!(a.status_of(n), Some(DeviceStatus::Connecting));
+            assert!(a.cell_of(n).is_some());
+        }
+        assert_eq!(a.state.approved.len(), MAX_APPROVED);
+        assert_eq!(a.cell_of(100), Some(Cell::new(-1, 0)));
+        assert!(a.state.arrangement.is_valid(&fp(1)));
+        // One more: neither a drop nor a click allows it.
+        a.see(disputed(advert(132, Role::Member, Some(1))));
+        let (arranged, seq) = (a.state.arrangement.clone(), a.state.seq);
+        let actions = a.allow_at(132, Cell::new(0, -1), None);
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.status_of(132), Some(DeviceStatus::WaitingApproval));
+        assert_eq!(a.tile(132).unwrap().cell, None);
+        assert_eq!(a.state.approved.len(), MAX_APPROVED);
+        assert_eq!((a.state.arrangement.clone(), a.state.seq), (arranged, seq));
+        a.allow(132);
+        assert_eq!(a.status_of(132), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn allow_at_with_a_cell_that_does_not_fit_still_allows_and_places() {
+        let mut a = host_with_members(&[2]);
+        // On top of 2, as a frontend with an outdated picture would send
+        // it: allowed, on the nearest empty cell; 2 is not moved.
+        a.see(advert(3, Role::Member, Some(1)));
+        let actions = a.allow_at(3, Cell::new(1, 0), None);
+        assert_eq!(creates(&actions), vec![fp(3)]);
+        assert_eq!(
+            a.state.arrangement,
+            arrangement(&[(1, 0, 0), (2, 1, 0), (3, 1, -1)])
+        );
+        assert_eq!(a.tile(3).unwrap().cell, Some(Cell::new(1, -1)));
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+        // Far away from everybody, with a `push` that makes no sense.
+        a.see(advert(4, Role::Member, Some(1)));
+        let actions = a.allow_at(4, Cell::new(40, -7), Some(Top));
+        assert_eq!(creates(&actions), vec![fp(4)]);
+        assert_eq!(a.cell_of(4), Some(Cell::new(2, -1)));
+        assert_eq!(a.tile(4).unwrap().cell, Some(Cell::new(2, -1)));
+        // A `push` with nobody behind the cell, and a cell at the very edge
+        // of the coordinate range.
+        a.see(advert(5, Role::Member, Some(1)));
+        a.see(advert(6, Role::Member, Some(1)));
+        let actions = a.allow_at(5, Cell::new(1, 0), Some(Left));
+        assert_eq!(creates(&actions), vec![fp(5)]);
+        let actions = a.allow_at(6, Cell::new(i32::MAX, i32::MIN), Some(Right));
+        assert_eq!(creates(&actions), vec![fp(6)]);
+        for n in 3..=6 {
+            assert_ne!(a.status_of(n), Some(DeviceStatus::WaitingApproval));
+            assert!(a.tile(n).unwrap().cell.is_some());
+        }
+        // The ones that were there keep their cells throughout.
+        assert_eq!(a.cell_of(2), Some(Cell::new(1, 0)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(1, -1)));
+        assert_eq!(a.state.arrangement.len(), 6);
+        assert!(a.state.arrangement.is_valid(&fp(1)));
+    }
+
+    #[test]
+    fn computer_that_was_not_dragged_in_gets_nothing_when_another_one_is() {
+        let mut a = Harness::host(1);
+        // 3 advertises that it belongs to this host just like 2 does; only
+        // 2 is dragged in.
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        a.allow_at(2, Cell::new(-1, 0), None);
+        a.connect_client(2, true);
+        a.caps(2, true);
+        // Its card just stays there, for ten minutes and longer.
+        for _ in 0..12 {
+            a.advance(60_000);
+            assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+        }
+        let tile = a.tile(3).unwrap();
+        assert_eq!((tile.handle, tile.cell), (None, None));
+        assert!(!tile.reachable && !tile.group);
+        assert!(!a.state.arrangement.contains(&fp(3)));
+        assert!(a.clients.iter().all(|c| c.fingerprint != Some(fp(3))));
+        assert!(!anything_for(&a.log, 3), "{:?}", a.log);
+        // While the one that was dragged in got all of it.
+        assert!(anything_for(&a.log, 2));
+        assert_eq!(creates(&a.log), vec![fp(2)]);
+        assert_eq!(a.status_of(2), Some(DeviceStatus::Connected));
+    }
+
+    #[test]
+    fn card_dropped_during_the_grace_connects_only_once_it_advertises_again() {
+        let mut a = two_waiting();
+        a.remove(2);
+        a.advance(2_000);
+        let actions = a.allow_at(2, Cell::new(0, 1), None);
+        assert!(connection_changes(&actions).is_empty());
+        assert_eq!(a.state.approved, BTreeSet::from([fp(2)]));
+        let tile = a.tile(2).unwrap();
+        assert_eq!(tile.status, DeviceStatus::Connecting);
+        // Placed when dropped, before any connection exists.
+        assert_eq!(tile.handle, None);
+        assert_eq!(tile.cell, Some(Cell::new(0, 1)));
+        // Still withdrawn: no connection.
+        assert!(connection_changes(&a.advance(5_000)).is_empty());
+        assert!(a.clients.is_empty());
+        // Back: connected, on the cell it was dropped on.
+        let actions = a.see(advert(2, Role::Member, Some(1)));
+        assert!(actions.iter().any(|act| matches!(
+            act,
+            Action::CreateClient { fingerprint, cell, .. }
+                if *fingerprint == fp(2) && *cell == Cell::new(0, 1)
+        )));
+        assert_eq!(a.side_of(2), Some(Bottom));
+        assert_eq!(a.status_of(3), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn dropped_cells_survive_the_computer_leaving_and_a_host_restart() {
+        let mut a = Harness::host(1);
+        a.see(advert(2, Role::Member, Some(1)));
+        a.see(advert(3, Role::Member, Some(1)));
+        // 2 above the host, then 3 between the host and 2.
+        a.allow_at(2, Cell::new(0, -1), None);
+        a.allow_at(3, Cell::new(0, -1), Some(Top));
+        let placed = arrangement(&[(1, 0, 0), (3, 0, -1), (2, 0, -2)]);
+        assert_eq!(a.state.arrangement, placed);
+        a.connect_client(2, true);
+        a.connect_client(3, true);
+
+        // 3 goes away for longer than the grace: it keeps its cell.
+        let before = a.log.len();
+        a.remove(3);
+        a.connect_client(3, false);
+        a.advance(OFFLINE_GRACE_MS + 1_000);
+        let tile = a.tile(3).unwrap();
+        assert_eq!(
+            (tile.status, tile.cell),
+            (DeviceStatus::Offline, Some(Cell::new(0, -1)))
+        );
+        // Back under another address: same cell, same connection, no card.
+        let mut moved = advert(3, Role::Member, Some(1));
+        moved.addresses = vec![ip(77)];
+        moved.port = 4999;
+        a.see(moved);
+        a.connect_client(3, true);
+        assert_eq!(a.state.arrangement, placed);
+        assert_eq!(a.status_of(3), Some(DeviceStatus::Connected));
+        assert!(creates(&a.log[before..]).is_empty());
+        assert!(!ever_waiting_for_approval(&a.log[before..], 3));
+        assert_eq!(a.clients.len(), 2);
+
+        // The host starts again with what it saved.
+        let saved = last_store(&a.log)
+            .and_then(|s| s.arrangement)
+            .expect("arrangement saved");
+        assert_eq!(saved.cells, placed);
+        let mut b = restarted(&a, 1);
+        assert_eq!(b.state.role(), Role::Host);
+        assert_eq!(b.state.arrangement, placed);
+        b.see(advert(2, Role::Member, Some(1)));
+        b.see(advert(3, Role::Member, Some(1)));
+        b.advance(10_000);
+        assert_eq!(b.state.arrangement, placed);
+        for n in [2, 3] {
+            assert!(!ever_waiting_for_approval(&b.log, n));
+            assert_eq!(b.status_of(n), Some(DeviceStatus::Connecting));
+            b.connect_client(n, true);
+            assert_eq!(b.status_of(n), Some(DeviceStatus::Connected));
+        }
+        assert!(creates(&b.log).is_empty());
+        assert_eq!(b.clients.len(), 2);
     }
 }

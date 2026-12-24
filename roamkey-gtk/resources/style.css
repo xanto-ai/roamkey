@@ -14,10 +14,6 @@ devicetile.device-tile.hero {
   box-shadow: 0 2px 4px alpha(black, 0.12), 0 10px 26px alpha(black, 0.16);
 }
 
-devicetile.device-tile.compact {
-  border-radius: 10px;
-}
-
 devicetile.device-tile.swatch {
   border-radius: 4px;
   box-shadow: none;
@@ -45,10 +41,6 @@ devicetile.grid > .tile-content {
   margin-top: 10px;
 }
 
-devicetile.compact > .tile-content {
-  margin: 6px 10px;
-}
-
 /* Scoped to the tile's own content: the tile's popover menu is a CSS
  * child of the tile and must keep normal menu colours. */
 devicetile > .tile-content label {
@@ -59,10 +51,6 @@ devicetile > .tile-content label {
 devicetile > .tile-content .tile-name {
   font-weight: 800;
   font-size: 14px;
-}
-
-devicetile.compact > .tile-content .tile-name {
-  font-size: 13px;
 }
 
 devicetile > .tile-content .tile-subtitle {
@@ -186,14 +174,6 @@ button.main-action {
   padding: 4px 0;
 }
 
-.approval-row {
-  padding: 6px 0;
-}
-
-.approval-box {
-  margin: 0 18px;
-}
-
 .decision-card.troubleshoot {
   padding: 14px 18px 8px 18px;
 }
@@ -283,6 +263,12 @@ devicetile > .tile-content .arrangement-unreachable-hint {
   margin: 0 -2px;
 }
 
+/* A card is being dragged in: this is where to let go. */
+.host-canvas.accepting {
+  background-color: alpha(@accent_bg_color, 0.08);
+  box-shadow: inset 0 0 0 2px alpha(@accent_color, 0.55);
+}
+
 /* "Fit to Window", shown after zooming or panning. */
 arrangementcanvas > button.arrangement-fit {
   min-height: 24px;
@@ -298,4 +284,76 @@ arrangementcanvas > .arrangement-placeholder {
   border-radius: 12px;
   background-color: alpha(currentColor, 0.12);
   font-weight: 700;
+}
+
+/* ---- Computers waiting to be added (feature 013, pending_card.rs) ----
+ * A card is a tile like those on the canvas, at the same size. Its padding
+ * is half the canvas' gap, and leaves room for the tile's shadow inside
+ * the scrolling area. */
+
+.pending-box {
+  margin: 0 6px;
+}
+
+.pending-box > .heading {
+  margin: 0 8px;
+}
+
+pendingcard {
+  padding: 8px;
+}
+
+/* Waiting, not broken: full colours, unlike an offline tile. */
+pendingcard devicetile.device-tile.muted,
+devicetile.device-tile.drag-ghost.muted {
+  filter: none;
+}
+
+pendingcard:hover devicetile.device-tile {
+  box-shadow: 0 0 0 2px alpha(@accent_color, 0.7), 0 6px 16px alpha(black, 0.18);
+}
+
+pendingcard:focus-visible devicetile.device-tile {
+  box-shadow: 0 0 0 3px alpha(@accent_color, 0.8);
+}
+
+/* Its picture is under the pointer; this is where it came from. */
+pendingcard.dragging > overlay {
+  opacity: 0.35;
+}
+
+/* A request for it is on its way. */
+pendingcard.busy > overlay {
+  opacity: 0.45;
+  filter: saturate(0.2);
+}
+
+/* "Don't Add": pending_card.rs shows it only under the pointer or with
+ * the keyboard on the card. */
+pendingcard button.pending-close {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  margin: 6px;
+  border-radius: 999px;
+  color: white;
+  background-color: alpha(black, 0.62);
+  box-shadow: 0 0 0 1px alpha(white, 0.4);
+  -gtk-icon-size: 12px;
+  transition: opacity 120ms ease-out;
+}
+
+pendingcard button.pending-close:hover {
+  background-color: alpha(black, 0.85);
+}
+
+pendingcard button.pending-close:focus-visible {
+  outline: 2px solid alpha(@accent_color, 0.9);
+  outline-offset: 1px;
+}
+
+/* The card's picture following the pointer, and the guide's copy of it:
+ * lifted like a tile dragged on the canvas. */
+devicetile.device-tile.drag-ghost {
+  box-shadow: 0 0 0 2px alpha(@accent_color, 0.8), 0 10px 28px alpha(black, 0.30);
 }

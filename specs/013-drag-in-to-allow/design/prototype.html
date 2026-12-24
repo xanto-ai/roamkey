@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漫键原型：新电脑拖进排列即接入</title>
+<!--
+  specs/013-drag-in-to-allow 的交互原型。单文件，不联网，不读写任何数据。
+  电脑名与地址都是示例值（sample-*、192.0.2.x）。
+  落位规则是简化版，只为演示交互；真实规则以 specs/003-screen-arrangement 的实现为准。
+-->
+<style>
+  :root {
+    --page: #e4e5ea; --win: #fafafa; --canvas: #f0f0f1; --line: #dddde2;
+    --text: #1d1d1f; --sub: #6e6e73; --accent: #3584e4; --ok: #2ec27e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 20px; user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; }
+
+  .stage { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+  .win {
+    background: var(--win); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06);
+  }
+  .titlebar { height: 44px; display: flex; align-items: center; justify-content: center; position: relative; font-weight: 700; }
+  .titlebar .burger { position: absolute; right: 16px; top: 13px; width: 16px; height: 2px; background: #333; box-shadow: 0 6px 0 #333, 0 12px 0 #333; }
+
+  /* ───── 主控窗口 ───── */
+  #hostWin { width: 900px; }
+  .canvas {
+    margin: 2px 12px 0; height: 330px; border-radius: 14px; position: relative; overflow: hidden;
+    background-color: var(--canvas);
+    background-image: radial-gradient(rgba(53,132,228,.28) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    transition: box-shadow .15s;
+  }
+  .canvas.accepting { box-shadow: inset 0 0 0 2px rgba(53,132,228,.55); }
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .25s ease; }
+  .world.still { transition: none; }
+
+  .tile {
+    position: absolute; width: 184px; height: 104px; border-radius: 12px; overflow: hidden;
+    color: #fff; cursor: grab; touch-action: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.18);
+    transition: left .2s ease, top .2s ease, transform .2s ease, opacity .2s;
+  }
+  .tile.lifted { transition: none; z-index: 30; cursor: grabbing; box-shadow: 0 12px 26px rgba(0,0,0,.35), 0 0 0 2px var(--accent); }
+  .tile.arrive { animation: arrive .28s ease-out; }
+  @keyframes arrive { from { transform: scale(.82); opacity: .2; } to { transform: none; opacity: 1; } }
+  .tile .wp { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .tile .shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.42), rgba(0,0,0,0) 62%); }
+  .tile .name { position: absolute; left: 10px; right: 8px; bottom: 24px; font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .tile .sub { position: absolute; left: 10px; right: 8px; bottom: 8px; font-size: 11px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .st { position: absolute; right: 8px; top: 8px; font-size: 10.5px; padding: 1px 7px 1px 6px; border-radius: 9px; background: rgba(20,20,30,.72); display: flex; align-items: center; gap: 4px; }
+  .tile .st i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 1px #fff; }
+  .tile .st.busy i { background: #f5c211; animation: blink 1s infinite; }
+  .tile .st.wait i { background: #c9c9d2; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .tile .hostbadge { position: absolute; left: 8px; top: 9px; font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 9px; background: rgba(255,255,255,.94); color: #222; }
+  .tile.host::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: rgba(255,255,255,.95); z-index: 1; }
+
+  .seam { position: absolute; background: var(--accent); border-radius: 2px; opacity: .9; transition: opacity .15s; }
+  .world.busy .seam { opacity: 0; }
+  .slot {
+    position: absolute; width: 184px; height: 104px; border-radius: 12px; display: none;
+    border: 2px dashed var(--accent); background: rgba(53,132,228,.10);
+    align-items: center; justify-content: center; color: #1c5fb8; font-size: 12px; font-weight: 600;
+  }
+  .slot.on { display: flex; align-items: center; }
+  .slot.hint { animation: hintpulse 1.2s ease-in-out infinite; }
+  @keyframes hintpulse { 50% { background: rgba(53,132,228,.22); } }
+  /* 引导动画：第一张卡片的半透明影像带着一个指针，从卡片移到面板上的虚线框。不接收指针，不改任何东西。 */
+  .guide { position: fixed; z-index: 90; pointer-events: none; display: none; width: 184px; height: 104px; opacity: 0; }
+  .guide.on { display: block; }
+  .guide .tile.card { position: absolute; left: 0; top: 0; box-shadow: 0 12px 26px rgba(0,0,0,.3), 0 0 0 2px var(--accent); }
+  .guide .tile.card .x { display: none; }
+  .guide svg { position: absolute; left: 96px; top: 56px; width: 30px; height: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+
+  .rings { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .canvas.scanning .rings { display: block; }
+  .rings i { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px; border-radius: 50%; border: 2px solid rgba(53,132,228,.55); animation: ring 1.6s ease-out infinite; }
+  .rings i:nth-child(2) { animation-delay: .5s; } .rings i:nth-child(3) { animation-delay: 1s; }
+  @keyframes ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(6); opacity: 0; } }
+
+  .hint { text-align: center; color: var(--sub); font-size: 12px; margin-top: 9px; min-height: 18px; }
+  .found { text-align: center; font-size: 13.5px; min-height: 22px; margin-top: 2px; }
+
+  .pending { margin: 4px 12px 0; padding: 0 18px; max-height: 236px; overflow-y: auto; }
+  .sec h3 { margin: 6px 0 9px; font-size: 14px; }
+  .sec p { margin: 0 0 9px; color: var(--sub); font-size: 12px; }
+  .sec + .sec { margin-top: 10px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 16px; padding: 2px 2px 8px; }
+  /* 待接入卡片：就是一块和面板上一样的方块（同样的大小、圆角、壁纸、文字），只是还没放进排列。
+     接入前主控端只有对方广播的虚化壁纸，所以这里的壁纸是虚的；接入后变清晰。 */
+  .tile.card { position: relative; flex: none; outline: none; transition: box-shadow .12s, opacity .15s, transform .12s; }
+  .tile.card .wp { inset: -14px; filter: blur(9px) saturate(1.15); }
+  .tile.card:hover { box-shadow: 0 6px 16px rgba(0,0,0,.3), 0 0 0 2px rgba(53,132,228,.7); transform: translateY(-1px); }
+  .tile.card:focus-visible { box-shadow: 0 0 0 3px rgba(53,132,228,.75); }
+  .tile.card.source { opacity: .28; }
+  .tile.card .x {
+    position: absolute; left: 7px; top: 7px; width: 22px; height: 22px; border: 0; border-radius: 50%; padding: 0; z-index: 2;
+    background: rgba(20,20,30,.72); color: #fff; font-size: 15px; line-height: 20px; cursor: pointer; opacity: 0; transition: opacity .12s;
+  }
+  .tile.card:hover .x, .tile.card:focus .x, .tile.card .x:focus { opacity: 1; }
+  .tile.card .x:hover { background: rgba(200,40,40,.9); }
+  .tile.card.flying {
+    position: fixed; z-index: 100; pointer-events: none; margin: 0; cursor: grabbing;
+    box-shadow: 0 14px 30px rgba(0,0,0,.35), 0 0 0 2px var(--accent); transform: rotate(-2deg) scale(1.03);
+    transition: transform .12s, opacity .12s;
+  }
+  .tile.card.flying .x { display: none; }
+  .tile.card.flying.over { transform: scale(var(--zoom, 1)); opacity: .9; }   /* 进到面板上：和面板方块一样大 */
+  .tile.card.flying.back { transition: left .22s ease, top .22s ease, opacity .22s; transform: none; }
+
+  .footer { display: flex; align-items: center; gap: 14px; padding: 12px 12px 14px 20px; margin-top: 6px; }
+  .footer .count { color: var(--sub); }
+  .footer .grow { flex: 1; }
+  .btn { border: 0; border-radius: 9px; height: 34px; padding: 0 22px; cursor: pointer; background: transparent; font-weight: 600; }
+  .btn.blue { background: var(--accent); color: #fff; min-width: 98px; }
+  .btn.blue:disabled { opacity: .5; cursor: default; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%) translateY(8px); z-index: 60;
+    background: rgba(30,30,34,.92); color: #fff; padding: 7px 14px; border-radius: 18px; font-size: 12.5px;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; white-space: nowrap;
+  }
+  .toast.on { opacity: 1; transform: translateX(-50%); }
+  #hostWin { position: relative; }
+
+  .menu {
+    position: fixed; z-index: 120; min-width: 132px; padding: 5px; border-radius: 10px; background: #fff; display: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .menu.on { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .menu button:hover, .menu button:focus { background: #e9f1fc; outline: none; }
+
+  /* ───── 右侧：对方电脑上看到的 + 原型说明（不属于产品界面） ───── */
+  .side { width: 300px; display: flex; flex-direction: column; gap: 16px; }
+  .cap { font-size: 12px; color: var(--sub); margin: 0 2px -8px; }
+  #peerWin { padding-bottom: 20px; text-align: center; }
+  #peerWin .me { width: 150px; height: 86px; margin: 8px auto 12px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+  #peerWin .nm { font-weight: 700; font-size: 15px; }
+  #peerWin .ip { color: var(--sub); font-size: 12px; margin-bottom: 14px; }
+  #peerWin .state { font-weight: 600; display: flex; gap: 7px; align-items: center; justify-content: center; }
+  #peerWin .state i { width: 8px; height: 8px; border-radius: 50%; background: #f5c211; animation: blink 1.2s infinite; }
+  #peerWin.linked .state i { background: var(--ok); animation: none; }
+  #peerWin .tip { color: var(--sub); font-size: 12.5px; padding: 6px 22px 0; min-height: 44px; }
+  .proto {
+    background: #fffbe6; border: 1px dashed #d8c36a; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #4a4320;
+  }
+  .proto h4 { margin: 0 0 6px; font-size: 13px; }
+  .proto ol { margin: 0 0 10px; padding-left: 18px; }
+  .proto li { margin: 3px 0; }
+  .proto .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .proto button { border: 1px solid #cdb95c; background: #fff; border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+  .proto button:hover { background: #fff6cc; }
+  .proto small { display: block; margin-top: 9px; opacity: .8; }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <div class="win" id="hostWin" aria-label="主控端窗口">
+    <div class="titlebar">漫键<span class="burger"></span></div>
+    <div class="canvas" id="canvas">
+      <div class="rings"><i></i><i></i><i></i></div>
+      <div class="world" id="world"><div class="slot" id="slot"></div><div class="slot hint" id="guideSlot"></div></div>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="found" id="found"></div>
+    <div class="pending" id="pending">
+      <div class="sec" id="secJoin">
+        <h3>待接入的电脑</h3>
+        <div class="cards" id="cards"></div>
+      </div>
+    </div>
+    <div class="footer">
+      <span class="count" id="count"></span><span class="grow"></span>
+      <button class="btn" id="quit">退出主控端</button>
+      <button class="btn blue" id="discover">发现</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="side">
+    <div class="cap" id="peerCap"></div>
+    <div class="win" id="peerWin" aria-label="对方电脑的窗口">
+      <div class="titlebar">漫键<span class="burger"></span></div>
+      <div class="me" id="peerTile"></div>
+      <div class="nm" id="peerName"></div>
+      <div class="ip" id="peerIp"></div>
+      <div class="state"><i></i><span id="peerState"></span></div>
+      <div class="tip" id="peerTip"></div>
+    </div>
+
+    <div class="proto">
+      <h4>原型说明（这一块不属于产品界面）</h4>
+      <ol>
+        <li>下方有卡片时，会自动播一段<b>引导动画</b>（卡片的影子飘到面板上的虚线框），播 3 遍就停；把鼠标停在卡片上会再播一遍。</li>
+        <li>把下方的卡片<b>拖到上面的排列里</b>松手：接入并落在虚线框的位置。</li>
+        <li>拖到两台电脑<b>中间那条蓝线</b>附近：排进两台之间。</li>
+        <li>拖到<b>面板外面</b>松手，或拖动时按 <b>Esc</b>：取消，不算接入。</li>
+        <li>把鼠标移到卡片上，点左上角的 <b>×</b>：不接入；点“发现”能找回来。</li>
+        <li>在卡片上<b>点右键</b>，或按 Tab 选中后按回车：菜单里可以不用拖就“接入”。</li>
+        <li>在排列里的电脑上点右键：可以“移除”。</li>
+      </ol>
+      <div class="row">
+        <button id="pReset">重置</button>
+        <button id="pMore">再来一台新电脑</button>
+        <button id="pGuide">重播引导动画</button>
+      </div>
+      <small>电脑名、地址和壁纸都是示例。卡片上的壁纸是虚的：没接入之前，主控端只拿得到对方的虚化壁纸；接入后方块换成清晰的。已有方块之间的拖动是简化演示，规则以现在的产品为准。</small>
+    </div>
+  </div>
+</div>
+
+<div class="guide" id="guide" aria-hidden="true"></div>
+<div class="menu" id="menu" role="menu"></div>
+
+<script>
+'use strict';
+const TW = 184, TH = 104, GAP = 16, PW = TW + GAP, PH = TH + GAP;
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), world = $('world'), slot = $('slot'), menu = $('menu');
+const HOST = 'sample-design-studio';
+const TEXT = {
+  hintIdle: '拖动电脑，摆成和桌面上一样的位置',
+  hintDrag: '拖到上面的排列里松手即可接入；在别处松手就取消',
+  hintOver: '松手，就接入并放在虚线框的位置',
+};
+/* 示例壁纸：现画的小图，不联网、不含任何真实图片 */
+function wall(c, k) {
+  const sx = 34 + (k * 47) % 120, sy = 20 + (k * 13) % 22, a = 6 + (k * 5) % 14, b = (k * 9) % 16;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 104" preserveAspectRatio="xMidYMid slice">` +
+    `<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>` +
+    `<rect width="184" height="104" fill="url(#s)"/><circle cx="${sx}" cy="${sy}" r="24" fill="${c[2]}" opacity=".35"/><circle cx="${sx}" cy="${sy}" r="13" fill="${c[2]}"/>` +
+    `<path d="M0 ${62 + b} Q ${38 + a} ${34 + b} 86 ${58 + a} T 184 ${46 + b} V104 H0Z" fill="${c[3]}"/>` +
+    `<path d="M0 ${78 - a / 2} Q 52 ${54 + a} 104 ${76 - b / 2} T 184 ${64 + a / 2} V104 H0Z" fill="${c[4]}"/>` +
+    `<path d="M0 92 Q ${58 + b} ${74 + a / 2} 122 90 T 184 ${82 + b / 3} V104 H0Z" fill="${c[5]}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+const GRAD = [
+  ['#8fd3f4', '#e8f6c8', '#fff6c2', '#4fa58a', '#2f8068', '#1f5d4c'],
+  ['#2b1b5a', '#b65a9a', '#ffd9a0', '#6a3f9c', '#47297a', '#2a1650'],
+  ['#1d3f8f', '#7fb4f0', '#ffffff', '#3d6fd0', '#2a4fa8', '#1a3378'],
+  ['#f7c56a', '#f08a5d', '#fff1c1', '#7ea33a', '#56802a', '#35591c'],
+  ['#ff9a5a', '#c2416c', '#ffe3a3', '#8a2f5c', '#5f1f47', '#3a1230'],
+  ['#0f5f7a', '#6fd0d8', '#e9fbff', '#2c8aa8', '#1b6a88', '#104760'],
+  ['#f3a6c8', '#8f6fd8', '#fff0f6', '#a04a9a', '#743480', '#4a205a'],
+  ['#c9d86a', '#5f9a3c', '#f6ffd0', '#7d8f2c', '#56681f', '#353f12'],
+].map(wall);
+
+let taught = false;                                         // 这次运行里已经成功拖入过一台：不再自动播引导
+let tiles, pending, dismissed, pool, view = { s: 1, tx: 0, ty: 0 }, drag = null, scanTimer = 0;
+const timers = new Set();
+const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
+
+function reset() {
+  timers.forEach(clearTimeout); timers.clear(); cancelDrag(true); closeMenu(); stopGuide(); taught = false;
+  canvas.classList.remove('scanning'); $('discover').disabled = false;
+  world.querySelectorAll('.tile,.seam').forEach(e => e.remove());
+  tiles = [
+    { id: 'host', name: HOST, os: 'macOS', ip: '192.0.2.10', x: 0, y: 0, host: true, g: GRAD[0] },
+    { id: 'office', name: 'sample-office-pc', os: 'Windows', ip: '192.0.2.31', x: 1, y: 0, status: 'connected', g: GRAD[1] },
+  ];
+  pending = [
+    { id: 'display', name: 'sample-studio-display-pc', os: 'Windows', ip: '192.0.2.63', g: GRAD[2] },
+    { id: 'imac', name: 'sample-reception-imac', os: 'macOS', ip: '192.0.2.77', g: GRAD[3] },
+  ];
+  dismissed = [];
+  pool = [
+    { id: 'lab', name: 'sample-lab-mini', os: 'macOS', ip: '192.0.2.91', g: GRAD[4] },
+    { id: 'meeting', name: 'sample-meeting-room-pc', os: 'Windows', ip: '192.0.2.88', g: GRAD[5] },
+    { id: 'render', name: 'sample-render-box', os: 'Linux', ip: '192.0.2.15', g: GRAD[6] },
+    { id: 'front', name: 'sample-front-desk', os: 'Windows', ip: '192.0.2.42', g: GRAD[7] },
+  ];
+  $('found').textContent = '找到 2 台新电脑，拖到排列里即可接入';
+  render(true);
+  queueGuide();
+}
+
+/* ───── 宫格规则（简化版） ───── */
+const key = (x, y) => x + ',' + y;
+const at = (list, x, y) => list.find(t => t.x === x && t.y === y);
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];           // 右、左、下、上
+function connected(list) {
+  if (list.length < 2) return true;
+  const seen = new Set([key(list[0].x, list[0].y)]), todo = [list[0]];
+  while (todo.length) {
+    const c = todo.pop();
+    for (const [dx, dy] of DIRS) {
+      const n = at(list, c.x + dx, c.y + dy);
+      if (n && !seen.has(key(n.x, n.y))) { seen.add(key(n.x, n.y)); todo.push(n); }
+    }
+  }
+  return seen.size === list.length;
+}
+function freeCells(list) {                                  // 紧挨已有电脑的空位
+  const out = new Map();
+  for (const t of list) for (const [dx, dy] of DIRS) {
+    const x = t.x + dx, y = t.y + dy;
+    if (!at(list, x, y)) out.set(key(x, y), { x, y });
+  }
+  return [...out.values()];
+}
+const centre = c => ({ x: c.x * PW + TW / 2, y: c.y * PH + TH / 2 });
+function run(list, x, y, dx, dy) {                          // 从 (x,y) 沿一个方向连在一起的那几台
+  const out = [];
+  for (let t = at(list, x, y); t; x += dx, y += dy, t = at(list, x, y)) out.push(t);
+  return out;
+}
+/* 松手处 p（排列里的坐标）应该落在哪：返回 { cell, shifts, kind, swap } */
+function planDrop(p, others, moving) {
+  // 1. 两台之间那条边附近：插进去，台数少的一侧让位（一样多时右侧、下侧让位）
+  for (const a of others) {
+    const b = at(others, a.x + 1, a.y);
+    if (b) {
+      const sx = b.x * PW - GAP / 2, top = a.y * PH;
+      if (Math.abs(p.x - sx) <= TW * 0.25 + GAP / 2 && p.y >= top && p.y <= top + TH) {
+        const l = run(others, a.x, a.y, -1, 0), r = run(others, b.x, b.y, 1, 0);
+        const plan = r.length <= l.length
+          ? { cell: { x: b.x, y: b.y }, shifts: r.map(t => ({ t, dx: 1, dy: 0 })), kind: 'insert' }
+          : { cell: { x: a.x, y: a.y }, shifts: l.map(t => ({ t, dx: -1, dy: 0 })), kind: 'insert' };
+        if (fits(plan, others)) return plan;
+      }
+    }
+    const c = at(others, a.x, a.y + 1);
+    if (c) {
+      const sy = c.y * PH - GAP / 2, left = a.x * PW;
+      if (Math.abs(p.y - sy) <= TH * 0.25 + GAP / 2 && p.x >= left && p.x <= left + TW) {
+        const u = run(others, a.x, a.y, 0, -1), d = run(others, c.x, c.y, 0, 1);
+        const plan = d.length <= u.length
+          ? { cell: { x: c.x, y: c.y }, shifts: d.map(t => ({ t, dx: 0, dy: 1 })), kind: 'insert' }
+          : { cell: { x: a.x, y: a.y }, shifts: u.map(t => ({ t, dx: 0, dy: -1 })), kind: 'insert' };
+        if (fits(plan, others)) return plan;
+      }
+    }
+  }
+  // 2. 只有已在排列里的电脑才会对调；新卡片松在别人身上不对调、不挤走
+  if (moving) {
+    const over = others.find(t => p.x >= t.x * PW && p.x <= t.x * PW + TW && p.y >= t.y * PH && p.y <= t.y * PH + TH);
+    if (over) return { cell: { x: over.x, y: over.y }, shifts: [], kind: 'swap', swap: over };
+  }
+  // 3. 离松手处最近的、紧挨其他电脑的空位
+  let best = null, bd = Infinity;
+  for (const c of freeCells(others)) {
+    if (!connected([...others, c])) continue;
+    const m = centre(c), d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best && { cell: best, shifts: [], kind: 'free' };
+}
+function fits(plan, others) {
+  const moved = others.map(t => {
+    const s = plan.shifts.find(s => s.t === t);
+    return s ? { x: t.x + s.dx, y: t.y + s.dy } : { x: t.x, y: t.y };
+  });
+  return connected([...moved, plan.cell]);
+}
+function autoCell() {                                       // 不用拖时的自动位置：离主控端最近，右、左、下、上
+  const host = tiles.find(t => t.host), free = freeCells(tiles);
+  const rank = c => {
+    const dx = c.x - host.x, dy = c.y - host.y, ring = Math.max(Math.abs(dx), Math.abs(dy));
+    const axis = dx === 0 || dy === 0 ? 0 : 1;
+    const dir = dy === 0 ? (dx > 0 ? 0 : 1) : dx === 0 ? (dy > 0 ? 2 : 3) : 4;
+    return ring * 100 + axis * 10 + dir;
+  };
+  return free.sort((a, b) => rank(a) - rank(b))[0];
+}
+
+/* ───── 画面 ───── */
+function fit() {
+  const xs = tiles.map(t => t.x), ys = tiles.map(t => t.y);
+  const l = (Math.min(...xs) - 1) * PW, r = (Math.max(...xs) + 1) * PW + TW;
+  const t = (Math.min(...ys) - 1) * PH, b = (Math.max(...ys) + 1) * PH + TH;
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const s = Math.min(1, cw / (r - l), ch / (b - t));
+  view = { s, tx: cw / 2 - s * (l + r) / 2, ty: ch / 2 - s * (t + b) / 2 };
+  world.style.transform = `translate(${view.tx}px,${view.ty}px) scale(${s})`;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function render(still) {
+  stopGuide();
+  world.classList.toggle('still', !!still);
+  for (const t of tiles) {
+    if (!t.el) {
+      t.el = document.createElement('div');
+      t.el.className = 'tile arrive' + (t.host ? ' host' : '');
+      t.el.dataset.id = t.id;
+      t.el.addEventListener('pointerdown', e => startDrag(e, t, true));
+      t.el.addEventListener('contextmenu', e => { e.preventDefault(); if (!t.host) openMenu(e.clientX, e.clientY, [['移除', () => removeTile(t)]]); });
+      world.appendChild(t.el);
+    }
+    t.el.innerHTML = `<div class="wp"></div><div class="shade"></div>` +
+      (t.host ? `<span class="hostbadge">主控端</span>`
+              : `<span class="st${t.status === 'connecting' ? ' busy' : ''}"><i></i>${t.status === 'connecting' ? '连接中…' : '已连接'}</span>`) +
+      `<div class="name">${esc(t.name)}</div><div class="sub">${t.os} · ${t.ip}</div>`;
+    t.el.querySelector('.wp').style.backgroundImage = t.g;
+    t.el.style.left = t.x * PW + 'px'; t.el.style.top = t.y * PH + 'px'; t.el.style.transform = '';
+  }
+  world.querySelectorAll('.seam').forEach(e => e.remove());
+  for (const t of tiles) {
+    if (at(tiles, t.x + 1, t.y)) seam(t.x * PW + TW + GAP / 2 - 2, t.y * PH + 22, 4, TH - 44);
+    if (at(tiles, t.x, t.y + 1)) seam(t.x * PW + 40, t.y * PH + TH + GAP / 2 - 2, TW - 80, 4);
+  }
+  fit();
+  renderCards();
+  $('count').textContent = `已连接 ${tiles.filter(t => t.status === 'connected').length} 台`;
+  $('hint').textContent = TEXT.hintIdle;
+  renderPeer();
+  if (still) requestAnimationFrame(() => world.classList.remove('still'));
+}
+function seam(l, t, w, h) {
+  const s = document.createElement('div'); s.className = 'seam';
+  Object.assign(s.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' });
+  world.appendChild(s);
+}
+function renderCards() {
+  const box = $('cards'); box.innerHTML = '';
+  for (const d of pending) {
+    const c = document.createElement('div');
+    c.className = 'tile card'; c.tabIndex = 0; c.dataset.id = d.id; c.setAttribute('role', 'button');
+    c.setAttribute('aria-label', `${d.name}，待接入。拖到排列里接入，或按回车打开菜单`);
+    c.innerHTML = `<div class="wp"></div><div class="shade"></div>` +
+      `<span class="st wait"><i></i>待接入</span>` +
+      `<div class="name">${esc(d.name)}</div><div class="sub">${d.os} · ${d.ip}</div>` +
+      `<button class="x" title="不接入" aria-label="不接入 ${esc(d.name)}">×</button>`;
+    c.querySelector('.wp').style.backgroundImage = d.g;
+    c.addEventListener('pointerdown', e => { clearTimeout(dwell); stopGuide(); if (!e.target.closest('.x')) startDrag(e, d, false); });
+    c.addEventListener('pointerenter', () => {                // 指针停在卡片上没有拖：再播一遍
+      clearTimeout(dwell);
+      if (REDUCED) { showHint(true); return; }
+      dwell = setTimeout(() => playGuide(d, 1), 900);
+    });
+    c.addEventListener('pointerleave', () => { clearTimeout(dwell); if (REDUCED) showHint(false); });
+    c.querySelector('.x').addEventListener('click', () => dismiss(d));
+    c.addEventListener('contextmenu', e => { e.preventDefault(); cardMenu(d, e.clientX, e.clientY); });
+    c.addEventListener('keydown', e => {
+      if (e.target !== c) return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ContextMenu') {
+        e.preventDefault(); const r = c.getBoundingClientRect(); cardMenu(d, r.left + 40, r.bottom - 6, true);
+      }
+    });
+    box.appendChild(c);
+  }
+  $('secJoin').style.display = pending.length ? '' : 'none';
+}
+
+/* ───── 引导动画 ───── */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;   // 系统要求减少动态效果：不播放移动的影像
+const guide = $('guide'), guideSlot = $('guideSlot');
+const POINTER = `<svg viewBox="0 0 24 24"><path d="M5 2 L5 19 L9.6 14.9 L12.6 21.6 L15.4 20.3 L12.5 13.8 L18.6 13.4 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+let guideAnim = null, guideRounds = 0, dwell = 0;
+function showHint(on) {
+  const c = on && pending.length ? autoCell() : null;
+  if (!c) { guideSlot.classList.remove('on'); delete guideSlot.dataset.cell; return; }
+  guideSlot.style.left = c.x * PW + 'px'; guideSlot.style.top = c.y * PH + 'px';
+  guideSlot.dataset.cell = key(c.x, c.y); guideSlot.classList.add('on');
+}
+function playGuide(d, rounds) {
+  if (REDUCED || taught || guideAnim || drag || menu.classList.contains('on') || !pending.includes(d)) return;
+  const src = document.querySelector(`#cards .card[data-id="${d.id}"]`), c = autoCell();
+  if (!src || !c) return;
+  showHint(true);
+  const r = src.getBoundingClientRect(), cr = canvas.getBoundingClientRect();
+  const tx = cr.left + view.tx + view.s * (c.x * PW + TW / 2), ty = cr.top + view.ty + view.s * (c.y * PH + TH / 2);
+  const dx = tx - (r.left + r.width / 2), dy = ty - (r.top + r.height / 2);
+  guide.innerHTML = ''; const g = src.cloneNode(true); g.removeAttribute('tabindex'); g.removeAttribute('data-id'); guide.appendChild(g);
+  guide.insertAdjacentHTML('beforeend', POINTER);
+  guide.style.left = r.left + 'px'; guide.style.top = r.top + 'px'; guide.classList.add('on');
+  guideRounds = 0;
+  const end = `translate(${dx}px,${dy}px) scale(${view.s})`;
+  guideAnim = guide.animate([
+    { opacity: 0, transform: 'translate(0,0) scale(1)', offset: 0 },
+    { opacity: .82, transform: 'translate(0,-8px) scale(1.04)', offset: .14 },
+    { opacity: .82, transform: end, offset: .7 },
+    { opacity: .82, transform: end, offset: .84 },
+    { opacity: 0, transform: end, offset: 1 },
+  ], { duration: 2400, iterations: rounds, easing: 'ease-in-out' });
+  guideAnim.rounds = rounds;
+  guideAnim.onfinish = () => { guideRounds = rounds; stopGuide(); };
+}
+function stopGuide() {
+  if (guideAnim) { const a = guideAnim; guideAnim = null; a.onfinish = null; a.cancel(); }
+  guide.classList.remove('on'); guide.innerHTML = ''; showHint(false);
+}
+function queueGuide() { later(() => { if (pending.length) playGuide(pending[0], 3); }, 600); }
+
+const cardMenu = (d, x, y, focus) => openMenu(x, y, [['接入', () => admit(d, autoCell(), [])], ['不接入', () => dismiss(d)]], focus);
+
+/* 右侧小窗口：示例里第一台新电脑自己的屏幕上看到的 */
+function renderPeer() {
+  const id = 'display', t = tiles.find(t => t.id === id);
+  const d = t || pending.find(d => d.id === id) || dismissed.find(d => d.id === id);
+  if (!d) return;
+  $('peerCap').textContent = `“${d.name}”自己的屏幕上看到的：`;
+  $('peerTile').style.background = d.g + ' center / cover'; $('peerName').textContent = d.name; $('peerIp').textContent = d.ip;
+  $('peerWin').classList.toggle('linked', !!t && t.status === 'connected');
+  if (t && t.status === 'connected') {
+    $('peerState').textContent = '已连接到主控端'; $('peerTip').textContent = `${HOST} · 可共享键鼠、剪贴板和文件`;
+  } else {
+    $('peerState').textContent = '等待主控端连接'; $('peerTip').textContent = `请在“${HOST}”上把这台电脑拖进排列里`;
+  }
+}
+
+/* ───── 接入、不接入、移除、发现 ───── */
+function admit(d, cell, shifts) {
+  if (!cell) return;
+  for (const s of shifts) { s.t.x += s.dx; s.t.y += s.dy; }
+  pending = pending.filter(p => p !== d);
+  const t = { ...d, x: cell.x, y: cell.y, status: 'connecting', el: null };
+  tiles.push(t); render();
+  toast(`已接入“${d.name}”`);
+  later(() => { if (tiles.includes(t)) { t.status = 'connected'; render(); } }, 1100);
+}
+function dismiss(d) {
+  pending = pending.filter(p => p !== d); dismissed.push(d); render();
+  toast(`不接入“${d.name}”。点“发现”可以再找到它`);
+}
+function removeTile(t) {
+  tiles = tiles.filter(x => x !== t); t.el.remove();
+  const { el, x, y, status, ...dev } = t; dismissed.push(dev);
+  if (!connected(tiles)) {                                  // 落单的贴回主体
+    const host = tiles.find(x => x.host), keep = new Set([host]), todo = [host];
+    while (todo.length) { const c = todo.pop(); for (const [dx, dy] of DIRS) { const n = at(tiles, c.x + dx, c.y + dy); if (n && !keep.has(n)) { keep.add(n); todo.push(n); } } }
+    const loose = tiles.filter(x => !keep.has(x)); tiles = tiles.filter(x => keep.has(x));
+    for (const l of loose) { const c = autoCell(); l.x = c.x; l.y = c.y; tiles.push(l); }
+  }
+  render();
+  toast(`已移除“${t.name}”，连接已断开`);
+}
+function discover() {
+  if (canvas.classList.contains('scanning')) return;
+  canvas.classList.add('scanning'); $('discover').disabled = true; $('found').textContent = '正在寻找附近的电脑…';
+  later(() => {
+    canvas.classList.remove('scanning'); $('discover').disabled = false;
+    const n = dismissed.length; pending.push(...dismissed); dismissed = [];
+    $('found').textContent = n ? `找到 ${n} 台新电脑，拖到排列里即可接入` : '附近没有新的电脑了';
+    renderCards(); renderPeer();
+    if (n) queueGuide();
+  }, 1600);
+}
+
+/* ───── 拖动：卡片（moving=false）与排列里的方块（moving=true）共用 ───── */
+function toWorld(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (cx - r.left - view.tx) / view.s, y: (cy - r.top - view.ty) / view.s };
+}
+function inCanvas(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+}
+function startDrag(e, item, moving) {
+  if (e.button !== 0 || drag) return;
+  closeMenu(); stopGuide();
+  const src = e.currentTarget, r = src.getBoundingClientRect();
+  drag = { item, moving, src, id: e.pointerId, x0: e.clientX, y0: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, live: false, plan: null };
+  src.setPointerCapture(e.pointerId);
+  src.addEventListener('pointermove', onMove); src.addEventListener('pointerup', onUp); src.addEventListener('pointercancel', onCancel);
+}
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.live) {
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+    drag.live = true; world.classList.add('busy');
+    if (drag.moving) { drag.src.classList.add('lifted'); drag.src.classList.remove('arrive'); }
+    else {
+      const f = drag.src.cloneNode(true); f.classList.add('flying'); f.removeAttribute('tabindex');
+      f.style.transformOrigin = drag.ox + 'px ' + drag.oy + 'px'; f.style.setProperty('--zoom', view.s);
+      document.body.appendChild(f); drag.fly = f;
+      drag.src.classList.add('source');
+    }
+  }
+  const over = inCanvas(e.clientX, e.clientY);
+  if (drag.moving) {
+    const p = toWorld(e.clientX, e.clientY);
+    drag.src.style.left = (p.x - drag.ox / view.s) + 'px'; drag.src.style.top = (p.y - drag.oy / view.s) + 'px';
+  } else {
+    drag.fly.style.left = (e.clientX - drag.ox) + 'px'; drag.fly.style.top = (e.clientY - drag.oy) + 'px';
+    canvas.classList.toggle('accepting', true); drag.fly.classList.toggle('over', over);
+    $('hint').textContent = over ? TEXT.hintOver : TEXT.hintDrag;
+  }
+  const others = drag.moving ? tiles.filter(t => t !== drag.item) : tiles;
+  const p = drag.moving ? { x: parseFloat(drag.src.style.left) + TW / 2, y: parseFloat(drag.src.style.top) + TH / 2 } : toWorld(e.clientX, e.clientY);
+  drag.plan = over ? planDrop(p, others, drag.moving) : null;
+  preview(drag.plan, others);
+}
+function preview(plan, others) {
+  for (const t of others) t.el.style.transform = '';
+  if (!plan) { slot.classList.remove('on'); return; }
+  for (const s of plan.shifts) s.t.el.style.transform = `translate(${s.dx * PW}px,${s.dy * PH}px)`;
+  if (plan.kind === 'swap') {
+    const dx = (drag.item.x - plan.swap.x) * PW, dy = (drag.item.y - plan.swap.y) * PH;
+    plan.swap.el.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  slot.style.left = plan.cell.x * PW + 'px'; slot.style.top = plan.cell.y * PH + 'px';
+  slot.textContent = '';
+  slot.dataset.cell = key(plan.cell.x, plan.cell.y); slot.dataset.kind = plan.kind;
+  slot.classList.add('on');
+}
+function onUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag, plan = d.live ? d.plan : null;
+  if (!d.live) { endDrag(); return; }
+  if (!plan) { cancelDrag(); return; }
+  endDrag();
+  if (d.moving) {
+    if (plan.kind === 'swap') { plan.swap.x = d.item.x; plan.swap.y = d.item.y; }
+    for (const s of plan.shifts) { s.t.x += s.dx; s.t.y += s.dy; }
+    d.item.x = plan.cell.x; d.item.y = plan.cell.y; render();
+  } else {
+    taught = true;
+    admit(d.item, plan.cell, plan.shifts);
+  }
+}
+function onCancel() { cancelDrag(); }
+function endDrag() {
+  const d = drag; if (!d) return; drag = null;
+  d.src.removeEventListener('pointermove', onMove); d.src.removeEventListener('pointerup', onUp); d.src.removeEventListener('pointercancel', onCancel);
+  try { d.src.releasePointerCapture(d.id); } catch (_) {}
+  d.src.classList.remove('lifted', 'source');
+  if (d.fly) d.fly.remove();
+  for (const t of tiles) if (t.el) t.el.style.transform = '';
+  slot.classList.remove('on'); canvas.classList.remove('accepting'); world.classList.remove('busy');
+  $('hint').textContent = TEXT.hintIdle;
+}
+function cancelDrag(silent) {                               // 面板外松手、按 Esc：什么都不改
+  const d = drag; if (!d) return;
+  const was = d.live, fly = d.fly; d.fly = null;
+  endDrag();
+  if (d.moving) { d.src.style.left = d.item.x * PW + 'px'; d.src.style.top = d.item.y * PH + 'px'; }
+  if (fly) {
+    const r = d.src.getBoundingClientRect();
+    fly.classList.add('back'); fly.style.left = r.left + 'px'; fly.style.top = r.top + 'px'; fly.style.opacity = '.3';
+    setTimeout(() => fly.remove(), 230);
+  }
+  if (was && !d.moving && !silent) toast(`没有接入“${d.item.name}”`);
+}
+
+/* ───── 菜单与提示 ───── */
+function openMenu(x, y, items, focus) {
+  clearTimeout(dwell); stopGuide();
+  menu.innerHTML = '';
+  for (const [label, fn] of items) {
+    const b = document.createElement('button'); b.textContent = label; b.setAttribute('role', 'menuitem');
+    b.addEventListener('click', () => { closeMenu(); fn(); });
+    menu.appendChild(b);
+  }
+  menu.classList.add('on');
+  menu.style.left = Math.min(x, innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 8) + 'px';
+  if (focus) menu.firstChild.focus();
+}
+function closeMenu() { menu.classList.remove('on'); }
+menu.addEventListener('keydown', e => {
+  const bs = [...menu.children], i = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); bs[(i - 1 + bs.length) % bs.length].focus(); }
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu')) closeMenu(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (drag && drag.live) cancelDrag(); closeMenu(); } });
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+$('discover').addEventListener('click', discover);
+$('quit').addEventListener('click', () => toast('原型里不演示“退出主控端”'));
+$('pReset').addEventListener('click', reset);
+$('pMore').addEventListener('click', () => {
+  const d = pool.shift();
+  if (!d) { toast('原型里的示例电脑用完了，点“重置”重来'); return; }
+  pending.push(d); renderCards(); $('found').textContent = '找到 1 台新电脑，拖到排列里即可接入';
+  stopGuide(); queueGuide();
+});
+$('pGuide').addEventListener('click', () => { stopGuide(); taught = false; if (pending.length) playGuide(pending[0], 3); else toast('下方没有待接入的卡片'); });
+window.addEventListener('resize', () => fit());
+
+/* 供自动核对读取的只读快照（不属于产品） */
+window.__proto = () => ({
+  tiles: tiles.map(t => ({ id: t.id, x: t.x, y: t.y, status: t.host ? 'host' : t.status })),
+  pending: pending.map(d => d.id), dismissed: dismissed.map(d => d.id),
+  slot: slot.classList.contains('on') ? { cell: slot.dataset.cell, kind: slot.dataset.kind } : null,
+  dragging: !!(drag && drag.live),
+  guide: { playing: !!guideAnim, taught, reduced: REDUCED, hint: guideSlot.classList.contains('on') ? guideSlot.dataset.cell : null },
+  view: { ...view }, pitch: [PW, PH], size: [TW, TH],
+});
+reset();
+</script>
+</body>
+</html>

@@ -145,11 +145,9 @@ fn rgba(rgb: Rgb, alpha: f32) -> gdk::RGBA {
 pub enum TileVariant {
     /// Big tile without text, at the top of the home and member screens.
     Hero,
-    /// A computer on the arrangement canvas.
+    /// A computer on the arrangement canvas, or on a card waiting below it.
     #[default]
     Grid,
-    /// Small tile of a computer that has not accepted yet, below the canvas.
-    Compact,
     /// Colour chip next to a name in a list.
     Swatch,
 }
@@ -159,7 +157,6 @@ impl TileVariant {
         match self {
             TileVariant::Hero => (196, 122),
             TileVariant::Grid => (TILE_SIZE.0 as i32, TILE_SIZE.1 as i32),
-            TileVariant::Compact => (184, 56),
             TileVariant::Swatch => (12, 30),
         }
     }
@@ -168,7 +165,6 @@ impl TileVariant {
         match self {
             TileVariant::Hero => 16.0,
             TileVariant::Grid => 12.0,
-            TileVariant::Compact => 10.0,
             TileVariant::Swatch => 4.0,
         }
     }
@@ -182,7 +178,6 @@ impl TileVariant {
         match self {
             TileVariant::Hero => "hero",
             TileVariant::Grid => "grid",
-            TileVariant::Compact => "compact",
             TileVariant::Swatch => "swatch",
         }
     }
@@ -420,10 +415,6 @@ mod imp {
                     (None, Some(wallpaper)) => draw_wallpaper(snapshot, wallpaper, &rect),
                     (None, None) => draw_gradient(snapshot, self.colors.get(), &rect),
                 }
-                if variant == TileVariant::Compact {
-                    // Its text lies on the light end of the gradient.
-                    snapshot.append_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.25), &rect);
-                }
                 if info.is_host && variant != TileVariant::Hero {
                     snapshot.append_color(
                         &gdk::RGBA::new(1.0, 1.0, 1.0, 0.92),
@@ -576,7 +567,9 @@ impl DeviceTile {
             TileVariant::Hero | TileVariant::Swatch => {}
             TileVariant::Grid => {
                 // Badge and status on top; the name stays in the lower
-                // part, where the wallpaper is darkened for it.
+                // part, where the wallpaper is darkened for it. Never both
+                // at once, so no spacing: the status gets the whole width.
+                status_row.set_spacing(0);
                 imp.name.set_xalign(0.0);
                 imp.subtitle.set_xalign(0.0);
                 status_row.append(&imp.badge);
@@ -595,14 +588,6 @@ impl DeviceTile {
                 content.append(&imp.hint);
                 content.append(&imp.name);
                 content.append(&imp.subtitle);
-            }
-            TileVariant::Compact => {
-                imp.name.set_xalign(0.0);
-                content.set_valign(gtk::Align::Center);
-                content.append(&imp.name);
-                status_row.append(&imp.dot);
-                status_row.append(&imp.status);
-                content.append(&status_row);
             }
         }
         content.set_parent(self);
@@ -1003,7 +988,7 @@ mod tests {
         );
         assert_eq!(
             translate_in(Language::ZhHans, status_text_key(WaitingApproval), None),
-            "等待你允许"
+            "待接入"
         );
         assert_eq!(
             status_css_class(WaitingApproval),

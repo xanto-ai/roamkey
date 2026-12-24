@@ -6,6 +6,7 @@
 - 网络协议（`roamkey-proto`）本 feature 不改，协议版本不变。
 - 2026-12-21 修订（主控端的"允许"与"忽略"，research 的 R19）：G08 新增 `WaitingApproval`；新增请求 Q14、Q15；V06 新增字段 `awaiting_approval`；S02 改写；第 7 节新增文字；第 8 节补充输入与动作的变化。网络协议、局域网广播、配置文件格式、命令行都不变。
   - 编号说明：`specs/003-screen-arrangement/contracts/interfaces.md` 已经占用 Q09–Q13、V08–V10、S06–S11，所以本修订的两条请求编为 Q14、Q15，不新增事件编号与 S 编号。
+- 2026-12-24 补充（`specs/013-drag-in-to-allow`）：界面不再有“允许”“忽略”两个按钮。Q14 `AllowDevice` 改由待接入卡片的菜单“接入”发出，Q15 `IgnoreDevice` 改由卡片的关闭按钮发出，两条请求在后台的含义不变；把卡片拖进排列时发的是新请求 Q17 `AllowDeviceAt`，见 `specs/013-drag-in-to-allow/contracts/interfaces.md` 第 2、3 节。
 
 ## 0. 修订一览（2026-12-21）
 

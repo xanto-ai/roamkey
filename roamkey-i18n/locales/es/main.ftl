@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] Se encontró { $n } equipo nuevo a la espera de que lo permitas
-       *[other] Se encontraron { $n } equipos nuevos a la espera de que los permitas
+        [one] Se encontró { $n } equipo nuevo; arrástralo a la disposición para añadirlo
+       *[other] Se encontraron { $n } equipos nuevos; arrástralos a la disposición para añadirlos
     }
 home-found-some-awaiting =
     { $m ->
-        [one] Se encontraron { $n } equipos nuevos; { $m } a la espera de que lo permitas
-       *[other] Se encontraron { $n } equipos nuevos; { $m } a la espera de que los permitas
+        [one] Se encontraron { $n } equipos nuevos; { $m } pendiente de añadir
+       *[other] Se encontraron { $n } equipos nuevos; { $m } pendientes de añadir
     }
 home-none-new = No hay equipos nuevos cerca
 home-troubleshoot-title = No se encontraron otros equipos
@@ -31,10 +31,12 @@ home-discover-button = Buscar
 
 ## Host screen
 
-host-approval-title = Equipos nuevos encontrados
-host-approval-explain = Una vez permitido, el equipo nuevo recibirá todo lo que hagas con tu teclado y tu ratón, y compartirá el portapapeles y los archivos con este equipo. Permite solo equipos que reconozcas.
-host-approval-allow = Permitir
-host-approval-ignore = Ignorar
+host-pending-title = Equipos pendientes de añadir
+host-pending-admit = Añadir
+host-pending-dismiss = No añadir
+host-pending-card-label = { $name }, pendiente de añadir. Arrástralo a la disposición para añadirlo, o pulsa Intro para abrir el menú
+host-pending-drag-hint = Suéltalo sobre la disposición de arriba para añadirlo; suéltalo en cualquier otro sitio para cancelar
+host-pending-drop-hint = Suelta para añadirlo donde está el contorno punteado
 host-connected-count =
     { $n ->
         [one] { $n } conectado
@@ -76,8 +78,8 @@ device-status-offline = Sin conexión
 device-status-disconnected = Desconectado
 device-status-waiting-confirm = Esperando que acepte
 controlled-connecting = Esperando a que el equipo principal se conecte
-controlled-approve-hint = Si “{ $name }” muestra un aviso, haz clic allí en “Permitir”
-device-status-waiting-approval = Esperando tu permiso
+controlled-approve-hint = En “{ $name }”, arrastra este equipo a la disposición
+device-status-waiting-approval = Pendiente de añadir
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Eliminar
 arrange-no-room = No hay espacio en ese lado
 arrange-fit = Ajustar a la ventana
 arrange-remove-title = ¿Eliminar “{ $name }”?
-arrange-remove-explain = Vuelve a su pantalla de inicio. Cuando hagas clic en “Buscar”, aparecerá de nuevo y podrás hacer clic en “Permitir” para añadirlo otra vez.
+arrange-remove-explain = Vuelve a su pantalla de inicio. Cuando hagas clic en “Buscar”, aparecerá de nuevo y podrás arrastrarlo a la disposición para añadirlo otra vez.
 arrange-remove-cancel = Cancelar
 device-unreachable = Hay un equipo sin conexión en medio; ahora no se puede llegar a este
 

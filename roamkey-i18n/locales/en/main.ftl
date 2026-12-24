@@ -37,21 +37,22 @@ home-found-count =
        *[other] Found { $n } computers
     }
 
-# Host screen, status line after a search when every new computer needs the user's
-# permission. $n: number of new computers.
+# Host screen, status line after a search when every new computer is waiting to be
+# dragged into the arrangement. $n: number of new computers. "The arrangement" is the
+# area where the computers are laid out, as in host-pending-drag-hint.
 home-found-awaiting =
     { $n ->
-        [one] Found { $n } new computer waiting for you to allow it
-       *[other] Found { $n } new computers waiting for you to allow them
+        [one] Found { $n } new computer; drag it into the arrangement to add it
+       *[other] Found { $n } new computers; drag them into the arrangement to add them
     }
 
-# Host screen, status line after a search when only some of the new computers need the
-# user's permission. $n: number of new computers, always 2 or more; $m: how many of them
+# Host screen, status line after a search when only some of the new computers are waiting
+# to be added. $n: number of new computers, always 2 or more; $m: how many of them
 # are waiting, 1 or more. Languages that inflect around both numbers can branch on both.
 home-found-some-awaiting =
     { $m ->
-        [one] Found { $n } new computers, { $m } waiting for you to allow it
-       *[other] Found { $n } new computers, { $m } waiting for you to allow them
+        [one] Found { $n } new computers, { $m } waiting to be added
+       *[other] Found { $n } new computers, { $m } waiting to be added
     }
 
 # Host screen, status line after a search that found nothing new.
@@ -74,18 +75,29 @@ home-discover-button = Discover
 
 ## Host screen
 
-# Host screen, title of the list of new computers that need the user's permission.
-host-approval-title = New computers found
+# Host screen, title of the area under the arrangement that lists the new computers
+# waiting to be dragged in.
+host-pending-title = Computers waiting to be added
 
-# Host screen, explanation under that title. "It" is a computer in the list. This is a
-# security notice: keep every part of it.
-host-approval-explain = Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.
+# Item in the menu of a waiting computer's card: add it without dragging.
+# max-chars: 16
+host-pending-admit = Add
 
-# Host screen, button next to a new computer.
-host-approval-allow = Allow
+# Tooltip of the close button on a waiting computer's card, and item in its menu; hides it
+# for now. It is the opposite of host-pending-admit; use the same word.
+# max-chars: 16
+host-pending-dismiss = Don’t Add
 
-# Host screen, button next to a new computer; hides it for now.
-host-approval-ignore = Ignore
+# Accessible description of a waiting computer's card. $name: name of that computer.
+host-pending-card-label = { $name }, waiting to be added. Drag it into the arrangement to add it, or press Enter for the menu
+
+# Host screen, line below the arrangement while a waiting computer's card is being dragged
+# and the pointer is outside the arrangement.
+host-pending-drag-hint = Drop it on the arrangement above to add it; drop it anywhere else to cancel
+
+# Host screen, the same line while the pointer is over the arrangement. "The dashed outline"
+# shows where the computer will be placed.
+host-pending-drop-hint = Release to add it where the dashed outline is
 
 # Host screen, counter. $n: number of computers connected to this host.
 # plural: n
@@ -183,13 +195,14 @@ device-status-waiting-confirm = Waiting for them to accept
 # Controlled screen, title while the host is online but not connected yet.
 controlled-connecting = Waiting for the host to connect
 
-# Controlled screen, line under the title. $name: name of the host. "Allow" is the button
-# host-approval-allow on that computer; use the same word.
-controlled-approve-hint = If “{ $name }” shows a prompt, click Allow there
+# Controlled screen, line under the title. $name: name of the host. The user drags this
+# computer into the arrangement on that host; "the arrangement" is the same word as in
+# host-pending-drag-hint.
+controlled-approve-hint = On “{ $name }”, drag this computer into the arrangement
 
-# Status of a new computer: a question is open on this computer.
+# Status of a new computer: it waits to be dragged into the arrangement on this computer.
 # max-chars: 27
-device-status-waiting-approval = Waiting for you to allow it
+device-status-waiting-approval = Waiting to be added
 
 # Name of an operating system; not translated.
 os-macos = macOS
@@ -238,8 +251,9 @@ arrange-fit = Fit to Window
 arrange-remove-title = Remove “{ $name }”?
 
 # Text of that question. "It" is the computer being removed. "Discover" is the button
-# home-discover-button and "Allow" is host-approval-allow; use the same words.
-arrange-remove-explain = It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.
+# home-discover-button; use the same word. "The arrangement" is the same word as in
+# host-pending-drag-hint.
+arrange-remove-explain = It goes back to its home screen. After you click Discover, it shows up again and you can drag it back into the arrangement.
 
 # Button that closes the question without removing.
 # max-chars: 16

@@ -14,26 +14,26 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] Znaleziono { $n } nowy komputer, który czeka na Twoje zezwolenie
-        [few] Znaleziono { $n } nowe komputery, które czekają na Twoje zezwolenie
-       *[many] Znaleziono { $n } nowych komputerów, które czekają na Twoje zezwolenie
+        [one] Znaleziono { $n } nowy komputer; przeciągnij go do układu, aby go dodać
+        [few] Znaleziono { $n } nowe komputery; przeciągnij je do układu, aby je dodać
+       *[many] Znaleziono { $n } nowych komputerów; przeciągnij je do układu, aby je dodać
     }
 home-found-some-awaiting =
     { $n ->
         [one] { $m ->
-            [one] Znaleziono { $n } nowy komputer, z czego { $m } czeka na Twoje zezwolenie
-            [few] Znaleziono { $n } nowy komputer, z czego { $m } czekają na Twoje zezwolenie
-           *[many] Znaleziono { $n } nowy komputer, z czego { $m } czeka na Twoje zezwolenie
+            [one] Znaleziono { $n } nowy komputer, z czego { $m } czeka na dodanie
+            [few] Znaleziono { $n } nowy komputer, z czego { $m } czekają na dodanie
+           *[many] Znaleziono { $n } nowy komputer, z czego { $m } czeka na dodanie
         }
         [few] { $m ->
-            [one] Znaleziono { $n } nowe komputery, z czego { $m } czeka na Twoje zezwolenie
-            [few] Znaleziono { $n } nowe komputery, z czego { $m } czekają na Twoje zezwolenie
-           *[many] Znaleziono { $n } nowe komputery, z czego { $m } czeka na Twoje zezwolenie
+            [one] Znaleziono { $n } nowe komputery, z czego { $m } czeka na dodanie
+            [few] Znaleziono { $n } nowe komputery, z czego { $m } czekają na dodanie
+           *[many] Znaleziono { $n } nowe komputery, z czego { $m } czeka na dodanie
         }
        *[many] { $m ->
-            [one] Znaleziono { $n } nowych komputerów, z czego { $m } czeka na Twoje zezwolenie
-            [few] Znaleziono { $n } nowych komputerów, z czego { $m } czekają na Twoje zezwolenie
-           *[many] Znaleziono { $n } nowych komputerów, z czego { $m } czeka na Twoje zezwolenie
+            [one] Znaleziono { $n } nowych komputerów, z czego { $m } czeka na dodanie
+            [few] Znaleziono { $n } nowych komputerów, z czego { $m } czekają na dodanie
+           *[many] Znaleziono { $n } nowych komputerów, z czego { $m } czeka na dodanie
         }
     }
 home-none-new = Brak nowych komputerów w pobliżu
@@ -44,10 +44,12 @@ home-troubleshoot-3 = Możesz też dodać komputer, podając jego adres IP
 home-discover-button = Wyszukaj
 
 ## Host screen
-host-approval-title = Znaleziono nowe komputery
-host-approval-explain = Gdy zezwolisz, nowy komputer będzie odbierać działania Twojej klawiatury i myszy oraz współdzielić z tym komputerem schowek i pliki. Zezwalaj tylko komputerom, które rozpoznajesz.
-host-approval-allow = Zezwól
-host-approval-ignore = Ignoruj
+host-pending-title = Komputery czekające na dodanie
+host-pending-admit = Dodaj
+host-pending-dismiss = Nie dodawaj
+host-pending-card-label = { $name }, czeka na dodanie. Przeciągnij go do układu, aby go dodać, lub naciśnij Enter, aby otworzyć menu
+host-pending-drag-hint = Upuść go na układzie powyżej, aby go dodać; upuszczenie gdzie indziej anuluje
+host-pending-drop-hint = Puść, aby dodać go w miejscu zaznaczonym linią przerywaną
 host-connected-count =
     { $n ->
         [one] Połączono z { $n } komputerem
@@ -86,8 +88,8 @@ device-status-offline = Offline
 device-status-disconnected = Rozłączono
 device-status-waiting-confirm = Trzeba potwierdzić na nim
 controlled-connecting = Oczekiwanie na połączenie z komputerem głównym
-controlled-approve-hint = Jeśli na komputerze „{ $name }” pojawi się pytanie, kliknij tam „Zezwól”
-device-status-waiting-approval = Czeka na Twoje zezwolenie
+controlled-approve-hint = Na komputerze „{ $name }” przeciągnij ten komputer do układu
+device-status-waiting-approval = Czeka na dodanie
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -104,7 +106,7 @@ arrange-remove = Usuń
 arrange-no-room = Po tej stronie nie ma miejsca
 arrange-fit = Dopasuj do okna
 arrange-remove-title = Usunąć komputer „{ $name }”?
-arrange-remove-explain = Wróci on do swojego ekranu początkowego. Gdy klikniesz „Wyszukaj”, pojawi się ponownie i będzie można kliknąć „Zezwól”, aby dodać go z powrotem.
+arrange-remove-explain = Wróci on do swojego ekranu początkowego. Gdy klikniesz „Wyszukaj”, pojawi się ponownie i będzie można przeciągnąć go do układu, aby dodać go z powrotem.
 arrange-remove-cancel = Anuluj
 device-unreachable = Teraz nieosiągalny: komputer na drodze do niego jest offline
 

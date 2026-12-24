@@ -40,6 +40,8 @@
 
 ### 1.3 排列的纯函数（`roamkey-ipc/src/arrangement.rs`）
 
+> 2026-12-24 补充：新电脑（还不在排列里）被拖进排列时的落位由 `pick_entry`、`apply_entry` 负责，约定在 `specs/013-drag-in-to-allow/contracts/interfaces.md` 第 1 节；下面各函数的行为不变。
+
 全部是纯函数，不碰时钟和 IO；界面做拖动预览、后台算最终结果用的是同一份代码。`host` 是主控端的键。
 
 | 函数 | 作用 |
@@ -144,6 +146,7 @@
 | Q13 | `TakeOverHost` | 改由这台电脑做主控端 | data-model 3.1；过程中回 V09，成功后回 V02、V04 |
 
 - 编号：Q14 `AllowDevice(指纹)`、Q15 `IgnoreDevice(指纹)` 已被 002 修订占用（002 contracts 第 0、2 节），003 不再用这两个号，也不改它们的含义；003 自己的 Q09–Q13 不变。003 下一个新请求从 Q16 起。
+- 编号（2026-12-24 补充）：Q17 `AllowDeviceAt { fingerprint, cell, push }` 由 `specs/013-drag-in-to-allow/contracts/interfaces.md` 第 2 节定义（允许一台“等待你允许”的电脑并按给定落法放进排列）。
 - 003 对 Q14、Q15 结果的影响（2026-12-21 补充）：Q14 生效后组状态对这台电脑调用 `insert` 自动落位（不再有 002 的"四侧已满时等待排列"），`seq` 加一并保存；Q15 生效后记入 `dismissed` 并写盘（data-model E04，托管推导 T16）。
 - Q09–Q12 的 `key` 指向一台"等待你允许"的电脑（它不在排列里）时：忽略并记一条日志，与 `key` 不存在时相同。
 - 不属于当前角色的请求：忽略并记一条日志，不改变状态（同 002）。

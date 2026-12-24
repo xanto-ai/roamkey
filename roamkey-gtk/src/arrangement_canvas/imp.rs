@@ -23,8 +23,8 @@ use super::{
     ACTION_GROUP, CLASS_HOST, CLASS_LIFTED, CLASS_OFFLINE, CLASS_TILE, CLASS_UNREACHABLE,
     CanvasItem, DROP_FALLBACK_MS, GridBounds, Rect, SLIDE_MS, Slide, TILE_SIZE, TileFactory, View,
     arrow_step, cell_pos, clamp_view, dragged_pos, exceeds_drag_threshold, fit_view, glide_view,
-    hit_test, model_arrangement, preview, preview_offset, seam_rects, tile_center, zoom_allowed,
-    zoom_view,
+    hit_test, model_arrangement, preview, preview_entry, preview_offset, seam_rects, tile_center,
+    zoom_allowed, zoom_view,
 };
 
 /// One tile widget and where it is heading.
@@ -51,6 +51,21 @@ struct Drag {
     target: Option<DropTarget>,
 }
 
+/// A computer without a tile that is dragged in from outside the canvas
+/// (a pending card of the main window, feature 013).
+#[derive(Clone, Debug)]
+struct Guest {
+    key: String,
+    /// The view is frozen from the first motion until the drop is answered.
+    view: View,
+    /// Where the pointer is on the canvas; `None` outside it.
+    point: Option<(f64, f64)>,
+    /// The current `pick_entry` result: the dashed box sits on its cell.
+    target: Option<DropTarget>,
+    /// Let go on `target`: the preview waits for the daemon's answer.
+    dropped: bool,
+}
+
 #[derive(Default)]
 pub struct ArrangementCanvas {
     pub tiles: RefCell<BTreeMap<String, Tile>>,
@@ -73,6 +88,13 @@ pub struct ArrangementCanvas {
     glide: StdCell<Option<(View, i64)>>,
     size: StdCell<(f64, f64)>,
     drag: RefCell<Option<Drag>>,
+    /// Never together with an active `drag`: `press` refuses while a guest
+    /// is dragged, `guest_motion` while a press is tracked.
+    guest: RefCell<Option<Guest>>,
+    /// The cell marked for the guide animation (`guest_hint`): the dashed
+    /// box without a preview. Never together with a tracked press or a
+    /// guest; both withdraw it.
+    hint: StdCell<Option<Cell>>,
     /// Bumped on every V04; a pending drop's fallback timer checks it.
     generation: StdCell<u64>,
     seams: RefCell<Vec<gtk::Box>>,
@@ -124,6 +146,10 @@ impl ObjectImpl for ArrangementCanvas {
                 Signal::builder("show-details")
                     .param_types([String::static_type()])
                     .build(),
+                // The `guest_hint` box went because a drag started.
+                Signal::builder("hint-withdrawn").build(),
+                // A press the canvas tracked is over (let go or abandoned).
+                Signal::builder("press-ended").build(),
             ]
         })
     }
@@ -230,8 +256,13 @@ impl WidgetImpl for ArrangementCanvas {
             allocate_plain(seam.upcast_ref(), rect);
         }
 
-        if let (Some(drop_box), Some(target)) = (self.drop_box.get(), self.drop_target()) {
-            allocate_plain(drop_box.upcast_ref(), shifted.cell_rect(target));
+        if let Some(drop_box) = self.drop_box.get() {
+            if let Some(target) = self.drop_target() {
+                allocate_plain(drop_box.upcast_ref(), shifted.cell_rect(target));
+            } else if let Some(cell) = self.hint.get() {
+                // A hint belongs to the model, not to a preview.
+                allocate_plain(drop_box.upcast_ref(), view.cell_rect(cell));
+            }
         }
 
         if let Some(fit) = self.fit_button.get().filter(|f| f.is_visible()) {
@@ -331,6 +362,9 @@ impl ArrangementCanvas {
     /// The view to lay out with: frozen while dragging, else the user's
     /// zoom (when still allowed), else the fitted view.
     fn current_view(&self) -> View {
+        if let Some(g) = self.guest.borrow().as_ref() {
+            return g.view;
+        }
         if let Some(d) = self
             .drag
             .borrow()
@@ -388,6 +422,9 @@ impl ArrangementCanvas {
     }
 
     fn drop_target(&self) -> Option<Cell> {
+        if let Some(g) = self.guest.borrow().as_ref() {
+            return g.target.map(|t| t.cell);
+        }
         self.drag
             .borrow()
             .as_ref()
@@ -456,6 +493,9 @@ impl ArrangementCanvas {
                 d.start_pos = (d.start_pos.0 + shift.0, d.start_pos.1 + shift.1);
                 d.start_view = move_view(d.start_view);
             }
+            if let Some(g) = self.guest.borrow_mut().as_mut() {
+                g.view = move_view(g.view);
+            }
         }
 
         // Drop tiles that left.
@@ -502,6 +542,26 @@ impl ArrangementCanvas {
 
         self.host.replace(host);
         self.model.replace(model.clone());
+        if self.hint.get().is_some() {
+            self.hint.set(Some(model.auto_place()));
+        }
+
+        // A computer still dragged in from outside continues against the new
+        // model. Any other guest is over: the list answers its drop, or the
+        // computer got its tile some other way.
+        let guest = self.guest.borrow().as_ref().map(|g| g.dropped);
+        if guest == Some(false) && !model.contains(&self.guest_key()) {
+            // Shown again even on the same landing place: the others moved.
+            if let Some(g) = self.guest.borrow_mut().as_mut() {
+                g.target = None;
+            }
+            if self.pick_for_guest().is_none() {
+                self.show_for_guest();
+            }
+            obj.queue_resize();
+            return;
+        }
+        self.clear_guest();
 
         // A drag in progress continues against the new model.
         let dragging = self
@@ -625,6 +685,15 @@ impl ArrangementCanvas {
     /// Start tracking a press at `p`. `false` when it should be left alone
     /// (on the "Fit to Window" button, or on empty space without zoom).
     pub fn press(&self, p: (f64, f64)) -> bool {
+        // Read first: `guest_cancel` takes the guest out of its cell.
+        let guest = self.guest.borrow().as_ref().map(|g| g.dropped);
+        match guest {
+            // A card is being dragged in.
+            Some(false) => return false,
+            // Its drop is not answered yet: the canvas is the user's again.
+            Some(true) => self.guest_cancel(),
+            None => {}
+        }
         if let Some(fit) = self.fit_button.get().filter(|f| f.is_visible()) {
             let obj = self.obj();
             if let Some(b) = fit.compute_bounds(&*obj) {
@@ -651,6 +720,7 @@ impl ArrangementCanvas {
             .map(|t| t.slide.at(now))
             .unwrap_or_default();
         drop(tiles);
+        self.clear_hint(true);
         self.drag.replace(Some(Drag {
             key,
             delta: (0.0, 0.0),
@@ -730,6 +800,11 @@ impl ArrangementCanvas {
     pub fn release(&self) {
         let Some(d) = self.drag.take() else { return };
         self.end_drag_visuals(&d);
+        self.finish_release(d);
+        self.obj().emit_by_name::<()>("press-ended", &[]);
+    }
+
+    fn finish_release(&self, d: Drag) {
         if !d.active {
             return;
         }
@@ -789,6 +864,7 @@ impl ArrangementCanvas {
         if let Some(g) = self.drag_gesture.get() {
             g.reset();
         }
+        self.obj().emit_by_name::<()>("press-ended", &[]);
     }
 
     fn end_drag_visuals(&self, d: &Drag) {
@@ -821,13 +897,188 @@ impl ArrangementCanvas {
                 obj,
                 move || {
                     let imp = obj.imp();
-                    if imp.generation.get() == generation && imp.drag.borrow().is_none() {
-                        log::debug!("canvas: no answer to the drop, showing the last arrangement");
-                        imp.show(imp.model.borrow().clone(), (0.0, 0.0));
+                    if imp.generation.get() != generation || imp.drag.borrow().is_some() {
+                        return;
                     }
+                    // Only a guest that was let go waits for an answer. One
+                    // still dragged (the next card) keeps its preview and
+                    // its dashed box: nothing is shown again under it.
+                    let guest = imp.guest.borrow().as_ref().map(|g| g.dropped);
+                    if guest == Some(false) {
+                        return;
+                    }
+                    log::debug!("canvas: no answer to the drop, showing the last arrangement");
+                    imp.clear_guest();
+                    imp.show(imp.model.borrow().clone(), (0.0, 0.0));
                 }
             ),
         );
+    }
+
+    // ---- A computer dragged in from outside ----
+
+    fn guest_key(&self) -> String {
+        let guest = self.guest.borrow();
+        guest.as_ref().map(|g| g.key.clone()).unwrap_or_default()
+    }
+
+    pub fn view_scale(&self) -> f64 {
+        self.view.get().scale
+    }
+
+    pub fn is_pressed(&self) -> bool {
+        self.drag.borrow().is_some()
+    }
+
+    pub fn guest_motion(&self, key: &str, point: Option<(f64, f64)>) -> Option<DropTarget> {
+        if self.drag.borrow().is_some() || self.model.borrow().contains(key) {
+            return None;
+        }
+        self.clear_hint(true);
+        let (w, h) = self.size.get();
+        let point = point.filter(|p| p.0 >= 0.0 && p.0 < w && p.1 >= 0.0 && p.1 < h);
+        let (guest, fresh) = match self.guest.take() {
+            Some(g) if g.key == key && !g.dropped => (Guest { point, ..g }, false),
+            // A new guest. One whose drop is not answered yet gives way; the
+            // view stays as it was frozen for that one.
+            previous => {
+                let guest = Guest {
+                    key: key.to_owned(),
+                    view: previous.map_or_else(|| self.view.get(), |g| g.view),
+                    point,
+                    target: None,
+                    dropped: false,
+                };
+                (guest, true)
+            }
+        };
+        self.guest.replace(Some(guest));
+        let target = self.pick_for_guest();
+        if fresh && target.is_none() {
+            // The preview of a drop that got no answer yet goes (a replaced
+            // guest's, or the canvas' own): the fallback leaves it alone
+            // while this guest is dragged.
+            self.show_for_guest();
+        }
+        target
+    }
+
+    /// Pick the landing place for where the guest's pointer is, and show it
+    /// when it changed.
+    fn pick_for_guest(&self) -> Option<DropTarget> {
+        let (view, point, shown) = {
+            let guest = self.guest.borrow();
+            let g = guest.as_ref()?;
+            (g.view, g.point, g.target)
+        };
+        let target = point.map(|p| self.model.borrow().pick_entry(view.px_to_grid(p)));
+        if let Some(g) = self.guest.borrow_mut().as_mut() {
+            g.target = target;
+        }
+        if target != shown {
+            self.show_for_guest();
+        }
+        target
+    }
+
+    /// One preview per new candidate, as in `motion`; the model itself while
+    /// the pointer is off the canvas.
+    fn show_for_guest(&self) {
+        let (key, target) = {
+            let guest = self.guest.borrow();
+            let Some(g) = guest.as_ref() else { return };
+            (g.key.clone(), g.target)
+        };
+        let model = self.model.borrow().clone();
+        match target {
+            Some(target) => {
+                let host = self.host.borrow().clone();
+                let cells = preview_entry(&model, &host, &key, target);
+                self.show(cells, preview_offset(target));
+            }
+            None => self.show(model, (0.0, 0.0)),
+        }
+        if let Some(b) = self.drop_box.get() {
+            b.set_child_visible(target.is_some());
+        }
+        self.obj().queue_allocate();
+    }
+
+    pub fn guest_drop(&self) -> Option<DropTarget> {
+        let target = {
+            let guest = self.guest.borrow();
+            guest.as_ref().filter(|g| !g.dropped).and_then(|g| g.target)
+        };
+        let Some(target) = target else {
+            self.guest_cancel();
+            return None;
+        };
+        if let Some(g) = self.guest.borrow_mut().as_mut() {
+            g.dropped = true;
+        }
+        self.arm_fallback();
+        Some(target)
+    }
+
+    pub fn guest_cancel(&self) {
+        if self.clear_guest() {
+            self.show(self.model.borrow().clone(), (0.0, 0.0));
+        }
+    }
+
+    /// Forget the guest and its dashed box; the caller shows what comes
+    /// next. Returns whether there was one.
+    fn clear_guest(&self) -> bool {
+        let Some(guest) = self.guest.take() else {
+            return false;
+        };
+        if let Some(b) = self.drop_box.get() {
+            b.set_child_visible(false);
+        }
+        // The window may have been resized while the view was frozen.
+        self.glide_from(guest.view);
+        true
+    }
+
+    // ---- The guide animation's landing place ----
+
+    pub fn guest_hint(&self, on: bool) -> Option<(f64, f64, f64)> {
+        let busy = self.drag.borrow().is_some() || self.guest.borrow().is_some();
+        if !on || busy {
+            self.clear_hint(false);
+            return None;
+        }
+        let cell = self.model.borrow().auto_place();
+        if self.hint.replace(Some(cell)) != Some(cell) {
+            if let Some(b) = self.drop_box.get() {
+                b.set_child_visible(true);
+            }
+            self.obj().queue_allocate();
+        }
+        let view = self.view.get();
+        let (x, y) = view.cell_rect(cell).center();
+        Some((x, y, view.scale))
+    }
+
+    pub fn hint_cell(&self) -> Option<Cell> {
+        self.hint.get()
+    }
+
+    /// Take the hint's box away. `notify`: a drag did it, not the caller of
+    /// `guest_hint`, who is told with `hint-withdrawn`.
+    fn clear_hint(&self, notify: bool) {
+        if self.hint.take().is_none() {
+            return;
+        }
+        if self.drop_target().is_none() {
+            if let Some(b) = self.drop_box.get() {
+                b.set_child_visible(false);
+            }
+        }
+        self.obj().queue_allocate();
+        if notify {
+            self.obj().emit_by_name::<()>("hint-withdrawn", &[]);
+        }
     }
 
     // ---- Controllers and actions ----
@@ -951,7 +1202,8 @@ impl ArrangementCanvas {
 
     fn zoom_to(&self, start: View, factor: f64, anchor: (f64, f64)) {
         let fit = self.fit();
-        if !zoom_allowed(&fit) || self.drag.borrow().as_ref().is_some_and(|d| d.active) {
+        let dragging = self.drag.borrow().as_ref().is_some_and(|d| d.active);
+        if !zoom_allowed(&fit) || dragging || self.guest.borrow().is_some() {
             return;
         }
         let v = zoom_view(start, &fit, factor, anchor);
@@ -961,7 +1213,8 @@ impl ArrangementCanvas {
 
     fn scrolled(&self, c: &gtk::EventControllerScroll, dx: f64, dy: f64) -> glib::Propagation {
         let fit = self.fit();
-        if !zoom_allowed(&fit) {
+        // The view is frozen while a computer is dragged in.
+        if !zoom_allowed(&fit) || self.guest.borrow().is_some() {
             return glib::Propagation::Proceed;
         }
         let view = self.view.get();

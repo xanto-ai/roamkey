@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- *(gtk)* a new computer is now added by dragging its card from **Computers waiting to be added** into the arrangement, and it lands where you let go; this replaces the **Allow** and **Ignore** buttons. Closing the card (**Don’t Add**) means not adding it, and the card's menu has **Add** for adding without dragging. The card looks like a tile on the canvas, with the computer's wallpaper, and a short animation shows the drag instead of a paragraph of text. Computers that have not accepted joining yet are no longer listed in the host window
 - *(macos)* files dropped into another app but not handed over, because of a click, a key press or a scroll meanwhile, are kept for a day instead of being deleted
 
 ### Fixed

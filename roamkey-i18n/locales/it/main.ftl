@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] Trovato { $n } nuovo computer in attesa del tuo consenso
-       *[other] Trovati { $n } nuovi computer in attesa del tuo consenso
+        [one] Trovato { $n } nuovo computer; trascinalo nella disposizione per aggiungerlo
+       *[other] Trovati { $n } nuovi computer; trascinali nella disposizione per aggiungerli
     }
 home-found-some-awaiting =
     { $m ->
-        [one] Trovati { $n } nuovi computer, { $m } in attesa del tuo consenso
-       *[other] Trovati { $n } nuovi computer, { $m } in attesa del tuo consenso
+        [one] Trovati { $n } nuovi computer, { $m } in attesa di essere aggiunto
+       *[other] Trovati { $n } nuovi computer, { $m } in attesa di essere aggiunti
     }
 home-none-new = Nessun nuovo computer nelle vicinanze
 home-troubleshoot-title = Nessun altro computer trovato
@@ -31,10 +31,12 @@ home-discover-button = Cerca
 
 ## Host screen
 
-host-approval-title = Nuovi computer trovati
-host-approval-explain = Una volta consentito, il nuovo computer riceve ciò che fai con la tua tastiera e il tuo mouse e condivide gli appunti e i file con questo computer. Consenti solo i computer che riconosci.
-host-approval-allow = Consenti
-host-approval-ignore = Ignora
+host-pending-title = Computer in attesa di essere aggiunti
+host-pending-admit = Aggiungi
+host-pending-dismiss = Non aggiungere
+host-pending-card-label = { $name }, in attesa di essere aggiunto. Trascinalo nella disposizione per aggiungerlo, oppure premi Invio per aprire il menu
+host-pending-drag-hint = Rilascialo sulla disposizione qui sopra per aggiungerlo; rilascialo altrove per annullare
+host-pending-drop-hint = Rilascia per aggiungerlo dove si trova il contorno tratteggiato
 host-connected-count =
     { $n ->
         [one] { $n } connesso
@@ -76,8 +78,8 @@ device-status-offline = Offline
 device-status-disconnected = Disconnesso
 device-status-waiting-confirm = In attesa che accetti
 controlled-connecting = In attesa che il computer principale si connetta
-controlled-approve-hint = Se “{ $name }” mostra una richiesta, fai clic su “Consenti” lì
-device-status-waiting-approval = In attesa del tuo consenso
+controlled-approve-hint = Su “{ $name }”, trascina questo computer nella disposizione
+device-status-waiting-approval = In attesa di aggiunta
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Rimuovi
 arrange-no-room = Non c’è spazio su quel lato
 arrange-fit = Adatta alla finestra
 arrange-remove-title = Vuoi rimuovere “{ $name }”?
-arrange-remove-explain = Tornerà alla sua schermata iniziale. Dopo aver fatto clic su “Cerca”, riapparirà e potrai fare clic su “Consenti” per aggiungerlo di nuovo.
+arrange-remove-explain = Tornerà alla sua schermata iniziale. Dopo aver fatto clic su “Cerca”, riapparirà e potrai trascinarlo nella disposizione per aggiungerlo di nuovo.
 arrange-remove-cancel = Annulla
 device-unreachable = Un computer intermedio è offline: questo non è raggiungibile ora
 

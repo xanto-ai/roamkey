@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } yeni bilgisayar bulundu, izninizi bekliyor
-       *[other] { $n } yeni bilgisayar bulundu, izninizi bekliyor
+        [one] { $n } yeni bilgisayar bulundu; eklemek için yerleşime sürükleyin
+       *[other] { $n } yeni bilgisayar bulundu; eklemek için yerleşime sürükleyin
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } yeni bilgisayar bulundu, { $m } tanesi izninizi bekliyor
-       *[other] { $n } yeni bilgisayar bulundu, { $m } tanesi izninizi bekliyor
+        [one] { $n } yeni bilgisayar bulundu, { $m } tanesi eklenmeyi bekliyor
+       *[other] { $n } yeni bilgisayar bulundu, { $m } tanesi eklenmeyi bekliyor
     }
 home-none-new = Yakında yeni bilgisayar yok
 home-troubleshoot-title = Başka bilgisayar bulunamadı
@@ -31,10 +31,12 @@ home-discover-button = Bul
 
 ## Host screen
 
-host-approval-title = Yeni bilgisayarlar bulundu
-host-approval-explain = İzin verildiğinde o bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları bu bilgisayarla paylaşır. Yalnızca tanıdığınız bilgisayarlara izin verin.
-host-approval-allow = İzin ver
-host-approval-ignore = Yoksay
+host-pending-title = Eklenmeyi bekleyen bilgisayarlar
+host-pending-admit = Ekle
+host-pending-dismiss = Ekleme
+host-pending-card-label = { $name }, eklenmeyi bekliyor. Eklemek için yerleşime sürükleyin ya da menü için Enter tuşuna basın
+host-pending-drag-hint = Eklemek için yukarıdaki yerleşimin üzerinde bırakın; başka bir yerde bırakırsanız iptal edilir
+host-pending-drop-hint = Kesikli çerçevenin olduğu yere eklemek için bırakın
 host-connected-count =
     { $n ->
         [one] { $n } bağlı
@@ -76,8 +78,8 @@ device-status-offline = Çevrimdışı
 device-status-disconnected = Bağlantı kesildi
 device-status-waiting-confirm = Kabul etmesi bekleniyor
 controlled-connecting = Ana bilgisayarın bağlanması bekleniyor
-controlled-approve-hint = “{ $name }” bir istem gösterirse orada “İzin ver” düğmesine tıklayın
-device-status-waiting-approval = İzninizi bekliyor
+controlled-approve-hint = “{ $name }” üzerinde bu bilgisayarı yerleşime sürükleyin
+device-status-waiting-approval = Eklenmeyi bekliyor
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Sil
 arrange-no-room = O tarafta yer yok
 arrange-fit = Pencereye sığdır
 arrange-remove-title = “{ $name }” silinsin mi?
-arrange-remove-explain = Bilgisayar başlangıç ekranına geri döner. “Bul” düğmesine tıkladıktan sonra yeniden görünür ve “İzin ver” düğmesine tıklayarak onu yeniden ekleyebilirsiniz.
+arrange-remove-explain = Bilgisayar başlangıç ekranına geri döner. “Bul” düğmesine tıkladıktan sonra yeniden görünür ve onu yerleşime sürükleyerek yeniden ekleyebilirsiniz.
 arrange-remove-cancel = Vazgeç
 device-unreachable = Aradaki bir bilgisayar çevrimdışı olduğundan buna şu an ulaşılamıyor
 

@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } nieuwe computer gevonden, wacht op jouw toestemming
-       *[other] { $n } nieuwe computers gevonden, wachten op jouw toestemming
+        [one] { $n } nieuwe computer gevonden; sleep hem naar de opstelling om hem toe te voegen
+       *[other] { $n } nieuwe computers gevonden; sleep ze naar de opstelling om ze toe te voegen
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } nieuwe computers gevonden, { $m } wacht op jouw toestemming
-       *[other] { $n } nieuwe computers gevonden, { $m } wachten op jouw toestemming
+        [one] { $n } nieuwe computers gevonden, { $m } wacht om toegevoegd te worden
+       *[other] { $n } nieuwe computers gevonden, { $m } wachten om toegevoegd te worden
     }
 home-none-new = Geen nieuwe computers in de buurt
 home-troubleshoot-title = Geen andere computers gevonden
@@ -31,10 +31,12 @@ home-discover-button = Zoeken
 
 ## Host screen
 
-host-approval-title = Nieuwe computers gevonden
-host-approval-explain = Zodra je een computer toestaat, ontvangt die je toetsenbord- en muisinvoer en deelt hij het klembord en bestanden met deze computer. Sta alleen computers toe die je herkent.
-host-approval-allow = Toestaan
-host-approval-ignore = Negeren
+host-pending-title = Computers die wachten om toegevoegd te worden
+host-pending-admit = Toevoegen
+host-pending-dismiss = Niet toevoegen
+host-pending-card-label = { $name }, wacht om toegevoegd te worden. Sleep de computer naar de opstelling om hem toe te voegen, of druk op Enter voor het menu
+host-pending-drag-hint = Laat hem los op de opstelling hierboven om hem toe te voegen; laat hem ergens anders los om te annuleren
+host-pending-drop-hint = Laat los om hem toe te voegen waar de stippellijn staat
 host-connected-count =
     { $n ->
         [one] { $n } verbonden
@@ -76,8 +78,8 @@ device-status-offline = Offline
 device-status-disconnected = Verbinding verbroken
 device-status-waiting-confirm = Wacht op bevestiging
 controlled-connecting = Wachten tot de hoofdcomputer verbinding maakt
-controlled-approve-hint = Als “{ $name }” een melding toont, klik daar dan op “Toestaan”
-device-status-waiting-approval = Wacht op je toestemming
+controlled-approve-hint = Sleep op “{ $name }” deze computer naar de opstelling
+device-status-waiting-approval = Wacht op toevoeging
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Verwijderen
 arrange-no-room = Aan die kant is geen ruimte meer
 arrange-fit = Aanpassen aan venster
 arrange-remove-title = “{ $name }” verwijderen?
-arrange-remove-explain = De computer gaat terug naar zijn beginscherm. Als je op “Zoeken” klikt, verschijnt hij weer en kun je hem met “Toestaan” opnieuw toevoegen.
+arrange-remove-explain = De computer gaat terug naar zijn beginscherm. Als je op “Zoeken” klikt, verschijnt hij weer en kun je hem naar de opstelling slepen om hem opnieuw toe te voegen.
 arrange-remove-cancel = Annuleren
 device-unreachable = Een computer ertussen is offline, dus deze is nu niet bereikbaar
 

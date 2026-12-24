@@ -193,6 +193,32 @@ pub fn preview(
         .collect()
 }
 
+/// Where every tile is shown while `key`, a computer that is not on the
+/// canvas yet (a card dragged in from below, feature 013), hovers over
+/// `target`: the result of `apply_entry`, translated back so that `key` sits
+/// on `target.cell` (the entry normalises around the host, which would make
+/// the whole canvas jump when the host is among those making room).
+/// `target` is a `pick_entry` result for `model`; `model` is returned
+/// unchanged when `key` is already part of it.
+pub fn preview_entry(
+    model: &Arrangement,
+    host: &str,
+    key: &str,
+    target: DropTarget,
+) -> Arrangement {
+    if model.contains(key) {
+        return model.clone();
+    }
+    let out = model.apply_entry(host, key, target);
+    let Some(now) = out.get(key) else {
+        return out;
+    };
+    let (dx, dy) = (target.cell.x - now.x, target.cell.y - now.y);
+    out.iter()
+        .map(|(k, c)| (k.to_owned(), Cell::new(c.x + dx, c.y + dy)))
+        .collect()
+}
+
 /// How far (grid units) the whole preview of `target` is shifted on the
 /// canvas (contracts 1.3.2 "画布上的预览"): half a cell against `push` for an
 /// insertion, so that the dashed box sits between the two tiles, under the
@@ -695,6 +721,87 @@ impl ArrangementCanvas {
         self.emit_by_name::<()>("arrange-step", &[&key.to_owned(), &dir.to_string()]);
     }
 
+    // ---- A computer dragged in from outside (feature 013) ----
+
+    /// `key`, a computer without a tile, is being dragged and the pointer is
+    /// at `point` (canvas pixels; `None` when it is not over the canvas).
+    /// Over the canvas the tiles show where it would land (the `pick_entry`
+    /// result, with the dashed box on its cell) and that is returned;
+    /// elsewhere the preview is taken back and `None` is returned. Also
+    /// `None` while the canvas tracks a press of its own, or when `key`
+    /// already has a tile.
+    ///
+    /// From the first call until [`Self::guest_drop`] is answered or
+    /// [`Self::guest_cancel`] the view neither zooms nor pans, and the
+    /// canvas ignores presses, so that the box stays where the computer
+    /// will land.
+    pub fn guest_motion(&self, key: &str, point: Option<(f64, f64)>) -> Option<DropTarget> {
+        self.imp().guest_motion(key, point)
+    }
+
+    /// The dragged computer was let go. Returns where it lands, as last
+    /// returned by [`Self::guest_motion`]; the caller asks the daemon (Q17)
+    /// and the preview stays until the next [`Self::set_devices`] or, with
+    /// no answer, for [`DROP_FALLBACK_MS`]. Without a landing place this is
+    /// [`Self::guest_cancel`].
+    pub fn guest_drop(&self) -> Option<DropTarget> {
+        self.imp().guest_drop()
+    }
+
+    /// Take the preview back; nothing changes.
+    pub fn guest_cancel(&self) {
+        self.imp().guest_cancel();
+    }
+
+    /// Scale tiles are drawn with right now (1 is their natural size), for
+    /// the picture of a card dragged over the canvas.
+    pub fn view_scale(&self) -> f64 {
+        self.imp().view_scale()
+    }
+
+    /// For the guide animation: with `on`, put the dashed box on the cell a
+    /// computer added without dragging would get (`Arrangement::auto_place`)
+    /// and return that cell's centre in canvas pixels and the scale tiles
+    /// are drawn with. Nothing is previewed and no tile moves. Without `on`
+    /// the box goes. It also goes by itself as soon as a computer is dragged
+    /// in or the canvas tracks a press of its own, and `None` is returned
+    /// while either lasts.
+    pub fn guest_hint(&self, on: bool) -> Option<(f64, f64, f64)> {
+        self.imp().guest_hint(on)
+    }
+
+    /// The box of [`Self::guest_hint`] went because a computer is being
+    /// dragged in or the canvas tracks a press of its own.
+    pub fn connect_hint_withdrawn<F: Fn(&Self) + 'static>(&self, f: F) -> glib::SignalHandlerId {
+        self.connect_closure(
+            "hint-withdrawn",
+            false,
+            glib::closure_local!(move |canvas: &Self| f(canvas)),
+        )
+    }
+
+    /// Whether the canvas tracks a press of its own right now: a tile is
+    /// held or dragged, or the zoomed canvas is panned.
+    pub fn is_pressed(&self) -> bool {
+        self.imp().is_pressed()
+    }
+
+    /// A press the canvas tracked is over, let go or abandoned
+    /// ([`Self::is_pressed`] is `false` again).
+    pub fn connect_press_ended<F: Fn(&Self) + 'static>(&self, f: F) -> glib::SignalHandlerId {
+        self.connect_closure(
+            "press-ended",
+            false,
+            glib::closure_local!(move |canvas: &Self| f(canvas)),
+        )
+    }
+
+    /// The cell [`Self::guest_hint`] marks right now.
+    #[doc(hidden)]
+    pub fn hint_cell(&self) -> Option<Cell> {
+        self.imp().hint_cell()
+    }
+
     // ---- Driving a drag without a pointer (screenshots, measurements) ----
 
     /// Press at canvas pixel `p`; `false` when nothing there can be dragged.
@@ -1115,6 +1222,65 @@ mod tests {
         assert_eq!(preview_offset(at(Some(Position::Right))), (-0.5, 0.0));
         assert_eq!(preview_offset(at(Some(Position::Top))), (0.0, 0.5));
         assert_eq!(preview_offset(at(Some(Position::Bottom))), (0.0, -0.5));
+    }
+
+    // Feature 013, contracts U13-01: a card dragged in from below.
+    #[test]
+    fn preview_of_a_newcomer_moves_only_the_side_making_room() {
+        // Host A with B, C and D to its right.
+        let model: Arrangement = [
+            ("a".to_owned(), Cell::new(0, 0)),
+            ("b".to_owned(), Cell::new(1, 0)),
+            ("c".to_owned(), Cell::new(2, 0)),
+            ("d".to_owned(), Cell::new(3, 0)),
+        ]
+        .into_iter()
+        .collect();
+        let view = View {
+            scale: 0.5,
+            ox: 300.0,
+            oy: 100.0,
+        };
+        let row = |shown: &Arrangement| ["a", "b", "c", "d", "new"].map(|k| shown.get(k).unwrap());
+        let cells = |xs: [i32; 5]| xs.map(|x| Cell::new(x, 0));
+        // The pointer on the empty cell left of the host: it lands there.
+        let pointer = view.cell_rect(Cell::new(-1, 0)).center();
+        let target = model.pick_entry(view.px_to_grid(pointer));
+        assert_eq!(target, DropTarget::cell(Cell::new(-1, 0)));
+        let shown = preview_entry(&model, "a", "new", target);
+        assert_eq!(row(&shown), cells([0, 1, 2, 3, -1]));
+        assert_eq!(preview_offset(target), (0.0, 0.0));
+        // On the edge between the host and B: the host is the shorter side
+        // and makes room. The entry itself normalises around the host; the
+        // preview leaves B, C and D where they are.
+        let edge = view.grid_to_px((1.0, 0.5));
+        let target = model.pick_entry(view.px_to_grid(edge));
+        assert_eq!(
+            target,
+            DropTarget {
+                cell: Cell::new(0, 0),
+                push: Some(Position::Left),
+            }
+        );
+        let entered = model.apply_entry("a", "new", target);
+        assert_eq!(entered.get("a"), Some(Cell::ORIGIN));
+        assert_eq!(entered.get("new"), Some(Cell::new(1, 0)));
+        let shown = preview_entry(&model, "a", "new", target);
+        assert_eq!(row(&shown), cells([-1, 1, 2, 3, 0]));
+        // Shifted by the preview offset the dashed box is centred on the
+        // pointer, as for a tile dragged on the canvas.
+        let offset = preview_offset(target);
+        let box_center = f64::from(target.cell.x) + offset.0 + 0.5;
+        assert_eq!(box_center, view.px_to_grid(edge).0);
+        // On the middle of B: nobody is swapped or pushed away.
+        let target = model.pick_entry(Cell::new(1, 0).center());
+        assert_eq!(target.push, None);
+        let shown = preview_entry(&model, "a", "new", target);
+        assert_eq!(&row(&shown)[..4], &cells([0, 1, 2, 3, 0])[..4]);
+        assert_eq!(shown.get("new"), Some(target.cell));
+        assert!(model.key_at(target.cell).is_none());
+        // A computer that already has a tile is nobody's guest.
+        assert_eq!(preview_entry(&model, "a", "c", target), model);
     }
 
     #[test]
