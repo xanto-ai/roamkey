@@ -35,7 +35,10 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::{CString, c_char},
     pin::Pin,
-    sync::{Arc, OnceLock},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Context, Poll, ready},
     thread::{self},
     time::{Duration, Instant},
@@ -353,22 +356,25 @@ impl InputCaptureState {
     }
 
     fn crossed(&mut self, event: &CGEvent) -> Option<Position> {
+        let position = self.edge_hit(event)?;
+        log::debug!("Crossed barrier into position: {position:?}");
+        Some(position)
+    }
+
+    /// The edge with a client that `event` pushes against, if any.
+    fn edge_hit(&self, event: &CGEvent) -> Option<Position> {
         let location = event.location();
         let relative_x = event.get_double_value_field(EventField::MOUSE_EVENT_DELTA_X);
         let relative_y = event.get_double_value_field(EventField::MOUSE_EVENT_DELTA_Y);
 
-        for &position in self.active_clients.iter() {
-            if crosses_display_contour(
+        self.active_clients.iter().copied().find(|&position| {
+            crosses_display_contour(
                 &self.display_layout,
                 position,
                 (location.x, location.y),
                 (relative_x, relative_y),
-            ) {
-                log::debug!("Crossed barrier into position: {position:?}");
-                return Some(position);
-            }
-        }
-        None
+            )
+        })
     }
 
     // Get the max bounds of all displays
@@ -1147,6 +1153,14 @@ fn event_tap_callback(
     event_tx: Sender<(Position, CaptureEvent)>,
     tap_mach_port_cb: Arc<OnceLock<usize>>,
 ) -> impl Fn(CGEventTapProxy, CGEventType, &CGEvent) -> CallbackResult + Send {
+    // The log says already that the current drag stays inside.
+    let drag_noted = AtomicBool::new(false);
+    let note_drag = move |edge: Option<Position>| {
+        let noted = drag_noted.swap(edge.is_some(), Ordering::Relaxed);
+        if let Some(edge) = edge.filter(|_| !noted) {
+            log::info!("staying inside the {edge} edge: a mouse button is held");
+        }
+    };
     move |_proxy, event_type, cg_ev| {
         // The daemon posts this same-position MouseMoved event to
         // reset macOS's screen-saver idle timer while capture is on a
@@ -1235,6 +1249,7 @@ fn event_tap_callback(
         }
 
         match event_type {
+            CGEventType::MouseMoved => note_drag(None),
             CGEventType::LeftMouseDown => file_drag::down(
                 state.current_pos,
                 cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID)
@@ -1345,6 +1360,7 @@ fn event_tap_callback(
                 } else {
                     let drag = if matches!(event_type, CGEventType::LeftMouseDragged) {
                         let Some(drag) = file_drag::crossing() else {
+                            note_drag(Some(new_pos));
                             return CallbackResult::Keep;
                         };
                         Some(drag)
@@ -1383,6 +1399,14 @@ fn event_tap_callback(
                         res_events.extend(modifier_snapshot(cg_ev.get_flags()));
                     }
                 }
+            }
+        } else if matches!(
+            event_type,
+            CGEventType::RightMouseDragged | CGEventType::OtherMouseDragged
+        ) {
+            // Never leaves. A release that got lost looks the same, so say why.
+            if let Some(pos) = state.edge_hit(cg_ev) {
+                note_drag(Some(pos));
             }
         }
 
@@ -2252,6 +2276,45 @@ mod event_tap_tests {
             (Position::Right, CaptureEvent::AutoRelease)
         );
         assert!(events.try_recv().is_err());
+    }
+
+    /// What a controlled computer sees when the release of a mouse button got
+    /// lost: every motion injected from then on is a drag, and the pointer
+    /// can't leave until the button is released.
+    #[test]
+    fn a_held_right_or_other_button_keeps_the_pointer_inside() {
+        let mut state = InputCaptureState::new().unwrap();
+        state.active_clients.insert(Position::Left);
+        // Reports instead of capturing: the test must not move the real cursor.
+        state.report_only.insert(Position::Left);
+        state.display_layout = DisplayLayout::new([(0, 0, 1920, 1080)]);
+        let state = Arc::new(Mutex::new(state));
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
+        let (event_tx, mut events) = mpsc::channel(8);
+        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let push = |kind: CGEventType| {
+            let event = mouse_event(kind, i64::from(std::process::id()));
+            assert!(matches!(
+                callback(std::ptr::null(), kind, &event),
+                CallbackResult::Keep
+            ));
+        };
+
+        for drag in [
+            CGEventType::RightMouseDragged,
+            CGEventType::OtherMouseDragged,
+        ] {
+            for _ in 0..100 {
+                push(drag);
+            }
+            assert!(events.try_recv().is_err(), "{drag:?} does not leave");
+            push(CGEventType::MouseMoved);
+            assert!(matches!(
+                events.try_recv(),
+                Ok((Position::Left, CaptureEvent::EdgeReport { .. }))
+            ));
+            state.blocking_lock().last_edge_report.clear();
+        }
     }
 
     #[test]
