@@ -408,6 +408,10 @@ or double a key: what you typed is carried out in order, as soon as the link rec
   may be working somewhere else; look at what is on that computer and type again what is
   missing.
 - The shortcut that takes the mouse back always works, also while the connection is down.
+- While a mouse button is held, the pointer does not leave a controlled Mac, unless you are
+  dragging files. Older versions could lose the release of a button on the way, and then the
+  pointer stayed there for good. If that happens, press the shortcut (the left Control, Shift,
+  Command and Option together, unless you changed it) on the keyboard of the host.
 - Both computers need a version with this feature. With an older version on either side,
   keys behave as before.
 

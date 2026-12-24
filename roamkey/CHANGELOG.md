@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- *(input)* the pointer no longer gets stuck on a controlled Mac after the release of a right, middle or side mouse button was lost on the way: the release is repeated until it arrives. The log now says when the pointer stays inside because a mouse button is held
 - *(gtk)* a computer can be dropped between two others on the arrangement canvas and goes in between them in one drag, the row making room; before, it swapped with one of the two and getting it in between took several drags. Dropping it on the middle of a tile still swaps the two
 
 ## [0.19.1] - 2026-12-23
