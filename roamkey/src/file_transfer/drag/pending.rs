@@ -12,9 +12,9 @@
 use std::collections::BTreeSet;
 use std::io::{self, Read as _};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
-use super::{STAGING_PREFIX, STAGING_RANDOM};
+use super::{STAGING_PREFIX, STAGING_RANDOM, cache_root};
 
 const MAX_BYTES: u64 = 256 * 1024;
 const MAX_ENTRIES: usize = 256;
@@ -23,6 +23,18 @@ pub(super) struct Pending {
     file: PathBuf,
     /// Directories in use by this process. Also guards `file`.
     live: Mutex<BTreeSet<PathBuf>>,
+}
+
+/// The list of this program, if it can have one.
+pub(super) fn shared() -> Option<&'static Pending> {
+    // Tests of the shared code create staging directories too.
+    if cfg!(test) {
+        return None;
+    }
+    static PENDING: OnceLock<Option<Pending>> = OnceLock::new();
+    PENDING
+        .get_or_init(|| Some(Pending::new(cache_root()?.join("pending-cleanup.txt"))))
+        .as_ref()
 }
 
 impl Pending {
@@ -48,6 +60,11 @@ impl Pending {
         let mut live = self.lock();
         live.remove(dir);
         self.update(|list| list.retain(|d| d != dir));
+    }
+
+    /// Whether a transfer of this process is using `dir`.
+    pub(super) fn in_use(&self, dir: &Path) -> bool {
+        self.lock().iter().any(|live| same_name(live, dir))
     }
 
     /// `dir` could not be deleted. Leave it to a later [`Self::sweep`].

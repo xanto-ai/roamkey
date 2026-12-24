@@ -101,26 +101,42 @@ notify-failed-moved-away = 游標已離開放開的位置，沒有放入 App。�
 notify-failed-input-changed = 傳輸期間有新的點按、按鍵或視窗切換，沒有放入 App。檔案已儲存到接收資料夾
 notify-failed-not-accepted = App 沒有確認接收，檔案已儲存到接收資料夾。請先看看 App 裡有沒有，需要時再拖入一次
 notify-failed-elevated = 這個視窗以系統管理員身分執行，無法直接放入。檔案已儲存到接收資料夾
+notify-failed-folder-gone = 原來的資料夾已不存在，沒有放進去。檔案已儲存到接收資料夾
+notify-failed-not-placed = 無法放進原來的資料夾。檔案已儲存到接收資料夾
+notify-failed-no-room = 那個資料夾所在的磁碟空間不足，無法放進去。檔案已儲存到接收資料夾
 
-## Files dropped on an app that did not take them; they are gone (macOS)
-notify-discarded-moved-away =
+## The transfer window (macOS)
+notify-window-waiting = 正在等待另一台電腦傳送…
+notify-window-received = 已收到 { $done }
+notify-window-received-of = 已收到 { $done }，共 { $total }
+notify-window-placing = 正在放入「{ $folder }」…
+notify-window-done-folder =
     { $count ->
-        [0] 沒有把檔案放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次
-        [1] 沒有把「{ $what }」放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次
-       *[other] 沒有把 { $count } 個檔案放入 App：App 沒有接收，而且游標已離開放開的位置。請再拖入一次
+        [0] 檔案已放到「{ $folder }」
+        [1] 「{ $what }」已放到「{ $folder }」
+       *[other] { $count } 個檔案已放到「{ $folder }」
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] 沒有把檔案放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次
-        [1] 沒有把「{ $what }」放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次
-       *[other] 沒有把 { $count } 個檔案放入 App：傳輸期間有新的點按、按鍵或視窗切換。請再拖入一次
+        [0] 檔案已放入 App
+        [1] 「{ $what }」已放入 App
+       *[other] { $count } 個檔案已放入 App
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] 沒有把檔案放入 App：App 沒有確認接收。請先檢查該 App，再重試
-        [1] 沒有把「{ $what }」放入 App：App 沒有確認接收。請先檢查該 App，再重試
-       *[other] 沒有把 { $count } 個檔案放入 App：App 沒有確認接收。請先檢查該 App，再重試
+        [0] 檔案已收到並貼上
+        [1] 「{ $what }」已收到並貼上
+       *[other] { $count } 個檔案已收到並貼上
     }
+notify-window-cancelled =
+    { $count ->
+        [0] 已取消接收檔案
+        [1] 已取消接收「{ $what }」
+       *[other] 已取消接收 { $count } 個檔案
+    }
+notify-window-cancel = 取消
+notify-window-reveal = 在 Finder 中顯示
+notify-window-close = 關閉
 
 ## Links that were left out
 notify-links-skipped =

@@ -1411,6 +1411,9 @@ impl Service {
         }
 
         log::info!("terminating service ...");
+        // First, so that they have time to clean up.
+        #[cfg(target_os = "macos")]
+        self.file_transfer.cancel_transfers();
         log::debug!("terminating capture ...");
         self.capture.terminate().await;
         log::debug!("terminating emulation ...");
@@ -1896,7 +1899,6 @@ impl Service {
 
     /// Name of an outgoing client for notices; empty if it has none, which
     /// the notices put into words.
-    #[cfg(any(target_os = "macos", windows))]
     fn client_display_name(&self, handle: ClientHandle) -> String {
         self.client_manager
             .get_hostname(handle)

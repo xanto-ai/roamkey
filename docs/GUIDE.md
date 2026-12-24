@@ -1278,15 +1278,19 @@ The controller applies the text and forwards it to its other clipboard peers, so
 
 Files and folders copied in Finder (macOS) or File Explorer (Windows), one or many and of any size, can be pasted on another device. File copying and dragging a file across the screen edge are governed by the per-pair **Send files** (`file_send`) and **Receive files** (`file_receive`) switches, which are independent of the clipboard text switches. Files route the same way as text, including through a controller that relays between two controlled devices.
 
-Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** (macOS) or **Ctrl+V** (Windows) on the receiving device. On macOS:
+Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** (macOS) or **Ctrl+V** (Windows) on the receiving device.
+
+On macOS, press ⌘V once in a Finder window or on the desktop and carry on with something else. RoamKey asks Finder which folder is open at that moment, downloads in the background and puts the files there, however long it takes. The first time, macOS asks whether RoamKey may control Finder. If you don't allow it, pasting in Finder works as in other apps, described below (you can change it later in System Settings → Privacy & Security → Automation).
+
+In any other app on macOS:
 
 1. RoamKey holds back the ⌘V and downloads the files into `~/Library/Caches/RoamKey/received/`.
-2. It puts them on the pasteboard as regular file URLs, then sends the ⌘V on to the app, so Finder (or any app that accepts pasted files) copies them to the destination.
-3. If the download takes longer than 15 seconds, it doesn't paste automatically. Instead it shows a notification; press ⌘V again to paste.
+2. It puts them on the pasteboard as regular file URLs, then sends the ⌘V on to the app.
+3. If the download takes longer than 15 seconds, it doesn't paste automatically, because you may be doing something else by then. It tells you when the files are ready; press ⌘V again to paste.
 
 Windows works the same way with Ctrl+V: files are downloaded into `%LOCALAPPDATA%\RoamKey\Cache\received\`, put on the clipboard as a file list, and then Ctrl+V is sent on to the program.
 
-A download over 50 MB shows a notification when it starts. Failures also show a notification and are written to the log.
+On Windows, a download over 50 MB shows a notice when it starts, and so does a failure. On macOS a small window in the top right corner does this (see below). Failures are also written to the log.
 
 Details:
 
@@ -1294,10 +1298,21 @@ Details:
 - **Transport**: files go over TLS on **TCP**, on the same port number as the UDP input traffic (`4252` by default). The device that dials the input connection also opens the TCP connection, so no extra pairing is needed. The connection is authenticated with the same certificates; the server certificate must match the one seen on the live input session.
 - **Relaying**: a device in the middle streams the files straight through without writing them to its disk.
 - **Size and performance**: files are streamed in chunks, so their size doesn't affect memory use. Transfers run on their own threads, so input stays responsive during a large copy.
-- **Received files**: the last two downloads stay in the cache until a restart, so pasting the same files again works without downloading them twice.
+- **Received files**: the last two downloads stay in the cache until a restart, so pasting the same files again works without downloading them twice. Pasting in Finder on macOS leaves nothing in the cache and downloads again the next time.
 - **Availability**: the source device must still be connected and still hold the copied files when you paste.
 - **Platforms**: macOS and Windows support file transfer, in every combination. A peer announces this when it connects. Linux does not take part in file offers or drags, and neither does a Windows computer running a version from before this feature; keyboard, mouse and text clipboard work as usual.
 - **Peers without file transfer**: the settings window greys out **Send files** and **Receive files** for such a peer and says "This peer doesn't support file transfer yet" (or "This device doesn't support file transfer yet" when this computer is the one that cannot). Dragging files towards a peer that cannot take them shows a notification (a macOS notification, or a tray balloon on Windows), and a file copy announced by a peer to a computer that cannot take files shows a note in the settings window. The switch values are not changed.
+
+### Dragging files on macOS
+
+Hold the left button on files or folders and cross the configured screen edge; a small icon with the name follows the pointer. Press Esc before letting go to cancel. The source files stay where they are and the clipboard is not touched.
+
+- **Into a Finder window, a folder icon or the desktop**: let go and carry on. Clicking, typing, scrolling, switching apps or closing the window doesn't matter; the files appear there once they are complete. A name that already exists gets a number.
+- **Into another app** (a browser upload area, a chat window) is **experimental**. The app needs the complete files, so they are handed over once all have arrived. If you click, type or scroll before that, they are not handed over but kept in `~/Library/Caches/RoamKey/drops/` for a day, and the transfer window offers to show them in Finder.
+
+**The transfer window.** A transfer that takes more than a second shows up in the top right corner of the screen of the receiving Mac: what is coming, from which computer, how much has arrived, and a button to cancel. Several transfers can run at once, each with its own row; up to five rows are shown, those in progress first. It says where the files went and disappears after a few seconds; a failure stays until you close it. It belongs to RoamKey itself, so it doesn't depend on the notification settings of the Mac. The total size is only shown when pasting.
+
+**Never half a file.** Files are collected in RoamKey's own cache first and only then moved to the folder, so a cancelled or broken transfer leaves nothing there. If the folder is deleted or renamed in the meantime, or its disk is full or unplugged, the files are kept in `~/Library/Caches/RoamKey/drops/` for a day, and the transfer window says so. For a folder on another disk this means that the startup disk needs enough free space as well, and that the files are copied once more at the end.
 
 ### Windows
 
@@ -1316,7 +1331,7 @@ File copying and dragging on Windows is new. It has been built and unit-tested, 
 - **Pointer must stay put for program windows** (see above); on macOS the pointer may be moved away after letting go, on Windows it may not.
 - **Not next to the host.** Dragging files from a controlled computer that is not next to the host towards the host (the pointer would have to pass another controlled computer) is not supported, on any system. Copy and paste instead.
 - **Slow first data.** A transfer that receives nothing for 30 seconds is treated as a lost connection (this now applies between Macs too); the first data of a transfer may take up to 2 minutes, to leave time for the system to ask for access. Files that exist only in the cloud (OneDrive, iCloud) and take longer than that to be downloaded by the system may be reported as a lost connection.
-- **Large drops** show the "receiving" notice once 50 MB have arrived, without the total size.
+- **Large drops** on Windows show the "receiving" notice once 50 MB have arrived, without the total size.
 
 ### Limitations
 

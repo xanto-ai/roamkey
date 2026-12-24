@@ -28,18 +28,25 @@ pub(crate) mod failure;
 #[cfg(any(windows, test))]
 pub(crate) mod helper_proto;
 pub(crate) mod names;
+#[cfg(target_os = "macos")]
+mod paste;
 pub(crate) mod paste_filter;
+#[cfg(target_os = "macos")]
+mod place;
 pub(crate) mod tls;
+#[cfg(target_os = "macos")]
+mod transfers;
 mod wallpaper;
 #[cfg(windows)]
 pub(crate) mod win_helper;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+#[cfg(not(target_os = "macos"))]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
@@ -524,6 +531,11 @@ struct Ctx {
     streams: Arc<Mutex<ActiveStreams>>,
     /// Last complete download: Explorer or Finder may still be copying from it.
     last_staged: Mutex<Option<PathBuf>>,
+    /// Directories of downloads that are being filled or deleted. Locked
+    /// before `last_staged`.
+    busy_staging: Mutex<HashSet<PathBuf>>,
+    #[cfg(target_os = "macos")]
+    transfers: transfers::Transfers,
     wallpaper: Mutex<wallpaper::Served>,
     limits: IdleLimits,
     /// Where notices of transfers go.
@@ -548,6 +560,9 @@ impl Ctx {
             events,
             streams: Default::default(),
             last_staged: Default::default(),
+            busy_staging: Default::default(),
+            #[cfg(target_os = "macos")]
+            transfers: Default::default(),
             wallpaper: Default::default(),
             limits,
             out,
@@ -566,6 +581,12 @@ impl Ctx {
         Notices::new(peer, self.out.clone())
     }
 }
+
+/// Whether a download is running.
+#[cfg(not(target_os = "macos"))]
+type Downloading = Arc<AtomicBool>;
+#[cfg(target_os = "macos")]
+use paste::Downloading;
 
 /// A peer's offer that the next paste downloads.
 #[derive(Clone)]
@@ -587,7 +608,7 @@ pub(crate) struct FileTransfer {
     listener: Option<JoinHandle<()>>,
     armed: Option<ArmedOffer>,
     clipboard: ClipboardTarget,
-    downloading: Arc<AtomicBool>,
+    downloading: Downloading,
     /// Bumped on every local copy; a file offer still being summarized
     /// is dropped if a newer local copy happened meanwhile.
     local_generation: u64,
@@ -602,13 +623,16 @@ impl FileTransfer {
             .enable_all()
             .build()
             .expect("failed to build file transfer runtime");
-        runtime.spawn_blocking(|| {
+        let staging = ctx.clone();
+        runtime.spawn_blocking(move || {
             if let Some(root) = staging_root() {
-                cleanup_staging(&root, None);
+                cleanup_staging(&staging, &root);
             }
         });
-        #[cfg(windows)]
+        #[cfg(any(target_os = "macos", windows))]
         runtime.spawn_blocking(drag::cleanup_pending);
+        #[cfg(target_os = "macos")]
+        runtime.spawn(ctx.transfers.clone().run(transfers::Programs::system()));
         let mut this = Self {
             ctx,
             runtime: Some(runtime),
@@ -770,6 +794,7 @@ impl FileTransfer {
     }
 
     /// The user pressed ⌘V while an offer is armed: download it.
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn start_download(&mut self) {
         let Some(armed) = self.armed.clone() else {
             log::debug!("paste requested with no pending offer");
@@ -822,6 +847,12 @@ impl FileTransfer {
         self.ctx.streams.lock().expect("lock").abort(fingerprint)
     }
 
+    /// The program is ending. Dropping this waits for what is left to do.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn cancel_transfers(&self) {
+        self.ctx.transfers.cancel_all();
+    }
+
     /// An outgoing client asked us to push `offer_id` to it.
     pub(crate) fn push_to_client(
         &self,
@@ -849,6 +880,13 @@ impl Drop for FileTransfer {
             task.abort();
         }
         input_capture::paste_hook::set_armed(false);
+        // Nobody handles these anymore.
+        #[cfg(target_os = "macos")]
+        while self.event_rx.try_recv().is_ok() {}
+        // Lets cancelled transfers clean up. This blocks, but only until the
+        // time is up, and there is nothing else left to do.
+        #[cfg(target_os = "macos")]
+        self.ctx.transfers.stop();
         // Dropping a runtime blocks, which panics inside the daemon's
         // async context; shut it down without waiting instead.
         if let Some(runtime) = self.runtime.take() {
@@ -909,6 +947,7 @@ async fn push(
 
 /// Download an armed offer into a directory in `root`; the event tells the
 /// service how it went.
+#[cfg(not(target_os = "macos"))]
 async fn run_download(ctx: &Arc<Ctx>, armed: ArmedOffer, root: Option<PathBuf>) -> TransferEvent {
     let ArmedOffer {
         offer,
@@ -925,12 +964,7 @@ async fn run_download(ctx: &Arc<Ctx>, armed: ArmedOffer, root: Option<PathBuf>) 
         Ok(unpacked) => unpacked,
         Err(e) => {
             log::warn!("failed to receive {offer}: {e}");
-            let e = match failure::classify(&e) {
-                // Would read as "no permission for the folder you dropped into".
-                FailureKind::NotWritable => io::Error::other(e.to_string()),
-                _ => e,
-            };
-            notices.failed(&e);
+            notices.failed(&cache_error(e));
             // Give ⌘V back to the user rather than eating it forever.
             return TransferEvent::Failed { offer_id: offer.id };
         }
@@ -938,6 +972,15 @@ async fn run_download(ctx: &Arc<Ctx>, armed: ArmedOffer, root: Option<PathBuf>) 
     let elapsed = started.elapsed();
     log::info!("received {offer} in {:.1}s", elapsed.as_secs_f64());
     conclude_download(offer.id, unpacked, elapsed, notices)
+}
+
+/// An error from receiving into the cache.
+fn cache_error(e: io::Error) -> io::Error {
+    match failure::classify(&e) {
+        // Would read as "no permission for the folder you dropped into".
+        FailureKind::NotWritable => io::Error::other(e.to_string()),
+        _ => e,
+    }
 }
 
 fn conclude_download(
@@ -1062,7 +1105,11 @@ fn publish_staged(target: &ClipboardTarget, desktop: &mut dyn PasteDesktop, file
             _ => Ok(()),
         };
         match pasted {
-            Ok(()) => return notices.record(TestRecord::PasteReplayed),
+            Ok(()) => {
+                #[cfg(target_os = "macos")]
+                notices.pasted(&paths);
+                return notices.record(TestRecord::PasteReplayed);
+            }
             Err(e) => log::warn!("failed to replay the paste key: {e}"),
         }
     }
@@ -1088,6 +1135,11 @@ fn write_fake_files(dir: &Path, paths: &[PathBuf]) -> Result<(), String> {
 #[cfg(any(target_os = "macos", windows))]
 pub(crate) fn notify_return_lost() {
     let notices = Notices::new(String::new(), Output::default());
+    #[cfg(target_os = "macos")]
+    let notices = match transfers::Transfers::current() {
+        Some(transfers) => notices.shown_in(&transfers, Instant::now()),
+        None => notices,
+    };
     notices.failed(&failure::error(failure::Reason::ReturnLost));
 }
 
@@ -1117,6 +1169,9 @@ fn named(name: &str) -> Subject {
 pub(crate) enum Output {
     #[default]
     Desktop,
+    /// Texts go to the transfer window.
+    #[cfg(target_os = "macos")]
+    Window,
     #[cfg(test)]
     Captured(Arc<Mutex<Captured>>),
 }
@@ -1136,6 +1191,8 @@ impl Output {
     fn language(&self) -> Language {
         match self {
             Self::Desktop => roamkey_i18n::current_language(),
+            #[cfg(target_os = "macos")]
+            Self::Window => roamkey_i18n::current_language(),
             #[cfg(test)]
             Self::Captured(seen) => seen.lock().unwrap().lang.unwrap_or(Language::En),
         }
@@ -1144,6 +1201,8 @@ impl Output {
     fn text(&self, text: &str) {
         match self {
             Self::Desktop => notify(text),
+            #[cfg(target_os = "macos")]
+            Self::Window => {}
             #[cfg(test)]
             Self::Captured(seen) => seen.lock().unwrap().texts.push(text.to_owned()),
         }
@@ -1152,6 +1211,8 @@ impl Output {
     fn record(&self, record: TestRecord) {
         match self {
             Self::Desktop => test_log(&record),
+            #[cfg(target_os = "macos")]
+            Self::Window => test_log(&record),
             #[cfg(test)]
             Self::Captured(seen) => seen.lock().unwrap().records.push(record),
         }
@@ -1172,6 +1233,9 @@ pub(crate) struct Notices {
     peer: String,
     subject: Mutex<Subject>,
     out: Output,
+    /// Where macOS shows them, if they are about files that arrive here.
+    #[cfg(target_os = "macos")]
+    row: Option<transfers::Row>,
 }
 
 impl Notices {
@@ -1180,6 +1244,8 @@ impl Notices {
             peer,
             subject: Mutex::default(),
             out,
+            #[cfg(target_os = "macos")]
+            row: None,
         }
     }
 
@@ -1191,6 +1257,10 @@ impl Notices {
 
     /// What a failure from now on is about.
     fn set_subject(&self, subject: Subject) {
+        #[cfg(target_os = "macos")]
+        if let Some(row) = &self.row {
+            row.set_subject(&subject);
+        }
         *self.subject.lock().expect("lock") = subject;
     }
 
@@ -1215,7 +1285,10 @@ impl Notices {
         text: impl FnOnce(Language) -> String,
     ) {
         let lang = self.out.language();
-        self.out.text(&text(lang));
+        let text = text(lang);
+        #[cfg(target_os = "macos")]
+        self.show(kind, &text);
+        self.out.text(&text);
         self.record(TestRecord::Notice {
             kind,
             count,
@@ -1264,6 +1337,8 @@ impl Notices {
         }
         let lang = self.out.language();
         let (text, listed, more) = failure::renamed_text(renames, failure::notice_limit(), lang);
+        #[cfg(target_os = "macos")]
+        self.show("renamed", &text);
         self.out.text(&text);
         self.record(TestRecord::Notice {
             kind: "renamed",
@@ -1280,6 +1355,11 @@ impl Notices {
             renamed: renames.len() as u32,
             skipped_links,
         });
+        self.differences(count, renames, skipped_links);
+    }
+
+    /// How the `count` files that arrived are not what was sent.
+    fn differences(&self, count: usize, renames: &[names::Rename], skipped_links: u32) {
         self.renamed(renames);
         if skipped_links > 0 {
             self.counted("links_skipped", Some(skipped_links), |lang| {
@@ -1289,6 +1369,10 @@ impl Notices {
     }
 
     fn failed(&self, e: &io::Error) {
+        #[cfg(target_os = "macos")]
+        if self.end_cancelled() {
+            return;
+        }
         let (kind, reason) = (failure::classify(e), failure::reason_of(e));
         self.record(TestRecord::Failed {
             kind: kind.name(),
@@ -1302,8 +1386,11 @@ impl Notices {
 
 /// Files this program keeps between runs only for convenience.
 fn cache_root() -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(test)))]
     let root = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/RoamKey");
+    // Drops are received there, and tests must not touch real ones.
+    #[cfg(all(target_os = "macos", test))]
+    let root = std::env::temp_dir().join("roamkey-tests");
     #[cfg(windows)]
     let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
         .join("RoamKey")
@@ -1318,19 +1405,91 @@ fn staging_root() -> Option<PathBuf> {
     Some(cache_root()?.join("received"))
 }
 
-/// Remove staged downloads except `keep`. Staged files stay on disk until
-/// the second next download (or restart): repeated pastes keep working, and
-/// a paste still being copied is not cut off by the next one.
-fn cleanup_staging(root: &Path, keep: Option<&Path>) {
+/// Remove staged downloads except the last one and those still in progress.
+/// Staged files stay on disk until the second next download (or restart):
+/// repeated pastes keep working, and a paste still being copied is not cut
+/// off by the next one.
+fn cleanup_staging(ctx: &Ctx, root: &Path) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if Some(path.as_path()) != keep {
-            if let Err(e) = std::fs::remove_dir_all(&path) {
-                log::debug!("failed to clean {}: {e}", path.display());
+        {
+            let mut busy = ctx.busy_staging.lock().expect("lock");
+            let last = ctx.last_staged.lock().expect("lock");
+            if last.as_ref() == Some(&path) || !busy.insert(path.clone()) {
+                continue;
             }
+        }
+        if let Err(e) = std::fs::remove_dir_all(&path) {
+            log::debug!("failed to clean {}: {e}", path.display());
+        }
+        ctx.busy_staging.lock().expect("lock").remove(&path);
+    }
+}
+
+/// The directory of a download, not touched by others while this exists.
+struct Slot {
+    ctx: Arc<Ctx>,
+    dir: PathBuf,
+}
+
+impl Slot {
+    /// Clean up, and create a directory in `root`.
+    async fn reserve(ctx: &Arc<Ctx>, offer_id: u64, root: Option<PathBuf>) -> io::Result<Self> {
+        let root = root.ok_or_else(|| io::Error::other("no cache directory"))?;
+        let ctx = ctx.clone();
+        let reserve = move || {
+            cleanup_staging(&ctx, &root);
+            let mut dir = root.join(format!("{offer_id:016x}"));
+            {
+                let mut busy = ctx.busy_staging.lock().expect("lock");
+                if busy.contains(&dir) || dir.try_exists()? {
+                    // The same offer again, and its files may still be in use.
+                    dir = root.join(format!("{:016x}", tls::random_u64()));
+                }
+                busy.insert(dir.clone());
+            }
+            let slot = Self { ctx, dir };
+            std::fs::create_dir_all(&slot.dir)?;
+            Ok(slot)
+        };
+        tokio::task::spawn_blocking(reserve)
+            .await
+            .map_err(io::Error::other)?
+    }
+
+    async fn fill(
+        &self,
+        offer: &FileOffer,
+        upstream: &Upstream,
+        progress: &mut dyn Progress,
+    ) -> io::Result<Unpacked> {
+        let mut stream = open_upstream(&self.ctx, upstream, offer.id).await?;
+        archive::read_archive(&mut stream, &self.dir, progress).await
+    }
+
+    /// The files stay until the second next download.
+    fn keep(self) {
+        *self.ctx.last_staged.lock().expect("lock") = Some(self.dir.clone());
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    async fn discard(self) {
+        let _ = tokio::fs::remove_dir_all(&self.dir).await;
+    }
+
+    #[cfg(target_os = "macos")]
+    async fn discard(self) {
+        let _ = tokio::task::spawn_blocking(move || drag::remove_received(&self.dir)).await;
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = self.ctx.busy_staging.lock() {
+            busy.remove(&self.dir);
         }
     }
 }
@@ -1354,6 +1513,15 @@ impl Progress for LogProgress {
 }
 
 impl LogProgress {
+    fn receiving(offer: &FileOffer) -> Self {
+        Self {
+            label: format!("receiving offer {:016x}", offer.id),
+            total: offer.total_bytes,
+            done: 0,
+            last: Instant::now(),
+        }
+    }
+
     fn line(&self) -> String {
         let Self {
             label, total, done, ..
@@ -1366,38 +1534,20 @@ impl LogProgress {
     }
 }
 
+#[cfg(any(not(target_os = "macos"), test))]
 async fn download(
     ctx: &Arc<Ctx>,
     offer: &FileOffer,
     upstream: &Upstream,
     root: Option<PathBuf>,
 ) -> io::Result<Unpacked> {
-    let root = root.ok_or_else(|| io::Error::other("no cache directory"))?;
-    let mut dest = root.join(format!("{:016x}", offer.id));
-    let (parent, keep) = (root.clone(), ctx.last_staged.lock().expect("lock").clone());
-    tokio::task::spawn_blocking(move || cleanup_staging(&parent, keep.as_deref()))
-        .await
-        .map_err(io::Error::other)?;
-    if tokio::fs::try_exists(&dest).await? {
-        // The same offer again, and its files may still be in use.
-        dest = root.join(format!("{:016x}", tls::random_u64()));
-    }
-    tokio::fs::create_dir_all(&dest).await?;
-    let mut progress = LogProgress {
-        label: format!("receiving offer {:016x}", offer.id),
-        total: offer.total_bytes,
-        done: 0,
-        last: Instant::now(),
-    };
-    let result = async {
-        let mut stream = open_upstream(ctx, upstream, offer.id).await?;
-        archive::read_archive(&mut stream, &dest, &mut progress).await
-    }
-    .await;
+    let slot = Slot::reserve(ctx, offer.id, root).await?;
+    let mut progress = LogProgress::receiving(offer);
+    let result = slot.fill(offer, upstream, &mut progress).await;
     if result.is_err() {
-        let _ = tokio::fs::remove_dir_all(&dest).await;
+        slot.discard().await;
     } else {
-        *ctx.last_staged.lock().expect("lock") = Some(dest);
+        slot.keep();
     }
     result
 }
@@ -1435,6 +1585,7 @@ async fn open_stream(
                 .lock()
                 .expect("lock")
                 .insert(token, PendingPush { tx, expected });
+            let _awaited = AwaitedPush { ctx, token };
             let mut result = Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 format!("{addr} did not connect back to push the files"),
@@ -1455,8 +1606,22 @@ async fn open_stream(
                     Err(_) => log::debug!("no push for offer {offer_id:016x} yet; resending pull"),
                 }
             }
-            ctx.pending_push.lock().expect("lock").remove(&token);
             result
+        }
+    }
+}
+
+/// Stops waiting for a push when dropped, also if the task waiting for it is
+/// cancelled.
+struct AwaitedPush<'a> {
+    ctx: &'a Ctx,
+    token: u64,
+}
+
+impl Drop for AwaitedPush<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut pending) = self.ctx.pending_push.lock() {
+            pending.remove(&self.token);
         }
     }
 }
@@ -1669,6 +1834,8 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "macos")]
+    use super::paste::run_download;
     use super::*;
     use roamkey_ipc::IncomingPeerConfig;
 
@@ -1738,7 +1905,7 @@ mod tests {
         .await
     }
 
-    async fn node_with(
+    pub(super) async fn node_with(
         cert: &Certificate,
         authorized: AuthorizedPeers,
         limits: IdleLimits,
@@ -1763,7 +1930,7 @@ mod tests {
     }
 
     /// A source directory with one file, registered as a local offer.
-    fn share(ctx: &Ctx, contents: &[u8]) -> (u64, PathBuf) {
+    pub(super) fn share(ctx: &Ctx, contents: &[u8]) -> (u64, PathBuf) {
         let src = scratch("src");
         let file = src.join("payload.bin");
         std::fs::write(&file, contents).unwrap();
@@ -1977,6 +2144,27 @@ mod tests {
         };
         assert!(open_upstream(&ctx_b, &wrong_pin, id).await.is_err());
         let _ = std::fs::remove_dir_all(src);
+    }
+
+    /// Cancelling a transfer drops the task that waits for the push.
+    #[tokio::test]
+    async fn an_abandoned_wait_for_a_push_leaves_nothing_behind() {
+        let (ctx, mut requests, addr) = node(&cert(), authorized(&[])).await;
+        let waiting = {
+            let ctx = ctx.clone();
+            tokio::spawn(async move {
+                let upstream = Upstream::Incoming { addr };
+                open_upstream(&ctx, &upstream, 7).await.map(|_| ())
+            })
+        };
+        assert!(matches!(
+            requests.recv().await,
+            Some(TransferEvent::SendPull { .. })
+        ));
+        assert_eq!(ctx.pending_push.lock().unwrap().len(), 1);
+        waiting.abort();
+        assert!(waiting.await.unwrap_err().is_cancelled());
+        assert!(ctx.pending_push.lock().unwrap().is_empty());
     }
 
     /// right -> hub -> mini: the hub dials both. Mini pastes an offer that
@@ -2256,7 +2444,7 @@ mod tests {
         assert_eq!(long.chars().count(), 40);
     }
 
-    const SHORT: IdleLimits = IdleLimits {
+    pub(super) const SHORT: IdleLimits = IdleLimits {
         read: Duration::from_millis(300),
         first: Duration::from_millis(900),
         write: Duration::from_millis(1500),
@@ -2501,7 +2689,31 @@ mod tests {
         assert_eq!(records.last(), Some(&notice("failed")));
     }
 
-    fn file_offer(id: u64) -> FileOffer {
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn pasted_files_can_be_shown() {
+        let transfers = transfers::Transfers::default();
+        let publish = |paste| {
+            let (notices, _) = Notices::captured("mac");
+            let notices = notices.shown_in(&transfers, std::time::Instant::now());
+            // Shown in any case, because there is something to tell.
+            notices.differences(1, &[], 1);
+            let paths = vec![PathBuf::from("/cache/a.txt")];
+            let files = StagedFiles {
+                paths,
+                paste,
+                notices,
+            };
+            let mut desktop = FakeDesktop::default();
+            let target = ClipboardTarget::System;
+            publish_staged(&target, &mut desktop, files);
+            transfers.files_of_last_row()
+        };
+        assert_eq!(publish(true), [PathBuf::from("/cache/a.txt")]);
+        assert!(publish(false).is_empty());
+    }
+
+    pub(super) fn file_offer(id: u64) -> FileOffer {
         FileOffer {
             id,
             total_bytes: 1,
@@ -2552,9 +2764,18 @@ mod tests {
     fn idle_transfer() -> (FileTransfer, Arc<Mutex<Captured>>) {
         let (out, seen) = Output::captured();
         let (ctx, event_rx) = Ctx::new(cert(), authorized(&[]), Default::default(), out);
-        let transfer = FileTransfer {
+        let transfer = transfer_with(ctx, event_rx, None);
+        (transfer, seen)
+    }
+
+    pub(super) fn transfer_with(
+        ctx: Arc<Ctx>,
+        event_rx: UnboundedReceiver<TransferEvent>,
+        runtime: Option<tokio::runtime::Runtime>,
+    ) -> FileTransfer {
+        FileTransfer {
             ctx,
-            runtime: None,
+            runtime,
             event_rx,
             paste_rx: unbounded_channel().1,
             listener: None,
@@ -2562,8 +2783,7 @@ mod tests {
             clipboard: ClipboardTarget::Disabled,
             downloading: Default::default(),
             local_generation: 0,
-        };
-        (transfer, seen)
+        }
     }
 
     #[cfg(any(target_os = "macos", windows))]
@@ -2692,7 +2912,8 @@ mod tests {
         assert_eq!(std::fs::read(&again).unwrap(), b"3");
         assert_eq!(left(), 2);
         // As on startup.
-        cleanup_staging(&root, None);
+        *ctx_b.last_staged.lock().unwrap() = None;
+        cleanup_staging(&ctx_b, &root);
         assert_eq!(left(), 0);
         for (_, src) in shared {
             let _ = std::fs::remove_dir_all(src);

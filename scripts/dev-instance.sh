@@ -51,6 +51,9 @@ usage() {
                     可选，原样传给实例（L09、L10、L11）。设了 ROAMKEY_FAKE_CLIPBOARD 时不加
                     ROAMKEY_NO_CLIPBOARD=1，start 改为在日志里确认假剪贴板那一句，
                     没出现就停掉实例；与 ROAMKEY_DEV_REAL_CLIPBOARD=1 同时设置时拒绝启动。
+  ROAMKEY_TEST_TRANSFER_WINDOW / ROAMKEY_TEST_PASTE_DIR
+                    可选，原样传给实例（L13、L14，仅 macOS）：代替传输小窗的程序；
+                    当作访达答复的粘贴目的地的文件夹。不设 L13 时实例不显示小窗。
   以上变量（含 ROAMKEY_DEVICE_NAME）没设置（或为空）就不传给实例。
   ROAMKEY_DEV_REAL_CLIPBOARD
                     默认不设置。实例默认带 ROAMKEY_NO_CLIPBOARD=1：不监视、不写入系统剪贴板，
@@ -207,7 +210,8 @@ cmd_start() {
     local v
     for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
         ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_TEST_APPEARANCE ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
-        ROAMKEY_LOG_LEVEL ROAMKEY_TEST_DROP_DIR ROAMKEY_FAKE_CLIPBOARD ROAMKEY_TEST_FILE_LOG; do
+        ROAMKEY_LOG_LEVEL ROAMKEY_TEST_DROP_DIR ROAMKEY_FAKE_CLIPBOARD ROAMKEY_TEST_FILE_LOG \
+        ROAMKEY_TEST_TRANSFER_WINDOW ROAMKEY_TEST_PASTE_DIR; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done
     # 默认隔离系统剪贴板；只有明确要求才放开

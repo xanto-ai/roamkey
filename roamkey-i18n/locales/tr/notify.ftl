@@ -104,27 +104,43 @@ notify-failed-moved-away = İmleç bırakma konumundan ayrıldığı için uygul
 notify-failed-input-changed = Aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu; bu yüzden uygulamaya hiçbir şey eklenmedi. Dosyalar alma klasörüne kaydedildi
 notify-failed-not-accepted = Uygulama dosyaların alındığını onaylamadı. Dosyalar alma klasörüne kaydedildi. Uygulamayı kontrol edin, gerekirse dosyaları yeniden sürükleyin
 notify-failed-elevated = Bu pencere yönetici olarak çalışıyor ve bırakılanı kabul edemiyor. Dosyalar alma klasörüne kaydedildi
+notify-failed-folder-gone = Özgün klasör artık yok, bu yüzden hiçbir şey yerleştirilmedi. Dosyalar alma klasörüne kaydedildi
+notify-failed-not-placed = Dosyalar özgün klasöre yerleştirilemedi. Dosyalar alma klasörüne kaydedildi
+notify-failed-no-room = O klasörün bulunduğu diskte yeterli yer yok, bu yüzden dosyalar oraya yerleştirilemedi. Dosyalar alma klasörüne kaydedildi
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Diğer bilgisayarın göndermesi bekleniyor…
+notify-window-received = { $done } alındı
+notify-window-received-of = { $done } alındı, toplam { $total }
+notify-window-placing = “{ $folder }” klasörüne yerleştiriliyor…
+notify-window-done-folder =
     { $count ->
-        [0] Dosyalar uygulamaya eklenmedi: uygulama bunları almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
-        [1] “{ $what }” uygulamaya eklenmedi: uygulama onu almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
-       *[other] { $count } dosya uygulamaya eklenmedi: uygulama bunları almadı ve imleç bırakma konumundan ayrılmıştı. Yeniden sürükleyin
+        [0] Dosyalar “{ $folder }” klasörüne yerleştirildi
+        [1] “{ $what }”, “{ $folder }” klasörüne yerleştirildi
+       *[other] { $count } dosya “{ $folder }” klasörüne yerleştirildi
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Dosyalar uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
-        [1] “{ $what }” uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
-       *[other] { $count } dosya uygulamaya eklenmedi: aktarım sırasında bir tıklama, tuşa basma veya pencere değişikliği oldu. Yeniden sürükleyin
+        [0] Dosyalar uygulamaya eklendi
+        [1] “{ $what }” uygulamaya eklendi
+       *[other] { $count } dosya uygulamaya eklendi
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Dosyalar uygulamaya eklenmedi: uygulama bunların alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
-        [1] “{ $what }” uygulamaya eklenmedi: uygulama onun alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
-       *[other] { $count } dosya uygulamaya eklenmedi: uygulama bunların alındığını onaylamadı. Yeniden denemeden önce uygulamayı kontrol edin
+        [0] Dosyalar alındı ve yapıştırıldı
+        [1] “{ $what }” alındı ve yapıştırıldı
+       *[other] { $count } dosya alındı ve yapıştırıldı
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Dosyaları alma işlemi iptal edildi
+        [1] “{ $what }” alma işlemi iptal edildi
+       *[other] { $count } dosyayı alma işlemi iptal edildi
+    }
+notify-window-cancel = İptal
+notify-window-reveal = Finder'da Göster
+notify-window-close = Kapat
 
 ## Links that were left out
 

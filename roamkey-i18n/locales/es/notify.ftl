@@ -104,27 +104,43 @@ notify-failed-moved-away = El puntero salió de la posición de destino, así qu
 notify-failed-input-changed = Hubo un clic, una pulsación de tecla o un cambio de ventana durante la transferencia, así que no se colocó nada en la aplicación. Los archivos se guardaron en la carpeta de recepción
 notify-failed-not-accepted = La aplicación no confirmó la recepción de los archivos. Se guardaron en la carpeta de recepción. Revisa la aplicación y, si hace falta, arrástralos de nuevo
 notify-failed-elevated = Esta ventana se ejecuta como administrador y no admite que se suelten archivos. Los archivos se guardaron en la carpeta de recepción
+notify-failed-folder-gone = La carpeta original ya no existe, así que no se colocó nada en ella. Los archivos se guardaron en la carpeta de recepción
+notify-failed-not-placed = No se pudieron colocar los archivos en la carpeta original. Se guardaron en la carpeta de recepción
+notify-failed-no-room = No hay espacio suficiente en el disco de esa carpeta, así que no se pudieron colocar los archivos en ella. Se guardaron en la carpeta de recepción
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Esperando a que el otro equipo envíe…
+notify-window-received = Recibido: { $done }
+notify-window-received-of = Recibido: { $done } de { $total }
+notify-window-placing = Colocando en “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] No se colocaron los archivos en la aplicación: no los aceptó y el puntero había salido de la posición de destino. Arrástralos de nuevo
-        [1] No se colocó “{ $what }” en la aplicación: no lo aceptó y el puntero había salido de la posición de destino. Arrástralo de nuevo
-       *[other] No se colocaron { $count } archivos en la aplicación: no los aceptó y el puntero había salido de la posición de destino. Arrástralos de nuevo
+        [0] Se colocaron los archivos en “{ $folder }”
+        [1] Se colocó “{ $what }” en “{ $folder }”
+       *[other] Se colocaron { $count } archivos en “{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] No se colocaron los archivos en la aplicación: hubo un clic, una pulsación de tecla o un cambio de ventana durante la transferencia. Arrástralos de nuevo
-        [1] No se colocó “{ $what }” en la aplicación: hubo un clic, una pulsación de tecla o un cambio de ventana durante la transferencia. Arrástralo de nuevo
-       *[other] No se colocaron { $count } archivos en la aplicación: hubo un clic, una pulsación de tecla o un cambio de ventana durante la transferencia. Arrástralos de nuevo
+        [0] Se colocaron los archivos en la aplicación
+        [1] Se colocó “{ $what }” en la aplicación
+       *[other] Se colocaron { $count } archivos en la aplicación
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] No se colocaron los archivos en la aplicación: no confirmó haberlos recibido. Revisa la aplicación antes de intentarlo de nuevo
-        [1] No se colocó “{ $what }” en la aplicación: no confirmó haberlo recibido. Revisa la aplicación antes de intentarlo de nuevo
-       *[other] No se colocaron { $count } archivos en la aplicación: no confirmó haberlos recibido. Revisa la aplicación antes de intentarlo de nuevo
+        [0] Se recibieron y pegaron los archivos
+        [1] Se recibió y pegó “{ $what }”
+       *[other] Se recibieron y pegaron { $count } archivos
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Se canceló la recepción de los archivos
+        [1] Se canceló la recepción de “{ $what }”
+       *[other] Se canceló la recepción de { $count } archivos
+    }
+notify-window-cancel = Cancelar
+notify-window-reveal = Mostrar en el Finder
+notify-window-close = Cerrar
 
 ## Links that were left out
 

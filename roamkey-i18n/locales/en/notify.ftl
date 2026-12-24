@@ -197,37 +197,98 @@ notify-failed-not-accepted = The app did not confirm receiving the files. They w
 # max-chars: 200
 notify-failed-elevated = This window runs as administrator and can't take a drop. The files were saved to the receive folder
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+# The folder where the files were to be put, in the Finder, no longer exists when they have
+# arrived. The "receive folder" is the folder of RoamKey for files that arrive; the button
+# notify-window-reveal shows the files there.
+# max-chars: 200
+notify-failed-folder-gone = The original folder no longer exists, so nothing was put into it. The files were saved to the receive folder
 
-# The user had moved the cursor away before the files arrived. The files were not kept on this
-# computer. $count, $what: the files, see the top.
-# max-chars: 190
-notify-discarded-moved-away =
+# The files arrived, but could not be put into the folder in the Finder where they were
+# dropped or pasted (no permission, or the disk refused). The "receive folder" is the folder
+# of RoamKey for files that arrive; the button notify-window-reveal shows the files there.
+# max-chars: 200
+notify-failed-not-placed = The files could not be put into the original folder. They were saved to the receive folder
+
+# Like notify-failed-not-placed, because the disk of that folder is full. It may be another
+# disk than the one of the receive folder.
+# max-chars: 200
+notify-failed-no-room = There is not enough space on the disk of that folder, so the files could not be put into it. They were saved to the receive folder
+
+## The transfer window (macOS)
+
+# A small window in the corner of the screen shows files that are arriving. Detail line
+# of a row, under its title, while the other computer has not started sending yet. The text
+# may take two lines.
+# max-chars: 60
+notify-window-waiting = Waiting for the other computer to send…
+
+# Detail line of a row while files arrive and the total size is not known. $done: the size
+# received so far, already formatted, like "120 MB".
+# max-chars: 40
+notify-window-received = Received { $done }
+
+# Same as notify-window-received, when the total size is known. $done, $total: sizes, already
+# formatted, like "120 MB" and "707 MB".
+# max-chars: 50
+notify-window-received-of = Received { $done } of { $total }
+
+# Detail line of a row, under its title, while the arrived files are being moved into their
+# folder. $folder: name of that folder, in the Finder.
+# max-chars: 60
+notify-window-placing = Putting into “{ $folder }”…
+
+# Title of a row when the files have been put into a folder of the Finder. $count, $what: the
+# files, see the top; $folder: name of the folder.
+# max-chars: 100
+notify-window-done-folder =
     { $count ->
-        [0] Did not put the files into the app: the app did not take them, and the cursor had left the drop position. Drag them in again
-        [1] Did not put “{ $what }” into the app: the app did not take it, and the cursor had left the drop position. Drag it in again
-       *[other] Did not put { $count } items into the app: the app did not take them, and the cursor had left the drop position. Drag them in again
+        [0] The files were put into “{ $folder }”
+        [1] “{ $what }” was put into “{ $folder }”
+       *[other] { $count } items were put into “{ $folder }”
     }
 
-# The user did something else before the files had arrived. The files were not kept on this
-# computer. $count, $what: the files, see the top.
-# max-chars: 190
-notify-discarded-input-changed =
+# Title of a row when the files have been handed to the app they were dropped on.
+# $count, $what: the files, see the top.
+# max-chars: 100
+notify-window-done-app =
     { $count ->
-        [0] Did not put the files into the app: a click, key press or window change happened during the transfer. Drag them in again
-        [1] Did not put “{ $what }” into the app: a click, key press or window change happened during the transfer. Drag it in again
-       *[other] Did not put { $count } items into the app: a click, key press or window change happened during the transfer. Drag them in again
+        [0] The files were put into the app
+        [1] “{ $what }” was put into the app
+       *[other] { $count } items were put into the app
     }
 
-# The app may or may not have taken the files; the user should look there first. The files
-# were not kept on this computer. $count, $what: the files, see the top.
-# max-chars: 190
-notify-discarded-not-accepted =
+# Title of a row when files that the user pasted have arrived and the paste keys were pressed for
+# the user. $count, $what: the files, see the top.
+# max-chars: 100
+notify-window-pasted =
     { $count ->
-        [0] Did not put the files into the app: the app did not confirm receiving them. Check the app before you try again
-        [1] Did not put “{ $what }” into the app: the app did not confirm receiving it. Check the app before you try again
-       *[other] Did not put { $count } items into the app: the app did not confirm receiving them. Check the app before you try again
+        [0] The files were received and pasted
+        [1] “{ $what }” was received and pasted
+       *[other] { $count } items were received and pasted
     }
+
+# Title of a row when the user cancelled receiving. $count, $what: the files, see the top.
+# max-chars: 80
+notify-window-cancelled =
+    { $count ->
+        [0] Cancelled receiving the files
+        [1] Cancelled receiving “{ $what }”
+       *[other] Cancelled receiving { $count } items
+    }
+
+# Button in a row of that window; stops the transfer.
+# max-chars: 14
+notify-window-cancel = Cancel
+
+# Button in a row of that window; opens the folder with the files in the Finder. Use the
+# official wording of the Finder in the system of your language ("Show in Finder" or
+# "Reveal in Finder").
+# max-chars: 26
+notify-window-reveal = Show in Finder
+
+# Button in a row of that window; removes the row.
+# max-chars: 14
+notify-window-close = Close
 
 ## Links that were left out
 

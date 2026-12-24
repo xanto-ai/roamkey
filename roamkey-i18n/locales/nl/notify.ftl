@@ -104,27 +104,43 @@ notify-failed-moved-away = De aanwijzer had de neerzetpositie verlaten, dus er i
 notify-failed-input-changed = Tijdens de overdracht was er een klik, toetsaanslag of vensterwissel, dus er is niets in de app geplaatst. De bestanden zijn bewaard in de ontvangstmap
 notify-failed-not-accepted = De app heeft de ontvangst van de bestanden niet bevestigd. Ze zijn bewaard in de ontvangstmap. Controleer de app en sleep ze zo nodig opnieuw erin
 notify-failed-elevated = Dit venster draait als beheerder en kan niets accepteren dat wordt neergezet. De bestanden zijn bewaard in de ontvangstmap
+notify-failed-folder-gone = De oorspronkelijke map bestaat niet meer, dus er is niets in geplaatst. De bestanden zijn bewaard in de ontvangstmap
+notify-failed-not-placed = De bestanden konden niet in de oorspronkelijke map worden geplaatst. Ze zijn bewaard in de ontvangstmap
+notify-failed-no-room = Er is niet genoeg ruimte op de schijf van die map, dus de bestanden konden er niet in worden geplaatst. Ze zijn bewaard in de ontvangstmap
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Wachten tot de andere computer verstuurt…
+notify-window-received = Ontvangen: { $done }
+notify-window-received-of = Ontvangen: { $done } van { $total }
+notify-window-placing = Plaatsen in “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] Bestanden niet in de app geplaatst: de app heeft ze niet geaccepteerd en de aanwijzer had de neerzetpositie verlaten. Sleep ze opnieuw erin
-        [1] “{ $what }” niet in de app geplaatst: de app heeft het niet geaccepteerd en de aanwijzer had de neerzetpositie verlaten. Sleep opnieuw
-       *[other] { $count } bestanden niet in de app geplaatst: de app heeft ze niet geaccepteerd en de aanwijzer had de neerzetpositie verlaten. Sleep ze opnieuw erin
+        [0] De bestanden zijn in “{ $folder }” geplaatst
+        [1] “{ $what }” is in “{ $folder }” geplaatst
+       *[other] { $count } bestanden zijn in “{ $folder }” geplaatst
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Bestanden niet in de app geplaatst: tijdens de overdracht was er een klik, toetsaanslag of vensterwissel. Sleep ze opnieuw erin
-        [1] “{ $what }” niet in de app geplaatst: tijdens de overdracht was er een klik, toetsaanslag of vensterwissel. Sleep opnieuw
-       *[other] { $count } bestanden niet in de app geplaatst: tijdens de overdracht was er een klik, toetsaanslag of vensterwissel. Sleep ze opnieuw erin
+        [0] De bestanden zijn in de app geplaatst
+        [1] “{ $what }” is in de app geplaatst
+       *[other] { $count } bestanden zijn in de app geplaatst
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Bestanden niet in de app geplaatst: de app heeft de ontvangst niet bevestigd. Controleer de app voordat je het opnieuw probeert
-        [1] “{ $what }” niet in de app geplaatst: de app heeft de ontvangst niet bevestigd. Controleer de app voordat je het opnieuw probeert
-       *[other] { $count } bestanden niet in de app geplaatst: de app heeft de ontvangst niet bevestigd. Controleer de app voordat je het opnieuw probeert
+        [0] De bestanden zijn ontvangen en geplakt
+        [1] “{ $what }” is ontvangen en geplakt
+       *[other] { $count } bestanden zijn ontvangen en geplakt
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Ontvangst van de bestanden geannuleerd
+        [1] Ontvangst van “{ $what }” geannuleerd
+       *[other] Ontvangst van { $count } bestanden geannuleerd
+    }
+notify-window-cancel = Annuleer
+notify-window-reveal = Toon in Finder
+notify-window-close = Sluit
 
 ## Links that were left out
 

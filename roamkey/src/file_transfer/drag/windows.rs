@@ -3,7 +3,7 @@
 //! process, see `win_helper`; this is its client. Folders are written to
 //! directly.
 use super::long_path::{longest_below, verbatim};
-use super::pending::{Pending, remove_staging_dir};
+use super::pending::{remove_staging_dir, shared as pending};
 use super::session::Session;
 use super::*;
 use crate::file_transfer::helper_proto::{self, HelperTarget};
@@ -12,11 +12,11 @@ use ::windows::Win32::Foundation::{
     WIN32_ERROR,
 };
 use ::windows::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_HIDDEN, MOVE_FILE_FLAGS, MoveFileExW, SetFileAttributesW,
+    FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES, MOVE_FILE_FLAGS,
+    MoveFileExW, SetFileAttributesW,
 };
 use ::windows::core::PCWSTR;
 use std::os::windows::ffi::OsStrExt;
-use std::sync::OnceLock;
 use tokio::process::{Child, ChildStdin, ChildStdout};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -189,24 +189,6 @@ pub(super) async fn reveal(paths: &[PathBuf]) -> io::Result<()> {
     Ok(())
 }
 
-fn pending() -> Option<&'static Pending> {
-    // Tests of the shared code create staging directories too.
-    if cfg!(test) {
-        return None;
-    }
-    static PENDING: OnceLock<Option<Pending>> = OnceLock::new();
-    PENDING
-        .get_or_init(|| Some(Pending::new(cache_root()?.join("pending-cleanup.txt"))))
-        .as_ref()
-}
-
-/// Delete staging directories left behind by earlier runs. Blocking.
-pub(super) fn cleanup_pending() {
-    if let Some(pending) = pending() {
-        pending.sweep();
-    }
-}
-
 /// Hide the new staging directory and have it cleaned up if we crash.
 pub(super) fn hide_staging(dir: &Path) {
     if let Some(pending) = pending() {
@@ -215,6 +197,16 @@ pub(super) fn hide_staging(dir: &Path) {
     if let Err(e) = hide(dir) {
         log::debug!("can't hide {}: {e}", dir.display());
     }
+}
+
+pub(super) fn set_modified(dir: &Path, time: SystemTime) -> io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES.0)
+        // Needed for directories.
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(dir)?
+        .set_modified(time)
 }
 
 pub(super) fn keep_staging(dir: &Path) {
@@ -321,9 +313,43 @@ fn move_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     })
 }
 
+/// Files for `dir` are received inside it.
+pub(super) async fn staging_for(dir: &Path) -> io::Result<Staging> {
+    Staging::in_folder(dir)
+}
+
+/// Move `roots` out of the staging directory into `dir`.
+pub(super) async fn put_into(
+    roots: Vec<PathBuf>,
+    dir: PathBuf,
+    notices: &Notices,
+) -> io::Result<()> {
+    let count = roots.len();
+    let (left, result) = tokio::task::spawn_blocking(move || publish_all(roots, &dir)).await?;
+    if result.is_err() {
+        // What is out already is complete and stays there.
+        log::warn!(
+            "only {} of {count} items were put in place",
+            count - left.len()
+        );
+        notices.set_subject(subject_of(&left));
+    }
+    result
+}
+
+/// Move `roots` into `dir` one by one. Returns those that were not moved.
+fn publish_all(mut roots: Vec<PathBuf>, dir: &Path) -> (Vec<PathBuf>, io::Result<()>) {
+    for done in 0..roots.len() {
+        if let Err(e) = publish(&roots[done], dir) {
+            return (roots.split_off(done), Err(e));
+        }
+    }
+    (Vec::new(), Ok(()))
+}
+
 /// Move a staged entry into `dir` under its own name, or a numbered one if
 /// that is taken. Returns where it went.
-pub(super) fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
+fn publish(path: &Path, dir: &Path) -> io::Result<PathBuf> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -499,5 +525,42 @@ mod tests {
             let e = ::windows::core::Error::from(WIN32_ERROR(code));
             assert_eq!(os_error(e).raw_os_error(), Some(code as i32));
         }
+    }
+
+    #[test]
+    fn publish_never_overwrites_existing_files_or_folders() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = tempfile::tempdir_in(root.path()).unwrap();
+        let dest = root.path().join("报告.txt");
+        std::fs::write(&dest, b"old").unwrap();
+        for n in 1..=2 {
+            let src = stage.path().join("报告.txt");
+            std::fs::write(&src, [n]).unwrap();
+            publish(&src, root.path()).unwrap();
+            assert_eq!(
+                std::fs::read(root.path().join(format!("报告 ({n}).txt"))).unwrap(),
+                [n]
+            );
+        }
+        assert_eq!(std::fs::read(dest).unwrap(), b"old");
+        std::fs::create_dir(root.path().join("资料")).unwrap();
+        let src = stage.path().join("资料");
+        std::fs::create_dir(&src).unwrap();
+        publish(&src, root.path()).unwrap();
+        assert!(root.path().join("资料 (1)").is_dir());
+    }
+
+    #[test]
+    fn failing_halfway_keeps_what_was_published() {
+        let (dir, stage) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let roots: Vec<PathBuf> = ["a", "gone", "c"].map(|n| stage.path().join(n)).into();
+        std::fs::write(&roots[0], b"a").unwrap();
+        std::fs::write(&roots[2], b"c").unwrap();
+        let (left, result) = publish_all(roots.clone(), dir.path());
+        assert!(result.is_err());
+        assert_eq!(left, roots[1..]);
+        let mut left = std::fs::read_dir(dir.path()).unwrap();
+        assert_eq!(left.next().unwrap().unwrap().file_name(), "a");
+        assert!(left.next().is_none());
     }
 }

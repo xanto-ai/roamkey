@@ -116,29 +116,46 @@ notify-failed-moved-away = Kursor opuścił miejsce upuszczenia, więc niczego n
 notify-failed-input-changed = Podczas przesyłania nastąpiło kliknięcie, naciśnięcie klawisza lub zmiana okna, więc niczego nie umieszczono w aplikacji. Pliki zapisano w folderze odebranych plików
 notify-failed-not-accepted = Aplikacja nie potwierdziła odebrania plików. Zapisano je w folderze odebranych plików. Sprawdź aplikację i w razie potrzeby przeciągnij je do niej ponownie
 notify-failed-elevated = To okno działa z uprawnieniami administratora i nie można w nim upuszczać plików. Pliki zapisano w folderze odebranych plików
+notify-failed-folder-gone = Pierwotny folder już nie istnieje, więc niczego w nim nie umieszczono. Pliki zapisano w folderze odebranych plików
+notify-failed-not-placed = Nie udało się umieścić plików w pierwotnym folderze. Zapisano je w folderze odebranych plików
+notify-failed-no-room = Na dysku z tym folderem brakuje miejsca, więc nie udało się umieścić w nim plików. Zapisano je w folderze odebranych plików
 
-## Files dropped on an app that did not take them; they are gone (macOS)
-notify-discarded-moved-away =
+## The transfer window (macOS)
+notify-window-waiting = Oczekiwanie na wysłanie z drugiego komputera…
+notify-window-received = Odebrano: { $done }
+notify-window-received-of = Odebrano: { $done } z { $total }
+notify-window-placing = Umieszczanie w folderze „{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] Nie umieszczono plików w aplikacji: aplikacja ich nie przyjęła, a kursor opuścił miejsce upuszczenia. Przeciągnij je ponownie
-        [1] Nie umieszczono „{ $what }” w aplikacji: aplikacja nie przyjęła pliku, a kursor opuścił miejsce upuszczenia. Przeciągnij ponownie
-        [few] Nie umieszczono { $count } plików w aplikacji: aplikacja ich nie przyjęła, a kursor opuścił miejsce upuszczenia. Przeciągnij je ponownie
-       *[many] Nie umieszczono { $count } plików w aplikacji: aplikacja ich nie przyjęła, a kursor opuścił miejsce upuszczenia. Przeciągnij je ponownie
+        [0] Pliki umieszczono w folderze „{ $folder }”
+        [1] „{ $what }” umieszczono w folderze „{ $folder }”
+        [few] Umieszczono { $count } pliki w folderze „{ $folder }”
+       *[many] Umieszczono { $count } plików w folderze „{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Nie umieszczono plików w aplikacji: podczas przesyłania nastąpiło kliknięcie, naciśnięcie klawisza lub zmiana okna. Przeciągnij je ponownie
-        [1] Nie umieszczono „{ $what }” w aplikacji: podczas przesyłania nastąpiło kliknięcie, naciśnięcie klawisza lub zmiana okna. Przeciągnij ponownie
-        [few] Nie umieszczono { $count } plików w aplikacji: podczas przesyłania nastąpiło kliknięcie, naciśnięcie klawisza lub zmiana okna. Przeciągnij je ponownie
-       *[many] Nie umieszczono { $count } plików w aplikacji: podczas przesyłania nastąpiło kliknięcie, naciśnięcie klawisza lub zmiana okna. Przeciągnij je ponownie
+        [0] Pliki umieszczono w aplikacji
+        [1] „{ $what }” umieszczono w aplikacji
+        [few] Umieszczono { $count } pliki w aplikacji
+       *[many] Umieszczono { $count } plików w aplikacji
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Nie umieszczono plików w aplikacji: aplikacja nie potwierdziła odebrania. Sprawdź ją, zanim spróbujesz ponownie
-        [1] Nie umieszczono „{ $what }” w aplikacji: aplikacja nie potwierdziła odebrania. Sprawdź ją, zanim spróbujesz ponownie
-        [few] Nie umieszczono { $count } plików w aplikacji: aplikacja nie potwierdziła odebrania. Sprawdź ją, zanim spróbujesz ponownie
-       *[many] Nie umieszczono { $count } plików w aplikacji: aplikacja nie potwierdziła odebrania. Sprawdź ją, zanim spróbujesz ponownie
+        [0] Pliki odebrano i wklejono
+        [1] „{ $what }” odebrano i wklejono
+        [few] Odebrano i wklejono { $count } pliki
+       *[many] Odebrano i wklejono { $count } plików
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Anulowano odbieranie plików
+        [1] Anulowano odbieranie „{ $what }”
+        [few] Anulowano odbieranie { $count } plików
+       *[many] Anulowano odbieranie { $count } plików
+    }
+notify-window-cancel = Anuluj
+notify-window-reveal = Pokaż w Finderze
+notify-window-close = Zamknij
 
 ## Links that were left out
 notify-links-skipped =

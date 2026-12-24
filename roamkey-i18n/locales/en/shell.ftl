@@ -58,7 +58,7 @@ toast-position-bottom = bottom
 macos-usage-input-monitoring = RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network.
 
 # macOS permission prompt for Apple Events. Same rules as above.
-macos-usage-apple-events = RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.
+macos-usage-apple-events = RoamKey asks Finder which folder is open, so it can put the files you paste into it. It also needs to know which app you are using.
 
 # macOS permission prompt for the local network, shown the first time the app runs.
 # Same rules as above.

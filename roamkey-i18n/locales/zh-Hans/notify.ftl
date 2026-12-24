@@ -101,26 +101,42 @@ notify-failed-moved-away = 光标已离开松手的位置，没有放入应用�
 notify-failed-input-changed = 传输期间有新的点击、按键或窗口切换，没有放入应用。文件已保存到接收文件夹
 notify-failed-not-accepted = 应用没有确认接收，文件已保存到接收文件夹。请先看看应用里有没有，需要时再拖入一次
 notify-failed-elevated = 这个窗口以管理员身份运行，不能直接放入。文件已保存到接收文件夹
+notify-failed-folder-gone = 原来的文件夹不在了，没有放进去。文件已保存到接收文件夹
+notify-failed-not-placed = 没能放进原来的文件夹。文件已保存到接收文件夹
+notify-failed-no-room = 那个文件夹所在的磁盘空间不足，没能放进去。文件已保存到接收文件夹
 
-## Files dropped on an app that did not take them; they are gone (macOS)
-notify-discarded-moved-away =
+## The transfer window (macOS)
+notify-window-waiting = 正在等待另一台电脑发送…
+notify-window-received = 已收到 { $done }
+notify-window-received-of = 已收到 { $done }，共 { $total }
+notify-window-placing = 正在放入“{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] 没有把文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
-        [1] 没有把“{ $what }”放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
-       *[other] 没有把 { $count } 个文件放入应用：应用没有接收，而且光标已离开松手的位置。请再拖入一次
+        [0] 文件已放到“{ $folder }”
+        [1] “{ $what }”已放到“{ $folder }”
+       *[other] { $count } 个文件已放到“{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] 没有把文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
-        [1] 没有把“{ $what }”放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
-       *[other] 没有把 { $count } 个文件放入应用：传输期间有新的点击、按键或窗口切换。请再拖入一次
+        [0] 文件已放入应用
+        [1] “{ $what }”已放入应用
+       *[other] { $count } 个文件已放入应用
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] 没有把文件放入应用：应用没有确认接收。请先检查该应用，再重试
-        [1] 没有把“{ $what }”放入应用：应用没有确认接收。请先检查该应用，再重试
-       *[other] 没有把 { $count } 个文件放入应用：应用没有确认接收。请先检查该应用，再重试
+        [0] 文件已收到并粘贴
+        [1] “{ $what }”已收到并粘贴
+       *[other] { $count } 个文件已收到并粘贴
     }
+notify-window-cancelled =
+    { $count ->
+        [0] 已取消接收文件
+        [1] 已取消接收“{ $what }”
+       *[other] 已取消接收 { $count } 个文件
+    }
+notify-window-cancel = 取消
+notify-window-reveal = 在访达中显示
+notify-window-close = 关闭
 
 ## Links that were left out
 notify-links-skipped =
