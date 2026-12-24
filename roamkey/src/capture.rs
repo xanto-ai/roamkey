@@ -1106,6 +1106,7 @@ impl ReliableControl {
 
     /// Whether everything captured so far was executed. Only right after
     /// [`Self::drive`]: with nothing in flight, that sends whatever is left.
+    #[cfg(any(target_os = "macos", windows))]
     fn all_applied(&self) -> bool {
         self.connected && self.queue.is_entered() && self.applied == self.sent
     }

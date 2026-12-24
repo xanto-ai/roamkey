@@ -104,27 +104,43 @@ notify-failed-moved-away = Le curseur a quitté la zone de dépôt, donc rien n�
 notify-failed-input-changed = Un clic, une touche ou un changement de fenêtre est survenu pendant le transfert, donc rien n’a été placé dans l’application. Les fichiers ont été enregistrés dans le dossier de réception
 notify-failed-not-accepted = L’application n’a pas confirmé la réception des fichiers. Ils ont été enregistrés dans le dossier de réception. Vérifiez l’application, puis glissez-les de nouveau si nécessaire
 notify-failed-elevated = Cette fenêtre s’exécute en administrateur et ne peut pas recevoir de dépôt. Les fichiers ont été enregistrés dans le dossier de réception
+notify-failed-folder-gone = Le dossier d’origine n’existe plus, donc rien n’y a été placé. Les fichiers ont été enregistrés dans le dossier de réception
+notify-failed-not-placed = Impossible de placer les fichiers dans le dossier d’origine. Ils ont été enregistrés dans le dossier de réception
+notify-failed-no-room = Il n’y a pas assez d’espace sur le disque de ce dossier, donc les fichiers n’ont pas pu y être placés. Ils ont été enregistrés dans le dossier de réception
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = En attente de l’envoi par l’autre ordinateur…
+notify-window-received = Reçu : { $done }
+notify-window-received-of = Reçu : { $done } sur { $total }
+notify-window-placing = Placement dans « { $folder } »…
+notify-window-done-folder =
     { $count ->
-        [0] Fichiers non placés dans l’application : elle ne les a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-les de nouveau
-        [1] « { $what } » non placé dans l’application : elle ne l’a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-le de nouveau
-       *[other] { $count } fichiers non placés dans l’application : elle ne les a pas pris, et le curseur avait quitté la zone de dépôt. Glissez-les de nouveau
+        [0] Les fichiers ont été placés dans « { $folder } »
+        [1] « { $what } » a été placé dans « { $folder } »
+       *[other] { $count } fichiers ont été placés dans « { $folder } »
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Fichiers non placés dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-les de nouveau
-        [1] « { $what } » non placé dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-le de nouveau
-       *[other] { $count } fichiers non placés dans l’application : un clic, une touche ou un changement de fenêtre est survenu pendant le transfert. Glissez-les de nouveau
+        [0] Les fichiers ont été placés dans l’application
+        [1] « { $what } » a été placé dans l’application
+       *[other] { $count } fichiers ont été placés dans l’application
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Fichiers non placés dans l’application : elle n’a pas confirmé leur réception. Vérifiez l’application avant de réessayer
-        [1] « { $what } » non placé dans l’application : elle n’a pas confirmé sa réception. Vérifiez l’application avant de réessayer
-       *[other] { $count } fichiers non placés dans l’application : elle n’a pas confirmé leur réception. Vérifiez l’application avant de réessayer
+        [0] Les fichiers ont été reçus et collés
+        [1] « { $what } » a été reçu et collé
+       *[other] { $count } fichiers ont été reçus et collés
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Réception des fichiers annulée
+        [1] Réception de « { $what } » annulée
+       *[other] Réception de { $count } fichiers annulée
+    }
+notify-window-cancel = Annuler
+notify-window-reveal = Afficher dans le Finder
+notify-window-close = Fermer
 
 ## Links that were left out
 

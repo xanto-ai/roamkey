@@ -5,7 +5,7 @@
   <key>NSInputMonitoringUsageDescription</key>
   <string>RoamKey needs Input Monitoring access to capture keyboard and mouse input and forward it to remote machines on your network.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>RoamKey uses Apple Events to deliver synthesized keyboard and mouse events to the system.</string>
+  <string>RoamKey asks Finder which folder is open, so it can put the files you paste into it. It also needs to know which app you are using.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>RoamKey finds and connects to your other computers on the local network. Without this access it can't find any of them.</string>
   <key>NSBonjourServices</key>

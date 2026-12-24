@@ -104,27 +104,43 @@ notify-failed-moved-away = Kursor sudah meninggalkan posisi tujuan, jadi tidak a
 notify-failed-input-changed = Ada klik, penekanan tombol, atau perubahan jendela selama transfer, jadi tidak ada yang dimasukkan ke aplikasi. File disimpan ke folder penerimaan
 notify-failed-not-accepted = Aplikasi tidak mengonfirmasi penerimaan file. File disimpan ke folder penerimaan. Periksa aplikasinya, lalu seret lagi bila perlu
 notify-failed-elevated = Jendela ini berjalan sebagai administrator dan tidak dapat menerima file yang dijatuhkan. File disimpan ke folder penerimaan
+notify-failed-folder-gone = Folder asalnya sudah tidak ada, jadi tidak ada yang dimasukkan. File disimpan ke folder penerimaan
+notify-failed-not-placed = File tidak dapat dimasukkan ke folder asalnya. File disimpan ke folder penerimaan
+notify-failed-no-room = Ruang di disk folder itu tidak cukup, jadi file tidak dapat dimasukkan ke sana. File disimpan ke folder penerimaan
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Menunggu komputer lain mengirim…
+notify-window-received = Diterima: { $done }
+notify-window-received-of = Diterima: { $done } dari { $total }
+notify-window-placing = Memasukkan ke “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] File tidak dimasukkan ke aplikasi: aplikasi tidak menerimanya, dan kursor sudah meninggalkan posisi tujuan. Seret lagi
-        [1] “{ $what }” tidak dimasukkan ke aplikasi: aplikasi tidak menerimanya, dan kursor sudah meninggalkan posisi tujuan. Seret lagi
-       *[other] { $count } file tidak dimasukkan ke aplikasi: aplikasi tidak menerimanya, dan kursor sudah meninggalkan posisi tujuan. Seret lagi
+        [0] File dimasukkan ke “{ $folder }”
+        [1] “{ $what }” dimasukkan ke “{ $folder }”
+       *[other] { $count } file dimasukkan ke “{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] File tidak dimasukkan ke aplikasi: ada klik, penekanan tombol, atau perubahan jendela selama transfer. Seret lagi
-        [1] “{ $what }” tidak dimasukkan ke aplikasi: ada klik, penekanan tombol, atau perubahan jendela selama transfer. Seret lagi
-       *[other] { $count } file tidak dimasukkan ke aplikasi: ada klik, penekanan tombol, atau perubahan jendela selama transfer. Seret lagi
+        [0] File dimasukkan ke aplikasi
+        [1] “{ $what }” dimasukkan ke aplikasi
+       *[other] { $count } file dimasukkan ke aplikasi
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] File tidak dimasukkan ke aplikasi: aplikasi tidak mengonfirmasi penerimaannya. Periksa aplikasinya sebelum mencoba lagi
-        [1] “{ $what }” tidak dimasukkan ke aplikasi: aplikasi tidak mengonfirmasi penerimaannya. Periksa aplikasinya sebelum mencoba lagi
-       *[other] { $count } file tidak dimasukkan ke aplikasi: aplikasi tidak mengonfirmasi penerimaannya. Periksa aplikasinya sebelum mencoba lagi
+        [0] File diterima dan ditempelkan
+        [1] “{ $what }” diterima dan ditempelkan
+       *[other] { $count } file diterima dan ditempelkan
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Penerimaan file dibatalkan
+        [1] Penerimaan “{ $what }” dibatalkan
+       *[other] Penerimaan { $count } file dibatalkan
+    }
+notify-window-cancel = Batalkan
+notify-window-reveal = Tampilkan di Finder
+notify-window-close = Tutup
 
 ## Links that were left out
 

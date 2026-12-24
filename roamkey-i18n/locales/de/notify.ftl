@@ -104,27 +104,43 @@ notify-failed-moved-away = Der Zeiger hat die Ablageposition verlassen, daher wu
 notify-failed-input-changed = Während der Übertragung gab es einen Klick, einen Tastendruck oder einen Fensterwechsel, daher wurde nichts in die App eingefügt. Die Dateien wurden im Empfangsordner gespeichert
 notify-failed-not-accepted = Die App hat den Empfang der Dateien nicht bestätigt. Sie wurden im Empfangsordner gespeichert. Prüfen Sie die App und ziehen Sie sie bei Bedarf erneut hinein
 notify-failed-elevated = Dieses Fenster läuft als Administrator und nimmt keine abgelegten Dateien an. Die Dateien wurden im Empfangsordner gespeichert
+notify-failed-folder-gone = Der ursprüngliche Ordner existiert nicht mehr, daher wurde nichts darin abgelegt. Die Dateien wurden im Empfangsordner gespeichert
+notify-failed-not-placed = Die Dateien konnten nicht im ursprünglichen Ordner abgelegt werden. Sie wurden im Empfangsordner gespeichert
+notify-failed-no-room = Auf dem Laufwerk dieses Ordners ist nicht genug Speicherplatz frei, daher konnten die Dateien nicht darin abgelegt werden. Sie wurden im Empfangsordner gespeichert
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Warten darauf, dass der andere Computer sendet…
+notify-window-received = Empfangen: { $done }
+notify-window-received-of = Empfangen: { $done } von { $total }
+notify-window-placing = Wird in „{ $folder }“ abgelegt…
+notify-window-done-folder =
     { $count ->
-        [0] Dateien nicht in die App eingefügt: Die App hat sie nicht angenommen und der Zeiger hatte die Ablageposition verlassen. Ziehen Sie sie erneut hinein
-        [1] „{ $what }“ nicht in die App eingefügt: Die App hat die Datei nicht angenommen und der Zeiger hatte die Ablageposition verlassen. Ziehen Sie die Datei erneut hinein
-       *[other] { $count } Dateien nicht in die App eingefügt: Die App hat sie nicht angenommen und der Zeiger hatte die Ablageposition verlassen. Ziehen Sie sie erneut hinein
+        [0] Die Dateien wurden in „{ $folder }“ abgelegt
+        [1] „{ $what }“ wurde in „{ $folder }“ abgelegt
+       *[other] { $count } Dateien wurden in „{ $folder }“ abgelegt
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Dateien nicht in die App eingefügt: Während der Übertragung gab es einen Klick, einen Tastendruck oder einen Fensterwechsel. Ziehen Sie sie erneut hinein
-        [1] „{ $what }“ nicht in die App eingefügt: Während der Übertragung gab es einen Klick, einen Tastendruck oder einen Fensterwechsel. Ziehen Sie die Datei erneut hinein
-       *[other] { $count } Dateien nicht in die App eingefügt: Während der Übertragung gab es einen Klick, einen Tastendruck oder einen Fensterwechsel. Ziehen Sie sie erneut hinein
+        [0] Die Dateien wurden in die App eingefügt
+        [1] „{ $what }“ wurde in die App eingefügt
+       *[other] { $count } Dateien wurden in die App eingefügt
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Dateien nicht in die App eingefügt: Die App hat den Empfang nicht bestätigt. Prüfen Sie die App, bevor Sie es erneut versuchen
-        [1] „{ $what }“ nicht in die App eingefügt: Die App hat den Empfang nicht bestätigt. Prüfen Sie die App, bevor Sie es erneut versuchen
-       *[other] { $count } Dateien nicht in die App eingefügt: Die App hat den Empfang nicht bestätigt. Prüfen Sie die App, bevor Sie es erneut versuchen
+        [0] Die Dateien wurden empfangen und eingefügt
+        [1] „{ $what }“ wurde empfangen und eingefügt
+       *[other] { $count } Dateien wurden empfangen und eingefügt
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Empfang der Dateien abgebrochen
+        [1] Empfang von „{ $what }“ abgebrochen
+       *[other] Empfang von { $count } Dateien abgebrochen
+    }
+notify-window-cancel = Abbrechen
+notify-window-reveal = Im Finder anzeigen
+notify-window-close = Schließen
 
 ## Links that were left out
 

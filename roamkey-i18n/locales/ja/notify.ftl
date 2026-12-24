@@ -101,26 +101,42 @@ notify-failed-moved-away = カーソルがドロップ位置から離れたた�
 notify-failed-input-changed = 転送中にクリック、キー入力、ウインドウの切り替えがあったため、アプリには何も渡していません。ファイルは受信フォルダに保存しました
 notify-failed-not-accepted = アプリがファイルの受け取りを確認しませんでした。ファイルは受信フォルダに保存しました。アプリを確認し、必要ならもう一度ドラッグしてください
 notify-failed-elevated = このウインドウは管理者として実行されているため、ドロップを受け付けません。ファイルは受信フォルダに保存しました
+notify-failed-folder-gone = 元のフォルダがなくなったため、何も入れていません。ファイルは受信フォルダに保存しました
+notify-failed-not-placed = 元のフォルダに入れられませんでした。ファイルは受信フォルダに保存しました
+notify-failed-no-room = そのフォルダがあるディスクの空き容量が足りないため、入れられませんでした。ファイルは受信フォルダに保存しました
 
-## Files dropped on an app that did not take them; they are gone (macOS)
-notify-discarded-moved-away =
+## The transfer window (macOS)
+notify-window-waiting = 相手のPCからの送信を待っています…
+notify-window-received = 受信済み: { $done }
+notify-window-received-of = 受信済み: { $done }（全体 { $total }）
+notify-window-placing = 「{ $folder }」に入れています…
+notify-window-done-folder =
     { $count ->
-        [0] アプリにファイルを渡せませんでした：アプリが受け取らず、カーソルもドロップ位置から離れていました。もう一度ドラッグしてください
-        [1] アプリに「{ $what }」を渡せませんでした：アプリが受け取らず、カーソルもドロップ位置から離れていました。もう一度ドラッグしてください
-       *[other] アプリにファイル{ $count }件を渡せませんでした：アプリが受け取らず、カーソルもドロップ位置から離れていました。もう一度ドラッグしてください
+        [0] ファイルを「{ $folder }」に入れました
+        [1] 「{ $what }」を「{ $folder }」に入れました
+       *[other] ファイル{ $count }件を「{ $folder }」に入れました
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] アプリにファイルを渡せませんでした：転送中にクリック、キー入力、ウインドウの切り替えがありました。もう一度ドラッグしてください
-        [1] アプリに「{ $what }」を渡せませんでした：転送中にクリック、キー入力、ウインドウの切り替えがありました。もう一度ドラッグしてください
-       *[other] アプリにファイル{ $count }件を渡せませんでした：転送中にクリック、キー入力、ウインドウの切り替えがありました。もう一度ドラッグしてください
+        [0] ファイルをアプリに渡しました
+        [1] 「{ $what }」をアプリに渡しました
+       *[other] ファイル{ $count }件をアプリに渡しました
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] アプリにファイルを渡せませんでした：アプリが受け取りを確認しませんでした。もう一度試す前にアプリを確認してください
-        [1] アプリに「{ $what }」を渡せませんでした：アプリが受け取りを確認しませんでした。もう一度試す前にアプリを確認してください
-       *[other] アプリにファイル{ $count }件を渡せませんでした：アプリが受け取りを確認しませんでした。もう一度試す前にアプリを確認してください
+        [0] ファイルを受信してペーストしました
+        [1] 「{ $what }」を受信してペーストしました
+       *[other] ファイル{ $count }件を受信してペーストしました
     }
+notify-window-cancelled =
+    { $count ->
+        [0] ファイルの受信をキャンセルしました
+        [1] 「{ $what }」の受信をキャンセルしました
+       *[other] ファイル{ $count }件の受信をキャンセルしました
+    }
+notify-window-cancel = キャンセル
+notify-window-reveal = Finderで表示
+notify-window-close = 閉じる
 
 ## Links that were left out
 notify-links-skipped = リンク{ $count }件を転送しませんでした（シンボリックリンクはWindowsに送れません）

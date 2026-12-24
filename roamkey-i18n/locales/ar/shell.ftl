@@ -24,5 +24,5 @@ toast-position-bottom = من الأسفل
 ## macOS permission texts
 
 macos-usage-input-monitoring = يحتاج RoamKey إلى إذن «مراقبة الإدخال» لقراءة ما يتم إدخاله بلوحة المفاتيح والماوس وإرساله إلى أجهزة الكمبيوتر الأخرى على شبكتك.
-macos-usage-apple-events = يستخدم RoamKey تقنية Apple Events لتسليم أحداث لوحة المفاتيح والماوس المُنشأة برمجيًا إلى النظام.
+macos-usage-apple-events = يسأل RoamKey تطبيق Finder عن المجلد المفتوح حاليًا ليتمكن من وضع الملفات التي تلصقها فيه. كما يحتاج إلى معرفة التطبيق الذي تستخدمه.
 macos-usage-local-network = يعثر RoamKey على أجهزة الكمبيوتر الأخرى على شبكتك المحلية ويتصل بها. ومن دون هذا الإذن لن يتمكن من العثور على أي منها.

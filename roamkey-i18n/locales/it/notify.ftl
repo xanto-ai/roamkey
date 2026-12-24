@@ -104,27 +104,43 @@ notify-failed-moved-away = Il cursore ha lasciato la posizione di rilascio, quin
 notify-failed-input-changed = Durante il trasferimento c’è stato un clic, un tasto premuto o un cambio di finestra, quindi nulla è stato inserito nell’app. I file sono stati salvati nella cartella di ricezione
 notify-failed-not-accepted = L’app non ha confermato la ricezione dei file. Sono stati salvati nella cartella di ricezione. Controlla l’app, poi trascinali di nuovo se serve
 notify-failed-elevated = Questa finestra è in esecuzione come amministratore e non può ricevere un rilascio. I file sono stati salvati nella cartella di ricezione
+notify-failed-folder-gone = La cartella originale non esiste più, quindi non vi è stato inserito nulla. I file sono stati salvati nella cartella di ricezione
+notify-failed-not-placed = Non è stato possibile inserire i file nella cartella originale. Sono stati salvati nella cartella di ricezione
+notify-failed-no-room = Non c’è abbastanza spazio sul disco di quella cartella, quindi non è stato possibile inserirvi i file. Sono stati salvati nella cartella di ricezione
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = In attesa che l’altro computer invii…
+notify-window-received = Ricevuto: { $done }
+notify-window-received-of = Ricevuto: { $done } di { $total }
+notify-window-placing = Inserimento in “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] File non inseriti nell’app: non li ha accettati e il cursore aveva lasciato la posizione di rilascio. Trascinali di nuovo
-        [1] “{ $what }” non inserito nell’app: non l’ha accettato e il cursore aveva lasciato la posizione di rilascio. Trascinalo di nuovo
-       *[other] { $count } file non inseriti nell’app: non li ha accettati e il cursore aveva lasciato la posizione di rilascio. Trascinali di nuovo
+        [0] I file sono stati inseriti in “{ $folder }”
+        [1] “{ $what }” è stato inserito in “{ $folder }”
+       *[other] { $count } file sono stati inseriti in “{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] File non inseriti nell’app: durante il trasferimento c’è stato un clic, un tasto premuto o un cambio di finestra. Trascinali di nuovo
-        [1] “{ $what }” non inserito nell’app: durante il trasferimento c’è stato un clic, un tasto premuto o un cambio di finestra. Trascinalo di nuovo
-       *[other] { $count } file non inseriti nell’app: durante il trasferimento c’è stato un clic, un tasto premuto o un cambio di finestra. Trascinali di nuovo
+        [0] I file sono stati inseriti nell’app
+        [1] “{ $what }” è stato inserito nell’app
+       *[other] { $count } file sono stati inseriti nell’app
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] File non inseriti nell’app: l’app non ha confermato di averli ricevuti. Controlla l’app prima di riprovare
-        [1] “{ $what }” non inserito nell’app: l’app non ha confermato di averlo ricevuto. Controlla l’app prima di riprovare
-       *[other] { $count } file non inseriti nell’app: l’app non ha confermato di averli ricevuti. Controlla l’app prima di riprovare
+        [0] I file sono stati ricevuti e incollati
+        [1] “{ $what }” è stato ricevuto e incollato
+       *[other] { $count } file sono stati ricevuti e incollati
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Ricezione dei file annullata
+        [1] Ricezione di “{ $what }” annullata
+       *[other] Ricezione di { $count } file annullata
+    }
+notify-window-cancel = Annulla
+notify-window-reveal = Mostra nel Finder
+notify-window-close = Chiudi
 
 ## Links that were left out
 

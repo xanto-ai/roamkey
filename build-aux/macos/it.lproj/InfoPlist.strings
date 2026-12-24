@@ -1,3 +1,3 @@
 "NSInputMonitoringUsageDescription" = "RoamKey ha bisogno dell’accesso a “Monitoraggio input” per acquisire gli input di tastiera e mouse e inoltrarli ai computer remoti della tua rete.";
-"NSAppleEventsUsageDescription" = "RoamKey usa Apple Events per consegnare al sistema eventi di tastiera e mouse sintetizzati.";
+"NSAppleEventsUsageDescription" = "RoamKey chiede al Finder quale cartella è aperta, per poterci inserire i file che incolli. Deve anche sapere quale app stai usando.";
 "NSLocalNetworkUsageDescription" = "RoamKey trova gli altri tuoi computer sulla rete locale e si connette a essi. Senza questo accesso non può trovarne nessuno.";

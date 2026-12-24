@@ -104,27 +104,43 @@ notify-failed-moved-away = O cursor saiu da posição de destino, então nada fo
 notify-failed-input-changed = Houve um clique, um toque de tecla ou uma troca de janela durante a transferência, então nada foi colocado no app. Os arquivos foram salvos na pasta de recebidos
 notify-failed-not-accepted = O app não confirmou o recebimento dos arquivos. Eles foram salvos na pasta de recebidos. Verifique o app e, se precisar, arraste-os de novo
 notify-failed-elevated = Esta janela é executada como administrador e não aceita itens soltos. Os arquivos foram salvos na pasta de recebidos
+notify-failed-folder-gone = A pasta original não existe mais, então nada foi colocado nela. Os arquivos foram salvos na pasta de recebidos
+notify-failed-not-placed = Não foi possível colocar os arquivos na pasta original. Eles foram salvos na pasta de recebidos
+notify-failed-no-room = Não há espaço suficiente no disco dessa pasta, então não foi possível colocar os arquivos nela. Eles foram salvos na pasta de recebidos
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Aguardando o outro computador enviar…
+notify-window-received = Recebido: { $done }
+notify-window-received-of = Recebido: { $done } de { $total }
+notify-window-placing = Colocando em “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] Os arquivos não foram colocados no app: ele não os aceitou e o cursor tinha saído da posição de destino. Arraste-os de novo
-        [1] “{ $what }” não foi colocado no app: ele não o aceitou e o cursor tinha saído da posição de destino. Arraste-o de novo
-       *[other] { $count } arquivos não foram colocados no app: ele não os aceitou e o cursor tinha saído da posição de destino. Arraste-os de novo
+        [0] Os arquivos foram colocados em “{ $folder }”
+        [1] “{ $what }” foi colocado em “{ $folder }”
+       *[other] { $count } arquivos foram colocados em “{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Os arquivos não foram colocados no app: houve um clique, um toque de tecla ou uma troca de janela durante a transferência. Arraste-os de novo
-        [1] “{ $what }” não foi colocado no app: houve um clique, um toque de tecla ou uma troca de janela durante a transferência. Arraste-o de novo
-       *[other] { $count } arquivos não foram colocados no app: houve um clique, um toque de tecla ou uma troca de janela durante a transferência. Arraste-os de novo
+        [0] Os arquivos foram colocados no app
+        [1] “{ $what }” foi colocado no app
+       *[other] { $count } arquivos foram colocados no app
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Os arquivos não foram colocados no app: ele não confirmou o recebimento. Verifique o app antes de tentar de novo
-        [1] “{ $what }” não foi colocado no app: ele não confirmou o recebimento. Verifique o app antes de tentar de novo
-       *[other] { $count } arquivos não foram colocados no app: ele não confirmou o recebimento. Verifique o app antes de tentar de novo
+        [0] Os arquivos foram recebidos e colados
+        [1] “{ $what }” foi recebido e colado
+       *[other] { $count } arquivos foram recebidos e colados
     }
+notify-window-cancelled =
+    { $count ->
+        [0] O recebimento dos arquivos foi cancelado
+        [1] O recebimento de “{ $what }” foi cancelado
+       *[other] O recebimento de { $count } arquivos foi cancelado
+    }
+notify-window-cancel = Cancelar
+notify-window-reveal = Mostrar no Finder
+notify-window-close = Fechar
 
 ## Links that were left out
 

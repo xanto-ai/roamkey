@@ -286,3 +286,64 @@ description: "Windows 文件拖拽与文件粘贴 的任务清单"
 第 2 轮同时开始：T015（Opus）、T020（Sonnet）、T021+T022（Sonnet）、T023（Opus）、T028（Opus）、T031（Sonnet）
 第 3 轮同时开始：T034（Opus）、T036（Opus）、T038–T040（Sonnet）、T041+T042（Sonnet）
 ```
+
+## 修订提案 A：Mac 接收文件改为后台进行（2026-12-23）
+
+设计见 `plan.md` 的同名一节，接口见 `contracts/interfaces.md` 第 9 节。
+
+### 实现
+
+- [x] T086 [US7] `roamkey/src/file_transfer/drop.m`：桌面与访达的落点判断（9.1）
+- [x] T087 [US7] `roamkey/src/file_transfer/finder.m`：`mh_finder_drop`、`mh_finder_paste_folder`
+- [x] T088 [US9] `roamkey/src/file_transfer/window.m`：传输小窗（9.3）
+- [x] T089 `roamkey/build.rs`：编译两个新文件
+- [x] T090 [US9] `scripts/test-macos-transfer-window.m`：小窗的离屏检查
+- [x] T091 [US9] `roamkey/src/file_transfer/transfers.rs`：登记、取消、小窗管理（9.4）
+- [x] T092 [US7] `roamkey/src/file_transfer/place.rs`：放入文件夹（9.5，BUG-A4）
+- [x] T093 [US8] `roamkey/src/file_transfer/mod.rs`：粘贴流程、同时进行、退出收尾（9.6）
+- [x] T094 [US7] `roamkey/src/file_transfer/drag.rs`：拖拽流程（BUG-A1、BUG-A2）
+- [x] T095 [US7] `roamkey/src/file_transfer/drag/macos.rs`：访达落点、辅助进程入口（9.2）、保留文件
+- [x] T096 `roamkey/src/file_transfer/drag/pending.rs`：待清理清单扩大到 macOS
+- [x] T097 `roamkey/src/file_transfer/failure.rs`：三个新原因，去掉“已删除”一类
+- [x] T098 `roamkey/src/notify.rs`、`scripts/dev-instance.sh`：L11 新记录与 L13、L14（9.7）
+- [x] T099 [US9] `roamkey-i18n/locales/<语言>/notify.ftl`，18 份各改同样的键（9.8）：en、zh-Hans、zh-Hant、es、ar、id、pt-BR、fr、ja、ru、de、it、nl、pl、tr、vi、ko、hi
+- [x] T100 [US8] `roamkey-i18n/locales/<语言>/shell.ftl` 与 `build-aux/macos/<语言>.lproj/InfoPlist.strings`，同样 18 份：`macos-usage-apple-events`
+- [x] T101 [US8] `build-aux/macos-lsui-element.plist`：英文授权说明
+- [x] T102 `docs/GUIDE.md`：使用说明与限制
+- [x] T103 `DOC.md`：实现说明、L13、L14
+- [x] T104 `roamkey/CHANGELOG.md`：变更记录
+
+### 验证（写入 `acceptance.md` 第 12 节）
+
+- [x] T105 US7-1、US7-2 传输中继续操作、关掉窗口（真实访达）
+  - 状态（2026-12-24）：macOS 15.7.7 上的真实访达：每次传到一半时滚动、单击、切换程序、关掉目标窗口，33 次都到位；另有传输中按键 3 次。见 `acceptance.md` 12.4。
+- [x] T106 US7-3 与 SC-A01：三种视图、空与非空、子文件夹、桌面、外接硬盘（含 exFAT）
+  - 状态（2026-12-24）：三种视图的空与非空、子文件夹、桌面、APFS 与 exFAT 磁盘映像各 3 次，都到位。真正的移动硬盘没有测。见 12.4、12.8。
+- [x] T107 US7-4、SC-A04：断网、取消、退出各 3 次，目的地没有残留
+  - 状态（2026-12-24）：结束来源、冻结来源（代替真正断网）与取消各 3 次，接收途中 SIGINT 2 次、SIGTERM 1 次、SIGKILL 1 次，目的地都没有残留；往另一块盘复制到一半时取消、SIGTERM、SIGINT、SIGKILL 各 1 次，看得见的位置都没有残留。见 `acceptance.md` 12.2。
+- [x] T108 US8-1 按一次 ⌘V，传完自动放入（真实访达）
+  - 状态（2026-12-24）：三种视图的空与非空、分栏里选中的子文件夹、exFAT 磁盘映像共 8 项，每次只按一次，都到位。见 12.4。
+- [x] T109 US8-2 传输中又复制了别的内容
+  - 状态（2026-12-24）：本机两份实例上通过：两份都到。见 12.2。没有在真实访达上单独测。
+- [x] T110 US8-3 不允许控制访达时按原方式处理
+  - 状态（2026-12-24）：用沙盒拦下对访达的控制来模拟，按原方式处理。没有操作系统的真实弹窗。见 12.4、12.8。
+- [x] T111 US9-1、US9-2、US9-3 小窗显示进度、完成与失败，不抢键盘
+  - 状态（2026-12-24）：真实小窗：看得见、可取消、完成写明去处，最前面的程序与键盘焦点没变；失败说明在“拖进别的程序”里核对。见 12.4。
+- [ ] T112 US9-4 系统通知全部关闭时照样显示
+  - 状态（2026-12-24）：没有关掉系统设置里的全部通知来测，不改动用户的设置。Mac mini 上的验收程序不是正式应用，没有申请过通知许可，小窗照样显示；小窗不经过系统通知，由代码与“没有借系统通知”的检查得出。见 12.8。
+- [x] T113 FR-A03 其他程序没放成时文件保留
+  - 状态（2026-12-24）：其间滚动了一下：没有交给程序，文件保留，按“在访达中显示”后访达打开了那个文件夹。见 12.4。
+- [x] T114 FR-A05、FR-A06 同时传输，键鼠不停顿
+  - 状态（2026-12-24）：一次粘贴途中又复制别的并粘贴，两份都到；两份同时拖，只取消第一份，3 次都正确；传 1.5 GB 时鼠标事件最大间隔 20 毫秒（开工前 13 毫秒）。见 12.2。
+- [x] T115 边界：目的地中途被删、正在改文件名时按 ⌘V
+  - 状态（2026-12-24）：目的地中途被删、改名：本机两份实例上通过；正在改文件名时按 ⌘V：真实访达上通过。见 12.2、12.4。
+- [x] T116 SC-A02 1 GB 拖拽与粘贴各 5 次
+  - 状态（2026-12-24）：真实访达上拖拽、粘贴各 5 次，都到位且内容一致。见 12.4。
+- [x] T117 FR-A08、SC-A05 Windows 与 Linux 的编译检查与测试；打包机测试与新旧版本互传
+  - 状态（2026-12-24）：三种 Windows 编译检查与 Linux clippy 没有新增告警；Linux 与 Windows 的失败项都属于长文字剪贴板任务（006）；打包机互传 46、33、40 项全过；合并到最新提交后重测 40、33、40 项全过，两种系统的单元测试没有失败。见 12.1、12.3。
+- [x] T118 全部检查与基线对比
+  - 状态（2026-12-24）：见 12.1。
+- [x] T119 未参与实施者只读复核
+  - 状态（2026-12-24）：三轮，都没有必须先改的；建议与说法超出证据之处已处理。见 `acceptance.md` 12.7。
+- [x] T120 提交前扫描真实设备信息；只提交自己的改动
+  - 状态（2026-12-24）：扫描没有命中；提交只含本任务的改动，不含长文字剪贴板。

@@ -326,3 +326,71 @@ D15 于 2026-12-21 收窄为与 spec 135 行一致：托管推导不改写用户
 ### 主 Agent 已确认的实现取舍
 
 - （2026-12-21 主 Agent 确认，按文档现写法实现，不改协议）D15 收窄时发现一处实现上的缺口：Windows → Mac 粘贴时，Mac 接收端分不清链接条目来自 Windows 还是 Mac（文件公告与文件流都不带来源，中转时直接上游是主控端），所以"跳过并通知"放在 Windows 来源端做——打包时不放进链接，"有 N 个链接没有发出"出现在 Windows 屏幕上，Mac 接收端不另外提示。若要求通知出现在 Mac 接收端，需要在文件公告或文件流里加来源系统或链接数，属于协议序列化变更（要升版本、照顾旧版本），本 feature 不做；用户在意通知出现在哪台电脑上时，作为后续事项另行安排。详见 research R09 第 8 条。
+
+## 修订提案 A 的设计：Mac 接收文件改为后台进行（2026-12-23）
+
+需求见 `spec.md` 的“修订提案 A”，试验依据见 `.specify/discovery/async-file-transfer/discovery.md`，接口见 `contracts/interfaces.md` 第 9 节。
+
+### 做法
+
+1. **拖拽**：松手后先按原方法认文件夹；认不出、但那里属于访达时，向访达投递一个只用来问路的文件承诺，拿到目的地后答复“取消”，访达不会留下任何东西。之后按“文件夹”处理。访达不收时，文件收完后保留在接收文件夹。
+2. **粘贴**：拦下 ⌘V 后，由辅助进程依次判断：最前面的是不是访达、是不是正在输入文字、有没有控制访达的许可、现在粘贴会放到哪里。得到文件夹就按“文件夹”处理；其余情形走原来的流程。询问许可时先开始下载，用户点了允许仍放进该文件夹。
+3. **放入文件夹**（两种来源共用）：先收进漫键的缓存；同一块盘直接改名放入；不同的盘先复制到系统提供的同盘临时目录（`NSItemReplacementDirectory`），再改名放入。exFAT 不支持“排他改名”，改为进程内加锁、确认没有同名后再改名。放入之前用户可以取消，开始改名后不能。
+4. **没放成**：目的地不在了、中途没了权限或空间，已收完的文件留在接收文件夹，小窗提供“在访达中显示”。
+5. **拖进其他程序**：流程不变，没放成时由删除改为保留。
+6. **小窗**：由辅助进程显示，后台通过管道告诉它每一行的内容，它把点击传回来。文字全部由后台翻译好再传。它起不来时退回原来的系统通知。
+7. **退出**：后台收到退出信号后先取消全部传输，最多等 2 秒收尾；异常退出留下的临时目录在下次启动时清理（沿用 Windows 已有的待清理清单）。
+
+### 兼容 Windows 与 Linux
+
+- 新代码只在 macOS 上编译，用模块级条件编译；通信格式、能力位、版本号都不变。
+- 通用代码里会变的只有三处，Windows 与 Linux 的分支保持原行为：同时只允许一个粘贴下载、15 秒规则、50 MB 开始提示。
+- 每轮用本机的 Windows 交叉检查和一台临时 Linux 虚拟机（Debian 13）编译、检查并跑测试；最后在 Windows 打包机上跑文件传输测试并与 Mac 互传。
+
+### 作者文件
+
+```text
+roamkey/build.rs                                     改  编译新增的两个 .m 文件
+roamkey/src/file_transfer/drop.m                     改  桌面与访达的落点判断；拖进程序的部分不变
+roamkey/src/file_transfer/finder.m                   新  问访达目的地（拖拽、粘贴）
+roamkey/src/file_transfer/window.m                   新  传输小窗
+roamkey/src/file_transfer/transfers.rs               新  传输登记、取消、小窗的管理
+roamkey/src/file_transfer/place.rs                   新  放入文件夹（跨盘复制、exFAT）
+roamkey/src/file_transfer/paste.rs                   新  macOS 的粘贴流程
+roamkey/src/file_transfer/mod.rs                     改  粘贴流程、同时进行、退出
+roamkey/src/file_transfer/drag.rs                    改  拖拽流程
+roamkey/src/file_transfer/drag/macos.rs              改  访达落点、辅助进程入口、保留文件
+roamkey/src/file_transfer/drag/pending.rs            改  待清理清单扩大到 macOS
+roamkey/src/file_transfer/drag/windows.rs            改  只接收从 drag.rs 搬来的放入代码与测试，行为不变
+roamkey/src/service.rs                               改  macOS 退出时先取消传输
+roamkey/src/file_transfer/failure.rs                 改  三个新原因；去掉“已删除”一类
+roamkey/src/notify.rs                                改  L11 新增记录
+scripts/dev-instance.sh                              改  传入 L13、L14
+roamkey-i18n/glossary.toml                           改  “访达”一词的译法
+roamkey-i18n/locales/<18 种语言>/notify.ftl          改  小窗文字
+roamkey-i18n/locales/<18 种语言>/shell.ftl           改  控制访达的授权说明
+build-aux/macos/<18 种语言>.lproj/InfoPlist.strings  改  同上
+build-aux/macos-lsui-element.plist                   改  同上
+scripts/test-macos-transfer-window.m                 新  小窗的离屏检查
+docs/GUIDE.md、DOC.md、roamkey/CHANGELOG.md          改  使用说明、实现说明、变更记录
+```
+
+### 编排
+
+| 工作包 | 文件 | 执行者 | 任务 |
+| --- | --- | --- | --- |
+| A1 系统界面部分 | 三个 `.m`、`build.rs`、`scripts/test-macos-transfer-window.m` | Opus | T086–T090 |
+| A2 传输流程 | `roamkey/src/` 下的 Rust 文件 | Opus | T091–T098 |
+| A3 文字与授权说明 | `roamkey-i18n/locales/`、`build-aux/` | Sonnet | T099–T101 |
+| 文档、集成、真机验收、提交 | 本目录、`docs/GUIDE.md`、`DOC.md`、`roamkey/CHANGELOG.md` | 主 Agent | T102 起 |
+| 只读复核 | 全部改动与验收记录 | Opus（未参与实施） | T119 |
+
+三个工作包文件不重叠，按第 9 节的接口同时进行。工作区里还有长文字剪贴板（006）未提交的改动，与 A2、A3 在同一批文件里：只加自己的改动，不动、不提交对方的。
+
+### 风险
+
+| 风险 | 应对 |
+| --- | --- |
+| 答复“取消”后没有写入目的地的许可 | 真机用正式签名的程序测；不行就保持承诺，放好后再答复（已试通） |
+| 小窗抢走键盘输入或挡住落点 | 不激活的面板；拖影显示期间不挡鼠标 |
+| 用户第一次粘贴时不允许控制访达 | 走原来的流程，不反复询问 |

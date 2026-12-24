@@ -3,6 +3,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <QuartzCore/QuartzCore.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <libproc.h>
 
 // 使用 Quartz 全局坐标，不假设主屏位于整个桌面的左上角。
 static NSPoint cocoaPoint(CGPoint p) {
@@ -27,7 +28,43 @@ static NSString *directory(id value) {
     return url.path;
 }
 
+// 后台、图形界面和各个辅助进程是同一个程序文件。
+static BOOL sameProgram(pid_t pid) {
+    char own[PROC_PIDPATHINFO_MAXSIZE], other[PROC_PIDPATHINFO_MAXSIZE];
+    return proc_pidpath(getpid(), own, sizeof own) > 0 &&
+           proc_pidpath(pid, other, sizeof other) > 0 && !strcmp(own, other);
+}
+
+// 落点处接收鼠标的窗口。传输小窗可能正好盖住落点：请它在本进程结束前不接鼠标（见 window.m），
+// 最多等半秒。wanted 是预期的窗口号，命中它就不必再查。
+NSInteger mh_window_at(NSPoint point, int64_t wanted) {
+    NSInteger hit = [NSWindow windowNumberAtPoint:point belowWindowWithWindowNumber:0];
+    for (int i = 0; i < 25 && hit > 0 && hit != wanted; ++i) {
+        NSArray *info = CFBridgingRelease(CGWindowListCopyWindowInfo(
+            kCGWindowListOptionIncludingWindow, (CGWindowID)hit));
+        NSDictionary *found = info.firstObject;
+        if (!sameProgram([found[(__bridge NSString *)kCGWindowOwnerPID] intValue]) ||
+            [found[(__bridge NSString *)kCGWindowLayer] integerValue] <= NSFloatingWindowLevel) break;
+        if (!i) [NSDistributedNotificationCenter.defaultCenter
+            postNotificationName:@"RoamKeyFileDropStarting" object:@(getpid()).stringValue
+            userInfo:nil deliverImmediately:YES];
+        usleep(20000);
+        hit = [NSWindow windowNumberAtPoint:point belowWindowWithWindowNumber:0];
+    }
+    return hit;
+}
+
+// 桌面图标所在的窗口属于访达。守护进程里按应用标识查进程可能过时，窗口服务总是准确的。
+static pid_t desktopOwner(void) {
+    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
+    for (NSDictionary *info in windows)
+        if ([info[(__bridge NSString *)kCGWindowLayer] integerValue] == CGWindowLevelForKey(kCGDesktopIconWindowLevelKey))
+            return [info[(__bridge NSString *)kCGWindowOwnerPID] intValue];
+    return 0;
+}
+
 // Finder 的落点在松开时固定。只解析本机辅助功能树，不接受网络指定的目录。
+// 访达窗口可能不提供文件夹。返回访达的进程号和窗口号（桌面是 0），由 mh_finder_drop 去问。
 char *mh_drop_target(double x, double y, int *pid, int64_t *window) {
     @autoreleasepool {
         // 网页渲染视图不一定实现辅助功能命中测试。用窗口服务固定实际接收者。
@@ -53,6 +90,8 @@ char *mh_drop_target(double x, double y, int *pid, int64_t *window) {
             *window = number;
             return NULL;
         }
+        // 走到这里时，窗口服务说落点属于访达，或者那里没有窗口（桌面）。
+        pid_t front = app ? owner : 0;
         AXUIElementRef system = AXUIElementCreateSystemWide();
         AXUIElementSetMessagingTimeout(system, 0.4);
         AXUIElementRef hit = NULL;
@@ -60,27 +99,38 @@ char *mh_drop_target(double x, double y, int *pid, int64_t *window) {
         CFRelease(system);
         if (err != kAXErrorSuccess || !hit) {
             NSLog(@"cannot read the drop position, accessibility error %d", err);
+            *pid = number ? front : desktopOwner();
+            *window = number;
             return NULL;
         }
         id item = CFBridgingRelease(hit);
         AXUIElementGetPid((__bridge AXUIElementRef)item, &owner);
+        // 挡在上面的传输小窗不是落点。
+        if (owner != getpid() && sameProgram(owner)) {
+            *pid = number ? front : desktopOwner();
+            *window = number;
+            return NULL;
+        }
         app = [NSRunningApplication runningApplicationWithProcessIdentifier:owner];
         if (!app || owner == getpid()) return NULL;
         if ([app.bundleIdentifier isEqualToString:@"com.apple.finder"]) {
             id win = attribute((__bridge AXUIElementRef)item, kAXWindowAttribute);
-            BOOL desktop = NO;
+            BOOL desktop = NO, unknown = NO;
             for (int i = 0; item && i < 12; ++i) {
                 AXUIElementRef ref = (__bridge AXUIElementRef)item;
                 NSString *role = attribute(ref, kAXRoleAttribute);
                 if ([role isEqualToString:@"AXWindow"]) { win = item; break; }
                 if ([role isEqualToString:@"AXScrollArea"] || [role isEqualToString:@"AXList"])
                     desktop = YES;
-                NSString *path = directory(attribute(ref, kAXURLAttribute));
+                id url = attribute(ref, kAXURLAttribute);
+                NSString *path = directory(url);
                 if (path) return strdup(path.fileSystemRepresentation);
+                // 桌面上的磁盘和叠放没有网址，不能当作松手在桌面空白处。
+                if (!url && [role isEqualToString:@"AXImage"]) unknown = YES;
                 item = attribute(ref, kAXParentAttribute);
             }
             NSString *path = win ? directory(attribute((__bridge AXUIElementRef)win, kAXDocumentAttribute)) : nil;
-            if (number == 0 && desktop && !path)
+            if (number == 0 && desktop && !unknown && !path)
                 path = [NSFileManager.defaultManager URLsForDirectory:NSDesktopDirectory inDomains:NSUserDomainMask].firstObject.path;
             if (path) return strdup(path.fileSystemRepresentation);
         }
@@ -140,7 +190,7 @@ int mh_native_drop(const char *folder, double x, double y, int pid, int64_t wind
         int64_t number = 0;
         char *changed = mh_drop_target(x,y,&owner,&number);
         if (changed) { free(changed); return 4; }
-        NSInteger hit = [NSWindow windowNumberAtPoint:point belowWindowWithWindowNumber:0];
+        NSInteger hit = mh_window_at(point, window);
         if (owner != pid || number != window || number <= 0 || hit != number)
             return 4;
         NSWindow *panel = [[NSWindow alloc] initWithContentRect:NSMakeRect(point.x-16,point.y-16,32,32)

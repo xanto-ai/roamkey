@@ -572,3 +572,122 @@ drop                            # 松手：带着文件时发 FileDrop；没有�
 6. 完整清单不论是否截断都写进 `info` 日志，每项一行"原相对路径 → 新相对路径"。
 
 通知里出现的名字与电脑名都来自本机或已授权的对端；Windows 气泡是纯文本，不需要转义；macOS 沿用 `osascript` 的参数传递（不拼进脚本）。
+
+## 9. 修订提案 A：Mac 接收文件改为后台进行
+
+只有 macOS 使用。第 9 节与前面各节不一致时，在 macOS 上以本节为准。
+
+### 9.1 C 接口（`finder.m`、`window.m`，由 `drag/macos.rs` 声明）
+
+```c
+// 在松手处向访达投递一个问路用的文件承诺。返回 0 时 *dir 是 strdup 的文件夹路径。
+// 访达给出目的地后答复 NSUserCancelledError，访达不留下任何东西。
+// 返回码与 mh_native_drop 同义：1 启动失败，2 物理左键按着，3 访达不收，4 窗口变了，5 超时（4 秒）。
+// window 为 0 表示桌面。拖动期间的点击、按键、滚动不影响结果。
+int mh_finder_drop(double x, double y, int pid, int64_t window, char **dir);
+
+// 现在在访达里粘贴会放到哪里。0 成功；1 最前面的不是访达；2 正在输入文字；
+// 3 用户不允许控制访达；4 那里不是磁盘上的文件夹；5 其他错误。
+// 尚未决定许可时会弹出系统询问并等待用户回答；在弹出之前先调用 asking()。
+// 等待回答期间最前面的访达窗口或文件夹换了，返回 5：目的地以按键时为准。
+int mh_finder_paste_folder(void (*asking)(void), char **dir);
+
+// 传输小窗。从标准输入逐行读 9.3 的消息，向标准输出逐行写用户的操作；标准输入关闭时返回。
+int mh_transfer_window(void);
+```
+
+`mh_drop_target`：落点属于访达（含桌面）而认不出文件夹时，仍返回访达的 pid 与窗口号，桌面的窗口号为 0；其余不变。
+
+磁盘重名：访达用磁盘名表示粘贴位置，外接硬盘可能与系统的隐藏卷同名（如 Data）。`mh_finder_paste_folder` 以最前面窗口的真实路径为准；位置不在该窗口里、磁盘名又不唯一时返回 4，不猜。
+
+小窗盖住落点：投递用的辅助进程发出系统内的分布式通知 `RoamKeyFileDropStarting`（内容是自己的进程号），小窗在该进程结束前不接鼠标。
+
+### 9.2 辅助进程
+
+`<程序> --roamkey-native-drop` 之后的第一个参数：
+
+| 参数 | 标准输出 | 退出码 |
+| --- | --- | --- |
+| `--finder-drop <x> <y> <pid> <window>` | 成功时是文件夹路径的原始字节，无换行 | 同 `mh_finder_drop` |
+| `--finder-paste` | 需要询问用户时先写一个 `0x00` 字节；成功时再写路径原始字节 | 同 `mh_finder_paste_folder` |
+| `--transfers` | 9.3 的操作 | 0 |
+
+辅助进程与后台同属一个应用，系统授权记在漫键名下。
+
+### 9.3 小窗的消息（每行一个 JSON 对象，UTF-8）
+
+后台 → 小窗：
+
+```json
+{"op":"set","id":1,"state":"running","title":"正在接收…","detail":"已收到 120 MB，共 707 MB","fraction":0.17,"actions":[{"key":"cancel","label":"取消"}],"ttl":null,"rtl":false}
+{"op":"remove","id":1}
+```
+
+- `state`：`running`、`done`、`info`、`failed`；决定图标。`fraction` 为 `null` 且 `running` 时显示不定进度条，其他状态不显示进度条。
+- `ttl`：秒；到时间由小窗移除该行并回报 `close`，鼠标停在上面时暂停计时。`null` 表示一直显示。
+- 同一 `id` 再次 `set` 是更新，不闪动、不改变顺序。
+
+小窗 → 后台：`{"id":1,"action":"cancel"}`，`action` 为 `cancel`、`reveal`、`close`。
+
+显示规则：主屏幕（有菜单栏的屏幕）右上角，新的一行在下面，最多同时显示 5 行，其余排队。超过 5 行时先选进行中的（`running`），再选会自己消失的结果（`done`、`info`），最后是一直留着的失败，各按出现顺序；选出的行仍按出现的先后排列。让出位置的行回到排队，排队时 `ttl` 不计时，再次显示后走完剩余时间。不成为键盘焦点，不激活程序，不出现在程序切换器和“程序坞”；所有桌面空间与全屏程序上都可见。支持深浅色、从右到左的文字和旁白朗读。标题最多 2 行、说明最多 6 行（18 种语言里最长的说明需要 5 行），过长时中间省略。标题与按钮不换行；说明里的换行保留，附加说明各占一行。
+
+### 9.4 后台一侧（`transfers.rs`）
+
+- 每次传输登记一行：来源电脑、内容、总大小（拖拽没有）、取消标志。运行满 1 秒才显示；每秒最多更新 4 次。
+- 完成：显示过才给出“已放到…”，6 秒后消失，带“在访达中显示”。没有显示过就直接移除，但有改名、跳过链接等需要告知的内容时照样显示。
+- 粘贴不走文件夹、由漫键自动重放了 ⌘V：显示过才给出“已收到并粘贴”（`notify-window-pasted`），6 秒后消失，带“在访达中显示”（指向缓存里的文件）。没有显示过的处理同上。不区分目标是哪个程序；“已放入应用”只用于拖拽。
+- 失败：一律显示，直到用户关闭；文件被保留时带“在访达中显示”。取消：显示“已取消”，3 秒。
+- 需要再按一次 ⌘V：`info`，30 秒。
+- 附加说明（改名、跳过链接）写在说明里：失败和“再按一次”时接在正文后面另起一行，其他结果时单独作为说明。文件没能放进文件夹但保留下来时也要说明。
+- 第一行出现时启动小窗进程，没有行时关闭它的标准输入。异常退出时重启并重发全部行；10 秒内连续失败 3 次后改用 `notify()`，直到后台重启。
+- 点“在访达中显示”执行 `/usr/bin/open -R`。
+- 测试实例（L09、dummy 采集、测试输出）不启动小窗，除非设置了 L13。
+- 本节只管文件。长文字剪贴板（006）的通知不变。
+- 拖拽不再有 1 小时的总时限：用户能看到进度，也能取消；连接没有动静仍按原有的空闲时限断开。Windows 的总时限不变。
+
+### 9.5 放入文件夹（`place.rs`）
+
+`place(roots, dir)`：逐项放入，返回没有放入的项。先 `renamex_np(RENAME_EXCL)`；`EXDEV` 时用 `/bin/cp -Rp`（不带 `-c`：macOS 15 上跨盘克隆会直接失败，不会改用普通复制）复制到目标盘的 `NSItemReplacementDirectory`（其中的 `.roamkey-` 目录登记到待清理清单）再改名；`ENOTSUP` 时在进程内的锁下确认没有同名（`symlink_metadata`）再 `rename`。同名时沿用现有的加序号规则。
+
+- 开始接收之前检查目的地存在且可写（`access(W_OK)`），不可写立即失败，不收数据。
+- 收完之后目的地不存在：`Reason::FolderGone`；目标盘空间不足：`Reason::NoRoom`（类别 `no_space`，FR-020）；其他放不进去的情形：`Reason::NotPlaced`。三者都保留文件（`failure::files_kept` 为真）。
+- 复制期间可以取消；第一项开始改名后不能。
+- 粘贴的文件在放入之前先整个移到接收文件夹的 `.roamkey-` 目录，与拖拽相同：下载缓存在下次启动时会清空，接收文件夹不会。这一步失败（例如系统盘刚好写满）时按“没有收到”处理，下载的内容删掉，来源不受影响。
+- 第一项开始改名之前，把所在的 `.roamkey-` 目录从待清理清单移除并把修改时间改为当前，此后程序无论怎样结束，剩下的文件都保留一天。全部放完或已取消时立即删除该目录。放入一旦开始就由后台线程做完，不因等待它的任务结束而中断。
+- 清理接收文件夹时跳过本进程正在使用的目录（待清理清单里登记的）；“保留一天”从收完、决定保留时算起。Windows 相同。
+
+### 9.6 粘贴
+
+- `ClipboardTarget::System` 才询问访达；L14 设置时直接用它给的目录。
+- 辅助进程在 1.5 秒内答复了文件夹：走 9.5，不写剪贴板、不重放按键，公告保持有效，下次 ⌘V 重新传。
+- 1.5 秒内没有答复：先下载到缓存；下载完成后若仍在等用户回答，继续等到有结果或辅助进程退出，期间不重放按键。答复了文件夹走 9.5，否则写剪贴板并提示再按一次。
+- 其他答复：原流程（15 秒内自动粘贴，超过则提示）。
+- 走文件夹时，之后复制了别的内容不影响这一次。走原流程时仍按 `claim` 判断。
+- 同一公告正往同一文件夹传时忽略再次请求（A-D5）。原流程：macOS 上按公告分别判断是否正在下载，Windows 仍是同时只有一个。清理旧的暂存目录时跳过正在使用的。
+
+### 9.7 L11 新增的记录与新的测试接缝
+
+- `drop_target` 的 `target` 新增 `finder`；新增 `paste_target`（`target`：`finder`、`not_finder`、`editing`、`denied`、`no_folder`、`error`、`test_dir`）；新增 `cancelled`。`failed` 的 `reason` 新增 `folder_gone`、`not_placed`、`no_room`。
+- L13 `ROAMKEY_TEST_TRANSFER_WINDOW`：用这个程序代替小窗进程，收发 9.3 的消息。
+- L14 `ROAMKEY_TEST_PASTE_DIR`：把这个目录当作访达答复的文件夹。
+- `scripts/dev-instance.sh` 原样传 L13、L14。
+
+### 9.8 新的文字（`notify.ftl`；带 `count` 的沿用现有三种写法）
+
+| 键 | 中文 |
+| --- | --- |
+| `notify-window-waiting` | 正在等待另一台电脑发送… |
+| `notify-window-received` | 已收到 { $done } |
+| `notify-window-received-of` | 已收到 { $done }，共 { $total } |
+| `notify-window-placing` | 正在放入“{ $folder }”… |
+| `notify-window-done-folder`（`count`、`what`、`folder`） | “{ $what }”已放到“{ $folder }” |
+| `notify-window-done-app`（`count`、`what`） | “{ $what }”已放入应用 |
+| `notify-window-pasted`（`count`、`what`） | “{ $what }”已收到并粘贴 |
+| `notify-window-cancelled`（`count`、`what`） | 已取消接收“{ $what }” |
+| `notify-window-cancel`、`-reveal`、`-close` | 取消、在访达中显示、关闭 |
+| `notify-failed-folder-gone` | 原来的文件夹不在了，没有放进去。文件已保存到接收文件夹 |
+| `notify-failed-not-placed` | 没能放进原来的文件夹。文件已保存到接收文件夹 |
+| `notify-failed-no-room` | 那个文件夹所在的磁盘空间不足，没能放进去。文件已保存到接收文件夹 |
+| `macos-usage-apple-events`（`shell.ftl`） | 漫键要向访达询问当前打开的是哪个文件夹，才能把粘贴的文件放进去；还要知道你正在使用哪个应用。 |
+
+标题沿用 `notify-receiving` 一组。删除 `notify-discarded-` 开头的三个键。

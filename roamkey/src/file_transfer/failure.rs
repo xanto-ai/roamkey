@@ -27,8 +27,7 @@ pub(crate) enum FailureKind {
 /// Explicit cause, taking priority over the error itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reason {
-    /// Only the Windows helper reports this and `TargetElevated`.
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     CannotDropHere,
     // Drags only exist on macOS and Windows.
     #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
@@ -37,6 +36,7 @@ pub(crate) enum Reason {
     MovedAway,
     #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     InputChanged,
+    /// Only the Windows helper reports this.
     #[cfg_attr(not(windows), allow(dead_code))]
     TargetElevated,
     PathTooLong,
@@ -53,18 +53,33 @@ pub(crate) enum Reason {
     /// or sending files to it is off; maps to `FailureKind::Other`.
     #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     NotSent,
+    /// The folder the files were meant for is gone, or its disk is; maps to
+    /// `FailureKind::Other`. Only macOS receives into its own folder first.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    FolderGone,
+    /// The files arrived but don't go into their folder; maps to
+    /// `FailureKind::Other`.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    NotPlaced,
+    /// Like `NotPlaced`, because the disk of that folder is full.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    NoRoom,
 }
 
 impl Reason {
-    /// Whether a drop that fails for this reason leaves the files in the
-    /// receive folder, unless it is reported through [`discarded`].
+    /// Whether a transfer that fails for this reason leaves the files in the
+    /// receive folder.
+    #[cfg(any(target_os = "macos", windows, test))]
     fn keeps_files(self) -> bool {
         match self {
             Self::CannotDropHere
             | Self::NotAccepted
             | Self::MovedAway
             | Self::InputChanged
-            | Self::TargetElevated => true,
+            | Self::TargetElevated
+            | Self::FolderGone
+            | Self::NotPlaced
+            | Self::NoRoom => true,
             Self::PathTooLong
             | Self::ContainsLink
             | Self::PeerRefused
@@ -85,9 +100,13 @@ impl Reason {
             // The user moved or typed during delivery. Not `Interrupted`:
             // std and tokio read/write loops retry that kind silently, which
             // would swallow the error.
-            Self::MovedAway | Self::InputChanged | Self::ReturnLost | Self::NotSent => {
-                io::ErrorKind::Other
-            }
+            Self::MovedAway
+            | Self::InputChanged
+            | Self::ReturnLost
+            | Self::NotSent
+            | Self::FolderGone
+            | Self::NotPlaced => io::ErrorKind::Other,
+            Self::NoRoom => io::ErrorKind::StorageFull,
             // Names that cannot be represented locally: bad input data.
             Self::PathTooLong => io::ErrorKind::InvalidInput,
             Self::ContainsLink => io::ErrorKind::InvalidData,
@@ -104,9 +123,13 @@ impl Reason {
             Self::NotAccepted => FailureKind::NotAccepted,
             Self::TargetElevated => FailureKind::TargetElevated,
             Self::PathTooLong => FailureKind::PathTooLong,
-            Self::ContainsLink | Self::PeerRefused | Self::ReturnLost | Self::NotSent => {
-                FailureKind::Other
-            }
+            Self::NoRoom => FailureKind::NoSpace,
+            Self::ContainsLink
+            | Self::PeerRefused
+            | Self::ReturnLost
+            | Self::NotSent
+            | Self::FolderGone
+            | Self::NotPlaced => FailureKind::Other,
         }
     }
 }
@@ -124,6 +147,9 @@ impl fmt::Display for Reason {
             Self::PeerRefused => "peer does not send files to this device",
             Self::ReturnLost => "files dragged back were lost on the way",
             Self::NotSent => "target computer is not connected or not allowed to get files",
+            Self::FolderGone => "the destination folder no longer exists",
+            Self::NotPlaced => "cannot put the files into the destination folder",
+            Self::NoRoom => "not enough space on the disk of the destination folder",
         };
         f.write_str(text)
     }
@@ -131,14 +157,11 @@ impl fmt::Display for Reason {
 
 /// Custom `io::Error` payload carrying a [`Reason`].
 #[derive(Debug)]
-struct ReasonError {
-    reason: Reason,
-    files_kept: bool,
-}
+struct ReasonError(Reason);
 
 impl fmt::Display for ReasonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.reason.fmt(f)
+        self.0.fmt(f)
     }
 }
 
@@ -147,18 +170,7 @@ impl std::error::Error for ReasonError {}
 /// Wrap an explicit reason in an `io::Error`. For reasons why files could
 /// not be handed over, it also states that they are in the receive folder.
 pub(crate) fn error(reason: Reason) -> io::Error {
-    wrap(reason, reason.keeps_files())
-}
-
-/// Like [`error`], but the files are not kept anywhere.
-#[cfg(any(target_os = "macos", test))]
-pub(crate) fn discarded(reason: Reason) -> io::Error {
-    wrap(reason, false)
-}
-
-fn wrap(reason: Reason, files_kept: bool) -> io::Error {
-    let payload = ReasonError { reason, files_kept };
-    io::Error::new(reason.error_kind(), payload)
+    io::Error::new(reason.error_kind(), ReasonError(reason))
 }
 
 /// Errors wrapped by callers (`io::Error::other(inner)`, `tempfile`'s path
@@ -186,17 +198,15 @@ fn chain(e: &io::Error) -> Vec<&(dyn std::error::Error + 'static)> {
 /// Recover the explicit reason from an error built by [`error`], also when
 /// it was wrapped by another error on the way up.
 pub(crate) fn reason_of(e: &io::Error) -> Option<Reason> {
-    payload(e).map(|p| p.reason)
+    let mut chain = chain(e).into_iter();
+    chain.find_map(|c| c.downcast_ref::<ReasonError>().map(|e| e.0))
 }
 
 /// Whether the user is told that the files are in the receive folder. They
 /// must stay there then, and must not in any other case.
+#[cfg(any(target_os = "macos", windows, test))]
 pub(crate) fn files_kept(e: &io::Error) -> bool {
-    payload(e).is_some_and(|p| p.files_kept)
-}
-
-fn payload(e: &io::Error) -> Option<&ReasonError> {
-    chain(e).into_iter().find_map(|c| c.downcast_ref())
+    reason_of(e).is_some_and(Reason::keeps_files)
 }
 
 /// Which system's numbering a raw OS error code uses. The same number means
@@ -316,6 +326,9 @@ impl Reason {
             Self::PeerRefused => "peer_refused",
             Self::ReturnLost => "return_lost",
             Self::NotSent => "not_sent",
+            Self::FolderGone => "folder_gone",
+            Self::NotPlaced => "not_placed",
+            Self::NoRoom => "no_room",
         }
     }
 }
@@ -350,7 +363,7 @@ pub(crate) enum Subject {
 
 impl Subject {
     /// The variables of a message that branches on `$count`.
-    fn args(&self) -> FluentArgs<'_> {
+    pub(super) fn args(&self) -> FluentArgs<'_> {
         let mut args = FluentArgs::new();
         let count = match self {
             Self::Unknown => 0,
@@ -365,30 +378,14 @@ impl Subject {
     }
 }
 
-fn text(lang: Language, key: &str, args: FluentArgs) -> String {
+pub(super) fn text(lang: Language, key: &str, args: FluentArgs) -> String {
     translate_in(lang, key, Some(&args))
 }
 
 /// Notice for the failed transfer `e`. `peer` is the display name of the
 /// other computer, empty if unknown.
 pub(crate) fn failure_text(e: &io::Error, peer: &str, subject: &Subject, lang: Language) -> String {
-    let reason = reason_of(e);
-    if !files_kept(e) {
-        if let Some(key) = reason.and_then(discarded_key) {
-            return text(lang, key, subject.args());
-        }
-    }
-    text_for(classify(e), reason, peer, subject, lang)
-}
-
-/// Texts for drops on an app whose files are gone afterwards (macOS).
-fn discarded_key(reason: Reason) -> Option<&'static str> {
-    match reason {
-        Reason::MovedAway => Some("notify-discarded-moved-away"),
-        Reason::InputChanged => Some("notify-discarded-input-changed"),
-        Reason::NotAccepted => Some("notify-discarded-not-accepted"),
-        _ => None,
-    }
+    text_for(classify(e), reason_of(e), peer, subject, lang)
 }
 
 fn text_for(
@@ -406,6 +403,7 @@ fn text_for(
             ];
             return peer_text(lang, keys, peer, subject.args());
         }
+        (FailureKind::NoSpace, Some(Reason::NoRoom)) => "notify-failed-no-room",
         (FailureKind::NoSpace, _) => "notify-failed-no-space",
         (FailureKind::NotWritable, _) => "notify-failed-not-writable",
         (FailureKind::CannotDropHere, Some(Reason::MovedAway)) => "notify-failed-moved-away",
@@ -416,6 +414,8 @@ fn text_for(
         (FailureKind::PathTooLong, _) => "notify-failed-path-too-long",
         (FailureKind::Other, Some(Reason::ContainsLink)) => "notify-failed-contains-link",
         (FailureKind::Other, Some(Reason::ReturnLost)) => "notify-failed-return-lost",
+        (FailureKind::Other, Some(Reason::FolderGone)) => "notify-failed-folder-gone",
+        (FailureKind::Other, Some(Reason::NotPlaced)) => "notify-failed-not-placed",
         (FailureKind::Other, Some(Reason::NotSent)) => {
             let keys = ["notify-failed-not-sent", "notify-failed-not-sent-no-name"];
             return peer_text(lang, keys, peer, subject.args());
@@ -425,7 +425,7 @@ fn text_for(
     text(lang, key, subject.args())
 }
 
-fn size_text(bytes: u64) -> String {
+pub(super) fn size_text(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if bytes < 1024 {
         return format!("{bytes} B");
@@ -591,7 +591,7 @@ mod tests {
     use super::*;
     use roamkey_i18n::Language::En;
 
-    const ALL: [(Reason, io::ErrorKind, FailureKind); 10] = [
+    const ALL: [(Reason, io::ErrorKind, FailureKind); 13] = [
         (
             Reason::CannotDropHere,
             io::ErrorKind::PermissionDenied,
@@ -634,6 +634,13 @@ mod tests {
         ),
         (Reason::ReturnLost, io::ErrorKind::Other, FailureKind::Other),
         (Reason::NotSent, io::ErrorKind::Other, FailureKind::Other),
+        (Reason::FolderGone, io::ErrorKind::Other, FailureKind::Other),
+        (Reason::NotPlaced, io::ErrorKind::Other, FailureKind::Other),
+        (
+            Reason::NoRoom,
+            io::ErrorKind::StorageFull,
+            FailureKind::NoSpace,
+        ),
     ];
 
     #[test]
@@ -800,9 +807,7 @@ mod tests {
             io::ErrorKind::PermissionDenied,
             io::ErrorKind::Other,
         ];
-        let errors = (ALL.iter().map(|(r, ..)| error(*r)))
-            .chain(ALL.iter().map(|(r, ..)| discarded(*r)))
-            .chain(kinds.map(io::Error::from));
+        let errors = (ALL.iter().map(|(r, ..)| error(*r))).chain(kinds.map(io::Error::from));
         let mut texts: Vec<String> = errors
             .map(|e| failure_text(&e, peer, subject, lang))
             .collect();
@@ -823,9 +828,9 @@ mod tests {
         "A click, key press or window change happened during the transfer, so nothing was put into the app. The files were saved to the receive folder",
         "This window runs as administrator and can't take a drop. The files were saved to the receive folder",
         "Can't drop into this folder: no permission to write there",
-        "Did not put WHAT into the app: the app did not confirm receiving THEM. Check the app before you try again",
-        "Did not put WHAT into the app: the app did not take THEM, and the cursor had left the drop position. Drag THEM in again",
-        "Did not put WHAT into the app: a click, key press or window change happened during the transfer. Drag THEM in again",
+        "The original folder no longer exists, so nothing was put into it. The files were saved to the receive folder",
+        "The files could not be put into the original folder. They were saved to the receive folder",
+        "There is not enough space on the disk of that folder, so the files could not be put into it. They were saved to the receive folder",
         "Did not receive WHAT: the destination path is too long",
         "Did not transfer WHAT: THEY symbolic links, which dragging can't carry. Use copy and paste instead",
         "Did not receive WHAT: see the RoamKey log for details",
@@ -842,33 +847,29 @@ mod tests {
 
     #[test]
     fn english_notices_match_the_expected_texts() {
-        // Wording that follows the number: what, them, they + verb, paste-ready.
-        for (subject, what, them, they, ready) in [
+        // Wording that follows the number: what, they + verb, paste-ready.
+        for (subject, what, they, ready) in [
             (
                 Subject::Unknown,
                 "the files",
-                "them",
                 "they contain",
                 "The files are ready. Press paste again to paste them",
             ),
             (
                 named(),
                 "\u{201c}a.txt\u{201d}",
-                "it",
                 "it contains",
                 "\u{201c}a.txt\u{201d} is ready. Press paste again to paste it",
             ),
             (
                 Subject::Count(2),
                 "2 items",
-                "them",
                 "they contain",
                 "2 items are ready. Press paste again to paste them",
             ),
             (
                 Subject::Count(21),
                 "21 items",
-                "them",
                 "they contain",
                 "21 items are ready. Press paste again to paste them",
             ),
@@ -879,7 +880,6 @@ mod tests {
                     .map(|t| {
                         t.replace("READY", ready)
                             .replace("WHAT", what)
-                            .replace("THEM", them)
                             .replace("THEY", they)
                             .replace("PEER", phrase)
                     })
@@ -960,15 +960,6 @@ mod tests {
             let e = error(reason);
             assert_eq!(files_kept(&e), reason.keeps_files(), "{reason:?}");
             assert_eq!(text(&e).contains("saved"), files_kept(&e), "{reason:?}");
-        }
-        for reason in [Reason::InputChanged, Reason::MovedAway, Reason::NotAccepted] {
-            let e = discarded(reason);
-            assert_eq!(reason_of(&e), Some(reason));
-            assert_eq!(classify(&e), reason.kind());
-            assert!(!files_kept(&e) && !files_kept(&io::Error::other(e)));
-            let t = text(&discarded(reason));
-            assert!(t.contains("3 items") && !t.contains("saved"), "{t}");
-            assert_ne!(t, text(&io::Error::other("x")));
         }
         assert!(!files_kept(&io::Error::other("x")));
         assert!(files_kept(&io::Error::other(error(Reason::NotAccepted))));

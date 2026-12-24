@@ -1,7 +1,7 @@
 //! 文件拖拽只定向发送给松开鼠标时的对端，既不广播，也不占用普通剪贴板。
 //!
 //! This file is the part shared by macOS and Windows. Finding the drop
-//! target, publishing into a folder and handing files to an app live in
+//! target, putting files into a folder and handing them to an app live in
 //! the platform module.
 use super::archive::OnceAt;
 use super::failure::{self, Reason};
@@ -9,13 +9,13 @@ use super::*;
 use input_event::DragPreview;
 use roamkey_proto::{CAP_DRAG_PREVIEW_V1, CAP_FILE_DRAG_V1, ProtoEvent};
 use std::path::Path;
+use std::time::SystemTime;
 
 #[cfg(any(windows, test))]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod long_path;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(windows, test))]
 mod pending;
 #[cfg(any(windows, test))]
 mod session;
@@ -24,11 +24,17 @@ mod windows;
 
 #[cfg(target_os = "macos")]
 use macos as platform;
+#[cfg(target_os = "macos")]
+pub(super) use macos::{
+    finder_paste_command, folder_from, move_to_drops, remove_received, window_command,
+};
 #[cfg(windows)]
 use windows as platform;
 
 /// Staging directories are named `.roamkey-` plus six random alphanumerics.
-const STAGING_PREFIX: &str = ".roamkey-";
+pub(super) const STAGING_PREFIX: &str = ".roamkey-";
+/// How long received files stay that did not go into a folder.
+const KEPT_FOR: Duration = Duration::from_secs(86400);
 const STAGING_RANDOM: usize = 6;
 
 #[derive(Debug)]
@@ -142,6 +148,8 @@ impl FileTransfer {
     /// Notices about one drop, named after its preview if need be.
     fn drop_notices(&self, peer_name: String, subject: Option<Subject>) -> Notices {
         let notices = self.ctx.notices(peer_name);
+        #[cfg(target_os = "macos")]
+        let notices = notices.shown_in(&self.ctx.transfers, Instant::now());
         let shown = SHOWN.take();
         if let Some(subject) = subject.or(shown) {
             notices.set_subject(subject);
@@ -203,6 +211,11 @@ fn test_drop_dir() -> Option<PathBuf> {
     Some(std::path::absolute(&dir).unwrap_or(dir))
 }
 
+/// Test instances (L09, dummy capture) must not draw on the real desktop.
+pub(super) fn isolated() -> bool {
+    test_drop_dir().is_some() || input_capture::dummy_backend_active()
+}
+
 /// What the preview showed last. A drop says nothing about its contents, but
 /// it ends the drag whose preview was just being refreshed.
 static SHOWN: Shown = Shown(Mutex::new(None));
@@ -241,9 +254,7 @@ pub(crate) struct Preview {
 impl Preview {
     pub(crate) fn show(&mut self, image: &DragPreview) {
         SHOWN.set(image);
-        // Test instances (L09, dummy capture) must not draw on the real desktop.
-        let isolated = test_drop_dir().is_some() || input_capture::dummy_backend_active();
-        self.show_with(image, isolated);
+        self.show_with(image, isolated());
     }
     fn show_with(&mut self, image: &DragPreview, isolated: bool) {
         if self.image.as_ref() != Some(image) {
@@ -337,7 +348,6 @@ pub(super) enum Target {
     Folder(PathBuf),
     App(platform::AppTarget),
     /// Nothing there takes files: keep them in the receive folder.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Unsupported(Reason),
 }
 
@@ -358,6 +368,9 @@ async fn receive(
 ) -> io::Result<Delivered> {
     let (target, kind) = match place {
         Place::Test(dir) => (Ok(Target::Folder(dir)), "test_dir"),
+        #[cfg(target_os = "macos")]
+        Place::Point(point) => platform::resolve_target(point, &notices.control()).await,
+        #[cfg(windows)]
         Place::Point(point) => {
             let target = platform::resolve_target(point).await;
             let kind = match &target {
@@ -386,14 +399,18 @@ pub(super) async fn receive_into(
 ) -> io::Result<Delivered> {
     // Before asking for any data, so that a read-only folder fails early.
     let mut staging = match &target {
-        Target::Folder(dir) => Staging::in_folder(dir)?,
+        Target::Folder(dir) => platform::staging_for(dir).await?,
         Target::App(_) | Target::Unsupported(_) => Staging::in_drops().await?,
     };
-    let result = async {
+    let work = async {
         let mut stream = open_stream(ctx, upstream, id, REQ_DRAG_FETCH_V1, expected).await?;
         fill_and_deliver(&mut stream, &mut staging, target, notices).await
-    }
-    .await;
+    };
+    #[cfg(target_os = "macos")]
+    let control = notices.control();
+    #[cfg(target_os = "macos")]
+    let work = control.unless_cancelled(work);
+    let result = work.await;
     staging.discard().await;
     result
 }
@@ -409,39 +426,58 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
         Target::Folder(dir) => Some(dir.as_path()),
         Target::App(_) | Target::Unsupported(_) => None,
     };
-    let mut progress = OnceAt::new(NOTIFY_START_BYTES, || {
+    let progress = OnceAt::new(NOTIFY_START_BYTES, || {
         notices.receiving(arriving(&dir), None);
     });
-    let unpacked = tokio::time::timeout(
-        Duration::from_secs(3600),
-        archive::read_drag_archive(stream, &dir, final_dir, &mut progress),
-    )
-    .await??;
+    #[cfg(target_os = "macos")]
+    let mut progress = notices.counting(progress, &dir);
+    #[cfg(windows)]
+    let mut progress = progress;
+    let unpacking = archive::read_drag_archive(stream, &dir, final_dir, &mut progress);
+    // On macOS the window shows the progress and lets the user cancel. A
+    // stream that stalls ends by itself.
+    #[cfg(windows)]
+    let unpacking = async {
+        let limit = Duration::from_secs(3600);
+        tokio::time::timeout(limit, unpacking).await?
+    };
+    let unpacked = unpacking.await?;
     let (roots, renames) = (unpacked.roots, unpacked.renames);
     if roots.is_empty() {
         return Err(io::Error::other("nothing was sent"));
     }
     let count = roots.len();
     notices.set_subject(subject_of(&roots));
+    #[cfg(target_os = "macos")]
+    if !matches!(target, Target::Folder(_)) {
+        // From here on the files stay, whatever happens to the drop or to
+        // this program.
+        notices.commit()?;
+        staging.keep();
+        notices.kept(&roots);
+    }
     match target {
         Target::Folder(dir) => {
-            let (left, result) =
-                tokio::task::spawn_blocking(move || publish_all(roots, &dir)).await?;
-            if let Err(e) = result {
-                // What is out already is complete and stays there.
-                log::warn!(
-                    "only {} of {count} items were put in place",
-                    count - left.len()
-                );
-                notices.set_subject(subject_of(&left));
-                return Err(e);
+            #[cfg(target_os = "macos")]
+            {
+                let result = platform::put_into(staging.take(), roots, dir, notices).await;
+                if result.as_ref().is_err_and(failure::files_kept) {
+                    notices.renamed(&renames);
+                }
+                result?;
             }
+            #[cfg(windows)]
+            platform::put_into(roots, dir, notices).await?;
         }
         Target::App(app) => {
             let result = platform::deliver(app, &dir, &roots).await;
             match &result {
                 // 浏览器和聊天软件可能在拖放结束后才开始读取文件。
-                Ok(()) => staging.keep(),
+                Ok(()) => {
+                    staging.keep();
+                    #[cfg(target_os = "macos")]
+                    notices.put_into_app();
+                }
                 Err(e) if failure::files_kept(e) => {
                     staging.keep();
                     notices.renamed(&renames);
@@ -450,7 +486,6 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
             }
             result?;
         }
-        #[cfg_attr(target_os = "macos", allow(unused_variables))]
         Target::Unsupported(reason) => {
             staging.keep();
             #[cfg(windows)]
@@ -466,13 +501,13 @@ async fn fill_and_deliver<R: AsyncRead + Unpin>(
 
 /// Receive folder for files that didn't make it to where they were dropped,
 /// and for files handed to apps.
-fn drops_root() -> Option<PathBuf> {
+pub(super) fn drops_root() -> Option<PathBuf> {
     Some(cache_root()?.join("drops"))
 }
 
 /// Name for a transfer still running: archives don't announce their
 /// contents, so go by what has arrived in `staging`.
-fn arriving(staging: &Path) -> Option<Subject> {
+pub(super) fn arriving(staging: &Path) -> Option<Subject> {
     let entries: Vec<PathBuf> = std::fs::read_dir(staging)
         .map(|dir| dir.flatten().map(|entry| entry.path()).collect())
         .unwrap_or_default();
@@ -482,22 +517,13 @@ fn arriving(staging: &Path) -> Option<Subject> {
     }
 }
 
-/// Move `roots` into `dir` one by one. Returns those that were not moved.
-fn publish_all(mut roots: Vec<PathBuf>, dir: &Path) -> (Vec<PathBuf>, io::Result<()>) {
-    for done in 0..roots.len() {
-        if let Err(e) = platform::publish(&roots[done], dir) {
-            return (roots.split_off(done), Err(e));
-        }
-    }
-    (Vec::new(), Ok(()))
-}
-
 /// A staging directory, removed when dropped unless kept.
-struct Staging(Option<PathBuf>);
+pub(super) struct Staging(Option<PathBuf>);
 
 impl Staging {
     /// Hidden directory inside the folder the files are dropped into, so
     /// that moving them out later is a rename on the same volume.
+    #[cfg(windows)]
     fn in_folder(dir: &Path) -> io::Result<Self> {
         Self::create(dir).map_err(|e| match e.kind() {
             // A read-only volume is one more folder we can't write to.
@@ -512,7 +538,7 @@ impl Staging {
         let create = async {
             tokio::fs::create_dir_all(&root).await?;
             let pruned = root.clone();
-            tokio::task::spawn_blocking(move || prune_cache(&pruned)).await?;
+            tokio::task::spawn_blocking(move || prune_cache(&pruned, pending::shared())).await?;
             Self::create(&root)
         };
         create.await.map_err(|e| match e.kind() {
@@ -522,7 +548,7 @@ impl Staging {
         })
     }
 
-    fn create(parent: &Path) -> io::Result<Self> {
+    pub(super) fn create(parent: &Path) -> io::Result<Self> {
         let staging = tempfile::Builder::new()
             .prefix(STAGING_PREFIX)
             .rand_bytes(STAGING_RANDOM)
@@ -532,27 +558,45 @@ impl Staging {
         Ok(staging)
     }
 
-    fn path(&self) -> &Path {
+    pub(super) fn path(&self) -> &Path {
         self.0.as_deref().expect("neither kept nor discarded yet")
     }
 
-    /// Leave the directory on disk; [`prune_cache`] deletes it in a day.
-    fn keep(&mut self) {
-        if let Some(dir) = self.0.take() {
-            platform::keep_staging(&dir);
+    /// Whoever has the result decides what becomes of the directory.
+    #[cfg(target_os = "macos")]
+    fn take(&mut self) -> Self {
+        Self(self.0.take())
+    }
+
+    /// Should the program end from now on, the directory stays, as if
+    /// [kept](Self::keep).
+    pub(super) fn release(&self) {
+        if let Some(dir) = &self.0 {
+            // The day begins now. A large transfer can take longer.
+            if let Err(e) = platform::set_modified(dir, SystemTime::now()) {
+                log::debug!("can't change the time of {}: {e}", dir.display());
+            }
+            platform::keep_staging(dir);
         }
     }
 
-    /// Delete it now, allowing time for a virus scanner to let go.
-    async fn discard(mut self) {
+    /// Leave the directory on disk; [`prune_cache`] deletes it in a day.
+    pub(super) fn keep(&mut self) {
+        self.release();
+        self.0 = None;
+    }
+
+    /// Delete it now, allowing time for a virus scanner to let go. Blocking.
+    pub(super) fn delete(mut self) {
+        if let Some(dir) = self.0.take() {
+            platform::remove_staging(&dir, true);
+        }
+    }
+
+    async fn discard(self) {
         // Moves all of `self`, so that it is still dropped if the runtime
         // shuts down before the closure runs.
-        let _ = tokio::task::spawn_blocking(move || {
-            if let Some(dir) = self.0.take() {
-                platform::remove_staging(&dir, true);
-            }
-        })
-        .await;
+        let _ = tokio::task::spawn_blocking(move || self.delete()).await;
     }
 }
 
@@ -565,8 +609,8 @@ impl Drop for Staging {
     }
 }
 
-// 拖入应用后留出一天给异步上传。只移除本模块创建的临时目录。
-fn prune_cache(root: &Path) {
+// 拖入应用后留出一天给异步上传。只移除本模块创建的临时目录，正在使用的除外。
+fn prune_cache(root: &Path, pending: Option<&pending::Pending>) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
@@ -581,7 +625,8 @@ fn prune_cache(root: &Path) {
                 .and_then(|m| m.modified())
                 .ok()
                 .and_then(|t| t.elapsed().ok())
-                .is_some_and(|age| age > Duration::from_secs(86400))
+                .is_some_and(|age| age > KEPT_FOR)
+            && !pending.is_some_and(|pending| pending.in_use(&entry.path()))
         {
             let _ = std::fs::remove_dir_all(entry.path());
         }
@@ -590,9 +635,10 @@ fn prune_cache(root: &Path) {
 
 /// Delete staging directories that earlier runs could not. Blocking; meant
 /// for startup.
-#[cfg(windows)]
 pub(super) fn cleanup_pending() {
-    platform::cleanup_pending();
+    if let Some(pending) = pending::shared() {
+        pending.sweep();
+    }
 }
 
 /// Entry point of the helper process.
@@ -631,29 +677,6 @@ mod tests {
         offers.0.front_mut().unwrap().1 -= Duration::from_secs(151);
         assert!(offers.take(stale, "甲").is_none());
     }
-    #[test]
-    fn publish_never_overwrites_existing_files_or_folders() {
-        let root = tempfile::tempdir().unwrap();
-        let stage = tempfile::tempdir_in(root.path()).unwrap();
-        let dest = root.path().join("报告.txt");
-        std::fs::write(&dest, b"old").unwrap();
-        for n in 1..=2 {
-            let src = stage.path().join("报告.txt");
-            std::fs::write(&src, [n]).unwrap();
-            platform::publish(&src, root.path()).unwrap();
-            assert_eq!(
-                std::fs::read(root.path().join(format!("报告 ({n}).txt"))).unwrap(),
-                [n]
-            );
-        }
-        assert_eq!(std::fs::read(dest).unwrap(), b"old");
-        std::fs::create_dir(root.path().join("资料")).unwrap();
-        let src = stage.path().join("资料");
-        std::fs::create_dir(&src).unwrap();
-        platform::publish(&src, root.path()).unwrap();
-        assert!(root.path().join("资料 (1)").is_dir());
-    }
-
     fn image(name: &str) -> DragPreview {
         DragPreview {
             name: name.into(),
@@ -719,8 +742,8 @@ mod tests {
     }
 
     async fn drop_into(dir: &Path, stream: &[u8], notices: &Notices) -> io::Result<Delivered> {
-        let mut staging = Staging::in_folder(dir)?;
-        assert!(staging.path().starts_with(dir));
+        let mut staging = platform::staging_for(dir).await?;
+        assert_eq!(staging.path().starts_with(dir), cfg!(windows));
         let target = Target::Folder(dir.into());
         let result = fill_and_deliver(&mut &stream[..], &mut staging, target, notices).await;
         staging.discard().await;
@@ -843,13 +866,13 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[test]
-    fn read_only_folder_is_reported_as_not_writable() {
+    #[tokio::test]
+    async fn read_only_folder_is_reported_as_not_writable() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let mode = std::fs::Permissions::from_mode;
         std::fs::set_permissions(dir.path(), mode(0o500)).unwrap();
-        let result = Staging::in_folder(dir.path());
+        let result = platform::staging_for(dir.path()).await;
         std::fs::set_permissions(dir.path(), mode(0o700)).unwrap();
         // Root may write anyway.
         if let Err(e) = result {
@@ -858,28 +881,46 @@ mod tests {
     }
 
     #[test]
-    fn failing_halfway_keeps_what_was_published() {
-        let (dir, stage) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let roots: Vec<PathBuf> = ["a", "gone", "c"].map(|n| stage.path().join(n)).into();
-        std::fs::write(&roots[0], b"a").unwrap();
-        std::fs::write(&roots[2], b"c").unwrap();
-        let (left, result) = publish_all(roots.clone(), dir.path());
-        assert!(result.is_err());
-        assert_eq!(left, roots[1..]);
-        assert_eq!(entries(dir.path()), ["a"]);
-    }
-
-    #[test]
     fn aborted_transfer_removes_its_staging_directory() {
         let dir = tempfile::tempdir().unwrap();
-        let staging = Staging::in_folder(dir.path()).unwrap();
+        let staging = Staging::create(dir.path()).unwrap();
         std::fs::write(staging.path().join("half"), b"x").unwrap();
         drop(staging);
         assert!(entries(dir.path()).is_empty());
-        let mut kept = Staging::in_folder(dir.path()).unwrap();
+        let mut kept = Staging::create(dir.path()).unwrap();
         kept.keep();
         drop(kept);
         assert_eq!(entries(dir.path()).len(), 1);
+    }
+
+    #[test]
+    fn received_files_stay_for_a_day_after_the_transfer() {
+        let root = tempfile::tempdir().unwrap();
+        let pending = pending::Pending::new(root.path().join("pending-cleanup.txt"));
+        let long_ago = SystemTime::now() - KEPT_FOR - Duration::from_secs(3600);
+        let staging = || {
+            let staging = Staging::create(root.path()).unwrap();
+            platform::set_modified(staging.path(), long_ago).unwrap();
+            staging
+        };
+        // Still arriving, for longer than a day.
+        let (arriving, mut kept) = (staging(), staging());
+        let (busy, dir) = (arriving.path().to_owned(), kept.path().to_owned());
+        pending.add(&busy);
+        prune_cache(root.path(), Some(&pending));
+        assert!(busy.exists() && !dir.exists());
+
+        std::fs::create_dir(&dir).unwrap();
+        platform::set_modified(&dir, long_ago).unwrap();
+        kept.keep();
+        prune_cache(root.path(), Some(&pending));
+        assert!(dir.exists());
+        for dir in [&busy, &dir] {
+            pending.forget(dir);
+            platform::set_modified(dir, long_ago).unwrap();
+        }
+        prune_cache(root.path(), Some(&pending));
+        assert!(!busy.exists() && !dir.exists());
     }
 
     #[test]

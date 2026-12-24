@@ -104,27 +104,43 @@ notify-failed-moved-away = Con trỏ đã rời vị trí thả nên không có 
 notify-failed-input-changed = Có thao tác nhấp, nhấn phím hoặc thay đổi cửa sổ trong lúc truyền nên không có gì được đưa vào ứng dụng. Tệp đã được lưu vào thư mục nhận
 notify-failed-not-accepted = Ứng dụng không xác nhận đã nhận tệp. Tệp đã được lưu vào thư mục nhận. Hãy kiểm tra ứng dụng, rồi kéo lại nếu cần
 notify-failed-elevated = Cửa sổ này chạy với quyền quản trị nên không nhận thả tệp được. Tệp đã được lưu vào thư mục nhận
+notify-failed-folder-gone = Thư mục ban đầu không còn nữa nên không có gì được đưa vào. Tệp đã được lưu vào thư mục nhận
+notify-failed-not-placed = Không thể đưa tệp vào thư mục ban đầu. Tệp đã được lưu vào thư mục nhận
+notify-failed-no-room = Ổ đĩa chứa thư mục đó không đủ dung lượng nên không thể đưa tệp vào. Tệp đã được lưu vào thư mục nhận
 
-## Files dropped on an app that did not take them; they are gone (macOS)
+## The transfer window (macOS)
 
-notify-discarded-moved-away =
+notify-window-waiting = Đang chờ máy tính kia gửi…
+notify-window-received = Đã nhận { $done }
+notify-window-received-of = Đã nhận { $done } trên tổng { $total }
+notify-window-placing = Đang đưa vào “{ $folder }”…
+notify-window-done-folder =
     { $count ->
-        [0] Không đưa được tệp vào ứng dụng: ứng dụng không nhận chúng và con trỏ đã rời vị trí thả. Hãy kéo lại
-        [1] Không đưa được “{ $what }” vào ứng dụng: ứng dụng không nhận tệp này và con trỏ đã rời vị trí thả. Hãy kéo lại
-       *[other] Không đưa được { $count } tệp vào ứng dụng: ứng dụng không nhận chúng và con trỏ đã rời vị trí thả. Hãy kéo lại
+        [0] Đã đưa các tệp vào “{ $folder }”
+        [1] Đã đưa “{ $what }” vào “{ $folder }”
+       *[other] Đã đưa { $count } tệp vào “{ $folder }”
     }
-notify-discarded-input-changed =
+notify-window-done-app =
     { $count ->
-        [0] Không đưa được tệp vào ứng dụng: có thao tác nhấp, nhấn phím hoặc thay đổi cửa sổ trong lúc truyền. Hãy kéo lại
-        [1] Không đưa được “{ $what }” vào ứng dụng: có thao tác nhấp, nhấn phím hoặc thay đổi cửa sổ trong lúc truyền. Hãy kéo lại
-       *[other] Không đưa được { $count } tệp vào ứng dụng: có thao tác nhấp, nhấn phím hoặc thay đổi cửa sổ trong lúc truyền. Hãy kéo lại
+        [0] Đã đưa các tệp vào ứng dụng
+        [1] Đã đưa “{ $what }” vào ứng dụng
+       *[other] Đã đưa { $count } tệp vào ứng dụng
     }
-notify-discarded-not-accepted =
+notify-window-pasted =
     { $count ->
-        [0] Không đưa được tệp vào ứng dụng: ứng dụng không xác nhận đã nhận chúng. Hãy kiểm tra ứng dụng trước khi thử lại
-        [1] Không đưa được “{ $what }” vào ứng dụng: ứng dụng không xác nhận đã nhận tệp này. Hãy kiểm tra ứng dụng trước khi thử lại
-       *[other] Không đưa được { $count } tệp vào ứng dụng: ứng dụng không xác nhận đã nhận chúng. Hãy kiểm tra ứng dụng trước khi thử lại
+        [0] Đã nhận và dán các tệp
+        [1] Đã nhận và dán “{ $what }”
+       *[other] Đã nhận và dán { $count } tệp
     }
+notify-window-cancelled =
+    { $count ->
+        [0] Đã hủy nhận các tệp
+        [1] Đã hủy nhận “{ $what }”
+       *[other] Đã hủy nhận { $count } tệp
+    }
+notify-window-cancel = Hủy
+notify-window-reveal = Hiển thị trong Finder
+notify-window-close = Đóng
 
 ## Links that were left out
 

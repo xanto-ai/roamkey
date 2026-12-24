@@ -933,6 +933,30 @@ ko = ["Apple Events"]
 hi = ["Apple Events"]
 
 [[term]]
+id = "finder"
+note = "macOS 的文件管理器。简体中文叫“访达”，其他语言保留 Finder（各语言系统里的名称），有变格的语言（波兰语、土耳其语）在词尾加变格。"
+en = ["Finder"]
+[term.forms]
+en = ["Finder"]
+zh-Hans = ["访达"]
+zh-Hant = ["Finder"]
+es = ["Finder"]
+ar = ["Finder"]
+id = ["Finder"]
+pt-BR = ["Finder"]
+fr = ["Finder"]
+ja = ["Finder"]
+ru = ["Finder"]
+de = ["Finder"]
+it = ["Finder"]
+nl = ["Finder"]
+pl = ["Finder*"]
+tr = ["Finder*"]
+vi = ["Finder"]
+ko = ["Finder"]
+hi = ["Finder"]
+
+[[term]]
 id = "quote"
 note = "包住电脑名、文件名、按钮名的引号。法语引号内侧加不换行空格（U+00A0）。英文里的直引号也换成这一对。"
 en = ["“ ”", "\""]

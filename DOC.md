@@ -56,10 +56,16 @@ RoamKey 自身回放的鼠标移动仍可触发跨屏返回。
    由中间一台 Mac 控制左右两台时，也可以从一侧拖回中间，再拖到另一侧。
 3. 松开左键开始复制。松开前按 Esc 取消。源文件保留，普通剪贴板不变。
 
-能识别目录时，RoamKey 先在目标目录下暂存数据，收完再放入文件。同名文件保留原件，
-新文件名加序号。Finder 没有返回目录时，以及拖到网页、聊天窗口时，RoamKey 会在文件到齐后
-在松手位置发起原生文件拖放。松手后可以移开鼠标。请保持原窗口和对话内容不变，
-传输期间再次点击、按键、滚动或切换目标窗口会取消投递，避免误发。
+松在访达窗口、文件夹图标或桌面上时，目的地在松手的一刻就确定，之后可以随意操作或关掉窗口。
+辅助功能接口能认出文件夹就直接用；新系统的访达窗口已经不提供所在文件夹，这时向访达投递一个“文件承诺”
+（`NSFilePromiseProvider`，`roamkey/src/file_transfer/finder.m`），访达告知目的地后答复“取消”，不留下任何东西。
+数据先收进 `~/Library/Caches/RoamKey/drops/`，收完再放入（`place.rs`）：同盘直接改名；跨盘先复制到系统提供的
+同盘临时目录再改名；exFAT 不支持排他改名，改为加锁确认没有同名后改名。同名文件保留原件，新文件名加序号。
+目的地不在了、磁盘满了或放不进去时，文件在接收文件夹保留一天。
+逐项放入的中途程序被结束时，已放入的都完整，剩下的同样保留一天，但在接收文件夹的 `.roamkey-` 隐藏目录里，下次启动不会提示。
+
+拖到网页、聊天窗口时，RoamKey 会在文件到齐后在松手位置发起原生文件拖放。松手后可以移开鼠标。
+传输期间再次点击、按键、滚动或切换目标窗口会取消投递，避免误发；文件保留一天，可以从传输小窗里打开。
 **拖入应用为实验性功能。** 实际接收行为由目标应用决定，包括 Finder 的重名提示和聊天软件是否直接发送文件。
 如果应用未确认接收且鼠标仍在原落点，RoamKey 会在 Finder 中显示临时副本。先确认应用里没有附件，再从 Finder
 拖入。RoamKey 不会自动重发。
@@ -80,6 +86,14 @@ RoamKey 自身回放的鼠标移动仍可触发跨屏返回。
 使用 `electron scripts/test-macos-file-drop.cjs` 可对构建后的调试程序做本地回归。
 测试会短暂显示隔离的 Electron 输入框，检查指针偏移 80 点仍能在原位置读到一份完整附件，
 并验证新操作和错误窗口会阻止投递。测试期间请让鼠标停在屏幕中间，不操作键鼠。
+
+**传输小窗**（`window.m`、`transfers.rs`）。Mac 接收文件的进度、完成与失败由漫键自己的辅助进程显示
+（`--roamkey-native-drop --transfers`），不走系统通知。后台经管道逐行发 JSON，小窗把点击传回来；
+它反复起不来时退回系统通知。运行满 1 秒才显示。消息格式见 `specs/005-windows-file-transfer/contracts/interfaces.md` 第 9 节。
+
+**在访达里粘贴**。拦下 ⌘V 后由辅助进程问访达“现在粘贴会放到哪里”（需要用户允许漫键控制访达），
+得到文件夹就按上面的办法放入，不写剪贴板、不重放按键。最前面的不是访达、正在输入文字、用户不允许、
+或那里不是磁盘上的文件夹时，走原来的流程（15 秒内自动粘贴，超过则提示再按一次）。
 
 在 macOS 上可用以下命令离屏检查拖影尺寸、文件名截断、多选角标与屏幕边界。
 
@@ -154,8 +168,11 @@ Windows 不建符号链接，也不打包符号链接与目录联接：接收时
 | L09 | `ROAMKEY_TEST_DROP_DIR=<目录>` | 接收拖拽时不判定落点、不起辅助进程，一律当作在这个文件夹里松手。所有系统 |
 | L10 | `ROAMKEY_FAKE_CLIPBOARD=<目录>` | 剪贴板换成该目录里的 `text` 与 `files`（每行一个绝对路径，UTF-8），不读写系统剪贴板；文件通告照常布防；重放粘贴键改为在 L11 记 `paste_replayed`，并把下载好的路径写进 `files`。启动时日志有 `clipboard replaced by ROAMKEY_FAKE_CLIPBOARD (test isolation)`。`ROAMKEY_NO_CLIPBOARD`（L04）同时设置时以 L04 为准。在与别人共用的电脑上跑测试实例时必须设 L04 或 L10 之一 |
 | L11 | `ROAMKEY_TEST_FILE_LOG=<文件>` | 文件传输的里程碑逐行写成 JSON 追加到这个文件，只写类别与数量，不含路径、文件名、电脑名 |
+| L13 | `ROAMKEY_TEST_TRANSFER_WINDOW=<程序>` | 用这个程序代替传输小窗，标准输入收消息、标准输出发操作。不设时测试实例不显示小窗。仅 macOS |
+| L14 | `ROAMKEY_TEST_PASTE_DIR=<目录>` | 把这个目录当作访达答复的文件夹，不去问访达。仅 macOS |
 
-L11 的 `kind`：`preview_shown{count}`、`preview_hidden`、`drop_target{target: folder|app|none|test_dir}`、
+L11 的 `kind`：`preview_shown{count}`、`preview_hidden`、`drop_target{target: folder|finder|app|none|test_dir}`、
+`paste_target{target: finder|not_finder|editing|denied|no_folder|error|test_dir}`、`cancelled`、
 `receiving`、`delivered{count, renamed, skipped_links}`、`failed{failure, reason?}`
 （`failure` 为 `connection_lost`、`no_space`、`not_writable`、`cannot_drop_here`、`not_accepted`、
 `target_elevated`、`path_too_long`、`other`）、`notice{notice, ...}`、`paste_replayed`、`drag_blocked`。

@@ -164,6 +164,14 @@ pub(crate) enum TestRecord {
     KeysUndelivered {
         count: u64,
     },
+    /// Where macOS puts pasted files.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    PasteTarget {
+        kind: &'static str,
+    },
+    /// By the user, in the transfer window.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Cancelled,
 }
 
 impl TestRecord {
@@ -210,6 +218,8 @@ impl TestRecord {
             Self::KeysUndelivered { count } => {
                 json!({"kind": "keys_undelivered", "count": count})
             }
+            Self::PasteTarget { kind } => json!({"kind": "paste_target", "target": kind}),
+            Self::Cancelled => json!({"kind": "cancelled"}),
         };
         v["t_ms"] = serde_json::json!(t_ms);
         v
@@ -349,6 +359,14 @@ mod tests {
         assert_eq!(
             shape(TestRecord::Receiving),
             json!({"kind": "receiving", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::PasteTarget { kind: "finder" }),
+            json!({"kind": "paste_target", "target": "finder", "t_ms": 7})
+        );
+        assert_eq!(
+            shape(TestRecord::Cancelled),
+            json!({"kind": "cancelled", "t_ms": 7})
         );
     }
 
