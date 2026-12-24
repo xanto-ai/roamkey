@@ -38,7 +38,7 @@ Notes:
 | `src/i18n/` | `locales.ts` (the language list and the page list), `index.ts` (text lookup, placeholders, addresses, dates), `strings/<code>.json` (the texts, one file per language) |
 | `src/data/` | `release.json` (the current public version and its downloads), `site.ts` (site constants and external links), `support.ts` (the platform support table) |
 | `src/scripts/`, `src/styles/` | The small client-side script and the stylesheet |
-| `public/` | Files copied as they are: `favicon.svg`, `og.png`, `first/` (first-screen stills), and `media/` (generated, not in git) |
+| `public/` | Files copied as they are: `favicon.svg`, `favicon.ico`, `og.png`, `first/` (first-screen stills), and `media/` (generated, not in git) |
 | `scripts/` | `sync-media.mjs`, `check.mjs`, `deploy.sh`, `rollback.sh`, `stats.mjs` |
 | `deploy/` | `roamkey.caddy`, the Caddy site configuration snippet |
 | `astro.config.mjs` | Astro configuration (static output, URLs always end with `/`) |

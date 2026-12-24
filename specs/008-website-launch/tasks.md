@@ -12,12 +12,14 @@
 - 未单列的生成文件：`website/pnpm-lock.yaml`（安装依赖时生成）、`website/dist/`（构建产物，不入库）、`website/public/media/`（由 T016 复制，不入库）。
 - 依赖外部条件的任务：服务器接入与 US4 的全部验证、US1 场景 8、US5 与 US6 的线上部分，须等用户完成域名解析并答复 Q09；US6 场景 4 须用户本人登录谷歌。
 
-- 进度（2026-12-24）：已勾选 86 条——59 个作者文件全部落盘（T001–T030、T039–T043、T052–T070、T078、T086、T087、T092、T097），只需本机即可验证的 26 条验证任务，以及交接说明（T100，已更新；文件开头由平台维护的部分含服务器地址，故留在本地未提交）。证据见 `acceptance.md`。
+- 进度（2026-12-24，官网已上线）：任务共 105 条（原 101 条，加上线上验收后拆出的 T102–T105），已勾选 99 条。59 个作者文件全部落盘；用户同意后完成服务器接入（T079）与正式域名下的验收（T038、T051、T080、T081、T084、T085、T088、T090、T093）；说明文件已加官网链接（T098）；交接说明已更新（T100，文件开头由平台维护的部分含服务器地址，故留在本地未提交）。证据见 `acceptance.md` 的“场景结果”与“线上验收”。
 - 未勾选及原因（2026-12-24）：
-  - T038、T051、T088、T090、T093：本机部分已通过，线上部分未做（官网尚未接入服务器）。
-  - T079–T085、T096、T098：需要官网接入服务器；接入要改动服务器上共用的入口配置，须先得到用户同意（研究记录 Q09）。域名解析用户已于 2026-12-24 完成并经复查。T096 另需用户本人登录谷歌账号。
-  - T101：只读证据复核待线上验收完成后对整份验收记录进行。两项独立核对（产品事实、译文用语）已做，见 `acceptance.md`。
-- 实施中的偏差（2026-12-24）：新增 `website/public/first/`（首屏静态图，两个文件，由 `sync-media.mjs --first` 生成，不在原计划的 59 个作者文件之内）；访问日志改为每天滚动；13 条英文原文按公开版 0.19.0 修正。
+  - T096：需要用户本人登录谷歌账号，在站长工具里添加并验证 `roamkey.ai`、提交站点地图。
+  - T082（汇总）与 T103：证书续期本身要到 2027-02-21 之后才能观察。
+  - T083（汇总）与 T105：重启恢复没有实测，是否实测由用户决定。
+  - T101：只读证据复核已进行并据此修正了记录，结论见 `acceptance.md` 文末；修正后的交付说明经同一复核者确认后勾选。
+- 已勾选但带限定的验证任务（详见 `acceptance.md`）：T032、T034、T035（模拟的浏览器标识与窗口宽度，非真机）；T051（线上只实测了两项指标，每页一次）；T073（17 种语言抽了 5 种）；T075（逐字比对在 13 条原文修正之前，修正后只抽查）；T099（颜色对比度有 176 次工具未能判定，且只在本机测）。
+- 实施中的偏差（2026-12-24）：新增 `website/public/first/`（首屏静态图，两个文件，由 `sync-media.mjs --first` 生成，不在原计划的 59 个作者文件之内）；访问日志改为每天滚动；13 条英文原文按公开版 0.19.0 修正；线上验收时补了 `website/public/favicon.ico`。
 
 格式：`[P]` 表示与同阶段其他任务不共用文件、可以并行；`[USn]` 表示所属用户故事。
 
@@ -68,7 +70,7 @@
 - [x] T035 [US1] 验证 US1 场景 5：手机版面无横向滚动，下载区说明是桌面软件，记入 `specs/008-website-launch/acceptance.md`
 - [x] T036 [US1] 验证 US1 场景 6：首页各区块齐全且顺序正确，记入 `specs/008-website-launch/acceptance.md`
 - [x] T037 [US1] 验证 US1 场景 7：支持表、版本、限制与 `README.md`、`docs/GUIDE.md` 逐项一致，记入 `specs/008-website-launch/acceptance.md`
-- [ ] T038 [US1] 验证 US1 场景 8：不存在的地址返回带导航的页面与 404 状态（线上），记入 `specs/008-website-launch/acceptance.md`
+- [x] T038 [US1] 验证 US1 场景 8：不存在的地址返回带导航的页面与 404 状态（线上），记入 `specs/008-website-launch/acceptance.md`
 
 ## Phase 4: User Story 2 - 搜索引擎和 AI 助手读得懂、引得对 (P1)
 
@@ -86,7 +88,7 @@
 - [x] T048 [US2] 验证 US2 场景 5：首页与下载页的结构化数据通过 schema.org 校验器，无评分，记入 `specs/008-website-launch/acceptance.md`
 - [x] T049 [US2] 验证 US2 场景 6：`/llms.txt` 内容正确，记入 `specs/008-website-launch/acceptance.md`
 - [x] T050 [US2] 验证 US2 场景 7：产品事实页一页内要点齐全并带最后更新日期，记入 `specs/008-website-launch/acceptance.md`
-- [ ] T051 [US2] 验证 US2 场景 8：手机档三项核心指标为“良好”（Lighthouse，三个页面），记入 `specs/008-website-launch/acceptance.md`
+- [x] T051 [US2] 验证 US2 场景 8：手机档三项核心指标为“良好”（Lighthouse，三个页面），记入 `specs/008-website-launch/acceptance.md`
 
 ## Phase 5: User Story 3 - 用自己的语言阅读 (P1)
 
@@ -124,27 +126,33 @@
 **目标**：`https://roamkey.ai` 可达，其他服务不变。**前提**：用户完成域名解析（D03）并同意 Q09。
 
 - [x] T078 [US4] 新建 `website/deploy/roamkey.caddy`：站点配置片段（contracts 第 8 节）
-- [ ] T079 [US4] 在服务器上接入：记录已有服务的清单与状态；备份共用配置；放入站点配置并引入；先校验再平滑重载；首次发布（**须先得到 Q09 的同意，且域名已解析**；操作逐项记入交接说明）
-- [ ] T080 [US4] 验证 US4 场景 1：证书受信任、域名匹配、未过期，记入 `specs/008-website-launch/acceptance.md`
-- [ ] T081 [US4] 验证 US4 场景 2：三种非规范地址永久跳转到 `https://roamkey.ai` 的对应页面，记入 `specs/008-website-launch/acceptance.md`
+- [x] T079 [US4] 在服务器上接入：记录已有服务的清单与状态；备份共用配置；放入站点配置并引入；先校验再平滑重载；首次发布（**须先得到 Q09 的同意，且域名已解析**；操作逐项记入交接说明）
+- [x] T080 [US4] 验证 US4 场景 1：证书受信任、域名匹配、未过期，记入 `specs/008-website-launch/acceptance.md`
+- [x] T081 [US4] 验证 US4 场景 2：三种非规范地址永久跳转到 `https://roamkey.ai` 的对应页面，记入 `specs/008-website-launch/acceptance.md`
 - [ ] T082 [US4] 验证 US4 场景 3：证书自动续期已配置（查看入口服务的证书管理记录；到期续期本身无法在验收期内观察，如实注明），记入 `specs/008-website-launch/acceptance.md`
+  - 状态（2026-12-24）：汇总项，拆为 T102、T103；T103 完成后勾选。证据见 `acceptance.md` 的“线上验收”。
+  - [x] T102 [US4] 核对证书自动续期的配置：两个域名在入口服务的自动管理名单里，证书已存入数据目录，日志里已取得续期窗口（来源：T082）
+  - [ ] T103 [US4] 续期窗口（2027-02-21 至 02-23）过后，用公开请求复查两张证书的新到期日，记入 `specs/008-website-launch/acceptance.md`（来源：T082）
 - [ ] T083 [US4] 验证 US4 场景 4：服务器重启后自动恢复（**不重启共用服务器**，改为核对容器的自动重启设置并如实注明未实测），记入 `specs/008-website-launch/acceptance.md`
-- [ ] T084 [US4] 验证 US4 场景 5：上线前后服务器已有服务的清单、状态、端口逐项一致，记入 `specs/008-website-launch/acceptance.md`
-- [ ] T085 [US4] 验证 US4 场景 6：响应带压缩、缓存与安全响应头，记入 `specs/008-website-launch/acceptance.md`
+  - 状态（2026-12-24）：汇总项，拆为 T104、T105；T105 完成后勾选。
+  - [x] T104 [US4] 核对入口容器的自动重启策略与 Docker 服务的开机自启（来源：T083）
+  - [ ] T105 [US4] 服务器重启后官网自动恢复的实测（**不主动重启共用服务器**；是否实测由用户决定，建议在下次计划内重启后观察），记入 `specs/008-website-launch/acceptance.md`（来源：T083）
+- [x] T084 [US4] 验证 US4 场景 5：上线前后服务器已有服务的清单、状态、端口逐项一致，记入 `specs/008-website-launch/acceptance.md`
+- [x] T085 [US4] 验证 US4 场景 6：响应带压缩、缓存与安全响应头，记入 `specs/008-website-launch/acceptance.md`
 
 ## Phase 7: User Story 5 - 一次发布更新全站，出错能退回 (P2)
 
 - [x] T086 [US5] 新建 `website/scripts/deploy.sh`（contracts 第 9 节）
 - [x] T087 [US5] 新建 `website/scripts/rollback.sh`（contracts 第 9 节）
-- [ ] T088 [US5] 验证 US5 场景 1：改一处文字后发布，10 分钟内可见且过程中站点不中断（本机演练与线上各一次），记入 `specs/008-website-launch/acceptance.md`
+- [x] T088 [US5] 验证 US5 场景 1：改一处文字后发布，10 分钟内可见且过程中站点不中断（本机演练与线上各一次），记入 `specs/008-website-launch/acceptance.md`
 - [x] T089 [US5] 验证 US5 场景 2：有错误的内容发布被中止，`current` 不变，记入 `specs/008-website-launch/acceptance.md`
-- [ ] T090 [US5] 验证 US5 场景 3：退回到上一份发布不超过 5 分钟（本机演练与线上各一次），记入 `specs/008-website-launch/acceptance.md`
+- [x] T090 [US5] 验证 US5 场景 3：退回到上一份发布不超过 5 分钟（本机演练与线上各一次），记入 `specs/008-website-launch/acceptance.md`
 - [x] T091 [US5] 验证 US5 场景 4：改版本信息后全站版本号与下载地址同步，无旧链接残留，记入 `specs/008-website-launch/acceptance.md`
 
 ## Phase 8: User Story 6 - 看得到来了多少人、从哪来 (P2)
 
 - [x] T092 [US6] 新建 `website/scripts/stats.mjs`：从 JSON 访问日志汇总访问量、来源、热门页面、系统与语言、下载点击、各 AI 爬虫、来自 AI 助手的访问
-- [ ] T093 [US6] 验证 US6 场景 1：统计含访问量、来源、热门页面、系统与语言分布、下载点击（样例日志与线上日志各一次），记入 `specs/008-website-launch/acceptance.md`
+- [x] T093 [US6] 验证 US6 场景 1：统计含访问量、来源、热门页面、系统与语言分布、下载点击（样例日志与线上日志各一次），记入 `specs/008-website-launch/acceptance.md`
 - [x] T094 [US6] 验证 US6 场景 2：统计分别列出各 AI 爬虫的抓取与来自 AI 助手的访问，记入 `specs/008-website-launch/acceptance.md`
 - [x] T095 [US6] 验证 US6 场景 3：站点不写跟踪 cookie、不加载第三方脚本，记入 `specs/008-website-launch/acceptance.md`
 - [ ] T096 [US6] 验证 US6 场景 4：谷歌站长工具已验证并读取站点地图（**需要用户本人登录谷歌账号**），记入 `specs/008-website-launch/acceptance.md`
@@ -152,7 +160,7 @@
 ## Phase 9: 收尾
 
 - [x] T097 新建 `website/README.md`：构建、检查、发布、退回、统计的用法；需要的环境变量名（不含值）
-- [ ] T098 修改根目录 `README.md` 与 `docs/readme/README.zh-CN.md`：加入官网链接（官网可访问后再做）
+- [x] T098 修改根目录 `README.md` 与 `docs/readme/README.zh-CN.md`：加入官网链接（官网可访问后再做）
 - [x] T099 验证 SC-010：axe 无障碍检查全部页面零严重问题，记入 `specs/008-website-launch/acceptance.md`
 - [x] T100 更新交接说明 `docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai域名.md`
 - [ ] T101 只读证据复核：由未参与实施的子代理核对 `acceptance.md`、检查输出与拟交付说明

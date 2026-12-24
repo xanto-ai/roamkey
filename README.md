@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-17466B?style=flat" alt="Supported platforms: macOS, Windows and Linux" />
 </p>
 
-<p align="center"><sub>English · <a href="docs/readme/README.zh-CN.md">简体中文</a></sub></p>
+<p align="center"><sub><a href="https://roamkey.ai">roamkey.ai</a> · English · <a href="docs/readme/README.zh-CN.md">简体中文</a></sub></p>
 
 <h2 align="center">One keyboard and mouse. Every computer on your desk.</h2>
 

@@ -40,7 +40,7 @@
 | 隐私说明页 | `/privacy/` | `/<prefix>/privacy/` | 是 |
 | 页面不存在 | `/404.html` | `/<prefix>/404/` | 否（`noindex`，服务器返回 404 状态） |
 
-其他地址：`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/favicon.svg`、`/og.png`、`/media/*`（演示图）、`/first/*`（首屏静态图，较小的 WebP，随仓库保存，由 `sync-media.mjs --first` 生成）、`/b/*`（下载点击记录，服务器返回 204，无文件）。
+其他地址：`/sitemap.xml`、`/robots.txt`、`/llms.txt`、`/favicon.svg`、`/favicon.ico`、`/og.png`、`/media/*`（演示图）、`/first/*`（首屏静态图，较小的 WebP，随仓库保存，由 `sync-media.mjs --first` 生成）、`/b/*`（下载点击记录，服务器返回 204，无文件）。
 
 ## 3. 每个可收录页面的 `<head>`
 
