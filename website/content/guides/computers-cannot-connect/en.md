@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t002
 product: 0.19.0
 related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 ---
@@ -17,7 +18,7 @@ The text in the RoamKey window usually tells you which step is missing.
 
 | What you see | What it means |
 | --- | --- |
-| "Waiting for a host…" | No computer is the host yet, or this computer cannot see it. Steps 1 and 3. |
+| "Waiting for a host…" | No host has connected to this computer yet. Often no computer is the host, or this computer cannot see it. Steps 1 and 3. |
 | "No other computers found", on the host | Discovery found nothing. Steps 1 and 3. |
 | "Waiting for you to allow it", on the host | The computer was found. Step 2. |
 | "Waiting for the host to connect" | Often a prompt is waiting on the host. Step 2. |
@@ -45,7 +46,7 @@ The other side can ask too. A computer that already belongs to another host, or 
 
 Automatic discovery works inside one local network.
 
-- Connect all computers to the same router or the same Wi-Fi.
+- Make sure all computers are on the same network.
 - Some networks keep devices from seeing each other, for example some guest Wi-Fi. Discovery cannot work there. Go to step 5.
 - Discovery uses mDNS, which is a form of multicast. In **Settings**, under Network Discovery, **mDNS Discovery** must be on, on every computer. If something on the network blocks multicast, go to step 5.
 
@@ -55,7 +56,7 @@ RoamKey uses UDP port 4252 for keyboard and mouse, unless you chose another port
 
 - **Windows.** When RoamKey starts and Windows Firewall has no rule for it yet, RoamKey asks once for administrator confirmation and adds the rule. If you declined, it does not ask again. Open a command prompt as administrator and run `roamkey firewall`.
 - **Linux.** Run `roamkey firewall`. It adds a rule for the firewall it detects.
-- **Any other firewall.** Open the port yourself.
+- **Any other firewall.** Make sure UDP port 4252, or the port you chose, is open in it, and the same port number over TCP for copying files.
 
 ## Step 5: Add the computer by IP address
 

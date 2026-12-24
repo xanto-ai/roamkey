@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this post next to the RoamKey logo
+topic: t009
 related: [docs/settings-and-language, blog/introducing-roamkey, docs/getting-started]
 ---
 
@@ -32,9 +33,9 @@ Arabic is shown from right to left. The arrangement canvas is not mirrored: a co
 
 ## How the website chooses
 
-The pages of this site exist in all 18 languages, each at its own address. The site does not send you to another language by itself. If you open an English page and your browser prefers one of the other languages, a small notice says that the page is available in your language and links to it. You can close the notice, and your browser remembers that. The **Language** menu at the top of every page switches at any time.
+The pages of this site exist in all 18 languages, each at its own address. The site does not send you to another language by itself. If you open an English page and your browser prefers one of the other languages, a small notice says that the page is available in your language and links to it. You can close the notice, and your browser remembers that. The language menu at the top of every page switches at any time.
 
-The articles use the same words as the interface. A button that is called **Allow** in the English app has, in a German article, the name it has in the German app.
+The translated articles are meant to use the same words as the interface. A button that is called **Allow** in the English app should have, in a German article, the name it has in the German app.
 
 ## How the translations were made
 

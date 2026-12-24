@@ -56,7 +56,7 @@ activate_on_startup = true
 # optional list of (known) ip addresses
 ips = ["192.168.1.20"]
 
-# define a client on the left side with IP address 192.168.1.30
+# define a client on the left side with host name "office-pc.local"
 [[clients]]
 position = "left"
 # The hostname is optional: When no hostname is specified,

@@ -70,7 +70,7 @@ gtk-update-icon-cache /usr/local/share/icons/hicolor/
 
 # install desktop entry
 sudo mkdir -p /usr/local/share/applications
-sudo cp com.roamkey.RoamKey.desktop /usr/local/share/applications
+sudo cp roamkey/com.roamkey.RoamKey.desktop /usr/local/share/applications
 
 # when using firewalld: install firewall rule
 sudo cp firewall/roamkey.xml /etc/firewalld/services

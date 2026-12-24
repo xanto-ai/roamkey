@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t003
 product: 0.19.0
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
@@ -23,7 +24,7 @@ Install RoamKey on both computers and open it on both. On the one that has the k
 
 1. Get the `.dmg` file from the [download page](/download/).
 2. Open it and drag RoamKey into Applications.
-3. Start RoamKey. The app is signed and notarized by Apple.
+3. Start RoamKey. The app is signed with a Developer ID and notarized by Apple.
 4. A **Set Up RoamKey** window lists two permissions, Accessibility and Input Monitoring, each with an **Open Settings** button. Allow them in System Settings. RoamKey restarts by itself when they are allowed. Accessibility alone is enough for RoamKey to work.
 
 RoamKey runs in the menu bar and has no Dock icon. Use the menu bar item to open its window.
@@ -52,7 +53,7 @@ Only allow computers you recognize. A computer you allow receives your keyboard 
 
 ## Step 5: Put the tile on the correct side
 
-The new tile lands on the right of the host. If the other computer stands on the left of your desk, drag its tile to the left of the host tile and let go. A dashed outline shows where it will land. The change works at once and is saved.
+The first computer you allow lands on the right of the host. If the other computer stands on the left of your desk, drag its tile to the left of the host tile and let go. A dashed outline shows where it will land. The change works at once and is saved.
 
 ## Step 6: Cross over
 
@@ -63,7 +64,7 @@ If the pointer ever stays on the other computer, press the release shortcut. By 
 ## Mac and Windows: what to know
 
 - **Command and Control.** If the Mac is the host, you can turn on **Use Command as Control** for the Windows PC. Command+C, V, A and Z then arrive on Windows as Ctrl+C, V, A and Z. The Control key keeps working as Control. On the tile of the Windows PC, open the menu and choose **Details…** to find the switch. It is off by default.
-- **An invisible pointer on Windows.** If no real mouse is connected to the Windows PC, the pointer is invisible there while another computer controls it. This is a known issue. Keep a mouse connected to the PC.
+- **An invisible pointer on Windows.** If no real mouse is connected to the Windows PC, the pointer is invisible there while another computer controls it. This is a known issue.
 - **Copy and paste.** Text you copy on one computer can be pasted on the other, up to 4 KiB per copy. See [Copy and paste between computers](/guides/copy-and-paste-between-computers/).
 - **Files.** Copy files in Finder and paste them in File Explorer with Ctrl+V, or the other way round with Command+V. Copying files to and from Windows is new and needs more testing. See [Copying files](/docs/copying-files/).
 

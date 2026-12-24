@@ -11,7 +11,7 @@ guide: [encryption, security-of-automatic-joining]
 related: [docs/who-may-control, docs/adding-a-computer, docs/clipboard-sync]
 ---
 
-RoamKey encrypts keyboard and mouse input with DTLS and files with TLS, and every computer has its own certificate. Encryption is always on. A newly found computer receives nothing until you click **Allow** on the host. Announcements on the local network are not authenticated, so use RoamKey only on a network you trust.
+RoamKey encrypts keyboard and mouse input with DTLS and files with TLS, and every computer has its own certificate. Every connection is encrypted. A newly found computer receives nothing until you click **Allow** on the host. Announcements on the local network are not authenticated, so use RoamKey only on a network you trust.
 
 ## What is encrypted
 

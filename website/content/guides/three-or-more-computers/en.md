@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t006
 product: 0.19.0
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
@@ -24,12 +25,12 @@ Each computer you allow gets the free cell nearest to the host. The first lands 
 - The canvas is a grid of equal cells, and each computer takes one cell.
 - A computer with several monitors is one tile. The pointer crosses at the outer edge of its whole desktop.
 - Two tiles that share an edge are neighbours. The pointer crosses that edge at the matching height or width.
-- Corners do not connect. From a tile to the one diagonally next to it, the pointer goes through a tile that shares an edge with both.
+- Corners do not connect. The pointer reaches a tile that is diagonally next to another only by way of tiles that share an edge.
 - The computers always stay in one connected block. If a move would leave a computer on its own, it is pulled back against the others.
 
 ## A row
 
-Three screens side by side are the usual case: the host in the middle, one computer on the left, one on the right.
+Three screens side by side are a simple example: the host in the middle, one computer on the left, one on the right.
 
 The host does not have to be in the middle. With the host on the left, then computer B, then computer C, you reach C by crossing B: push the pointer over the right edge of the host and then over the right edge of B. It comes back the same way. Wherever the pointer is, it is still the keyboard and mouse of the host.
 

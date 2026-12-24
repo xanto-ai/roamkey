@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t001
 product: 0.19.0
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
@@ -13,7 +14,7 @@ A software KVM is a program that lets one keyboard and mouse work on several com
 
 ## What the letters mean
 
-KVM stands for keyboard, video and mouse. A hardware KVM switch is a box on the desk. One keyboard, one mouse and one monitor are plugged into it, and cables lead from the box to every computer. A button on the box, or a key combination, chooses the computer that all three are connected to at that moment. The computers do not know about each other, and no program has to be installed on them.
+KVM stands for keyboard, video and mouse. A hardware KVM switch is usually a box on the desk. One keyboard, one mouse and one monitor are plugged into it, and cables lead from the box to every computer. A button on the box, or a key combination, chooses the computer that all three are connected to at that moment. The computers do not know about each other, and usually no program has to be installed on them.
 
 A software KVM borrows the name but handles only two of the three letters. It shares the keyboard and the mouse. It does not carry the video signal.
 
@@ -35,11 +36,11 @@ Nothing is switched. All screens stay on, and the keyboard follows the pointer. 
 | | Hardware KVM switch | Software KVM such as RoamKey |
 | --- | --- | --- |
 | What you need | A box, and a set of cables for every computer | The program on every computer, and one local network |
-| Screens | One monitor shows one computer at a time | Every computer has its own screen, and all are visible together |
+| Screens | Usually one monitor shows one computer at a time | Every computer has its own screen, and all are visible together |
 | Changing computers | Press a button or a key combination | Move the pointer over the edge of the screen |
 | Text and files | Usually not passed between the computers | Clipboard text is shared; files can be copied between macOS and Windows |
-| Before the system has started | Works, because the computer sees an ordinary keyboard | Does not work, because the program is not running yet |
-| Network | Not needed | All computers must be on the same local network |
+| Before the system has started | Usually works, because the computer sees an ordinary keyboard | Does not work, because the program is not running yet |
+| Network | Usually not needed | All computers must be on the same local network |
 
 ## What a software KVM cannot do
 
@@ -47,11 +48,11 @@ Nothing is switched. All screens stay on, and the keyboard follows the pointer. 
 - **Every computer must be running.** RoamKey starts when you sign in to the computer. While a computer is starting, in its firmware setup, or before anyone has signed in after a restart, RoamKey is not running there. For these moments you need a keyboard that is attached to that computer.
 - **It needs the network.** The computers must be on the same local network. RoamKey does not work across the internet, and there is no server in between. How quick the pointer feels depends on your network.
 - **It depends on the host.** If the host quits or goes to sleep, the other computers show **The host is offline** and recover by themselves when it returns. Each computer's own keyboard and mouse keep working on that computer.
-- **It supports some systems, not all.** RoamKey runs on macOS, Windows and Linux, with limits on Linux. The table is in [OS support](/docs/os-support/). A hardware switch does not care which system a computer runs.
+- **It supports some systems, not all.** RoamKey runs on macOS, Windows and Linux, with limits on Linux. The table is in [OS support](/docs/os-support/). A hardware switch usually does not depend on which system a computer runs.
 
 ## What a software KVM adds
 
-Because the computers talk to each other, a software KVM can do things a box with cables cannot.
+Because the computers talk to each other, a software KVM can do things a box with cables usually cannot.
 
 - Text you copy on one computer can be pasted on another. In RoamKey this is plain text, up to 4 KiB per copy. See [Clipboard sync](/docs/clipboard-sync/).
 - Files and folders can be copied on one computer and pasted on another. In RoamKey this works on macOS and Windows; Linux does not support it yet. See [Copying files](/docs/copying-files/).

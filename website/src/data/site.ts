@@ -103,7 +103,7 @@ export const OG_IMAGE = `${SITE_URL}/og.png`;
 export const FAQ_ITEMS: { id: string; guide?: LinkName; doc?: string }[] = [
   { id: 'network', guide: 'guideNetworkUrl', doc: 'docs/configuration' },
   { id: 'encryption', guide: 'guideEncryptionUrl', doc: 'docs/encryption' },
-  { id: 'local', guide: 'guideSecurityUrl', doc: 'docs/encryption' },
+  { id: 'local', guide: 'guideSecurityUrl', doc: 'blog/encryption-by-default' },
   { id: 'linux', guide: 'guideOsUrl', doc: 'guides/roamkey-on-linux' },
   { id: 'sleep', guide: 'guideOfflineUrl', doc: 'docs/who-may-control' },
   { id: 'modifiers', guide: 'guideCommandUrl', doc: 'docs/configuration' },

@@ -26,7 +26,7 @@ sudo apt install libadwaita-1-dev libgtk-4-dev libx11-dev libxtst-dev libdbus-1-
 ### Arch and derivatives
 
 ```sh
-sudo pacman -S libadwaita gtk libx11 libxtst
+sudo pacman -S libadwaita gtk4 libx11 libxtst
 ```
 
 ### Fedora and derivatives
@@ -116,7 +116,7 @@ Or compile and install with cargo:
 
 ```sh
 # will end up in ~/.cargo/bin
-cargo install --git https://github.com/xanto-ai/roamkey
+cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ```
 
 Or compile with nix:

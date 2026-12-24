@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this post next to the RoamKey logo
+topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 

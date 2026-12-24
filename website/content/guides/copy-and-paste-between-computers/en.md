@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t004
 product: 0.19.0
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
@@ -40,8 +41,7 @@ Copying files to and from Windows is new and needs more testing. Linux does not 
 ## The limits
 
 - **Plain text only.** Formatting is not kept. Images are not synced, and neither is rich text.
-- **Up to 4 KiB per copy.** The limit counts bytes in UTF-8, not characters, and a small part is used by RoamKey itself. An English letter takes one byte and a Chinese character takes three, so the limit is reached sooner in some languages. Longer text is not sent. It stays on the clipboard of the computer where you copied it.
-- **A larger text needs another way.** On macOS and Windows, save it as a file and copy the file.
+- **Up to 4 KiB per copy.** The limit counts bytes in UTF-8, not characters, and a small part is used by RoamKey itself. An English letter takes one byte and most Chinese characters take three, so the limit is reached sooner in some languages. Longer text is not sent. It stays on the clipboard of the computer where you copied it.
 - **The other computer must be connected.** A copy made on a controlled computer while the host is not connected is not kept for later.
 - **Very quick copies.** RoamKey looks at the clipboard at short intervals. Two copies made almost at the same moment may arrive as one.
 

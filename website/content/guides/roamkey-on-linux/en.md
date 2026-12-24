@@ -5,6 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
+topic: t005
 product: 0.19.0
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
@@ -66,7 +67,7 @@ The program ends up in `~/.cargo/bin`. The package names for Debian and Ubuntu, 
 
 - **Files.** A Linux computer does not take part in copying or dragging files. Keyboard, mouse and clipboard text work as usual. In the settings of the other computers, **Send files** and **Receive files** cannot be used for a Linux computer: they are greyed out.
 - **Being the host under X11.** See above.
-- **A package.** There is no package for any distribution, and RoamKey does not update itself. To upgrade, build the new version and replace the old program. Use the same version on all computers.
+- **A package.** There is no Linux package yet, and RoamKey does not update itself. To upgrade, quit RoamKey, build the new version and install it over the old one. Use the same version on all computers.
 - **Some texts in your language.** The desktop entry exists in English, German and Simplified Chinese only.
 
 Several parts of RoamKey have not been tested on Linux yet. If something does not work on your desktop, [open an issue on GitHub](https://github.com/xanto-ai/roamkey/issues) and name your distribution, your desktop and whether the session is Wayland or X11. Reports from Linux desktops help the most right now.

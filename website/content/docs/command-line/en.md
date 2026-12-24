@@ -37,6 +37,8 @@ roamkey cli <cmd> help
 
 There is no command-line equivalent of **Allow** and **Ignore**; a new computer is allowed in the host window.
 
+A known limit of version 0.19.0: on Windows, a command sent with `roamkey cli` can get lost.
+
 ## Daemon mode
 
 RoamKey can be launched in daemon mode to keep it running in the background, for example in a systemd service. Use the `daemon` subcommand:
