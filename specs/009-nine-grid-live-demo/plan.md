@@ -139,6 +139,7 @@ docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai�
 ## 实施编排
 
 - 实施中的调整（2026-12-24）：自动示范改为从 3 台长到 9 台（`research.md` R12）；滚动出现时文字不淡入（R13）；演示区样式只进首页的 `<head>`（R14），因此多改了 `website/src/pages/[...slug].astro`，并新增 `website/tests/demo-autoplay.test.mjs`。
+- 只读复核后的补做（2026-12-24）：补上“低性能设备上自动降低复杂度”（约定第 11 节），改了 `website/src/scripts/enhance.ts`、`website/src/components/DemoWall.astro`、`website/src/demo/autoplay.ts`、`website/src/demo/stage.ts`、`website/tests/demo-autoplay.test.mjs`、`website/README.md`，都是清单里已有的文件。
 - 文字键与约定由主会话先写好（英文原文是其他工作的输入）。
 - 工作包 A（演示本体）：`data/demo.ts`、`demo/model.ts`、`tests/demo-model.test.mjs`、`package.json`、6 张壁纸、`sync-media.mjs`、`i18n/index.ts`、`DemoWall.astro`、`demo.css`、`demo/stage.ts`、`demo/autoplay.ts`、`PageHome.astro`、`check.mjs`、`website/README.md`。
 - 工作包 B（全站动效与外观）：`motion.css`、`Base.astro`、`enhance.ts`、`global.css`、`ThemeToggle.astro`、`Header.astro`、`Head.astro`。
