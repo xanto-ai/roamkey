@@ -175,9 +175,12 @@ the host; later ones fill the corners and the next ring outward.
 **Moving a tile.**
 
 - Drag a tile (the host's own tile included) and let go. A dashed outline shows
-  where it will land. Drop it on another tile and the two swap places. Drop it
-  in empty space and it lands in the nearest spot that touches another
-  computer.
+  where it will land. Drop it on the middle of another tile and the two swap
+  places. Drop it between two tiles that are next to each other (side by side
+  or one above the other), near the edge they share, and it goes in between
+  them: the row (or column) makes room by moving the tiles on one side a cell
+  outwards, and everything keeps its order. Drop it in empty space and it
+  lands in the nearest spot that touches another computer.
 - Or select a tile and press an arrow key, or open the menu on the tile and
   choose **Move Left**, **Move Right**, **Move Up** or **Move Down**. The tile
   moves one cell, or swaps with the computer in that cell. If that cell cannot

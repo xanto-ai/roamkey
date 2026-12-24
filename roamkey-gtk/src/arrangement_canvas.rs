@@ -22,7 +22,7 @@ use std::collections::HashSet;
 use gtk::{gdk, glib, graphene, prelude::*, subclass::prelude::*};
 use roamkey_ipc::{
     DeviceStatus, DeviceTile as TileData, LocalIdentity, Position,
-    arrangement::{Arrangement, Cell},
+    arrangement::{Arrangement, Cell, DropTarget},
     group::normalize_fingerprint,
 };
 
@@ -172,18 +172,41 @@ pub fn model_arrangement(items: &[CanvasItem]) -> Arrangement {
 }
 
 /// Where every tile is shown while `mover` hovers over `target`: the
-/// result of `apply_drop`, translated back so that `mover` sits on
-/// `target` (the drop normalises around the host, which would make the
-/// whole canvas jump when the host itself is dragged).
-pub fn preview(model: &Arrangement, host: &str, mover: &str, target: Cell) -> Arrangement {
-    let (out, _) = model.apply_drop(host, mover, target);
+/// result of `apply_target`, translated back so that `mover` sits on
+/// `target.cell` (the drop normalises around the host, which would make the
+/// whole canvas jump when the host itself is dragged). For an insertion
+/// this leaves everybody in place except the side that makes room.
+pub fn preview(
+    model: &Arrangement,
+    host: &str,
+    mover: &str,
+    target: impl Into<DropTarget>,
+) -> Arrangement {
+    let target = target.into();
+    let (out, _) = model.apply_target(host, mover, target);
     let Some(now) = out.get(mover) else {
         return out;
     };
-    let (dx, dy) = (target.x - now.x, target.y - now.y);
+    let (dx, dy) = (target.cell.x - now.x, target.cell.y - now.y);
     out.iter()
         .map(|(k, c)| (k.to_owned(), Cell::new(c.x + dx, c.y + dy)))
         .collect()
+}
+
+/// How far (grid units) the whole preview of `target` is shifted on the
+/// canvas (contracts 1.3.2 "画布上的预览"): half a cell against `push` for an
+/// insertion, so that the dashed box sits between the two tiles, under the
+/// dragged tile's centre, and the extra cell of the row spreads half a cell
+/// to each side (inside the half cell [`FIT_PAD`] keeps free while the view
+/// is frozen); nothing otherwise.
+pub fn preview_offset(target: DropTarget) -> (f64, f64) {
+    match target.push {
+        None => (0.0, 0.0),
+        Some(Position::Left) => (0.5, 0.0),
+        Some(Position::Right) => (-0.5, 0.0),
+        Some(Position::Top) => (0.0, 0.5),
+        Some(Position::Bottom) => (0.0, -0.5),
+    }
 }
 
 // ---- Pixels and grid units ----
@@ -589,17 +612,28 @@ impl ArrangementCanvas {
 
     // ---- Requests (signals) ----
 
-    /// Q09: `key` was dropped on `cell` (the `pick_target` result in the
-    /// arrangement's current coordinates). Not emitted for a drop in place.
-    pub fn connect_arrange_drop<F: Fn(&Self, &str, Cell) + 'static>(
+    /// Q09: `key` was dropped as `target` says (the `pick_drop` result in
+    /// the arrangement's current coordinates: a cell, and the side that
+    /// makes room when dropped between two computers). Not emitted for a
+    /// drop in place.
+    pub fn connect_arrange_drop<F: Fn(&Self, &str, DropTarget) + 'static>(
         &self,
         f: F,
     ) -> glib::SignalHandlerId {
         self.connect_closure(
             "arrange-drop",
             false,
-            glib::closure_local!(move |canvas: &Self, key: String, x: i32, y: i32| {
-                f(canvas, &key, Cell::new(x, y))
+            glib::closure_local!(move |canvas: &Self,
+                                       key: String,
+                                       x: i32,
+                                       y: i32,
+                                       push: String| {
+                // "" means no push; anything unknown is treated alike.
+                let target = DropTarget {
+                    cell: Cell::new(x, y),
+                    push: push.parse::<Position>().ok(),
+                };
+                f(canvas, &key, target)
             }),
         )
     }
@@ -991,6 +1025,96 @@ mod tests {
         let shown = preview(&model, "a", "c", Cell::new(1, 0));
         assert_eq!(shown.get("c"), Some(Cell::new(1, 0)));
         assert_eq!(shown.get("b"), Some(Cell::new(2, 0)));
+    }
+
+    #[test]
+    fn preview_between_two_tiles_moves_only_the_side_making_room() {
+        // Host A, B and C in a row, D under B (contracts 1.3.2).
+        let model: Arrangement = [
+            ("a".to_owned(), Cell::new(0, 0)),
+            ("b".to_owned(), Cell::new(1, 0)),
+            ("c".to_owned(), Cell::new(2, 0)),
+            ("d".to_owned(), Cell::new(1, 1)),
+        ]
+        .into_iter()
+        .collect();
+        let view = View {
+            scale: 0.5,
+            ox: 300.0,
+            oy: 100.0,
+        };
+        let row = |shown: &Arrangement| ["a", "b", "c", "d"].map(|k| shown.get(k).unwrap());
+        // D dragged half a cell left and one cell up: its centre is on the
+        // edge between A and B. A makes room to the left.
+        let pos = dragged_pos(&view, (1.0, 1.0), (-0.5 * 0.5 * PITCH.0, -0.5 * PITCH.1));
+        assert_eq!(pos, (0.5, 0.0));
+        let target = model.pick_drop("d", tile_center(pos));
+        assert_eq!(
+            target,
+            DropTarget {
+                cell: Cell::new(0, 0),
+                push: Some(Position::Left),
+            }
+        );
+        let shown = preview(&model, "a", "d", target);
+        assert_eq!(
+            row(&shown),
+            [(-1, 0), (1, 0), (2, 0), (0, 0)].map(|(x, y)| Cell::new(x, y))
+        );
+        // Shifted by the preview offset, the row of four spans the three's
+        // range plus half a cell on each side: exactly the padding the
+        // frozen view keeps free, so nothing is cut off.
+        let offset = preview_offset(target);
+        assert_eq!(offset, (0.5, 0.0));
+        let xs = row(&shown).map(|c| f64::from(c.x) + offset.0);
+        let left = xs.iter().copied().fold(f64::INFINITY, f64::min);
+        let right = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max) + 1.0;
+        assert_eq!((left, right), (-0.5, 3.5));
+        let bounds = GridBounds::of(model.iter().map(|(_, c)| c)).unwrap();
+        let (x0, _, x1, _) = bounds.extent();
+        assert!(
+            x0 <= left && right <= x1,
+            "{left}..{right} outside {x0}..{x1}"
+        );
+        // The dashed box (on the landing cell, shifted alike) is centred on
+        // the dragged tile's centre, the edge between A and B.
+        let box_center = f64::from(target.cell.x) + offset.0 + 0.5;
+        assert_eq!(box_center, tile_center(pos).0);
+        // Between B and C: C makes room to the right.
+        let pos = dragged_pos(&view, (1.0, 1.0), (0.5 * 0.5 * PITCH.0, -0.5 * PITCH.1));
+        let target = model.pick_drop("d", tile_center(pos));
+        assert_eq!(
+            target,
+            DropTarget {
+                cell: Cell::new(2, 0),
+                push: Some(Position::Right),
+            }
+        );
+        let shown = preview(&model, "a", "d", target);
+        assert_eq!(
+            row(&shown),
+            [(0, 0), (1, 0), (3, 0), (2, 0)].map(|(x, y)| Cell::new(x, y))
+        );
+        // On the middle of B: a swap, as before.
+        let pos = dragged_pos(&view, (1.0, 1.0), (0.0, -0.5 * PITCH.1));
+        let target = model.pick_drop("d", tile_center(pos));
+        assert_eq!(target, DropTarget::cell(Cell::new(1, 0)));
+        let shown = preview(&model, "a", "d", target);
+        assert_eq!(shown.get("b"), Some(Cell::new(1, 1)));
+        assert_eq!(shown.get("d"), Some(Cell::new(1, 0)));
+    }
+
+    #[test]
+    fn preview_offset_is_half_a_cell_against_push() {
+        let at = |push| DropTarget {
+            cell: Cell::new(3, -2),
+            push,
+        };
+        assert_eq!(preview_offset(at(None)), (0.0, 0.0));
+        assert_eq!(preview_offset(at(Some(Position::Left))), (0.5, 0.0));
+        assert_eq!(preview_offset(at(Some(Position::Right))), (-0.5, 0.0));
+        assert_eq!(preview_offset(at(Some(Position::Top))), (0.0, 0.5));
+        assert_eq!(preview_offset(at(Some(Position::Bottom))), (0.0, -0.5));
     }
 
     #[test]

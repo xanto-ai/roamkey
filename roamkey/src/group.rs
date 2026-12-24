@@ -47,7 +47,7 @@ use roamkey_ipc::{
     ClientHandle, DeviceOs, DeviceStatus, DeviceTile, FrontendEvent, FrontendRequest, HostInfo,
     JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position, Role, TakeOverBlock,
     TakeOverFailure, TakeOverStatus,
-    arrangement::{Arrangement, Cell},
+    arrangement::{Arrangement, Cell, DropKind, DropTarget},
     group::{fingerprint_bytes, fingerprint_text, normalize_fingerprint},
     thumb::Thumb,
 };
@@ -284,10 +284,11 @@ pub enum Request {
     AllowDevice(String),
     /// Q15: ignore a computer that is waiting for approval.
     IgnoreDevice(String),
-    /// Q09: drop `key` on `cell`.
+    /// Q09: drop `key` on `cell`; with `push`, between two computers.
     ArrangeDrop {
         key: String,
         cell: Cell,
+        push: Option<Position>,
     },
     /// Q10: move `key` one step towards `dir`.
     ArrangeStep {
@@ -323,9 +324,10 @@ impl Request {
             FrontendRequest::SetRequireJoinConfirm(on) => Self::SetRequireJoinConfirm(*on),
             FrontendRequest::AllowDevice(fp) => Self::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp) => Self::IgnoreDevice(fp.clone()),
-            FrontendRequest::ArrangeDrop { key, cell } => Self::ArrangeDrop {
+            FrontendRequest::ArrangeDrop { key, cell, push } => Self::ArrangeDrop {
                 key: key.clone(),
                 cell: *cell,
+                push: *push,
             },
             FrontendRequest::ArrangeStep { key, dir } => Self::ArrangeStep {
                 key: key.clone(),
@@ -1190,7 +1192,7 @@ impl GroupState {
                 match self.clients.iter().find(|c| c.handle == handle) {
                     Some(client) => {
                         let key = client_key(client);
-                        self.drop_on(&key, Cell::ORIGIN.step(side));
+                        self.drop_on(&key, DropTarget::cell(Cell::ORIGIN.step(side)));
                     }
                     None => log::info!("ignoring move of unknown client {handle}"),
                 }
@@ -1215,9 +1217,9 @@ impl GroupState {
                 }
                 None => log::info!("not ignoring: that computer is not waiting for approval"),
             },
-            Request::ArrangeDrop { key, cell } if role == Role::Host => {
+            Request::ArrangeDrop { key, cell, push } if role == Role::Host => {
                 if self.arranged_key(&key) {
-                    self.drop_on(&key, cell);
+                    self.drop_on(&key, DropTarget { cell, push });
                 }
                 // Replied with V04 even when nothing moved (the frontend
                 // drops its preview on it).
@@ -1331,10 +1333,15 @@ impl GroupState {
         ok
     }
 
-    /// Drop `key` on `cell` (Q09, `UpdatePosition`); a cell that is
-    /// not a drop candidate is replaced by `pick_target` with its centre.
-    fn drop_on(&mut self, key: &str, cell: Cell) {
-        let (moved, _) = self.arrangement.apply_drop(&self.me, key, cell);
+    /// Drop `key` as `target` says (Q09, `UpdatePosition` without
+    /// `push`); a cell that is not a drop candidate is replaced by
+    /// `pick_target` with its centre, an illegal `push` is ignored
+    /// (`apply_target`, contracts 1.3.2).
+    fn drop_on(&mut self, key: &str, target: DropTarget) {
+        let (moved, kind) = self.arrangement.apply_target(&self.me, key, target);
+        if target.push.is_some() && kind != DropKind::Insert {
+            log::info!("ignoring the push of the drop of {key}: not between two computers");
+        }
         self.set_arrangement(moved);
     }
 
@@ -5436,11 +5443,25 @@ mod tests {
         assert_eq!(
             Request::from_frontend(&FrontendRequest::ArrangeDrop {
                 key: "x".into(),
-                cell: Cell::new(1, 2)
+                cell: Cell::new(1, 2),
+                push: None,
             }),
             Some(Request::ArrangeDrop {
                 key: "x".into(),
-                cell: Cell::new(1, 2)
+                cell: Cell::new(1, 2),
+                push: None,
+            })
+        );
+        assert_eq!(
+            Request::from_frontend(&FrontendRequest::ArrangeDrop {
+                key: "x".into(),
+                cell: Cell::new(0, 0),
+                push: Some(Left),
+            }),
+            Some(Request::ArrangeDrop {
+                key: "x".into(),
+                cell: Cell::new(0, 0),
+                push: Some(Left),
             })
         );
         assert_eq!(
@@ -5744,17 +5765,20 @@ mod tests {
         a.request(Request::ArrangeDrop {
             key: key.clone(),
             cell: Cell::new(0, 1),
+            push: None,
         });
         assert_eq!(a.cell_of(2), Some(Cell::new(0, 1)));
         a.request(Request::ArrangeDrop {
             key: key.clone(),
             cell: Cell::new(9, 9),
+            push: None,
         });
         assert!(a.state.arrangement.is_valid(&fp(1)));
         assert_eq!(a.cell_of(2), Some(Cell::new(0, 1)), "snapped back");
         a.request(Request::ArrangeDrop {
             key: fp(1),
             cell: Cell::new(0, 1),
+            push: None,
         });
         assert_eq!(a.cell_of(1), Some(Cell::ORIGIN));
         assert_eq!(a.cell_of(2), Some(Cell::new(0, -1)));
@@ -5765,6 +5789,7 @@ mod tests {
         let actions = a.request(Request::ArrangeDrop {
             key: fp(4),
             cell: Cell::new(1, 0),
+            push: None,
         });
         assert_eq!(a.state.seq, seq);
         assert!(!a.state.arrangement.contains(&fp(4)));
@@ -5782,6 +5807,63 @@ mod tests {
             assert!(controls_to(&actions, 4).is_empty());
         }
         assert_eq!(a.status_of(4), Some(DeviceStatus::WaitingApproval));
+    }
+
+    #[test]
+    fn arrange_drop_between_two_computers_inserts_and_checks_push() {
+        // Contracts 1.3.2: the host, 2 and 3 in a row, 4 under 2.
+        let mut a = host_with_members(&[2, 3, 4]);
+        for (n, x, y) in [(3, 2, 0), (4, 1, 1)] {
+            a.request(Request::ArrangeDrop {
+                key: fp(n),
+                cell: Cell::new(x, y),
+                push: None,
+            });
+        }
+        let cells = |a: &Harness| [1, 2, 3, 4].map(|n| a.cell_of(n).unwrap());
+        assert_eq!(
+            cells(&a),
+            [(0, 0), (1, 0), (2, 0), (1, 1)].map(|(x, y)| Cell::new(x, y))
+        );
+        // 4 between the host and 2: the host's side makes room.
+        let seq = a.state.seq;
+        let actions = a.request(Request::ArrangeDrop {
+            key: fp(4),
+            cell: Cell::ORIGIN,
+            push: Some(Left),
+        });
+        assert_eq!(a.state.seq, seq + 1);
+        assert_eq!(
+            cells(&a),
+            [(0, 0), (2, 0), (3, 0), (1, 0)].map(|(x, y)| Cell::new(x, y))
+        );
+        let saved = last_store(&actions).unwrap().arrangement.unwrap();
+        assert_eq!(saved.cells.get(&fp(4)), Some(Cell::new(1, 0)));
+        assert_eq!(saved.seq, a.state.seq);
+        // An illegal push (nobody behind 3 against Left) is dropped: a
+        // plain swap of 2 and 3.
+        let before = a.state.arrangement.clone();
+        let seq = a.state.seq;
+        a.request(Request::ArrangeDrop {
+            key: fp(2),
+            cell: Cell::new(3, 0),
+            push: Some(Left),
+        });
+        assert_eq!(a.state.seq, seq + 1);
+        assert_eq!(
+            a.state.arrangement,
+            before.apply_drop(&fp(1), &fp(2), Cell::new(3, 0)).0
+        );
+        assert_eq!(a.cell_of(2), Some(Cell::new(3, 0)));
+        assert_eq!(a.cell_of(3), Some(Cell::new(2, 0)));
+        // Pushing onto its own cell: nothing changes.
+        let seq = a.state.seq;
+        a.request(Request::ArrangeDrop {
+            key: fp(2),
+            cell: Cell::new(3, 0),
+            push: Some(Right),
+        });
+        assert_eq!(a.state.seq, seq);
     }
 
     // ----- removing, ignoring, persistence -----------------------------

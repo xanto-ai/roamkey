@@ -40,8 +40,10 @@ use roamkey_gtk::{
 use roamkey_i18n::Language;
 use roamkey_ipc::{
     DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent, FrontendRequest, JoinPrompt,
-    LocalIdentity, OwnerInfo, OwnerStatus, Role, TakeOverStatus, arrangement::Arrangement,
-    picture::Picture, thumb::Thumb,
+    LocalIdentity, OwnerInfo, OwnerStatus, Role, TakeOverStatus,
+    arrangement::{Arrangement, DropTarget},
+    picture::Picture,
+    thumb::Thumb,
 };
 use serde_json::{Value, json};
 #[cfg(target_os = "macos")]
@@ -466,11 +468,12 @@ impl Tour {
         self.dragging = false;
         self.mark("drop");
         canvas.simulate_release(true);
-        let FrontendRequest::ArrangeDrop { key, cell } = self.request() else {
+        let FrontendRequest::ArrangeDrop { key, cell, push } = self.request() else {
             panic!("a drop sends ArrangeDrop");
         };
         let host = group.me.fingerprint;
-        group.arrangement = group.arrangement.apply_drop(host, &key, cell).0;
+        let target = DropTarget { cell, push };
+        group.arrangement = group.arrangement.apply_target(host, &key, target).0;
         self.event(group.event());
     }
 
