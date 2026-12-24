@@ -1,0 +1,737 @@
+/*
+  The demo wall of the home page (components/DemoWall.astro). Only the home
+  page carries this sheet: src/pages/[...slug].astro reads it as text and puts
+  it into the head of that page. Do not import it the usual way; all pages
+  come from one route, so every page would get it.
+
+  - The still picture with its three steps ([data-demo-fallback]) and the
+    stage with its controls ([data-demo-live]) lie in the same grid cell. Both
+    are laid out from the first paint on, the stage invisibly, so the cell has
+    its final size at once and nothing moves when the stage takes over.
+  - The stage is a size container. Everything in it is measured in "cqw", a
+    hundredth of the stage's width, so the wall keeps its proportions at every
+    size. Text has a floor, to stay readable on a phone.
+  - The stage keeps left on the left in every language (dir="ltr" in the
+    markup): the wall shows a real desk. The words around it follow the page.
+    Logical properties only, like the rest of the site.
+  - Only transform, scale and opacity change over time. The frosted glass is a
+    blurred copy of the wallpaper that fades in; no blur radius is animated.
+  - The stage is dark in the light and in the dark appearance, like the first
+    screen it sits on.
+*/
+
+/* ------------------------------------------------------------ first screen */
+
+/*
+  A little more room for the wall than the still picture had. Most of it comes
+  out of the gap; the column of the headline stays wide enough for the two
+  download buttons side by side.
+*/
+@media (min-width: 62rem) {
+  main .hero .wrap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+    gap: clamp(1.25rem, 3vw, 2.75rem);
+  }
+}
+
+/* One column: the wall takes the place the picture had in the order. */
+@media (max-width: 61.99rem) {
+  .hero .demo-slot {
+    order: 6;
+    margin-block-start: 1.1rem;
+  }
+}
+
+/* Holds the wall and, after it, the place "skip the demo" leads to. */
+.demo-slot {
+  min-inline-size: 0;
+}
+
+/* ------------------------------------------------------ the two in one cell */
+
+.demo {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+
+.demo-fallback,
+.demo-live {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+/*
+  `hidden` says "not there" to a page without this sheet. Here the stage keeps
+  its room while it waits and is merely invisible, which also keeps it away
+  from the keyboard and from assistive technology.
+*/
+.demo-live[hidden] {
+  display: block;
+}
+.demo-live {
+  visibility: hidden;
+}
+[data-demo]:not([data-demo-state='static']) .demo-live {
+  visibility: visible;
+}
+/*
+  Taking over: the stage is there at once, under the still picture, and the
+  picture fades away on top of it in a quarter of a second; any longer and the
+  two pictures read as a double image. The words below simply change places.
+*/
+.demo-fallback {
+  position: relative;
+  z-index: 1;
+}
+[data-demo]:not([data-demo-state='static']) .demo-fallback {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.25s ease-out,
+    visibility 0s 0.25s;
+}
+[data-demo]:not([data-demo-state='static']) .demo-fallback .demo-panel {
+  visibility: hidden;
+}
+
+.demo-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--navy-700);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 12%),
+    0 30px 60px -25px rgb(0 0 0 / 65%);
+}
+.demo-frame img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* The keyboard is on the stage (the mouse needs no ring to see where it is). */
+[data-ring] .demo-live .demo-frame {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.demo-skip {
+  position: absolute;
+  z-index: 6;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--amber);
+  color: var(--navy-800);
+  font-size: 0.9rem;
+  font-weight: 650;
+  border-radius: 8px;
+}
+.demo-skip:not(:focus) {
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- stage */
+
+.demo-stage {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  outline: none;
+  /* Up and down belongs to the page, so a swipe over the wall scrolls on. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background:
+    radial-gradient(90cqw 50cqw at 50% -10%, rgb(255 176 32 / 10%), transparent 70%),
+    radial-gradient(circle, rgb(255 255 255 / 9%) 0.12cqw, transparent 0.16cqw) 0 0 / 3.333cqw 3.333cqw,
+    linear-gradient(180deg, #163f5e, #0a2740);
+}
+/*
+  Rows above and below need the finger in every direction. Only when the
+  visitor picked 5 or 9 computers (the script marks that with data-hold): the
+  5 and 9 that the example grows by itself leave the page its scrolling.
+*/
+[data-hold] .demo-stage {
+  touch-action: none;
+}
+/* While the visitor drives, the demo's pointer is the only pointer. */
+[data-demo-state='live'] .demo-stage {
+  cursor: none;
+}
+
+/*
+  With three computers: the desk they stand on, and the one keyboard and mouse
+  that serve all of them. Nine computers need the room.
+*/
+.demo-stage::before,
+.demo-stage::after {
+  content: '';
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+.demo-stage::before {
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 27%;
+  border-block-start: 0.3cqw solid #2a587a;
+  background:
+    radial-gradient(0.28cqw 0.75cqw at 68.5% 43%, #17466b 96%, transparent),
+    radial-gradient(1.55cqw 2.5cqw at 68.5% 54%, #fbfbf9 96%, transparent),
+    radial-gradient(1.75cqw 2.75cqw at 68.5% 57%, #a9b4ba 96%, transparent),
+    linear-gradient(180deg, #0e314b, #0a2740);
+}
+.demo-stage::after {
+  inset-block-end: 6%;
+  inset-inline-start: 37%;
+  inline-size: 26%;
+  block-size: 13.5%;
+  border: 0.55cqw solid #d9dfe2;
+  border-radius: 1cqw;
+  background:
+    repeating-linear-gradient(0deg, #d9dfe2 0 0.3cqw, transparent 0.3cqw 1.62cqw),
+    repeating-linear-gradient(90deg, #d9dfe2 0 0.3cqw, transparent 0.3cqw 1.78cqw), #fbfbf9;
+  box-shadow:
+    0 0.4cqw 0 #a9b4ba,
+    0 1.8cqw 2.6cqw rgb(3 14 24 / 50%);
+}
+[data-layout='3'] .demo-stage::before,
+[data-layout='3'] .demo-stage::after {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------- computers */
+
+/*
+  A computer is one size in every layout and is moved to the middle of its
+  cell: column --c and row --r, both -1, 0 or 1. With three computers the rows
+  fall together (--k: 0), so the ones that are not shown wait behind the row
+  and slide out of it when the wall grows.
+*/
+.pc {
+  --k: 1;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 31cqw;
+  aspect-ratio: 16 / 9;
+  font-size: clamp(8px, 1.85cqw, 15px);
+  transform: translate(
+    calc((var(--c) + 1.5) * 33.3333cqw - 50%),
+    calc((var(--r) * var(--k) + 1.5) * 33.3333cqh - 50%)
+  );
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.3s ease-out;
+}
+[data-layout='3'] .pc {
+  --k: 0;
+}
+.pc[data-absent] {
+  opacity: 0;
+  scale: 0.9;
+  pointer-events: none;
+}
+
+/* The stand, with three computers only: nine have no room for it. */
+.pc::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(100% - 1px);
+  inset-inline-start: 36%;
+  inline-size: 28%;
+  block-size: 3.7cqw;
+  background: linear-gradient(180deg, #8394a0, #c5ced3 70%);
+  clip-path: polygon(36% 0, 64% 0, 64% 74%, 100% 74%, 100% 100%, 0 100%, 0 74%, 36% 74%);
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+}
+[data-layout='3'] .pc::before {
+  opacity: 1;
+}
+
+/* The ring around the computer the pointer is on. */
+.pc::after {
+  content: '';
+  position: absolute;
+  inset: -0.45cqw;
+  border: 0.3cqw solid var(--amber);
+  border-radius: 1.55cqw;
+  box-shadow: 0 0 2.2cqw rgb(255 176 32 / 55%);
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+  pointer-events: none;
+}
+.pc[data-on]::after {
+  opacity: 0.4;
+}
+:is([data-demo-state='live'], [data-demo-state='auto']) .pc[data-on]::after {
+  opacity: 1;
+}
+
+.pc-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.1cqw;
+  background: #0d2c44;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 18%),
+    0 1.4cqw 2.6cqw -1.2cqw rgb(0 0 0 / 75%);
+}
+
+/* The wallpaper, and its frosted copy for the computer the pointer is on. */
+.pc-paper,
+.pc-frost {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: center / cover no-repeat;
+}
+/* No wallpaper is requested before the stage is shown. */
+[data-demo]:not([data-demo-state='static']) :is(.pc-paper, .pc-frost) {
+  background-image: var(--wp);
+}
+.pc-frost {
+  inset: -14%;
+  filter: blur(1.2cqw) saturate(1.3) brightness(1.12);
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+:is([data-demo-state='live'], [data-demo-state='auto']) .pc[data-on] .pc-frost {
+  opacity: 1;
+}
+
+/*
+  The sketched desktop: a bar with a few marks, at the top or at the bottom.
+  Plain blocks only; nothing here is taken from a real system.
+*/
+.pc-bar {
+  flex: none;
+  block-size: 1.35cqw;
+  background:
+    linear-gradient(#14283a, #14283a) 3.5% 50% / 3.5% 32% no-repeat,
+    linear-gradient(#14283a, #14283a) 10.5% 50% / 6% 32% no-repeat,
+    linear-gradient(#14283a, #14283a) 20% 50% / 8% 32% no-repeat,
+    linear-gradient(#14283a, #14283a) 96% 50% / 9% 32% no-repeat,
+    rgb(255 255 255 / 62%);
+}
+[data-kind='pc'] .pc-bar {
+  order: 3;
+  block-size: 1.7cqw;
+  background:
+    linear-gradient(#6cc3bd, #6cc3bd) 40.5% 50% / 4% 56% no-repeat,
+    linear-gradient(#f2dfb8, #f2dfb8) 46.5% 50% / 4% 56% no-repeat,
+    linear-gradient(#ffb020, #ffb020) 53.5% 50% / 4% 56% no-repeat,
+    linear-gradient(#dfe7ea, #dfe7ea) 59.5% 50% / 4% 56% no-repeat,
+    rgb(9 30 48 / 78%);
+}
+[data-kind='linux'] .pc-bar {
+  background:
+    linear-gradient(#dfe7ea, #dfe7ea) 3.5% 50% / 9% 36% no-repeat,
+    linear-gradient(#dfe7ea, #dfe7ea) 50% 50% / 12% 36% no-repeat,
+    linear-gradient(#ffb020, #ffb020) 96% 50% / 3% 36% no-repeat,
+    rgb(9 30 48 / 82%);
+}
+
+/* The note: one small window, the same on every computer. */
+.pc-win {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  inline-size: fit-content;
+  min-inline-size: 58%;
+  max-inline-size: 91%;
+  margin: 3.2% 4.5% 0;
+  padding: 0.42em 0.55em 0.4em;
+  border-radius: 0.55em;
+  background: rgb(255 255 255 / 95%);
+  color: #14283a;
+  box-shadow: 0 0.35em 1.1em rgb(3 14 24 / 38%);
+}
+.pc-win::before {
+  content: '';
+  flex: none;
+  inline-size: 1.65em;
+  block-size: 0.34em;
+  margin-block-end: 0.3em;
+  background: radial-gradient(circle closest-side, #b6c0c5 92%, transparent) 0 0 / 0.55em 100% repeat-x;
+}
+/*
+  Two lines at most; the end of a long note is what shows, as in a text field.
+  Counted in lines of the note itself ("lh") where the browser can: the site
+  gives some scripts a taller line.
+*/
+@supports (block-size: 1lh) {
+  .pc .pc-note {
+    min-block-size: 1lh;
+    max-block-size: 2lh;
+  }
+}
+.pc-note {
+  flex: 0 1 auto;
+  min-block-size: 1.25em;
+  max-block-size: 2.5em;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pc-note [data-note] {
+  display: block;
+  margin-block-end: auto;
+}
+/* An empty note has its line too, so nothing moves when the first letter comes. */
+.pc-note [data-note]::before {
+  content: '\200b';
+}
+/* The caret: an empty inline box with one border, which cannot make the line taller. */
+:is([data-demo-state='live'], [data-demo-state='auto']) .pc[data-on] [data-note]::after {
+  content: '';
+  margin-inline-start: 0.08em;
+  border-inline-start: 0.12em solid #17466b;
+  animation: demo-caret 1.1s steps(1) infinite;
+}
+@keyframes demo-caret {
+  50% {
+    opacity: 0;
+  }
+}
+[data-demo-state='paused'] [data-note]::after {
+  animation-play-state: paused;
+}
+
+/*
+  At the start of the window, not at its end: the window grows wider with its
+  note, and a button must not slip away from under the pointer when it does.
+*/
+.pc-acts {
+  flex: none;
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.35em;
+  margin-block-start: 0.28em;
+  font-size: 0.8em;
+  font-weight: 650;
+}
+.pc-acts span {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding: 0.16em 0.6em 0.2em;
+  overflow: hidden;
+  border-radius: 0.45em;
+  background: #17466b;
+  color: #fff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: opacity 0.2s ease-out;
+}
+.pc-acts [data-off] {
+  opacity: 0.4;
+}
+.pc-acts [data-pulse] {
+  background: var(--amber);
+  color: #0b2a43;
+}
+
+/* The name of the computer, always sharp, and the mark of the host. */
+.pc-plate {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-inline-size: 0;
+  margin: auto 4.5% 3%;
+  padding-block-start: 2%;
+  font-size: 0.9em;
+  font-weight: 650;
+}
+.pc-name,
+.pc-host {
+  padding: 0.14em 0.6em 0.18em;
+  border-radius: 99em;
+  white-space: nowrap;
+}
+.pc-name {
+  flex: none;
+  background: rgb(7 28 46 / 78%);
+  color: #fff;
+}
+/* A long word for "host" gives way to the name and ends in an ellipsis. */
+.pc-host {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--amber);
+  color: #0b2a43;
+  font-weight: 750;
+  text-overflow: ellipsis;
+}
+
+/*
+  A phone-sized stage: no room for the bar, and the word for "host" becomes
+  an amber dot next to the name (the word stays in the page for screen
+  readers).
+*/
+@container (max-width: 30rem) {
+  .pc-bar {
+    display: none;
+  }
+  .pc-win {
+    min-inline-size: 70%;
+    margin-block-start: 4.5%;
+  }
+  .pc-win::before {
+    display: none;
+  }
+  .pc-host {
+    flex: none;
+    inline-size: 0.95em;
+    block-size: 0.95em;
+    padding: 0;
+    color: transparent;
+    box-shadow: 0 0 0 0.16em rgb(7 28 46 / 78%);
+  }
+}
+
+/* ----------------------------------------------------------------- pointer */
+
+/* Its box starts at the tip. The script moves it with a transform. */
+.demo-pointer {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: clamp(15px, 3.3cqw, 27px);
+  pointer-events: none;
+  transition: transform 0s cubic-bezier(0.4, 0, 0.2, 1);
+  filter: drop-shadow(0 0.15cqw 0.3cqw rgb(0 0 0 / 45%));
+}
+.demo-pointer svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+  transform-origin: 0 0;
+  transition: transform 0.12s ease-out;
+}
+.demo-pointer[data-pulse] svg {
+  transform: scale(0.8);
+}
+
+/* Receives the keys; nothing to see. 16px keeps phones from zooming in. */
+.demo-input {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
+}
+.demo-input:focus-visible {
+  outline: none;
+}
+
+/* ------------------------------------------------------------- line heights */
+
+/*
+  global.css gives every element of some scripts a taller line with
+  ":lang(…)", which counts as much as one class. A screen is a drawing with
+  the same proportions in every language, so the lines inside it are set
+  here, with two classes: they hold for every element in a screen and
+  whichever of the two sheets comes first in the head. The note gets a little
+  more than the rest, for scripts with marks above and below the letters.
+*/
+.demo .pc,
+.demo .pc * {
+  line-height: 1.25;
+}
+.demo .pc-note,
+.demo .pc-note * {
+  line-height: 1.35;
+}
+.demo .pc-acts,
+.demo .pc-acts *,
+.demo .pc-plate,
+.demo .pc-plate * {
+  line-height: 1.2;
+}
+.demo .demo-panel {
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------- below the stage / picture */
+
+.demo-panel {
+  margin-block-start: 0.85rem;
+  color: rgb(255 255 255 / 84%);
+  font-size: 0.9rem;
+}
+.demo-title {
+  margin-block-end: 0.35rem;
+  color: #fff;
+  font-weight: 650;
+}
+.demo-steps {
+  display: grid;
+  gap: 0.15rem;
+  padding-inline-start: 1.4rem;
+}
+
+[data-hint] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-hint='mouse'] {
+    display: inline;
+  }
+}
+@media not ((hover: hover) and (pointer: fine)) {
+  [data-hint='touch'] {
+    display: inline;
+  }
+}
+[data-ring] [data-hint] {
+  display: none;
+}
+[data-ring] [data-hint='keys'] {
+  display: inline;
+}
+
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.6rem 0.5rem;
+}
+.demo-layouts {
+  display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  margin: 0;
+  margin-inline-end: auto;
+  padding: 3px;
+  border: 0;
+  border-radius: 1.2rem;
+  background: rgb(255 255 255 / 11%);
+}
+.demo-layouts label {
+  position: relative;
+  display: block;
+}
+.demo-layouts input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.demo-layouts span {
+  display: block;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.demo-layouts input:checked + span {
+  background: #fff;
+  color: var(--navy-800);
+}
+.demo-layouts input:focus-visible + span {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+.demo-acts {
+  display: flex;
+  gap: 0.5rem;
+}
+.demo-bar button {
+  min-block-size: 2rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 38%);
+  border-radius: 1rem;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.demo-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .demo-bar button:enabled:hover {
+    background: rgb(255 255 255 / 12%);
+  }
+}
+
+/*
+  The status line says something without the visitor doing anything (when the
+  example starts), so its room is kept from the beginning: two lines, three
+  on a phone, which is what the longest sentence of the longest language
+  takes. It is the last thing in the panel, where spare room does not show.
+  Without this the whole wall would jump when a sentence wraps.
+*/
+.demo-status {
+  min-block-size: 3em;
+  margin-block-start: 0.3rem;
+  color: #fff;
+  font-weight: 600;
+}
+@media (max-width: 25rem) {
+  .demo-status {
+    min-block-size: 4.5em;
+  }
+}
+/* In lines of the text itself where the browser can: some scripts have taller lines. */
+@supports (block-size: 1lh) {
+  .demo .demo-status {
+    min-block-size: 2lh;
+  }
+  @media (max-width: 25rem) {
+    .demo .demo-status {
+      min-block-size: 3lh;
+    }
+  }
+}
+.demo-note {
+  margin-block-start: 0.3rem;
+  color: rgb(255 255 255 / 68%);
+  font-size: 0.8rem;
+}
+/* Nine computers on a very narrow screen: say that they are small. */
+.demo-narrow {
+  display: none;
+  color: var(--amber);
+}
+@media (max-width: 359.98px) {
+  [data-layout='9'] .demo-narrow {
+    display: block;
+  }
+}

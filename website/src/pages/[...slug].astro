@@ -11,6 +11,9 @@ import PagePrivacy from '../components/PagePrivacy.astro';
 import { useTranslations } from '../i18n';
 import { LOCALES, PAGES, PAGE_SLUG, type PageId } from '../i18n/locales';
 import Base from '../layouts/Base.astro';
+// The demo wall's sheet as text, for the head of the home page only. Imported
+// the usual way it would land in every page: they all come from this route.
+import demoStyles from '../styles/demo.css?inline';
 
 export function getStaticPaths() {
   const paths: { params: { slug: string | undefined }; props: { locale: string; page: PageId } }[] =
@@ -35,6 +38,7 @@ const tr = useTranslations(locale, page);
 ---
 
 <Base locale={locale} page={page}>
+  {page === 'home' && <style slot="head" is:inline set:html={demoStyles} />}
   {page === 'home' && <PageHome tr={tr} />}
   {page === 'download' && <PageDownload tr={tr} />}
   {page === 'facts' && <PageFacts tr={tr} />}

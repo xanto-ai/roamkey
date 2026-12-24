@@ -86,6 +86,10 @@
     "supportLimited": "Ondersteund met beperkingen",
     "supportNo": "Niet ondersteund"
   },
+  "theme": {
+    "toDark": "Overschakelen naar donkere weergave",
+    "toLight": "Overschakelen naar lichte weergave"
+  },
   "home": {
     "hero": {
       "title": "Eén toetsenbord en muis. Alle computers op je bureau.",
@@ -95,6 +99,41 @@
       "local": "Alleen op je lokale netwerk",
       "how": "Bekijk hoe het werkt",
       "imageAlt": "Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en steekt dan terug naar de MacBook links, allemaal met één toetsenbord en muis"
+    },
+    "demo": {
+      "label": "Interactieve demo: één toetsenbord en muis op meerdere computers",
+      "intro": "Probeer het hier. Beweeg de aanwijzer over de schermen: hij steekt over van de ene computer naar de volgende via de rand die ze delen, en wat je typt komt terecht waar de aanwijzer staat.",
+      "skip": "Demo overslaan",
+      "hintMouse": "Beweeg de muis over de schermen en typ iets. Druk op Esc om muis en toetsenbord vrij te geven.",
+      "hintTouch": "Sleep met een vinger over de schermen.",
+      "hintKeys": "Met de pijltoetsen ga je naar de computer ernaast. Typ om te schrijven. Esc geeft het toetsenbord vrij.",
+      "layout": {
+        "label": "Aantal computers",
+        "l3": "Drie computers",
+        "l5": "Vijf computers",
+        "l9": "Negen computers"
+      },
+      "host": "Hoofdcomputer",
+      "sample": "Lunchen om twaalf uur?",
+      "typed": "Ik kom eraan!",
+      "copy": "Kopiëren",
+      "paste": "Plakken",
+      "status": {
+        "on": "De aanwijzer staat op {name}.",
+        "copied": "Gekopieerd op {name}.",
+        "pasted": "Geplakt op {name}. Het klembord is meegekomen.",
+        "edge": "Aan die kant staat geen computer. De aanwijzer blijft hier.",
+        "released": "Vrijgegeven. Muis en toetsenbord werken weer op de pagina.",
+        "auto": "Dit is een voorbeeld. Beweeg de muis, raak het scherm aan of typ om het over te nemen."
+      },
+      "steps": {
+        "title": "Zo werkt de overgang",
+        "s1": "Schuif de aanwijzer over de rand van een scherm.",
+        "s2": "Hij verschijnt op de computer ernaast, op dezelfde hoogte.",
+        "s3": "Wat je typt en wat je kopieert, gaat naar de computer waar de aanwijzer op staat."
+      },
+      "note": "Deze demo is een illustratie die in je browser draait. Hij maakt geen verbinding met je computers en leest je klembord niet.",
+      "narrow": "Negen computers zijn klein op zo’n smal scherm. Draai je telefoon een kwartslag om het beter te zien."
     },
     "steps": {
       "title": "Drie stappen tot je eerste overgang",
@@ -437,7 +476,7 @@
     },
     "storage": {
       "title": "Wat in je browser wordt opgeslagen",
-      "text": "Als je de melding sluit die deze pagina in jouw taal aanbiedt, onthoudt je browser dat in zijn lokale opslag, zodat de melding gesloten blijft. Het is één enkele instelling en ze wordt niet naar ons gestuurd. Er wordt verder niets opgeslagen."
+      "text": "Als je de melding sluit die deze pagina in jouw taal aanbiedt, onthoudt je browser dat in zijn lokale opslag, zodat de melding gesloten blijft. Als je wisselt tussen de lichte en de donkere weergave, wordt je keuze op dezelfde manier onthouden. Deze twee instellingen worden niet naar ons gestuurd. Er wordt verder niets opgeslagen."
     },
     "downloads": {
       "title": "Downloads",

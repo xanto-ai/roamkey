@@ -15,6 +15,13 @@
 //   {checksumsUrl}   the checksum file of the current version
 //   any key of LINKS in data/site.ts ({repoUrl}, {guideUrl}, …)
 //
+// One placeholder is not filled in here:
+//
+//   {name}           the name of a computer in the demo on the home page. The
+//                    demo's script fills it in while it runs, so the built page
+//                    still contains "{name}". Only the texts listed in
+//                    RUNTIME_PLACEHOLDERS below may use it.
+//
 // The only HTML allowed in a text is <a>, <strong>, <code> and <kbd>.
 // scripts/check.mjs compares every language with English key by key.
 
@@ -214,6 +221,14 @@ export function stripTags(html: string): string {
     .replace(/&nbsp;/g, ' ');
 }
 
+/**
+ * Placeholders that a script in the browser fills in, and the texts that may
+ * use each of them. The build leaves them in the text as they are.
+ */
+const RUNTIME_PLACEHOLDERS = new Map<string, readonly string[]>([
+  ['name', ['home.demo.status.on', 'home.demo.status.copied', 'home.demo.status.pasted']],
+]);
+
 export function useTranslations(code: string, page: PageId): Translator {
   const locale = getLocale(code);
   const url = (target: PageId, hash?: string) => pagePath(locale, target) + (hash ? `#${hash}` : '');
@@ -236,12 +251,17 @@ export function useTranslations(code: string, page: PageId): Translator {
   };
 
   const t = (key: string, extra?: Record<string, string>): string =>
-    lookup(code, key).replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (_, name: string) => {
+    lookup(code, key).replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (placeholder, name: string) => {
       const value = extra?.[name] ?? values[name];
-      if (value === undefined) {
-        throw new Error(`Text "${key}" (${code}) uses the unknown placeholder {${name}}`);
+      if (value !== undefined) return value;
+      const allowedIn = RUNTIME_PLACEHOLDERS.get(name);
+      if (allowedIn?.includes(key)) return placeholder;
+      if (allowedIn) {
+        throw new Error(
+          `Text "${key}" (${code}) uses {${name}}, which is filled in by the browser and allowed only in ${allowedIn.join(', ')}`,
+        );
       }
-      return value;
+      throw new Error(`Text "${key}" (${code}) uses the unknown placeholder {${name}}`);
     });
 
   return { locale, page, t, plain: (key, extra) => stripTags(t(key, extra)), url };

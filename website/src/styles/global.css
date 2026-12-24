@@ -3,7 +3,8 @@
 
   - Colours come from the app icon: #17466B (keycap), #FFB020 (amber half),
     #0B2A43 (keycap side and pointer).
-  - Light and dark follow the system.
+  - Light and dark follow the system, unless the visitor picked one with the
+    button in the header: <html data-theme="light|dark"> overrides the system.
   - Only logical properties are used (inline-start/end, block-start/end), so
     the Arabic pages mirror by themselves with dir="rtl". scripts/check.mjs
     fails on physical ones.
@@ -52,8 +53,15 @@
     monospace;
 }
 
+/*
+  The dark values are written twice: once for "the system is dark and the
+  visitor did not pick light", once for "the visitor picked dark". A media
+  query and an attribute cannot share one rule, so keep the two lists the same.
+  The attribute is set before the first paint by the inline script in
+  Head.astro and changed by the button (enhance.ts).
+*/
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #071c2e;
     --bg-soft: #0b2a43;
     --surface: #0f324e;
@@ -69,6 +77,31 @@
     --code-bg: #0d2f4a;
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 16px 36px -14px rgb(0 0 0 / 60%);
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #071c2e;
+  --bg-soft: #0b2a43;
+  --surface: #0f324e;
+  --border: #25506f;
+  --text: #eaf1f7;
+  --text-muted: #a9bdcd;
+  --link: #ffc45a;
+  --ok: #6fd6a4;
+  --warn: #ffc45a;
+  --no: #ff9d94;
+  --callout-bg: #2a2a1c;
+  --callout-border: #b98414;
+  --code-bg: #0d2f4a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 16px 36px -14px rgb(0 0 0 / 60%);
+}
+
+/* Form controls and scrollbars follow the picked appearance as well. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 /* Fonts per script. Each list starts with the fonts the major systems ship. */
@@ -423,6 +456,68 @@ pre code {
   background: #ffc04a;
 }
 
+/*
+  The appearance switch (ThemeToggle.astro), at least 40 × 40 to touch. The
+  header has it twice: a round-cornered icon in the bar, shown together with
+  the desktop navigation, and a row with its label in the menu, shown together
+  with the menu (see the narrow-screen rules below). Both stay hidden until
+  enhance.ts shows them.
+*/
+.theme-toggle {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(255 255 255 / 88%);
+  font: inherit;
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+.theme-toggle svg {
+  flex: none;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+.theme-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 2.5rem;
+  margin-block-start: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border-block-start: 1px solid var(--border);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: start;
+  /* Like the links above it, the label sets the width of the menu. */
+  white-space: nowrap;
+}
+.theme-toggle-row:hover {
+  background: var(--bg-soft);
+  color: var(--text);
+}
+/* The picture and the label show where a click leads: moon and "dark", or
+   sun and "light". */
+.theme-toggle[data-next='dark'] .theme-sun,
+.theme-toggle[data-next='light'] .theme-moon,
+.site-header .theme-toggle[hidden] {
+  display: none;
+}
+
 /* Menus are <details>, so they open without any script. */
 .lang,
 .menu {
@@ -502,7 +597,9 @@ pre code {
 }
 
 @media (max-width: 54rem) {
-  .nav-desktop {
+  /* The bar is full; the appearance switch is the last row of the menu. */
+  .nav-desktop,
+  .site-header .wrap > .theme-toggle {
     display: none;
   }
   .lang {
@@ -536,6 +633,10 @@ pre code {
   .menu-panel {
     inset-inline: var(--gutter);
     inset-block-start: calc(var(--header-h) + 0.25rem);
+  }
+  /* The menu is as wide as the screen here; a long label wraps instead. */
+  .theme-toggle-row {
+    white-space: normal;
   }
   .lang-panel ul {
     grid-template-columns: 1fr 1fr;

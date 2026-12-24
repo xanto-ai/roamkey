@@ -3,6 +3,7 @@ import { REPO_URL } from '../data/site';
 import type { Translator } from '../i18n';
 import type { PageId } from '../i18n/locales';
 import LangSwitcher from './LangSwitcher.astro';
+import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
   tr: Translator;
@@ -41,6 +42,7 @@ const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
     </nav>
 
     <LangSwitcher tr={tr} />
+    <ThemeToggle tr={tr} />
 
     <details class="menu" name="header-menu">
       <summary aria-label={tr.plain('nav.menu')}>
@@ -62,6 +64,7 @@ const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
           }
           <li><a href={REPO_URL}>GitHub</a></li>
         </ul>
+        <ThemeToggle tr={tr} menu />
       </nav>
     </details>
 

@@ -80,6 +80,10 @@
     "supportLimited": "Didukung dengan batasan",
     "supportNo": "Tidak didukung"
   },
+  "theme": {
+    "toDark": "Beralih ke tampilan gelap",
+    "toLight": "Beralih ke tampilan terang"
+  },
   "home": {
     "hero": {
       "title": "Satu keyboard dan mouse. Semua komputer di meja Anda.",
@@ -89,6 +93,41 @@
       "local": "Hanya di jaringan lokal Anda",
       "how": "Lihat cara kerjanya",
       "imageAlt": "Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu kembali ke MacBook di kiri, semuanya dengan satu keyboard dan mouse"
+    },
+    "demo": {
+      "label": "Demo interaktif: satu keyboard dan mouse di beberapa komputer",
+      "intro": "Coba di sini. Gerakkan kursor melintasi layar-layar ini: kursor berpindah dari satu komputer ke komputer di sebelahnya lewat tepi yang berimpit, dan apa pun yang Anda ketik muncul di tempat kursor berada.",
+      "skip": "Lewati demo",
+      "hintMouse": "Gerakkan mouse melintasi layar dan ketik sesuatu. Tekan Esc untuk melepaskan.",
+      "hintTouch": "Seret jari melintasi layar.",
+      "hintKeys": "Tombol panah memindahkan kursor ke komputer sebelah. Ketik untuk menulis. Esc untuk melepaskan.",
+      "layout": {
+        "label": "Jumlah komputer",
+        "l3": "3 komputer",
+        "l5": "5 komputer",
+        "l9": "9 komputer"
+      },
+      "host": "Komputer utama",
+      "sample": "Makan siang jam 12?",
+      "typed": "Segera ke sana!",
+      "copy": "Salin",
+      "paste": "Tempel",
+      "status": {
+        "on": "Kursor berada di {name}.",
+        "copied": "Disalin di {name}.",
+        "pasted": "Ditempel di {name}. Papan klip ikut berpindah.",
+        "edge": "Tidak ada komputer di sisi itu. Kursor tetap di sini.",
+        "released": "Dilepaskan. Mouse dan keyboard kembali ke halaman.",
+        "auto": "Sedang menampilkan contoh. Gerakkan mouse, sentuh layar, atau ketik untuk mengambil alih."
+      },
+      "steps": {
+        "title": "Cara kerja perpindahan",
+        "s1": "Geser kursor melewati tepi layar.",
+        "s2": "Kursor muncul di komputer sebelahnya, pada ketinggian yang sama.",
+        "s3": "Yang Anda ketik dan yang Anda salin masuk ke komputer tempat kursor berada."
+      },
+      "note": "Demo ini hanyalah ilustrasi yang berjalan di browser Anda. Demo ini tidak terhubung ke komputer Anda dan tidak membaca papan klip Anda.",
+      "narrow": "Sembilan komputer tampak kecil di layar sesempit ini. Putar ponsel ke posisi mendatar agar terlihat lebih jelas."
     },
     "steps": {
       "title": "Tiga langkah menuju perpindahan pertama",
@@ -431,7 +470,7 @@
     },
     "storage": {
       "title": "Apa yang disimpan di browser Anda",
-      "text": "Jika Anda menutup pemberitahuan yang menawarkan halaman ini dalam bahasa Anda, browser Anda mengingatnya di penyimpanan lokalnya, sehingga pemberitahuan tetap tertutup. Itu hanya satu pengaturan, dan tidak dikirim kepada kami. Tidak ada hal lain yang disimpan."
+      "text": "Jika Anda menutup pemberitahuan yang menawarkan halaman ini dalam bahasa Anda, browser Anda mengingatnya di penyimpanan lokalnya, sehingga pemberitahuan tetap tertutup. Jika Anda beralih antara tampilan terang dan gelap, pilihan Anda diingat dengan cara yang sama. Kedua pengaturan ini tidak dikirim kepada kami. Tidak ada hal lain yang disimpan."
     },
     "downloads": {
       "title": "Unduhan",

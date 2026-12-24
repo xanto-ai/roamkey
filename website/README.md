@@ -17,13 +17,14 @@ pnpm --dir website install            # install dependencies
 pnpm --dir website run sync-media     # copy the demo pictures and the icon into public/media
 pnpm --dir website run build          # build the site into website/dist
 pnpm --dir website run check          # check the text files and the built site (run after a build)
+pnpm --dir website test               # unit tests of the demo wall's rules (no build needed)
 pnpm --dir website run dev            # development server with live reload
 pnpm --dir website run preview        # serve the built site from website/dist
 ```
 
 Notes:
 
-- `public/media/` is not kept in git. `sync-media` fills it from `docs/assets/tour` and `assets/icons`, so run it before every build (the deploy script does this for you). `node website/scripts/sync-media.mjs --og` also draws `public/og.png` again; `og.png` is kept in git, so you only need `--og` after the icon or the wording changes.
+- `public/media/` is not kept in git. `sync-media` fills it from `docs/assets/tour`, `assets/icons` and `docs/tour/wallpapers`, so run it before every build (the deploy script does this for you). `node website/scripts/sync-media.mjs --og` also draws `public/og.png` again; `og.png` is kept in git, so you only need `--og` after the icon or the wording changes.
 - The smaller still picture of the first screen lives in `public/first/` (`hero.en.webp`, `hero.zh.webp`) and is kept in git. After the hero pictures in `docs/assets/tour` change, make them again with `node website/scripts/sync-media.mjs --first`; this needs `cwebp` (libwebp).
 - `check` accepts `--locales en,zh-hans` to look at only some languages and `--dist <directory>` to check another build output. It prints every problem it finds and exits with status 1 if there is at least one.
 - With the Astro version in `package.json` (7.5.3), `dev` and `preview` run in the foreground, listen on `http://localhost:4321` by default and print the address they use. Stop them with Ctrl+C. `preview` needs a finished build.
@@ -33,11 +34,14 @@ Notes:
 | Path | Contents |
 | --- | --- |
 | `src/pages/` | Page routes: `[...slug].astro` generates every language and page combination; `404.astro`, `llms.txt.ts`, `robots.txt.ts`, `sitemap.xml.ts` |
-| `src/components/` | Astro components, including one `Page*.astro` per page |
+| `src/components/` | Astro components, including one `Page*.astro` per page and `DemoWall.astro`, the demo wall of the home page |
 | `src/layouts/` | The page layout |
 | `src/i18n/` | `locales.ts` (the language list and the page list), `index.ts` (text lookup, placeholders, addresses, dates), `strings/<code>.json` (the texts, one file per language) |
-| `src/data/` | `release.json` (the current public version and its downloads), `site.ts` (site constants and external links), `support.ts` (the platform support table) |
-| `src/scripts/`, `src/styles/` | The small client-side script and the stylesheet |
+| `src/data/` | `release.json` (the current public version and its downloads), `site.ts` (site constants and external links), `support.ts` (the platform support table), `demo.ts` (the computers of the demo wall) |
+| `src/demo/` | The demo wall: `model.ts` (its rules), `stage.ts` (input and drawing), `autoplay.ts` (the example it plays by itself) |
+| `src/scripts/` | `enhance.ts`, the small script every page loads |
+| `src/styles/` | Three stylesheets: `global.css` (every page), `motion.css` (page transitions and scroll effects, every page; text is never faded, only the pictures beside the features are), `demo.css` (the demo wall, in the `<head>` of the home page only) |
+| `tests/` | Unit tests, run with `node --test` |
 | `public/` | Files copied as they are: `favicon.svg`, `favicon.ico`, `og.png`, `first/` (first-screen stills), and `media/` (generated, not in git) |
 | `scripts/` | `sync-media.mjs`, `check.mjs`, `deploy.sh`, `rollback.sh`, `stats.mjs` |
 | `deploy/` | `roamkey.caddy`, the Caddy site configuration snippet |
@@ -52,6 +56,42 @@ Every text of the site is in `src/i18n/strings/<code>.json`; `en.json` is the or
 - Placeholders such as `{version}`, `{date}`, `{email}` or `{downloadUrl}` and the HTML tags in a value must be the same as in the English value. The full list of placeholders is in the header comment of `src/i18n/index.ts`. The only HTML allowed in a text is `<a>`, `<strong>`, `<code>` and `<kbd>`.
 
 Run `pnpm --dir website run build` and then `pnpm --dir website run check` after changing texts.
+
+## The demo wall on the home page
+
+The first screen of the home page shows a wall of computers that share one pointer. A visitor moves the pointer from screen to screen, types, copies and pastes, and picks a layout of 3, 5 or 9 computers. It is an illustration that runs in the browser: it connects to nothing and never reads the visitor's clipboard.
+
+| File | What it holds |
+| --- | --- |
+| `src/data/demo.ts` | The computers: where each one sits, the order in which they appear, their names and wallpapers. The only place that says so |
+| `src/demo/model.ts` | The rules, as functions without side effects: which computer is next to which, where the pointer lands after a crossing, the way to a computer further off, typing, copy and paste |
+| `src/demo/stage.ts` | Mouse, touch, keyboard and input methods, and what is drawn. It asks `model.ts` for every decision |
+| `src/demo/autoplay.ts` | The example that plays after six seconds without input: it grows the wall from 3 to 5 to 9 computers, goes back to 3 and starts over. It stops at the first input |
+| `src/components/DemoWall.astro` | The markup (the still picture, the stage, the controls) and the small script that loads `stage.ts` |
+| `src/styles/demo.css` | How it looks. `src/pages/[...slug].astro` imports it as text (`?inline`) and puts it into the `<head>` of the home page only, through the `head` slot of `src/layouts/Base.astro`. Imported the usual way it would be in every page, because all pages come from one route |
+| `tests/demo-model.test.mjs`, `tests/demo-autoplay.test.mjs` | Unit tests of `model.ts`, and of the steps of the example in `autoplay.ts` |
+
+Where to change things:
+
+- **A rule** (what a crossing does, what a layout contains, how long a note may be): `src/demo/model.ts`, and the test that describes it in `tests/demo-model.test.mjs`. `stage.ts` and `autoplay.ts` hold no rules of their own.
+- **The example** (what it shows, in which order, how fast): the lists of steps and the pauses at the top of `src/demo/autoplay.ts`, and `tests/demo-autoplay.test.mjs`, which walks the steps and fails on a move that does not cross a shared edge. The example changes the number of computers by itself; when a visitor takes over, the wall keeps the number it has at that moment and the notes go back to what they were. On a window narrower than 360 px the example does not change the number. On a touch screen a swipe up or down over the wall scrolls the page, except after the visitor picked 5 or 9 computers.
+- **A computer** (name, position, wallpaper): `src/data/demo.ts`. `scripts/check.mjs` keeps its own copy of the positions on purpose and compares the two.
+- **A word**: the keys under `home.demo` in `src/i18n/strings/<code>.json`. The scripts contain no text; `DemoWall.astro` writes every word into the page. `{name}` in `home.demo.status.on`, `.copied` and `.pasted` is filled in by the demo with the name of a computer while it runs; it is allowed in these three texts only.
+- **The markup**: the attributes that start with `data-` are what `stage.ts`, `check.mjs` and the acceptance tests rely on. Class names are for `demo.css` only.
+
+**Unit tests.** `pnpm --dir website test` runs `node --test "tests/*.test.mjs"`. The tests import `model.ts`, `autoplay.ts` and `data/demo.ts` directly, with the Node version of `package.json` and no build step. This is why these files use only TypeScript that can be erased (no enums, no namespaces) and write the `.ts` extension in their imports.
+
+**Wallpapers.** The nine wallpapers are the project's own drawings in `docs/tour/wallpapers/` (SVG, at most 3 kB each). `sync-media` copies them to `public/media/wallpapers/`. The browser asks for them only when the stage is about to show.
+
+**The still picture.** The page is built with the still picture of the first screen and the three steps in words; the stage is in the page as well, hidden, and takes the same room. The demo's script is loaded after the page has loaded and the still has been painted, so the still stays the largest element of the first paint and nothing moves when the stage takes over. The still picture stays, and `stage.ts` is not loaded at all, in three cases:
+
+1. the browser runs no scripts, or the demo's script cannot be loaded or fails to start;
+2. the system asks for reduced motion (`prefers-reduced-motion: reduce`);
+3. the browser asks to save data (`navigator.connection.saveData`).
+
+The same happens in a browser that lacks what the stage is built on (pointer events, `IntersectionObserver`, container query units).
+
+After changing any of this, run the unit tests, build, and run `check`: it verifies on the home page of every language that the still picture, the three steps, the hidden stage with its nine computers and the controls are there and the demo's styles are in the `<head>`, that no other page carries the demo or its styles, and that no page has a `<style>` in its `<body>`.
 
 ## Adding a language
 

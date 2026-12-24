@@ -83,6 +83,10 @@
     "supportLimited": "Supportato con limiti",
     "supportNo": "Non supportato"
   },
+  "theme": {
+    "toDark": "Passa all’aspetto scuro",
+    "toLight": "Passa all’aspetto chiaro"
+  },
   "home": {
     "hero": {
       "title": "Una tastiera e un mouse. Tutti i computer sulla tua scrivania.",
@@ -92,6 +96,41 @@
       "local": "Solo sulla tua rete locale",
       "how": "Scopri come funziona",
       "imageAlt": "Un puntatore esce dal Mac al centro, entra nel computer Windows a destra dove viene digitato del testo, poi torna al MacBook a sinistra, tutto con una sola tastiera e un solo mouse"
+    },
+    "demo": {
+      "label": "Demo interattiva: una tastiera e un mouse su più computer",
+      "intro": "Provalo qui. Muovi il puntatore sugli schermi: passa da un computer a quello accanto dal bordo che hanno in comune, e quello che scrivi arriva dove si trova il puntatore.",
+      "skip": "Salta la demo",
+      "hintMouse": "Muovi il mouse sugli schermi e scrivi qualcosa. Premi Esc per rilasciare mouse e tastiera.",
+      "hintTouch": "Trascina un dito sugli schermi.",
+      "hintKeys": "I tasti freccia portano al computer accanto. Digita per scrivere. Esc rilascia la tastiera.",
+      "layout": {
+        "label": "Numero di computer",
+        "l3": "3 computer",
+        "l5": "5 computer",
+        "l9": "9 computer"
+      },
+      "host": "Computer principale",
+      "sample": "Pranziamo a mezzogiorno?",
+      "typed": "Arrivo!",
+      "copy": "Copia",
+      "paste": "Incolla",
+      "status": {
+        "on": "Il puntatore è su {name}.",
+        "copied": "Copiato su {name}.",
+        "pasted": "Incollato su {name}. Gli appunti ti hanno seguito.",
+        "edge": "Nessun computer da quel lato. Il puntatore resta qui.",
+        "released": "Mouse e tastiera rilasciati. Tornano a funzionare sulla pagina.",
+        "auto": "Questo è un esempio. Muovi il mouse, tocca lo schermo o scrivi per prendere il controllo."
+      },
+      "steps": {
+        "title": "Come funziona il passaggio",
+        "s1": "Sposta il puntatore oltre il bordo di uno schermo.",
+        "s2": "Compare sul computer accanto, alla stessa altezza.",
+        "s3": "Quello che scrivi e quello che copi va al computer su cui si trova il puntatore."
+      },
+      "note": "Questa demo è un’illustrazione che gira nel tuo browser. Non si connette ai tuoi computer e non legge i tuoi appunti.",
+      "narrow": "Nove computer sono piccoli su uno schermo così stretto. Ruota il telefono in orizzontale per vedere meglio."
     },
     "steps": {
       "title": "Tre passi fino al primo passaggio",
@@ -434,7 +473,7 @@
     },
     "storage": {
       "title": "Cosa viene salvato nel tuo browser",
-      "text": "Se chiudi l’avviso che propone questa pagina nella tua lingua, il browser lo ricorda nella memoria locale, così l’avviso resta chiuso. È una sola impostazione e non viene inviata a noi. Non viene salvato nient’altro."
+      "text": "Se chiudi l’avviso che propone questa pagina nella tua lingua, il browser lo ricorda nella memoria locale, così l’avviso resta chiuso. Se passi dall’aspetto chiaro a quello scuro o viceversa, la tua scelta viene ricordata allo stesso modo. Queste due impostazioni non vengono inviate a noi. Non viene salvato nient’altro."
     },
     "downloads": {
       "title": "Download",

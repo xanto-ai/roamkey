@@ -1,6 +1,8 @@
 ---
 // The page skeleton: language and direction, header, content, footer.
 import '../styles/global.css';
+// After global.css: page transitions, appearing on scroll, button feedback.
+import '../styles/motion.css';
 import Footer from '../components/Footer.astro';
 import Head from '../components/Head.astro';
 import Header from '../components/Header.astro';
@@ -23,6 +25,8 @@ const offerLanguages = tr.locale.code === DEFAULT_LOCALE.code && page !== 'notfo
 <html lang={tr.locale.hreflang} dir={tr.locale.dir}>
   <head>
     <Head tr={tr} />
+    {/* For what only one page needs in its head: the home page's demo styles. */}
+    <slot name="head" />
   </head>
   <body>
     <a class="skip" href="#main">{tr.plain('a11y.skip')}</a>

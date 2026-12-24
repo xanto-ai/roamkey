@@ -4,10 +4,13 @@
 //      (and, on phones and tablets, offer to copy the link for the computer);
 //   2. offer the page in the visitor's language, once, without redirecting;
 //   3. record a download click with sendBeacon (no cookie, no third party);
-//   4. replace the still demo pictures with their animations.
+//   4. play the demo pictures while they are in view (a still picture is
+//      swapped for its animation, and swapped back once it has left);
+//   5. show the appearance switch of the header and remember the choice.
 //
-// Nothing here reads or writes a cookie. The only thing stored is whether the
-// language notice was closed, in localStorage.
+// Nothing here reads or writes a cookie. Two things are stored, both in
+// localStorage: whether the language notice was closed, and the appearance
+// the visitor picked, when it differs from the system's.
 
 type Os = 'macos' | 'windows' | 'linux' | 'mobile';
 
@@ -128,37 +131,55 @@ function animatePictures(): void {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData) return;
 
-  const swap = (img: HTMLImageElement) => {
+  // The pictures that are in view now, whether their animation has arrived or not.
+  const inView = new Set<HTMLImageElement>();
+
+  const play = (img: HTMLImageElement) => {
     const animation = img.dataset.anim;
-    if (!animation) return;
-    delete img.dataset.anim;
+    if (!animation || inView.has(img)) return;
+    inView.add(img);
+    // The address of the still, written down once, before the first swap.
+    img.dataset.still ??= img.getAttribute('src') ?? '';
     // Load it off screen first, so the still stays until the animation is ready.
     const loader = new Image();
     loader.onload = () => {
-      img.src = animation;
+      if (inView.has(img)) img.src = animation;
+      // Let go of the file. Once the picture has left the view nothing shows
+      // the animation any more, so it starts from its first frame next time.
+      loader.removeAttribute('src');
     };
     loader.src = animation;
   };
 
+  // An animated picture cannot be paused; showing the still again stops it.
+  const stop = (img: HTMLImageElement) => {
+    if (!inView.delete(img)) return;
+    const still = img.dataset.still;
+    if (still && img.getAttribute('src') !== still) img.src = still;
+  };
+
   const first = document.querySelector<HTMLImageElement>('img[data-anim][data-anim-now]');
-  const later = Array.from(
-    document.querySelectorAll<HTMLImageElement>('img[data-anim]:not([data-anim-now])'),
-  );
 
   const start = () => {
-    if (first) swap(first);
-    if (!('IntersectionObserver' in window)) return;
+    if (!('IntersectionObserver' in window)) {
+      if (first) play(first);
+      return;
+    }
+    // In both directions: a picture plays from a little before it scrolls
+    // into view until it is that far out again.
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          observer.unobserve(entry.target);
-          swap(entry.target as HTMLImageElement);
+          const img = entry.target as HTMLImageElement;
+          if (entry.isIntersecting) play(img);
+          else stop(img);
         }
       },
       { rootMargin: '200px 0px' },
     );
-    later.forEach((img) => observer.observe(img));
+    document
+      .querySelectorAll<HTMLImageElement>('img[data-anim]')
+      .forEach((img) => observer.observe(img));
   };
 
   // After the page has loaded and the still picture has been painted: the
@@ -173,7 +194,64 @@ function animatePictures(): void {
   else window.addEventListener('load', afterPaint, { once: true });
 }
 
+// ------------------------------------------------------------ 5. appearance
+
+const THEME_KEY = 'roamkey.theme';
+
+function switchAppearance(): void {
+  // One in the header bar and one in the menu; CSS shows one of the two.
+  const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-theme-toggle]');
+  const root = document.documentElement;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const system = () => (dark.matches ? 'dark' : 'light');
+  // Where a click leads: the opposite of what is shown now. <html data-theme>
+  // holds the visitor's choice (the inline script in Head.astro put a stored
+  // one there before the first paint); without it the system decides.
+  const next = () => ((root.dataset.theme ?? system()) === 'dark' ? 'light' : 'dark');
+  const show = () => {
+    const to = next();
+    for (const button of buttons) {
+      button.dataset.next = to;
+      const label = to === 'dark' ? button.dataset.toDark : button.dataset.toLight;
+      if (label) button.setAttribute('aria-label', label);
+    }
+  };
+  const pick = () => {
+    const to = next();
+    try {
+      if (to === system()) {
+        // Same as the system: forget the choice and follow the system again.
+        delete root.dataset.theme;
+        localStorage.removeItem(THEME_KEY);
+      } else {
+        root.dataset.theme = to;
+        localStorage.setItem(THEME_KEY, to);
+      }
+    } catch {
+      // Storage switched off: the choice holds for this page only.
+    }
+    show();
+  };
+
+  show();
+  for (const button of buttons) {
+    button.addEventListener('click', pick);
+    button.hidden = false;
+  }
+  // The system changed: without a choice of the visitor's the buttons follow.
+  dark.addEventListener?.('change', show);
+}
+
+// The transition of the way out never runs on a page that is kept for "back"
+// and "forward": its "ready" is rejected. Nobody waits for it here, so say so,
+// or Chrome reports "Transition was aborted" in the console.
+window.addEventListener('pageswap', (event) => {
+  const leaving = (event as Event & { viewTransition?: { ready: Promise<unknown> } | null }).viewTransition;
+  leaving?.ready.catch(() => undefined);
+});
+
 markSystem();
 offerLanguage();
 countDownloads();
 animatePictures();
+switchAppearance();

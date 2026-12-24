@@ -80,6 +80,10 @@
     "supportLimited": "Pris en charge avec des limites",
     "supportNo": "Non pris en charge"
   },
+  "theme": {
+    "toDark": "Passer à l’apparence sombre",
+    "toLight": "Passer à l’apparence claire"
+  },
   "home": {
     "hero": {
       "title": "Un clavier et une souris. Tous les ordinateurs de votre bureau.",
@@ -89,6 +93,41 @@
       "local": "Uniquement sur votre réseau local",
       "how": "Voir comment ça marche",
       "imageAlt": "Un pointeur quitte le Mac du milieu, entre dans l’ordinateur Windows à droite où du texte est saisi, puis repasse sur le MacBook à gauche, le tout avec un seul clavier et une seule souris"
+    },
+    "demo": {
+      "label": "Démo interactive : un clavier et une souris pour plusieurs ordinateurs",
+      "intro": "Essayez ici. Déplacez le pointeur d’un écran à l’autre : il passe d’un ordinateur au suivant par le bord qu’ils partagent, et ce que vous tapez arrive là où se trouve le pointeur.",
+      "skip": "Passer la démo",
+      "hintMouse": "Déplacez la souris d’un écran à l’autre et tapez quelque chose. Appuyez sur Esc pour libérer la souris et le clavier.",
+      "hintTouch": "Faites glisser un doigt d’un écran à l’autre.",
+      "hintKeys": "Les touches fléchées font passer à l’ordinateur voisin. Tapez pour écrire. Esc libère le clavier.",
+      "layout": {
+        "label": "Nombre d’ordinateurs",
+        "l3": "3 ordinateurs",
+        "l5": "5 ordinateurs",
+        "l9": "9 ordinateurs"
+      },
+      "host": "Ordinateur principal",
+      "sample": "On déjeune à midi ?",
+      "typed": "J’arrive !",
+      "copy": "Copier",
+      "paste": "Coller",
+      "status": {
+        "on": "Le pointeur est sur {name}.",
+        "copied": "Copié sur {name}.",
+        "pasted": "Collé sur {name}. Le presse-papiers a suivi.",
+        "edge": "Aucun ordinateur de ce côté. Le pointeur reste ici.",
+        "released": "Souris et clavier libérés. Ils agissent de nouveau sur la page.",
+        "auto": "Voici un exemple. Bougez la souris, touchez l’écran ou tapez pour prendre la main."
+      },
+      "steps": {
+        "title": "Comment fonctionne le passage",
+        "s1": "Poussez le pointeur au-delà du bord d’un écran.",
+        "s2": "Il apparaît sur l’ordinateur voisin, à la même hauteur.",
+        "s3": "Ce que vous tapez et ce que vous copiez va sur l’ordinateur où se trouve le pointeur."
+      },
+      "note": "Cette démo est une illustration qui s’exécute dans votre navigateur. Elle ne se connecte pas à vos ordinateurs et ne lit pas votre presse-papiers.",
+      "narrow": "Neuf ordinateurs, c’est petit sur un écran aussi étroit. Tournez le téléphone à l’horizontale pour mieux voir."
     },
     "steps": {
       "title": "Trois étapes jusqu’à votre premier passage",
@@ -431,7 +470,7 @@
     },
     "storage": {
       "title": "Ce qui est stocké dans votre navigateur",
-      "text": "Si vous fermez l’avis qui propose cette page dans votre langue, votre navigateur s’en souvient dans son stockage local, afin que l’avis reste fermé. C’est un unique réglage, et il ne nous est pas envoyé. Rien d’autre n’est stocké."
+      "text": "Si vous fermez l’avis qui propose cette page dans votre langue, votre navigateur s’en souvient dans son stockage local, afin que l’avis reste fermé. Si vous passez de l’apparence claire à l’apparence sombre, ou l’inverse, votre choix est mémorisé de la même façon. Ces deux réglages ne nous sont pas envoyés. Rien d’autre n’est stocké."
     },
     "downloads": {
       "title": "Téléchargements",

@@ -20,12 +20,17 @@
 //   links        every address inside the site leads to a file (and to an
 //                existing id when it has a #fragment); pictures have sizes;
 //                download links are the ones in data/release.json
+//   demo wall    every home page carries the demo as the contract describes it
+//                (the still picture and the three steps, the hidden stage with
+//                its nine computers, the controls) and its styles in the head;
+//                no other page has either; no page has a <style> in its body;
+//                "{name}" is in the three status texts and nowhere else
 //   site files   sitemap.xml, robots.txt, llms.txt, favicon.svg, og.png
 //   styles       no physical left/right properties (Arabic is right-to-left)
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const website = resolve(here, '..');
@@ -78,8 +83,40 @@ const GROUPS = [
   'faq',
   'privacy',
   'notfound',
+  'theme',
   'a11y',
 ];
+
+// The demo wall of the home page (demo-contract.md, sections 1, 5 and 8): the
+// computers in the order in which they appear, with their column and row
+// relative to the host. Kept here on purpose, like the language list; it is
+// compared with src/data/demo.ts and with what the build wrote.
+const WALL = [
+  ['host', 0, 0],
+  ['r', 1, 0],
+  ['l', -1, 0],
+  ['d', 0, 1],
+  ['u', 0, -1],
+  ['dr', 1, 1],
+  ['ur', 1, -1],
+  ['dl', -1, 1],
+  ['ul', -1, -1],
+].map(([id, col, row], order) => ({ id, col, row, order }));
+const WALL_LAYOUTS = ['3', '5', '9'];
+const WALL_START = 3;
+
+// Texts the demo's script fills in while it runs; "{name}" is a computer.
+const NAME_KEYS = ['home.demo.status.on', 'home.demo.status.copied', 'home.demo.status.pasted'];
+// Attribute of the demo's outermost element, and the text it carries.
+const DEMO_SAYS = {
+  'data-say-on': 'home.demo.status.on',
+  'data-say-copied': 'home.demo.status.copied',
+  'data-say-pasted': 'home.demo.status.pasted',
+  'data-say-edge': 'home.demo.status.edge',
+  'data-say-released': 'home.demo.status.released',
+  'data-say-auto': 'home.demo.status.auto',
+  'data-typed': 'home.demo.typed',
+};
 
 const ALLOWED_TAGS = ['a', 'strong', 'code', 'kbd'];
 
@@ -290,6 +327,19 @@ function checkTexts() {
     if (typeof value !== 'string') fail(`${english.where} › ${key}`, 'must be a text');
     else if (!value.trim()) fail(`${english.where} › ${key}`, 'is empty');
     else checkMarkup(english.where, key, value);
+    // A translation must have the placeholders of the English text (below),
+    // so this holds for every language once it holds here.
+    if (typeof value === 'string' && placeholders(value).includes('name') !== NAME_KEYS.includes(key)) {
+      fail(
+        `${english.where} › ${key}`,
+        NAME_KEYS.includes(key)
+          ? 'must contain {name}: the demo puts the name of a computer there'
+          : `contains {name}, which only ${NAME_KEYS.join(', ')} may use`,
+      );
+    }
+  }
+  for (const key of NAME_KEYS) {
+    if (!source.has(key)) fail(english.where, `has no "${key}"`);
   }
 
   for (const locale of selected) {
@@ -573,6 +623,7 @@ function checkPage(locale, page, seen) {
   if (page.indexable && meta('og:url') !== canonical) fail(where, `og:url is "${meta('og:url')}", expected "${canonical}"`);
 
   checkStructuredData(where, html, locale, page, canonical);
+  checkDemo(where, html, locale, page);
 
   // Links and pictures.
   for (const anchor of elements(html, 'a')) {
@@ -629,6 +680,240 @@ function checkPages() {
     }
   }
   return count;
+}
+
+// ---------------------------------------------------------------- demo wall
+
+const textCache = new Map();
+/** The texts of a language as plain text by key; empty when its file is unreadable. */
+function plainTexts(code) {
+  if (!textCache.has(code)) {
+    let texts = new Map();
+    try {
+      texts = flatten(JSON.parse(readFileSync(join(stringsDir, `${code}.json`), 'utf8')));
+    } catch {
+      // Reported by the check of the text files.
+    }
+    textCache.set(code, texts);
+  }
+  const texts = textCache.get(code);
+  // As the site writes a text into an attribute or a label: without tags.
+  return (key) => {
+    const value = texts.get(key);
+    return typeof value === 'string' ? decode(value.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ')) : null;
+  };
+}
+
+/** Every opening tag of a page, in order: name, attributes, where it starts. */
+function openingTags(html) {
+  const out = [];
+  for (const match of html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
+    out.push({ tag: match[1].toLowerCase(), attrs: attributes(match[2]), at: match.index, end: match.index + match[0].length });
+  }
+  return out;
+}
+
+function checkDemo(where, html, locale, page) {
+  // Styles belong in the head: the layout has a place there for what one page
+  // needs, and a <style> among the content is not valid HTML.
+  const [head, content = ''] = html.split('</head>');
+  if (/<style\b/i.test(content)) fail(where, 'has a <style> in its <body>; styles go into the <head>');
+  const styled = [...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].some((sheet) => sheet[1].includes('.demo-stage'));
+
+  const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
+  const all = openingTags(body);
+  const having = (name, list = all) => list.filter((el) => name in el.attrs);
+  const roots = having('data-demo');
+
+  if (page.id !== 'home') {
+    if (roots.length) fail(where, 'has the demo wall ([data-demo]), which belongs on the home page only');
+    if (html.includes('.demo-stage')) fail(where, 'carries the stylesheet of the demo wall (src/styles/demo.css), which belongs on the home page only');
+    if (body.includes('{name}')) fail(where, 'shows a bare "{name}"');
+    return;
+  }
+  if (roots.length !== 1) {
+    fail(where, `has ${roots.length} demo walls ([data-demo]), expected 1`);
+    return;
+  }
+
+  if (!styled) fail(where, 'demo wall: its styles (src/styles/demo.css) are not in a <style> of the <head>');
+
+  const text = plainTexts(locale.code);
+  const english = plainTexts('en');
+  // What the page should say for a key: the language's text, or English while
+  // the language has none (the check of the text files reports that).
+  const wording = (key) => text(key) ?? english(key);
+  /** The text between an opening tag and the next tag. */
+  const labelOf = (el) => decode(body.slice(el.end, body.indexOf('<', el.end))).trim();
+  const one = (name, list = all) => {
+    const found = having(name, list);
+    if (found.length !== 1) fail(where, `demo wall: has ${found.length} elements with ${name}, expected 1`);
+    return found[0] ?? null;
+  };
+
+  const root = roots[0].attrs;
+  if (root['data-demo-state'] !== 'static') fail(where, `demo wall: data-demo-state is "${root['data-demo-state']}" in the built page, expected "static"`);
+  if (root['data-layout'] !== String(WALL_START)) fail(where, `demo wall: data-layout is "${root['data-layout']}", expected "${WALL_START}"`);
+  if (root['data-active'] !== WALL[0].id) fail(where, `demo wall: data-active is "${root['data-active']}", expected "${WALL[0].id}"`);
+  for (const [attribute, key] of Object.entries(DEMO_SAYS)) {
+    const value = root[attribute];
+    if (!value) fail(where, `demo wall: [data-demo] has no ${attribute} (the text ${key})`);
+    else if (value !== wording(key)) fail(where, `demo wall: ${attribute} is not the text ${key}`);
+    if (value && value.includes('{name}') !== NAME_KEYS.includes(key)) {
+      fail(where, `demo wall: ${attribute} ${NAME_KEYS.includes(key) ? 'has lost its {name}' : 'must not contain {name}'}`);
+    }
+  }
+  // The script fills in the three names; anywhere else "{name}" would show.
+  const names = body.split('{name}').length - 1;
+  if (names !== NAME_KEYS.length) fail(where, `"{name}" appears ${names} times, expected ${NAME_KEYS.length} (the three status texts of the demo)`);
+
+  const fallback = one('data-demo-fallback');
+  const live = one('data-demo-live');
+  const stage = one('data-demo-stage');
+  const status = one('data-demo-status');
+  const skip = one('data-demo-skip');
+  const note = one('data-demo-note');
+  const end = all.find((el) => el.attrs.id === 'demo-end');
+  if (!fallback || !live || !stage || !status || !skip || !note) return;
+
+  const between = (from, to) => all.filter((el) => el.at > from && el.at < to);
+  const last = end ? end.at : body.length;
+
+  // What shows without scripts: the still picture and the three steps.
+  if ('hidden' in fallback.attrs) fail(where, 'demo wall: [data-demo-fallback] is hidden; it is what shows without scripts');
+  const still = between(fallback.at, live.at);
+  const pictures = still.filter((el) => el.tag === 'img');
+  if (pictures.length !== 1) fail(where, `demo wall: the fallback has ${pictures.length} pictures, expected 1`);
+  else {
+    const img = pictures[0].attrs;
+    if (!/^\/first\/hero\.[\w-]+\.webp$/.test(img.src ?? '')) fail(where, `demo wall: the fallback picture is "${img.src}", expected the first-screen still /first/hero.<set>.webp`);
+    if (img.fetchpriority !== 'high') fail(where, 'demo wall: the fallback picture has no fetchpriority="high"');
+    if (img.loading === 'lazy') fail(where, 'demo wall: the fallback picture is loaded lazily; it is the largest element of the first screen');
+    if (!img.alt) fail(where, 'demo wall: the fallback picture has no alt text');
+  }
+  const steps = still.filter((el) => el.tag === 'li');
+  if (steps.length !== 3 || still.filter((el) => el.tag === 'ol').length !== 1) {
+    fail(where, `demo wall: the fallback has ${steps.length} steps (<li> in one <ol>), expected 3`);
+  } else {
+    steps.forEach((step, index) => {
+      const key = `home.demo.steps.s${index + 1}`;
+      if (labelOf(step) !== wording(key)) fail(where, `demo wall: step ${index + 1} of the fallback is not the text ${key}`);
+    });
+  }
+
+  // Everything that needs the script waits inside a hidden element.
+  if (!('hidden' in live.attrs)) fail(where, 'demo wall: [data-demo-live] is not hidden in the built page');
+  if (!('hidden' in skip.attrs)) fail(where, 'demo wall: a[data-demo-skip] is not hidden in the built page');
+  if (skip.tag !== 'a' || skip.attrs.href !== '#demo-end') fail(where, 'demo wall: [data-demo-skip] is not a link to "#demo-end"');
+  else if (labelOf(skip) !== wording('home.demo.skip')) fail(where, 'demo wall: the skip link is not the text home.demo.skip');
+  const firstFocusable = between(roots[0].at, last).find((el) => ['a', 'button', 'input'].includes(el.tag) || 'tabindex' in el.attrs);
+  if (firstFocusable !== skip) fail(where, 'demo wall: a[data-demo-skip] is not the first thing in the demo that takes the focus');
+  if (!end) fail(where, 'demo wall: there is no element with id "demo-end" for the skip link');
+  else if (end.at < status.at || end.at < note.at) fail(where, 'demo wall: the element with id "demo-end" is not after the demo');
+  for (const el of [stage, status, note]) {
+    if (el.at < live.at || el.at > last) fail(where, `demo wall: <${el.tag}> of the stage or its controls is outside [data-demo-live]`);
+  }
+
+  // The stage.
+  if (stage.attrs.tabindex !== '0') fail(where, 'demo wall: [data-demo-stage] has no tabindex="0"');
+  if (stage.attrs.dir !== 'ltr') fail(where, 'demo wall: [data-demo-stage] has no dir="ltr" (left stays left in every language)');
+  if (stage.attrs['aria-label'] !== wording('home.demo.label')) fail(where, 'demo wall: aria-label of the stage is not the text home.demo.label');
+  const described = all.find((el) => el.attrs.id && el.attrs.id === stage.attrs['aria-describedby']);
+  if (!described) fail(where, 'demo wall: aria-describedby of the stage names no element of the page');
+  else if (labelOf(described) !== wording('home.demo.intro')) fail(where, 'demo wall: the description of the stage is not the text home.demo.intro');
+
+  const computers = having('data-computer');
+  const ids = computers.map((el) => el.attrs['data-computer']);
+  if (ids.join(',') !== WALL.map((c) => c.id).join(',')) {
+    fail(where, `demo wall: the computers are "${ids.join(', ')}", expected "${WALL.map((c) => c.id).join(', ')}"`);
+  } else {
+    computers.forEach((el, index) => {
+      const want = WALL[index];
+      const { attrs } = el;
+      const name = `computer "${want.id}"`;
+      if (el.at < stage.at) fail(where, `demo wall: ${name} is outside the stage`);
+      if (attrs['data-col'] !== String(want.col) || attrs['data-row'] !== String(want.row)) {
+        fail(where, `demo wall: ${name} is at column ${attrs['data-col']}, row ${attrs['data-row']}; expected ${want.col}, ${want.row}`);
+      }
+      if ('data-host' in attrs !== (index === 0)) fail(where, `demo wall: ${name} ${index === 0 ? 'has no data-host' : 'has data-host, which only the host carries'}`);
+      const absent = want.order >= WALL_START;
+      if ('data-absent' in attrs !== absent) fail(where, `demo wall: ${name} ${absent ? 'has no data-absent' : 'has data-absent'} in the layout of ${WALL_START}`);
+      if (absent && attrs['aria-hidden'] !== 'true') fail(where, `demo wall: ${name} is not in the first layout and has no aria-hidden="true"`);
+
+      const inside = between(el.at, computers[index + 1]?.at ?? having('data-demo-pointer')[0]?.at ?? last);
+      for (const part of ['data-screen', 'data-name', 'data-note']) {
+        if (having(part, inside).length !== 1) fail(where, `demo wall: ${name} has ${having(part, inside).length} elements with ${part}, expected 1`);
+      }
+      for (const act of ['copy', 'paste']) {
+        const buttons = inside.filter((part) => part.attrs['data-act'] === act);
+        if (buttons.length !== 1) fail(where, `demo wall: ${name} has ${buttons.length} elements with data-act="${act}", expected 1`);
+        else if (labelOf(buttons[0]) !== wording(`home.demo.${act}`)) fail(where, `demo wall: the ${act} button of ${name} is not the text home.demo.${act}`);
+      }
+      const wallpaper = (attrs.style ?? '').match(/url\(([^)]+)\)/)?.[1];
+      if (!wallpaper) fail(where, `demo wall: ${name} names no wallpaper`);
+      else if (!wallpaper.startsWith('/media/wallpapers/') || !existsSync(fileFor(wallpaper))) fail(where, `demo wall: the wallpaper "${wallpaper}" of ${name} is not in the build`);
+    });
+  }
+  const pointer = one('data-demo-pointer');
+  if (pointer && pointer.attrs['aria-hidden'] !== 'true') fail(where, 'demo wall: [data-demo-pointer] has no aria-hidden="true"');
+  const input = one('data-demo-input');
+  if (input && (input.tag !== 'input' || input.attrs.tabindex !== '-1' || !input.attrs['aria-label'])) {
+    fail(where, 'demo wall: [data-demo-input] must be an <input tabindex="-1"> with an aria-label');
+  }
+
+  // The controls below the stage.
+  const radios = all.filter((el) => el.tag === 'input' && el.attrs.name === 'demo-layout');
+  if (radios.map((el) => el.attrs.value).join(',') !== WALL_LAYOUTS.join(',') || radios.some((el) => el.attrs.type !== 'radio')) {
+    fail(where, `demo wall: the layout choices are "${radios.map((el) => el.attrs.value).join(', ')}", expected three radio buttons ${WALL_LAYOUTS.join(', ')}`);
+  } else {
+    const checked = radios.filter((el) => 'checked' in el.attrs).map((el) => el.attrs.value);
+    if (checked.join(',') !== String(WALL_START)) fail(where, `demo wall: the checked layout is "${checked.join(', ')}", expected ${WALL_START}`);
+    const group = all.filter((el) => el.tag === 'fieldset' && el.at < radios[0].at && el.at > live.at).at(-1);
+    const legend = group && between(group.at, radios[0].at).find((el) => el.tag === 'legend');
+    if (!legend) fail(where, 'demo wall: the layout choices are not in a <fieldset> with a <legend>');
+    else if (labelOf(legend) !== wording('home.demo.layout.label')) fail(where, 'demo wall: the legend of the layout choices is not the text home.demo.layout.label');
+    radios.forEach((radio, index) => {
+      const before = all[all.indexOf(radio) - 1];
+      const after = all[all.indexOf(radio) + 1];
+      if (before?.tag !== 'label') fail(where, `demo wall: the layout choice ${radio.attrs.value} is not inside a <label>`);
+      else if (!after || labelOf(after) !== wording(`home.demo.layout.l${WALL_LAYOUTS[index]}`)) {
+        fail(where, `demo wall: the label of the layout choice ${radio.attrs.value} is not the text home.demo.layout.l${WALL_LAYOUTS[index]}`);
+      }
+    });
+  }
+  for (const act of ['copy', 'paste']) {
+    const button = one(`data-demo-${act}`);
+    if (!button) continue;
+    if (button.tag !== 'button' || button.attrs.type !== 'button') fail(where, `demo wall: [data-demo-${act}] is not a <button type="button">`);
+    else if (labelOf(button) !== wording(`home.demo.${act}`)) fail(where, `demo wall: the ${act} button is not the text home.demo.${act}`);
+    if (button.at < stage.at || button.at > last) fail(where, `demo wall: the ${act} button is not below the stage`);
+  }
+  if (status.attrs['aria-live'] !== 'polite') fail(where, 'demo wall: [data-demo-status] has no aria-live="polite"');
+  if (labelOf(note) !== wording('home.demo.note')) fail(where, 'demo wall: [data-demo-note] is not the text home.demo.note');
+}
+
+/** src/data/demo.ts says where the computers are; the contract says the same. */
+async function checkDemoData() {
+  const file = join(website, 'src', 'data', 'demo.ts');
+  const where = rel(file);
+  if (!existsSync(file)) return fail(where, 'is missing: the demo wall has no computers');
+  let data;
+  try {
+    data = await import(pathToFileURL(file).href);
+  } catch (error) {
+    return fail(where, `cannot be read (this needs the Node version of package.json): ${error.message}`);
+  }
+  const listed = data.COMPUTERS.map((c) => `${c.id} ${c.col} ${c.row} ${c.order}`).join(', ');
+  const wanted = WALL.map((c) => `${c.id} ${c.col} ${c.row} ${c.order}`).join(', ');
+  if (listed !== wanted) fail(where, `lists the computers as "${listed}" (id, column, row, order); the contract says "${wanted}"`);
+  if (data.HOST !== WALL[0].id) fail(where, `names "${data.HOST}" as the host, expected "${WALL[0].id}"`);
+  if (data.LAYOUTS.join(',') !== WALL_LAYOUTS.join(',')) fail(where, `offers the layouts ${data.LAYOUTS.join(', ')}, expected ${WALL_LAYOUTS.join(', ')}`);
+  if (data.DEFAULT_LAYOUT !== WALL_START) fail(where, `starts with ${data.DEFAULT_LAYOUT} computers, expected ${WALL_START}`);
+  for (const computer of data.COMPUTERS) {
+    const drawing = join(repo, 'docs', 'tour', 'wallpapers', `${computer.wallpaper}.svg`);
+    if (!existsSync(drawing)) fail(where, `"${computer.id}" shows the wallpaper "${computer.wallpaper}", but ${rel(drawing)} does not exist`);
+    else if (statSync(drawing).size > 3072) fail(rel(drawing), `is ${statSync(drawing).size} bytes; a wallpaper may be 3 kB at most`);
+  }
 }
 
 // --------------------------------------------------------------- site files
@@ -779,8 +1064,11 @@ function checkStyles() {
     });
   };
 
-  const sheet = join(website, 'src', 'styles', 'global.css');
-  if (existsSync(sheet)) scan(sheet, readFileSync(sheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')), 1);
+  const sheets = join(website, 'src', 'styles');
+  for (const name of existsSync(sheets) ? readdirSync(sheets).filter((n) => n.endsWith('.css')).sort() : []) {
+    const sheet = join(sheets, name);
+    scan(sheet, readFileSync(sheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')), 1);
+  }
   for (const dir of ['components', 'layouts', 'pages']) {
     const full = join(website, 'src', dir);
     if (!existsSync(full)) continue;
@@ -803,6 +1091,7 @@ console.log(
 );
 
 const { keys } = checkTexts();
+await checkDemoData();
 let pages = 0;
 if (!existsSync(dist)) {
   fail(rel(dist), 'does not exist: build the site first (pnpm --dir website build)');

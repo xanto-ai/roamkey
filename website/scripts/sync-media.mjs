@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Copies the demo pictures and the icon into website/public/media.
+// Copies the demo pictures, the icon and the wallpapers of the demo wall into
+// website/public/media.
 //
-// The pictures live in docs/assets/tour (made by docs/tour/build.mjs) and the
-// icon in assets/icons/png. The website does not keep a second copy in git:
+// The pictures live in docs/assets/tour (made by docs/tour/build.mjs), the icon
+// in assets/icons/png and the wallpapers in docs/tour/wallpapers (they go to
+// public/media/wallpapers). The website does not keep a second copy in git:
 // public/media is ignored and filled by this script before every build.
 //
-//   node website/scripts/sync-media.mjs          copy the pictures and the icon
+//   node website/scripts/sync-media.mjs          copy the pictures, the icon and the wallpapers
 //   node website/scripts/sync-media.mjs --og     also draw public/og.png again
 //   node website/scripts/sync-media.mjs --first  also make public/first/hero.*.webp again
 //
@@ -42,10 +44,23 @@ const tour = join(repo, 'docs', 'assets', 'tour');
 const icon = join(repo, 'assets', 'icons', 'png', 'roamkey-512.png');
 const iconSvg = join(repo, 'roamkey-gtk', 'resources', 'com.roamkey.RoamKey.svg');
 const media = join(website, 'public', 'media');
+const wallpapers = join(repo, 'docs', 'tour', 'wallpapers');
+const WALLPAPER_DIR = 'wallpapers';
 
 function fail(message) {
   console.error(`sync-media: ${message}`);
   process.exit(1);
+}
+
+/** Copies a file unless the copy is already there and unchanged. */
+function copyIfChanged(from, to) {
+  if (existsSync(to)) {
+    const old = statSync(to);
+    const now = statSync(from);
+    if (old.size === now.size && old.mtimeMs >= now.mtimeMs) return false;
+  }
+  copyFileSync(from, to);
+  return true;
 }
 
 function copyMedia() {
@@ -61,20 +76,14 @@ function copyMedia() {
   for (const name of wanted) {
     const from = join(tour, name);
     const to = join(media, name);
-    const size = statSync(from).size;
-    bytes += size;
-    // Skip files that are already there and unchanged.
-    if (existsSync(to)) {
-      const old = statSync(to);
-      if (old.size === size && old.mtimeMs >= statSync(from).mtimeMs) continue;
-    }
-    copyFileSync(from, to);
-    copied += 1;
+    bytes += statSync(from).size;
+    if (copyIfChanged(from, to)) copied += 1;
   }
   copyFileSync(icon, join(media, 'roamkey-512.png'));
 
-  // Remove pictures that no longer exist in docs/assets/tour.
-  const keep = new Set([...wanted, 'roamkey-512.png']);
+  // Remove pictures that no longer exist in docs/assets/tour. The wallpapers
+  // have their own directory, looked after by copyWallpapers().
+  const keep = new Set([...wanted, 'roamkey-512.png', WALLPAPER_DIR]);
   let removed = 0;
   for (const name of readdirSync(media)) {
     if (keep.has(name)) continue;
@@ -84,6 +93,36 @@ function copyMedia() {
 
   console.log(
     `sync-media: ${wanted.length} pictures (${(bytes / 1e6).toFixed(1)} MB) and the icon in public/media; ` +
+      `${copied} copied, ${removed} removed`,
+  );
+}
+
+function copyWallpapers() {
+  if (!existsSync(wallpapers)) fail(`${wallpapers} does not exist`);
+  const target = join(media, WALLPAPER_DIR);
+  mkdirSync(target, { recursive: true });
+
+  const wanted = readdirSync(wallpapers).filter((name) => name.endsWith('.svg'));
+  if (wanted.length === 0) fail(`no wallpapers found in ${wallpapers}`);
+
+  let copied = 0;
+  let bytes = 0;
+  for (const name of wanted) {
+    const from = join(wallpapers, name);
+    bytes += statSync(from).size;
+    if (copyIfChanged(from, join(target, name))) copied += 1;
+  }
+
+  // Remove wallpapers that no longer exist in docs/tour/wallpapers.
+  let removed = 0;
+  for (const name of readdirSync(target)) {
+    if (wanted.includes(name)) continue;
+    rmSync(join(target, name));
+    removed += 1;
+  }
+
+  console.log(
+    `sync-media: ${wanted.length} wallpapers (${(bytes / 1e3).toFixed(1)} kB) in public/media/${WALLPAPER_DIR}; ` +
       `${copied} copied, ${removed} removed`,
   );
 }
@@ -158,5 +197,6 @@ function makeFirst() {
 }
 
 copyMedia();
+copyWallpapers();
 if (process.argv.includes('--og')) drawOg();
 if (process.argv.includes('--first')) makeFirst();

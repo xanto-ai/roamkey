@@ -1,0 +1,51 @@
+---
+// The appearance switch: one button between light and dark.
+//
+// The header holds it twice, because a phone-sized header bar has no room for
+// one more button: once in the bar (shown where the desktop navigation is
+// shown) and once, with its label written out, in the menu that replaces that
+// navigation on narrow screens. global.css shows one of the two.
+//
+// Both start hidden. Without a script the page follows the system and there is
+// nothing to switch; enhance.ts shows the buttons, handles the click and keeps
+// the label and the picture in step with the appearance in use. The two labels
+// travel in data attributes, so the script needs no texts of its own.
+import type { Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+  /** The copy inside the menu: a row with the label written out. */
+  menu?: boolean;
+}
+
+const { tr, menu = false } = Astro.props;
+const toDark = tr.plain('theme.toDark');
+const toLight = tr.plain('theme.toLight');
+---
+
+<button
+  class:list={['theme-toggle', { 'theme-toggle-row': menu }]}
+  type="button"
+  hidden
+  data-theme-toggle
+  data-next="dark"
+  data-to-dark={toDark}
+  data-to-light={toLight}
+  aria-label={toDark}
+>
+  <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 13.6A8.5 8.5 0 1 1 10.4 4a7.4 7.4 0 0 0 9.6 9.6Z"></path>
+  </svg>
+  <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3.8"></circle>
+    <path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"></path>
+  </svg>
+  {
+    menu && (
+      <>
+        <span class="theme-moon">{toDark}</span>
+        <span class="theme-sun">{toLight}</span>
+      </>
+    )
+  }
+</button>

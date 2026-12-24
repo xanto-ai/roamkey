@@ -73,6 +73,10 @@
     "supportLimited": "Supported with limits",
     "supportNo": "Not supported"
   },
+  "theme": {
+    "toDark": "Switch to dark appearance",
+    "toLight": "Switch to light appearance"
+  },
   "home": {
     "hero": {
       "title": "One keyboard and mouse. Every computer on your desk.",
@@ -82,6 +86,41 @@
       "local": "Only on your local network",
       "how": "See how it works",
       "imageAlt": "A pointer leaves the middle Mac, enters the Windows computer on the right where text is typed, then crosses back to the MacBook on the left, all with one keyboard and mouse"
+    },
+    "demo": {
+      "label": "Interactive demo: one keyboard and mouse on several computers",
+      "intro": "Try it here. Move the pointer across the screens: it crosses from one computer to the next at the edge they share, and what you type lands where the pointer is.",
+      "skip": "Skip the demo",
+      "hintMouse": "Move the mouse across the screens and type something. Press Esc to let go.",
+      "hintTouch": "Drag a finger across the screens.",
+      "hintKeys": "Arrow keys move to the next computer. Type to write. Esc lets go.",
+      "layout": {
+        "label": "Number of computers",
+        "l3": "3 computers",
+        "l5": "5 computers",
+        "l9": "9 computers"
+      },
+      "host": "Host",
+      "sample": "Lunch at noon?",
+      "typed": "On my way!",
+      "copy": "Copy",
+      "paste": "Paste",
+      "status": {
+        "on": "The pointer is on {name}.",
+        "copied": "Copied on {name}.",
+        "pasted": "Pasted on {name}. The clipboard came along.",
+        "edge": "No computer on that side. The pointer stays here.",
+        "released": "Released. Mouse and keyboard are back with the page.",
+        "auto": "Showing an example. Move, touch or type to take over."
+      },
+      "steps": {
+        "title": "How crossing works",
+        "s1": "Push the pointer past the edge of a screen.",
+        "s2": "It appears on the computer next to it, at the same height.",
+        "s3": "What you type, and what you copy, goes to the computer the pointer is on."
+      },
+      "note": "This demo is an illustration that runs in your browser. It does not connect to your computers or read your clipboard.",
+      "narrow": "Nine computers are small on a screen this narrow. Turn the phone sideways for a better look."
     },
     "steps": {
       "title": "Three steps to your first crossing",
@@ -424,7 +463,7 @@
     },
     "storage": {
       "title": "What is stored in your browser",
-      "text": "If you close the notice that offers this page in your language, your browser remembers that in its local storage, so the notice stays closed. It is a single setting, and it is not sent to us. Nothing else is stored."
+      "text": "If you close the notice that offers this page in your language, your browser remembers that in its local storage, so the notice stays closed. If you switch between the light and the dark appearance, your choice is remembered the same way. These two settings are not sent to us. Nothing else is stored."
     },
     "downloads": {
       "title": "Downloads",

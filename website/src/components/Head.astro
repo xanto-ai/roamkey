@@ -121,6 +121,13 @@ if (indexable) {
   });
 }
 
+// The inline script below the viewport line runs before the first paint. It
+// puts the appearance the visitor picked earlier (localStorage "roamkey.theme",
+// written by enhance.ts) on <html data-theme>, so the page never flashes in the
+// other appearance. Without a stored choice, or without storage, it does
+// nothing and the page follows the system. It is written out by hand and kept
+// to one line because Astro does not process is:inline scripts.
+
 // "<" must not end the script element early.
 const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(
   /</g,
@@ -130,6 +137,7 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<script is:inline>try{var t=localStorage.getItem("roamkey.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>{title}</title>
 <meta name="description" content={description} />
 {

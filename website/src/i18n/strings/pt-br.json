@@ -78,6 +78,10 @@
     "supportLimited": "Suportado com limitações",
     "supportNo": "Não suportado"
   },
+  "theme": {
+    "toDark": "Mudar para a aparência escura",
+    "toLight": "Mudar para a aparência clara"
+  },
   "home": {
     "hero": {
       "title": "Um teclado e um mouse. Todos os computadores da sua mesa.",
@@ -87,6 +91,41 @@
       "local": "Só na sua rede local",
       "how": "Veja como funciona",
       "imageAlt": "O cursor sai do Mac do meio, entra no computador Windows à direita, onde um texto é digitado, e depois volta ao MacBook à esquerda, tudo com um só teclado e um só mouse"
+    },
+    "demo": {
+      "label": "Demonstração interativa: um teclado e um mouse em vários computadores",
+      "intro": "Experimente aqui. Mova o cursor pelas telas: ele passa de um computador para o outro pela borda que os dois compartilham, e o que você digita vai para onde o cursor está.",
+      "skip": "Pular a demonstração",
+      "hintMouse": "Mova o mouse pelas telas e digite alguma coisa. Pressione Esc para liberar o mouse e o teclado.",
+      "hintTouch": "Arraste um dedo pelas telas.",
+      "hintKeys": "As teclas de seta levam ao computador ao lado. Digite para escrever. Esc libera o teclado.",
+      "layout": {
+        "label": "Número de computadores",
+        "l3": "3 computadores",
+        "l5": "5 computadores",
+        "l9": "9 computadores"
+      },
+      "host": "Computador principal",
+      "sample": "Almoço ao meio-dia?",
+      "typed": "Já estou indo!",
+      "copy": "Copiar",
+      "paste": "Colar",
+      "status": {
+        "on": "O cursor está em {name}.",
+        "copied": "Copiado em {name}.",
+        "pasted": "Colado em {name}. A área de transferência veio junto.",
+        "edge": "Não há computador desse lado. O cursor fica aqui.",
+        "released": "Mouse e teclado liberados. Eles voltaram a controlar a página.",
+        "auto": "Isto é um exemplo. Mova o mouse, toque na tela ou digite para assumir o controle."
+      },
+      "steps": {
+        "title": "Como funciona a travessia",
+        "s1": "Empurre o cursor além da borda de uma tela.",
+        "s2": "Ele aparece no computador ao lado, na mesma altura.",
+        "s3": "O que você digita e o que você copia vai para o computador em que o cursor está."
+      },
+      "note": "Esta demonstração é uma ilustração que roda no seu navegador. Ela não se conecta aos seus computadores nem lê a sua área de transferência.",
+      "narrow": "Nove computadores ficam pequenos em uma tela tão estreita. Vire o celular de lado para ver melhor."
     },
     "steps": {
       "title": "Três passos até a primeira travessia",
@@ -429,7 +468,7 @@
     },
     "storage": {
       "title": "O que fica guardado no seu navegador",
-      "text": "Se você fechar o aviso que oferece esta página no seu idioma, o navegador lembra disso no armazenamento local, para que o aviso continue fechado. É uma única configuração e ela não é enviada a nós. Nada mais é guardado."
+      "text": "Se você fechar o aviso que oferece esta página no seu idioma, o navegador lembra disso no armazenamento local, para que o aviso continue fechado. Se você alternar entre a aparência clara e a escura, a sua escolha é lembrada da mesma forma. Essas duas configurações não são enviadas a nós. Nada mais é guardado."
     },
     "downloads": {
       "title": "Downloads",

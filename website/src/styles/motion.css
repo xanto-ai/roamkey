@@ -1,0 +1,152 @@
+/*
+  Motion for the whole site: a short cross-fade from page to page, sections
+  that appear as they scroll into view, and small feedback on buttons and
+  cards.
+
+  - Everything sits inside "prefers-reduced-motion: no-preference". A visitor
+    who asked for reduced motion gets none of it (global.css switches every
+    transition and animation off in that case as well).
+  - Only transform and opacity change, so nothing is laid out again. Opacity
+    never changes on anything that holds text.
+  - No script. A browser that lacks one of the features shows the page as it
+    was before: the hidden start of an animation lives in its keyframes, never
+    in the element's own style.
+*/
+
+/* ------------------------------------------------------------ page to page */
+
+/*
+  Cross-document view transition. Every page is still its own HTML document;
+  the browser fades from the old one to the new one when both carry this rule
+  and the navigation stays inside the site. Back, forward and the address bar
+  work as before.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* Its own name keeps the header in place while the content fades. */
+  .site-header {
+    view-transition-name: site-header;
+  }
+
+  /* The old and the new picture take their duration from the group. */
+  ::view-transition-group(*) {
+    animation-duration: 0.2s;
+  }
+}
+
+/* ------------------------------------------------------ appear on scrolling */
+
+/*
+  Headings, rows and cards of the sections rise a little while they enter the
+  window. The animation is tied to the scroll position (animation-timeline:
+  view()) and is over once the top of the element has travelled a fifth of
+  the way through the window.
+
+  Text only moves; it is never faded. Half transparent text has too little
+  contrast, and a heading that has just come into the window would be read in
+  exactly that state. So everything that holds words (and every ancestor of
+  it) keeps its full opacity at every scroll position. Only the picture
+  beside a feature fades in as well, and it is fully there by the time
+  three quarters of it have entered the window.
+
+  The first screen, the header and the footer take no part. Screen only: a
+  printed page has no scroll position.
+*/
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .section-head,
+    .row,
+    .cards > li {
+      /* Written as single properties on purpose. With the "animation"
+         shorthand the build's minifier folds the timeline into it, and
+         browsers reject that form, which drops the whole animation. */
+      animation-name: rise;
+      /* Ignored in favour of the scroll range; some browsers need a value. */
+      animation-duration: 1ms;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 20%;
+    }
+
+    /* The picture moves with its row; this adds the fading, for it alone. */
+    .row-media {
+      animation-name: fade-in;
+      animation-duration: 1ms;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+
+    @keyframes rise {
+      from {
+        transform: translateY(14px);
+      }
+    }
+
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------- buttons and cards answer */
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .dl-opt,
+  .dl-copy,
+  .header-cta,
+  .theme-toggle,
+  .card {
+    transition: transform 0.15s ease-out;
+  }
+
+  /* The shadow of a raised card is a layer of its own that fades in. */
+  .card {
+    position: relative;
+  }
+  .card::after {
+    content: '';
+    position: absolute;
+    /* Out to the border edge; the "free" cards have a wider start border. */
+    inset: -1px;
+    border-radius: inherit;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+    pointer-events: none;
+  }
+  .free-grid .card::after {
+    inset-inline-start: -4px;
+  }
+
+  @media (hover: hover) {
+    .btn:hover,
+    .dl-opt:hover,
+    .header-cta:hover {
+      transform: translateY(-1px);
+    }
+    .card:hover {
+      transform: translateY(-2px);
+    }
+    .card:hover::after {
+      opacity: 1;
+    }
+  }
+
+  /* Pressed: after the hover rules, so it wins while the button is held. */
+  .btn:active,
+  .dl-opt:active,
+  .dl-copy:active,
+  .header-cta:active,
+  .theme-toggle:active {
+    transform: scale(0.97);
+  }
+}

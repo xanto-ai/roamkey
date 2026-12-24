@@ -76,6 +76,10 @@
     "supportLimited": "Compatible con limitaciones",
     "supportNo": "No compatible"
   },
+  "theme": {
+    "toDark": "Cambiar al aspecto oscuro",
+    "toLight": "Cambiar al aspecto claro"
+  },
   "home": {
     "hero": {
       "title": "Un teclado y un ratón. Todos los equipos de tu mesa.",
@@ -85,6 +89,41 @@
       "local": "Solo en tu red local",
       "how": "Ver cómo funciona",
       "imageAlt": "Un puntero sale del Mac del centro, entra en el equipo con Windows de la derecha, donde se escribe texto, y vuelve a cruzar al MacBook de la izquierda, todo con un solo teclado y ratón"
+    },
+    "demo": {
+      "label": "Demostración interactiva: un teclado y un ratón en varios equipos",
+      "intro": "Pruébalo aquí. Mueve el puntero por las pantallas: pasa de un equipo al siguiente por el borde que comparten, y lo que escribes llega adonde está el puntero.",
+      "skip": "Saltar la demostración",
+      "hintMouse": "Mueve el ratón por las pantallas y escribe algo. Presiona Esc para liberar el ratón y el teclado.",
+      "hintTouch": "Arrastra un dedo por las pantallas.",
+      "hintKeys": "Con las teclas de flecha pasas al equipo de al lado. Escribe lo que quieras. Esc libera el teclado.",
+      "layout": {
+        "label": "Número de equipos",
+        "l3": "3 equipos",
+        "l5": "5 equipos",
+        "l9": "9 equipos"
+      },
+      "host": "Equipo principal",
+      "sample": "¿Comemos a mediodía?",
+      "typed": "¡Voy para allá!",
+      "copy": "Copiar",
+      "paste": "Pegar",
+      "status": {
+        "on": "El puntero está en {name}.",
+        "copied": "Copiado en {name}.",
+        "pasted": "Pegado en {name}. El portapapeles ha viajado contigo.",
+        "edge": "No hay ningún equipo en ese lado. El puntero se queda aquí.",
+        "released": "Ratón y teclado liberados. Vuelven a actuar sobre la página.",
+        "auto": "Esto es un ejemplo. Mueve el ratón, toca la pantalla o escribe para tomar el control."
+      },
+      "steps": {
+        "title": "Cómo funciona el cruce",
+        "s1": "Lleva el puntero más allá del borde de una pantalla.",
+        "s2": "Aparece en el equipo de al lado, a la misma altura.",
+        "s3": "Lo que escribes y lo que copias va al equipo en el que está el puntero."
+      },
+      "note": "Esta demostración es una ilustración que se ejecuta en tu navegador. No se conecta a tus equipos ni lee tu portapapeles.",
+      "narrow": "Nueve equipos se ven pequeños en una pantalla tan estrecha. Pon el teléfono en horizontal para verlos mejor."
     },
     "steps": {
       "title": "Tres pasos hasta tu primer cruce",
@@ -427,7 +466,7 @@
     },
     "storage": {
       "title": "Qué se guarda en tu navegador",
-      "text": "Si cierras el aviso que ofrece esta página en tu idioma, tu navegador lo recuerda en su almacenamiento local para que el aviso siga cerrado. Es un único ajuste y no se nos envía. No se guarda nada más."
+      "text": "Si cierras el aviso que ofrece esta página en tu idioma, tu navegador lo recuerda en su almacenamiento local para que el aviso siga cerrado. Si cambias entre el aspecto claro y el oscuro, tu elección se recuerda del mismo modo. Estos dos ajustes no se nos envían. No se guarda nada más."
     },
     "downloads": {
       "title": "Descargas",

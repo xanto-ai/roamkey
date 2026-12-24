@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Pine forest with a shaft of light: the wallpaper of "Build Box". Drawn for this project. -->
+  <defs>
+    <linearGradient id="fa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a5a"/><stop offset=".55" stop-color="#17573f"/><stop offset="1" stop-color="#0a2c24"/></linearGradient>
+    <radialGradient id="fb" cx=".62" cy="0" r=".9"><stop offset="0" stop-color="#e9f29a" stop-opacity=".7"/><stop offset="1" stop-color="#e9f29a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#fa)"/>
+  <rect width="640" height="400" fill="url(#fb)"/>
+  <path d="M0 240 L28 176 L56 236 L92 150 L128 238 L160 184 L192 240 L232 140 L272 240 L304 178 L336 238 L378 156 L420 240 L452 186 L484 238 L524 146 L564 240 L602 180 L640 232 V400 H0Z" fill="#2a7a55"/>
+  <path d="M372 0 H470 L330 400 H196Z" fill="#f0f7a8" opacity=".16"/>
+  <path d="M0 300 L40 206 L80 296 L124 178 L168 298 L210 220 L252 296 L300 186 L348 298 L388 226 L428 296 L476 190 L524 298 L566 214 L608 294 L640 240 V400 H0Z" fill="#145c41"/>
+  <path d="M0 290 L36 372 L84 252 L132 372 L186 270 L240 374 L296 244 L352 374 L404 274 L456 372 L512 250 L568 372 L616 268 L640 330 V400 H0Z" fill="#0a3328"/>
+</svg>

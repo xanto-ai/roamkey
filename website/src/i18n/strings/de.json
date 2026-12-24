@@ -80,6 +80,10 @@
     "supportLimited": "Eingeschränkt unterstützt",
     "supportNo": "Nicht unterstützt"
   },
+  "theme": {
+    "toDark": "Zum dunklen Erscheinungsbild wechseln",
+    "toLight": "Zum hellen Erscheinungsbild wechseln"
+  },
   "home": {
     "hero": {
       "title": "Eine Tastatur und Maus. Alle Computer auf Ihrem Schreibtisch.",
@@ -89,6 +93,41 @@
       "local": "Nur in Ihrem lokalen Netzwerk",
       "how": "So funktioniert es",
       "imageAlt": "Ein Zeiger verlässt den mittleren Mac, gelangt auf den Windows-Computer rechts, wo Text getippt wird, und wechselt dann zurück zum MacBook links, alles mit einer Tastatur und Maus"
+    },
+    "demo": {
+      "label": "Interaktive Demo: eine Tastatur und Maus an mehreren Computern",
+      "intro": "Probieren Sie es hier aus. Bewegen Sie den Zeiger über die Bildschirme: An der gemeinsamen Kante wechselt er von einem Computer zum nächsten, und was Sie tippen, landet dort, wo der Zeiger ist.",
+      "skip": "Demo überspringen",
+      "hintMouse": "Bewegen Sie die Maus über die Bildschirme und tippen Sie etwas. Esc gibt Maus und Tastatur wieder frei.",
+      "hintTouch": "Ziehen Sie mit einem Finger über die Bildschirme.",
+      "hintKeys": "Mit den Pfeiltasten wechseln Sie zum nächsten Computer. Tippen Sie, um zu schreiben. Esc gibt die Tastatur wieder frei.",
+      "layout": {
+        "label": "Anzahl der Computer",
+        "l3": "3 Computer",
+        "l5": "5 Computer",
+        "l9": "9 Computer"
+      },
+      "host": "Hauptcomputer",
+      "sample": "Mittagessen um zwölf?",
+      "typed": "Bin gleich da!",
+      "copy": "Kopieren",
+      "paste": "Einfügen",
+      "status": {
+        "on": "Der Zeiger ist auf {name}.",
+        "copied": "Auf {name} kopiert.",
+        "pasted": "Auf {name} eingefügt. Die Zwischenablage ist mitgekommen.",
+        "edge": "In dieser Richtung steht kein Computer. Der Zeiger bleibt hier.",
+        "released": "Freigegeben. Maus und Tastatur steuern wieder die Seite.",
+        "auto": "Hier läuft ein Beispiel. Bewegen Sie die Maus, tippen Sie oder berühren Sie den Bildschirm, um zu übernehmen."
+      },
+      "steps": {
+        "title": "So funktioniert der Wechsel",
+        "s1": "Schieben Sie den Zeiger über den Rand eines Bildschirms.",
+        "s2": "Er erscheint auf dem Computer daneben, auf gleicher Höhe.",
+        "s3": "Was Sie tippen und was Sie kopieren, landet auf dem Computer, auf dem der Zeiger gerade ist."
+      },
+      "note": "Diese Demo ist eine Illustration, die in Ihrem Browser läuft. Sie verbindet sich nicht mit Ihren Computern und liest Ihre Zwischenablage nicht.",
+      "narrow": "Auf einem so schmalen Bildschirm sind neun Computer klein. Drehen Sie das Smartphone quer, um mehr zu sehen."
     },
     "steps": {
       "title": "Drei Schritte bis zum ersten Wechsel",
@@ -431,7 +470,7 @@
     },
     "storage": {
       "title": "Was in Ihrem Browser gespeichert wird",
-      "text": "Wenn Sie den Hinweis schließen, der diese Seite in Ihrer Sprache anbietet, merkt sich Ihr Browser das im lokalen Speicher, damit der Hinweis geschlossen bleibt. Es ist eine einzige Einstellung, und sie wird nicht an uns gesendet. Sonst wird nichts gespeichert."
+      "text": "Wenn Sie den Hinweis schließen, der diese Seite in Ihrer Sprache anbietet, merkt sich Ihr Browser das im lokalen Speicher, damit der Hinweis geschlossen bleibt. Wenn Sie zwischen dem hellen und dem dunklen Erscheinungsbild wechseln, wird Ihre Wahl auf dieselbe Weise gespeichert. Diese beiden Einstellungen werden nicht an uns gesendet. Sonst wird nichts gespeichert."
     },
     "downloads": {
       "title": "Downloads",

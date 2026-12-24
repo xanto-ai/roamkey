@@ -78,6 +78,10 @@
     "supportLimited": "Obsługiwane z ograniczeniami",
     "supportNo": "Nieobsługiwane"
   },
+  "theme": {
+    "toDark": "Przełącz na ciemny motyw",
+    "toLight": "Przełącz na jasny motyw"
+  },
   "home": {
     "hero": {
       "title": "Jedna klawiatura i mysz. Każdy komputer na biurku.",
@@ -87,6 +91,41 @@
       "local": "Tylko w Twojej sieci lokalnej",
       "how": "Zobacz, jak to działa",
       "imageAlt": "Wskaźnik opuszcza środkowego Maca, wchodzi na komputer z Windows po prawej, gdzie wpisywany jest tekst, a potem wraca na MacBooka po lewej, a wszystko za pomocą jednej klawiatury i myszy"
+    },
+    "demo": {
+      "label": "Interaktywny pokaz: jedna klawiatura i mysz na kilku komputerach",
+      "intro": "Wypróbuj tutaj. Przesuwaj wskaźnik po ekranach: przechodzi z jednego komputera na sąsiedni przez ich wspólną krawędź, a to, co piszesz, trafia tam, gdzie jest wskaźnik.",
+      "skip": "Pomiń pokaz",
+      "hintMouse": "Przesuwaj mysz po ekranach i coś napisz. Naciśnij Esc, aby zwolnić mysz i klawiaturę.",
+      "hintTouch": "Przeciągnij palcem po ekranach.",
+      "hintKeys": "Strzałki przenoszą wskaźnik na sąsiedni komputer. Pisz, aby wpisać tekst. Esc zwalnia klawiaturę.",
+      "layout": {
+        "label": "Liczba komputerów",
+        "l3": "3 komputery",
+        "l5": "5 komputerów",
+        "l9": "9 komputerów"
+      },
+      "host": "Komputer główny",
+      "sample": "Obiad o dwunastej?",
+      "typed": "Już idę!",
+      "copy": "Kopiuj",
+      "paste": "Wklej",
+      "status": {
+        "on": "Wskaźnik jest na komputerze {name}.",
+        "copied": "Skopiowano na komputerze {name}.",
+        "pasted": "Wklejono na komputerze {name}. Schowek przeszedł razem ze wskaźnikiem.",
+        "edge": "Z tej strony nie ma komputera. Wskaźnik zostaje tutaj.",
+        "released": "Zwolniono. Mysz i klawiatura wróciły do strony.",
+        "auto": "Trwa pokaz przykładu. Porusz myszą, dotknij ekranu lub zacznij pisać, aby przejąć sterowanie."
+      },
+      "steps": {
+        "title": "Jak działa przechodzenie",
+        "s1": "Przesuń wskaźnik za krawędź ekranu.",
+        "s2": "Pojawi się na sąsiednim komputerze, na tej samej wysokości.",
+        "s3": "To, co piszesz i co kopiujesz, trafia na komputer, na którym jest wskaźnik."
+      },
+      "note": "Ten pokaz to ilustracja działająca w Twojej przeglądarce. Nie łączy się z Twoimi komputerami ani nie odczytuje schowka.",
+      "narrow": "Na tak wąskim ekranie dziewięć komputerów jest bardzo małych. Obróć telefon poziomo, aby lepiej je widzieć."
     },
     "steps": {
       "title": "Trzy kroki do pierwszego przejścia",
@@ -429,7 +468,7 @@
     },
     "storage": {
       "title": "Co jest zapisane w Twojej przeglądarce",
-      "text": "Jeśli zamkniesz powiadomienie, które oferuje tę stronę w Twoim języku, przeglądarka zapamięta to w swojej pamięci lokalnej, aby powiadomienie pozostało zamknięte. To jedno ustawienie i nie jest ono wysyłane do nas. Nic innego nie jest zapisywane."
+      "text": "Jeśli zamkniesz powiadomienie, które oferuje tę stronę w Twoim języku, przeglądarka zapamięta to w swojej pamięci lokalnej, aby powiadomienie pozostało zamknięte. Jeśli przełączysz motyw między jasnym a ciemnym, Twój wybór zostanie zapamiętany w ten sam sposób. Te dwa ustawienia nie są wysyłane do nas. Nic innego nie jest zapisywane."
     },
     "downloads": {
       "title": "Pobieranie",

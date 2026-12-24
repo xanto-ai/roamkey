@@ -1,9 +1,11 @@
 ---
-// The home page. Sections in the order of US1, scenario 6: first screen, three
-// steps, what you can do, more features, "every feature is free", what works
-// where, common questions, credits and license.
+// The home page. Sections in the order of US1, scenario 6: first screen (with
+// the demo wall, see DemoWall.astro), three steps, what you can do, more
+// features, "every feature is free", what works where, common questions,
+// credits and license.
 import { HOME_FAQ, LINKS, type LinkName, type MediaName } from '../data/site';
 import { DEFAULT_LOCALE, picture, type Translator } from '../i18n';
+import DemoWall from './DemoWall.astro';
 import DownloadButton from './DownloadButton.astro';
 import FaqList from './FaqList.astro';
 import FeatureRow from './FeatureRow.astro';
@@ -15,7 +17,6 @@ interface Props {
 
 const { tr } = Astro.props;
 const { locale } = tr;
-const hero = picture(locale, 'hero');
 // The guide is in English only; say so next to its links on the other pages.
 const guideNote = locale.code !== DEFAULT_LOCALE.code ? tr.plain('nav.inEnglish') : null;
 
@@ -52,19 +53,7 @@ const free = ['tier', 'computers', 'included', 'account'];
       </ul>
       <a class="more hero-how" href="#start">{tr.plain('home.hero.how')}</a>
     </div>
-    <figure class="shot">
-      <!-- The largest element of the first screen: loaded at once, never lazily. -->
-      <img
-        src={hero.first ?? hero.still}
-        data-anim={hero.animation}
-        data-anim-now
-        width={hero.width}
-        height={hero.height}
-        alt={tr.plain('home.hero.imageAlt')}
-        fetchpriority="high"
-        decoding="async"
-      />
-    </figure>
+    <DemoWall tr={tr} />
   </div>
 </section>
 

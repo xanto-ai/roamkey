@@ -78,6 +78,10 @@
     "supportLimited": "Được hỗ trợ có giới hạn",
     "supportNo": "Không được hỗ trợ"
   },
+  "theme": {
+    "toDark": "Chuyển sang chế độ tối",
+    "toLight": "Chuyển sang chế độ sáng"
+  },
   "home": {
     "hero": {
       "title": "Một bàn phím, một chuột. Mọi máy tính trên bàn của bạn.",
@@ -87,6 +91,41 @@
       "local": "Chỉ trong mạng cục bộ của bạn",
       "how": "Xem cách hoạt động",
       "imageAlt": "Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi quay lại chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột"
+    },
+    "demo": {
+      "label": "Bản trình diễn tương tác: một bàn phím, một chuột cho nhiều máy tính",
+      "intro": "Hãy thử ngay tại đây. Di chuyển con trỏ qua các màn hình: nó đi từ máy này sang máy kế bên ở cạnh chung của hai máy, và những gì bạn gõ sẽ hiện ở máy đang có con trỏ.",
+      "skip": "Bỏ qua bản trình diễn",
+      "hintMouse": "Di chuột qua các màn hình rồi gõ thử vài chữ. Nhấn Esc để nhả chuột và bàn phím.",
+      "hintTouch": "Kéo ngón tay qua các màn hình.",
+      "hintKeys": "Phím mũi tên chuyển sang máy tính kế bên. Gõ để nhập chữ. Nhấn Esc để nhả.",
+      "layout": {
+        "label": "Số máy tính",
+        "l3": "3 máy",
+        "l5": "5 máy",
+        "l9": "9 máy"
+      },
+      "host": "Máy tính chính",
+      "sample": "Trưa nay đi ăn cùng không?",
+      "typed": "Đi chứ, tới ngay!",
+      "copy": "Sao chép",
+      "paste": "Dán",
+      "status": {
+        "on": "Con trỏ đang ở {name}.",
+        "copied": "Đã sao chép trên {name}.",
+        "pasted": "Đã dán trên {name}. Bảng nhớ tạm đã đi theo.",
+        "edge": "Phía đó không có máy tính nào. Con trỏ ở lại đây.",
+        "released": "Đã nhả. Chuột và bàn phím trở lại với trang web.",
+        "auto": "Đang chạy ví dụ mẫu. Di chuột, chạm hoặc gõ phím để tự điều khiển."
+      },
+      "steps": {
+        "title": "Con trỏ chuyển máy như thế nào",
+        "s1": "Đẩy con trỏ qua cạnh màn hình.",
+        "s2": "Nó hiện ra trên máy tính kế bên, ở cùng độ cao.",
+        "s3": "Những gì bạn gõ và những gì bạn sao chép đều đến máy tính đang có con trỏ."
+      },
+      "note": "Bản trình diễn này chỉ là hình minh họa chạy trong trình duyệt của bạn. Nó không kết nối với máy tính của bạn và không đọc bảng nhớ tạm.",
+      "narrow": "Chín máy tính trông khá nhỏ trên màn hình hẹp thế này. Hãy xoay ngang điện thoại để xem rõ hơn."
     },
     "steps": {
       "title": "Ba bước để chuyển con trỏ lần đầu",
@@ -429,7 +468,7 @@
     },
     "storage": {
       "title": "Những gì được lưu trong trình duyệt của bạn",
-      "text": "Nếu bạn đóng thông báo gợi ý xem trang này bằng ngôn ngữ của bạn, trình duyệt sẽ nhớ điều đó trong bộ nhớ cục bộ (local storage) để thông báo không hiện lại. Đó là một thiết lập duy nhất và không được gửi cho chúng tôi. Không có gì khác được lưu."
+      "text": "Nếu bạn đóng thông báo gợi ý xem trang này bằng ngôn ngữ của bạn, trình duyệt sẽ nhớ điều đó trong bộ nhớ cục bộ (local storage) để thông báo không hiện lại. Nếu bạn chuyển giữa chế độ sáng và chế độ tối, lựa chọn của bạn cũng được nhớ theo cách đó. Hai thiết lập này không được gửi cho chúng tôi. Không có gì khác được lưu."
     },
     "downloads": {
       "title": "Tải xuống",

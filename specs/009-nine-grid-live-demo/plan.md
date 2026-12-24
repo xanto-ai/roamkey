@@ -63,7 +63,7 @@ specs/009-nine-grid-live-demo/
 
 ### Source Code (repository root)
 
-新增的作者文件（15 个）：
+新增的作者文件（16 个）：
 
 ```text
 website/
@@ -80,7 +80,8 @@ website/
 │       ├── demo.css                    # 演示区样式（只进首页）
 │       └── motion.css                  # 滚动出现、页面过渡、按钮与卡片的反馈
 └── tests/
-    └── demo-model.test.mjs             # 规则的单元测试
+    ├── demo-model.test.mjs             # 规则的单元测试
+    └── demo-autoplay.test.mjs          # 自动示范步骤表的单元测试（实施中新增）
 docs/tour/wallpapers/
 ├── forest.svg                          # d  Build Box
 ├── harbor.svg                          # u  Lab PC
@@ -90,7 +91,7 @@ docs/tour/wallpapers/
 └── dawn.svg                            # ul Front Desk
 ```
 
-修改的作者文件（30 个）：
+修改的作者文件（31 个）：
 
 ```text
 website/
@@ -122,7 +123,8 @@ website/
 │   ├── components/PageHome.astro       # 首屏改用 DemoWall
 │   ├── components/Header.astro         # 放入 ThemeToggle
 │   ├── components/Head.astro           # 首次绘制前套用外观选择的内联脚本
-│   ├── layouts/Base.astro              # 引入 motion.css
+│   ├── layouts/Base.astro              # 引入 motion.css；`<head>` 里加一个插槽
+│   ├── pages/[...slug].astro           # 只在首页把演示区样式放进 `<head>`（实施中新增）
 │   ├── scripts/enhance.ts              # 外观切换；动图只在可见时播放
 │   └── styles/global.css               # 外观可由 data-theme 覆盖
 docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai域名.md   # 交接说明（不提交）
@@ -136,6 +138,7 @@ docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai�
 
 ## 实施编排
 
+- 实施中的调整（2026-12-24）：自动示范改为从 3 台长到 9 台（`research.md` R12）；滚动出现时文字不淡入（R13）；演示区样式只进首页的 `<head>`（R14），因此多改了 `website/src/pages/[...slug].astro`，并新增 `website/tests/demo-autoplay.test.mjs`。
 - 文字键与约定由主会话先写好（英文原文是其他工作的输入）。
 - 工作包 A（演示本体）：`data/demo.ts`、`demo/model.ts`、`tests/demo-model.test.mjs`、`package.json`、6 张壁纸、`sync-media.mjs`、`i18n/index.ts`、`DemoWall.astro`、`demo.css`、`demo/stage.ts`、`demo/autoplay.ts`、`PageHome.astro`、`check.mjs`、`website/README.md`。
 - 工作包 B（全站动效与外观）：`motion.css`、`Base.astro`、`enhance.ts`、`global.css`、`ThemeToggle.astro`、`Header.astro`、`Head.astro`。

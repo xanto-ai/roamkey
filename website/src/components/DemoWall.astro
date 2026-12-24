@@ -1,0 +1,222 @@
+---
+// The demo wall of the home page: a few computers and one pointer that the
+// visitor moves across them, the way RoamKey does it.
+//
+// Two things are written into the page and share the same room:
+//
+//   [data-demo-fallback]  the still picture of the first screen and the three
+//                         steps in words. This is what a visitor sees without
+//                         scripts, with "reduce motion" or data saving on, and
+//                         when the demo's script cannot be loaded. The picture
+//                         stays the largest element of the first paint.
+//   [data-demo-live]      the stage with its nine computers and the controls
+//                         below it. It carries `hidden` and stays invisible
+//                         until the script at the end of this file has loaded
+//                         src/demo/stage.ts. demo.css keeps its room reserved
+//                         all the time, so nothing moves when it takes over.
+//
+// The attributes that start with "data-" are the contract with the script,
+// scripts/check.mjs and the acceptance tests; class names are for demo.css
+// only. All words come from the text files and travel in the markup: the
+// script has no texts of its own. The rules live in src/demo/model.ts, the
+// computers in src/data/demo.ts. The look is in src/styles/demo.css, which
+// src/pages/[...slug].astro puts into the head of the home page only.
+import { COMPUTERS, DEFAULT_LAYOUT, HOST, LAYOUTS, wallpaperUrl } from '../data/demo';
+import { picture, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+const hero = picture(tr.locale, 'hero');
+const t = (key: string) => tr.plain(`home.demo.${key}`);
+const copy = t('copy');
+const paste = t('paste');
+---
+
+<div class="demo-slot">
+<div
+  class="demo"
+  data-demo
+  data-demo-state="static"
+  data-layout={DEFAULT_LAYOUT}
+  data-active={HOST}
+  data-say-on={t('status.on')}
+  data-say-copied={t('status.copied')}
+  data-say-pasted={t('status.pasted')}
+  data-say-edge={t('status.edge')}
+  data-say-released={t('status.released')}
+  data-say-auto={t('status.auto')}
+  data-typed={t('typed')}
+>
+  <a class="demo-skip" data-demo-skip href="#demo-end" hidden>{t('skip')}</a>
+
+  <div class="demo-fallback" data-demo-fallback>
+    <figure class="demo-frame">
+      <!-- The largest element of the first screen: loaded at once, never lazily. -->
+      <img
+        src={hero.first ?? hero.still}
+        width={hero.width}
+        height={hero.height}
+        alt={tr.plain('home.hero.imageAlt')}
+        fetchpriority="high"
+        decoding="async"
+      />
+    </figure>
+    <div class="demo-panel">
+      <p class="demo-title">{t('steps.title')}</p>
+      <ol class="demo-steps">
+        <li>{t('steps.s1')}</li>
+        <li>{t('steps.s2')}</li>
+        <li>{t('steps.s3')}</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="demo-live" data-demo-live hidden>
+    <p class="vh" id="demo-intro">{t('intro')}</p>
+    <div class="demo-frame">
+      <!-- Left stays left in every language: the wall shows a real desk. -->
+      <div
+        class="demo-stage"
+        data-demo-stage
+        tabindex="0"
+        role="application"
+        aria-label={t('label')}
+        aria-describedby="demo-intro"
+        dir="ltr"
+      >
+        {
+          COMPUTERS.map((c) => (
+            <div
+              class="pc"
+              data-computer={c.id}
+              data-col={c.col}
+              data-row={c.row}
+              data-kind={c.kind}
+              data-host={c.id === HOST ? '' : undefined}
+              data-absent={c.order >= DEFAULT_LAYOUT ? '' : undefined}
+              aria-hidden={c.order >= DEFAULT_LAYOUT ? 'true' : undefined}
+              style={`--c:${c.col};--r:${c.row};--wp:url(${wallpaperUrl(c)})`}
+            >
+              <div class="pc-screen" data-screen>
+                <i class="pc-paper" />
+                <i class="pc-frost" />
+                <i class="pc-bar" />
+                <div class="pc-win">
+                  <p class="pc-note">
+                    <span data-note dir="auto">{c.id === HOST ? t('sample') : ''}</span>
+                  </p>
+                  <p class="pc-acts" aria-hidden="true">
+                    <span data-act="copy">{copy}</span>
+                    <span data-act="paste" data-off>{paste}</span>
+                  </p>
+                </div>
+                <p class="pc-plate">
+                  <span class="pc-name" data-name>{c.name}</span>
+                  {c.id === HOST && <span class="pc-host">{t('host')}</span>}
+                </p>
+              </div>
+            </div>
+          ))
+        }
+        <div class="demo-pointer" data-demo-pointer aria-hidden="true">
+          <!-- The pointer of the RoamKey logo. Its tip is the top left corner of the box. -->
+          <svg viewBox="268 196 580 620">
+            <path
+              d="M284 214 790 418 570 526 466 752Z"
+              fill="#fff"
+              stroke="#0b2a43"
+              stroke-width="100"
+              stroke-linejoin="round"
+              paint-order="stroke"></path>
+            <path d="M284 214 790 418 570 526 466 752Z" fill="#fff" stroke="#fff" stroke-width="30" stroke-linejoin="round"
+            ></path>
+          </svg>
+        </div>
+        <!-- Takes the keys and the text of input methods while the demo is in use. -->
+        <input
+          class="demo-input"
+          data-demo-input
+          type="text"
+          tabindex="-1"
+          aria-label={t('label')}
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+        />
+      </div>
+    </div>
+
+    <div class="demo-panel">
+      <p class="demo-hint">
+        <span data-hint="mouse">{t('hintMouse')}</span>
+        <span data-hint="touch">{t('hintTouch')}</span>
+        <span data-hint="keys">{t('hintKeys')}</span>
+      </p>
+      <div class="demo-bar">
+        <fieldset class="demo-layouts">
+          <legend class="vh">{t('layout.label')}</legend>
+          {
+            LAYOUTS.map((n) => (
+              <label>
+                <input type="radio" name="demo-layout" value={n} checked={n === DEFAULT_LAYOUT} />
+                <span>{t(`layout.l${n}`)}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+        <!-- One group: on a narrow screen the two wrap to the next line together. -->
+        <span class="demo-acts">
+          <button type="button" data-demo-copy>{copy}</button>
+          <button type="button" data-demo-paste disabled>{paste}</button>
+        </span>
+      </div>
+      <p class="demo-narrow">{t('narrow')}</p>
+      <p class="demo-note" data-demo-note>{t('note')}</p>
+      <!-- Last, with room kept for the longest sentence: nothing moves when it speaks. -->
+      <p class="demo-status" data-demo-status aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+<!-- Where "skip the demo" leads: right after it. -->
+<span id="demo-end"></span>
+</div>
+
+<script>
+  // Loads the demo when it can run: after the page has loaded and the still
+  // picture has been painted (that picture is the first paint; the demo comes
+  // on top of it), and not at all when the visitor asked for reduced motion or
+  // for saving data, or when the browser lacks what the stage is built on. If
+  // the script cannot be loaded or fails to start, the still picture stays.
+  const root = document.querySelector<HTMLElement>('[data-demo]');
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+
+  if (
+    root &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    !connection?.saveData &&
+    'PointerEvent' in window &&
+    'IntersectionObserver' in window &&
+    window.CSS?.supports('width', '1cqw')
+  ) {
+    const still = root.querySelector<HTMLImageElement>('[data-demo-fallback] img');
+    const stay = () => {
+      root.dataset.demoState = 'static';
+      root.querySelector('[data-demo-live]')?.setAttribute('hidden', '');
+      root.querySelector('[data-demo-skip]')?.setAttribute('hidden', '');
+    };
+    const load = () => {
+      import('../demo/stage.ts').then((demo) => demo.start(root)).catch(stay);
+    };
+    const afterPaint = () => {
+      const paint = () => requestAnimationFrame(() => requestAnimationFrame(load));
+      if (still && typeof still.decode === 'function') still.decode().then(paint, paint);
+      else paint();
+    };
+    if (document.readyState === 'complete') afterPaint();
+    else window.addEventListener('load', afterPaint, { once: true });
+  }
+</script>

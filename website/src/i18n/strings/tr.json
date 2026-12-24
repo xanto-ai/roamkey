@@ -76,6 +76,10 @@
     "supportLimited": "Sınırlı destekleniyor",
     "supportNo": "Desteklenmiyor"
   },
+  "theme": {
+    "toDark": "Koyu görünüme geç",
+    "toLight": "Açık görünüme geç"
+  },
   "home": {
     "hero": {
       "title": "Tek klavye ve fare. Masanızdaki tüm bilgisayarlar.",
@@ -85,6 +89,41 @@
       "local": "Yalnızca yerel ağınızda",
       "how": "Nasıl çalıştığını görün",
       "imageAlt": "Bir imleç ortadaki Mac’ten çıkıp sağdaki Windows bilgisayara geçiyor ve orada yazı yazılıyor, ardından soldaki MacBook’a dönüyor; hepsi tek klavye ve fareyle"
+    },
+    "demo": {
+      "label": "Etkileşimli gösterim: birden çok bilgisayarda tek klavye ve fare",
+      "intro": "Burada deneyin. İmleci ekranlar arasında gezdirin: bir bilgisayardan yanındakine, paylaştıkları kenardan geçer; yazdıklarınız da imleç neredeyse oraya gider.",
+      "skip": "Gösterimi atla",
+      "hintMouse": "Fareyi ekranlar arasında gezdirin ve bir şeyler yazın. Bırakmak için Esc tuşuna basın.",
+      "hintTouch": "Parmağınızı ekranlar arasında sürükleyin.",
+      "hintKeys": "Ok tuşları imleci yandaki bilgisayara taşır. Yazmak için tuşlara basın. Esc klavyeyi bırakır.",
+      "layout": {
+        "label": "Bilgisayar sayısı",
+        "l3": "3 bilgisayar",
+        "l5": "5 bilgisayar",
+        "l9": "9 bilgisayar"
+      },
+      "host": "Ana bilgisayar",
+      "sample": "Öğlen yemeğe çıkalım mı?",
+      "typed": "Geliyorum!",
+      "copy": "Kopyala",
+      "paste": "Yapıştır",
+      "status": {
+        "on": "İmleç şu bilgisayarda: {name}.",
+        "copied": "Şu bilgisayarda kopyalandı: {name}.",
+        "pasted": "Şu bilgisayarda yapıştırıldı: {name}. Pano da imleçle birlikte geldi.",
+        "edge": "O yanda bilgisayar yok. İmleç burada kalıyor.",
+        "released": "Bırakıldı. Fare ve klavye sayfaya geri döndü.",
+        "auto": "Bir örnek gösteriliyor. Denetimi almak için fareyi oynatın, ekrana dokunun veya yazmaya başlayın."
+      },
+      "steps": {
+        "title": "Geçiş nasıl çalışır",
+        "s1": "İmleci bir ekranın kenarından itin.",
+        "s2": "Yandaki bilgisayarda, aynı yükseklikte belirir.",
+        "s3": "Yazdıklarınız ve kopyaladıklarınız, imlecin bulunduğu bilgisayara gider."
+      },
+      "note": "Bu gösterim temsilîdir ve tarayıcınızda çalışır. Bilgisayarlarınıza bağlanmaz, panonuzu okumaz.",
+      "narrow": "Bu kadar dar bir ekranda dokuz bilgisayar küçük görünür. Daha iyi görmek için telefonu yan çevirin."
     },
     "steps": {
       "title": "İlk geçişe üç adım",
@@ -427,7 +466,7 @@
     },
     "storage": {
       "title": "Tarayıcınızda neler saklanır",
-      "text": "Bu sayfayı dilinizde sunan bildirimi kapatırsanız tarayıcınız bunu yerel depolamasında hatırlar ve bildirim kapalı kalır. Bu tek bir ayardır ve bize gönderilmez. Başka hiçbir şey saklanmaz."
+      "text": "Bu sayfayı dilinizde sunan bildirimi kapatırsanız tarayıcınız bunu yerel depolamasında hatırlar ve bildirim kapalı kalır. Açık ve koyu görünüm arasında geçiş yaparsanız seçiminiz de aynı şekilde hatırlanır. Bu iki ayar bize gönderilmez. Başka hiçbir şey saklanmaz."
     },
     "downloads": {
       "title": "İndirmeler",
