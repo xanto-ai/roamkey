@@ -1,0 +1,25 @@
+{
+  "name": "roamkey-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The static website of RoamKey (roamkey.ai)",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "sync-media": "node scripts/sync-media.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.3"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.23.4",
+      "onFail": "download"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+---
+// The FAQ page (FR-023). The list of questions is FAQ_ITEMS in data/site.ts;
+// Head.astro writes the same questions as structured data.
+import type { Translator } from '../i18n';
+import FaqList from './FaqList.astro';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+---
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+      <ol>
+        <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+        <li aria-current="page">{tr.plain('nav.faq')}</li>
+      </ol>
+    </nav>
+    <h1>{tr.plain('faq.title')}</h1>
+    <p>{tr.plain('faq.lead')}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="narrow">
+      <FaqList tr={tr} />
+      <p class="faq-more" set:html={tr.t('faq.contact')} />
+    </div>
+  </div>
+</section>

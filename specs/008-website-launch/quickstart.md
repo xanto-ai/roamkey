@@ -7,8 +7,11 @@ pnpm --dir website install
 node website/scripts/sync-media.mjs        # 复制演示图与图标
 pnpm --dir website build                   # 生成到 website/dist
 node website/scripts/check.mjs             # 结构检查，失败时列出位置并以非零退出
-pnpm --dir website preview --port 4321     # 本地预览
+pnpm --dir website preview --port 4321     # 本地预览（Astro 7 的预览在后台运行）
+pnpm --dir website exec astro preview stop # 停止预览
 ```
+
+首次安装时 pnpm 会按 `website/package.json` 的 `devEngines` 下载项目专用的 Node，需要联网。
 
 ## 验收方法与场景的对应
 

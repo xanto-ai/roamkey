@@ -1,0 +1,456 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: masanızdaki tüm bilgisayarlar için tek klavye ve fare",
+      "description": "macOS, Windows ve Linux için ücretsiz, açık kaynaklı yazılım KVM. İmleci ekran kenarından diğer bilgisayara itin; klavye, pano ve dosyalar da gelir."
+    },
+    "download": {
+      "title": "RoamKey’i macOS, Windows ve Linux için indirin",
+      "description": "RoamKey {version} sürümünü edinin: Apple silicon’lı macOS ve 64 bit Windows için imzalı yükleyiciler, Linux için derleme yönergeleri. Ücretsiz."
+    },
+    "facts": {
+      "title": "RoamKey bilgileri: nedir, neyi destekler, ne kadar tutar",
+      "description": "RoamKey hakkındaki bilgiler tek sayfada: desteklenen sistemler ve sınırları, güncel sürüm, lisans, fiyat, güvenlik ve çıkış noktası olan projeler."
+    },
+    "faq": {
+      "title": "RoamKey SSS: Wi-Fi, şifreleme, Linux, değiştirici tuşlar",
+      "description": "RoamKey hakkında sık sorulanlar: Wi-Fi ve gecikme, şifreleme, ağdan çıkan veriler, Wayland ve X11, uyku ve uyanma, değiştirici tuşlar, birden çok monitör."
+    },
+    "privacy": {
+      "title": "roamkey.ai gizlilik bilgisi",
+      "description": "RoamKey web sitesinin ziyaretiniz sırasında neleri kaydettiği ve ne kadar süre sakladığı. Çerez, reklam ve üçüncü taraf izleme yoktur."
+    },
+    "notfound": {
+      "title": "roamkey.ai üzerinde sayfa bulunamadı",
+      "description": "Bu adres roamkey.ai üzerinde yok. Ana sayfaya, indirme sayfasına veya SSS sayfasına gidebilirsiniz."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "Ana sayfa",
+    "download": "İndir",
+    "facts": "Ürün bilgileri",
+    "faq": "SSS",
+    "guide": "Kılavuz",
+    "source": "Kaynak kodu",
+    "menu": "Menü",
+    "language": "Dil",
+    "inEnglish": "İngilizce"
+  },
+  "footer": {
+    "tagline": "Tek klavye ve fare. Masanızdaki tüm bilgisayarlar.",
+    "product": "Ürün",
+    "project": "Proje",
+    "site": "Bu site",
+    "languages": "Diller",
+    "issues": "Sorun bildir",
+    "releases": "Tüm sürümler",
+    "license": "Lisans",
+    "notice": "Atıflar",
+    "privacy": "Gizlilik",
+    "publisher": "Yayıncı: {publisherFull}.",
+    "contact": "İletişim: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey, <a href=\"{lanMouseUrl}\">lan-mouse</a> projesinin çatalı olan <a href=\"{mousehopUrl}\">Mousehop</a> üzerinde değişiklik yapılarak hazırlanmış bir sürümdür. Bu iki projeden hiçbiriyle bağlantısı yoktur.",
+    "licenseNote": "RoamKey, GNU Genel Kamu Lisansı’nın 3. veya sonraki sürümü kapsamında özgür yazılımdır. Hiçbir garanti vermez.",
+    "translationNote": "Bu sayfa yapay zekânın yardımıyla çevrildi ve ana dili Türkçe olan biri tarafından gözden geçirilmedi. <a href=\"{englishUrl}\">İngilizce sürümle</a> farklılık varsa İngilizce sürüm geçerlidir.",
+    "translationFeedback": "Çeviride bir hata mı buldunuz? Bize bildirin"
+  },
+  "hint": {
+    "message": "Bu sayfa sizin dilinizde de var.",
+    "dismiss": "Bu bildirimi kapat"
+  },
+  "a11y": {
+    "skip": "İçeriğe geç",
+    "mainNav": "Ana gezinme",
+    "footerNav": "Alt bilgi gezinmesi",
+    "breadcrumb": "Buradasınız",
+    "languageList": "Bu sayfa diğer dillerde",
+    "logoAlt": "RoamKey simgesi: iki bilgisayar arasında bölünmüş bir tuş, dikişi geçen bir imleç",
+    "downloadOptions": "İndirme seçenekleri",
+    "supportYes": "Destekleniyor",
+    "supportLimited": "Sınırlı destekleniyor",
+    "supportNo": "Desteklenmiyor"
+  },
+  "home": {
+    "hero": {
+      "title": "Tek klavye ve fare. Masanızdaki tüm bilgisayarlar.",
+      "lead": "İmleci bir ekranın kenarından itin, yan taraftaki bilgisayara geçsin. Klavye, pano ve dosyalar da onunla gelir.",
+      "free": "Ücretsiz",
+      "open": "Açık kaynak",
+      "local": "Yalnızca yerel ağınızda",
+      "how": "Nasıl çalıştığını görün",
+      "imageAlt": "Bir imleç ortadaki Mac’ten çıkıp sağdaki Windows bilgisayara geçiyor ve orada yazı yazılıyor, ardından soldaki MacBook’a dönüyor; hepsi tek klavye ve fareyle"
+    },
+    "steps": {
+      "title": "İlk geçişe üç adım",
+      "lead": "Tıklayın, izin verin, başlayın.",
+      "s1": "RoamKey’i tüm bilgisayarlarda açın.",
+      "s2": "Klavye ve farenin bağlı olduğu bilgisayarda <strong>Bunu ana bilgisayar yap</strong> düğmesine tıklayın.",
+      "s3": "Diğerleri kendiliğinden görünür. Tanıdığınız her biri için <strong>İzin ver</strong> düğmesine tıklayın.",
+      "note": "IP adresi, yapılandırma dosyası ve hesap yok.",
+      "link": "Başlarken",
+      "imageAlt": "Bunu ana bilgisayar yap düğmesine, ardından bulunan iki bilgisayarda İzin ver düğmesine tıklanıyor; bilgisayarlar bağlı kutucuklar olarak görünüyor"
+    },
+    "features": {
+      "title": "Neler yapabilirsiniz",
+      "arrange": {
+        "title": "Masanızdaki gibi yerleştirin",
+        "text": "Kutucukları, bilgisayarlarınızın gerçekte durduğu yere uygun olana kadar sürükleyin. İstediğiniz sayıda, istediğiniz yanda olabilir; imleç art arda birkaç bilgisayardan geçebilir. Her kutucukta o bilgisayarın kendi duvar kâğıdı görünür, böylece karıştırmazsınız.",
+        "link": "Bilgisayarları düzenleme",
+        "imageAlt": "Bir bilgisayarın kutucuğu tuvalde başka bir yana sürükleniyor; kesikli bir çerçeve nereye yerleşeceğini gösteriyor"
+      },
+      "clipboard": {
+        "title": "Burada kopyalayın, orada yapıştırın",
+        "text": "Bir bilgisayarda metin kopyalayıp diğerinde yapıştırın; sistemler farklı olsa bile. Parola yöneticileri dışarıda bırakılabilir ve her yönün ayrı bir anahtarı vardır.",
+        "link": "Pano eşitleme",
+        "imageAlt": "Bir Mac’te kopyalanan metin, bir Windows bilgisayardaki pencereye yapıştırılıyor"
+      },
+      "files": {
+        "title": "Dosyalar yapıştırmayla taşınır",
+        "text": "Dosyaları veya klasörlerin tamamını kopyalayın, diğer bilgisayara geçin, yapıştırın. Dosyalar yalnızca yapıştırdığınızda, şifrelenmiş olarak gönderilir ve yerel ağınızda kalır.",
+        "link": "Dosya kopyalama",
+        "imageAlt": "Bir Mac’te kopyalanan iki dosya, yapıştırıldıktan sonra başka bir Mac’teki klasörde görünüyor"
+      },
+      "handover": {
+        "title": "Masa değiştirin, düzen aynı kalsın",
+        "text": "Bugün dizüstü bilgisayarın başında mısınız? Orada <strong>Bu bilgisayarı ana bilgisayar yap</strong> düğmesine tıklayın. Rolü o devralır, her şey bıraktığınız yerde kalır.",
+        "link": "Ana bilgisayarı değiştirme",
+        "imageAlt": "Kontrol edilen bir bilgisayar tek tıklamayla ana bilgisayar oluyor ve aynı yerleşimi gösteriyor"
+      },
+      "languages": {
+        "title": "18 dilde kendi evinizde",
+        "text": "Arayüzün tamamı bir anda değişir, sağdan sola yazılan Arapça da dahil; açık ve koyu moda uyar.",
+        "link": "Diller",
+        "imageAlt": "Ana bilgisayar penceresi diller arasında geçiş yapıyor, ardından koyu moda geçiyor"
+      },
+      "mediaNote": "Bu animasyonlardaki RoamKey pencereleri, örnek verilerle gösterilen gerçek arayüzdür. Masaüstleri ve diğer uygulamalar çizimdir."
+    },
+    "more": {
+      "title": "Ayrıca pakette",
+      "encrypted": {
+        "title": "Şifreli",
+        "text": "Girdi için DTLS, dosyalar için TLS; her bilgisayarın kendi sertifikası var."
+      },
+      "allow": {
+        "title": "Kimin katılacağına siz karar verirsiniz",
+        "text": "Ana bilgisayarınıza katılmak isteyen bir bilgisayar, siz <strong>İzin ver</strong> düğmesine tıklayana kadar hiçbir şey almaz."
+      },
+      "login": {
+        "title": "Her zaman hazır",
+        "text": "Oturum açıldığında başlar, menü çubuğunda veya tepsede kalır."
+      },
+      "command": {
+        "title": "⌘ tuşu Ctrl gibi çalışır",
+        "text": "İsteğe bağlı; Windows veya Linux’u denetleyen bir Mac klavyesi için."
+      },
+      "modifier": {
+        "title": "Yanlışlıkla geçiş olmaz",
+        "text": "İsteğe bağlı olarak yalnızca bir tuş basılıyken geçiş yapılır."
+      },
+      "cli": {
+        "title": "Komut satırı ve arka plan hizmeti",
+        "text": "Pencere olmadan çalıştırın veya betikle yönetin."
+      }
+    },
+    "free": {
+      "title": "Her özellik ücretsiz",
+      "lead": "RoamKey tek sürüm olarak gelir ve o sürüm her şeyi içerir.",
+      "tier": {
+        "title": "Ücretli paket yok",
+        "text": "Pro sürümü yok, açılacak bir şey yok. İndirdiğiniz pakette RoamKey’in yapabildiği her şey var."
+      },
+      "computers": {
+        "title": "İstediğiniz sayıda bilgisayar",
+        "text": "Kaç bilgisayarınız varsa hepsini bağlayıp yerleştirebilirsiniz. Sınır yok."
+      },
+      "included": {
+        "title": "Şifreleme ve pano dahil",
+        "text": "Şifreleme, pano eşitleme ve dosya kopyalama RoamKey’in parçasıdır. Hiçbiri ek ücrete tabi değildir."
+      },
+      "account": {
+        "title": "Hesap yok",
+        "text": "Kaydolacak bir şey ve girilecek bir lisans anahtarı yok. Kurun ve başlayın."
+      },
+      "source": "RoamKey, GPL-3.0-or-later lisansı altında özgür yazılımdır. Kaynak kodunu okuyabilir, kendiniz derleyebilir ve değiştirebilirsiniz."
+    },
+    "support": {
+      "title": "Neyin nerede çalıştığı",
+      "caption": "RoamKey’in macOS, Windows ve Linux’ta desteklediği özellikler",
+      "feature": "Özellik",
+      "row": {
+        "control": "Diğer bilgisayarları denetleme",
+        "controlled": "Denetlenme",
+        "clipboard": "Pano metni",
+        "files": "Dosya kopyalama ve sürükleme",
+        "arrange": "Birden çok bilgisayarı düzenleme"
+      },
+      "cell": {
+        "yes": "Evet",
+        "waylandNotX11": "Wayland; X11 değil",
+        "waylandAndX11": "Wayland ve X11",
+        "filesWindows": "Yeni, sınanması gerekiyor",
+        "notYet": "Henüz değil",
+        "notTested": "Henüz sınanmadı"
+      },
+      "note": "Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.",
+      "link": "Kılavuzda işletim sistemi desteği"
+    },
+    "faq": {
+      "title": "Sık sorulan sorular",
+      "all": "Tüm sorular ve yanıtlar"
+    },
+    "credits": {
+      "title": "Katkılar ve lisans",
+      "text": "RoamKey, Jon Kinney ve katkıda bulunanların <a href=\"{mousehopUrl}\">Mousehop</a> projesinin, o da Ferdinand Schober ve katkıda bulunanların <a href=\"{lanMouseUrl}\">lan-mouse</a> projesinin çatalı olduğundan, bu projelerin <strong>değiştirilmiş bir sürümüdür</strong>. Onların emeği sayesinde var: teşekkürler. RoamKey üzerinde Aralık 2026’dan beri değişiklik yapılmaktadır; iki projeyle de bağlantısı yoktur, onlar tarafından desteklenmez ve onlara bağlanamaz. Tam atıf <a href=\"{noticeUrl}\">NOTICE</a> dosyasındadır; işleme geçmişi özgün işlemelerin ve yazarların tümünü korur.",
+      "license": "RoamKey, çıkış noktası olan projeler gibi <a href=\"{licenseUrl}\">GNU Genel Kamu Lisansı’nın 3. veya sonraki sürümü</a> kapsamında özgür yazılımdır. Hiçbir garanti vermez.",
+      "source": "GitHub’da kaynak kodu"
+    },
+    "cta": {
+      "title": "Kendi masanızda deneyin",
+      "text": "RoamKey’i iki bilgisayara kurun ve imleci karşıya itin."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "macOS için indir",
+      "windows": "Windows için indir",
+      "linux": "Linux için derle",
+      "macosNeeds": "Apple silicon, macOS 15 veya üzeri",
+      "windowsNeeds": "64 bit Windows 10 veya üzeri",
+      "linuxNeeds": "Kaynaktan, GTK 4 ve libadwaita ile",
+      "version": "Sürüm {version}, yayın tarihi {date}",
+      "all": "Tüm indirmeler ve kurulum notları",
+      "mobile": "RoamKey bir masaüstü yazılımıdır. İndirmek için bu adresi bilgisayarınızda açın:",
+      "copy": "Bağlantıyı kopyala",
+      "copied": "Bağlantı kopyalandı"
+    },
+    "title": "RoamKey’i indirin",
+    "lead": "Sürüm {version}, yayın tarihi {date}. Ücretsiz ve açık kaynak. Tüm bilgisayarlarınızda aynı sürümü kullanın.",
+    "table": {
+      "file": "Dosya",
+      "version": "Sürüm",
+      "released": "Yayın tarihi",
+      "needs": "Gereksinim",
+      "size": "Boyut"
+    },
+    "macos": {
+      "install": "<code>.dmg</code> dosyasını açın ve RoamKey’i Applications klasörüne sürükleyin.",
+      "signed": "Uygulama bir Developer ID ile imzalanmış ve Apple tarafından noter onayından geçirilmiştir (notarized); bu yüzden macOS, kimliği belirsiz geliştiricilerin uygulamaları için gösterdiği uyarı olmadan açar.",
+      "permissions": "İlk açılışta macOS, Erişilebilirlik ve Giriş İzleme izinlerini vermenizi ister. <strong>RoamKey’i ayarla</strong> penceresi ikisini de listeler ve her biri için bir <strong>Ayarları aç</strong> düğmesi sunar; izinler verilince RoamKey kendiliğinden yeniden başlar. RoamKey’in çalışması için tek başına Erişilebilirlik yeterlidir.",
+      "menubar": "RoamKey, Dock simgesi olmadan bir menü çubuğu uygulaması olarak çalışır. Penceresini açmak veya çıkmak için menü çubuğundaki öğeyi kullanın.",
+      "intel": "Intel’li bir Mac’te RoamKey’i kaynaktan derleyin."
+    },
+    "windows": {
+      "install": "Yükleyiciyi çalıştırın. Geçerli kullanıcı için kurulur ve yönetici hakları gerektirmez.",
+      "signed": "Yükleyici dijital olarak imzalanmıştır.",
+      "firewall": "İlk açılışta Windows Güvenlik Duvarı’nda RoamKey için henüz bir kural yoksa RoamKey bir kez yönetici onayı ister ve kuralı ekler. Reddederseniz kuralı daha sonra, yükseltilmiş bir komut isteminde <code>roamkey firewall</code> komutunu çalıştırarak ekleyebilirsiniz.",
+      "tray": "Pencereyi kapatmak RoamKey’den çıkmaz. Bildirim alanında kalır ve girdi paylaşmayı sürdürür; durdurmak için simgesine sağ tıklayıp <strong>RoamKey’den çık</strong> seçeneğini seçin."
+    },
+    "linux": {
+      "lead": "Henüz Linux paketi yok. RoamKey’i kaynaktan derleyin; <a href=\"{rustUrl}\">Rust</a>, GTK 4 ve libadwaita gerekir.",
+      "deps": "Bağımlılıkları kurun (Debian ve Ubuntu):",
+      "build": "Ardından RoamKey’i derleyip kurun:",
+      "other": "Arch, Fedora ve Nix için <a href=\"{guideBuildUrl}\">kılavuzdaki derleme yönergelerine</a> bakın.",
+      "limits": "Linux’ta RoamKey, Wayland altında diğer bilgisayarları denetleyebilir; Wayland ve X11 altında ise denetlenebilir. Dosya kopyalama Linux’ta henüz desteklenmiyor."
+    },
+    "source": {
+      "title": "macOS veya Windows’ta derleme",
+      "macos": "macOS’ta, <a href=\"{rustUrl}\">Rust</a> ve Homebrew kuruluyken:",
+      "windows": "Windows’ta önce GTK’nin derlenmesi gerekir. Adımlar <a href=\"{guideBuildUrl}\">kılavuzdadır</a>."
+    },
+    "start": {
+      "title": "Kurulumdan sonra",
+      "text": "RoamKey’i tüm bilgisayarlarda açın, klavye ve farenin bağlı olduğu bilgisayarda <strong>Bunu ana bilgisayar yap</strong> düğmesine tıklayın ve tanıdığınız her bilgisayar için <strong>İzin ver</strong> düğmesine tıklayın. <a href=\"{homeUrl}#start\">Üç adıma bakın</a>.",
+      "sameVersion": "Tüm bilgisayarlarda aynı sürümü kullanın. RoamKey, Mousehop veya lan-mouse ile bağlantı kurmaz.",
+      "warning": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın ve yalnızca tanıdığınız bilgisayarlara izin verin.",
+      "warningLink": "Neye karşı korur, neye karşı korumaz"
+    },
+    "upgrade": {
+      "title": "Yükseltme",
+      "text": "RoamKey henüz kendini güncellemiyor. Çıkın, yeni sürümü eskisinin üzerine kurun ve aynısını diğer bilgisayarlarınızda da yapın. Ayarlar ve bağlantılar korunur."
+    },
+    "network": {
+      "title": "Ağ ve güvenlik duvarı",
+      "text": "Bilgisayarlar yerel ağda mDNS ile birbirini kendiliğinden bulur. RoamKey klavye ve fare için UDP 4252 numaralı bağlantı noktasını, dosyalar için aynı numaralı TCP bağlantı noktasını kullanır. Bir bilgisayar görünmüyorsa güvenlik duvarınızın bunlara izin verdiğinden emin olun."
+    },
+    "verify": {
+      "title": "Sağlama toplamları ve önceki sürümler",
+      "text": "Bu sürümün SHA-256 sağlama toplamları yukarıda her yükleyicinin yanında ve <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a> dosyasında görünür. Önceki sürümler <a href=\"{releasesUrl}\">sürümler sayfasındadır</a>."
+    }
+  },
+  "facts": {
+    "title": "RoamKey bilgileri",
+    "lead": "RoamKey’in ne olduğu ve ne yaptığı, README ve kılavuzla uyumlu olarak tek sayfada. Son güncelleme: {updated}.",
+    "what": {
+      "label": "Nedir",
+      "text": "RoamKey ücretsiz, açık kaynaklı bir yazılım KVM’dir. Masanızdaki bilgisayarlar arasında yerel ağ üzerinden tek bir klavye ve fareyi paylaştırır: imleci bir ekranın kenarından itin, yan taraftaki bilgisayara geçsin. Klavye de onu izler; pano metni ve dosyalar da."
+    },
+    "who": {
+      "label": "Kimin için",
+      "text": "Tek bir masada iki veya daha fazla bilgisayarla çalışan, örneğin bir Mac ile bir Windows bilgisayarı ya da bir masaüstü ile bir dizüstü bilgisayarı olan ve hepsi için tek klavye ve fare isteyen kişiler."
+    },
+    "systems": {
+      "label": "Desteklenen sistemler",
+      "text": "Apple silicon’lı macOS 15 veya üzeri ile 64 bit Windows 10 veya üzeri için yükleyici var; Linux kaynaktan derlenir. Linux’ta GNOME 45 veya üzeri, KDE Plasma 6.1 veya üzeri ve Sway 1.8 veya üzeri, Hyprland ve Wayfire dahil çoğu wlroots tabanlı birleştirici desteklenir."
+    },
+    "limits": {
+      "label": "Bilinen sınırlar",
+      "x11": "Linux’ta X11 altında bir bilgisayar denetlenebilir ama diğer bilgisayarları denetleyemez.",
+      "files": "Dosya kopyalama ve sürükleme macOS ve Windows’ta çalışır. Windows’ta yenidir ve daha fazla sınanması gerekir; Linux henüz desteklemiyor.",
+      "clipboard": "Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Daha uzun metin gönderilmez. Görseller ve biçimli metin eşitlenmez.",
+      "arrange": "Birden çok bilgisayarı düzenleme Linux’ta henüz sınanmadı.",
+      "update": "RoamKey kendini güncellemez. Yeni sürümler elle kurulur.",
+      "connect": "Tüm bilgisayarlarda aynı sürüm çalışmalıdır. RoamKey, Mousehop veya lan-mouse ile bağlantı kurmaz.",
+      "packages": "Henüz Linux paketi ve Intel’li Mac’ler için yükleyici yok. İkisi de kaynaktan derlenir."
+    },
+    "version": {
+      "label": "Güncel sürüm",
+      "text": "{version}, yayın tarihi {date}."
+    },
+    "license": {
+      "label": "Lisans",
+      "text": "GNU Genel Kamu Lisansı, 3. veya sonraki sürüm (GPL-3.0-or-later). Kaynak kodu <a href=\"{repoUrl}\">GitHub</a>’da herkese açıktır."
+    },
+    "price": {
+      "label": "Fiyat",
+      "text": "Ücretsiz. Ücretli paket yok, bilgisayar sayısında sınır yok, hesap yok."
+    },
+    "security": {
+      "label": "Güvenlik",
+      "text": "Klavye ve fare girdisi DTLS ile, dosyalar TLS ile şifrelenir; her bilgisayarın kendi sertifikası vardır. Yeni bulunan bir bilgisayar, ana bilgisayarda <strong>İzin ver</strong> düğmesine tıklayana kadar hiçbir şey almaz; IP adresiyle eklediğiniz bilgisayarlara izin sorulmaz. Daha önce hiçbir ana bilgisayara katılmamış bir bilgisayar, gördüğü tek ana bilgisayara kendiliğinden katılır. Yerel ağdaki duyurular doğrulanmaz; bu yüzden RoamKey yalnızca güvendiğiniz bir ağda kullanılmalıdır."
+    },
+    "network": {
+      "label": "Ağ",
+      "text": "Yalnızca yerel ağ; aralarında sunucu yok. Bilgisayarlar birbirini mDNS ile bulur; ana bilgisayar ve denetlediği her bilgisayar varsayılan olarak 4252 numaralı bağlantı noktasından doğrudan bağlanır: girdi için UDP, dosyalar için TCP."
+    },
+    "languages": {
+      "label": "Arayüz dilleri",
+      "text": "18 dil: İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, İspanyolca, Arapça, Endonezce, Brezilya Portekizcesi, Fransızca, Japonca, Rusça, Almanca, İtalyanca, Felemenkçe, Lehçe, Türkçe, Vietnamca, Korece ve Hintçe."
+    },
+    "origin": {
+      "label": "Çıkış noktası",
+      "text": "RoamKey, Jon Kinney ve katkıda bulunanların <a href=\"{mousehopUrl}\">Mousehop</a> projesinin, o da Ferdinand Schober ve katkıda bulunanların <a href=\"{lanMouseUrl}\">lan-mouse</a> projesinin çatalı olduğundan, bu projelerin değiştirilmiş bir sürümüdür. Aralık 2026’dan beri değiştirilmektedir; iki projeyle de bağlantısı yoktur, onlar tarafından desteklenmez ve onlara bağlanamaz."
+    },
+    "publisher": {
+      "label": "Yayıncı",
+      "text": "{publisherFull}. İletişim: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "Sayfanın son güncellenmesi"
+    },
+    "supportTitle": "Neyin nerede çalıştığı",
+    "sources": "Kaynaklar: herkese açık depodaki <a href=\"{repoUrl}\">README</a> ve <a href=\"{guideUrl}\">kılavuz</a>."
+  },
+  "faq": {
+    "title": "Sık sorulan sorular",
+    "lead": "Kılavuzdan alınmış kısa yanıtlar. Yanıtın altındaki bağlantı ayrıntılara götürür.",
+    "guideLink": "Ayrıntılar kılavuzda",
+    "items": {
+      "network": {
+        "q": "Wi-Fi üzerinden çalışır mı, gecikme hissederim mi?",
+        "a": "RoamKey kablolu veya Wi-Fi, her yerel ağda çalışır. Ne kadar hızlı hissettireceği ağınıza bağlıdır; bu yüzden bir değer vermiyoruz. Bir bilgisayara hem kabloyla hem Wi-Fi ile ulaşılabiliyorsa RoamKey varsayılan olarak en düşük gecikmeli adresi kullanır; Ayarlar, <strong>Bağlantı adresi</strong> altında her adresin ölçülen gecikmesini gösterir."
+      },
+      "encryption": {
+        "q": "Bağlantı şifreli mi?",
+        "a": "Evet. Klavye ve fare girdisi DTLS ile, dosyalar TLS ile iletilir ve her bilgisayarın kendi sertifikası vardır. Ana bilgisayar, kendisine katılmış bir bilgisayara bağlanırken sertifika parmak izinin o bilgisayarın duyurduğu parmak izi olup olmadığını denetler; uyuşmazlık bağlantıyı kapatır. Zamanlama yan kanal saldırılarına karşı şu anda herhangi bir önlem yoktur."
+      },
+      "local": {
+        "q": "Yerel ağımdan dışarı bir şey çıkıyor mu?",
+        "a": "RoamKey yalnızca yerel ağınızda çalışır. Bilgisayarlarınız birbirini orada bulur ve aralarında hiçbir sunucu olmadan bağlanır; oturum açılacak bir hesap da yoktur. Klavye ve fare girdisi, pano metni ve dosyalar bilgisayarlarınız arasında şifrelenmiş olarak gider; denetlenen iki bilgisayar arasında ana bilgisayar üzerinden geçer. Aynı ağdaki diğer cihazlar her bilgisayarın duyurusunu görebilir. Duyuruda bilgisayarın adı ve adresleri, sistemi ve rolü, sertifikasının parmak izi ve duvar kâğıdının 40 ortalama rengi bulunur."
+      },
+      "linux": {
+        "q": "Linux’ta, Wayland ve X11 ile çalışır mı?",
+        "a": "Wayland’de bir Linux bilgisayar hem diğer bilgisayarları denetleyebilir hem denetlenebilir. GNOME 45 veya üzeri, KDE Plasma 6.1 veya üzeri ve Sway, Hyprland ve Wayfire gibi çoğu wlroots tabanlı birleştirici desteklenir. X11’de yalnızca denetlenebilir; ana bilgisayar olamaz. Henüz Linux paketi yok, bu yüzden RoamKey’i kaynaktan derlersiniz. Dosya kopyalama Linux’ta henüz desteklenmiyor ve birden çok bilgisayarı düzenleme orada sınanmadı."
+      },
+      "sleep": {
+        "q": "Bir bilgisayar uykuya geçtiğinde veya yeniden başladığında ne olur?",
+        "a": "İzin verdiğiniz bir bilgisayar kendiliğinden yeniden bağlanır. Ana bilgisayar çıkarsa veya uykuya geçerse denetlenen bilgisayarlar <strong>Ana bilgisayar çevrimdışı</strong> iletisini gösterir ve ana bilgisayar döndüğünde kendiliğinden toparlanır. RoamKey oturum açtığınızda arka planda başlar; bu yüzden yalnızca denetlenen bir bilgisayar, yeniden başladıktan sonra kimse uygulamayı açmadan yeniden hazırdır. Bir Mac başka bir bilgisayarı denetlerken RoamKey, macOS’un ekran koruyucuyu başlatmasını veya ekranı kapatmasını engeller. Güncel sürümde bir istisna var: bir bilgisayar başka bir ağa geçtikten veya bir ağdan döndükten sonra kendiliğinden yeniden bağlanmayabilir. O bilgisayarda RoamKey’den çıkıp yeniden açın."
+      },
+      "modifiers": {
+        "q": "Mac ile Windows veya Linux arasında değiştirici tuşlar nasıl işlenir?",
+        "a": "Mac’te, Windows veya Linux çalıştıran bir bilgisayar için <strong>Komut tuşunu Kontrol olarak kullan</strong> seçeneğini açabilirsiniz. Komut+C, V, A ve Z oraya Ctrl+C, V, A ve Z olarak ulaşır; fiziksel Control tuşu ise Control olarak çalışmayı sürdürür. <strong>Geçiş için değiştirici tuş iste</strong>, imlecin bir kenardan yalnızca seçtiğiniz bir tuş basılıyken geçmesini sağlar. Bırakma kısayolu (varsayılan olarak <kbd>Ctrl + Shift + Alt + Super</kbd>) klavye ve fareyi ana bilgisayara geri getirir."
+      },
+      "monitors": {
+        "q": "Birden çok monitör kullanabilir miyim, bilgisayarlar nereye yerleşebilir?",
+        "a": "Birden çok monitörlü bir bilgisayar tek kutucuk sayılır ve imleç, masaüstünün tamamının dış kenarından geçer. Ana bilgisayarda kutucukları masanıza uyana kadar sürüklersiniz: istediğiniz sayıda bilgisayar, istediğiniz yanda olabilir ve imleç art arda birkaçından geçebilir. Bir kenarı paylaşan iki kutucuk komşudur; köşeler birbirine bağlanmaz. Yoldaki bir bilgisayar çevrimdışıysa imleç onun üzerinden geçip çevrimiçi olan sonraki bilgisayara ulaşır."
+      },
+      "related": {
+        "q": "RoamKey, Mousehop ve lan-mouse ile nasıl ilişkili?",
+        "a": "RoamKey, Jon Kinney ve katkıda bulunanların Mousehop projesinin, o da Ferdinand Schober ve katkıda bulunanların lan-mouse projesinin çatalı olduğundan, bu projelerin değiştirilmiş bir sürümüdür. Onların emeği sayesinde var; iki projeyle de bağlantısı yoktur ve onlar tarafından desteklenmez. RoamKey, Mousehop veya lan-mouse ile bağlantı kuramaz; bu yüzden RoamKey’i tüm bilgisayarlarınıza kurun. Daha önce Mousehop kullandıysanız RoamKey ilk açılışında ayarlarını ve sertifikasını kopyalar; böylece bağlantılarınız çalışmaya devam eder."
+      },
+      "free": {
+        "q": "RoamKey gerçekten ücretsiz mi? Ücretli bir sürümü var mı?",
+        "a": "Ücretsizdir ve ücretli bir sürümü yoktur. Şifreleme, pano eşitleme ve dosya kopyalama dahil her özellik tek indirmenin içindedir. Bilgisayar sayısında sınır yoktur ve oluşturulacak bir hesap yoktur. RoamKey, GPL-3.0-or-later lisansı altında özgür yazılımdır."
+      },
+      "clipboard": {
+        "q": "Pano eşitleme neleri kopyalar, parolaları dışarıda bırakabilir miyim?",
+        "a": "Kopya başına 4 KiB’a kadar düz metni eşitler; macOS ve Windows’ta ayrıca dosya ve klasörleri de eşitler, bunlar yalnızca yapıştırdığınızda gönderilir. Daha uzun metin, görseller ve biçimli metin eşitlenmez. Her bilgisayar için her yönün ayrı bir anahtarı vardır. <strong>Pano gizliliği</strong> altında kopyaları hiçbir zaman paylaşılmayacak uygulamaları listeleyebilirsiniz; macOS’ta bir parola yöneticisinin gizli olarak işaretlediği kopyalar da kendiliğinden dışarıda bırakılır."
+      },
+      "discovery": {
+        "q": "Bir bilgisayar görünmüyor. Nelere bakabilirim?",
+        "a": "Bilgisayarların aynı ağda olduğundan ve her birinde RoamKey’in açık olduğundan emin olun, ardından ana bilgisayarda <strong>Bul</strong> düğmesine basın. Otomatik bulma, mDNS’in (çoklu yayın) ağdan geçebilmesini gerektirir; RoamKey ayrıca güvenlik duvarında UDP 4252 numaralı bağlantı noktasının, dosyalar için de aynı numaralı TCP bağlantı noktasının açık olmasını ister. Bazı misafir Wi-Fi ağları gibi cihazların birbirini görmesini engelleyen bir ağda bilgisayarı <strong>Ayarlar</strong>’dan IP adresiyle ekleyin."
+      },
+      "update": {
+        "q": "RoamKey’i nasıl güncellerim?",
+        "a": "RoamKey henüz kendini güncellemiyor. Yeni sürümü indirin, RoamKey’den çıkın, yeni sürümü eskisinin üzerine kurun ve aynısını diğer bilgisayarlarınızda da yapın. Ayarlar ve bağlantılar korunur. Tüm bilgisayarlarda aynı sürümü kullanın."
+      },
+      "trust": {
+        "q": "Herkese açık veya misafir ağında güvenli mi?",
+        "a": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın. Bulma, yerel ağdaki her cihazın gönderebileceği duyurulara dayanır; RoamKey böyle bir cihazın yapabileceklerini sınırlar ama riski ortadan kaldırmaz. Yeni bir bilgisayar, siz <strong>İzin ver</strong> düğmesine tıklayana kadar girdi, pano metni veya dosya almaz; bu yüzden yalnızca tanıdığınız bilgisayarlara izin verin: istemde görünen ad sahte olabilir. Güvenilmeyen bir ağdan kaçınamıyorsanız <strong>Bir ana bilgisayara katılmadan önce sor</strong> seçeneğini açın ve tanımadığınız bilgisayarlarda <strong>Yoksay</strong> düğmesine basın."
+      }
+    },
+    "contact": "Sorunuz burada yok mu? <a href=\"{issuesUrl}\">GitHub’da bir konu açın</a> veya <a href=\"mailto:{email}\">{email}</a> adresine yazın."
+  },
+  "privacy": {
+    "title": "Gizlilik",
+    "lead": "Bu sayfa, roamkey.ai web sitesinin bir ziyaret hakkında neleri kaydettiğini anlatır. Site çok az şey kaydettiği için kısadır.",
+    "updated": "Son güncelleme: {updated}.",
+    "who": {
+      "title": "Siteyi kim işletiyor",
+      "text": "roamkey.ai, {publisherFull} tarafından yayımlanır. Bize <a href=\"mailto:{email}\">{email}</a> adresinden ulaşabilirsiniz."
+    },
+    "cookies": {
+      "title": "Çerez yok, izleme yok",
+      "text": "Bu site çerez bırakmaz. Reklam, üçüncü taraf analizi veya izleme betiği yüklemez; bu yüzden çerez başlığı görmezsiniz."
+    },
+    "log": {
+      "title": "Sunucunun kaydettikleri",
+      "text": "Çoğu web sunucusu gibi bizimki de bir erişim günlüğü tutar. Her istek için zamanı, istenen adresi (varsa sorgu dizesi dahil), durum kodunu ve yanıtın boyutunu, ağ (IP) adresinizi, tarayıcınızın kimliğini (User-Agent), geldiğiniz sayfanın adresini (Referer) ve tarayıcınızın tercih ettiği dilleri (Accept-Language) kaydeder. Çerezleri veya başka hiçbir istek üst bilgisini kaydetmez.",
+      "click": "Bir indirme düğmesine tıkladığınızda sayfa, bu siteye hangi sistemin düğmesine tıklandığını söyleyen bir istek daha gönderir. Kişisel hiçbir şey eklemez: diğer istekler gibi yalnızca aynı günlükte bir satır bırakır.",
+      "use": "Günlüğü ziyaretleri ve indirmeleri saymak, hangi sayfaların okunduğunu ve hangi tarayıcı robotlarının uğradığını görmek ve hataları bulmak için kullanırız. Kim olduğunuzu çıkarmak için kullanmayız; satmayız ve reklam için paylaşmayız.",
+      "keep": "Günlük her gün yeni bir dosya başlatır ve dosyalar 90 gün sonra silinir; dolayısıyla bir kayıt en fazla 91 gün saklanır. Günlük büyüdüğünde eski dosyalar daha erken silinir."
+    },
+    "storage": {
+      "title": "Tarayıcınızda neler saklanır",
+      "text": "Bu sayfayı dilinizde sunan bildirimi kapatırsanız tarayıcınız bunu yerel depolamasında hatırlar ve bildirim kapalı kalır. Bu tek bir ayardır ve bize gönderilmez. Başka hiçbir şey saklanmaz."
+    },
+    "downloads": {
+      "title": "İndirmeler",
+      "text": "Yükleyiciler GitHub tarafından barındırılır. Birini indirdiğinizde tarayıcınız GitHub ile iletişim kurar ve <a href=\"{githubPrivacyUrl}\">GitHub’ın gizlilik bildirimi</a> geçerli olur. Kaynak koduna ve sorun izleyiciye giden bağlantılar için de aynısı geçerlidir."
+    },
+    "app": {
+      "title": "RoamKey uygulaması",
+      "text": "Bu sayfa web sitesiyle ilgilidir. Uygulama yerel ağınızda çalışır ve hesap gerektirmez. SSS’deki <a href=\"{faqUrl}#local\">Yerel ağımdan dışarı bir şey çıkıyor mu?</a> sorusuna bakın."
+    },
+    "requests": {
+      "title": "Sorular ve talepler",
+      "text": "Bu sayfa hakkında sorunuz varsa, günlükte adresinizle ilgili neler bulunduğunu öğrenmek veya sildirmek istiyorsanız <a href=\"mailto:{email}\">{email}</a> adresine yazın."
+    },
+    "changes": {
+      "title": "Değişiklikler",
+      "text": "Sitenin kaydettikleri değişirse bu sayfayı ve en üstteki tarihi güncelleriz."
+    }
+  },
+  "notfound": {
+    "title": "Bu sayfa yok",
+    "text": "Adres yanlış yazılmış olabilir veya sayfa taşınmış olabilir.",
+    "home": "Ana sayfaya git",
+    "download": "RoamKey’i indirin",
+    "faq": "SSS’yi okuyun"
+  }
+}

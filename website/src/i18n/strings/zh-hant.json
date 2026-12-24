@@ -1,0 +1,453 @@
+{
+  "_keep": [],
+  "meta": {
+    "siteName": "漫鍵 RoamKey",
+    "home": {
+      "title": "漫鍵 RoamKey：一套鍵盤滑鼠，控制桌上每一台電腦",
+      "description": "免費、開放原始碼的鍵盤滑鼠共享軟體（軟體 KVM），支援 macOS、Windows 和 Linux。把游標推過螢幕邊緣，就能移到旁邊那台電腦，鍵盤、剪貼簿和檔案也一起帶過去。"
+    },
+    "download": {
+      "title": "下載漫鍵 RoamKey：macOS、Windows 與 Linux",
+      "description": "取得漫鍵 {version}：macOS（Apple 晶片）與 64 位元 Windows 提供已簽署的安裝程式，Linux 可依說明從原始碼建置。免費、開放原始碼。"
+    },
+    "facts": {
+      "title": "漫鍵 RoamKey 產品資訊：是什麼、支援什麼、是否收費",
+      "description": "一頁看完漫鍵的基本資訊：支援的系統與各自的限制、目前版本、授權條款、價格、安全機制，以及它源自哪些專案。"
+    },
+    "faq": {
+      "title": "漫鍵 RoamKey 常見問題：Wi-Fi、加密、Linux、輔助鍵等",
+      "description": "關於漫鍵的常見問題：Wi-Fi 與延遲、加密、資料是否離開區域網路、Wayland 與 X11、睡眠與喚醒、輔助鍵、多螢幕。"
+    },
+    "privacy": {
+      "title": "roamkey.ai 的隱私權說明",
+      "description": "你造訪漫鍵網站時，網站記錄了什麼、保存多久。不使用 Cookie，沒有廣告，也沒有第三方追蹤。"
+    },
+    "notfound": {
+      "title": "在 roamkey.ai 找不到這個頁面",
+      "description": "roamkey.ai 上沒有這個網址。你可以前往首頁、下載頁面或常見問題。"
+    }
+  },
+  "nav": {
+    "brand": "漫鍵 RoamKey",
+    "home": "首頁",
+    "download": "下載",
+    "facts": "產品資訊",
+    "faq": "常見問題",
+    "guide": "使用指南",
+    "source": "原始碼",
+    "menu": "選單",
+    "language": "語言",
+    "inEnglish": "英文版"
+  },
+  "footer": {
+    "tagline": "一套鍵盤滑鼠，控制桌上每一台電腦。",
+    "product": "產品",
+    "project": "專案",
+    "site": "本網站",
+    "languages": "語言",
+    "issues": "回報問題",
+    "releases": "所有版本",
+    "license": "授權條款",
+    "notice": "著作人姓名標示",
+    "privacy": "隱私權",
+    "publisher": "由{publisherFull}發布。",
+    "contact": "聯絡方式：<a href=\"mailto:{email}\">{email}</a>",
+    "credits": "漫鍵是 <a href=\"{mousehopUrl}\">Mousehop</a> 的修改版，Mousehop 又衍生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>。漫鍵與這兩個專案沒有隸屬關係。",
+    "licenseNote": "漫鍵是依 GNU 通用公共授權條款第 3 版或更新版本發布的自由軟體，不附帶任何擔保。",
+    "translationNote": "本頁由 AI 協助翻譯，尚未經母語人士審閱。如與<a href=\"{englishUrl}\">英文版</a>有出入，以英文版為準。",
+    "translationFeedback": "發現翻譯有誤？請告訴我們"
+  },
+  "hint": {
+    "message": "本頁面有提供你的語言版本。",
+    "dismiss": "關閉這則通知"
+  },
+  "a11y": {
+    "skip": "跳到主要內容",
+    "mainNav": "主要導覽",
+    "footerNav": "頁尾導覽",
+    "breadcrumb": "你目前的位置",
+    "languageList": "本頁的其他語言版本",
+    "logoAlt": "漫鍵圖示：一個鍵帽被分在兩台電腦之間，游標正從接縫處穿過",
+    "downloadOptions": "下載選項",
+    "supportYes": "支援",
+    "supportLimited": "有限度支援",
+    "supportNo": "不支援"
+  },
+  "home": {
+    "hero": {
+      "title": "一套鍵盤滑鼠，控制桌上每一台電腦。",
+      "lead": "把游標推過一個螢幕的邊緣，它就出現在下一台電腦上。鍵盤、剪貼簿和檔案也一起帶過去。",
+      "free": "免費",
+      "open": "開放原始碼",
+      "local": "只在你的區域網路內運作",
+      "how": "看看怎麼運作",
+      "imageAlt": "游標離開中間的 Mac，進入右邊的 Windows 電腦並在那裡輸入文字，接著又回到左邊的 MacBook，全程只用一套鍵盤滑鼠"
+    },
+    "steps": {
+      "title": "三個步驟，完成第一次跨越",
+      "lead": "點選、允許、開始。",
+      "s1": "在每一台電腦上開啟漫鍵。",
+      "s2": "在接著鍵盤和滑鼠的那台，點選<strong>設為主控端</strong>。",
+      "s3": "其他電腦會自己出現。認得的就點選<strong>允許</strong>。",
+      "note": "不用輸入 IP 位址，不用改設定檔，也不用註冊帳號。",
+      "link": "開始使用",
+      "imageAlt": "點選「設為主控端」，再對找到的兩台電腦點選「允許」，它們隨即以已連線的圖塊顯示"
+    },
+    "features": {
+      "title": "你可以這樣用",
+      "arrange": {
+        "title": "照著你的桌面來擺",
+        "text": "拖曳圖塊，擺成電腦在桌上的實際位置。台數不限，四邊都能放，游標還能一口氣穿過好幾台。每個圖塊都會顯示那台電腦自己的桌布，一眼就能分辨。",
+        "link": "排列電腦",
+        "imageAlt": "在畫布上把電腦的圖塊拖到另一邊，虛線框顯示它將落在哪裡"
+      },
+      "clipboard": {
+        "title": "這裡複製，那裡貼上",
+        "text": "在一台電腦上複製文字，到下一台貼上，不同系統之間也行。密碼管理工具可以排除在外，每個方向也各有一個開關。",
+        "link": "剪貼簿同步",
+        "imageAlt": "在 Mac 上複製的文字，被貼到 Windows 電腦的視窗裡"
+      },
+      "files": {
+        "title": "貼上時，檔案就跟著到",
+        "text": "複製檔案或整個資料夾，移到另一台，按下貼上。檔案只在你貼上時才會傳送，而且經過加密，不會離開你的區域網路。",
+        "link": "複製檔案",
+        "imageAlt": "在一台 Mac 上複製的兩個檔案，貼上後出現在另一台 Mac 的資料夾中"
+      },
+      "handover": {
+        "title": "換個位子，排列不變",
+        "text": "今天想用筆電？在筆電上點選<strong>改由這台電腦當主控端</strong>，它就接管過來，你擺好的位置原樣保留。",
+        "link": "更換主控端",
+        "imageAlt": "被控制的電腦只要點一下就成為主控端，並顯示相同的排列"
+      },
+      "languages": {
+        "title": "支援 18 種語言",
+        "text": "整個介面會一次切換，包括由右至左書寫的阿拉伯文，也會跟著淺色與深色模式變化。",
+        "link": "語言",
+        "imageAlt": "主控端視窗在各種語言之間切換，然後切換到深色模式"
+      },
+      "mediaNote": "這些動畫中的漫鍵視窗是真實的介面，內容為範例資料。桌面和其他 App 則是示意圖。"
+    },
+    "more": {
+      "title": "還有這些",
+      "encrypted": {
+        "title": "加密傳輸",
+        "text": "鍵盤滑鼠操作使用 DTLS，檔案使用 TLS，每台電腦各有自己的憑證。"
+      },
+      "allow": {
+        "title": "誰能加入由你決定",
+        "text": "想加入你的主控端的電腦，在你點選<strong>允許</strong>之前，什麼也收不到。"
+      },
+      "login": {
+        "title": "隨時待命",
+        "text": "登入時自動啟動，並留在選單列或系統匣中。"
+      },
+      "command": {
+        "title": "⌘ 當作 Ctrl 使用",
+        "text": "選用功能，適合用 Mac 鍵盤控制 Windows 或 Linux 電腦。"
+      },
+      "modifier": {
+        "title": "不會誤觸跨越",
+        "text": "可以設定成按住某個鍵時才會跨越。"
+      },
+      "cli": {
+        "title": "命令列與常駐程式",
+        "text": "不開視窗也能執行，還能用指令碼控制。"
+      }
+    },
+    "free": {
+      "title": "所有功能都免費",
+      "lead": "漫鍵只有一個版本，而這個版本就包含全部功能。",
+      "tier": {
+        "title": "沒有付費方案",
+        "text": "沒有專業版，也沒有需要解鎖的功能。下載的安裝檔就包含漫鍵的所有功能。"
+      },
+      "computers": {
+        "title": "電腦數量不限",
+        "text": "你有幾台電腦，就能連線、排列幾台，沒有上限。"
+      },
+      "included": {
+        "title": "加密與剪貼簿都包含在內",
+        "text": "加密、剪貼簿同步和檔案複製都是漫鍵的一部分，沒有一項需要另外付費。"
+      },
+      "account": {
+        "title": "不需要帳號",
+        "text": "不用註冊，也不用輸入授權金鑰。安裝好就能開始用。"
+      },
+      "source": "漫鍵是依 GPL-3.0-or-later 授權條款發布的自由軟體。你可以閱讀原始碼、自行建置，也可以修改。"
+    },
+    "support": {
+      "title": "各系統的支援狀況",
+      "caption": "漫鍵在 macOS、Windows 和 Linux 上的支援狀況",
+      "feature": "功能",
+      "row": {
+        "control": "控制其他電腦",
+        "controlled": "被其他電腦控制",
+        "clipboard": "剪貼簿文字",
+        "files": "複製與拖曳檔案",
+        "arrange": "排列多台電腦"
+      },
+      "cell": {
+        "yes": "支援",
+        "waylandNotX11": "支援 Wayland，不支援 X11",
+        "waylandAndX11": "支援 Wayland 與 X11",
+        "filesWindows": "新功能，仍需測試",
+        "notYet": "尚未支援",
+        "notTested": "尚未測試"
+      },
+      "note": "剪貼簿同步涵蓋單次最多 4 KiB 的純文字，以及檔案。圖片和格式化文字不會同步。",
+      "link": "使用指南中的系統支援說明"
+    },
+    "faq": {
+      "title": "常見問題",
+      "all": "所有問題與解答"
+    },
+    "credits": {
+      "title": "致謝與授權",
+      "text": "漫鍵是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 與貢獻者）的<strong>修改版</strong>，Mousehop 又衍生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 與貢獻者）。沒有他們的成果，就不會有漫鍵，由衷感謝。漫鍵自 2026 年 12 月起修改，與這兩個專案沒有隸屬關係，也未獲其背書，且無法與它們互相連線。完整的著作人姓名標示請見 <a href=\"{noticeUrl}\">NOTICE</a>，提交紀錄也保留了每一筆原始提交與作者。",
+      "license": "漫鍵是依<a href=\"{licenseUrl}\">GNU 通用公共授權條款第 3 版或更新版本</a>發布的自由軟體，與它所源自的專案相同，不附帶任何擔保。",
+      "source": "GitHub 上的原始碼"
+    },
+    "cta": {
+      "title": "在你自己的桌上試試看",
+      "text": "在兩台電腦上安裝漫鍵，把游標推過去。"
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "下載 macOS 版",
+      "windows": "下載 Windows 版",
+      "linux": "建置 Linux 版",
+      "macosNeeds": "Apple 晶片，macOS 15 或更新版本",
+      "windowsNeeds": "64 位元 Windows 10 或更新版本",
+      "linuxNeeds": "從原始碼建置，需要 GTK 4 和 libadwaita",
+      "version": "版本 {version}，發布於 {date}",
+      "all": "所有下載與安裝說明",
+      "mobile": "漫鍵是桌面軟體。請在電腦上開啟下面這個網址來下載：",
+      "copy": "複製連結",
+      "copied": "已複製連結"
+    },
+    "title": "下載漫鍵",
+    "lead": "版本 {version}，發布於 {date}。免費、開放原始碼。所有電腦請使用相同的版本。",
+    "table": {
+      "file": "檔案",
+      "version": "版本",
+      "released": "發布日期",
+      "needs": "系統需求",
+      "size": "大小"
+    },
+    "macos": {
+      "install": "開啟 <code>.dmg</code>，把漫鍵拖曳到「應用程式」資料夾。",
+      "signed": "這個 App 已使用 Developer ID 簽署並經 Apple 公證，所以 macOS 開啟它時，不會出現針對未識別開發者 App 的警告。",
+      "permissions": "第一次啟動時，macOS 需要你允許「輔助使用」和「輸入監控」。<strong>設定漫鍵</strong>視窗會列出這兩項，每一項都有<strong>打開設定</strong>按鈕，全部允許後漫鍵會自動重新啟動。只允許「輔助使用」，漫鍵就能運作。",
+      "menubar": "漫鍵以選單列 App 的形式執行，不會顯示 Dock 圖示。請從選單列的項目開啟視窗或結束漫鍵。",
+      "intel": "Intel 版 Mac 請從原始碼建置漫鍵。"
+    },
+    "windows": {
+      "install": "執行安裝程式。它只為目前的使用者安裝，不需要系統管理員權限。",
+      "signed": "安裝程式已加上數位簽章。",
+      "firewall": "第一次啟動時，如果 Windows 防火牆還沒有漫鍵的規則，漫鍵會要求你確認一次系統管理員權限，並加入規則。如果你拒絕，之後可以在提升權限的命令提示字元中執行 <code>roamkey firewall</code> 來加入。",
+      "tray": "關閉視窗並不會結束漫鍵。它會留在通知區域並持續共用鍵盤滑鼠；在它的圖示上按右鍵，選擇<strong>結束漫鍵</strong>即可停止。"
+    },
+    "linux": {
+      "lead": "目前還沒有 Linux 套件。請從原始碼建置漫鍵；你需要 <a href=\"{rustUrl}\">Rust</a>、GTK 4 和 libadwaita。",
+      "deps": "安裝相依套件（Debian 和 Ubuntu）：",
+      "build": "接著建置並安裝漫鍵：",
+      "other": "Arch、Fedora 和 Nix 請參閱<a href=\"{guideBuildUrl}\">使用指南中的建置說明</a>。",
+      "limits": "在 Linux 上，漫鍵於 Wayland 下可以控制其他電腦，於 Wayland 和 X11 下都可以被控制。Linux 目前還不支援複製檔案。"
+    },
+    "source": {
+      "title": "在 macOS 或 Windows 上建置",
+      "macos": "在 macOS 上，已安裝 <a href=\"{rustUrl}\">Rust</a> 和 Homebrew 的情況下：",
+      "windows": "在 Windows 上，必須先建置 GTK。步驟請見<a href=\"{guideBuildUrl}\">使用指南</a>。"
+    },
+    "start": {
+      "title": "安裝之後",
+      "text": "在每一台電腦上開啟漫鍵，在接著鍵盤和滑鼠的那台點選<strong>設為主控端</strong>，並對每一台認得的電腦點選<strong>允許</strong>。<a href=\"{homeUrl}#start\">查看這三個步驟</a>。",
+      "sameVersion": "所有電腦請使用相同的版本。漫鍵無法與 Mousehop 或 lan-mouse 連線。",
+      "warning": "請只在你信任的網路上使用漫鍵，並且只允許你認得的電腦。",
+      "warningLink": "它能防範什麼，又防範不了什麼"
+    },
+    "upgrade": {
+      "title": "更新版本",
+      "text": "漫鍵目前還不會自動更新。請先結束漫鍵，把新版本直接安裝在舊版本上，其他電腦也照做。設定和連線都會保留。"
+    },
+    "network": {
+      "title": "網路與防火牆",
+      "text": "電腦會透過 mDNS 在區域網路中自動找到彼此。漫鍵使用 UDP 連接埠 4252 傳送鍵盤和滑鼠操作，並用相同編號的 TCP 連接埠傳送檔案。如果某台電腦沒有出現，請確認防火牆允許這些連線通過。"
+    },
+    "verify": {
+      "title": "檢查碼與舊版本",
+      "text": "這個版本的 SHA-256 檢查碼顯示在上方各安裝檔旁邊，也收錄在 <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>。舊版本請見<a href=\"{releasesUrl}\">版本發布頁面</a>。"
+    }
+  },
+  "facts": {
+    "title": "漫鍵產品資訊",
+    "lead": "漫鍵是什麼、能做什麼，一頁看完，內容與 README 和使用指南同步。最後更新：{updated}。",
+    "what": {
+      "label": "它是什麼",
+      "text": "漫鍵是免費、開放原始碼的軟體 KVM。它透過區域網路，讓桌上的多台電腦共用同一套鍵盤和滑鼠：把游標推過螢幕邊緣，就會移到下一台電腦。鍵盤跟著過去，剪貼簿文字和檔案也是。"
+    },
+    "who": {
+      "label": "適合誰用",
+      "text": "在同一張桌上使用兩台或更多電腦的人，例如 Mac 加 Windows PC，或桌機加筆電，並且想用一套鍵盤滑鼠操作全部電腦。"
+    },
+    "systems": {
+      "label": "支援的系統",
+      "text": "Apple 晶片上的 macOS 15 或更新版本，以及 64 位元 Windows 10 或更新版本，都有提供安裝程式；Linux 則需從原始碼建置。在 Linux 上，支援 GNOME 45 或更新版本、KDE Plasma 6.1 或更新版本，以及多數以 wlroots 為基礎的合成器，包括 Sway 1.8 或更新版本、Hyprland 和 Wayfire。"
+    },
+    "limits": {
+      "label": "已知限制",
+      "x11": "在 Linux 的 X11 下，電腦可以被控制，但不能控制其他電腦。",
+      "files": "複製與拖曳檔案可在 macOS 和 Windows 上使用。Windows 上是新功能，還需要更多測試，Linux 則尚未支援。",
+      "clipboard": "剪貼簿同步涵蓋單次最多 4 KiB 的純文字，以及檔案。更長的文字不會傳送。圖片和格式化文字不會同步。",
+      "arrange": "排列多台電腦的功能，在 Linux 上尚未測試。",
+      "update": "漫鍵不會自動更新，新版本需要手動安裝。",
+      "connect": "所有電腦都應執行相同的版本。漫鍵無法與 Mousehop 或 lan-mouse 連線。",
+      "packages": "目前還沒有 Linux 套件，也沒有 Intel 版 Mac 的安裝程式，兩者都需要從原始碼建置。"
+    },
+    "version": {
+      "label": "目前版本",
+      "text": "{version}，發布於 {date}。"
+    },
+    "license": {
+      "label": "授權條款",
+      "text": "GNU 通用公共授權條款第 3 版或更新版本（GPL-3.0-or-later）。原始碼公開在 <a href=\"{repoUrl}\">GitHub</a> 上。"
+    },
+    "price": {
+      "label": "價格",
+      "text": "免費。沒有付費方案，電腦數量不設上限，也不需要帳號。"
+    },
+    "security": {
+      "label": "安全性",
+      "text": "鍵盤和滑鼠操作以 DTLS 加密，檔案以 TLS 加密，每台電腦都有自己的憑證。新發現的電腦在你於主控端點選<strong>允許</strong>之前，什麼也收不到；以 IP 位址新增的電腦則不會詢問。從未加入過主控端的電腦，會自己加入它唯一看到的那個主控端。區域網路上的廣播沒有經過驗證，因此漫鍵只應在你信任的網路上使用。"
+    },
+    "network": {
+      "label": "網路",
+      "text": "僅限區域網路，中間沒有伺服器。電腦透過 mDNS 找到彼此，主控端與它所控制的每台電腦直接相連，預設使用連接埠 4252：UDP 傳送鍵盤滑鼠操作，TCP 傳送檔案。"
+    },
+    "languages": {
+      "label": "介面語言",
+      "text": "共 18 種語言：英文、簡體中文、繁體中文、西班牙文、阿拉伯文、印尼文、巴西葡萄牙文、法文、日文、俄文、德文、義大利文、荷蘭文、波蘭文、土耳其文、越南文、韓文和印地文。"
+    },
+    "origin": {
+      "label": "來源",
+      "text": "漫鍵是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 與貢獻者）的修改版，Mousehop 又衍生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 與貢獻者）。它自 2026 年 12 月起修改，與這兩個專案沒有隸屬關係，也未獲其背書，且無法與它們連線。"
+    },
+    "publisher": {
+      "label": "發布者",
+      "text": "{publisherFull}。聯絡方式：<a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "本頁最後更新"
+    },
+    "supportTitle": "各系統的支援狀況",
+    "sources": "資料來源：公開儲存庫中的 <a href=\"{repoUrl}\">README</a> 和<a href=\"{guideUrl}\">使用指南</a>。"
+  },
+  "faq": {
+    "title": "常見問題",
+    "lead": "簡短的解答，摘自使用指南。每則解答下方的連結可以看到詳細內容。",
+    "guideLink": "使用指南中的詳細說明",
+    "items": {
+      "network": {
+        "q": "用 Wi-Fi 可以嗎？會有延遲感嗎？",
+        "a": "漫鍵可在任何區域網路上運作，有線或 Wi-Fi 都行。操作起來有多順，取決於你的網路，所以我們不提供具體數字。當一台電腦同時可以經由網路線和 Wi-Fi 連到時，漫鍵預設會使用延遲最低的位址，「設定」裡的<strong>連線位址</strong>下方也會顯示每個位址實測的延遲。"
+      },
+      "encryption": {
+        "q": "連線有加密嗎？",
+        "a": "有。鍵盤和滑鼠操作透過 DTLS 傳送，檔案透過 TLS 傳送，每台電腦都有自己的憑證。主控端連線到已加入它的電腦時，會檢查憑證指紋是否和那台電腦所廣播的一致；不一致就會中斷連線。目前還沒有針對時間旁路攻擊的防護措施。"
+      },
+      "local": {
+        "q": "有任何資料會離開我的區域網路嗎？",
+        "a": "漫鍵只在你的區域網路內運作。你的電腦在區域網路中找到彼此，連線時中間沒有任何伺服器，也不需要登入任何帳號。鍵盤和滑鼠操作、剪貼簿文字和檔案都經過加密，在你的電腦之間傳送；兩台被控制的電腦之間則要經由主控端轉送。同一個網路上的其他裝置可以看到每台電腦的廣播內容，其中包括電腦的名稱和位址、系統和角色、憑證指紋，以及桌布的 40 個平均色彩。"
+      },
+      "linux": {
+        "q": "可以在 Linux 上用嗎？Wayland 和 X11 呢？",
+        "a": "在 Wayland 下，Linux 電腦既可以控制其他電腦，也可以被控制。支援 GNOME 45 或更新版本、KDE Plasma 6.1 或更新版本，以及多數以 wlroots 為基礎的合成器，例如 Sway、Hyprland 和 Wayfire。在 X11 下只能被控制，不能當主控端。目前還沒有 Linux 套件，所以需要從原始碼建置漫鍵。Linux 目前還不支援複製檔案，排列多台電腦的功能在 Linux 上也尚未測試。"
+      },
+      "sleep": {
+        "q": "電腦睡眠或重新啟動時會怎麼樣？",
+        "a": "你已經允許過的電腦會自動重新連線。如果主控端結束或進入睡眠，被控制的電腦會顯示<strong>主控端已離線</strong>，等主控端回來後會自行恢復。漫鍵會在你登入時於背景啟動，所以只被控制的電腦在重新啟動後，不用任何人開啟 App 就能再次就緒。當 Mac 正在控制另一台電腦時，漫鍵會避免 macOS 啟動螢幕保護程式或關閉顯示器。目前版本有一個例外：電腦切換到另一個網路，或從另一個網路回來後，可能不會自動重新連線。請在那台電腦上結束漫鍵，再重新開啟。"
+      },
+      "modifiers": {
+        "q": "Mac 與 Windows 或 Linux 之間，輔助鍵是怎麼處理的？",
+        "a": "在 Mac 上，你可以對執行 Windows 或 Linux 的電腦開啟<strong>把 Command 當作 Control 使用</strong>。這樣，Command+C、V、A 和 Z 到了對方那邊就會變成 Ctrl+C、V、A 和 Z，而實體的 Control 鍵仍然是 Control。<strong>按住輔助鍵才能越過邊緣</strong>可以讓游標只在你所選的按鍵被按住時才越過邊緣。釋放快速鍵（預設為 <kbd>Ctrl + Shift + Alt + Super</kbd>）可以把鍵盤和滑鼠帶回主控端。"
+      },
+      "monitors": {
+        "q": "可以使用多個螢幕嗎？電腦可以擺在哪裡？",
+        "a": "擁有多個螢幕的電腦只算一個圖塊，游標會從它整個桌面的外緣越過。在主控端上，你可以拖曳圖塊，擺成和你桌面一樣的位置：電腦數量不限，四邊都能放，游標還能一口氣穿過好幾台。兩個共用一條邊的圖塊互為相鄰，只在角落相接則不算。如果途中有一台電腦離線，游標會越過它，到達下一台在線上的電腦。"
+      },
+      "related": {
+        "q": "漫鍵和 Mousehop、lan-mouse 是什麼關係？",
+        "a": "漫鍵是 Mousehop（作者 Jon Kinney 與貢獻者）的修改版，Mousehop 又是 lan-mouse（作者 Ferdinand Schober 與貢獻者）的衍生版本。沒有他們的成果就不會有漫鍵，漫鍵與這兩個專案沒有隸屬關係，也未獲其背書。漫鍵無法與 Mousehop 或 lan-mouse 連線，所以請在你所有的電腦上都安裝漫鍵。如果你以前用過 Mousehop，漫鍵第一次啟動時會複製它的設定和憑證，你的連線可以繼續使用。"
+      },
+      "free": {
+        "q": "漫鍵真的免費嗎？有付費版本嗎？",
+        "a": "它是免費的，沒有付費版本。所有功能都在同一個下載檔裡，包括加密、剪貼簿同步和檔案複製。電腦數量不設上限，也不需要建立帳號。漫鍵是依 GPL-3.0-or-later 授權條款發布的自由軟體。"
+      },
+      "clipboard": {
+        "q": "剪貼簿同步會複製哪些內容？可以不讓密碼被同步嗎？",
+        "a": "它會同步純文字（單次最多 4 KiB），在 macOS 和 Windows 上也會同步檔案和資料夾，檔案和資料夾只在你貼上時才會傳送。更長的文字、圖片和格式化文字不會同步。每台電腦的每個方向都有各自的開關。在<strong>剪貼簿隱私</strong>中，你可以列出複製內容永遠不會被共用的 App；在 macOS 上，密碼管理工具標記為隱藏的複製內容，也會自動排除。"
+      },
+      "discovery": {
+        "q": "有一台電腦沒有出現。可以檢查哪些地方？",
+        "a": "請確認這些電腦在同一個網路上，且每一台都開著漫鍵，然後在主控端點選<strong>搜尋</strong>。自動探索需要網路允許 mDNS（多播）通過，而漫鍵需要在防火牆中開放 UDP 連接埠 4252，檔案傳輸則需要開放相同編號的 TCP 連接埠。如果網路不讓裝置彼此看到對方（例如某些訪客 Wi-Fi），請在<strong>設定</strong>中用 IP 位址新增這台電腦。"
+      },
+      "update": {
+        "q": "怎麼更新漫鍵？",
+        "a": "漫鍵目前還不會自動更新。請下載新版本，結束漫鍵，把新版本直接安裝在舊版本上，其他電腦也照做。設定和連線都會保留。所有電腦請使用相同的版本。"
+      },
+      "trust": {
+        "q": "在公共網路或訪客網路上安全嗎？",
+        "a": "請只在你信任的網路上使用漫鍵。裝置探索依賴區域網路上任何裝置都能發送的廣播；漫鍵會限制這類裝置能做的事，但無法消除風險。新電腦在你點選<strong>允許</strong>之前，不會收到任何鍵盤滑鼠操作、剪貼簿文字或檔案，所以請只允許你認得的電腦：提示中顯示的名稱是可以偽造的。如果實在無法避開不可信的網路，請開啟<strong>加入前需要我確認</strong>，並對不認識的電腦點選<strong>忽略</strong>。"
+      }
+    },
+    "contact": "找不到你的問題？可以在 <a href=\"{issuesUrl}\">GitHub 上提出 Issue</a>，或寫信到 <a href=\"mailto:{email}\">{email}</a>。"
+  },
+  "privacy": {
+    "title": "隱私權說明",
+    "lead": "本頁說明 roamkey.ai 網站會記錄你造訪時的哪些資料。內容很簡短，因為網站記錄的資料很少。",
+    "updated": "最後更新：{updated}。",
+    "who": {
+      "title": "誰在經營這個網站",
+      "text": "roamkey.ai 由{publisherFull}發布。你可以透過 <a href=\"mailto:{email}\">{email}</a> 聯絡我們。"
+    },
+    "cookies": {
+      "title": "沒有 Cookie，沒有追蹤",
+      "text": "本網站不設定任何 Cookie，也不載入廣告、第三方分析或追蹤指令碼，所以你看不到 Cookie 提示橫幅。"
+    },
+    "log": {
+      "title": "伺服器會記錄什麼",
+      "text": "和大多數網站伺服器一樣，我們的伺服器會保存存取記錄。每一次請求，都會記錄時間、所請求的網址（包含查詢字串）、狀態碼與回應大小、你的網路（IP）位址、瀏覽器的識別資訊（User-Agent）、你來自哪一頁的網址（Referer），以及瀏覽器偏好的語言（Accept-Language）。不會記錄 Cookie 或任何其他請求標頭。",
+      "click": "當你點選下載按鈕時，頁面會再向本網站送出一個請求，說明點選的是哪個系統的按鈕。它不會附帶任何個人資料：和其他請求一樣，只會在同一份記錄中留下一行。",
+      "use": "我們用這份記錄來統計造訪和下載次數、了解哪些頁面被閱讀、哪些爬蟲來過，以及找出錯誤。我們不會用它來辨識你是誰，也不會出售，或為了廣告而分享給他人。",
+      "keep": "記錄每天會開一個新檔案，檔案在 90 天後刪除，所以每筆記錄最多保存 91 天。記錄檔變得很大時，較舊的檔案會更早刪除。"
+    },
+    "storage": {
+      "title": "瀏覽器中儲存了什麼",
+      "text": "如果你關閉了提示本頁有你的語言版本的通知，你的瀏覽器會把這件事記在本機儲存空間，讓通知保持關閉。這只是一項設定，不會傳送給我們。除此之外，不會儲存任何其他內容。"
+    },
+    "downloads": {
+      "title": "下載",
+      "text": "安裝程式由 GitHub 代管。你下載時，瀏覽器會與 GitHub 連線，適用 <a href=\"{githubPrivacyUrl}\">GitHub 的隱私權聲明</a>。連到原始碼和 Issue 追蹤頁面的連結也是如此。"
+    },
+    "app": {
+      "title": "漫鍵應用程式",
+      "text": "本頁說明的是網站。應用程式在你的區域網路內運作，也不需要帳號。請參閱常見問題中的<a href=\"{faqUrl}#local\">有任何資料會離開我的區域網路嗎？</a>"
+    },
+    "requests": {
+      "title": "問題與請求",
+      "text": "如果你對本頁有疑問，想知道記錄中有哪些與你的位址相關的資料，或想要刪除這些資料，請寫信到 <a href=\"mailto:{email}\">{email}</a>。"
+    },
+    "changes": {
+      "title": "異動",
+      "text": "如果網站記錄的內容有變動，我們會更新本頁以及頁首的日期。"
+    }
+  },
+  "notfound": {
+    "title": "找不到這個頁面",
+    "text": "可能是網址輸入錯誤，或是頁面已經移走。",
+    "home": "回到首頁",
+    "download": "下載漫鍵",
+    "faq": "閱讀常見問題"
+  }
+}

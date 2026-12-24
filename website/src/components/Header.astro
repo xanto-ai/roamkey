@@ -1,0 +1,76 @@
+---
+import { REPO_URL } from '../data/site';
+import type { Translator } from '../i18n';
+import type { PageId } from '../i18n/locales';
+import LangSwitcher from './LangSwitcher.astro';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+
+const links: { page: PageId; label: string }[] = [
+  { page: 'download', label: tr.plain('nav.download') },
+  { page: 'facts', label: tr.plain('nav.facts') },
+  { page: 'faq', label: tr.plain('nav.faq') },
+];
+const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
+---
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href={tr.url('home')} aria-current={current('home')}>
+      <img src="/favicon.svg" alt="" width="28" height="28" />
+      <span>{tr.plain('nav.brand')}</span>
+    </a>
+
+    <nav class="nav-desktop" aria-label={tr.plain('a11y.mainNav')}>
+      <ul>
+        {
+          links.map((l) => (
+            <li>
+              <a href={tr.url(l.page)} aria-current={current(l.page)}>
+                {l.label}
+              </a>
+            </li>
+          ))
+        }
+        <li><a href={REPO_URL}>GitHub</a></li>
+      </ul>
+    </nav>
+
+    <LangSwitcher tr={tr} />
+
+    <details class="menu" name="header-menu">
+      <summary aria-label={tr.plain('nav.menu')}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"></path>
+        </svg>
+      </summary>
+      <nav class="menu-panel" aria-label={tr.plain('nav.menu')}>
+        <ul>
+          <li><a href={tr.url('home')} aria-current={current('home')}>{tr.plain('nav.home')}</a></li>
+          {
+            links.map((l) => (
+              <li>
+                <a href={tr.url(l.page)} aria-current={current(l.page)}>
+                  {l.label}
+                </a>
+              </li>
+            ))
+          }
+          <li><a href={REPO_URL}>GitHub</a></li>
+        </ul>
+      </nav>
+    </details>
+
+    {
+      tr.page !== 'download' && (
+        <a class="header-cta" href={tr.url('download')}>
+          {tr.plain('nav.download')}
+        </a>
+      )
+    }
+  </div>
+</header>

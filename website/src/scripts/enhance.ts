@@ -1,0 +1,179 @@
+// Small improvements on top of pages that already work without any script:
+//
+//   1. mark the visitor's system, so its download entry becomes the main button
+//      (and, on phones and tablets, offer to copy the link for the computer);
+//   2. offer the page in the visitor's language, once, without redirecting;
+//   3. record a download click with sendBeacon (no cookie, no third party);
+//   4. replace the still demo pictures with their animations.
+//
+// Nothing here reads or writes a cookie. The only thing stored is whether the
+// language notice was closed, in localStorage.
+
+type Os = 'macos' | 'windows' | 'linux' | 'mobile';
+
+function detectOs(): Os | null {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean } };
+  const ua = nav.userAgent;
+
+  if (nav.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return 'mobile';
+  // An iPad asking for the desktop site calls itself a Mac, but has a touch screen.
+  if (/Macintosh|Mac OS X/i.test(ua)) return nav.maxTouchPoints > 1 ? 'mobile' : 'macos';
+  if (/Windows/i.test(ua)) return 'windows';
+  if (/Linux|X11|CrOS|BSD/i.test(ua)) return 'linux';
+
+  // A browser that says little in its user agent may still name its platform.
+  const platform = nav.userAgentData?.platform || nav.platform || '';
+  if (/Mac/i.test(platform)) return 'macos';
+  if (/Win/i.test(platform)) return 'windows';
+  if (/Linux|X11|CrOS|BSD/i.test(platform)) return 'linux';
+  return null;
+}
+
+// ------------------------------------------------------- 1. download button
+
+function markSystem(): void {
+  const os = detectOs();
+  if (os) document.documentElement.dataset.os = os;
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+    if (!navigator.clipboard) continue;
+    const label = button.textContent ?? '';
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      navigator.clipboard.writeText(button.dataset.copy ?? location.href).then(
+        () => {
+          button.textContent = button.dataset.copied ?? label;
+          window.setTimeout(() => (button.textContent = label), 2500);
+        },
+        () => undefined,
+      );
+    });
+  }
+}
+
+// --------------------------------------------------------- 2. language hint
+
+const HINT_KEY = 'roamkey.langHintClosed';
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode or storage switched off: the notice simply shows again.
+  }
+}
+
+/** The site language for a browser language tag, or null when there is none. */
+function siteLanguage(tag: string, offered: string[]): string | null {
+  const lower = tag.toLowerCase();
+  const [language, ...rest] = lower.split('-');
+  if (language === 'en') return 'en';
+  if (language === 'zh') {
+    const traditional = rest.some((part) => ['hant', 'tw', 'hk', 'mo'].includes(part));
+    return traditional ? 'zh-Hant' : 'zh-Hans';
+  }
+  if (language === 'pt') return 'pt-BR';
+  return offered.find((code) => code.toLowerCase() === language) ?? null;
+}
+
+function offerLanguage(): void {
+  const root = document.querySelector<HTMLElement>('[data-lang-hint]');
+  if (!root || stored(HINT_KEY)) return;
+
+  const boxes = Array.from(root.querySelectorAll<HTMLElement>('[data-hint]'));
+  const offered = boxes.map((box) => box.dataset.hint ?? '');
+
+  // Like the application: the first preferred language the site has wins.
+  // If that one is English, the visitor is already on the right page.
+  let match: string | null = null;
+  for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+    match = siteLanguage(tag, offered);
+    if (match) break;
+  }
+  if (!match || match === 'en') return;
+
+  const box = boxes.find((candidate) => candidate.dataset.hint === match);
+  if (!box) return;
+  box.hidden = false;
+  root.hidden = false;
+  box.querySelector('[data-hint-close]')?.addEventListener('click', () => {
+    root.hidden = true;
+    store(HINT_KEY, '1');
+  });
+}
+
+// ------------------------------------------------------- 3. download clicks
+
+function countDownloads(): void {
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[data-dl]');
+    if (!link || !navigator.sendBeacon) return;
+    // The server answers 204; the request only leaves a line in its access log.
+    navigator.sendBeacon(`/b/dl/${link.dataset.dl}`);
+  });
+}
+
+// -------------------------------------------------------- 4. demo pictures
+
+function animatePictures(): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (connection?.saveData) return;
+
+  const swap = (img: HTMLImageElement) => {
+    const animation = img.dataset.anim;
+    if (!animation) return;
+    delete img.dataset.anim;
+    // Load it off screen first, so the still stays until the animation is ready.
+    const loader = new Image();
+    loader.onload = () => {
+      img.src = animation;
+    };
+    loader.src = animation;
+  };
+
+  const first = document.querySelector<HTMLImageElement>('img[data-anim][data-anim-now]');
+  const later = Array.from(
+    document.querySelectorAll<HTMLImageElement>('img[data-anim]:not([data-anim-now])'),
+  );
+
+  const start = () => {
+    if (first) swap(first);
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          observer.unobserve(entry.target);
+          swap(entry.target as HTMLImageElement);
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    later.forEach((img) => observer.observe(img));
+  };
+
+  // After the page has loaded and the still picture has been painted: the
+  // still is what the first paint shows. On a fast connection the animation
+  // would otherwise arrive before that paint and become the largest paint.
+  const afterPaint = () => {
+    const paint = () => requestAnimationFrame(() => requestAnimationFrame(() => start()));
+    if (first && typeof first.decode === 'function') first.decode().then(paint, paint);
+    else paint();
+  };
+  if (document.readyState === 'complete') afterPaint();
+  else window.addEventListener('load', afterPaint, { once: true });
+}
+
+markSystem();
+offerLanguage();
+countDownloads();
+animatePictures();

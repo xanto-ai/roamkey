@@ -1,0 +1,458 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand",
+    "nav.faq",
+    "nav.menu"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: một bàn phím, một chuột cho mọi máy tính",
+      "description": "Phần mềm KVM miễn phí, mã nguồn mở cho macOS, Windows và Linux. Đẩy con trỏ qua cạnh màn hình sang máy tính kế bên; bàn phím, bảng nhớ tạm và tệp đi theo."
+    },
+    "download": {
+      "title": "Tải RoamKey cho macOS, Windows và Linux",
+      "description": "Tải RoamKey {version}: bản cài đặt có chữ ký cho macOS chip Apple và Windows 64-bit, kèm hướng dẫn tự dựng cho Linux. Miễn phí, mã nguồn mở."
+    },
+    "facts": {
+      "title": "Thông tin RoamKey: là gì, hỗ trợ gì, giá bao nhiêu",
+      "description": "Thông tin về RoamKey trong một trang: hệ điều hành được hỗ trợ và giới hạn, phiên bản hiện tại, giấy phép, giá, bảo mật và nguồn gốc dự án."
+    },
+    "faq": {
+      "title": "Hỏi đáp RoamKey: Wi-Fi, mã hóa, Linux, phím bổ trợ và hơn thế",
+      "description": "Giải đáp các câu hỏi thường gặp về RoamKey: Wi-Fi và độ trễ, mã hóa, dữ liệu rời mạng, Wayland và X11, ngủ máy, phím bổ trợ, nhiều màn hình."
+    },
+    "privacy": {
+      "title": "Quyền riêng tư trên roamkey.ai",
+      "description": "Trang web RoamKey ghi lại gì khi bạn truy cập và lưu trong bao lâu. Không cookie, không quảng cáo, không bên thứ ba theo dõi."
+    },
+    "notfound": {
+      "title": "Không tìm thấy trang trên roamkey.ai",
+      "description": "Địa chỉ này không tồn tại trên roamkey.ai. Hãy về trang chủ, trang tải xuống hoặc trang hỏi đáp."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "Trang chủ",
+    "download": "Tải xuống",
+    "facts": "Thông tin sản phẩm",
+    "faq": "FAQ",
+    "guide": "Hướng dẫn",
+    "source": "Mã nguồn",
+    "menu": "Menu",
+    "language": "Ngôn ngữ",
+    "inEnglish": "bằng tiếng Anh"
+  },
+  "footer": {
+    "tagline": "Một bàn phím, một chuột. Mọi máy tính trên bàn của bạn.",
+    "product": "Sản phẩm",
+    "project": "Dự án",
+    "site": "Trang web này",
+    "languages": "Ngôn ngữ",
+    "issues": "Báo lỗi",
+    "releases": "Tất cả phiên bản",
+    "license": "Giấy phép",
+    "notice": "Ghi công",
+    "privacy": "Quyền riêng tư",
+    "publisher": "Do {publisherFull} phát hành.",
+    "contact": "Liên hệ: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey là bản chỉnh sửa của <a href=\"{mousehopUrl}\">Mousehop</a>, vốn là một nhánh phát triển (fork) của <a href=\"{lanMouseUrl}\">lan-mouse</a>. RoamKey không liên kết với cả hai dự án này.",
+    "licenseNote": "RoamKey là phần mềm tự do theo Giấy phép Công cộng GNU (GPL), phiên bản 3 trở lên. Phần mềm được cung cấp không kèm bảo hành.",
+    "translationNote": "Trang này được dịch với sự hỗ trợ của AI và chưa được người bản ngữ kiểm tra. Nếu có điểm khác với <a href=\"{englishUrl}\">bản tiếng Anh</a>, bản tiếng Anh được ưu tiên áp dụng.",
+    "translationFeedback": "Thấy lỗi trong bản dịch? Hãy báo cho chúng tôi"
+  },
+  "hint": {
+    "message": "Trang này có sẵn bằng ngôn ngữ của bạn.",
+    "dismiss": "Đóng thông báo này"
+  },
+  "a11y": {
+    "skip": "Chuyển đến nội dung",
+    "mainNav": "Điều hướng chính",
+    "footerNav": "Điều hướng chân trang",
+    "breadcrumb": "Bạn đang ở đây",
+    "languageList": "Trang này bằng các ngôn ngữ khác",
+    "logoAlt": "Biểu tượng RoamKey: một phím bấm chia đôi giữa hai máy tính, với con trỏ băng qua đường nối",
+    "downloadOptions": "Các lựa chọn tải xuống",
+    "supportYes": "Được hỗ trợ",
+    "supportLimited": "Được hỗ trợ có giới hạn",
+    "supportNo": "Không được hỗ trợ"
+  },
+  "home": {
+    "hero": {
+      "title": "Một bàn phím, một chuột. Mọi máy tính trên bàn của bạn.",
+      "lead": "Đẩy con trỏ qua cạnh màn hình này là nó xuất hiện trên máy tính kế bên. Bàn phím, bảng nhớ tạm và tệp đi theo.",
+      "free": "Miễn phí",
+      "open": "Mã nguồn mở",
+      "local": "Chỉ trong mạng cục bộ của bạn",
+      "how": "Xem cách hoạt động",
+      "imageAlt": "Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi quay lại chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột"
+    },
+    "steps": {
+      "title": "Ba bước để chuyển con trỏ lần đầu",
+      "lead": "Bấm, cho phép, dùng ngay.",
+      "s1": "Mở RoamKey trên mọi máy tính.",
+      "s2": "Trên máy có bàn phím và chuột, bấm <strong>Đặt làm máy tính chính</strong>.",
+      "s3": "Các máy còn lại tự hiện ra. Bấm <strong>Cho phép</strong> với từng máy mà bạn nhận ra.",
+      "note": "Không cần địa chỉ IP, tệp cấu hình hay tài khoản.",
+      "link": "Bắt đầu sử dụng",
+      "imageAlt": "Bấm Đặt làm máy tính chính, rồi bấm Cho phép trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối"
+    },
+    "features": {
+      "title": "Bạn làm được gì với RoamKey",
+      "arrange": {
+        "title": "Sắp xếp như trên bàn của bạn",
+        "text": "Kéo các ô cho khớp với vị trí thật của các máy tính. Bao nhiêu máy cũng được, ở phía nào cũng được, và con trỏ có thể đi qua nhiều máy liên tiếp. Mỗi ô hiện hình nền của chính máy đó, nên bạn không bao giờ nhầm.",
+        "link": "Sắp xếp các máy tính",
+        "imageAlt": "Kéo ô của một máy tính sang phía khác trên khung sắp xếp; đường viền nét đứt cho thấy vị trí nó sẽ nằm"
+      },
+      "clipboard": {
+        "title": "Sao chép ở đây, dán ở kia",
+        "text": "Sao chép văn bản trên máy này rồi dán sang máy kế bên, kể cả giữa các hệ điều hành khác nhau. Có thể loại trừ trình quản lý mật khẩu, và mỗi chiều có công tắc riêng.",
+        "link": "Đồng bộ bảng nhớ tạm",
+        "imageAlt": "Văn bản sao chép trên Mac được dán vào một cửa sổ trên máy tính Windows"
+      },
+      "files": {
+        "title": "Tệp đi theo lệnh dán",
+        "text": "Sao chép tệp hoặc cả thư mục, di chuyển sang máy kia, rồi dán. Tệp chỉ được gửi khi bạn dán, được mã hóa, và luôn ở trong mạng cục bộ của bạn.",
+        "link": "Sao chép tệp",
+        "imageAlt": "Hai tệp sao chép trên một chiếc Mac xuất hiện trong thư mục trên một chiếc Mac khác sau khi dán"
+      },
+      "handover": {
+        "title": "Đổi chỗ ngồi, giữ nguyên bố cục",
+        "text": "Hôm nay bạn ngồi ở laptop? Hãy bấm <strong>Tiếp quản làm máy tính chính</strong> ngay trên đó. Máy này sẽ tiếp quản, và mọi thứ vẫn nằm đúng chỗ bạn đã đặt.",
+        "link": "Đổi máy tính chính",
+        "imageAlt": "Một máy tính được điều khiển trở thành máy tính chính chỉ với một cú bấm và hiện đúng bố cục cũ"
+      },
+      "languages": {
+        "title": "Có sẵn 18 ngôn ngữ",
+        "text": "Toàn bộ giao diện đổi ngôn ngữ cùng lúc, kể cả tiếng Ả Rập viết từ phải sang trái, và theo chế độ sáng hoặc tối.",
+        "link": "Ngôn ngữ",
+        "imageAlt": "Cửa sổ máy tính chính chuyển qua lại giữa các ngôn ngữ, rồi sang chế độ tối"
+      },
+      "mediaNote": "Các cửa sổ RoamKey trong những ảnh động này là giao diện thật với dữ liệu mẫu. Màn hình nền và các ứng dụng khác chỉ là hình minh họa."
+    },
+    "more": {
+      "title": "Còn có cả những điều này",
+      "encrypted": {
+        "title": "Được mã hóa",
+        "text": "DTLS cho thao tác nhập và TLS cho tệp, mỗi máy tính có một chứng chỉ riêng."
+      },
+      "allow": {
+        "title": "Bạn quyết định ai được tham gia",
+        "text": "Máy tính muốn kết nối với máy tính chính của bạn sẽ không nhận được gì cho đến khi bạn bấm <strong>Cho phép</strong>."
+      },
+      "login": {
+        "title": "Luôn sẵn sàng",
+        "text": "Khởi động khi đăng nhập và nằm trong thanh menu hoặc khay hệ thống."
+      },
+      "command": {
+        "title": "⌘ dùng như Ctrl",
+        "text": "Tùy chọn, dành cho bàn phím Mac điều khiển Windows hoặc Linux."
+      },
+      "modifier": {
+        "title": "Không lỡ chuyển máy",
+        "text": "Có thể chỉ cho chuyển khi đang giữ một phím."
+      },
+      "cli": {
+        "title": "Dòng lệnh và daemon",
+        "text": "Chạy không cần cửa sổ, hoặc viết script điều khiển."
+      }
+    },
+    "free": {
+      "title": "Mọi tính năng đều miễn phí",
+      "lead": "RoamKey chỉ có một phiên bản, và phiên bản đó có tất cả.",
+      "tier": {
+        "title": "Không có gói trả phí",
+        "text": "Không có bản Pro và không có gì phải mở khóa. Bản tải xuống chứa mọi thứ RoamKey làm được."
+      },
+      "computers": {
+        "title": "Bao nhiêu máy tính cũng được",
+        "text": "Kết nối và sắp xếp bao nhiêu máy tính tùy bạn có. Không có giới hạn."
+      },
+      "included": {
+        "title": "Có sẵn mã hóa và bảng nhớ tạm",
+        "text": "Mã hóa, đồng bộ bảng nhớ tạm và sao chép tệp đều là một phần của RoamKey. Không thứ nào tính thêm phí."
+      },
+      "account": {
+        "title": "Không cần tài khoản",
+        "text": "Không phải đăng ký và không có khóa bản quyền để nhập. Cài đặt là dùng được ngay."
+      },
+      "source": "RoamKey là phần mềm tự do theo giấy phép GPL-3.0-or-later. Bạn có thể đọc mã nguồn, tự dựng và chỉnh sửa."
+    },
+    "support": {
+      "title": "Hệ điều hành nào dùng được gì",
+      "caption": "RoamKey hỗ trợ những gì trên macOS, Windows và Linux",
+      "feature": "Tính năng",
+      "row": {
+        "control": "Điều khiển máy tính khác",
+        "controlled": "Được điều khiển",
+        "clipboard": "Văn bản trong bảng nhớ tạm",
+        "files": "Sao chép và kéo tệp",
+        "arrange": "Sắp xếp nhiều máy tính"
+      },
+      "cell": {
+        "yes": "Có",
+        "waylandNotX11": "Wayland; không phải X11",
+        "waylandAndX11": "Wayland và X11",
+        "filesWindows": "Mới, cần thử nghiệm thêm",
+        "notYet": "Chưa có",
+        "notTested": "Chưa được kiểm tra"
+      },
+      "note": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 4 KiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.",
+      "link": "Hỗ trợ hệ điều hành trong hướng dẫn"
+    },
+    "faq": {
+      "title": "Câu hỏi thường gặp",
+      "all": "Tất cả câu hỏi và trả lời"
+    },
+    "credits": {
+      "title": "Ghi công và giấy phép",
+      "text": "RoamKey là <strong>bản chỉnh sửa</strong> của <a href=\"{mousehopUrl}\">Mousehop</a> do Jon Kinney và những người đóng góp thực hiện, vốn là một nhánh phát triển (fork) của <a href=\"{lanMouseUrl}\">lan-mouse</a> do Ferdinand Schober và những người đóng góp thực hiện. RoamKey có được là nhờ công sức của họ: xin cảm ơn. RoamKey được chỉnh sửa từ tháng 12 năm 2026, không liên kết hay được hai dự án này bảo trợ, và không thể kết nối với chúng. <a href=\"{noticeUrl}\">NOTICE</a> có đầy đủ thông tin ghi công, và lịch sử commit giữ nguyên mọi commit và tác giả gốc.",
+      "license": "RoamKey là phần mềm tự do theo <a href=\"{licenseUrl}\">Giấy phép Công cộng GNU, phiên bản 3 trở lên</a>, giống các dự án mà nó bắt nguồn. Phần mềm được cung cấp không kèm bảo hành.",
+      "source": "Mã nguồn trên GitHub"
+    },
+    "cta": {
+      "title": "Thử ngay trên bàn của bạn",
+      "text": "Cài RoamKey trên hai máy tính rồi đẩy con trỏ sang máy kia."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "Tải cho macOS",
+      "windows": "Tải cho Windows",
+      "linux": "Dựng cho Linux",
+      "macosNeeds": "Chip Apple, macOS 15 trở lên",
+      "windowsNeeds": "Windows 10 64-bit trở lên",
+      "linuxNeeds": "Từ mã nguồn, cần GTK 4 và libadwaita",
+      "version": "Phiên bản {version}, phát hành ngày {date}",
+      "all": "Tất cả bản tải và ghi chú cài đặt",
+      "mobile": "RoamKey là phần mềm cho máy tính để bàn. Hãy mở địa chỉ này trên máy tính của bạn để tải:",
+      "copy": "Sao chép liên kết",
+      "copied": "Đã sao chép liên kết"
+    },
+    "title": "Tải RoamKey",
+    "lead": "Phiên bản {version}, phát hành ngày {date}. Miễn phí, mã nguồn mở. Hãy dùng cùng một phiên bản trên mọi máy tính của bạn.",
+    "table": {
+      "file": "Tệp",
+      "version": "Phiên bản",
+      "released": "Phát hành",
+      "needs": "Yêu cầu",
+      "size": "Kích thước"
+    },
+    "macos": {
+      "install": "Mở tệp <code>.dmg</code> và kéo RoamKey vào thư mục Applications.",
+      "signed": "Ứng dụng được ký bằng Developer ID và được Apple công chứng (notarize), nên macOS mở nó mà không hiện cảnh báo dành cho ứng dụng của nhà phát triển không xác định.",
+      "permissions": "Lần đầu khởi động, macOS yêu cầu bạn cấp quyền Trợ năng và Giám sát đầu vào. Cửa sổ <strong>Thiết lập RoamKey</strong> liệt kê cả hai, mỗi mục có một nút <strong>Mở Cài đặt hệ thống</strong>, và RoamKey tự khởi động lại khi các quyền đã được cấp. Chỉ cần quyền Trợ năng là RoamKey đã hoạt động được.",
+      "menubar": "RoamKey chạy như một ứng dụng trên thanh menu, không có biểu tượng trên Dock. Dùng mục trên thanh menu để mở cửa sổ hoặc thoát.",
+      "intel": "Trên Mac chip Intel, hãy tự dựng RoamKey từ mã nguồn."
+    },
+    "windows": {
+      "install": "Chạy trình cài đặt. Nó cài cho người dùng hiện tại và không cần quyền quản trị viên.",
+      "signed": "Trình cài đặt có chữ ký số.",
+      "firewall": "Lần đầu khởi động, nếu Tường lửa Windows chưa có quy tắc cho RoamKey, RoamKey sẽ xin xác nhận quyền quản trị viên một lần và thêm quy tắc. Nếu bạn từ chối, sau này bạn có thể thêm quy tắc bằng cách chạy <code>roamkey firewall</code> trong một cửa sổ dòng lệnh có quyền nâng cao.",
+      "tray": "Đóng cửa sổ không làm RoamKey thoát. Nó nằm trong vùng thông báo và tiếp tục chia sẻ thao tác nhập; bấm chuột phải vào biểu tượng rồi chọn <strong>Thoát RoamKey</strong> để dừng."
+    },
+    "linux": {
+      "lead": "Hiện chưa có gói cho Linux. Hãy dựng RoamKey từ mã nguồn; bạn cần <a href=\"{rustUrl}\">Rust</a>, GTK 4 và libadwaita.",
+      "deps": "Cài các thư viện phụ thuộc (Debian và Ubuntu):",
+      "build": "Sau đó dựng và cài RoamKey:",
+      "other": "Với Arch, Fedora và Nix, xem <a href=\"{guideBuildUrl}\">hướng dẫn dựng trong phần hướng dẫn</a>.",
+      "limits": "Trên Linux, RoamKey điều khiển được máy tính khác dưới Wayland, và được điều khiển dưới cả Wayland lẫn X11. Linux chưa hỗ trợ sao chép tệp."
+    },
+    "source": {
+      "title": "Tự dựng trên macOS hoặc Windows",
+      "macos": "Trên macOS, đã cài <a href=\"{rustUrl}\">Rust</a> và Homebrew:",
+      "windows": "Trên Windows, cần dựng GTK trước. Các bước có trong <a href=\"{guideBuildUrl}\">hướng dẫn</a>."
+    },
+    "start": {
+      "title": "Sau khi cài đặt",
+      "text": "Mở RoamKey trên mọi máy tính, bấm <strong>Đặt làm máy tính chính</strong> trên máy có bàn phím và chuột, rồi bấm <strong>Cho phép</strong> với từng máy mà bạn nhận ra. <a href=\"{homeUrl}#start\">Xem ba bước</a>.",
+      "sameVersion": "Hãy dùng cùng một phiên bản trên mọi máy tính. RoamKey không kết nối với Mousehop hay lan-mouse.",
+      "warning": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng, và chỉ cho phép những máy tính bạn nhận ra.",
+      "warningLink": "RoamKey bảo vệ khỏi điều gì, và không bảo vệ khỏi điều gì"
+    },
+    "upgrade": {
+      "title": "Nâng cấp",
+      "text": "RoamKey chưa tự cập nhật. Hãy thoát RoamKey, cài phiên bản mới đè lên bản cũ, và làm tương tự trên các máy tính khác. Cài đặt và các kết nối được giữ nguyên."
+    },
+    "network": {
+      "title": "Mạng và tường lửa",
+      "text": "Các máy tính tự tìm thấy nhau trong mạng cục bộ bằng mDNS. RoamKey dùng cổng UDP 4252 cho bàn phím và chuột, và cùng số cổng đó qua TCP cho tệp. Nếu một máy tính không hiện ra, hãy kiểm tra xem tường lửa có cho các cổng này đi qua không."
+    },
+    "verify": {
+      "title": "Mã kiểm tra và các phiên bản cũ",
+      "text": "Mã kiểm tra SHA-256 của phiên bản này được hiển thị cạnh từng trình cài đặt ở trên và trong <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>. Các phiên bản cũ có trên <a href=\"{releasesUrl}\">trang phát hành</a>."
+    }
+  },
+  "facts": {
+    "title": "Thông tin về RoamKey",
+    "lead": "RoamKey là gì và làm được gì, gói gọn trong một trang, khớp với README và hướng dẫn. Cập nhật lần cuối: {updated}.",
+    "what": {
+      "label": "RoamKey là gì",
+      "text": "RoamKey là phần mềm KVM miễn phí, mã nguồn mở. Nó chia sẻ một bàn phím và một chuột giữa các máy tính trên bàn của bạn qua mạng cục bộ: đẩy con trỏ qua cạnh màn hình là nó sang máy tính kế bên. Bàn phím đi theo, bảng nhớ tạm và tệp cũng vậy."
+    },
+    "who": {
+      "label": "Dành cho ai",
+      "text": "Những người làm việc tại một bàn với hai máy tính trở lên, chẳng hạn một chiếc Mac và một máy tính Windows, hoặc một máy để bàn và một laptop, và muốn dùng chung một bàn phím và chuột cho tất cả."
+    },
+    "systems": {
+      "label": "Hệ điều hành được hỗ trợ",
+      "text": "macOS 15 trở lên trên chip Apple và Windows 10 64-bit trở lên có trình cài đặt; Linux được dựng từ mã nguồn. Trên Linux, hỗ trợ GNOME 45 trở lên, KDE Plasma 6.1 trở lên và hầu hết các compositor dựa trên wlroots, gồm Sway 1.8 trở lên, Hyprland và Wayfire."
+    },
+    "limits": {
+      "label": "Giới hạn đã biết",
+      "x11": "Trên Linux dưới X11, một máy tính có thể được điều khiển nhưng không thể điều khiển máy tính khác.",
+      "files": "Sao chép và kéo tệp hoạt động trên macOS và Windows. Tính năng này còn mới trên Windows và cần thử nghiệm thêm, còn Linux thì chưa hỗ trợ.",
+      "clipboard": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần, tối đa 4 KiB mỗi lần sao chép, và cho tệp. Văn bản dài hơn sẽ không được gửi. Hình ảnh và văn bản có định dạng không được đồng bộ.",
+      "arrange": "Việc sắp xếp nhiều máy tính chưa được kiểm tra trên Linux.",
+      "update": "RoamKey không tự cập nhật. Phiên bản mới được cài thủ công.",
+      "connect": "Mọi máy tính nên chạy cùng một phiên bản. RoamKey không kết nối với Mousehop hay lan-mouse.",
+      "packages": "Hiện chưa có gói cho Linux và chưa có trình cài đặt cho Mac chip Intel. Cả hai đều phải tự dựng từ mã nguồn."
+    },
+    "version": {
+      "label": "Phiên bản hiện tại",
+      "text": "{version}, phát hành ngày {date}."
+    },
+    "license": {
+      "label": "Giấy phép",
+      "text": "Giấy phép Công cộng GNU, phiên bản 3 trở lên (GPL-3.0-or-later). Mã nguồn công khai trên <a href=\"{repoUrl}\">GitHub</a>."
+    },
+    "price": {
+      "label": "Giá",
+      "text": "Miễn phí. Không có gói trả phí, không giới hạn số máy tính và không cần tài khoản."
+    },
+    "security": {
+      "label": "Bảo mật",
+      "text": "Thao tác bàn phím và chuột được mã hóa bằng DTLS, còn tệp bằng TLS, và mỗi máy tính có chứng chỉ riêng. Máy tính vừa được tìm thấy không nhận được gì cho đến khi bạn bấm <strong>Cho phép</strong> trên máy tính chính; máy tính bạn thêm bằng địa chỉ IP thì không bị hỏi. Máy tính chưa từng kết nối với máy tính chính nào sẽ tự kết nối với máy tính chính duy nhất mà nó thấy. Các thông báo trong mạng cục bộ không được xác thực, vì vậy chỉ nên dùng RoamKey trên mạng mà bạn tin tưởng."
+    },
+    "network": {
+      "label": "Mạng",
+      "text": "Chỉ trong mạng cục bộ, không có máy chủ trung gian. Các máy tính tìm nhau bằng mDNS, và máy tính chính kết nối trực tiếp với từng máy mà nó điều khiển, mặc định qua cổng 4252: UDP cho thao tác nhập và TCP cho tệp."
+    },
+    "languages": {
+      "label": "Ngôn ngữ giao diện",
+      "text": "18 ngôn ngữ: tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Tây Ban Nha, tiếng Ả Rập, tiếng Indonesia, tiếng Bồ Đào Nha (Brazil), tiếng Pháp, tiếng Nhật, tiếng Nga, tiếng Đức, tiếng Ý, tiếng Hà Lan, tiếng Ba Lan, tiếng Thổ Nhĩ Kỳ, tiếng Việt, tiếng Hàn và tiếng Hindi."
+    },
+    "origin": {
+      "label": "Nguồn gốc",
+      "text": "RoamKey là bản chỉnh sửa của <a href=\"{mousehopUrl}\">Mousehop</a> do Jon Kinney và những người đóng góp thực hiện, vốn là một nhánh phát triển (fork) của <a href=\"{lanMouseUrl}\">lan-mouse</a> do Ferdinand Schober và những người đóng góp thực hiện. RoamKey được chỉnh sửa từ tháng 12 năm 2026, không liên kết hay được hai dự án này bảo trợ, và không thể kết nối với chúng."
+    },
+    "publisher": {
+      "label": "Nhà phát hành",
+      "text": "{publisherFull}. Liên hệ: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "Trang cập nhật lần cuối"
+    },
+    "supportTitle": "Hệ điều hành nào dùng được gì",
+    "sources": "Nguồn: <a href=\"{repoUrl}\">README</a> và <a href=\"{guideUrl}\">hướng dẫn</a> trong kho mã công khai."
+  },
+  "faq": {
+    "title": "Câu hỏi thường gặp",
+    "lead": "Các câu trả lời ngắn, lấy từ hướng dẫn. Liên kết dưới mỗi câu trả lời dẫn đến phần chi tiết.",
+    "guideLink": "Chi tiết trong hướng dẫn",
+    "items": {
+      "network": {
+        "q": "RoamKey có chạy qua Wi-Fi không, và tôi có thấy độ trễ không?",
+        "a": "RoamKey chạy trên mọi mạng cục bộ, có dây hay Wi-Fi. Cảm giác nhanh hay chậm tùy thuộc vào mạng của bạn, nên chúng tôi không đưa ra con số cụ thể. Khi một máy tính có thể truy cập được cả qua cáp lẫn Wi-Fi, RoamKey mặc định dùng địa chỉ có độ trễ thấp nhất, và trong Cài đặt, mục <strong>Địa chỉ kết nối</strong> cho thấy độ trễ đo được của từng địa chỉ."
+      },
+      "encryption": {
+        "q": "Kết nối có được mã hóa không?",
+        "a": "Có. Thao tác bàn phím và chuột đi qua DTLS, còn tệp đi qua TLS, và mỗi máy tính có chứng chỉ riêng. Khi máy tính chính kết nối với một máy tính đã tham gia, nó kiểm tra xem dấu vân tay chứng chỉ có đúng là dấu vân tay mà máy đó đã thông báo không; nếu không khớp, kết nối sẽ bị đóng. Hiện chưa có biện pháp chống tấn công kênh kề thời gian (timing side-channel)."
+      },
+      "local": {
+        "q": "Có gì rời khỏi mạng cục bộ của tôi không?",
+        "a": "RoamKey chỉ hoạt động trong mạng cục bộ của bạn. Các máy tính tìm thấy nhau ở đó và kết nối mà không qua máy chủ trung gian nào, và không có tài khoản nào để đăng nhập. Thao tác bàn phím và chuột, văn bản trong bảng nhớ tạm và tệp được mã hóa khi đi giữa các máy tính của bạn; giữa hai máy tính được điều khiển, dữ liệu đi qua máy tính chính. Các thiết bị khác trong cùng mạng có thể thấy thông báo của từng máy tính. Thông báo đó gồm tên và địa chỉ của máy, hệ điều hành và vai trò của máy, dấu vân tay chứng chỉ và 40 màu trung bình của hình nền."
+      },
+      "linux": {
+        "q": "RoamKey có chạy trên Linux, với Wayland và X11 không?",
+        "a": "Dưới Wayland, một máy tính Linux có thể điều khiển các máy tính khác và cũng có thể được điều khiển. Hỗ trợ GNOME 45 trở lên, KDE Plasma 6.1 trở lên và hầu hết các compositor dựa trên wlroots như Sway, Hyprland và Wayfire. Dưới X11, máy chỉ có thể được điều khiển; không thể làm máy tính chính. Hiện chưa có gói cho Linux, nên bạn cần tự dựng RoamKey từ mã nguồn. Linux chưa hỗ trợ sao chép tệp, và việc sắp xếp nhiều máy tính chưa được kiểm tra ở đó."
+      },
+      "sleep": {
+        "q": "Điều gì xảy ra khi một máy tính ngủ hoặc khởi động lại?",
+        "a": "Máy tính mà bạn đã cho phép sẽ tự kết nối lại. Nếu máy tính chính thoát hoặc chuyển sang chế độ ngủ, các máy được điều khiển sẽ hiện <strong>Máy tính chính đang ngoại tuyến</strong> và tự phục hồi khi nó trở lại. RoamKey khởi động ở chế độ nền khi bạn đăng nhập, nên một máy chỉ được điều khiển sẽ sẵn sàng trở lại sau khi khởi động lại mà không cần ai mở ứng dụng. Khi một chiếc Mac đang điều khiển máy tính khác, RoamKey ngăn macOS bật trình bảo vệ màn hình hoặc tắt màn hình. Có một ngoại lệ trong phiên bản hiện tại: sau khi một máy tính chuyển sang mạng khác hoặc quay lại từ mạng khác, nó có thể không tự kết nối lại. Hãy thoát RoamKey trên máy đó rồi mở lại."
+      },
+      "modifiers": {
+        "q": "Phím bổ trợ được xử lý thế nào giữa Mac và Windows hoặc Linux?",
+        "a": "Trên Mac, bạn có thể bật <strong>Dùng Command làm Control</strong> cho máy tính chạy Windows hoặc Linux. Khi đó Command+C, V, A và Z sẽ đến đó thành Ctrl+C, V, A và Z, còn phím Control thật vẫn hoạt động như Control. <strong>Yêu cầu phím bổ trợ để chuyển sang</strong> chỉ cho con trỏ vượt qua cạnh khi đang giữ phím bạn chọn. Phím tắt nhả, mặc định là <kbd>Ctrl + Shift + Alt + Super</kbd>, đưa bàn phím và chuột về máy tính chính."
+      },
+      "monitors": {
+        "q": "Tôi có dùng được nhiều màn hình không, và các máy tính có thể đặt ở đâu?",
+        "a": "Một máy tính có nhiều màn hình được tính là một ô, và con trỏ chuyển sang ở cạnh ngoài cùng của toàn bộ màn hình làm việc của máy đó. Trên máy tính chính, bạn kéo các ô cho khớp với bàn của mình: bao nhiêu máy tính cũng được, ở phía nào cũng được, và con trỏ có thể đi qua nhiều máy liên tiếp. Hai ô có chung một cạnh là hàng xóm của nhau; các góc thì không nối với nhau. Nếu một máy tính nằm giữa đường đi đang ngoại tuyến, con trỏ sẽ băng qua nó để tới máy tính trực tuyến kế tiếp."
+      },
+      "related": {
+        "q": "RoamKey liên quan thế nào đến Mousehop và lan-mouse?",
+        "a": "RoamKey là bản chỉnh sửa của Mousehop do Jon Kinney và những người đóng góp thực hiện, vốn là một nhánh phát triển (fork) của lan-mouse do Ferdinand Schober và những người đóng góp thực hiện. RoamKey có được là nhờ công sức của họ, và không liên kết hay được hai dự án này bảo trợ. RoamKey không thể kết nối với Mousehop hay lan-mouse, vì vậy hãy cài RoamKey trên tất cả máy tính của bạn. Nếu trước đây bạn dùng Mousehop, RoamKey sẽ sao chép cài đặt và chứng chỉ của nó trong lần khởi động đầu tiên, nên các kết nối của bạn vẫn hoạt động."
+      },
+      "free": {
+        "q": "RoamKey có thật sự miễn phí không? Có bản trả phí không?",
+        "a": "RoamKey miễn phí và không có bản trả phí. Mọi tính năng đều nằm trong một bản tải xuống duy nhất, kể cả mã hóa, đồng bộ bảng nhớ tạm và sao chép tệp. Không giới hạn số máy tính và không phải tạo tài khoản. RoamKey là phần mềm tự do theo giấy phép GPL-3.0-or-later."
+      },
+      "clipboard": {
+        "q": "Đồng bộ bảng nhớ tạm sao chép những gì, và tôi có thể loại mật khẩu ra không?",
+        "a": "Nó đồng bộ văn bản thuần, tối đa 4 KiB mỗi lần sao chép, và trên macOS và Windows còn đồng bộ cả tệp và thư mục, vốn chỉ được gửi khi bạn dán. Văn bản dài hơn, hình ảnh và văn bản có định dạng không được đồng bộ. Mỗi chiều có công tắc riêng cho từng máy tính. Trong <strong>Quyền riêng tư của bảng nhớ tạm</strong>, bạn có thể liệt kê các ứng dụng mà nội dung sao chép không bao giờ được chia sẻ, và trên macOS, nội dung sao chép mà trình quản lý mật khẩu đánh dấu là ẩn sẽ tự động bị loại ra."
+      },
+      "discovery": {
+        "q": "Một máy tính không hiện ra. Tôi nên kiểm tra gì?",
+        "a": "Hãy chắc rằng các máy tính ở cùng một mạng và RoamKey đang mở trên từng máy, rồi bấm <strong>Tìm</strong> trên máy tính chính. Tính năng tự tìm cần mDNS (multicast) đi qua được trong mạng, và RoamKey cần mở cổng UDP 4252 trong tường lửa, cùng số cổng đó qua TCP cho tệp. Trên mạng ngăn các thiết bị thấy nhau, chẳng hạn một số mạng Wi-Fi dành cho khách, hãy thêm máy tính theo địa chỉ IP trong <strong>Cài đặt</strong>."
+      },
+      "update": {
+        "q": "Làm sao để cập nhật RoamKey?",
+        "a": "RoamKey chưa tự cập nhật. Hãy tải phiên bản mới, thoát RoamKey, cài phiên bản mới đè lên bản cũ, và làm tương tự trên các máy tính khác. Cài đặt và các kết nối được giữ nguyên. Hãy dùng cùng một phiên bản trên mọi máy tính."
+      },
+      "trust": {
+        "q": "Dùng trên mạng công cộng hoặc mạng dành cho khách có an toàn không?",
+        "a": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng. Việc tự tìm máy dựa vào các thông báo mà bất kỳ thiết bị nào trong mạng cục bộ cũng gửi được; RoamKey hạn chế những gì thiết bị như vậy làm được, nhưng không loại bỏ hoàn toàn rủi ro. Máy tính mới sẽ không nhận được thao tác nhập, văn bản bảng nhớ tạm hay tệp nào cho đến khi bạn bấm <strong>Cho phép</strong>, vì vậy chỉ cho phép những máy tính bạn nhận ra: tên hiển thị trong lời nhắc có thể bị giả mạo. Khi không tránh được mạng không đáng tin, hãy bật <strong>Hỏi trước khi kết nối với máy tính chính</strong> và bấm <strong>Bỏ qua</strong> với những máy tính bạn không biết."
+      }
+    },
+    "contact": "Không thấy câu hỏi của bạn? <a href=\"{issuesUrl}\">Hãy mở một issue trên GitHub</a> hoặc viết thư tới <a href=\"mailto:{email}\">{email}</a>."
+  },
+  "privacy": {
+    "title": "Quyền riêng tư",
+    "lead": "Trang này cho biết trang web roamkey.ai ghi lại những gì về một lượt truy cập. Trang ngắn vì trang web ghi lại rất ít.",
+    "updated": "Cập nhật lần cuối: {updated}.",
+    "who": {
+      "title": "Ai vận hành trang web này",
+      "text": "roamkey.ai do {publisherFull} phát hành. Bạn có thể liên hệ với chúng tôi qua <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "cookies": {
+      "title": "Không cookie, không theo dõi",
+      "text": "Trang web này không đặt cookie. Nó không tải quảng cáo, không dùng công cụ phân tích của bên thứ ba và không có mã theo dõi, nên bạn không thấy biểu ngữ cookie."
+    },
+    "log": {
+      "title": "Máy chủ ghi lại những gì",
+      "text": "Như hầu hết máy chủ web, máy chủ của chúng tôi lưu nhật ký truy cập. Với mỗi yêu cầu, nhật ký ghi lại thời gian, địa chỉ được yêu cầu (kể cả chuỗi truy vấn nếu có), mã trạng thái và kích thước phản hồi, địa chỉ mạng (IP) của bạn, thông tin nhận dạng trình duyệt (User-Agent), địa chỉ trang bạn đến từ đó (Referer) và các ngôn ngữ ưa thích của trình duyệt (Accept-Language). Nhật ký không ghi cookie hay bất kỳ tiêu đề yêu cầu nào khác.",
+      "click": "Khi bạn bấm một nút tải xuống, trang sẽ gửi thêm một yêu cầu đến trang web này để cho biết nút của hệ điều hành nào đã được bấm. Yêu cầu đó không thêm thông tin cá nhân nào: giống mọi yêu cầu khác, nó chỉ để lại một dòng trong cùng nhật ký.",
+      "use": "Chúng tôi dùng nhật ký để đếm lượt truy cập và lượt tải, xem trang nào được đọc và trình thu thập dữ liệu nào ghé qua, và để tìm lỗi. Chúng tôi không dùng nó để xác định bạn là ai, và không bán hay chia sẻ nó cho mục đích quảng cáo.",
+      "keep": "Nhật ký tạo một tệp mới mỗi ngày, và các tệp bị xóa sau 90 ngày, nên một mục được giữ tối đa 91 ngày. Khi nhật ký quá lớn, các tệp cũ hơn sẽ bị xóa sớm hơn."
+    },
+    "storage": {
+      "title": "Những gì được lưu trong trình duyệt của bạn",
+      "text": "Nếu bạn đóng thông báo gợi ý xem trang này bằng ngôn ngữ của bạn, trình duyệt sẽ nhớ điều đó trong bộ nhớ cục bộ (local storage) để thông báo không hiện lại. Đó là một thiết lập duy nhất và không được gửi cho chúng tôi. Không có gì khác được lưu."
+    },
+    "downloads": {
+      "title": "Tải xuống",
+      "text": "Các trình cài đặt được lưu trữ trên GitHub. Khi bạn tải một tệp, trình duyệt của bạn làm việc với GitHub, và áp dụng <a href=\"{githubPrivacyUrl}\">tuyên bố về quyền riêng tư của GitHub</a>. Điều này cũng đúng với các liên kết đến mã nguồn và trình theo dõi lỗi."
+    },
+    "app": {
+      "title": "Ứng dụng RoamKey",
+      "text": "Trang này nói về trang web. Ứng dụng hoạt động trong mạng cục bộ của bạn và không cần tài khoản. Xem <a href=\"{faqUrl}#local\">Có gì rời khỏi mạng cục bộ của tôi không?</a> trong phần hỏi đáp."
+    },
+    "requests": {
+      "title": "Câu hỏi và yêu cầu",
+      "text": "Nếu bạn có câu hỏi về trang này, muốn biết nhật ký lưu gì về địa chỉ của bạn, hoặc muốn xóa nó, hãy viết thư tới <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "changes": {
+      "title": "Thay đổi",
+      "text": "Nếu những gì trang web ghi lại thay đổi, chúng tôi sẽ cập nhật trang này và ngày ở đầu trang."
+    }
+  },
+  "notfound": {
+    "title": "Trang này không tồn tại",
+    "text": "Có thể địa chỉ bị gõ sai, hoặc trang đã được chuyển đi.",
+    "home": "Về trang chủ",
+    "download": "Tải RoamKey",
+    "faq": "Đọc phần hỏi đáp"
+  }
+}

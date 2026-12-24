@@ -1,0 +1,91 @@
+---
+// The download entries. All three systems are in the HTML and work without a
+// script; enhance.ts marks the visitor's system on <html data-os> and the
+// styles make that entry the main button. Meant for a dark background.
+import release from '../data/release.json';
+import { SITE_URL } from '../data/site';
+import { pagePath, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+  /** Leave out the version line and the link to the download page (on the download page itself). */
+  bare?: boolean;
+}
+
+const { tr, bare = false } = Astro.props;
+const downloadPath = pagePath(tr.locale, 'download');
+const shareUrl = new URL(downloadPath, SITE_URL);
+
+const options = [
+  {
+    os: 'macos',
+    name: 'macOS',
+    href: release.assets.macos.url,
+    label: tr.plain('download.button.macos'),
+    needs: tr.plain('download.button.macosNeeds'),
+    beacon: true,
+  },
+  {
+    os: 'windows',
+    name: 'Windows',
+    href: release.assets.windows.url,
+    label: tr.plain('download.button.windows'),
+    needs: tr.plain('download.button.windowsNeeds'),
+    beacon: true,
+  },
+  {
+    os: 'linux',
+    name: 'Linux',
+    href: `${downloadPath}#linux`,
+    label: tr.plain('download.button.linux'),
+    needs: tr.plain('download.button.linuxNeeds'),
+    beacon: false,
+  },
+];
+---
+
+<div class="dl">
+  <ul class="dl-options" aria-label={tr.plain('a11y.downloadOptions')}>
+    {
+      options.map((o) => (
+        <li>
+          <a class="dl-opt" href={o.href} data-os={o.os} data-dl={o.beacon ? o.os : undefined}>
+            <span class="dl-main">{o.label}</span>
+            <span class="dl-short" aria-hidden="true">
+              {o.name}
+            </span>
+            <span class="dl-sub">{o.needs}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  {
+    !bare && (
+      <p class="dl-meta">
+        <span>{tr.plain('download.button.version')}</span>
+        <span class="sep" aria-hidden="true">
+          ·
+        </span>
+        <a href={downloadPath}>{tr.plain('download.button.all')}</a>
+      </p>
+    )
+  }
+
+  <div class="dl-mobile">
+    <p>{tr.plain('download.button.mobile')}</p>
+    <div class="dl-mobile-row">
+      <code>{shareUrl.host + shareUrl.pathname}</code>
+      <button
+        type="button"
+        class="dl-copy"
+        data-copy={shareUrl.href}
+        data-copied={tr.plain('download.button.copied')}
+        hidden
+      >
+        {tr.plain('download.button.copy')}
+      </button>
+    </div>
+  </div>
+</div>

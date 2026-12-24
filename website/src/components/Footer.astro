@@ -1,0 +1,99 @@
+---
+// Publisher, contact, repository, license, privacy (FR-021) and, on every page
+// that is not English, the translation notice with a way to report mistakes
+// (FR-024).
+import { LICENSE_ID, LINKS } from '../data/site';
+import { DEFAULT_LOCALE, LOCALES, pagePath, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+const translated = tr.locale.code !== DEFAULT_LOCALE.code;
+const inEnglish = translated ? tr.plain('nav.inEnglish') : null;
+---
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href={tr.url('home')}>
+          <img src="/favicon.svg" alt="" width="28" height="28" loading="lazy" />
+          <span>{tr.plain('nav.brand')}</span>
+        </a>
+        <p>{tr.plain('footer.tagline')}</p>
+      </div>
+
+      <nav aria-label={tr.plain('a11y.footerNav')}>
+        <h2>{tr.plain('footer.product')}</h2>
+        <ul>
+          <li><a href={tr.url('download')}>{tr.plain('nav.download')}</a></li>
+          <li><a href={tr.url('facts')}>{tr.plain('nav.facts')}</a></li>
+          <li><a href={tr.url('faq')}>{tr.plain('nav.faq')}</a></li>
+          <li>
+            <a href={LINKS.guideUrl}>{tr.plain('nav.guide')}</a>
+            {inEnglish && <span class="badge-en">{inEnglish}</span>}
+          </li>
+        </ul>
+      </nav>
+
+      <div>
+        <h2>{tr.plain('footer.project')}</h2>
+        <ul>
+          <li><a href={LINKS.repoUrl}>{tr.plain('nav.source')}</a></li>
+          <li><a href={LINKS.releasesUrl}>{tr.plain('footer.releases')}</a></li>
+          <li><a href={LINKS.issuesUrl}>{tr.plain('footer.issues')}</a></li>
+          <li><a href={LINKS.noticeUrl}>{tr.plain('footer.notice')}</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2>{tr.plain('footer.site')}</h2>
+        <ul>
+          <li><a href={tr.url('privacy')}>{tr.plain('footer.privacy')}</a></li>
+          <li>
+            <a href={LINKS.licenseUrl}>{tr.plain('footer.license')}: <span class="ltr">{LICENSE_ID}</span></a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <nav class="footer-langs" aria-label={tr.plain('a11y.languageList')}>
+      <h2>{tr.plain('footer.languages')}</h2>
+      <ul>
+        {
+          LOCALES.map((l) => (
+            <li>
+              <a
+                href={pagePath(l, tr.page)}
+                lang={l.hreflang}
+                hreflang={l.hreflang}
+                aria-current={l.code === tr.locale.code ? 'true' : undefined}
+              >
+                {l.name}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class="footer-legal">
+      {
+        translated && (
+          <p class="footer-translation">
+            <Fragment set:html={tr.t('footer.translationNote')} />{' '}
+            <a href={LINKS.issuesUrl}>{tr.plain('footer.translationFeedback')}</a>
+          </p>
+        )
+      }
+      <p>
+        <span>{tr.plain('footer.publisher')}</span>{' '}
+        <span set:html={tr.t('footer.contact')} />
+      </p>
+      <p set:html={tr.t('footer.credits')} />
+      <p>{tr.plain('footer.licenseNote')}</p>
+    </div>
+  </div>
+</footer>

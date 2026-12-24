@@ -10,7 +10,7 @@
 
 ## Technical Context
 
-**Language/Version**: TypeScript 与 Astro 组件；Node 22（本机 v22.22.2）；包管理用 pnpm
+**Language/Version**: TypeScript 与 Astro 组件；包管理用 pnpm。Astro 7.5 要求 Node 22.23.4 以上，而本机系统 Node 是 v22.22.2，所以在 `website/package.json` 里用 `devEngines.runtime` 让 pnpm 在项目内取用 Node 22.24，不改系统 Node（2026-12-24 实施时发现并补记）
 
 **Primary Dependencies**: Astro（静态输出，实施时取当前稳定版并以其官方文档为准）；不引入界面框架、动画库与网页字体
 

@@ -1,0 +1,41 @@
+---
+// The language menu. Every entry leads to the same page in that language, and
+// it is a <details> element, so it works without a script.
+import { LOCALES, pagePath, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+---
+
+<details class="lang" name="header-menu">
+  <summary aria-label={`${tr.plain('nav.language')}: ${tr.locale.name}`}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.500 12 3Z"
+      ></path>
+    </svg>
+    <span class="lang-current">{tr.locale.name}</span>
+  </summary>
+  <div class="lang-panel">
+    <ul>
+      {
+        LOCALES.map((l) => (
+          <li>
+            <a
+              href={pagePath(l, tr.page)}
+              lang={l.hreflang}
+              hreflang={l.hreflang}
+              dir={l.dir}
+              aria-current={l.code === tr.locale.code ? 'true' : undefined}
+            >
+              {l.name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</details>

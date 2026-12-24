@@ -1,0 +1,77 @@
+---
+// Product facts on one page, written to be quoted (US2, scenario 7): what it
+// is, who it is for, systems and limits, version and date, license, price,
+// security, origin, and the day the page last changed.
+import { formatDate, lastModified, type Translator } from '../i18n';
+import SupportTable from './SupportTable.astro';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+const updatedIso = lastModified(tr.locale, 'facts');
+const updated = formatDate(updatedIso, tr.locale);
+
+const before = ['what', 'who', 'systems'];
+const limits = ['x11', 'files', 'clipboard', 'arrange', 'update', 'connect', 'packages'];
+const after = ['version', 'price', 'license', 'security', 'network', 'languages', 'origin', 'publisher'];
+---
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+      <ol>
+        <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+        <li aria-current="page">{tr.plain('nav.facts')}</li>
+      </ol>
+    </nav>
+    <h1>{tr.plain('facts.title')}</h1>
+    <p>{tr.plain('facts.lead')}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap stack-lg">
+    <dl class="facts">
+      {
+        before.map((id) => (
+          <div id={id}>
+            <dt>{tr.plain(`facts.${id}.label`)}</dt>
+            <dd set:html={tr.t(`facts.${id}.text`)} />
+          </div>
+        ))
+      }
+      <div id="limits">
+        <dt>{tr.plain('facts.limits.label')}</dt>
+        <dd>
+          <ul>
+            {limits.map((id) => <li>{tr.plain(`facts.limits.${id}`)}</li>)}
+          </ul>
+        </dd>
+      </div>
+      {
+        after.map((id) => (
+          <div id={id}>
+            <dt>{tr.plain(`facts.${id}.label`)}</dt>
+            <dd set:html={tr.t(`facts.${id}.text`)} />
+          </div>
+        ))
+      }
+      <div id="updated">
+        <dt>{tr.plain('facts.updated.label')}</dt>
+        <dd>
+          <time datetime={updatedIso}>{updated}</time>
+        </dd>
+      </div>
+    </dl>
+
+    <div class="stack" id="support">
+      <h2>{tr.plain('facts.supportTitle')}</h2>
+      <SupportTable tr={tr} />
+      <p class="support-note">{tr.plain('home.support.note')}</p>
+    </div>
+
+    <p class="muted" set:html={tr.t('facts.sources')} />
+  </div>
+</section>

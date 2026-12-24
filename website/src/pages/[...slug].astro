@@ -1,0 +1,44 @@
+---
+// One route for every "language × page": 18 languages × 5 pages, and the
+// "page not found" page of the 17 languages that have an address prefix.
+// The English one is 404.astro, because it has to be /404.html.
+import PageDownload from '../components/PageDownload.astro';
+import PageFacts from '../components/PageFacts.astro';
+import PageFaq from '../components/PageFaq.astro';
+import PageHome from '../components/PageHome.astro';
+import PageNotFound from '../components/PageNotFound.astro';
+import PagePrivacy from '../components/PagePrivacy.astro';
+import { useTranslations } from '../i18n';
+import { LOCALES, PAGES, PAGE_SLUG, type PageId } from '../i18n/locales';
+import Base from '../layouts/Base.astro';
+
+export function getStaticPaths() {
+  const paths: { params: { slug: string | undefined }; props: { locale: string; page: PageId } }[] =
+    [];
+  for (const locale of LOCALES) {
+    for (const page of PAGES) {
+      if (page === 'notfound' && !locale.prefix) continue;
+      const slug = [locale.prefix, PAGE_SLUG[page]].filter(Boolean).join('/');
+      paths.push({ params: { slug: slug || undefined }, props: { locale: locale.code, page } });
+    }
+  }
+  return paths;
+}
+
+interface Props {
+  locale: string;
+  page: PageId;
+}
+
+const { locale, page } = Astro.props;
+const tr = useTranslations(locale, page);
+---
+
+<Base locale={locale} page={page}>
+  {page === 'home' && <PageHome tr={tr} />}
+  {page === 'download' && <PageDownload tr={tr} />}
+  {page === 'facts' && <PageFacts tr={tr} />}
+  {page === 'faq' && <PageFaq tr={tr} />}
+  {page === 'privacy' && <PagePrivacy tr={tr} />}
+  {page === 'notfound' && <PageNotFound tr={tr} />}
+</Base>

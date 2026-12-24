@@ -1,0 +1,457 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand",
+    "nav.faq"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: 키보드와 마우스 하나로 여러 PC를 제어",
+      "description": "macOS, Windows, Linux용 무료 오픈 소스 소프트웨어 KVM. 포인터를 화면 가장자리 밖으로 밀면 다음 PC로 넘어가고, 키보드·클립보드·파일도 함께 이동합니다."
+    },
+    "download": {
+      "title": "RoamKey 다운로드: macOS, Windows, Linux",
+      "description": "RoamKey {version} 받기: Apple 실리콘 macOS와 64비트 Windows용 서명된 설치 파일, Linux 빌드 안내. 무료 오픈 소스입니다."
+    },
+    "facts": {
+      "title": "RoamKey 제품 정보: 기능, 지원 환경, 가격",
+      "description": "RoamKey의 핵심 정보를 한 페이지에: 지원 OS와 제한 사항, 현재 버전, 라이선스, 가격, 보안, 그리고 바탕이 된 프로젝트."
+    },
+    "faq": {
+      "title": "RoamKey FAQ: Wi-Fi, 암호화, Linux, 보조 키",
+      "description": "RoamKey 자주 묻는 질문: Wi-Fi와 지연, 암호화, 네트워크 밖으로 나가는 데이터, Wayland와 X11, 절전과 재시작, 보조 키, 다중 모니터."
+    },
+    "privacy": {
+      "title": "roamkey.ai 개인정보 처리 안내",
+      "description": "RoamKey 웹사이트가 방문 시 기록하는 정보와 보관 기간 안내. 쿠키, 광고, 제3자 추적은 사용하지 않습니다."
+    },
+    "notfound": {
+      "title": "roamkey.ai에서 페이지를 찾을 수 없음",
+      "description": "roamkey.ai에 없는 주소입니다. 홈, 다운로드 페이지 또는 FAQ로 이동하세요."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "홈",
+    "download": "다운로드",
+    "facts": "제품 정보",
+    "faq": "FAQ",
+    "guide": "가이드",
+    "source": "소스 코드",
+    "menu": "메뉴",
+    "language": "언어",
+    "inEnglish": "영어"
+  },
+  "footer": {
+    "tagline": "키보드와 마우스 하나로 책상 위 모든 PC를.",
+    "product": "제품",
+    "project": "프로젝트",
+    "site": "이 사이트",
+    "languages": "언어",
+    "issues": "문제 신고",
+    "releases": "모든 릴리스",
+    "license": "라이선스",
+    "notice": "저작자 표시",
+    "privacy": "개인정보 처리",
+    "publisher": "발행: {publisherFull}.",
+    "contact": "문의: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey는 <a href=\"{mousehopUrl}\">Mousehop</a>을 수정한 버전이며, Mousehop은 <a href=\"{lanMouseUrl}\">lan-mouse</a>의 포크입니다. 두 프로젝트와는 제휴 관계가 없습니다.",
+    "licenseNote": "RoamKey는 GNU General Public License 버전 3 이상에 따른 자유 소프트웨어입니다. 어떠한 보증도 제공되지 않습니다.",
+    "translationNote": "이 페이지는 AI의 도움을 받아 번역되었으며 원어민의 검수를 거치지 않았습니다. <a href=\"{englishUrl}\">영어 버전</a>과 내용이 다를 경우 영어 버전이 우선합니다.",
+    "translationFeedback": "번역에서 잘못된 부분을 발견하셨나요? 알려 주세요"
+  },
+  "hint": {
+    "message": "이 페이지는 한국어로도 볼 수 있습니다.",
+    "dismiss": "이 안내 닫기"
+  },
+  "a11y": {
+    "skip": "본문으로 건너뛰기",
+    "mainNav": "주요 내비게이션",
+    "footerNav": "푸터 내비게이션",
+    "breadcrumb": "현재 위치",
+    "languageList": "다른 언어로 보기",
+    "logoAlt": "RoamKey 아이콘: 두 대의 PC 사이에서 둘로 나뉜 키캡, 그 경계를 넘어가는 포인터",
+    "downloadOptions": "다운로드 옵션",
+    "supportYes": "지원",
+    "supportLimited": "제한적으로 지원",
+    "supportNo": "지원 안 함"
+  },
+  "home": {
+    "hero": {
+      "title": "키보드와 마우스 하나로 책상 위 모든 PC를.",
+      "lead": "포인터를 한 화면의 가장자리 밖으로 밀면 다음 PC로 넘어갑니다. 키보드, 클립보드, 파일도 함께 이동합니다.",
+      "free": "무료",
+      "open": "오픈 소스",
+      "local": "로컬 네트워크에서만 동작",
+      "how": "사용 방법 보기",
+      "imageAlt": "포인터가 가운데 Mac을 벗어나 오른쪽 Windows PC로 들어가 글자를 입력하고, 다시 왼쪽 MacBook으로 돌아옵니다. 모두 키보드와 마우스 하나로 이루어집니다"
+    },
+    "steps": {
+      "title": "첫 이동까지 세 단계",
+      "lead": "클릭, 허용, 끝.",
+      "s1": "모든 PC에서 RoamKey를 엽니다.",
+      "s2": "키보드와 마우스가 있는 PC에서 <strong>이 PC를 메인 PC로 설정</strong>을 클릭합니다.",
+      "s3": "나머지 PC는 자동으로 나타납니다. 아는 PC마다 <strong>허용</strong>을 클릭하세요.",
+      "note": "IP 주소도, 설정 파일도, 계정도 필요 없습니다.",
+      "link": "시작하기",
+      "imageAlt": "이 PC를 메인 PC로 설정을 클릭한 뒤, 발견된 PC 두 대에서 허용을 클릭하면 연결된 타일로 표시됩니다"
+    },
+    "features": {
+      "title": "이런 일을 할 수 있습니다",
+      "arrange": {
+        "title": "책상 위 배치 그대로",
+        "text": "타일을 드래그해 실제 PC 위치와 똑같이 맞추세요. 대수 제한도, 방향 제한도 없고, 포인터는 여러 대를 연달아 넘어갈 수 있습니다. 각 타일에는 그 PC의 바탕화면이 표시되어 헷갈릴 일이 없습니다.",
+        "link": "PC 배치하기",
+        "imageAlt": "캔버스에서 PC 타일을 다른 쪽으로 드래그하면 놓일 위치가 점선으로 표시됩니다"
+      },
+      "clipboard": {
+        "title": "여기서 복사, 저기서 붙여넣기",
+        "text": "한 PC에서 텍스트를 복사해 다음 PC에 붙여넣으세요. OS가 달라도 됩니다. 암호 관리자는 제외할 수 있고, 방향마다 따로 켜고 끌 수 있습니다.",
+        "link": "클립보드 동기화",
+        "imageAlt": "Mac에서 복사한 텍스트를 Windows PC의 창에 붙여넣는 모습"
+      },
+      "files": {
+        "title": "붙여넣으면 파일이 도착",
+        "text": "파일이나 폴더를 복사하고, 다른 PC로 넘어가서 붙여넣으면 됩니다. 파일은 붙여넣는 순간에만 암호화되어 전송되며, 로컬 네트워크 밖으로 나가지 않습니다.",
+        "link": "파일 복사",
+        "imageAlt": "한 Mac에서 복사한 파일 두 개가 붙여넣기 후 다른 Mac의 폴더에 나타납니다"
+      },
+      "handover": {
+        "title": "자리를 옮겨도 배치는 그대로",
+        "text": "오늘은 노트북 앞에 앉으시나요? 그 PC에서 <strong>대신 이 PC를 메인 PC로 설정</strong>을 클릭하세요. 메인 PC 역할을 넘겨받고, 배치는 그대로 유지됩니다.",
+        "link": "메인 PC 바꾸기",
+        "imageAlt": "서브 PC가 클릭 한 번으로 메인 PC가 되고 같은 배치가 표시됩니다"
+      },
+      "languages": {
+        "title": "18개 언어 지원",
+        "text": "인터페이스 전체가 한 번에 바뀌며, 오른쪽에서 왼쪽으로 쓰는 아랍어도 지원하고, 라이트·다크 모드를 따릅니다.",
+        "link": "언어",
+        "imageAlt": "메인 PC 창이 여러 언어로 바뀌다가 다크 모드로 전환됩니다"
+      },
+      "mediaNote": "이 애니메이션 속 RoamKey 창은 샘플 데이터를 넣은 실제 인터페이스입니다. 바탕화면과 다른 앱은 일러스트입니다."
+    },
+    "more": {
+      "title": "이것도 들어 있습니다",
+      "encrypted": {
+        "title": "암호화",
+        "text": "입력은 DTLS, 파일은 TLS로 보호하며, PC마다 인증서가 있습니다."
+      },
+      "allow": {
+        "title": "연결은 직접 결정",
+        "text": "메인 PC에 참여하려는 PC는 <strong>허용</strong>을 클릭하기 전까지 아무것도 받지 못합니다."
+      },
+      "login": {
+        "title": "항상 준비 완료",
+        "text": "로그인할 때 시작되어 메뉴 막대나 트레이에 머뭅니다."
+      },
+      "command": {
+        "title": "⌘를 Ctrl처럼",
+        "text": "선택 사항입니다. Mac 키보드로 Windows나 Linux를 제어할 때 씁니다."
+      },
+      "modifier": {
+        "title": "실수로 넘어가지 않게",
+        "text": "원하면 키를 누르고 있을 때만 넘어가도록 설정할 수 있습니다."
+      },
+      "cli": {
+        "title": "명령줄과 데몬",
+        "text": "창 없이 실행하거나 스크립트로 제어할 수 있습니다."
+      }
+    },
+    "free": {
+      "title": "모든 기능이 무료",
+      "lead": "RoamKey는 단일 에디션이며, 그 에디션에 모든 기능이 들어 있습니다.",
+      "tier": {
+        "title": "유료 등급 없음",
+        "text": "Pro 버전도, 잠금 해제할 기능도 없습니다. 다운로드한 파일에 RoamKey의 모든 기능이 들어 있습니다."
+      },
+      "computers": {
+        "title": "PC 대수 제한 없음",
+        "text": "가지고 계신 PC를 몇 대든 연결하고 배치할 수 있습니다. 제한이 없습니다."
+      },
+      "included": {
+        "title": "암호화와 클립보드 기본 포함",
+        "text": "암호화, 클립보드 동기화, 파일 복사는 모두 RoamKey에 포함되어 있습니다. 추가 비용은 없습니다."
+      },
+      "account": {
+        "title": "계정 불필요",
+        "text": "가입할 것도, 입력할 라이선스 키도 없습니다. 설치하고 바로 시작하세요."
+      },
+      "source": "RoamKey는 GPL-3.0-or-later 라이선스에 따른 자유 소프트웨어입니다. 소스 코드를 읽고, 직접 빌드하고, 수정할 수 있습니다."
+    },
+    "support": {
+      "title": "OS별 지원 현황",
+      "caption": "macOS, Windows, Linux에서 RoamKey가 지원하는 기능",
+      "feature": "기능",
+      "row": {
+        "control": "다른 PC 제어",
+        "controlled": "다른 PC에서 제어받기",
+        "clipboard": "클립보드 텍스트",
+        "files": "파일 복사 및 드래그",
+        "arrange": "여러 PC 배치"
+      },
+      "cell": {
+        "yes": "예",
+        "waylandNotX11": "Wayland만 지원, X11은 미지원",
+        "waylandAndX11": "Wayland와 X11",
+        "filesWindows": "신규 기능, 테스트 필요",
+        "notYet": "아직 미지원",
+        "notTested": "아직 테스트 안 됨"
+      },
+      "note": "클립보드 동기화는 한 번에 최대 4 KiB의 일반 텍스트와 파일을 지원합니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다.",
+      "link": "가이드의 OS 지원 안내"
+    },
+    "faq": {
+      "title": "자주 묻는 질문",
+      "all": "모든 질문과 답변"
+    },
+    "credits": {
+      "title": "크레디트 및 라이선스",
+      "text": "RoamKey는 Jon Kinney와 기여자들의 <a href=\"{mousehopUrl}\">Mousehop</a>을 <strong>수정한 버전</strong>이며, Mousehop은 Ferdinand Schober와 기여자들의 <a href=\"{lanMouseUrl}\">lan-mouse</a>를 포크한 프로젝트입니다. 이분들의 작업 덕분에 RoamKey가 존재합니다. 감사드립니다. RoamKey는 2026년 12월부터 수정되었으며 두 프로젝트와 제휴하거나 보증을 받은 관계가 아니고, 두 프로젝트에 연결할 수도 없습니다. 전체 저작자 표시는 <a href=\"{noticeUrl}\">NOTICE</a>에 있으며, 커밋 기록에는 원래의 모든 커밋과 작성자가 그대로 남아 있습니다.",
+      "license": "RoamKey는 바탕이 된 프로젝트들과 마찬가지로 <a href=\"{licenseUrl}\">GNU General Public License 버전 3 이상</a>에 따른 자유 소프트웨어입니다. 어떠한 보증도 제공되지 않습니다.",
+      "source": "GitHub의 소스 코드"
+    },
+    "cta": {
+      "title": "내 책상에서 직접 써 보세요",
+      "text": "두 대의 PC에 RoamKey를 설치하고 포인터를 밀어 보세요."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "macOS용 다운로드",
+      "windows": "Windows용 다운로드",
+      "linux": "Linux용 빌드",
+      "macosNeeds": "Apple 실리콘, macOS 15 이상",
+      "windowsNeeds": "64비트 Windows 10 이상",
+      "linuxNeeds": "소스에서 빌드, GTK 4와 libadwaita 필요",
+      "version": "버전 {version}, {date} 출시",
+      "all": "모든 다운로드와 설치 안내",
+      "mobile": "RoamKey는 데스크톱 소프트웨어입니다. PC에서 다음 주소를 열어 다운로드하세요:",
+      "copy": "링크 복사",
+      "copied": "링크를 복사했습니다"
+    },
+    "title": "RoamKey 다운로드",
+    "lead": "버전 {version}, {date} 출시. 무료 오픈 소스입니다. 모든 PC에서 같은 버전을 사용하세요.",
+    "table": {
+      "file": "파일",
+      "version": "버전",
+      "released": "출시일",
+      "needs": "필요 환경",
+      "size": "크기"
+    },
+    "macos": {
+      "install": "<code>.dmg</code>를 열고 RoamKey를 응용 프로그램 폴더로 드래그하세요.",
+      "signed": "이 앱은 Developer ID로 서명되고 Apple의 공증을 받았으므로, macOS가 확인되지 않은 개발자의 앱에 표시하는 경고 없이 열립니다.",
+      "permissions": "처음 실행하면 macOS에서 손쉬운 사용과 입력 모니터링을 허용해야 합니다. <strong>RoamKey 준비하기</strong> 창에 두 항목이 각각 <strong>설정 열기</strong> 버튼과 함께 표시되며, 허용하면 RoamKey가 자동으로 다시 시작됩니다. 손쉬운 사용만 허용해도 RoamKey는 동작합니다.",
+      "menubar": "RoamKey는 Dock 아이콘 없이 메뉴 막대 앱으로 실행됩니다. 메뉴 막대 항목에서 창을 열거나 종료할 수 있습니다.",
+      "intel": "Intel Mac에서는 소스에서 RoamKey를 빌드하세요."
+    },
+    "windows": {
+      "install": "설치 프로그램을 실행하세요. 현재 사용자용으로 설치되며 관리자 권한이 필요 없습니다.",
+      "signed": "설치 프로그램에는 디지털 서명이 되어 있습니다.",
+      "firewall": "처음 실행할 때 Windows 방화벽에 RoamKey 규칙이 아직 없으면, RoamKey가 관리자 확인을 한 번 요청하고 규칙을 추가합니다. 거부한 경우에는 나중에 관리자 권한 프롬프트에서 <code>roamkey firewall</code>을 실행해 규칙을 추가할 수 있습니다.",
+      "tray": "창을 닫아도 RoamKey는 종료되지 않습니다. 알림 영역에 남아 계속 입력을 공유하며, 종료하려면 아이콘을 마우스 오른쪽 버튼으로 클릭하고 <strong>RoamKey 종료</strong>를 선택하세요."
+    },
+    "linux": {
+      "lead": "아직 Linux 패키지는 없습니다. 소스에서 RoamKey를 빌드하세요. <a href=\"{rustUrl}\">Rust</a>, GTK 4, libadwaita가 필요합니다.",
+      "deps": "의존성을 설치합니다(Debian, Ubuntu):",
+      "build": "그런 다음 RoamKey를 빌드하고 설치합니다:",
+      "other": "Arch, Fedora, Nix는 <a href=\"{guideBuildUrl}\">가이드의 빌드 안내</a>를 참고하세요.",
+      "limits": "Linux에서 RoamKey는 Wayland에서 다른 PC를 제어할 수 있고, Wayland와 X11에서 제어받을 수 있습니다. Linux에서는 아직 파일 복사를 지원하지 않습니다."
+    },
+    "source": {
+      "title": "macOS 또는 Windows에서 빌드하기",
+      "macos": "macOS에서 <a href=\"{rustUrl}\">Rust</a>와 Homebrew가 설치되어 있다면:",
+      "windows": "Windows에서는 먼저 GTK를 빌드해야 합니다. 절차는 <a href=\"{guideBuildUrl}\">가이드</a>에 있습니다."
+    },
+    "start": {
+      "title": "설치한 후에",
+      "text": "모든 PC에서 RoamKey를 열고, 키보드와 마우스가 있는 PC에서 <strong>이 PC를 메인 PC로 설정</strong>을 클릭한 다음, 아는 PC마다 <strong>허용</strong>을 클릭하세요. <a href=\"{homeUrl}#start\">세 단계 보기</a>.",
+      "sameVersion": "모든 PC에서 같은 버전을 사용하세요. RoamKey는 Mousehop 및 lan-mouse에 연결되지 않습니다.",
+      "warning": "RoamKey는 신뢰할 수 있는 네트워크에서만 사용하고, 아는 PC만 허용하세요.",
+      "warningLink": "무엇을 막아 주고, 무엇은 막지 못하는지"
+    },
+    "upgrade": {
+      "title": "업그레이드",
+      "text": "RoamKey는 아직 스스로 업데이트하지 않습니다. RoamKey를 종료하고 이전 버전 위에 새 버전을 설치한 다음, 다른 PC에서도 똑같이 하세요. 설정과 연결은 유지됩니다."
+    },
+    "network": {
+      "title": "네트워크와 방화벽",
+      "text": "PC는 mDNS를 사용해 로컬 네트워크에서 서로를 자동으로 찾습니다. RoamKey는 키보드와 마우스에 UDP 포트 4252를, 파일에는 같은 번호의 TCP 포트를 사용합니다. PC가 나타나지 않으면 방화벽에서 이 포트가 허용되어 있는지 확인하세요."
+    },
+    "verify": {
+      "title": "체크섬과 이전 버전",
+      "text": "이 버전의 SHA-256 체크섬은 위의 각 설치 파일 옆과 <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>에 있습니다. 이전 버전은 <a href=\"{releasesUrl}\">릴리스 페이지</a>에서 받을 수 있습니다."
+    }
+  },
+  "facts": {
+    "title": "RoamKey 제품 정보",
+    "lead": "RoamKey가 무엇이고 무엇을 하는지, README와 가이드에 맞춰 한 페이지에 정리했습니다. 마지막 업데이트: {updated}.",
+    "what": {
+      "label": "RoamKey란",
+      "text": "RoamKey는 무료 오픈 소스 소프트웨어 KVM입니다. 로컬 네트워크를 통해 책상 위 여러 PC가 키보드와 마우스 하나를 함께 씁니다. 포인터를 화면 가장자리 밖으로 밀면 다음 PC로 넘어가고, 키보드는 물론 클립보드 텍스트와 파일도 따라갑니다."
+    },
+    "who": {
+      "label": "이런 분께",
+      "text": "한 책상에서 PC를 두 대 이상 쓰는 분, 예를 들어 Mac과 Windows PC, 또는 데스크톱과 노트북을 함께 쓰면서 키보드와 마우스 하나로 모두 다루고 싶은 분."
+    },
+    "systems": {
+      "label": "지원 OS",
+      "text": "Apple 실리콘의 macOS 15 이상과 64비트 Windows 10 이상은 설치 파일이 제공되며, Linux는 소스에서 빌드합니다. Linux에서는 GNOME 45 이상, KDE Plasma 6.1 이상, 그리고 Sway 1.8 이상, Hyprland, Wayfire를 비롯한 대부분의 wlroots 기반 컴포지터를 지원합니다."
+    },
+    "limits": {
+      "label": "알려진 제한 사항",
+      "x11": "X11을 쓰는 Linux는 제어받을 수만 있고 다른 PC를 제어할 수는 없습니다.",
+      "files": "파일 복사와 드래그는 macOS와 Windows에서 동작합니다. Windows에서는 신규 기능이라 테스트가 더 필요하며, Linux는 아직 지원하지 않습니다.",
+      "clipboard": "클립보드 동기화는 한 번에 최대 4 KiB의 일반 텍스트와 파일을 지원합니다. 그보다 긴 텍스트는 전송되지 않습니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다.",
+      "arrange": "여러 PC 배치는 아직 Linux에서 테스트되지 않았습니다.",
+      "update": "RoamKey는 스스로 업데이트하지 않습니다. 새 버전은 직접 설치해야 합니다.",
+      "connect": "모든 PC에서 같은 버전을 실행해야 합니다. RoamKey는 Mousehop 및 lan-mouse에 연결되지 않습니다.",
+      "packages": "아직 Linux 패키지와 Intel Mac용 설치 파일은 없습니다. 둘 다 소스에서 빌드해야 합니다."
+    },
+    "version": {
+      "label": "현재 버전",
+      "text": "{version}, {date} 출시."
+    },
+    "license": {
+      "label": "라이선스",
+      "text": "GNU General Public License 버전 3 이상(GPL-3.0-or-later). 소스 코드는 <a href=\"{repoUrl}\">GitHub</a>에 공개되어 있습니다."
+    },
+    "price": {
+      "label": "가격",
+      "text": "무료. 유료 등급도, PC 대수 제한도, 계정도 없습니다."
+    },
+    "security": {
+      "label": "보안",
+      "text": "키보드와 마우스 입력은 DTLS로, 파일은 TLS로 암호화되며, PC마다 고유한 인증서가 있습니다. 새로 발견된 PC는 메인 PC에서 <strong>허용</strong>을 클릭하기 전까지 아무것도 받지 못하며, IP 주소로 직접 추가한 PC에는 확인을 묻지 않습니다. 아직 어떤 메인 PC에도 참여한 적 없는 PC는 보이는 메인 PC가 하나뿐이면 스스로 그곳에 참여합니다. 로컬 네트워크의 알림은 인증되지 않으므로 RoamKey는 신뢰할 수 있는 네트워크에서만 사용해야 합니다."
+    },
+    "network": {
+      "label": "네트워크",
+      "text": "로컬 네트워크 전용이며 중간에 서버가 없습니다. PC는 mDNS로 서로를 찾고, 메인 PC와 그 PC가 제어하는 각 PC가 직접 연결됩니다. 기본 포트는 4252이며 입력은 UDP, 파일은 TCP를 사용합니다."
+    },
+    "languages": {
+      "label": "인터페이스 언어",
+      "text": "18개 언어: 영어, 중국어 간체, 중국어 번체, 스페인어, 아랍어, 인도네시아어, 브라질 포르투갈어, 프랑스어, 일본어, 러시아어, 독일어, 이탈리아어, 네덜란드어, 폴란드어, 튀르키예어, 베트남어, 한국어, 힌디어."
+    },
+    "origin": {
+      "label": "바탕이 된 프로젝트",
+      "text": "RoamKey는 Jon Kinney와 기여자들의 <a href=\"{mousehopUrl}\">Mousehop</a>을 수정한 버전이며, Mousehop은 Ferdinand Schober와 기여자들의 <a href=\"{lanMouseUrl}\">lan-mouse</a>를 포크한 프로젝트입니다. 2026년 12월부터 수정되었으며, 두 프로젝트와 제휴하거나 보증을 받은 관계가 아니고, 두 프로젝트에 연결할 수도 없습니다."
+    },
+    "publisher": {
+      "label": "발행처",
+      "text": "{publisherFull}. 문의: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "페이지 마지막 업데이트"
+    },
+    "supportTitle": "OS별 지원 현황",
+    "sources": "출처: 공개 저장소의 <a href=\"{repoUrl}\">README</a>와 <a href=\"{guideUrl}\">가이드</a>."
+  },
+  "faq": {
+    "title": "자주 묻는 질문",
+    "lead": "가이드에서 추린 짧은 답변입니다. 답변 아래 링크에서 자세한 내용을 볼 수 있습니다.",
+    "guideLink": "가이드의 자세한 내용",
+    "items": {
+      "network": {
+        "q": "Wi-Fi에서도 되나요? 지연이 느껴질까요?",
+        "a": "RoamKey는 유선이든 Wi-Fi든 모든 로컬 네트워크에서 동작합니다. 체감 속도는 네트워크에 따라 달라서 구체적인 수치는 제시하지 않습니다. 한 PC에 유선과 Wi-Fi로 모두 닿을 수 있으면, RoamKey는 기본적으로 지연 시간이 가장 짧은 주소를 사용하며, 설정의 <strong>연결 주소</strong>에서 각 주소의 측정된 지연 시간을 볼 수 있습니다."
+      },
+      "encryption": {
+        "q": "연결은 암호화되나요?",
+        "a": "네. 키보드와 마우스 입력은 DTLS로, 파일은 TLS로 전송되며, PC마다 고유한 인증서가 있습니다. 메인 PC가 자신에게 참여한 PC에 연결할 때는 인증서 지문이 그 PC가 알린 지문과 같은지 확인하고, 다르면 연결을 닫습니다. 현재 타이밍 부채널 공격에 대한 방어책은 없습니다."
+      },
+      "local": {
+        "q": "로컬 네트워크 밖으로 나가는 데이터가 있나요?",
+        "a": "RoamKey는 로컬 네트워크에서만 동작합니다. PC들은 그 안에서 서로를 찾아 중간에 어떤 서버도 거치지 않고 연결하며, 로그인할 계정도 없습니다. 키보드와 마우스 입력, 클립보드 텍스트, 파일은 암호화되어 PC 사이에서 전달됩니다. 서브 PC 두 대 사이에서는 메인 PC를 거쳐 전달됩니다. 같은 네트워크의 다른 기기는 각 PC의 알림을 볼 수 있습니다. 알림에는 PC의 이름과 주소, 시스템과 역할, 인증서 지문, 바탕화면의 평균 색상 40개가 들어 있습니다."
+      },
+      "linux": {
+        "q": "Linux에서도 되나요? Wayland와 X11은요?",
+        "a": "Wayland에서는 Linux PC가 다른 PC를 제어할 수도, 제어받을 수도 있습니다. GNOME 45 이상, KDE Plasma 6.1 이상, 그리고 Sway, Hyprland, Wayfire 같은 대부분의 wlroots 기반 컴포지터를 지원합니다. X11에서는 제어받을 수만 있고 메인 PC가 될 수는 없습니다. 아직 Linux 패키지가 없으므로 RoamKey를 소스에서 빌드해야 합니다. Linux에서는 아직 파일 복사를 지원하지 않으며, 여러 PC 배치도 테스트되지 않았습니다."
+      },
+      "sleep": {
+        "q": "PC가 절전 모드에 들어가거나 재시작되면 어떻게 되나요?",
+        "a": "허용한 PC는 자동으로 다시 연결됩니다. 메인 PC가 종료되거나 절전 모드에 들어가면 서브 PC에는 <strong>메인 PC가 오프라인입니다</strong>라고 표시되고, 메인 PC가 돌아오면 스스로 복구됩니다. RoamKey는 로그인할 때 백그라운드에서 시작되므로, 제어받기만 하는 PC는 재시작 후 아무도 앱을 열지 않아도 다시 준비됩니다. Mac이 다른 PC를 제어하는 동안에는 RoamKey가 macOS의 화면 보호기 시작과 디스플레이 끄기를 막습니다. 현재 버전에는 예외가 하나 있습니다. PC가 다른 네트워크로 바뀌거나 돌아온 뒤에는 스스로 다시 연결되지 않을 수 있습니다. 그 PC에서 RoamKey를 종료한 다음 다시 여세요."
+      },
+      "modifiers": {
+        "q": "Mac과 Windows 또는 Linux 사이에서 보조 키는 어떻게 처리되나요?",
+        "a": "Mac에서 Windows나 Linux가 실행되는 PC에 대해 <strong>Command를 Control로 사용</strong>을 켤 수 있습니다. 그러면 Command+C, V, A, Z가 그쪽에는 Ctrl+C, V, A, Z로 전달되고, 실제 Control 키는 그대로 Control로 동작합니다. <strong>보조 키를 눌러야 이동</strong>을 켜면 선택한 키를 누르고 있는 동안에만 포인터가 가장자리를 넘어갑니다. 해제 단축키는 기본값이 <kbd>Ctrl + Shift + Alt + Super</kbd>이며, 키보드와 마우스를 메인 PC로 되돌립니다."
+      },
+      "monitors": {
+        "q": "모니터가 여러 대여도 되나요? PC는 어디에 둘 수 있나요?",
+        "a": "모니터가 여러 대인 PC도 타일 하나로 취급되며, 포인터는 전체 데스크톱의 바깥쪽 가장자리에서 넘어갑니다. 메인 PC에서 타일을 드래그해 책상 위 배치와 맞추면 됩니다. PC 대수와 방향에 제한이 없고, 포인터는 여러 대를 연달아 넘어갈 수 있습니다. 가장자리를 맞댄 두 타일은 이웃으로 간주되며, 모서리끼리는 연결되지 않습니다. 중간에 있는 PC가 오프라인이면 포인터는 그 PC를 건너뛰어 온라인인 다음 PC로 갑니다."
+      },
+      "related": {
+        "q": "RoamKey는 Mousehop, lan-mouse와 어떤 관계인가요?",
+        "a": "RoamKey는 Jon Kinney와 기여자들의 Mousehop을 수정한 버전이며, Mousehop은 Ferdinand Schober와 기여자들의 lan-mouse를 포크한 프로젝트입니다. 이분들의 작업 덕분에 RoamKey가 존재하며, 두 프로젝트와 제휴하거나 보증을 받은 관계는 아닙니다. RoamKey는 Mousehop이나 lan-mouse에 연결할 수 없으므로 모든 PC에 RoamKey를 설치하세요. 이전에 Mousehop을 사용하셨다면 RoamKey가 처음 시작할 때 설정과 인증서를 복사하므로 기존 연결이 그대로 동작합니다."
+      },
+      "free": {
+        "q": "RoamKey는 정말 무료인가요? 유료 버전이 있나요?",
+        "a": "무료이며 유료 버전은 없습니다. 암호화, 클립보드 동기화, 파일 복사를 포함한 모든 기능이 하나의 다운로드에 들어 있습니다. PC 대수 제한도, 만들어야 할 계정도 없습니다. RoamKey는 GPL-3.0-or-later 라이선스에 따른 자유 소프트웨어입니다."
+      },
+      "clipboard": {
+        "q": "클립보드 동기화는 무엇을 복사하나요? 암호는 제외할 수 있나요?",
+        "a": "일반 텍스트는 한 번에 최대 4 KiB까지 동기화하고, macOS와 Windows에서는 파일과 폴더도 동기화합니다. 파일과 폴더는 붙여넣을 때만 전송됩니다. 그보다 긴 텍스트, 이미지, 서식 있는 텍스트는 동기화되지 않습니다. PC마다 방향별로 따로 켜고 끌 수 있습니다. <strong>클립보드 개인정보 보호</strong>에서 복사한 내용을 공유하지 않을 앱을 목록으로 지정할 수 있고, macOS에서는 암호 관리자가 숨김 처리한 복사 내용이 자동으로 제외됩니다."
+      },
+      "discovery": {
+        "q": "PC가 나타나지 않습니다. 무엇을 확인해야 하나요?",
+        "a": "PC들이 같은 네트워크에 있고 각 PC에서 RoamKey가 열려 있는지 확인한 다음, 메인 PC에서 <strong>찾기</strong>를 누르세요. 자동 검색에는 네트워크에서 mDNS(멀티캐스트)가 통과되어야 하고, RoamKey에는 방화벽에서 UDP 포트 4252와, 파일용으로 같은 번호의 TCP 포트가 열려 있어야 합니다. 일부 게스트 Wi-Fi처럼 기기끼리 서로 보이지 않게 하는 네트워크에서는 <strong>설정</strong>에서 IP 주소로 PC를 추가하세요."
+      },
+      "update": {
+        "q": "RoamKey는 어떻게 업데이트하나요?",
+        "a": "RoamKey는 아직 스스로 업데이트하지 않습니다. 새 버전을 다운로드하고 RoamKey를 종료한 뒤 이전 버전 위에 새 버전을 설치하고, 다른 PC에서도 똑같이 하세요. 설정과 연결은 유지됩니다. 모든 PC에서 같은 버전을 사용하세요."
+      },
+      "trust": {
+        "q": "공용 네트워크나 게스트 네트워크에서도 안전한가요?",
+        "a": "RoamKey는 신뢰할 수 있는 네트워크에서만 사용하세요. 검색은 로컬 네트워크의 어떤 기기든 보낼 수 있는 알림에 의존합니다. RoamKey는 그런 기기가 할 수 있는 일을 제한하지만 위험을 완전히 없애지는 못합니다. 새 PC는 <strong>허용</strong>을 클릭하기 전까지 입력도, 클립보드 텍스트도, 파일도 받지 못하므로 아는 PC만 허용하세요. 확인 창에 표시되는 이름은 위조될 수 있습니다. 신뢰할 수 없는 네트워크를 피할 수 없다면 <strong>메인 PC에 연결하기 전에 확인</strong>을 켜고, 모르는 PC에는 <strong>무시</strong>를 누르세요."
+      }
+    },
+    "contact": "찾는 질문이 없나요? <a href=\"{issuesUrl}\">GitHub에서 이슈를 열거나</a> <a href=\"mailto:{email}\">{email}</a>로 문의해 주세요."
+  },
+  "privacy": {
+    "title": "개인정보 처리",
+    "lead": "이 페이지는 roamkey.ai 웹사이트가 방문에 대해 기록하는 정보를 설명합니다. 기록하는 정보가 적어서 내용도 짧습니다.",
+    "updated": "마지막 업데이트: {updated}.",
+    "who": {
+      "title": "사이트 운영 주체",
+      "text": "roamkey.ai는 {publisherFull}에서 발행합니다. <a href=\"mailto:{email}\">{email}</a>로 문의하실 수 있습니다."
+    },
+    "cookies": {
+      "title": "쿠키도, 추적도 없습니다",
+      "text": "이 사이트는 쿠키를 설정하지 않습니다. 광고, 제3자 분석, 추적 스크립트도 불러오지 않으므로 쿠키 배너가 표시되지 않습니다."
+    },
+    "log": {
+      "title": "서버가 기록하는 정보",
+      "text": "대부분의 웹 서버와 마찬가지로 이 서버도 접속 로그를 남깁니다. 요청마다 시간, 요청된 주소(쿼리 문자열 포함), 상태 코드와 응답 크기, 사용자의 네트워크(IP) 주소, 브라우저 식별 정보(User-Agent), 이전 페이지의 주소(Referer), 브라우저의 선호 언어(Accept-Language)를 기록합니다. 쿠키나 그 밖의 요청 헤더는 기록하지 않습니다.",
+      "click": "다운로드 버튼을 클릭하면 페이지가 어느 OS의 버튼이 클릭되었는지 알리는 요청을 이 사이트로 한 번 더 보냅니다. 개인 정보는 추가되지 않으며, 다른 요청과 마찬가지로 같은 로그에 한 줄이 남을 뿐입니다.",
+      "use": "로그는 방문 수와 다운로드 수를 세고, 어떤 페이지가 읽히는지와 어떤 크롤러가 오는지 확인하고, 오류를 찾는 데 사용합니다. 사용자가 누구인지 알아내는 데는 사용하지 않으며, 판매하거나 광고 목적으로 공유하지도 않습니다.",
+      "keep": "로그는 매일 새 파일로 시작하며 파일은 90일 후 삭제되므로, 항목은 최대 91일간 보관됩니다. 로그가 커지면 오래된 파일은 더 일찍 삭제됩니다."
+    },
+    "storage": {
+      "title": "브라우저에 저장되는 정보",
+      "text": "이 페이지를 사용자의 언어로 볼 수 있다고 알리는 안내를 닫으면, 안내가 계속 닫혀 있도록 브라우저가 로컬 스토리지에 그 사실을 기억합니다. 설정 하나뿐이며 저희에게 전송되지 않습니다. 그 밖에 저장되는 것은 없습니다."
+    },
+    "downloads": {
+      "title": "다운로드",
+      "text": "설치 파일은 GitHub에서 호스팅합니다. 다운로드하면 브라우저가 GitHub와 통신하며, <a href=\"{githubPrivacyUrl}\">GitHub의 개인정보 처리방침</a>이 적용됩니다. 소스 코드와 이슈 트래커 링크도 마찬가지입니다."
+    },
+    "app": {
+      "title": "RoamKey 애플리케이션",
+      "text": "이 페이지는 웹사이트에 대한 내용입니다. 애플리케이션은 로컬 네트워크에서 동작하며 계정이 필요 없습니다. FAQ의 <a href=\"{faqUrl}#local\">로컬 네트워크 밖으로 나가는 데이터가 있나요?</a>를 참고하세요."
+    },
+    "requests": {
+      "title": "문의 및 요청",
+      "text": "이 페이지에 대해 궁금한 점이 있거나, 로그에 사용자의 주소로 무엇이 남아 있는지 알고 싶거나, 삭제를 요청하시려면 <a href=\"mailto:{email}\">{email}</a>로 문의해 주세요."
+    },
+    "changes": {
+      "title": "변경 사항",
+      "text": "사이트가 기록하는 내용이 바뀌면 이 페이지와 맨 위의 날짜를 업데이트합니다."
+    }
+  },
+  "notfound": {
+    "title": "존재하지 않는 페이지입니다",
+    "text": "주소를 잘못 입력했거나 페이지가 이동했을 수 있습니다.",
+    "home": "홈으로 이동",
+    "download": "RoamKey 다운로드",
+    "faq": "FAQ 읽기"
+  }
+}

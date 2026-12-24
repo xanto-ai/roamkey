@@ -1,0 +1,53 @@
+---
+// "What works where": the table of README.md, from data/support.ts.
+import { SUPPORT_ROWS, SUPPORT_SYSTEMS, type SupportState } from '../data/support';
+import type { Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+
+const SYSTEM_NAMES = { macos: 'macOS', windows: 'Windows', linux: 'Linux' } as const;
+const STATE_LABEL: Record<SupportState, string> = {
+  yes: tr.plain('a11y.supportYes'),
+  limited: tr.plain('a11y.supportLimited'),
+  no: tr.plain('a11y.supportNo'),
+};
+---
+
+<div class="table-scroll" role="region" tabindex="0" aria-label={tr.plain('home.support.caption')}>
+  <table class="support">
+    <caption>{tr.plain('home.support.caption')}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{tr.plain('home.support.feature')}</th>
+        {SUPPORT_SYSTEMS.map((s) => <th scope="col">{SYSTEM_NAMES[s]}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        SUPPORT_ROWS.map((row) => (
+          <tr>
+            <th scope="row">{tr.plain(`home.support.row.${row.id}`)}</th>
+            {SUPPORT_SYSTEMS.map((s) => {
+              const cell = row[s];
+              const text = tr.plain(`home.support.cell.${cell.text}`);
+              return (
+                <td>
+                  <span class:list={['cell', cell.state]}>
+                    {cell.text !== 'yes' && (
+                      <span class="vh">{STATE_LABEL[cell.state]}: </span>
+                    )}
+                    {text}
+                  </span>
+                </td>
+              );
+            })}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

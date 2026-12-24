@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# build output and Astro's generated types
+dist/
+.astro/
+
+# copied from docs/assets/tour and assets/icons by scripts/sync-media.mjs
+public/media/
+
+# local files
+.env*
+*.log
+.DS_Store

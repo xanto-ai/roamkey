@@ -1,0 +1,53 @@
+---
+// A heading and a paragraph beside a demo picture. The picture is a still JPEG
+// that enhance.ts swaps for the animation once it scrolls into view (never
+// when the visitor asked for reduced motion). Width and height are written
+// out, so nothing shifts while it loads.
+import type { Picture } from '../i18n';
+
+interface Props {
+  title: string;
+  /** May contain the allowed HTML. */
+  text?: string;
+  picture: Picture;
+  alt: string;
+  /** Put the picture first. */
+  flip?: boolean;
+  link?: { href: string; label: string; note?: string | null };
+  id?: string;
+  /** Heading level: h2 when the row is a section of its own. */
+  heading?: 'h2' | 'h3';
+}
+
+const { title, text, picture, alt, flip = false, link, id, heading = 'h3' } = Astro.props;
+const Heading = heading;
+---
+
+<div class:list={['row', { flip }]} id={id}>
+  <div class="row-text">
+    <Heading>{title}</Heading>
+    {text && <p set:html={text} />}
+    <slot />
+    {
+      link && (
+        <p>
+          <a class="more" href={link.href}>
+            {link.label}
+          </a>
+          {link.note && <span class="badge-en">{link.note}</span>}
+        </p>
+      )
+    }
+  </div>
+  <figure class="row-media">
+    <img
+      src={picture.still}
+      data-anim={picture.animation}
+      width={picture.width}
+      height={picture.height}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+    />
+  </figure>
+</div>

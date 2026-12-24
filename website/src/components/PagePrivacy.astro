@@ -1,0 +1,56 @@
+---
+// What the website records (FR-018). The text must match what the site does:
+// no cookies; an access log with time, requested address, status, response
+// size, network address, User-Agent, Referer and Accept-Language, kept for at
+// most 90 days (the server's log settings); one local-storage entry for the
+// dismissed language notice; downloads served by GitHub.
+import type { Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+
+const sections: { id: string; paragraphs: string[] }[] = [
+  { id: 'who', paragraphs: ['text'] },
+  { id: 'cookies', paragraphs: ['text'] },
+  { id: 'log', paragraphs: ['text', 'click', 'use', 'keep'] },
+  { id: 'storage', paragraphs: ['text'] },
+  { id: 'downloads', paragraphs: ['text'] },
+  { id: 'app', paragraphs: ['text'] },
+  { id: 'requests', paragraphs: ['text'] },
+  { id: 'changes', paragraphs: ['text'] },
+];
+---
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+      <ol>
+        <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+        <li aria-current="page">{tr.plain('footer.privacy')}</li>
+      </ol>
+    </nav>
+    <h1>{tr.plain('privacy.title')}</h1>
+    <p>{tr.plain('privacy.lead')}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="narrow prose">
+    <p class="muted">{tr.plain('privacy.updated')}</p>
+    {
+      sections.map((s) => (
+        <>
+          <h2 id={s.id}>{tr.plain(`privacy.${s.id}.title`)}</h2>
+          {s.paragraphs.map((p) => (
+            <p set:html={tr.t(`privacy.${s.id}.${p}`)} />
+          ))}
+        </>
+      ))
+    }
+    </div>
+  </div>
+</section>

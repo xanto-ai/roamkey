@@ -1,0 +1,185 @@
+# Caddy site configuration snippet for the RoamKey website (roamkey.ai).
+#
+# Purpose
+#   The server already runs a single Caddy 2 (official image, v2.11) that owns ports 80 and 443 and serves other sites too.
+#   This file is not a complete Caddyfile. It is a fragment that the main configuration imports: it contains only a snippet
+#   definition and site blocks, and no global options block (global options may only appear at the top of the main
+#   configuration, and putting one here would cause an error).
+#   The snippet name and the named matchers all carry a roamkey_ prefix so that they cannot clash with names already
+#   used in the main configuration.
+#
+# What the main configuration is assumed to look like
+#   Its global options contain auto_https disable_redirects (which turns off the automatic http-to-https redirect),
+#   so this file writes the permanent redirect explicitly in an http:// site block. Automatic issuance and renewal of
+#   certificates are not affected by that option (it only turns off the redirects; see
+#   https://caddyserver.com/docs/caddyfile/options#auto_https ).
+#
+# Directory conventions (paths inside the container; on the host they are the roamkey-site directory in the container's data volume)
+#   /data/roamkey-site/current           relative symlink pointing to releases/<UTC timestamp>; switched by website/scripts/deploy.sh
+#   /data/roamkey-site/releases/<timestamp>  one per deploy; the latest 5 are kept
+#   /data/roamkey-site/logs/access.log   this site's JSON access log (the directory and file are created by Caddy automatically)
+#
+# Importing it (get the owner's agreement first, and back up the main configuration before changing it)
+#   1. Put this file at /data/roamkey-site/roamkey.caddy inside the container (that is, roamkey-site/roamkey.caddy in the data volume on the host).
+#   2. Append one line to the end of the main configuration: import /data/roamkey-site/roamkey.caddy
+#      If the main configuration is mounted into the container as a single file, it must be appended to in place
+#      (for example with a >> redirect). Do not use an editing method that replaces the file (most editors and sed -i
+#      swap in a new file, and the container keeps seeing the old content).
+#
+# Validating (do not reload if this fails)
+#   docker exec <container> caddy adapt    --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null
+#   docker exec <container> caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+#   adapt only converts the syntax and has no side effects; validate also loads the modules (which creates the log
+#   directory above and an empty log file).
+#
+# Graceful reload (existing connections stay open and the other sites are not interrupted)
+#   docker exec -w /etc/caddy <container> caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile
+#   If the new configuration has an error, Caddy rejects it and keeps using the old one. Reloading relies on Caddy's local
+#   admin endpoint (enabled by default).
+#   Note: after changing the log rolling parameters (roll_*), Caddy has to be restarted for them to take effect; any other change only needs a reload.
+#
+# Removing it
+#   Delete that import line from the main configuration (again, in place), then validate and reload. The site file, the logs
+#   and the certificates can stay; they do not affect the other sites.
+#
+# Certificates
+#   roamkey.ai and www.roamkey.ai get publicly issued certificates (ACME). The contact email is given in the site blocks with
+#   tls <email>, so the global options are not touched.
+#   Prerequisites: both domain names resolve to this server, and port 80 or 443 is reachable from the internet.
+#   ACME HTTP-01 validation requests (/.well-known/acme-challenge/...) are answered by Caddy itself before any site route
+#   is reached, so the explicit http://roamkey.ai site block below does not block them. Sources:
+#     - https://caddyserver.com/docs/automatic-https#http-challenge (HTTP validation is on by default, needs no configuration, and uses port 80)
+#     - Caddy v2.11.4 source, ServeHTTP in modules/caddyhttp/server.go:
+#       "guarantee ACME HTTP challenges; handle them separately from any user-defined handlers"
+#     - TLS-ALPN validation, which uses port 443, is also on by default and has nothing to do with the http:// site block.
+#
+# The directives in this file are written according to the v2.11 documentation at https://caddyserver.com/docs/caddyfile ,
+# and have been validated and exercised locally with Caddy v2.11.4 (with the domain names, the certificate method and the
+# paths replaced by forms that run locally, then requesting each behaviour in turn).
+#
+# Effect on the other sites on the same Caddy (check this before importing)
+#   This site is an ordinary site block on that Caddy and matches only the two host names roamkey.ai and www.roamkey.ai.
+#   The only thing that can reach beyond this site is access logging: as soon as any one site on port 443 has log enabled,
+#   requests whose host name belongs to no site block are recorded in Caddy's default log (the container's standard output).
+#   If a site in the main configuration already has log enabled, or there is already a catch-all site block without a host
+#   name, nothing changes in this respect.
+# Security response headers, and removal of the Server header. Because the group contains a deletion, it is deferred and applied
+# as a whole when the response is written.
+(roamkey_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}
+
+roamkey.ai {
+	tls open@suconnect.com
+
+	root * /data/roamkey-site/current
+	encode zstd gzip
+	import roamkey_security_headers
+
+	# Access log: keep only the fields the statistics need.
+	# The request headers are deleted as a whole (they may carry sensitive content such as Cookie and Authorization);
+	# the three request headers and the response type that the statistics use are recorded separately as top-level
+	# fields by the log_append lines below.
+	# Fields kept: ts, request (client_ip, proto, method, host, uri), status, size, duration,
+	# user_agent, referer, accept_language, content_type.
+	# Rolling: a new file is started every 24 hours, and earlier when the file reaches 50 MiB. Rolled files are compressed,
+	# at most 120 of them are kept, and they are deleted 90 days (2160 hours) after they were rolled. Whichever limit is
+	# reached first applies, so an entry is kept for 91 days at most (the privacy page says so) and disk use is bounded.
+	# Without roll_interval a quiet site would keep entries far longer, because a file is only rolled when it is full.
+	log {
+		output file /data/roamkey-site/logs/access.log {
+			roll_size 50MiB
+			roll_interval 24h
+			roll_keep 120
+			roll_keep_for 2160h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>tls delete
+				request>remote_ip delete
+				request>remote_port delete
+				resp_headers delete
+				user_id delete
+				bytes_read delete
+			}
+		}
+	}
+	log_append user_agent {header.User-Agent}
+	log_append referer {header.Referer}
+	log_append accept_language {header.Accept-Language}
+	log_append content_type {http.response.header.Content-Type}
+
+	# Caching. The three matchers do not overlap, so the order they are written in does not matter:
+	#   /_astro/*  the file name carries a content fingerprint and changes when the content changes, so it can be cached
+	#              for a long time without revalidation;
+	#   demo images, share image, icon  the file names carry no fingerprint, so they are cached for one day;
+	#   everything else (pages, sitemap, crawler rules, llms.txt)  revalidated with the server on every request, so a new
+	#              release is visible immediately.
+	@roamkey_immutable path /_astro/*
+	@roamkey_media path /media/* /first/* /og.png /favicon.svg
+	@roamkey_revalidate not path /_astro/* /media/* /first/* /og.png /favicon.svg /b/*
+	header @roamkey_immutable Cache-Control "public, max-age=31536000, immutable"
+	header @roamkey_media Cache-Control "public, max-age=86400"
+	header @roamkey_revalidate Cache-Control "no-cache"
+
+	# Download click record: the page requests /b/dl/<system> with sendBeacon; this only answers 204, so that one entry is left in the access log.
+	header /b/* Cache-Control "no-store"
+	respond /b/* 204
+
+	# Static files. The default behaviour of file_server (see https://caddyserver.com/docs/caddyfile/directives/file_server ):
+	#   a directory address (/download/, /zh-hans/faq/) returns the index.html in it;
+	#   a directory address without the trailing slash (/download) is permanently redirected (308) to the address with the slash.
+	# The RELEASE file in a release directory is the deploy record and is not served.
+	file_server {
+		hide RELEASE
+	}
+
+	# File not found: keep the 404 status code (inside handle_errors, file_server keeps the status code of the original error)
+	# and return the "page not found" page of the matching language. When the address starts with one of the 17 language
+	# prefixes, use /<prefix>/404/index.html; when that page is missing or the address has no language prefix, use the
+	# root /404.html.
+	# When an error occurs, the compression and the deferred response headers of the main route do not apply, so they are written out again here.
+	handle_errors 404 {
+		root * /data/roamkey-site/current
+		encode zstd gzip
+		import roamkey_security_headers
+		header Cache-Control "no-cache"
+
+		@roamkey_lang path_regexp roamkey_lang ^/(zh-hans|zh-hant|ja|ko|de|fr|es|pt-br|it|nl|pl|ru|tr|ar|hi|id|vi)(/|$)
+		handle @roamkey_lang {
+			try_files /{re.roamkey_lang.1}/404/index.html /404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+
+	# Other errors (for example, an unsupported request method on a static file): reply with only the status code and a short text.
+	handle_errors {
+		import roamkey_security_headers
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}
+
+# Every non-canonical address is permanently redirected to the same path (including the query string) on https://roamkey.ai.
+www.roamkey.ai {
+	tls open@suconnect.com
+	import roamkey_security_headers
+	redir https://roamkey.ai{uri} permanent
+}
+
+http://roamkey.ai, http://www.roamkey.ai {
+	header -Server
+	redir https://roamkey.ai{uri} permanent
+}

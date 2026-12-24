@@ -1,0 +1,14 @@
+---
+// The English "page not found" page, written to /404.html. The other languages
+// get theirs from [...slug].astro at /<prefix>/404/.
+import PageNotFound from '../components/PageNotFound.astro';
+import { useTranslations } from '../i18n';
+import { DEFAULT_LOCALE } from '../i18n/locales';
+import Base from '../layouts/Base.astro';
+
+const tr = useTranslations(DEFAULT_LOCALE.code, 'notfound');
+---
+
+<Base locale={DEFAULT_LOCALE.code} page="notfound">
+  <PageNotFound tr={tr} />
+</Base>

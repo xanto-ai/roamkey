@@ -1,0 +1,147 @@
+---
+// The download page (FR-004): installer, version, date, requirements, install
+// and upgrade notes, first-start permissions, checksums and earlier versions
+// for each system. Version and addresses come from data/release.json only.
+import release from '../data/release.json';
+import { BUILD, LINKS } from '../data/site';
+import { DEFAULT_LOCALE, formatDate, formatSize, type Translator } from '../i18n';
+import DownloadButton from './DownloadButton.astro';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+const { locale } = tr;
+const date = formatDate(release.date, locale);
+const guideNote = locale.code !== DEFAULT_LOCALE.code ? tr.plain('nav.inEnglish') : null;
+
+const installers = [
+  {
+    os: 'macos',
+    name: 'macOS',
+    asset: release.assets.macos,
+    needs: tr.plain('download.button.macosNeeds'),
+    label: tr.plain('download.button.macos'),
+    notes: ['install', 'signed', 'permissions', 'menubar', 'intel'],
+  },
+  {
+    os: 'windows',
+    name: 'Windows',
+    asset: release.assets.windows,
+    needs: tr.plain('download.button.windowsNeeds'),
+    label: tr.plain('download.button.windows'),
+    notes: ['install', 'signed', 'firewall', 'tray'],
+  },
+];
+---
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+      <ol>
+        <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+        <li aria-current="page">{tr.plain('nav.download')}</li>
+      </ol>
+    </nav>
+    <h1>{tr.plain('download.title')}</h1>
+    <p>{tr.plain('download.lead')}</p>
+    <DownloadButton tr={tr} bare />
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap stack-lg">
+    <div class="os-cards">
+      {
+        installers.map((i) => (
+          <article class="os-card" id={i.os}>
+            <h2>{i.name}</h2>
+            <p>
+              <a class="btn" href={i.asset.url} data-dl={i.os}>
+                <span>{i.label}</span>
+              </a>
+            </p>
+            <dl class="file-facts">
+              <dt>{tr.plain('download.table.file')}</dt>
+              <dd>
+                <a class="ltr" href={i.asset.url} data-dl={i.os}>
+                  {i.asset.file}
+                </a>
+              </dd>
+              <dt>{tr.plain('download.table.version')}</dt>
+              <dd class="ltr">{release.version}</dd>
+              <dt>{tr.plain('download.table.released')}</dt>
+              <dd>
+                <time datetime={release.date}>{date}</time>
+              </dd>
+              <dt>{tr.plain('download.table.needs')}</dt>
+              <dd>{i.needs}</dd>
+              <dt>{tr.plain('download.table.size')}</dt>
+              <dd>{formatSize(i.asset.size, locale)}</dd>
+              <dt>SHA-256</dt>
+              <dd>
+                <code>{i.asset.sha256}</code>
+              </dd>
+            </dl>
+            <ul>
+              {i.notes.map((n) => <li set:html={tr.t(`download.${i.os}.${n}`)} />)}
+            </ul>
+          </article>
+        ))
+      }
+
+      <article class="os-card" id="linux">
+        <h2>Linux</h2>
+        <p set:html={tr.t('download.linux.lead')} />
+        <p>{tr.plain('download.linux.deps')}</p>
+        <pre tabindex="0"><code>{BUILD.linuxDeps}</code></pre>
+        <p>{tr.plain('download.linux.build')}</p>
+        <pre tabindex="0"><code>{BUILD.linuxInstall}</code></pre>
+        <p>
+          <span set:html={tr.t('download.linux.other')} />
+          {guideNote && <span class="badge-en">{guideNote}</span>}
+        </p>
+        <p class="muted">{tr.plain('download.linux.limits')}</p>
+      </article>
+    </div>
+
+    <div class="narrow stack" id="after">
+      <h2>{tr.plain('download.start.title')}</h2>
+      <p set:html={tr.t('download.start.text')} />
+      <p>{tr.plain('download.start.sameVersion')}</p>
+      <div class="callout" role="note">
+        <p><strong>{tr.plain('download.start.warning')}</strong></p>
+        <p>
+          <a class="more" href={LINKS.guideSecurityUrl}>{tr.plain('download.start.warningLink')}</a>
+          {guideNote && <span class="badge-en">{guideNote}</span>}
+        </p>
+      </div>
+    </div>
+
+    <div class="narrow stack" id="upgrade">
+      <h2>{tr.plain('download.upgrade.title')}</h2>
+      <p>{tr.plain('download.upgrade.text')}</p>
+    </div>
+
+    <div class="narrow stack" id="network">
+      <h2>{tr.plain('download.network.title')}</h2>
+      <p>{tr.plain('download.network.text')}</p>
+    </div>
+
+    <div class="narrow stack" id="verify">
+      <h2>{tr.plain('download.verify.title')}</h2>
+      <p set:html={tr.t('download.verify.text')} />
+    </div>
+
+    <div class="narrow stack" id="source">
+      <h2>{tr.plain('download.source.title')}</h2>
+      <p set:html={tr.t('download.source.macos')} />
+      <pre tabindex="0"><code>{BUILD.macos.join('\n')}</code></pre>
+      <p>
+        <span set:html={tr.t('download.source.windows')} />
+        {guideNote && <span class="badge-en">{guideNote}</span>}
+      </p>
+    </div>
+  </div>
+</section>

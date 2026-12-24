@@ -1,0 +1,39 @@
+---
+// The page skeleton: language and direction, header, content, footer.
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Head from '../components/Head.astro';
+import Header from '../components/Header.astro';
+import LangHint from '../components/LangHint.astro';
+import { DEFAULT_LOCALE, useTranslations } from '../i18n';
+import type { PageId } from '../i18n/locales';
+
+interface Props {
+  locale: string;
+  page: PageId;
+}
+
+const { locale: code, page } = Astro.props;
+const tr = useTranslations(code, page);
+// Only English pages offer "this page in your language", and only real pages.
+const offerLanguages = tr.locale.code === DEFAULT_LOCALE.code && page !== 'notfound';
+---
+
+<!doctype html>
+<html lang={tr.locale.hreflang} dir={tr.locale.dir}>
+  <head>
+    <Head tr={tr} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{tr.plain('a11y.skip')}</a>
+    <Header tr={tr} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer tr={tr} />
+    {offerLanguages && <LangHint page={page} />}
+    <script>
+      import '../scripts/enhance.ts';
+    </script>
+  </body>
+</html>

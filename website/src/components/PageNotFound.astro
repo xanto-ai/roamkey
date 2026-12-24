@@ -1,0 +1,23 @@
+---
+// "Page not found", with the usual header and footer around it. The server
+// answers with status 404 and picks the language by the address prefix.
+import type { Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+---
+
+<section class="notfound">
+  <div class="wrap narrow">
+    <h1>{tr.plain('notfound.title')}</h1>
+    <p>{tr.plain('notfound.text')}</p>
+    <ul>
+      <li><a class="more" href={tr.url('home')}>{tr.plain('notfound.home')}</a></li>
+      <li><a class="more" href={tr.url('download')}>{tr.plain('notfound.download')}</a></li>
+      <li><a class="more" href={tr.url('faq')}>{tr.plain('notfound.faq')}</a></li>
+    </ul>
+  </div>
+</section>

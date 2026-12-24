@@ -1,0 +1,453 @@
+{
+  "_keep": [],
+  "meta": {
+    "siteName": "漫键 RoamKey",
+    "home": {
+      "title": "漫键 RoamKey：一套键鼠，漫游桌上每一台电脑",
+      "description": "免费、开源的键鼠共享软件，支持 macOS、Windows 和 Linux。把鼠标推过屏幕边缘就到了旁边那台电脑，键盘、剪贴板和文件都跟着走。"
+    },
+    "download": {
+      "title": "下载漫键 RoamKey：macOS、Windows 与 Linux",
+      "description": "获取漫键 {version}：macOS（Apple 芯片）和 64 位 Windows 有带数字签名的安装包，Linux 可按说明从源码构建。免费、开源。"
+    },
+    "facts": {
+      "title": "漫键 RoamKey 产品事实：是什么、支持什么、是否收费",
+      "description": "一页看完漫键的基本事实：支持的系统与各自的限制、当前版本、许可证、价格、安全方式，以及它派生自哪些项目。"
+    },
+    "faq": {
+      "title": "漫键 RoamKey 常见问题：无线网络、加密、Linux、修饰键等",
+      "description": "关于漫键的常见问题：无线网络与延迟、加密、数据是否离开局域网、Wayland 与 X11、休眠与唤醒、修饰键、多显示器。"
+    },
+    "privacy": {
+      "title": "roamkey.ai 隐私说明",
+      "description": "你访问漫键官网时，网站记录了什么、保存多久。不使用 cookie，没有广告，也没有第三方跟踪。"
+    },
+    "notfound": {
+      "title": "页面不存在 · roamkey.ai",
+      "description": "roamkey.ai 上没有这个地址。你可以前往首页、下载页或常见问题页。"
+    }
+  },
+  "nav": {
+    "brand": "漫键 RoamKey",
+    "home": "首页",
+    "download": "下载",
+    "facts": "产品事实",
+    "faq": "常见问题",
+    "guide": "使用手册",
+    "source": "源代码",
+    "menu": "菜单",
+    "language": "语言",
+    "inEnglish": "英文"
+  },
+  "footer": {
+    "tagline": "一套键鼠，漫游桌上每一台电脑",
+    "product": "产品",
+    "project": "项目",
+    "site": "本站",
+    "languages": "语言",
+    "issues": "反馈问题",
+    "releases": "全部版本",
+    "license": "许可证",
+    "notice": "署名声明",
+    "privacy": "隐私说明",
+    "publisher": "发布者：{publisherFull}。",
+    "contact": "联系邮箱：<a href=\"mailto:{email}\">{email}</a>",
+    "credits": "漫键是 <a href=\"{mousehopUrl}\">Mousehop</a> 的修改版，Mousehop 又派生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>。漫键与这两个项目没有隶属关系。",
+    "licenseNote": "漫键是以 GNU 通用公共许可证第 3 版或更高版本发布的自由软件，不附带任何担保。",
+    "translationNote": "本页由 AI 协助翻译，未经母语者审校。与<a href=\"{englishUrl}\">英文版</a>不一致的地方，以英文版为准。",
+    "translationFeedback": "译文有误？告诉我们"
+  },
+  "hint": {
+    "message": "本页有你的语言版本。",
+    "dismiss": "关闭这条提示"
+  },
+  "a11y": {
+    "skip": "跳到正文",
+    "mainNav": "主导航",
+    "footerNav": "页脚导航",
+    "breadcrumb": "当前位置",
+    "languageList": "本页的其他语言版本",
+    "logoAlt": "漫键图标：一枚键帽分成两台电脑，指针正跨过中缝",
+    "downloadOptions": "下载选项",
+    "supportYes": "支持",
+    "supportLimited": "支持，但有限制",
+    "supportNo": "不支持"
+  },
+  "home": {
+    "hero": {
+      "title": "一套键鼠，漫游桌上每一台电脑",
+      "lead": "把鼠标推过屏幕边缘，它就到了旁边那台电脑上。键盘、剪贴板和文件都跟着走。",
+      "free": "免费",
+      "open": "开源",
+      "local": "只在你的局域网里工作",
+      "how": "看看怎么用",
+      "imageAlt": "鼠标从中间的 Mac 进入右边的 Windows 电脑并打字，再穿回来进入左边的 MacBook，全程只用一套键盘鼠标"
+    },
+    "steps": {
+      "title": "三步开始使用",
+      "lead": "点一下，允许，就好了。",
+      "s1": "在每台电脑上打开漫键。",
+      "s2": "在接着键盘鼠标的那台上，点<strong>设为主控端</strong>。",
+      "s3": "其他电脑会自己出现，认识的就点<strong>允许</strong>。",
+      "note": "不用填 IP 地址，不用改配置文件，也不用注册账号。",
+      "link": "开始使用",
+      "imageAlt": "点击“设为主控端”，再允许两台找到的电脑，它们变成已连接的方块"
+    },
+    "features": {
+      "title": "能做什么",
+      "arrange": {
+        "title": "桌上怎么摆，这里就怎么摆",
+        "text": "拖动方块，摆成电脑在桌上的真实位置。台数不限，四面都能放，鼠标可以一口气穿过好几台。每个方块显示那台电脑自己的壁纸，一眼就能认出来。",
+        "link": "排列电脑",
+        "imageAlt": "在画布上把一台电脑的方块拖到另一侧，虚线框提示落点"
+      },
+      "clipboard": {
+        "title": "这边复制，那边粘贴",
+        "text": "在一台电脑上复制文字，到另一台直接粘贴，系统不同也没关系。密码管理器可以排除在外，每个方向都有单独的开关。",
+        "link": "剪贴板同步",
+        "imageAlt": "在 Mac 上复制的文字，粘贴到了 Windows 电脑的窗口里"
+      },
+      "files": {
+        "title": "文件也能复制粘贴",
+        "text": "复制文件或整个文件夹，鼠标移过去，粘贴。按下粘贴时才开始传，全程加密，并且只在你的局域网里传输。",
+        "link": "复制文件",
+        "imageAlt": "在一台 Mac 上复制两个文件，粘贴后出现在另一台 Mac 的文件夹里"
+      },
+      "handover": {
+        "title": "换台电脑做主控，布局不变",
+        "text": "今天想用笔记本的键盘？在它上面点<strong>改由这台电脑做主控端</strong>，它就接管过来，摆好的位置原样保留。",
+        "link": "更换主控端",
+        "imageAlt": "被控电脑点一下就成为主控端，排列保持不变"
+      },
+      "languages": {
+        "title": "18 种语言随时切换",
+        "text": "整个界面立即切换，包括从右到左的阿拉伯语；浅色和深色外观跟随系统。",
+        "link": "界面语言",
+        "imageAlt": "主控端窗口在多种语言之间切换，最后变成深色外观"
+      },
+      "mediaNote": "动图里的漫键窗口是真实界面，数据为示例；桌面和其他应用是示意画面。"
+    },
+    "more": {
+      "title": "还有这些",
+      "encrypted": {
+        "title": "全程加密",
+        "text": "键鼠走 DTLS，文件走 TLS，每台电脑有自己的证书。"
+      },
+      "allow": {
+        "title": "谁能加入由你决定",
+        "text": "想加入你的主控端的电脑，在你点<strong>允许</strong>之前什么也收不到。"
+      },
+      "login": {
+        "title": "随时可用",
+        "text": "登录后自动启动，待在菜单栏或托盘里。"
+      },
+      "command": {
+        "title": "⌘ 当 Ctrl 用",
+        "text": "可选，用 Mac 键盘控制 Windows 或 Linux 时更顺手。"
+      },
+      "modifier": {
+        "title": "防止误穿越",
+        "text": "可选，按住指定的键才让鼠标过去。"
+      },
+      "cli": {
+        "title": "命令行与后台模式",
+        "text": "不开窗口也能运行，还能写脚本。"
+      }
+    },
+    "free": {
+      "title": "全部功能免费",
+      "lead": "漫键只有一个版本，这个版本就是全部。",
+      "tier": {
+        "title": "没有付费档",
+        "text": "没有专业版，也没有需要解锁的功能。下载到的就是漫键的全部能力。"
+      },
+      "computers": {
+        "title": "不限电脑台数",
+        "text": "有几台电脑，就可以连接和排列几台，没有上限。"
+      },
+      "included": {
+        "title": "加密与剪贴板都包含在内",
+        "text": "加密、剪贴板同步和复制文件都是漫键本身的功能，都不另外收费。"
+      },
+      "account": {
+        "title": "不需要注册账号",
+        "text": "不用注册，也不用输入许可证密钥。装好就能用。"
+      },
+      "source": "漫键是以 GPL-3.0-or-later 许可证发布的自由软件。你可以阅读源代码、自己构建，也可以修改。"
+    },
+    "support": {
+      "title": "各系统支持情况",
+      "caption": "漫键在 macOS、Windows 和 Linux 上的支持情况",
+      "feature": "功能",
+      "row": {
+        "control": "控制其他电脑",
+        "controlled": "被其他电脑控制",
+        "clipboard": "文字剪贴板",
+        "files": "复制与拖拽文件",
+        "arrange": "排列多台电脑"
+      },
+      "cell": {
+        "yes": "支持",
+        "waylandNotX11": "Wayland 支持，X11 不支持",
+        "waylandAndX11": "Wayland 和 X11 都支持",
+        "filesWindows": "新功能，有待更多实测",
+        "notYet": "暂不支持",
+        "notTested": "还没有测试过"
+      },
+      "note": "剪贴板同步纯文字（每次最多 4 KiB）和文件，不同步图片和带格式的文字。",
+      "link": "手册里的系统支持说明"
+    },
+    "faq": {
+      "title": "常见问题",
+      "all": "查看全部问题与回答"
+    },
+    "credits": {
+      "title": "致谢与许可证",
+      "text": "漫键是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 及贡献者）的<strong>修改版</strong>，Mousehop 又派生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 及贡献者）。没有他们的工作就没有漫键，衷心感谢。漫键自 2026 年 12 月起修改，与这两个项目没有隶属关系，也未获其背书，并且不能与它们互连。完整署名见 <a href=\"{noticeUrl}\">NOTICE</a>，提交历史保留了每一个原始提交和作者。",
+      "license": "漫键与上游项目一样，是以 <a href=\"{licenseUrl}\">GNU 通用公共许可证第 3 版或更高版本</a>发布的自由软件，不附带任何担保。",
+      "source": "在 GitHub 上查看源代码"
+    },
+    "cta": {
+      "title": "在你自己的桌上试试",
+      "text": "在两台电脑上装好漫键，把鼠标推过去。"
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "下载 macOS 版",
+      "windows": "下载 Windows 版",
+      "linux": "Linux：从源码构建",
+      "macosNeeds": "Apple 芯片，macOS 15 或更高",
+      "windowsNeeds": "64 位 Windows 10 或更高",
+      "linuxNeeds": "从源码构建，需要 GTK 4 和 libadwaita",
+      "version": "版本 {version}，{date}发布",
+      "all": "全部下载与安装说明",
+      "mobile": "漫键是桌面软件。请在电脑上打开这个地址下载：",
+      "copy": "复制链接",
+      "copied": "链接已复制"
+    },
+    "title": "下载漫键",
+    "lead": "版本 {version}，{date}发布。免费、开源。所有电脑请使用同一版本。",
+    "table": {
+      "file": "文件",
+      "version": "版本",
+      "released": "发布日期",
+      "needs": "系统要求",
+      "size": "大小"
+    },
+    "macos": {
+      "install": "打开 <code>.dmg</code>，把漫键拖进“应用程序”。",
+      "signed": "应用带有 Developer ID 签名，并经过苹果公证，所以 macOS 打开它时，不会出现针对身份不明开发者的应用的警告。",
+      "permissions": "第一次启动时，macOS 需要你允许“辅助功能”和“输入监控”两项权限。<strong>设置漫键</strong>窗口会列出这两项，每项都有<strong>打开设置</strong>按钮；全部允许后，漫键会自动重启。只允许“辅助功能”一项，漫键也能工作。",
+      "menubar": "漫键以菜单栏应用的方式运行，程序坞里没有图标。用菜单栏里的图标打开窗口或退出。",
+      "intel": "Intel 芯片的 Mac 请从源码构建。"
+    },
+    "windows": {
+      "install": "运行安装程序。它只为当前用户安装，不需要管理员权限。",
+      "signed": "安装程序带有数字签名。",
+      "firewall": "第一次启动时，如果 Windows 防火墙里还没有漫键的规则，漫键会请你确认一次管理员权限，然后添加规则。如果你拒绝了，以后可以在管理员命令行里运行 <code>roamkey firewall</code> 来添加。",
+      "tray": "关闭窗口不会退出漫键。它留在通知区域里继续共享键鼠；右键点它的图标，选<strong>退出漫键</strong>才会停止。"
+    },
+    "linux": {
+      "lead": "Linux 目前没有安装包，请从源码构建。需要先准备好 <a href=\"{rustUrl}\">Rust</a>、GTK 4 和 libadwaita。",
+      "deps": "安装依赖（Debian 与 Ubuntu）：",
+      "build": "然后构建并安装漫键：",
+      "other": "Arch、Fedora 和 Nix 的做法见<a href=\"{guideBuildUrl}\">手册里的构建说明</a>。",
+      "limits": "在 Linux 上，漫键在 Wayland 下可以控制其他电脑，在 Wayland 和 X11 下都可以被控制。Linux 暂不支持复制文件。"
+    },
+    "source": {
+      "title": "在 macOS 或 Windows 上从源码构建",
+      "macos": "macOS 上，先装好 <a href=\"{rustUrl}\">Rust</a> 和 Homebrew，然后执行：",
+      "windows": "Windows 上需要先编译 GTK，步骤见<a href=\"{guideBuildUrl}\">手册</a>。"
+    },
+    "start": {
+      "title": "装好以后",
+      "text": "在每台电脑上打开漫键，在接着键盘鼠标的那台上点<strong>设为主控端</strong>，然后对你认识的每台电脑点<strong>允许</strong>。<a href=\"{homeUrl}#start\">查看三步说明</a>。",
+      "sameVersion": "所有电脑请使用同一版本。漫键不能与 Mousehop 或 lan-mouse 互连。",
+      "warning": "请只在信任的网络里使用漫键，只允许你认识的电脑。",
+      "warningLink": "它能防住什么、防不住什么"
+    },
+    "upgrade": {
+      "title": "升级",
+      "text": "漫键目前不会自动更新。先退出漫键，把新版直接装到旧版上，其他电脑也同样操作。设置和连接都会保留。"
+    },
+    "network": {
+      "title": "网络与防火墙",
+      "text": "电脑通过 mDNS 在局域网里自动找到彼此。漫键用 UDP 4252 端口传键盘和鼠标操作，用同一端口号的 TCP 传文件。如果某台电脑没有出现，请确认防火墙放行了它们。"
+    },
+    "verify": {
+      "title": "校验值与历史版本",
+      "text": "当前版本的 SHA-256 校验值列在上面每个安装包旁边，也可以在 <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a> 里查看。历史版本见<a href=\"{releasesUrl}\">发布页</a>。"
+    }
+  },
+  "facts": {
+    "title": "漫键产品事实",
+    "lead": "漫键是什么、能做什么，一页说清，内容与 README 和使用手册保持一致。最后更新：{updated}。",
+    "what": {
+      "label": "它是什么",
+      "text": "漫键（RoamKey）是一款免费、开源的键鼠共享软件（软件 KVM）。它通过局域网让桌上的几台电脑共用一套键盘和鼠标：把鼠标推过屏幕边缘，它就到了旁边那台电脑上。键盘跟着过去，剪贴板里的文字和文件也一样。"
+    },
+    "who": {
+      "label": "适合谁",
+      "text": "在同一张桌子上使用两台或更多电脑的人，例如一台 Mac 加一台 Windows 电脑，或者一台台式机加一台笔记本，并且希望只用一套键盘和鼠标操作全部电脑。"
+    },
+    "systems": {
+      "label": "支持的系统",
+      "text": "Apple 芯片上的 macOS 15 或更高版本、64 位 Windows 10 或更高版本有安装包；Linux 需要从源码构建。Linux 上支持 GNOME 45 或更高版本、KDE Plasma 6.1 或更高版本，以及大多数基于 wlroots 的合成器，包括 Sway 1.8 或更高版本、Hyprland 和 Wayfire。"
+    },
+    "limits": {
+      "label": "已知限制",
+      "x11": "Linux 的 X11 环境下，电脑只能被控制，不能控制其他电脑。",
+      "files": "复制与拖拽文件在 macOS 和 Windows 上可用。它在 Windows 上是新功能，有待更多实测；Linux 暂不支持。",
+      "clipboard": "剪贴板同步纯文字（每次最多 4 KiB）和文件。更长的文字不会发送，图片和带格式的文字也不同步。",
+      "arrange": "排列多台电脑在 Linux 上还没有测试过。",
+      "update": "漫键不会自动更新，新版本需要手动安装。",
+      "connect": "所有电脑应使用同一版本。漫键不能与 Mousehop 或 lan-mouse 互连。",
+      "packages": "目前没有 Linux 安装包，也没有 Intel 芯片 Mac 的安装包，两者都需要从源码构建。"
+    },
+    "version": {
+      "label": "当前版本",
+      "text": "{version}，{date}发布。"
+    },
+    "license": {
+      "label": "许可证",
+      "text": "GNU 通用公共许可证第 3 版或更高版本（GPL-3.0-or-later）。源代码公开在 <a href=\"{repoUrl}\">GitHub</a> 上。"
+    },
+    "price": {
+      "label": "价格",
+      "text": "免费。没有付费档，不限电脑台数，不需要注册账号。"
+    },
+    "security": {
+      "label": "安全方式",
+      "text": "键盘和鼠标操作用 DTLS 加密，文件用 TLS 加密，每台电脑有自己的证书。新发现的电脑，在你于主控端点<strong>允许</strong>之前什么也收不到；按 IP 地址手动添加的电脑不经过这一步询问。从未加入过任何主控端的电脑，会自动加入它看到的唯一一台主控端。局域网里的广播没有经过身份验证，所以漫键只应在你信任的网络里使用。"
+    },
+    "network": {
+      "label": "网络",
+      "text": "只在局域网里工作，中间没有服务器。电脑通过 mDNS 找到彼此，主控端与它控制的每台电脑直接相连，默认使用 4252 端口：键鼠操作走 UDP，文件走 TCP。"
+    },
+    "languages": {
+      "label": "界面语言",
+      "text": "18 种语言：英语、简体中文、繁体中文、西班牙语、阿拉伯语、印度尼西亚语、巴西葡萄牙语、法语、日语、俄语、德语、意大利语、荷兰语、波兰语、土耳其语、越南语、韩语和印地语。"
+    },
+    "origin": {
+      "label": "它从哪里来",
+      "text": "漫键是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 及贡献者）的修改版，Mousehop 又派生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 及贡献者）。漫键自 2026 年 12 月起修改，与这两个项目没有隶属关系，也未获其背书，并且不能与它们互连。"
+    },
+    "publisher": {
+      "label": "发布者",
+      "text": "{publisherFull}。联系邮箱：<a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "本页最后更新"
+    },
+    "supportTitle": "各系统支持情况",
+    "sources": "来源：公开仓库里的 <a href=\"{repoUrl}\">README</a> 和<a href=\"{guideUrl}\">使用手册</a>。"
+  },
+  "faq": {
+    "title": "常见问题",
+    "lead": "回答都很短，内容取自使用手册。想看细节，请点回答下面的链接。",
+    "guideLink": "在手册里查看详情",
+    "items": {
+      "network": {
+        "q": "用无线网络可以吗？会不会有延迟？",
+        "a": "漫键可以在任何局域网里使用，有线和 Wi-Fi 都行。实际快慢取决于你的网络，所以我们不给出具体数字。如果一台电脑同时接着网线和 Wi-Fi，漫键默认使用延迟最低的那个地址，设置里的<strong>连接地址</strong>会显示每个地址实测的延迟。"
+      },
+      "encryption": {
+        "q": "连接是加密的吗？",
+        "a": "是的。键盘和鼠标操作走 DTLS，文件走 TLS，每台电脑有自己的证书。主控端连接一台已加入的电脑时，会核对对方的证书指纹是否就是那台电脑广播的指纹，不一致就断开连接。目前还没有针对计时侧信道攻击的防护措施。"
+      },
+      "local": {
+        "q": "有数据离开我的局域网吗？",
+        "a": "漫键只在你的局域网里工作。电脑在局域网里找到彼此并相连，中间没有任何服务器，也不需要登录任何账号。键盘和鼠标操作、剪贴板文字和文件都在你的电脑之间加密传输；两台被控电脑之间的内容会经过主控端转送。同一网络里的其他设备能看到每台电脑的广播内容，包括电脑的名称和地址、系统和角色、证书指纹，以及壁纸的 40 个平均色块。"
+      },
+      "linux": {
+        "q": "Linux 能用吗？Wayland 和 X11 有什么区别？",
+        "a": "在 Wayland 下，Linux 电脑既可以控制其他电脑，也可以被控制。支持 GNOME 45 或更高版本、KDE Plasma 6.1 或更高版本，以及 Sway、Hyprland、Wayfire 等大多数基于 wlroots 的合成器。在 X11 下只能被控制，不能作主控端。Linux 目前没有安装包，需要从源码构建。Linux 暂不支持复制文件，排列多台电脑在 Linux 上也还没有测试过。"
+      },
+      "sleep": {
+        "q": "电脑休眠或重启以后会怎样？",
+        "a": "你允许过的电脑会自己重新连接。主控端退出或进入休眠时，被控电脑会显示<strong>主控端已离线</strong>，等主控端回来后自动恢复。漫键会在你登录系统后在后台启动，所以只作被控端的电脑重启以后，不用谁去打开漫键就能继续使用。Mac 正在控制另一台电脑时，漫键会阻止 macOS 启动屏幕保护程序或关闭显示器。当前版本有一个例外：电脑切换到另一个网络，或从另一个网络回来之后，可能不会自己重新连接。请在那台电脑上退出漫键，再重新打开。"
+      },
+      "modifiers": {
+        "q": "Mac 与 Windows、Linux 之间的修饰键怎么处理？",
+        "a": "在 Mac 上，可以对运行 Windows 或 Linux 的那台电脑打开<strong>把 Command 当作 Control 使用</strong>。这样 Command+C、V、A、Z 到了那边就是 Ctrl+C、V、A、Z，而键盘上的 Control 键仍然是 Control。<strong>按住修饰键才能越过边缘</strong>让鼠标只在你按住指定的键时才越过屏幕边缘。释放快捷键（默认是 <kbd>Ctrl + Shift + Alt + Super</kbd>）可以把键盘和鼠标交还给主控端。"
+      },
+      "monitors": {
+        "q": "可以用多台显示器吗？电脑可以怎么摆？",
+        "a": "接了多台显示器的电脑算作一个方块，鼠标在它整个桌面的外侧边缘穿越。在主控端拖动方块，摆成和桌面上一样的位置：台数不限，四面都能放，鼠标可以连续穿过好几台。两个方块有共同的边才算相邻，只有角相接的不算。如果途经的电脑离线了，鼠标会越过它，到下一台在线的电脑。"
+      },
+      "related": {
+        "q": "漫键与 Mousehop、lan-mouse 是什么关系？",
+        "a": "漫键是 Mousehop（作者 Jon Kinney 及贡献者）的修改版，Mousehop 又派生自 lan-mouse（作者 Ferdinand Schober 及贡献者）。没有他们的工作就没有漫键；漫键与这两个项目没有隶属关系，也未获其背书。漫键不能与 Mousehop 或 lan-mouse 互连，所以请在你的所有电脑上都安装漫键。如果你以前用的是 Mousehop，漫键第一次启动时会把它的设置和证书复制过来，原有的连接可以继续使用。"
+      },
+      "free": {
+        "q": "漫键真的免费吗？有没有付费版？",
+        "a": "免费，没有付费版。全部功能都在同一个安装包里，包括加密、剪贴板同步和复制文件。不限电脑台数，也不需要注册账号。漫键是以 GPL-3.0-or-later 许可证发布的自由软件。"
+      },
+      "clipboard": {
+        "q": "剪贴板同步哪些内容？密码能不能排除在外？",
+        "a": "同步纯文字（每次最多 4 KiB）；在 macOS 和 Windows 上还可以同步文件和文件夹，它们在你按下粘贴时才开始传输。更长的文字、图片和带格式的文字不同步。对每台电脑，每个方向都有单独的开关。在<strong>剪贴板隐私</strong>里可以列出永远不共享剪贴板的应用；在 macOS 上，被密码管理器标记为隐藏内容的复制会自动排除。"
+      },
+      "discovery": {
+        "q": "有一台电脑没有出现，该检查什么？",
+        "a": "先确认这些电脑在同一个网络里，并且都已经打开漫键，然后在主控端点<strong>发现</strong>。自动发现需要网络放行 mDNS（多播），漫键还需要防火墙放行 UDP 4252 端口，传文件还需要同一端口号的 TCP。有些网络不让设备互相看见（例如部分访客 Wi-Fi），这时可以在<strong>设置</strong>里按 IP 地址添加那台电脑。"
+      },
+      "update": {
+        "q": "怎么更新漫键？",
+        "a": "漫键目前不会自动更新。下载新版本，退出漫键，把新版直接装到旧版上，其他电脑也同样操作。设置和连接都会保留。所有电脑请使用同一版本。"
+      },
+      "trust": {
+        "q": "在公共网络或访客网络里使用安全吗？",
+        "a": "请只在你信任的网络里使用漫键。发现电脑靠的是局域网广播，而局域网里的任何设备都能发出这种广播；漫键限制了这类设备能做的事，但没有消除风险。你点<strong>允许</strong>之前，新电脑收不到键鼠操作、剪贴板文字和文件，所以只允许你认识的电脑：提示里显示的名称可以伪造。不得不使用不受信任的网络时，请打开<strong>加入前需要我确认</strong>，并对不认识的电脑点<strong>忽略</strong>。"
+      }
+    },
+    "contact": "没有找到你的问题？可以<a href=\"{issuesUrl}\">在 GitHub 上提交 issue</a>，或写信到 <a href=\"mailto:{email}\">{email}</a>。"
+  },
+  "privacy": {
+    "title": "隐私说明",
+    "lead": "本页说明 roamkey.ai 这个网站会记录访问的哪些信息。它很短，因为网站记录的东西很少。",
+    "updated": "最后更新：{updated}。",
+    "who": {
+      "title": "谁在运营这个网站",
+      "text": "roamkey.ai 由{publisherFull}发布。联系邮箱：<a href=\"mailto:{email}\">{email}</a>。"
+    },
+    "cookies": {
+      "title": "不使用 cookie，不做跟踪",
+      "text": "本站不设置任何 cookie，不加载广告、第三方统计和跟踪脚本，所以你不会看到 cookie 同意弹窗。"
+    },
+    "log": {
+      "title": "服务器记录了什么",
+      "text": "和大多数网站服务器一样，我们的服务器会写访问日志。每次请求会记录访问时间、访问的地址（包括查询串）、响应的状态码和大小、你的网络地址（IP 地址）、浏览器标识（User-Agent）、来源地址（Referer，即你从哪个页面过来）和浏览器的首选语言（Accept-Language）。不记录 cookie，也不记录其他请求头。",
+      "click": "你点击下载按钮时，页面会向本站多发一次请求，说明点的是哪个系统的按钮。它不附带任何个人信息：和其他请求一样，只在同一份日志里留下一条记录。",
+      "use": "我们用日志统计访问量和下载点击量，了解哪些页面有人看、有哪些爬虫来过，以及排查错误。我们不用它来识别你是谁，也不会把它出售或用于广告。",
+      "keep": "日志每天新建一个文件，文件在 90 天后删除，所以一条记录最多保留 91 天。日志量大时，较早的文件会更早删除。"
+    },
+    "storage": {
+      "title": "浏览器里保存了什么",
+      "text": "如果你关闭了“本页有你的语言版本”的提示，浏览器会把“已关闭”这个状态记在本地存储里，这样提示不会再出现。它只是一个设置项，不会发送给我们。除此之外不保存任何东西。"
+    },
+    "downloads": {
+      "title": "下载",
+      "text": "安装包由 GitHub 提供。下载时你的浏览器访问的是 GitHub，适用 <a href=\"{githubPrivacyUrl}\">GitHub 的隐私政策</a>。指向源代码和问题反馈页面的链接也是如此。"
+    },
+    "app": {
+      "title": "漫键这款软件",
+      "text": "本页只说明网站。软件本身在你的局域网里工作，不需要账号。详见常见问题里的<a href=\"{faqUrl}#local\">有数据离开我的局域网吗？</a>"
+    },
+    "requests": {
+      "title": "疑问与请求",
+      "text": "如果你对本页有疑问，想知道日志里有哪些与你的地址有关的记录，或者希望删除它们，请写信到 <a href=\"mailto:{email}\">{email}</a>。"
+    },
+    "changes": {
+      "title": "变更",
+      "text": "网站记录的内容有变化时，我们会更新本页和页面顶部的日期。"
+    }
+  },
+  "notfound": {
+    "title": "这个页面不存在",
+    "text": "可能是地址输错了，也可能是页面已经移走。",
+    "home": "回到首页",
+    "download": "下载漫键",
+    "faq": "查看常见问题"
+  }
+}

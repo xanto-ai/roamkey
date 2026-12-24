@@ -1,0 +1,466 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand",
+    "nav.faq",
+    "nav.menu",
+    "footer.privacy",
+    "footer.product",
+    "footer.project",
+    "home.hero.open",
+    "privacy.downloads.title",
+    "footer.contact",
+    "privacy.title",
+    "facts.publisher.text"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: één toetsenbord en muis voor al je computers",
+      "description": "Gratis open-source software-KVM voor macOS, Windows en Linux. Schuif de aanwijzer over de schermrand naar de volgende computer; toetsenbord, klembord en bestanden gaan mee."
+    },
+    "download": {
+      "title": "RoamKey downloaden voor macOS, Windows en Linux",
+      "description": "Download RoamKey {version}: ondertekende installatieprogramma’s voor macOS op Apple silicon en voor 64-bits Windows, en bouwinstructies voor Linux. Gratis en open source."
+    },
+    "facts": {
+      "title": "RoamKey in feiten: wat het is, kan en kost",
+      "description": "De feiten over RoamKey op één pagina: ondersteunde systemen en hun beperkingen, huidige versie, licentie, prijs, beveiliging en de projecten waar het uit voortkomt."
+    },
+    "faq": {
+      "title": "RoamKey FAQ: wifi, versleuteling, Linux, modifiertoetsen en meer",
+      "description": "Antwoorden op veelgestelde vragen over RoamKey: wifi en vertraging, versleuteling, wat je netwerk verlaat, Wayland en X11, slaapstand, modifiertoetsen, meerdere monitoren."
+    },
+    "privacy": {
+      "title": "Privacy op roamkey.ai",
+      "description": "Wat de RoamKey-website vastlegt als je haar bezoekt en hoe lang dat bewaard blijft. Geen cookies, geen advertenties en geen tracking door derden."
+    },
+    "notfound": {
+      "title": "Pagina niet gevonden op roamkey.ai",
+      "description": "Dit adres bestaat niet op roamkey.ai. Ga naar de startpagina, de downloadpagina of de veelgestelde vragen."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "Start",
+    "download": "Downloaden",
+    "facts": "Productfeiten",
+    "faq": "FAQ",
+    "guide": "Handleiding",
+    "source": "Broncode",
+    "menu": "Menu",
+    "language": "Taal",
+    "inEnglish": "in het Engels"
+  },
+  "footer": {
+    "tagline": "Eén toetsenbord en muis. Alle computers op je bureau.",
+    "product": "Product",
+    "project": "Project",
+    "site": "Deze website",
+    "languages": "Talen",
+    "issues": "Een probleem melden",
+    "releases": "Alle releases",
+    "license": "Licentie",
+    "notice": "Naamsvermelding",
+    "privacy": "Privacy",
+    "publisher": "Uitgegeven door {publisherFull}.",
+    "contact": "Contact: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey is een aangepaste versie van <a href=\"{mousehopUrl}\">Mousehop</a>, een fork van <a href=\"{lanMouseUrl}\">lan-mouse</a>. Het is niet gelieerd aan een van beide projecten.",
+    "licenseNote": "RoamKey is vrije software onder de GNU General Public License, versie 3 of hoger. Er wordt geen garantie gegeven.",
+    "translationNote": "Deze pagina is met hulp van AI vertaald en is niet door een moedertaalspreker nagelezen. Waar de tekst afwijkt van de <a href=\"{englishUrl}\">Engelse versie</a>, geldt de Engelse versie.",
+    "translationFeedback": "Een fout in de vertaling gevonden? Laat het ons weten"
+  },
+  "hint": {
+    "message": "Deze pagina is beschikbaar in jouw taal.",
+    "dismiss": "Deze melding sluiten"
+  },
+  "a11y": {
+    "skip": "Naar de inhoud",
+    "mainNav": "Hoofdnavigatie",
+    "footerNav": "Navigatie in de voettekst",
+    "breadcrumb": "Je bent hier",
+    "languageList": "Deze pagina in andere talen",
+    "logoAlt": "RoamKey-pictogram: een toetsdop verdeeld over twee computers, met een aanwijzer die de naad oversteekt",
+    "downloadOptions": "Downloadopties",
+    "supportYes": "Ondersteund",
+    "supportLimited": "Ondersteund met beperkingen",
+    "supportNo": "Niet ondersteund"
+  },
+  "home": {
+    "hero": {
+      "title": "Eén toetsenbord en muis. Alle computers op je bureau.",
+      "lead": "Schuif de aanwijzer over de rand van het ene scherm en hij verschijnt op de volgende computer. Toetsenbord, klembord en bestanden gaan mee.",
+      "free": "Gratis",
+      "open": "Open source",
+      "local": "Alleen op je lokale netwerk",
+      "how": "Bekijk hoe het werkt",
+      "imageAlt": "Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en steekt dan terug naar de MacBook links, allemaal met één toetsenbord en muis"
+    },
+    "steps": {
+      "title": "Drie stappen tot je eerste overgang",
+      "lead": "Klikken, toestaan, klaar.",
+      "s1": "Open RoamKey op elke computer.",
+      "s2": "Klik op de computer met het toetsenbord en de muis op <strong>Instellen als hoofdcomputer</strong>.",
+      "s3": "De andere computers verschijnen vanzelf. Klik bij elke computer die je herkent op <strong>Toestaan</strong>.",
+      "note": "Geen IP-adressen, geen configuratiebestanden, geen account.",
+      "link": "Aan de slag",
+      "imageAlt": "Klikken op Instellen als hoofdcomputer en daarna op Toestaan bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen"
+    },
+    "features": {
+      "title": "Wat je ermee kunt doen",
+      "arrange": {
+        "title": "Schik ze zoals op je bureau",
+        "text": "Sleep de tegels tot ze overeenkomen met waar je computers echt staan. Zoveel je wilt, aan elke kant, en de aanwijzer kan meerdere computers achter elkaar oversteken. Elke tegel toont de eigen achtergrond van die computer, zodat je ze nooit verwisselt.",
+        "link": "Computers schikken",
+        "imageAlt": "De tegel van een computer naar een andere kant slepen op het canvas; een gestippelde omtrek laat zien waar hij terechtkomt"
+      },
+      "clipboard": {
+        "title": "Hier kopiëren, daar plakken",
+        "text": "Kopieer tekst op de ene computer en plak die op de volgende, ook tussen verschillende systemen. Wachtwoordbeheerders kun je erbuiten houden, en elke richting heeft een eigen schakelaar.",
+        "link": "Klembord synchroniseren",
+        "imageAlt": "Tekst die op een Mac is gekopieerd, wordt in een venster op een Windows-computer geplakt"
+      },
+      "files": {
+        "title": "Bestanden reizen mee met plakken",
+        "text": "Kopieer bestanden of hele mappen, ga naar de andere computer en plak. Ze worden pas verstuurd als je plakt, versleuteld, en ze blijven op je lokale netwerk.",
+        "link": "Bestanden kopiëren",
+        "imageAlt": "Twee bestanden die op de ene Mac zijn gekopieerd, verschijnen na het plakken in een map op een andere Mac"
+      },
+      "handover": {
+        "title": "Van bureau wisselen, indeling behouden",
+        "text": "Zit je vandaag aan de laptop? Klik daar op <strong>Zelf hoofdcomputer worden</strong>. Die neemt het over en alles blijft staan waar je het hebt gezet.",
+        "link": "De hoofdcomputer wijzigen",
+        "imageAlt": "Een bestuurde computer wordt met één klik de hoofdcomputer en toont dezelfde indeling"
+      },
+      "languages": {
+        "title": "Thuis in 18 talen",
+        "text": "De hele interface wisselt in één keer, ook voor Arabisch van rechts naar links, en volgt de lichte en donkere modus.",
+        "link": "Talen",
+        "imageAlt": "Het venster van de hoofdcomputer wisselt tussen talen en gaat daarna naar de donkere modus"
+      },
+      "mediaNote": "De RoamKey-vensters in deze animaties zijn de echte interface met voorbeeldgegevens. Bureaubladen en andere apps zijn illustraties."
+    },
+    "more": {
+      "title": "Ook inbegrepen",
+      "encrypted": {
+        "title": "Versleuteld",
+        "text": "DTLS voor invoer en TLS voor bestanden, met een certificaat voor elke computer."
+      },
+      "allow": {
+        "title": "Jij bepaalt wie meedoet",
+        "text": "Een computer die zich bij je hoofdcomputer wil aansluiten, krijgt niets totdat je op <strong>Toestaan</strong> klikt."
+      },
+      "login": {
+        "title": "Altijd klaar",
+        "text": "Start bij het inloggen en blijft in de menubalk of het systeemvak."
+      },
+      "command": {
+        "title": "⌘ werkt als Ctrl",
+        "text": "Optioneel, voor een Mac-toetsenbord waarmee je Windows of Linux bestuurt."
+      },
+      "modifier": {
+        "title": "Geen onbedoelde overgangen",
+        "text": "Steek desgewenst alleen over terwijl je een toets ingedrukt houdt."
+      },
+      "cli": {
+        "title": "Opdrachtregel en daemon",
+        "text": "Draai het zonder venster, of automatiseer het met scripts."
+      }
+    },
+    "free": {
+      "title": "Elke functie is gratis",
+      "lead": "RoamKey bestaat in één uitvoering, en die uitvoering is alles.",
+      "tier": {
+        "title": "Geen betaald abonnement",
+        "text": "Er is geen Pro-versie en niets om te ontgrendelen. De download bevat alles wat RoamKey kan."
+      },
+      "computers": {
+        "title": "Willekeurig veel computers",
+        "text": "Verbind en schik zoveel computers als je hebt. Er is geen limiet."
+      },
+      "included": {
+        "title": "Versleuteling en klembord inbegrepen",
+        "text": "Versleuteling, klembordsynchronisatie en het kopiëren van bestanden maken deel uit van RoamKey. Niets daarvan kost extra."
+      },
+      "account": {
+        "title": "Geen account",
+        "text": "Je hoeft je nergens voor aan te melden en er is geen licentiesleutel in te voeren. Installeer het en begin."
+      },
+      "source": "RoamKey is vrije software onder de licentie GPL-3.0-or-later. Je kunt de broncode lezen, zelf bouwen en aanpassen."
+    },
+    "support": {
+      "title": "Wat werkt waar",
+      "caption": "Wat RoamKey ondersteunt op macOS, Windows en Linux",
+      "feature": "Functie",
+      "row": {
+        "control": "Andere computers besturen",
+        "controlled": "Bestuurd worden",
+        "clipboard": "Klembordtekst",
+        "files": "Bestanden kopiëren en slepen",
+        "arrange": "Meerdere computers schikken"
+      },
+      "cell": {
+        "yes": "Ja",
+        "waylandNotX11": "Wayland; niet X11",
+        "waylandAndX11": "Wayland en X11",
+        "filesWindows": "Nieuw, moet nog getest worden",
+        "notYet": "Nog niet",
+        "notTested": "Nog niet getest"
+      },
+      "note": "Klembordsynchronisatie omvat platte tekst tot 4 KiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
+      "link": "Ondersteunde besturingssystemen in de handleiding"
+    },
+    "faq": {
+      "title": "Veelgestelde vragen",
+      "all": "Alle vragen en antwoorden"
+    },
+    "credits": {
+      "title": "Dank en licentie",
+      "text": "RoamKey is een <strong>aangepaste versie</strong> van <a href=\"{mousehopUrl}\">Mousehop</a> van Jon Kinney en medewerkers, een fork van <a href=\"{lanMouseUrl}\">lan-mouse</a> van Ferdinand Schober en medewerkers. Zonder hun werk zou RoamKey niet bestaan: bedankt. RoamKey wordt sinds december 2026 aangepast, is niet gelieerd aan of goedgekeurd door een van beide projecten en kan er geen verbinding mee maken. <a href=\"{noticeUrl}\">NOTICE</a> bevat de volledige naamsvermelding en de commitgeschiedenis bewaart elke oorspronkelijke commit en auteur.",
+      "license": "RoamKey is vrije software onder de <a href=\"{licenseUrl}\">GNU General Public License, versie 3 of hoger</a>, net als de projecten waar het uit voortkomt. Er wordt geen garantie gegeven.",
+      "source": "Broncode op GitHub"
+    },
+    "cta": {
+      "title": "Probeer het op je eigen bureau",
+      "text": "Installeer RoamKey op twee computers en schuif de aanwijzer naar de andere."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "Downloaden voor macOS",
+      "windows": "Downloaden voor Windows",
+      "linux": "Bouwen voor Linux",
+      "macosNeeds": "Apple silicon, macOS 15 of hoger",
+      "windowsNeeds": "64-bits Windows 10 of hoger",
+      "linuxNeeds": "Vanuit de broncode, met GTK 4 en libadwaita",
+      "version": "Versie {version}, uitgebracht op {date}",
+      "all": "Alle downloads en installatie-opmerkingen",
+      "mobile": "RoamKey is desktopsoftware. Open dit adres op je computer om het te downloaden:",
+      "copy": "Link kopiëren",
+      "copied": "Link gekopieerd"
+    },
+    "title": "RoamKey downloaden",
+    "lead": "Versie {version}, uitgebracht op {date}. Gratis en open source. Gebruik op al je computers dezelfde versie.",
+    "table": {
+      "file": "Bestand",
+      "version": "Versie",
+      "released": "Uitgebracht",
+      "needs": "Vereist",
+      "size": "Grootte"
+    },
+    "macos": {
+      "install": "Open het <code>.dmg</code>-bestand en sleep RoamKey naar Programma’s.",
+      "signed": "De app is ondertekend met een Developer ID en door Apple genotariseerd, dus macOS opent hem zonder de waarschuwing die het toont voor apps van onbekende ontwikkelaars.",
+      "permissions": "Bij de eerste start vraagt macOS je om Toegankelijkheid en Invoer vastleggen toe te staan. Een venster <strong>RoamKey instellen</strong> toont beide, met bij elk een knop <strong>Instellingen openen</strong>, en RoamKey start vanzelf opnieuw zodra ze zijn toegestaan. Toegankelijkheid alleen is genoeg om RoamKey te laten werken.",
+      "menubar": "RoamKey draait als menubalk-app zonder Dock-pictogram. Gebruik het onderdeel in de menubalk om het venster te openen of de app te stoppen.",
+      "intel": "Op een Intel-Mac bouw je RoamKey zelf vanuit de broncode."
+    },
+    "windows": {
+      "install": "Start het installatieprogramma. Het installeert voor de huidige gebruiker en heeft geen beheerdersrechten nodig.",
+      "signed": "Het installatieprogramma is digitaal ondertekend.",
+      "firewall": "Als Windows Firewall bij de eerste start nog geen regel voor RoamKey heeft, vraagt RoamKey één keer om bevestiging van een beheerder en voegt er een toe. Weiger je dat, dan kun je de regel later toevoegen door <code>roamkey firewall</code> uit te voeren vanaf een opdrachtprompt met verhoogde rechten.",
+      "tray": "Als je het venster sluit, stopt RoamKey niet. Het blijft in het systeemvak staan en blijft invoer delen; klik met de rechtermuisknop op het pictogram en kies <strong>RoamKey stoppen</strong> om het te stoppen."
+    },
+    "linux": {
+      "lead": "Er is nog geen Linux-pakket. Bouw RoamKey vanuit de broncode; je hebt <a href=\"{rustUrl}\">Rust</a>, GTK 4 en libadwaita nodig.",
+      "deps": "Installeer de afhankelijkheden (Debian en Ubuntu):",
+      "build": "Bouw en installeer RoamKey daarna:",
+      "other": "Voor Arch, Fedora en Nix, zie <a href=\"{guideBuildUrl}\">de bouwinstructies in de handleiding</a>.",
+      "limits": "Op Linux kan RoamKey onder Wayland andere computers besturen, en onder Wayland en X11 bestuurd worden. Bestanden kopiëren wordt op Linux nog niet ondersteund."
+    },
+    "source": {
+      "title": "Bouwen op macOS of Windows",
+      "macos": "Op macOS, met <a href=\"{rustUrl}\">Rust</a> en Homebrew geïnstalleerd:",
+      "windows": "Op Windows moet GTK eerst worden gebouwd. De stappen staan in <a href=\"{guideBuildUrl}\">de handleiding</a>."
+    },
+    "start": {
+      "title": "Na de installatie",
+      "text": "Open RoamKey op elke computer, klik op de computer met het toetsenbord en de muis op <strong>Instellen als hoofdcomputer</strong> en klik bij elke computer die je herkent op <strong>Toestaan</strong>. <a href=\"{homeUrl}#start\">Bekijk de drie stappen</a>.",
+      "sameVersion": "Gebruik op alle computers dezelfde versie. RoamKey maakt geen verbinding met Mousehop of lan-mouse.",
+      "warning": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt en sta alleen computers toe die je herkent.",
+      "warningLink": "Waartegen het beschermt, en waartegen niet"
+    },
+    "upgrade": {
+      "title": "Bijwerken",
+      "text": "RoamKey werkt zichzelf nog niet bij. Stop het, installeer de nieuwe versie over de oude heen en doe hetzelfde op je andere computers. Instellingen en verbindingen blijven behouden."
+    },
+    "network": {
+      "title": "Netwerk en firewall",
+      "text": "Computers vinden elkaar vanzelf op het lokale netwerk via mDNS. RoamKey gebruikt UDP-poort 4252 voor toetsenbord en muis, en hetzelfde poortnummer via TCP voor bestanden. Verschijnt een computer niet, controleer dan of je firewall dit verkeer doorlaat."
+    },
+    "verify": {
+      "title": "Controlesommen en eerdere versies",
+      "text": "De SHA-256-controlesommen van deze versie staan bij elk installatieprogramma hierboven en in <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>. Eerdere versies staan op de <a href=\"{releasesUrl}\">releasepagina</a>."
+    }
+  },
+  "facts": {
+    "title": "RoamKey in feiten",
+    "lead": "Wat RoamKey is en doet, op één pagina, in lijn met de README en de handleiding. Laatst bijgewerkt op {updated}.",
+    "what": {
+      "label": "Wat het is",
+      "text": "RoamKey is een gratis, open-source software-KVM. Het deelt één toetsenbord en muis tussen de computers op je bureau via het lokale netwerk: schuif de aanwijzer over de rand van een scherm en hij gaat naar de volgende computer. Het toetsenbord volgt, net als klembordtekst en bestanden."
+    },
+    "who": {
+      "label": "Voor wie het is",
+      "text": "Voor mensen die aan één bureau met twee of meer computers werken, bijvoorbeeld een Mac en een Windows-pc of een desktop en een laptop, en één toetsenbord en muis voor alle computers willen."
+    },
+    "systems": {
+      "label": "Ondersteunde systemen",
+      "text": "Voor macOS 15 of hoger op Apple silicon en 64-bits Windows 10 of hoger zijn er installatieprogramma’s; Linux bouw je vanuit de broncode. Op Linux worden GNOME 45 of hoger, KDE Plasma 6.1 of hoger en de meeste compositors op basis van wlroots ondersteund, waaronder Sway 1.8 of hoger, Hyprland en Wayfire."
+    },
+    "limits": {
+      "label": "Bekende beperkingen",
+      "x11": "Op Linux onder X11 kan een computer bestuurd worden, maar kan hij geen andere computers besturen.",
+      "files": "Bestanden kopiëren en slepen werkt op macOS en Windows. Op Windows is het nieuw en moet het nog beter getest worden; Linux ondersteunt het nog niet.",
+      "clipboard": "Klembordsynchronisatie omvat platte tekst, tot 4 KiB per keer kopiëren, en bestanden. Langere tekst wordt niet verstuurd. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
+      "arrange": "Het schikken van meerdere computers is op Linux nog niet getest.",
+      "update": "RoamKey werkt zichzelf niet bij. Nieuwe versies installeer je handmatig.",
+      "connect": "Alle computers moeten dezelfde versie draaien. RoamKey maakt geen verbinding met Mousehop of lan-mouse.",
+      "packages": "Er is nog geen Linux-pakket en geen installatieprogramma voor Intel-Macs. Beide bouw je vanuit de broncode."
+    },
+    "version": {
+      "label": "Huidige versie",
+      "text": "{version}, uitgebracht op {date}."
+    },
+    "license": {
+      "label": "Licentie",
+      "text": "GNU General Public License, versie 3 of hoger (GPL-3.0-or-later). De broncode is openbaar op <a href=\"{repoUrl}\">GitHub</a>."
+    },
+    "price": {
+      "label": "Prijs",
+      "text": "Gratis. Er is geen betaald abonnement, geen limiet op het aantal computers en geen account."
+    },
+    "security": {
+      "label": "Beveiliging",
+      "text": "Toetsenbord- en muisinvoer wordt versleuteld met DTLS en bestanden met TLS, en elke computer heeft een eigen certificaat. Een nieuw gevonden computer ontvangt niets totdat je op de hoofdcomputer op <strong>Toestaan</strong> klikt; computers die je via het IP-adres toevoegt, krijgen die vraag niet. Een computer die nog nooit bij een hoofdcomputer is aangesloten, sluit zich vanzelf aan bij de enige hoofdcomputer die hij ziet. Aankondigingen op het lokale netwerk worden niet geauthenticeerd, dus gebruik RoamKey alleen op een netwerk dat je vertrouwt."
+    },
+    "network": {
+      "label": "Netwerk",
+      "text": "Alleen lokaal netwerk, zonder server ertussen. Computers vinden elkaar via mDNS, en de hoofdcomputer en elke computer die hij bestuurt maken rechtstreeks verbinding, standaard op poort 4252: UDP voor invoer en TCP voor bestanden."
+    },
+    "languages": {
+      "label": "Interfacetalen",
+      "text": "18 talen: Engels, Vereenvoudigd Chinees, Traditioneel Chinees, Spaans, Arabisch, Indonesisch, Braziliaans Portugees, Frans, Japans, Russisch, Duits, Italiaans, Nederlands, Pools, Turks, Vietnamees, Koreaans en Hindi."
+    },
+    "origin": {
+      "label": "Waar het vandaan komt",
+      "text": "RoamKey is een aangepaste versie van <a href=\"{mousehopUrl}\">Mousehop</a> van Jon Kinney en medewerkers, een fork van <a href=\"{lanMouseUrl}\">lan-mouse</a> van Ferdinand Schober en medewerkers. Het wordt sinds december 2026 aangepast, is niet gelieerd aan of goedgekeurd door een van beide projecten en kan er geen verbinding mee maken."
+    },
+    "publisher": {
+      "label": "Uitgever",
+      "text": "{publisherFull}. Contact: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "Pagina laatst bijgewerkt"
+    },
+    "supportTitle": "Wat werkt waar",
+    "sources": "Bronnen: de <a href=\"{repoUrl}\">README</a> en de <a href=\"{guideUrl}\">handleiding</a> in de openbare repository."
+  },
+  "faq": {
+    "title": "Veelgestelde vragen",
+    "lead": "Korte antwoorden, overgenomen uit de handleiding. De link onder een antwoord leidt naar de details.",
+    "guideLink": "Details in de handleiding",
+    "items": {
+      "network": {
+        "q": "Werkt het via wifi, en merk ik vertraging?",
+        "a": "RoamKey werkt op elk lokaal netwerk, bedraad of via wifi. Hoe snel het aanvoelt hangt af van je netwerk, dus we noemen geen getal. Is een computer zowel via een kabel als via wifi bereikbaar, dan gebruikt RoamKey standaard het adres met de laagste vertraging, en in Instellingen zie je onder <strong>Verbindingsadres</strong> de gemeten vertraging van elk adres."
+      },
+      "encryption": {
+        "q": "Is de verbinding versleuteld?",
+        "a": "Ja. Toetsenbord- en muisinvoer gaat via DTLS en bestanden via TLS, en elke computer heeft een eigen certificaat. Als de hoofdcomputer verbinding maakt met een computer die zich heeft aangemeld, controleert hij of de vingerafdruk van het certificaat die is die de computer heeft aangekondigd; bij een verschil wordt de verbinding verbroken. Er zijn momenteel geen maatregelen tegen timing-zijkanaalaanvallen."
+      },
+      "local": {
+        "q": "Verlaat er iets mijn lokale netwerk?",
+        "a": "RoamKey werkt alleen op je lokale netwerk. Je computers vinden elkaar daar en maken verbinding zonder server ertussen, en er is geen account om in te loggen. Toetsenbord- en muisinvoer, klembordtekst en bestanden gaan versleuteld tussen je computers; tussen twee bestuurde computers lopen ze via de hoofdcomputer. Andere apparaten op hetzelfde netwerk kunnen de aankondiging van elke computer zien. Die bevat de naam en adressen van de computer, het systeem en de rol, de vingerafdruk van het certificaat en 40 gemiddelde kleuren van de achtergrond."
+      },
+      "linux": {
+        "q": "Werkt het op Linux, met Wayland en met X11?",
+        "a": "Onder Wayland kan een Linux-computer andere computers besturen en zelf bestuurd worden. GNOME 45 of hoger, KDE Plasma 6.1 of hoger en de meeste compositors op basis van wlroots, zoals Sway, Hyprland en Wayfire, worden ondersteund. Onder X11 kan hij alleen bestuurd worden; hij kan niet de hoofdcomputer zijn. Er is nog geen Linux-pakket, dus je bouwt RoamKey vanuit de broncode. Bestanden kopiëren wordt op Linux nog niet ondersteund en het schikken van meerdere computers is daar nog niet getest."
+      },
+      "sleep": {
+        "q": "Wat gebeurt er als een computer in de slaapstand gaat of opnieuw opstart?",
+        "a": "Een computer die je hebt toegestaan, maakt vanzelf weer verbinding. Als de hoofdcomputer stopt of in de slaapstand gaat, tonen de bestuurde computers <strong>De hoofdcomputer is offline</strong> en herstellen ze zichzelf zodra hij terugkomt. RoamKey start op de achtergrond zodra je inlogt, dus een computer die alleen bestuurd wordt, is na een herstart weer klaar zonder dat iemand de app opent. Terwijl een Mac een andere computer bestuurt, voorkomt RoamKey dat macOS de schermbeveiliging start of het scherm uitzet. Eén uitzondering in de huidige versie: nadat een computer naar een ander netwerk is overgestapt of ervan terugkomt, maakt hij mogelijk niet vanzelf weer verbinding. Stop RoamKey dan op die computer en open het opnieuw."
+      },
+      "modifiers": {
+        "q": "Hoe werken modifiertoetsen tussen een Mac en Windows of Linux?",
+        "a": "Op een Mac kun je voor een computer met Windows of Linux <strong>Command als Control gebruiken</strong> aanzetten. Command+C, V, A en Z komen daar dan aan als Ctrl+C, V, A en Z, terwijl de fysieke Control-toets gewoon als Control blijft werken. Met <strong>Extra toets vereist voor overgang</strong> kan de aanwijzer een rand alleen oversteken terwijl je een toets naar keuze ingedrukt houdt. De toetscombinatie voor vrijgeven, standaard <kbd>Ctrl + Shift + Alt + Super</kbd>, brengt toetsenbord en muis terug naar de hoofdcomputer."
+      },
+      "monitors": {
+        "q": "Kan ik meerdere monitoren gebruiken, en waar kunnen de computers staan?",
+        "a": "Een computer met meerdere monitoren telt als één tegel, en de aanwijzer steekt over aan de buitenrand van het hele bureaublad. Op de hoofdcomputer sleep je de tegels tot ze overeenkomen met je bureau: zoveel computers als je wilt, aan elke kant, en de aanwijzer kan meerdere computers achter elkaar oversteken. Twee tegels die een rand delen, zijn buren; hoeken verbinden niet. Is een computer onderweg offline, dan gaat de aanwijzer erlangs naar de volgende computer die online is."
+      },
+      "related": {
+        "q": "Hoe verhoudt RoamKey zich tot Mousehop en lan-mouse?",
+        "a": "RoamKey is een aangepaste versie van Mousehop van Jon Kinney en medewerkers, een fork van lan-mouse van Ferdinand Schober en medewerkers. Zonder hun werk zou RoamKey niet bestaan, en het is niet gelieerd aan of goedgekeurd door een van beide projecten. RoamKey kan geen verbinding maken met Mousehop of lan-mouse, dus installeer RoamKey op al je computers. Als je eerder Mousehop gebruikte, kopieert RoamKey bij de eerste start de instellingen en het certificaat ervan, zodat je verbindingen blijven werken."
+      },
+      "free": {
+        "q": "Is RoamKey echt gratis? Is er een betaalde versie?",
+        "a": "Het is gratis en er is geen betaalde versie. Elke functie zit in die ene download, inclusief versleuteling, klembordsynchronisatie en het kopiëren van bestanden. Er is geen limiet op het aantal computers en je hoeft geen account aan te maken. RoamKey is vrije software onder de licentie GPL-3.0-or-later."
+      },
+      "clipboard": {
+        "q": "Wat kopieert klembordsynchronisatie, en kan ik wachtwoorden erbuiten houden?",
+        "a": "Het synchroniseert platte tekst, tot 4 KiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen, die pas worden verstuurd als je plakt. Langere tekst, afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd. Elke richting heeft voor elke computer een eigen schakelaar. Onder <strong>Privacy van het klembord</strong> kun je apps opgeven waarvan gekopieerde inhoud nooit wordt gedeeld, en op macOS blijft inhoud die een wachtwoordbeheerder als verborgen markeert automatisch buiten beschouwing."
+      },
+      "discovery": {
+        "q": "Een computer verschijnt niet. Wat kan ik controleren?",
+        "a": "Controleer of de computers op hetzelfde netwerk zitten en RoamKey op elk ervan geopend is, en klik dan op de hoofdcomputer op <strong>Zoeken</strong>. Automatisch zoeken heeft mDNS (multicast) nodig op het netwerk, en RoamKey heeft UDP-poort 4252 nodig in de firewall, plus dezelfde poort via TCP voor bestanden. Op een netwerk dat apparaten van elkaar afschermt, zoals sommige gastenwifi, voeg je de computer toe via zijn IP-adres in <strong>Instellingen</strong>."
+      },
+      "update": {
+        "q": "Hoe werk ik RoamKey bij?",
+        "a": "RoamKey werkt zichzelf nog niet bij. Download de nieuwe versie, stop RoamKey, installeer de nieuwe versie over de oude heen en doe hetzelfde op je andere computers. Instellingen en verbindingen blijven behouden. Gebruik op alle computers dezelfde versie."
+      },
+      "trust": {
+        "q": "Is het veilig op een openbaar netwerk of gastennetwerk?",
+        "a": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt. Het zoeken van computers berust op aankondigingen die elk apparaat op het lokale netwerk kan sturen; RoamKey beperkt wat zo’n apparaat kan doen, maar neemt het risico niet weg. Een nieuwe computer krijgt geen invoer, geen klembordtekst en geen bestanden totdat je op <strong>Toestaan</strong> klikt, dus sta alleen computers toe die je herkent: de naam in de melding kan vervalst zijn. Kun je een onbetrouwbaar netwerk niet vermijden, zet dan <strong>Vragen voordat je verbindt</strong> aan en klik op <strong>Negeren</strong> bij computers die je niet kent."
+      }
+    },
+    "contact": "Staat je vraag er niet bij? <a href=\"{issuesUrl}\">Open een issue op GitHub</a> of schrijf naar <a href=\"mailto:{email}\">{email}</a>."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "lead": "Deze pagina beschrijft wat de website roamkey.ai over een bezoek vastlegt. Ze is kort omdat de site weinig vastlegt.",
+    "updated": "Laatst bijgewerkt op {updated}.",
+    "who": {
+      "title": "Wie deze website beheert",
+      "text": "roamkey.ai wordt uitgegeven door {publisherFull}. Je bereikt ons via <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "cookies": {
+      "title": "Geen cookies, geen tracking",
+      "text": "Deze site plaatst geen cookies. Er worden geen advertenties, geen analysediensten van derden en geen trackingscripts geladen; daarom zie je geen cookiemelding."
+    },
+    "log": {
+      "title": "Wat de server vastlegt",
+      "text": "Net als de meeste webservers houdt de onze een toegangslog bij. Per verzoek legt die de tijd vast, het opgevraagde adres (inclusief eventuele querystring), de statuscode en de grootte van het antwoord, je netwerkadres (IP-adres), de identificatie van je browser (User-Agent), het adres van de pagina waar je vandaan kwam (Referer) en de voorkeurstalen van je browser (Accept-Language). Cookies of andere verzoekheaders worden niet vastgelegd.",
+      "click": "Als je op een downloadknop klikt, stuurt de pagina nog één verzoek naar deze site waarin staat op de knop van welk systeem is geklikt. Dat voegt niets persoonlijks toe: net als elk ander verzoek laat het alleen een regel achter in dezelfde log.",
+      "use": "We gebruiken de log om bezoeken en downloads te tellen, om te zien welke pagina’s worden gelezen en welke crawlers langskomen, en om fouten op te sporen. We gebruiken hem niet om te achterhalen wie je bent, en we verkopen hem niet en delen hem niet voor advertenties.",
+      "keep": "De log begint elke dag een nieuw bestand en bestanden worden na 90 dagen verwijderd, dus een regel blijft maximaal 91 dagen bewaard. Wordt de log erg groot, dan worden oudere bestanden eerder verwijderd."
+    },
+    "storage": {
+      "title": "Wat in je browser wordt opgeslagen",
+      "text": "Als je de melding sluit die deze pagina in jouw taal aanbiedt, onthoudt je browser dat in zijn lokale opslag, zodat de melding gesloten blijft. Het is één enkele instelling en ze wordt niet naar ons gestuurd. Er wordt verder niets opgeslagen."
+    },
+    "downloads": {
+      "title": "Downloads",
+      "text": "De installatieprogramma’s worden gehost door GitHub. Als je er een downloadt, communiceert je browser met GitHub en is de <a href=\"{githubPrivacyUrl}\">privacyverklaring van GitHub</a> van toepassing. Hetzelfde geldt voor de links naar de broncode en de issuetracker."
+    },
+    "app": {
+      "title": "De RoamKey-applicatie",
+      "text": "Deze pagina gaat over de website. De applicatie werkt op je lokale netwerk en heeft geen account nodig. Zie <a href=\"{faqUrl}#local\">Verlaat er iets mijn lokale netwerk?</a> in de FAQ."
+    },
+    "requests": {
+      "title": "Vragen en verzoeken",
+      "text": "Heb je een vraag over deze pagina, wil je weten wat de log over jouw adres bevat, of wil je het laten verwijderen? Schrijf dan naar <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "changes": {
+      "title": "Wijzigingen",
+      "text": "Als wat de site vastlegt verandert, passen we deze pagina en de datum bovenaan aan."
+    }
+  },
+  "notfound": {
+    "title": "Deze pagina bestaat niet",
+    "text": "Het adres is misschien verkeerd getypt, of de pagina is verplaatst.",
+    "home": "Naar de startpagina",
+    "download": "RoamKey downloaden",
+    "faq": "De veelgestelde vragen lezen"
+  }
+}

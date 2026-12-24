@@ -1,0 +1,159 @@
+---
+// Page information: title, description, canonical address, language versions,
+// sharing tags and structured data (site-contract.md, section 3).
+import release from '../data/release.json';
+import {
+  CONTACT_EMAIL,
+  FAQ_ITEMS,
+  LICENSE_SPDX_URL,
+  OG_IMAGE,
+  PRODUCT,
+  PUBLISHER_LATIN,
+  PUBLISHER_NATIVE,
+  REPO_URL,
+  SITE_URL,
+} from '../data/site';
+import {
+  absolute,
+  alternates,
+  lastModified,
+  pagePath,
+  publisherName,
+  type Translator,
+} from '../i18n';
+
+interface Props {
+  tr: Translator;
+}
+
+const { tr } = Astro.props;
+const { locale, page } = tr;
+const indexable = page !== 'notfound';
+
+const title = tr.plain(`meta.${page}.title`);
+const description = tr.plain(`meta.${page}.description`);
+const canonical = absolute(pagePath(locale, page));
+const homeUrl = absolute(pagePath(locale, 'home'));
+const versions = alternates(page);
+
+const publisherId = `${SITE_URL}/#publisher`;
+const websiteId = `${SITE_URL}/#website`;
+const softwareId = `${SITE_URL}/#software`;
+
+const graph: Record<string, unknown>[] = [
+  {
+    '@type': 'Organization',
+    '@id': publisherId,
+    name: publisherName(locale),
+    alternateName: locale.chinese ? PUBLISHER_LATIN : PUBLISHER_NATIVE,
+    url: `${SITE_URL}/`,
+    email: CONTACT_EMAIL,
+  },
+  {
+    '@type': 'WebSite',
+    '@id': websiteId,
+    url: `${SITE_URL}/`,
+    name: tr.plain('meta.siteName'),
+    inLanguage: locale.hreflang,
+    publisher: { '@id': publisherId },
+  },
+];
+
+if (page === 'home' || page === 'download') {
+  graph.push({
+    '@type': 'SoftwareApplication',
+    '@id': softwareId,
+    name: PRODUCT,
+    alternateName: '漫键',
+    description: tr.plain('meta.home.description'),
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'macOS 15 or later (Apple silicon), Windows 10 or later (64-bit), Linux',
+    softwareVersion: release.version,
+    datePublished: release.date,
+    url: homeUrl,
+    downloadUrl: [release.assets.macos.url, release.assets.windows.url],
+    installUrl: absolute(pagePath(locale, 'download')),
+    releaseNotes: release.releasesUrl,
+    license: LICENSE_SPDX_URL,
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    image: `${SITE_URL}/media/roamkey-512.png`,
+    sameAs: [REPO_URL],
+    inLanguage: locale.hreflang,
+    publisher: { '@id': publisherId },
+  });
+}
+
+if (indexable && page !== 'home') {
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: tr.plain('nav.home'), item: homeUrl },
+      { '@type': 'ListItem', position: 2, name: tr.plain(`${page}.title`), item: canonical },
+    ],
+  });
+}
+
+if (page === 'faq') {
+  graph.push({
+    '@type': 'FAQPage',
+    '@id': `${canonical}#faq`,
+    inLanguage: locale.hreflang,
+    mainEntity: FAQ_ITEMS.map(({ id }) => ({
+      '@type': 'Question',
+      name: tr.plain(`faq.items.${id}.q`),
+      acceptedAnswer: { '@type': 'Answer', text: tr.plain(`faq.items.${id}.a`) },
+    })),
+  });
+}
+
+if (indexable) {
+  graph.push({
+    '@type': 'WebPage',
+    '@id': `${canonical}#page`,
+    url: canonical,
+    name: title,
+    description,
+    inLanguage: locale.hreflang,
+    dateModified: lastModified(locale, page),
+    isPartOf: { '@id': websiteId },
+    ...(page === 'home' || page === 'download' ? { about: { '@id': softwareId } } : {}),
+  });
+}
+
+// "<" must not end the script element early.
+const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(
+  /</g,
+  '\\u003c',
+);
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+{
+  indexable ? (
+    <>
+      <link rel="canonical" href={canonical} />
+      {versions.map((v) => <link rel="alternate" hreflang={v.hreflang} href={v.href} />)}
+    </>
+  ) : (
+    <meta name="robots" content="noindex" />
+  )
+}
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={tr.plain('meta.siteName')} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+{indexable && <meta property="og:url" content={canonical} />}
+<meta property="og:image" content={OG_IMAGE} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={tr.plain('a11y.logoAlt')} />
+<meta property="og:locale" content={locale.og} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#0b2a43" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/media/roamkey-512.png" />
+<script type="application/ld+json" is:inline set:html={jsonLd} />

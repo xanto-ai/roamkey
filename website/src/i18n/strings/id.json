@@ -1,0 +1,460 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand",
+    "nav.faq",
+    "nav.menu",
+    "home.hero.open",
+    "download.table.file"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: satu keyboard dan mouse untuk semua komputer",
+      "description": "Software KVM gratis dan open source untuk macOS, Windows, dan Linux. Geser kursor melewati tepi layar ke komputer berikutnya; keyboard, papan klip, dan file ikut berpindah."
+    },
+    "download": {
+      "title": "Unduh RoamKey untuk macOS, Windows, dan Linux",
+      "description": "Dapatkan RoamKey {version}: penginstal bertanda tangan untuk macOS di Apple silicon dan Windows 64-bit, plus petunjuk build untuk Linux. Gratis dan open source."
+    },
+    "facts": {
+      "title": "Fakta RoamKey: apa itu, sistem yang didukung, dan biayanya",
+      "description": "Fakta tentang RoamKey dalam satu halaman: sistem yang didukung beserta batasannya, versi terbaru, lisensi, harga, keamanan, dan proyek asalnya."
+    },
+    "faq": {
+      "title": "FAQ RoamKey: Wi-Fi, enkripsi, Linux, tombol pengubah, dan lainnya",
+      "description": "Jawaban atas pertanyaan umum tentang RoamKey: Wi-Fi dan latensi, enkripsi, data yang keluar dari jaringan, Wayland dan X11, mode tidur, tombol pengubah, beberapa monitor."
+    },
+    "privacy": {
+      "title": "Privasi di roamkey.ai",
+      "description": "Apa yang dicatat situs RoamKey saat Anda berkunjung dan berapa lama disimpan. Tanpa cookie, tanpa iklan, dan tanpa pelacakan pihak ketiga."
+    },
+    "notfound": {
+      "title": "Halaman tidak ditemukan di roamkey.ai",
+      "description": "Alamat ini tidak ada di roamkey.ai. Buka beranda, halaman unduhan, atau FAQ."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "Beranda",
+    "download": "Unduh",
+    "facts": "Fakta produk",
+    "faq": "FAQ",
+    "guide": "Panduan",
+    "source": "Kode sumber",
+    "menu": "Menu",
+    "language": "Bahasa",
+    "inEnglish": "dalam bahasa Inggris"
+  },
+  "footer": {
+    "tagline": "Satu keyboard dan mouse. Semua komputer di meja Anda.",
+    "product": "Produk",
+    "project": "Proyek",
+    "site": "Situs ini",
+    "languages": "Bahasa",
+    "issues": "Laporkan masalah",
+    "releases": "Semua rilis",
+    "license": "Lisensi",
+    "notice": "Atribusi",
+    "privacy": "Privasi",
+    "publisher": "Diterbitkan oleh {publisherFull}.",
+    "contact": "Kontak: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey adalah versi modifikasi dari <a href=\"{mousehopUrl}\">Mousehop</a>, yang merupakan fork dari <a href=\"{lanMouseUrl}\">lan-mouse</a>. RoamKey tidak berafiliasi dengan kedua proyek tersebut.",
+    "licenseNote": "RoamKey adalah perangkat lunak bebas di bawah GNU General Public License, versi 3 atau yang lebih baru. Tanpa jaminan apa pun.",
+    "translationNote": "Halaman ini diterjemahkan dengan bantuan AI dan belum ditinjau oleh penutur asli. Jika berbeda dengan <a href=\"{englishUrl}\">versi bahasa Inggris</a>, yang berlaku adalah versi bahasa Inggris.",
+    "translationFeedback": "Menemukan kesalahan terjemahan? Beri tahu kami"
+  },
+  "hint": {
+    "message": "Halaman ini tersedia dalam bahasa Anda.",
+    "dismiss": "Tutup pemberitahuan ini"
+  },
+  "a11y": {
+    "skip": "Langsung ke konten",
+    "mainNav": "Navigasi utama",
+    "footerNav": "Navigasi footer",
+    "breadcrumb": "Anda berada di sini",
+    "languageList": "Halaman ini dalam bahasa lain",
+    "logoAlt": "Ikon RoamKey: sebuah keycap terbelah di antara dua komputer, dengan kursor melintasi garis belahnya",
+    "downloadOptions": "Opsi unduhan",
+    "supportYes": "Didukung",
+    "supportLimited": "Didukung dengan batasan",
+    "supportNo": "Tidak didukung"
+  },
+  "home": {
+    "hero": {
+      "title": "Satu keyboard dan mouse. Semua komputer di meja Anda.",
+      "lead": "Geser kursor melewati tepi satu layar dan kursor langsung muncul di komputer berikutnya. Keyboard, papan klip, dan file ikut berpindah.",
+      "free": "Gratis",
+      "open": "Open source",
+      "local": "Hanya di jaringan lokal Anda",
+      "how": "Lihat cara kerjanya",
+      "imageAlt": "Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu kembali ke MacBook di kiri, semuanya dengan satu keyboard dan mouse"
+    },
+    "steps": {
+      "title": "Tiga langkah menuju perpindahan pertama",
+      "lead": "Klik, izinkan, selesai.",
+      "s1": "Buka RoamKey di setiap komputer.",
+      "s2": "Di komputer yang memiliki keyboard dan mouse, klik <strong>Jadikan ini komputer utama</strong>.",
+      "s3": "Komputer lain muncul dengan sendirinya. Klik <strong>Izinkan</strong> pada setiap komputer yang Anda kenali.",
+      "note": "Tanpa alamat IP, tanpa file konfigurasi, tanpa akun.",
+      "link": "Memulai",
+      "imageAlt": "Mengklik Jadikan ini komputer utama, lalu Izinkan pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung"
+    },
+    "features": {
+      "title": "Yang bisa Anda lakukan",
+      "arrange": {
+        "title": "Susun seperti meja Anda",
+        "text": "Seret ubin hingga posisinya sama dengan letak komputer Anda yang sebenarnya. Jumlahnya bebas, di sisi mana pun, dan kursor bisa melintasi beberapa komputer berturut-turut. Setiap ubin menampilkan wallpaper komputernya sendiri, jadi Anda tidak akan tertukar.",
+        "link": "Menyusun komputer",
+        "imageAlt": "Menyeret ubin sebuah komputer ke sisi lain di kanvas; garis putus-putus menunjukkan posisi akhirnya"
+      },
+      "clipboard": {
+        "title": "Salin di sini, tempel di sana",
+        "text": "Salin teks di satu komputer dan tempel di komputer berikutnya, bahkan lintas sistem operasi. Pengelola kata sandi bisa dikecualikan, dan setiap arah punya sakelar sendiri.",
+        "link": "Sinkronisasi papan klip",
+        "imageAlt": "Teks yang disalin di Mac ditempel ke sebuah jendela di komputer Windows"
+      },
+      "files": {
+        "title": "File ikut saat Anda menempel",
+        "text": "Salin file atau seluruh folder, pindah ke komputer lain, lalu tempel. File baru dikirim saat Anda menempel, terenkripsi, dan tetap berada di jaringan lokal Anda.",
+        "link": "Menyalin file",
+        "imageAlt": "Dua file yang disalin di satu Mac muncul di sebuah folder pada Mac lain setelah ditempel"
+      },
+      "handover": {
+        "title": "Pindah meja, susunan tetap",
+        "text": "Hari ini bekerja di laptop? Klik <strong>Ambil alih sebagai komputer utama</strong> di sana. Laptop mengambil alih, dan semuanya tetap di tempat yang Anda atur.",
+        "link": "Mengganti komputer utama",
+        "imageAlt": "Komputer yang dikendalikan menjadi komputer utama dengan satu klik dan menampilkan susunan yang sama"
+      },
+      "languages": {
+        "title": "Tersedia dalam 18 bahasa",
+        "text": "Seluruh antarmuka berganti sekaligus, termasuk bahasa Arab yang ditulis dari kanan ke kiri, dan mengikuti mode terang dan gelap.",
+        "link": "Bahasa",
+        "imageAlt": "Jendela komputer utama berganti antarbahasa, lalu beralih ke mode gelap"
+      },
+      "mediaNote": "Jendela RoamKey dalam animasi ini adalah antarmuka asli dengan data contoh. Desktop dan aplikasi lain hanyalah ilustrasi."
+    },
+    "more": {
+      "title": "Juga tersedia",
+      "encrypted": {
+        "title": "Terenkripsi",
+        "text": "DTLS untuk input dan TLS untuk file, dengan sertifikat untuk setiap komputer."
+      },
+      "allow": {
+        "title": "Anda yang menentukan siapa yang bergabung",
+        "text": "Komputer yang ingin bergabung ke komputer utama Anda tidak menerima apa pun sampai Anda mengklik <strong>Izinkan</strong>."
+      },
+      "login": {
+        "title": "Selalu siap",
+        "text": "Mulai saat login dan tetap berjalan di bilah menu atau tray."
+      },
+      "command": {
+        "title": "⌘ berfungsi sebagai Ctrl",
+        "text": "Opsional, untuk keyboard Mac yang mengendalikan Windows atau Linux."
+      },
+      "modifier": {
+        "title": "Tanpa perpindahan tidak sengaja",
+        "text": "Opsional: kursor hanya menyeberang saat sebuah tombol ditahan."
+      },
+      "cli": {
+        "title": "Command line dan daemon",
+        "text": "Jalankan tanpa jendela, atau otomatiskan dengan skrip."
+      }
+    },
+    "free": {
+      "title": "Semua fitur gratis",
+      "lead": "RoamKey hanya hadir dalam satu edisi, dan edisi itu sudah mencakup semuanya.",
+      "tier": {
+        "title": "Tanpa paket berbayar",
+        "text": "Tidak ada versi Pro dan tidak ada yang perlu dibuka kuncinya. Unduhannya berisi semua yang bisa dilakukan RoamKey."
+      },
+      "computers": {
+        "title": "Jumlah komputer tanpa batas",
+        "text": "Hubungkan dan susun komputer sebanyak yang Anda punya. Tidak ada batasnya."
+      },
+      "included": {
+        "title": "Enkripsi dan papan klip sudah termasuk",
+        "text": "Enkripsi, sinkronisasi papan klip, dan penyalinan file adalah bagian dari RoamKey. Tidak ada yang dikenai biaya tambahan."
+      },
+      "account": {
+        "title": "Tanpa akun",
+        "text": "Tidak ada yang perlu didaftarkan dan tidak ada kunci lisensi yang perlu dimasukkan. Instal lalu langsung pakai."
+      },
+      "source": "RoamKey adalah perangkat lunak bebas dengan lisensi GPL-3.0-or-later. Anda dapat membaca kode sumbernya, membangunnya sendiri, dan mengubahnya."
+    },
+    "support": {
+      "title": "Apa yang berfungsi di mana",
+      "caption": "Fitur RoamKey yang didukung di macOS, Windows, dan Linux",
+      "feature": "Fitur",
+      "row": {
+        "control": "Mengendalikan komputer lain",
+        "controlled": "Dikendalikan",
+        "clipboard": "Teks papan klip",
+        "files": "Menyalin dan menyeret file",
+        "arrange": "Menyusun beberapa komputer"
+      },
+      "cell": {
+        "yes": "Ya",
+        "waylandNotX11": "Wayland; bukan X11",
+        "waylandAndX11": "Wayland dan X11",
+        "filesWindows": "Baru, perlu pengujian",
+        "notYet": "Belum",
+        "notTested": "Belum diuji"
+      },
+      "note": "Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, serta file. Gambar dan teks berformat tidak disinkronkan.",
+      "link": "Dukungan OS di panduan"
+    },
+    "faq": {
+      "title": "Pertanyaan umum",
+      "all": "Semua pertanyaan dan jawaban"
+    },
+    "credits": {
+      "title": "Kredit dan lisensi",
+      "text": "RoamKey adalah <strong>versi modifikasi</strong> dari <a href=\"{mousehopUrl}\">Mousehop</a> oleh Jon Kinney dan para kontributor, yang merupakan fork dari <a href=\"{lanMouseUrl}\">lan-mouse</a> oleh Ferdinand Schober dan para kontributor. RoamKey ada berkat karya mereka: terima kasih. RoamKey dimodifikasi sejak Desember 2026 dan tidak berafiliasi atau didukung oleh kedua proyek tersebut, serta tidak dapat terhubung dengan keduanya. <a href=\"{noticeUrl}\">NOTICE</a> memuat atribusi lengkap, dan riwayat commit menyimpan setiap commit dan penulis aslinya.",
+      "license": "RoamKey adalah perangkat lunak bebas di bawah <a href=\"{licenseUrl}\">GNU General Public License, versi 3 atau yang lebih baru</a>, seperti proyek-proyek asalnya. Tanpa jaminan apa pun.",
+      "source": "Kode sumber di GitHub"
+    },
+    "cta": {
+      "title": "Coba di meja Anda sendiri",
+      "text": "Instal RoamKey di dua komputer lalu geser kursor melintasinya."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "Unduh untuk macOS",
+      "windows": "Unduh untuk Windows",
+      "linux": "Build untuk Linux",
+      "macosNeeds": "Apple silicon, macOS 15 atau lebih baru",
+      "windowsNeeds": "Windows 10 64-bit atau lebih baru",
+      "linuxNeeds": "Dari kode sumber, dengan GTK 4 dan libadwaita",
+      "version": "Versi {version}, dirilis {date}",
+      "all": "Semua unduhan dan catatan instalasi",
+      "mobile": "RoamKey adalah software desktop. Buka alamat ini di komputer Anda untuk mengunduhnya:",
+      "copy": "Salin tautan",
+      "copied": "Tautan disalin"
+    },
+    "title": "Unduh RoamKey",
+    "lead": "Versi {version}, dirilis {date}. Gratis dan open source. Gunakan versi yang sama di semua komputer Anda.",
+    "table": {
+      "file": "File",
+      "version": "Versi",
+      "released": "Dirilis",
+      "needs": "Persyaratan",
+      "size": "Ukuran"
+    },
+    "macos": {
+      "install": "Buka file <code>.dmg</code> lalu seret RoamKey ke folder Applications.",
+      "signed": "Aplikasi ini ditandatangani dengan Developer ID dan dinotarisasi oleh Apple, sehingga macOS membukanya tanpa peringatan yang ditampilkan untuk aplikasi dari pengembang tak dikenal.",
+      "permissions": "Saat pertama kali dijalankan, macOS meminta Anda mengizinkan Aksesibilitas dan Pengawasan Input. Jendela <strong>Siapkan RoamKey</strong> mencantumkan keduanya dengan tombol <strong>Buka Pengaturan Sistem</strong> untuk masing-masing, dan RoamKey memulai ulang sendiri setelah keduanya diizinkan. Aksesibilitas saja sudah cukup agar RoamKey berfungsi.",
+      "menubar": "RoamKey berjalan sebagai aplikasi bilah menu tanpa ikon Dock. Gunakan item bilah menu untuk membuka jendelanya atau menutupnya.",
+      "intel": "Di Mac Intel, build RoamKey dari kode sumber."
+    },
+    "windows": {
+      "install": "Jalankan penginstal. Penginstal memasang untuk pengguna saat ini dan tidak memerlukan hak administrator.",
+      "signed": "Penginstal ini ditandatangani secara digital.",
+      "firewall": "Saat pertama kali dijalankan, jika Windows Firewall belum memiliki aturan untuk RoamKey, RoamKey meminta konfirmasi administrator satu kali lalu menambahkannya. Jika Anda menolak, Anda dapat menambahkan aturan itu nanti dengan menjalankan <code>roamkey firewall</code> dari prompt dengan hak administrator.",
+      "tray": "Menutup jendela tidak menghentikan RoamKey. RoamKey tetap berada di area notifikasi dan terus membagikan input; klik kanan ikonnya lalu pilih <strong>Tutup RoamKey</strong> untuk menghentikannya."
+    },
+    "linux": {
+      "lead": "Belum ada paket Linux. Build RoamKey dari kode sumber; Anda memerlukan <a href=\"{rustUrl}\">Rust</a>, GTK 4, dan libadwaita.",
+      "deps": "Instal dependensinya (Debian dan Ubuntu):",
+      "build": "Lalu build dan instal RoamKey:",
+      "other": "Untuk Arch, Fedora, dan Nix, lihat <a href=\"{guideBuildUrl}\">petunjuk build di panduan</a>.",
+      "limits": "Di Linux, RoamKey dapat mengendalikan komputer lain di bawah Wayland, dan dapat dikendalikan di bawah Wayland maupun X11. Menyalin file belum didukung di Linux."
+    },
+    "source": {
+      "title": "Build di macOS atau Windows",
+      "macos": "Di macOS, dengan <a href=\"{rustUrl}\">Rust</a> dan Homebrew terpasang:",
+      "windows": "Di Windows, GTK harus di-build terlebih dahulu. Langkah-langkahnya ada di <a href=\"{guideBuildUrl}\">panduan</a>."
+    },
+    "start": {
+      "title": "Setelah instalasi",
+      "text": "Buka RoamKey di setiap komputer, klik <strong>Jadikan ini komputer utama</strong> di komputer yang memiliki keyboard dan mouse, lalu klik <strong>Izinkan</strong> pada setiap komputer yang Anda kenali. <a href=\"{homeUrl}#start\">Lihat tiga langkahnya</a>.",
+      "sameVersion": "Gunakan versi yang sama di semua komputer. RoamKey tidak terhubung ke Mousehop maupun lan-mouse.",
+      "warning": "Gunakan RoamKey hanya di jaringan yang Anda percayai, dan izinkan hanya komputer yang Anda kenali.",
+      "warningLink": "Apa yang dilindungi, dan apa yang tidak"
+    },
+    "upgrade": {
+      "title": "Memperbarui",
+      "text": "RoamKey belum bisa memperbarui dirinya sendiri. Tutup RoamKey, instal versi baru di atas versi lama, lalu lakukan hal yang sama di komputer Anda yang lain. Pengaturan dan koneksi tetap tersimpan."
+    },
+    "network": {
+      "title": "Jaringan dan firewall",
+      "text": "Komputer saling menemukan di jaringan lokal secara otomatis dengan mDNS. RoamKey memakai port UDP 4252 untuk keyboard dan mouse, dan nomor port yang sama lewat TCP untuk file. Jika sebuah komputer tidak muncul, pastikan firewall Anda mengizinkan keduanya."
+    },
+    "verify": {
+      "title": "Checksum dan versi sebelumnya",
+      "text": "Checksum SHA-256 versi ini ditampilkan di samping setiap penginstal di atas dan di <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>. Versi sebelumnya ada di <a href=\"{releasesUrl}\">halaman rilis</a>."
+    }
+  },
+  "facts": {
+    "title": "Fakta RoamKey",
+    "lead": "Apa itu RoamKey dan apa yang dilakukannya, dalam satu halaman, selaras dengan README dan panduan. Terakhir diperbarui {updated}.",
+    "what": {
+      "label": "Apa itu",
+      "text": "RoamKey adalah software KVM gratis dan open source. RoamKey membagikan satu keyboard dan mouse ke semua komputer di meja Anda lewat jaringan lokal: geser kursor melewati tepi layar dan kursor pindah ke komputer berikutnya. Keyboard ikut berpindah, begitu pula teks papan klip dan file."
+    },
+    "who": {
+      "label": "Untuk siapa",
+      "text": "Orang yang bekerja di satu meja dengan dua komputer atau lebih, misalnya Mac dan PC Windows atau desktop dan laptop, dan menginginkan satu keyboard dan mouse untuk semuanya."
+    },
+    "systems": {
+      "label": "Sistem yang didukung",
+      "text": "macOS 15 atau lebih baru di Apple silicon dan Windows 10 64-bit atau lebih baru memiliki penginstal; Linux di-build dari kode sumber. Di Linux, GNOME 45 atau lebih baru, KDE Plasma 6.1 atau lebih baru, dan sebagian besar compositor berbasis wlroots, termasuk Sway 1.8 atau lebih baru, Hyprland, dan Wayfire, didukung."
+    },
+    "limits": {
+      "label": "Batasan yang diketahui",
+      "x11": "Di Linux dengan X11, komputer dapat dikendalikan tetapi tidak dapat mengendalikan komputer lain.",
+      "files": "Menyalin dan menyeret file berfungsi di macOS dan Windows. Di Windows fitur ini masih baru dan perlu lebih banyak pengujian, sedangkan Linux belum mendukungnya.",
+      "clipboard": "Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, serta file. Teks yang lebih panjang tidak dikirim. Gambar dan teks berformat tidak disinkronkan.",
+      "arrange": "Menyusun beberapa komputer belum diuji di Linux.",
+      "update": "RoamKey tidak memperbarui dirinya sendiri. Versi baru dipasang secara manual.",
+      "connect": "Semua komputer sebaiknya menjalankan versi yang sama. RoamKey tidak terhubung ke Mousehop maupun lan-mouse.",
+      "packages": "Belum ada paket Linux dan belum ada penginstal untuk Mac Intel. Keduanya di-build dari kode sumber."
+    },
+    "version": {
+      "label": "Versi saat ini",
+      "text": "{version}, dirilis pada {date}."
+    },
+    "license": {
+      "label": "Lisensi",
+      "text": "GNU General Public License, versi 3 atau yang lebih baru (GPL-3.0-or-later). Kode sumbernya terbuka untuk umum di <a href=\"{repoUrl}\">GitHub</a>."
+    },
+    "price": {
+      "label": "Harga",
+      "text": "Gratis. Tanpa paket berbayar, tanpa batas jumlah komputer, dan tanpa akun."
+    },
+    "security": {
+      "label": "Keamanan",
+      "text": "Input keyboard dan mouse dienkripsi dengan DTLS dan file dengan TLS, dan setiap komputer memiliki sertifikatnya sendiri. Komputer yang baru ditemukan tidak menerima apa pun sampai Anda mengklik <strong>Izinkan</strong> di komputer utama; komputer yang Anda tambahkan lewat alamat IP tidak ditanyakan. Komputer yang belum pernah bergabung ke komputer utama mana pun bergabung sendiri ke satu-satunya komputer utama yang dilihatnya. Pengumuman di jaringan lokal tidak diautentikasi, sehingga RoamKey sebaiknya hanya digunakan di jaringan yang Anda percayai."
+    },
+    "network": {
+      "label": "Jaringan",
+      "text": "Hanya jaringan lokal, tanpa server perantara. Komputer saling menemukan dengan mDNS, dan komputer utama terhubung langsung ke setiap komputer yang dikendalikannya, secara default di port 4252: UDP untuk input dan TCP untuk file."
+    },
+    "languages": {
+      "label": "Bahasa antarmuka",
+      "text": "18 bahasa: Inggris, Tionghoa Sederhana, Tionghoa Tradisional, Spanyol, Arab, Indonesia, Portugis Brasil, Prancis, Jepang, Rusia, Jerman, Italia, Belanda, Polandia, Turki, Vietnam, Korea, dan Hindi."
+    },
+    "origin": {
+      "label": "Asal-usulnya",
+      "text": "RoamKey adalah versi modifikasi dari <a href=\"{mousehopUrl}\">Mousehop</a> oleh Jon Kinney dan para kontributor, yang merupakan fork dari <a href=\"{lanMouseUrl}\">lan-mouse</a> oleh Ferdinand Schober dan para kontributor. RoamKey dimodifikasi sejak Desember 2026, tidak berafiliasi atau didukung oleh kedua proyek tersebut, dan tidak dapat terhubung dengan keduanya."
+    },
+    "publisher": {
+      "label": "Penerbit",
+      "text": "{publisherFull}. Kontak: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "Halaman terakhir diperbarui"
+    },
+    "supportTitle": "Apa yang berfungsi di mana",
+    "sources": "Sumber: <a href=\"{repoUrl}\">README</a> dan <a href=\"{guideUrl}\">panduan</a> di repositori publik."
+  },
+  "faq": {
+    "title": "Pertanyaan yang sering diajukan",
+    "lead": "Jawaban singkat yang diambil dari panduan. Tautan di bawah setiap jawaban mengarah ke penjelasan lengkapnya.",
+    "guideLink": "Detail di panduan",
+    "items": {
+      "network": {
+        "q": "Apakah berfungsi lewat Wi-Fi, dan apakah akan terasa ada jeda?",
+        "a": "RoamKey berfungsi di jaringan lokal apa pun, berkabel maupun Wi-Fi. Seberapa lancar rasanya bergantung pada jaringan Anda, jadi kami tidak menyebut angka. Jika sebuah komputer dapat dijangkau lewat kabel maupun Wi-Fi, RoamKey secara default memakai alamat dengan latensi terendah, dan Pengaturan menampilkan latensi terukur setiap alamat di bawah <strong>Alamat koneksi</strong>."
+      },
+      "encryption": {
+        "q": "Apakah koneksinya terenkripsi?",
+        "a": "Ya. Input keyboard dan mouse dikirim lewat DTLS dan file lewat TLS, dan setiap komputer memiliki sertifikatnya sendiri. Saat komputer utama terhubung ke komputer yang bergabung dengannya, komputer utama memeriksa bahwa sidik jari sertifikat sama dengan yang diumumkan komputer itu; jika tidak cocok, koneksi ditutup. Saat ini belum ada mitigasi terhadap serangan side-channel berbasis waktu."
+      },
+      "local": {
+        "q": "Apakah ada yang keluar dari jaringan lokal saya?",
+        "a": "RoamKey hanya bekerja di jaringan lokal Anda. Komputer Anda saling menemukan di sana dan terhubung tanpa server perantara, dan tidak ada akun yang perlu dimasuki. Input keyboard dan mouse, teks papan klip, dan file berpindah dengan terenkripsi antarkomputer Anda; di antara dua komputer yang dikendalikan, data melewati komputer utama. Perangkat lain di jaringan yang sama dapat melihat pengumuman setiap komputer. Isinya nama dan alamat komputer, sistem dan perannya, sidik jari sertifikatnya, serta 40 warna rata-rata dari wallpaper-nya."
+      },
+      "linux": {
+        "q": "Apakah berfungsi di Linux, dengan Wayland dan X11?",
+        "a": "Di Wayland, komputer Linux dapat mengendalikan komputer lain dan dikendalikan. GNOME 45 atau lebih baru, KDE Plasma 6.1 atau lebih baru, dan sebagian besar compositor berbasis wlroots seperti Sway, Hyprland, dan Wayfire didukung. Di X11, komputer hanya dapat dikendalikan; tidak dapat menjadi komputer utama. Belum ada paket Linux, jadi Anda perlu build RoamKey dari kode sumber. Menyalin file belum didukung di Linux, dan penyusunan beberapa komputer belum diuji di sana."
+      },
+      "sleep": {
+        "q": "Apa yang terjadi saat komputer masuk mode tidur atau dimulai ulang?",
+        "a": "Komputer yang sudah Anda izinkan tersambung kembali dengan sendirinya. Jika komputer utama ditutup atau masuk mode tidur, komputer yang dikendalikan menampilkan <strong>Komputer utama sedang offline</strong> dan pulih sendiri saat komputer utama kembali. RoamKey mulai di latar belakang saat Anda login, jadi komputer yang hanya dikendalikan siap lagi setelah dimulai ulang tanpa ada yang perlu membuka aplikasinya. Selama sebuah Mac mengendalikan komputer lain, RoamKey mencegah macOS menjalankan screen saver atau mematikan layar. Satu pengecualian di versi saat ini: setelah komputer berpindah ke jaringan lain atau kembali dari jaringan lain, komputer itu mungkin tidak tersambung kembali sendiri. Tutup RoamKey di komputer itu lalu buka lagi."
+      },
+      "modifiers": {
+        "q": "Bagaimana tombol pengubah ditangani antara Mac dan Windows atau Linux?",
+        "a": "Di Mac, Anda dapat mengaktifkan <strong>Gunakan Command sebagai Control</strong> untuk komputer yang menjalankan Windows atau Linux. Command+C, V, A, dan Z lalu tiba di sana sebagai Ctrl+C, V, A, dan Z, sementara tombol Control fisik tetap berfungsi sebagai Control. <strong>Wajibkan tombol pengubah untuk menyeberang</strong> membuat kursor hanya bisa menyeberangi tepi saat tombol pilihan Anda ditahan. Pintasan pelepasan, secara default <kbd>Ctrl + Shift + Alt + Super</kbd>, mengembalikan keyboard dan mouse ke komputer utama."
+      },
+      "monitors": {
+        "q": "Bisakah saya memakai beberapa monitor, dan di mana komputer boleh diletakkan?",
+        "a": "Komputer dengan beberapa monitor dihitung sebagai satu ubin, dan kursor menyeberang di tepi terluar seluruh desktopnya. Di komputer utama, Anda menyeret ubin hingga sesuai dengan meja Anda: jumlah komputer bebas, di sisi mana pun, dan kursor bisa melintasi beberapa komputer berturut-turut. Dua ubin yang berbagi satu tepi bertetangga; sudut tidak saling terhubung. Jika komputer di tengah jalur sedang offline, kursor melewatinya ke komputer berikutnya yang online."
+      },
+      "related": {
+        "q": "Apa hubungan RoamKey dengan Mousehop dan lan-mouse?",
+        "a": "RoamKey adalah versi modifikasi dari Mousehop oleh Jon Kinney dan para kontributor, yang merupakan fork dari lan-mouse oleh Ferdinand Schober dan para kontributor. RoamKey ada berkat karya mereka, dan tidak berafiliasi atau didukung oleh kedua proyek tersebut. RoamKey tidak dapat terhubung ke Mousehop maupun lan-mouse, jadi instal RoamKey di semua komputer Anda. Jika sebelumnya Anda memakai Mousehop, RoamKey menyalin pengaturan dan sertifikatnya saat pertama kali dijalankan, sehingga koneksi Anda tetap berfungsi."
+      },
+      "free": {
+        "q": "Apakah RoamKey benar-benar gratis? Apakah ada versi berbayar?",
+        "a": "RoamKey gratis, dan tidak ada versi berbayar. Setiap fitur ada dalam satu unduhan, termasuk enkripsi, sinkronisasi papan klip, dan penyalinan file. Tidak ada batas jumlah komputer dan tidak perlu membuat akun. RoamKey adalah perangkat lunak bebas dengan lisensi GPL-3.0-or-later."
+      },
+      "clipboard": {
+        "q": "Apa yang disalin sinkronisasi papan klip, dan bisakah saya mengecualikan kata sandi?",
+        "a": "Yang disinkronkan adalah teks biasa hingga 4 KiB per salinan, dan di macOS serta Windows juga file dan folder, yang baru dikirim saat Anda menempel. Teks yang lebih panjang, gambar, dan teks berformat tidak disinkronkan. Setiap arah punya sakelar sendiri untuk setiap komputer. Di bawah <strong>Privasi papan klip</strong> Anda dapat mencantumkan aplikasi yang salinannya tidak pernah dibagikan, dan di macOS, salinan yang ditandai tersembunyi oleh pengelola kata sandi otomatis dikecualikan."
+      },
+      "discovery": {
+        "q": "Sebuah komputer tidak muncul. Apa yang bisa saya periksa?",
+        "a": "Pastikan komputer berada di jaringan yang sama dan RoamKey terbuka di masing-masing komputer, lalu klik <strong>Temukan</strong> di komputer utama. Penemuan otomatis memerlukan mDNS (multicast) yang dapat melewati jaringan, dan RoamKey memerlukan port UDP 4252 terbuka di firewall, serta port yang sama lewat TCP untuk file. Di jaringan yang mencegah perangkat saling melihat, seperti sebagian Wi-Fi tamu, tambahkan komputer lewat alamat IP-nya di <strong>Pengaturan</strong>."
+      },
+      "update": {
+        "q": "Bagaimana cara memperbarui RoamKey?",
+        "a": "RoamKey belum bisa memperbarui dirinya sendiri. Unduh versi baru, tutup RoamKey, instal versi baru di atas versi lama, lalu lakukan hal yang sama di komputer Anda yang lain. Pengaturan dan koneksi tetap tersimpan. Gunakan versi yang sama di semua komputer."
+      },
+      "trust": {
+        "q": "Apakah aman di jaringan publik atau jaringan tamu?",
+        "a": "Gunakan RoamKey hanya di jaringan yang Anda percayai. Penemuan komputer bergantung pada pengumuman yang dapat dikirim perangkat mana pun di jaringan lokal; RoamKey membatasi apa yang dapat dilakukan perangkat semacam itu, tetapi tidak menghilangkan risikonya. Komputer baru tidak mendapat input, teks papan klip, maupun file sampai Anda mengklik <strong>Izinkan</strong>, jadi izinkan hanya komputer yang Anda kenali: nama yang tampil di permintaan bisa dipalsukan. Jika Anda tidak bisa menghindari jaringan yang tidak tepercaya, aktifkan <strong>Tanya sebelum bergabung dengan komputer utama</strong> dan klik <strong>Abaikan</strong> pada komputer yang tidak Anda kenal."
+      }
+    },
+    "contact": "Pertanyaan Anda belum terjawab? <a href=\"{issuesUrl}\">Buka issue di GitHub</a> atau tulis ke <a href=\"mailto:{email}\">{email}</a>."
+  },
+  "privacy": {
+    "title": "Privasi",
+    "lead": "Halaman ini menjelaskan apa yang dicatat situs roamkey.ai tentang sebuah kunjungan. Isinya singkat karena situs ini mencatat sangat sedikit.",
+    "updated": "Terakhir diperbarui {updated}.",
+    "who": {
+      "title": "Siapa yang mengelola situs ini",
+      "text": "roamkey.ai diterbitkan oleh {publisherFull}. Anda dapat menghubungi kami di <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "cookies": {
+      "title": "Tanpa cookie, tanpa pelacakan",
+      "text": "Situs ini tidak menyetel cookie. Situs ini tidak memuat iklan, analitik pihak ketiga, maupun skrip pelacakan, sehingga Anda tidak melihat banner cookie."
+    },
+    "log": {
+      "title": "Apa yang dicatat server",
+      "text": "Seperti kebanyakan server web, server kami menyimpan log akses. Untuk setiap permintaan, log mencatat waktu, alamat yang diminta (termasuk query string), kode status dan ukuran respons, alamat jaringan (IP) Anda, identifikasi browser Anda (User-Agent), alamat halaman asal Anda (Referer), dan bahasa pilihan browser Anda (Accept-Language). Cookie dan header permintaan lainnya tidak dicatat.",
+      "click": "Saat Anda mengklik tombol unduh, halaman mengirim satu permintaan lagi ke situs ini yang menyebutkan tombol sistem mana yang diklik. Permintaan itu tidak menambahkan data pribadi apa pun: seperti permintaan lain, permintaan itu hanya meninggalkan satu baris di log yang sama.",
+      "use": "Kami memakai log untuk menghitung kunjungan dan unduhan, melihat halaman mana yang dibaca dan crawler mana yang datang, serta menemukan error. Kami tidak memakainya untuk mengetahui siapa Anda, dan kami tidak menjualnya atau membagikannya untuk periklanan.",
+      "keep": "Log memulai file baru setiap hari, dan file dihapus setelah 90 hari, jadi sebuah entri disimpan paling lama 91 hari. Jika log membesar, file yang lebih lama dihapus lebih cepat."
+    },
+    "storage": {
+      "title": "Apa yang disimpan di browser Anda",
+      "text": "Jika Anda menutup pemberitahuan yang menawarkan halaman ini dalam bahasa Anda, browser Anda mengingatnya di penyimpanan lokalnya, sehingga pemberitahuan tetap tertutup. Itu hanya satu pengaturan, dan tidak dikirim kepada kami. Tidak ada hal lain yang disimpan."
+    },
+    "downloads": {
+      "title": "Unduhan",
+      "text": "Penginstal dihosting oleh GitHub. Saat Anda mengunduhnya, browser Anda berkomunikasi dengan GitHub, dan <a href=\"{githubPrivacyUrl}\">pernyataan privasi GitHub</a> berlaku. Hal yang sama berlaku untuk tautan ke kode sumber dan issue tracker."
+    },
+    "app": {
+      "title": "Aplikasi RoamKey",
+      "text": "Halaman ini membahas situs web. Aplikasinya bekerja di jaringan lokal Anda dan tidak memerlukan akun. Lihat <a href=\"{faqUrl}#local\">Apakah ada yang keluar dari jaringan lokal saya?</a> di FAQ."
+    },
+    "requests": {
+      "title": "Pertanyaan dan permintaan",
+      "text": "Jika Anda punya pertanyaan tentang halaman ini, ingin tahu apa yang tercatat di log tentang alamat Anda, atau ingin log itu dihapus, tulis ke <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "changes": {
+      "title": "Perubahan",
+      "text": "Jika apa yang dicatat situs ini berubah, kami memperbarui halaman ini beserta tanggal di bagian atas."
+    }
+  },
+  "notfound": {
+    "title": "Halaman ini tidak ada",
+    "text": "Alamatnya mungkin salah ketik, atau halamannya sudah dipindahkan.",
+    "home": "Ke beranda",
+    "download": "Unduh RoamKey",
+    "faq": "Baca FAQ"
+  }
+}

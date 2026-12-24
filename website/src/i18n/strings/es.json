@@ -1,0 +1,456 @@
+{
+  "_keep": [
+    "meta.siteName",
+    "nav.brand"
+  ],
+  "meta": {
+    "siteName": "RoamKey",
+    "home": {
+      "title": "RoamKey: un solo teclado y ratón para todos tus equipos",
+      "description": "KVM por software gratuito y de código abierto para macOS, Windows y Linux. Lleva el puntero al borde de la pantalla y pasa al otro equipo, con teclado, portapapeles y archivos."
+    },
+    "download": {
+      "title": "Descargar RoamKey para macOS, Windows y Linux",
+      "description": "Descarga RoamKey {version}: instaladores firmados para macOS con Apple silicon y Windows de 64 bits, e instrucciones de compilación para Linux. Gratis y de código abierto."
+    },
+    "facts": {
+      "title": "Datos de RoamKey: qué es, qué admite y cuánto cuesta",
+      "description": "Los datos de RoamKey en una página: sistemas compatibles y sus límites, versión actual, licencia, precio, seguridad y los proyectos de los que procede."
+    },
+    "faq": {
+      "title": "Preguntas frecuentes sobre RoamKey: Wi-Fi, cifrado y Linux",
+      "description": "Respuestas a las dudas habituales sobre RoamKey: Wi-Fi y latencia, cifrado, qué sale de tu red, Wayland y X11, suspensión, teclas modificadoras y varios monitores."
+    },
+    "privacy": {
+      "title": "Privacidad en roamkey.ai",
+      "description": "Qué registra el sitio web de RoamKey cuando lo visitas y durante cuánto tiempo lo conserva. Sin cookies, sin publicidad y sin seguimiento de terceros."
+    },
+    "notfound": {
+      "title": "Página no encontrada en roamkey.ai",
+      "description": "Esta dirección no existe en roamkey.ai. Ve a la página de inicio, a la de descarga o a las preguntas frecuentes."
+    }
+  },
+  "nav": {
+    "brand": "RoamKey",
+    "home": "Inicio",
+    "download": "Descargar",
+    "facts": "Datos del producto",
+    "faq": "Preguntas frecuentes",
+    "guide": "Guía",
+    "source": "Código fuente",
+    "menu": "Menú",
+    "language": "Idioma",
+    "inEnglish": "en inglés"
+  },
+  "footer": {
+    "tagline": "Un teclado y un ratón. Todos los equipos de tu mesa.",
+    "product": "Producto",
+    "project": "Proyecto",
+    "site": "Este sitio",
+    "languages": "Idiomas",
+    "issues": "Informar de un problema",
+    "releases": "Todas las versiones",
+    "license": "Licencia",
+    "notice": "Atribución",
+    "privacy": "Privacidad",
+    "publisher": "Publicado por {publisherFull}.",
+    "contact": "Contacto: <a href=\"mailto:{email}\">{email}</a>",
+    "credits": "RoamKey es una versión modificada de <a href=\"{mousehopUrl}\">Mousehop</a>, que a su vez es una bifurcación de <a href=\"{lanMouseUrl}\">lan-mouse</a>. No está afiliado a ninguno de los dos proyectos.",
+    "licenseNote": "RoamKey es software libre bajo la Licencia Pública General de GNU, versión 3 o posterior. Se distribuye sin garantía.",
+    "translationNote": "Esta página se ha traducido con ayuda de IA y no ha sido revisada por un hablante nativo. Si difiere de la <a href=\"{englishUrl}\">versión en inglés</a>, prevalece la versión en inglés.",
+    "translationFeedback": "¿Has encontrado un error en la traducción? Cuéntanoslo"
+  },
+  "hint": {
+    "message": "Esta página está disponible en tu idioma.",
+    "dismiss": "Cerrar este aviso"
+  },
+  "a11y": {
+    "skip": "Saltar al contenido",
+    "mainNav": "Navegación principal",
+    "footerNav": "Navegación del pie de página",
+    "breadcrumb": "Estás aquí",
+    "languageList": "Esta página en otros idiomas",
+    "logoAlt": "Icono de RoamKey: una tecla dividida entre dos equipos, con un puntero que cruza la unión",
+    "downloadOptions": "Opciones de descarga",
+    "supportYes": "Compatible",
+    "supportLimited": "Compatible con limitaciones",
+    "supportNo": "No compatible"
+  },
+  "home": {
+    "hero": {
+      "title": "Un teclado y un ratón. Todos los equipos de tu mesa.",
+      "lead": "Lleva el puntero más allá del borde de una pantalla y aparecerá en el siguiente equipo. El teclado, el portapapeles y los archivos van con él.",
+      "free": "Gratis",
+      "open": "Código abierto",
+      "local": "Solo en tu red local",
+      "how": "Ver cómo funciona",
+      "imageAlt": "Un puntero sale del Mac del centro, entra en el equipo con Windows de la derecha, donde se escribe texto, y vuelve a cruzar al MacBook de la izquierda, todo con un solo teclado y ratón"
+    },
+    "steps": {
+      "title": "Tres pasos hasta tu primer cruce",
+      "lead": "Haz clic, permite y listo.",
+      "s1": "Abre RoamKey en cada equipo.",
+      "s2": "En el que tiene el teclado y el ratón, haz clic en <strong>Usar como equipo principal</strong>.",
+      "s3": "Los demás aparecen solos. Haz clic en <strong>Permitir</strong> en cada uno que reconozcas.",
+      "note": "Sin direcciones IP, sin archivos de configuración, sin cuenta.",
+      "link": "Primeros pasos",
+      "imageAlt": "Clic en Usar como equipo principal y luego en Permitir en dos equipos encontrados, que pasan a mostrarse como fichas conectadas"
+    },
+    "features": {
+      "title": "Qué puedes hacer con RoamKey",
+      "arrange": {
+        "title": "Colócalos como en tu mesa",
+        "text": "Arrastra las fichas hasta que coincidan con la posición real de tus equipos. Los que quieras, en cualquier lado, y el puntero puede cruzar varios seguidos. Cada ficha muestra el fondo de pantalla de su equipo, así que nunca los confundirás.",
+        "link": "Organizar los equipos",
+        "imageAlt": "Se arrastra la ficha de un equipo a otro lado del lienzo; un contorno discontinuo marca dónde quedará"
+      },
+      "clipboard": {
+        "title": "Copia aquí, pega allí",
+        "text": "Copia texto en un equipo y pégalo en el siguiente, incluso entre sistemas distintos. Puedes dejar fuera los gestores de contraseñas, y cada dirección tiene su propio interruptor.",
+        "link": "Sincronización del portapapeles",
+        "imageAlt": "Un texto copiado en un Mac se pega en una ventana de un equipo con Windows"
+      },
+      "files": {
+        "title": "Los archivos viajan al pegar",
+        "text": "Copia archivos o carpetas enteras, pasa al otro equipo y pega. Solo se envían cuando pegas, cifrados, y no salen de tu red local.",
+        "link": "Copiar archivos",
+        "imageAlt": "Dos archivos copiados en un Mac aparecen, tras pegar, en una carpeta de otro Mac"
+      },
+      "handover": {
+        "title": "Cambia de sitio sin perder la disposición",
+        "text": "¿Hoy trabajas en el portátil? Haz clic en <strong>Convertir este equipo en el principal</strong> allí. Toma el relevo y todo sigue donde lo dejaste.",
+        "link": "Cambiar el equipo principal",
+        "imageAlt": "Un equipo controlado pasa a ser el principal con un clic y muestra la misma disposición"
+      },
+      "languages": {
+        "title": "En tu idioma, entre 18",
+        "text": "Toda la interfaz cambia a la vez, también al árabe, que se escribe de derecha a izquierda, y sigue el modo claro y oscuro.",
+        "link": "Idiomas",
+        "imageAlt": "La ventana del equipo principal cambia de idioma y luego pasa al modo oscuro"
+      },
+      "mediaNote": "Las ventanas de RoamKey en estas animaciones son la interfaz real con datos de ejemplo. Los escritorios y otras aplicaciones son ilustraciones."
+    },
+    "more": {
+      "title": "Y además",
+      "encrypted": {
+        "title": "Cifrado",
+        "text": "DTLS para la entrada y TLS para los archivos, con un certificado para cada equipo."
+      },
+      "allow": {
+        "title": "Tú decides quién se une",
+        "text": "Un equipo que quiere unirse a tu equipo principal no recibe nada hasta que haces clic en <strong>Permitir</strong>."
+      },
+      "login": {
+        "title": "Siempre listo",
+        "text": "Se inicia al iniciar sesión y se queda en la barra de menús o en la bandeja."
+      },
+      "command": {
+        "title": "⌘ funciona como Ctrl",
+        "text": "Opcional, para un teclado de Mac que controla Windows o Linux."
+      },
+      "modifier": {
+        "title": "Sin cruces accidentales",
+        "text": "Opcionalmente, cruza solo mientras mantienes una tecla presionada."
+      },
+      "cli": {
+        "title": "Línea de comandos y demonio",
+        "text": "Ejecútalo sin ventana o automatízalo con scripts."
+      }
+    },
+    "free": {
+      "title": "Todas las funciones son gratuitas",
+      "lead": "RoamKey tiene una sola edición, y esa edición lo incluye todo.",
+      "tier": {
+        "title": "Sin nivel de pago",
+        "text": "No hay versión Pro ni nada que desbloquear. La descarga contiene todo lo que RoamKey puede hacer."
+      },
+      "computers": {
+        "title": "Tantos equipos como quieras",
+        "text": "Conecta y organiza todos los equipos que tengas. No hay límite."
+      },
+      "included": {
+        "title": "Cifrado y portapapeles incluidos",
+        "text": "El cifrado, la sincronización del portapapeles y la copia de archivos forman parte de RoamKey. Ninguno cuesta extra."
+      },
+      "account": {
+        "title": "Sin cuenta",
+        "text": "No hay nada que registrar ni clave de licencia que introducir. Instálalo y empieza."
+      },
+      "source": "RoamKey es software libre con licencia GPL-3.0-or-later. Puedes leer el código fuente, compilarlo tú mismo y modificarlo."
+    },
+    "support": {
+      "title": "Qué funciona dónde",
+      "caption": "Qué admite RoamKey en macOS, Windows y Linux",
+      "feature": "Función",
+      "row": {
+        "control": "Controlar otros equipos",
+        "controlled": "Ser controlado",
+        "clipboard": "Texto del portapapeles",
+        "files": "Copiar y arrastrar archivos",
+        "arrange": "Organizar varios equipos"
+      },
+      "cell": {
+        "yes": "Sí",
+        "waylandNotX11": "Wayland; no X11",
+        "waylandAndX11": "Wayland y X11",
+        "filesWindows": "Nuevo, requiere más pruebas",
+        "notYet": "Todavía no",
+        "notTested": "Aún sin probar"
+      },
+      "note": "La sincronización del portapapeles abarca texto sin formato de hasta 4 KiB por copia, y archivos. Las imágenes y el texto enriquecido no se sincronizan.",
+      "link": "Compatibilidad por sistema en la guía"
+    },
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "all": "Todas las preguntas y respuestas"
+    },
+    "credits": {
+      "title": "Créditos y licencia",
+      "text": "RoamKey es una <strong>versión modificada</strong> de <a href=\"{mousehopUrl}\">Mousehop</a>, de Jon Kinney y colaboradores, que a su vez es una bifurcación de <a href=\"{lanMouseUrl}\">lan-mouse</a>, de Ferdinand Schober y colaboradores. Existe gracias a su trabajo: gracias. RoamKey se modifica desde diciembre de 2026, no está afiliado ni cuenta con el respaldo de ninguno de los dos proyectos y no puede conectarse a ellos. <a href=\"{noticeUrl}\">NOTICE</a> contiene la atribución completa, y el historial de commits conserva todos los commits y autores originales.",
+      "license": "RoamKey es software libre bajo la <a href=\"{licenseUrl}\">Licencia Pública General de GNU, versión 3 o posterior</a>, igual que los proyectos de los que procede. Se distribuye sin garantía.",
+      "source": "Código fuente en GitHub"
+    },
+    "cta": {
+      "title": "Pruébalo en tu propia mesa",
+      "text": "Instala RoamKey en dos equipos y cruza el puntero."
+    }
+  },
+  "download": {
+    "button": {
+      "macos": "Descargar para macOS",
+      "windows": "Descargar para Windows",
+      "linux": "Compilar para Linux",
+      "macosNeeds": "Apple silicon, macOS 15 o posterior",
+      "windowsNeeds": "Windows 10 o posterior de 64 bits",
+      "linuxNeeds": "Desde el código fuente, con GTK 4 y libadwaita",
+      "version": "Versión {version}, publicada el {date}",
+      "all": "Todas las descargas y notas de instalación",
+      "mobile": "RoamKey es software de escritorio. Abre esta dirección en tu ordenador para descargarlo:",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado"
+    },
+    "title": "Descargar RoamKey",
+    "lead": "Versión {version}, publicada el {date}. Gratis y de código abierto. Usa la misma versión en todos tus equipos.",
+    "table": {
+      "file": "Archivo",
+      "version": "Versión",
+      "released": "Publicación",
+      "needs": "Requisitos",
+      "size": "Tamaño"
+    },
+    "macos": {
+      "install": "Abre el <code>.dmg</code> y arrastra RoamKey a Aplicaciones.",
+      "signed": "La aplicación está firmada con un Developer ID y notarizada por Apple, así que macOS la abre sin el aviso que muestra para las aplicaciones de desarrolladores no identificados.",
+      "permissions": "Al iniciarla por primera vez, macOS te pide que permitas Accesibilidad y Monitorización de los dispositivos de entrada. Una ventana <strong>Configurar RoamKey</strong> muestra ambos permisos, cada uno con un botón <strong>Abrir Ajustes</strong>, y RoamKey se reinicia solo en cuanto están permitidos. Con Accesibilidad basta para que RoamKey funcione.",
+      "menubar": "RoamKey funciona como una aplicación de la barra de menús, sin icono en el Dock. Usa su icono de la barra de menús para abrir la ventana o salir.",
+      "intel": "En un Mac con Intel, compila RoamKey desde el código fuente."
+    },
+    "windows": {
+      "install": "Ejecuta el instalador. Se instala para el usuario actual y no necesita permisos de administrador.",
+      "signed": "El instalador está firmado digitalmente.",
+      "firewall": "Al iniciarlo por primera vez, si el Firewall de Windows aún no tiene ninguna regla para RoamKey, RoamKey pide una sola vez la confirmación de un administrador y añade una. Si la rechazas, puedes añadir la regla más tarde ejecutando <code>roamkey firewall</code> desde un símbolo del sistema con privilegios elevados.",
+      "tray": "Cerrar la ventana no cierra RoamKey. Sigue en el área de notificaciones y continúa compartiendo la entrada; haz clic con el botón derecho en su icono y elige <strong>Salir de RoamKey</strong> para detenerlo."
+    },
+    "linux": {
+      "lead": "Todavía no hay paquete para Linux. Compila RoamKey desde el código fuente; necesitas <a href=\"{rustUrl}\">Rust</a>, GTK 4 y libadwaita.",
+      "deps": "Instala las dependencias (Debian y Ubuntu):",
+      "build": "Después compila e instala RoamKey:",
+      "other": "Para Arch, Fedora y Nix, consulta <a href=\"{guideBuildUrl}\">las instrucciones de compilación de la guía</a>.",
+      "limits": "En Linux, RoamKey puede controlar otros equipos con Wayland y puede ser controlado con Wayland y X11. Copiar archivos todavía no es compatible en Linux."
+    },
+    "source": {
+      "title": "Compilar en macOS o Windows",
+      "macos": "En macOS, con <a href=\"{rustUrl}\">Rust</a> y Homebrew instalados:",
+      "windows": "En Windows hay que compilar GTK primero. Los pasos están en <a href=\"{guideBuildUrl}\">la guía</a>."
+    },
+    "start": {
+      "title": "Después de instalar",
+      "text": "Abre RoamKey en cada equipo, haz clic en <strong>Usar como equipo principal</strong> en el que tiene el teclado y el ratón, y haz clic en <strong>Permitir</strong> en cada equipo que reconozcas. <a href=\"{homeUrl}#start\">Ver los tres pasos</a>.",
+      "sameVersion": "Usa la misma versión en todos los equipos. RoamKey no se conecta a Mousehop ni a lan-mouse.",
+      "warning": "Usa RoamKey solo en una red de confianza y permite únicamente los equipos que reconozcas.",
+      "warningLink": "De qué protege y de qué no"
+    },
+    "upgrade": {
+      "title": "Actualizar",
+      "text": "RoamKey todavía no se actualiza solo. Ciérralo, instala la nueva versión sobre la anterior y haz lo mismo en tus otros equipos. Se conservan la configuración y las conexiones."
+    },
+    "network": {
+      "title": "Red y firewall",
+      "text": "Los equipos se encuentran solos en la red local mediante mDNS. RoamKey usa el puerto UDP 4252 para el teclado y el ratón, y el mismo número de puerto por TCP para los archivos. Si un equipo no aparece, comprueba que tu firewall permita ese tráfico."
+    },
+    "verify": {
+      "title": "Sumas de verificación y versiones anteriores",
+      "text": "Las sumas de verificación SHA-256 de esta versión aparecen junto a cada instalador y en <a href=\"{checksumsUrl}\">SHA256SUMS.txt</a>. Las versiones anteriores están en la <a href=\"{releasesUrl}\">página de versiones</a>."
+    }
+  },
+  "facts": {
+    "title": "Datos de RoamKey",
+    "lead": "Qué es RoamKey y qué hace, en una sola página y en sintonía con el README y la guía. Última actualización: {updated}.",
+    "what": {
+      "label": "Qué es",
+      "text": "RoamKey es un KVM por software gratuito y de código abierto. Comparte un teclado y un ratón entre los equipos de tu mesa a través de la red local: lleva el puntero más allá del borde de una pantalla y pasa al siguiente equipo. El teclado lo sigue, y también el texto del portapapeles y los archivos."
+    },
+    "who": {
+      "label": "Para quién es",
+      "text": "Para quien trabaja en una misma mesa con dos o más equipos, por ejemplo un Mac y un PC con Windows, o un sobremesa y un portátil, y quiere un solo teclado y ratón para todos."
+    },
+    "systems": {
+      "label": "Sistemas compatibles",
+      "text": "macOS 15 o posterior con Apple silicon y Windows 10 o posterior de 64 bits tienen instaladores; Linux se compila desde el código fuente. En Linux son compatibles GNOME 45 o posterior, KDE Plasma 6.1 o posterior y la mayoría de los compositores basados en wlroots, entre ellos Sway 1.8 o posterior, Hyprland y Wayfire."
+    },
+    "limits": {
+      "label": "Limitaciones conocidas",
+      "x11": "En Linux con X11, un equipo puede ser controlado, pero no puede controlar otros equipos.",
+      "files": "Copiar y arrastrar archivos funciona en macOS y Windows. En Windows es nuevo y necesita más pruebas, y en Linux todavía no es compatible.",
+      "clipboard": "La sincronización del portapapeles abarca texto sin formato, de hasta 4 KiB por copia, y archivos. El texto más largo no se envía. Las imágenes y el texto enriquecido no se sincronizan.",
+      "arrange": "Organizar varios equipos todavía no se ha probado en Linux.",
+      "update": "RoamKey no se actualiza solo. Las versiones nuevas se instalan a mano.",
+      "connect": "Todos los equipos deben usar la misma versión. RoamKey no se conecta a Mousehop ni a lan-mouse.",
+      "packages": "Todavía no hay paquete para Linux ni instalador para Mac con Intel. Ambos se compilan desde el código fuente."
+    },
+    "version": {
+      "label": "Versión actual",
+      "text": "{version}, publicada el {date}."
+    },
+    "license": {
+      "label": "Licencia",
+      "text": "Licencia Pública General de GNU, versión 3 o posterior (GPL-3.0-or-later). El código fuente es público en <a href=\"{repoUrl}\">GitHub</a>."
+    },
+    "price": {
+      "label": "Precio",
+      "text": "Gratis. No hay nivel de pago, ni límite en el número de equipos, ni cuenta."
+    },
+    "security": {
+      "label": "Seguridad",
+      "text": "La entrada de teclado y ratón se cifra con DTLS y los archivos con TLS, y cada equipo tiene su propio certificado. Un equipo recién encontrado no recibe nada hasta que haces clic en <strong>Permitir</strong> en el equipo principal; los equipos que añades por dirección IP no generan esa pregunta. Un equipo que nunca se ha unido a un equipo principal se une por sí solo al único que ve. Los anuncios en la red local no están autenticados, por lo que RoamKey solo debe usarse en una red de confianza."
+    },
+    "network": {
+      "label": "Red",
+      "text": "Solo red local, sin ningún servidor de por medio. Los equipos se encuentran mediante mDNS, y el equipo principal y cada equipo que controla se conectan directamente, por defecto en el puerto 4252: UDP para la entrada y TCP para los archivos."
+    },
+    "languages": {
+      "label": "Idiomas de la interfaz",
+      "text": "18 idiomas: inglés, chino simplificado, chino tradicional, español, árabe, indonesio, portugués de Brasil, francés, japonés, ruso, alemán, italiano, neerlandés, polaco, turco, vietnamita, coreano y hindi."
+    },
+    "origin": {
+      "label": "De dónde procede",
+      "text": "RoamKey es una versión modificada de <a href=\"{mousehopUrl}\">Mousehop</a>, de Jon Kinney y colaboradores, que a su vez es una bifurcación de <a href=\"{lanMouseUrl}\">lan-mouse</a>, de Ferdinand Schober y colaboradores. Se modifica desde diciembre de 2026, no está afiliado ni cuenta con el respaldo de ninguno de los dos proyectos y no puede conectarse a ellos."
+    },
+    "publisher": {
+      "label": "Editor",
+      "text": "{publisherFull}. Contacto: <a href=\"mailto:{email}\">{email}</a>"
+    },
+    "updated": {
+      "label": "Última actualización de la página"
+    },
+    "supportTitle": "Qué funciona dónde",
+    "sources": "Fuentes: el <a href=\"{repoUrl}\">README</a> y la <a href=\"{guideUrl}\">guía</a> del repositorio público."
+  },
+  "faq": {
+    "title": "Preguntas frecuentes",
+    "lead": "Respuestas breves, tomadas de la guía. El enlace bajo cada respuesta lleva a los detalles.",
+    "guideLink": "Detalles en la guía",
+    "items": {
+      "network": {
+        "q": "¿Funciona por Wi-Fi? ¿Se nota el retardo?",
+        "a": "RoamKey funciona en cualquier red local, por cable o Wi-Fi. La rapidez que se percibe depende de tu red, así que no damos ninguna cifra. Cuando se puede llegar a un equipo tanto por cable como por Wi-Fi, RoamKey usa por defecto la dirección con menor latencia, y en Configuración se muestra la latencia medida de cada dirección en <strong>Dirección de conexión</strong>."
+      },
+      "encryption": {
+        "q": "¿Está cifrada la conexión?",
+        "a": "Sí. La entrada de teclado y ratón viaja por DTLS y los archivos por TLS, y cada equipo tiene su propio certificado. Cuando el equipo principal se conecta a un equipo que se unió a él, comprueba que la huella digital del certificado sea la que ese equipo anunció; si no coincide, cierra la conexión. Por ahora no hay medidas de mitigación frente a ataques de canal lateral basados en el tiempo."
+      },
+      "local": {
+        "q": "¿Sale algo de mi red local?",
+        "a": "RoamKey funciona solo en tu red local. Tus equipos se encuentran allí y se conectan sin ningún servidor de por medio, y no hay ninguna cuenta en la que iniciar sesión. La entrada de teclado y ratón, el texto del portapapeles y los archivos viajan cifrados entre tus equipos; entre dos equipos controlados pasan por el equipo principal. Los demás dispositivos de la misma red pueden ver el anuncio de cada equipo. Contiene el nombre y las direcciones del equipo, su sistema y su función, la huella digital de su certificado y 40 colores medios de su fondo de pantalla."
+      },
+      "linux": {
+        "q": "¿Funciona en Linux, con Wayland y con X11?",
+        "a": "Con Wayland, un equipo Linux puede controlar otros equipos y ser controlado. Son compatibles GNOME 45 o posterior, KDE Plasma 6.1 o posterior y la mayoría de los compositores basados en wlroots, como Sway, Hyprland y Wayfire. Con X11 solo puede ser controlado; no puede ser el equipo principal. Todavía no hay paquete para Linux, así que hay que compilar RoamKey desde el código fuente. Copiar archivos todavía no es compatible en Linux, y organizar varios equipos no se ha probado allí."
+      },
+      "sleep": {
+        "q": "¿Qué pasa cuando un equipo se suspende o se reinicia?",
+        "a": "Un equipo que ya has permitido se vuelve a conectar solo. Si el equipo principal se cierra o se suspende, los equipos controlados muestran <strong>El equipo principal está sin conexión</strong> y se recuperan por sí solos cuando vuelve. RoamKey se inicia en segundo plano al iniciar sesión, de modo que un equipo que solo es controlado vuelve a estar listo tras reiniciarse sin que nadie abra la aplicación. Mientras un Mac controla otro equipo, RoamKey evita que macOS inicie el salvapantallas o apague la pantalla. Una excepción en la versión actual: cuando un equipo cambia a otra red o vuelve de una, puede que no se reconecte solo. Cierra RoamKey en ese equipo y ábrelo de nuevo."
+      },
+      "modifiers": {
+        "q": "¿Cómo se gestionan las teclas modificadoras entre un Mac y Windows o Linux?",
+        "a": "En un Mac puedes activar <strong>Usar Comando como Control</strong> para un equipo con Windows o Linux. Entonces Comando+C, V, A y Z llegan allí como Ctrl+C, V, A y Z, mientras que la tecla Control física sigue funcionando como Control. <strong>Exigir tecla modificadora para cruzar</strong> permite que el puntero cruce un borde solo mientras se mantiene presionada una tecla que elijas. El atajo de liberación, <kbd>Ctrl + Shift + Alt + Super</kbd> por defecto, devuelve el teclado y el ratón al equipo principal."
+      },
+      "monitors": {
+        "q": "¿Puedo usar varios monitores y dónde se pueden colocar los equipos?",
+        "a": "Un equipo con varios monitores cuenta como una sola ficha, y el puntero cruza por el borde exterior todo su escritorio. En el equipo principal arrastras las fichas hasta que coincidan con tu mesa: los equipos que quieras, en cualquier lado, y el puntero puede cruzar varios seguidos. Dos fichas que comparten un borde son vecinas; las esquinas no conectan. Si un equipo del camino está sin conexión, el puntero pasa por encima y llega al siguiente equipo que esté conectado."
+      },
+      "related": {
+        "q": "¿Qué relación tiene RoamKey con Mousehop y lan-mouse?",
+        "a": "RoamKey es una versión modificada de Mousehop, de Jon Kinney y colaboradores, que a su vez es una bifurcación de lan-mouse, de Ferdinand Schober y colaboradores. Existe gracias a su trabajo y no está afiliado ni cuenta con el respaldo de ninguno de los dos proyectos. RoamKey no puede conectarse a Mousehop ni a lan-mouse, así que instala RoamKey en todos tus equipos. Si antes usabas Mousehop, RoamKey copia su configuración y su certificado la primera vez que se inicia, para que tus conexiones sigan funcionando."
+      },
+      "free": {
+        "q": "¿RoamKey es realmente gratis? ¿Hay una versión de pago?",
+        "a": "Es gratis y no hay versión de pago. Todas las funciones están en la única descarga, incluidos el cifrado, la sincronización del portapapeles y la copia de archivos. No hay límite en el número de equipos ni hace falta crear una cuenta. RoamKey es software libre con licencia GPL-3.0-or-later."
+      },
+      "clipboard": {
+        "q": "¿Qué copia la sincronización del portapapeles y puedo dejar fuera las contraseñas?",
+        "a": "Sincroniza texto sin formato, de hasta 4 KiB por copia, y en macOS y Windows también archivos y carpetas, que solo se envían cuando pegas. El texto más largo, las imágenes y el texto enriquecido no se sincronizan. Cada dirección tiene su propio interruptor para cada equipo. En <strong>Privacidad del portapapeles</strong> puedes indicar aplicaciones cuyas copias nunca se comparten, y en macOS las copias que un gestor de contraseñas marca como ocultas se dejan fuera automáticamente."
+      },
+      "discovery": {
+        "q": "Un equipo no aparece. ¿Qué puedo comprobar?",
+        "a": "Comprueba que los equipos estén en la misma red y que RoamKey esté abierto en cada uno; después presiona <strong>Buscar</strong> en el equipo principal. La detección automática necesita que mDNS (multicast) circule por la red, y RoamKey necesita el puerto UDP 4252 abierto en el firewall, además del mismo puerto por TCP para los archivos. En una red que impide que los dispositivos se vean entre sí, como algunas redes Wi-Fi de invitados, añade el equipo por su dirección IP en <strong>Configuración</strong>."
+      },
+      "update": {
+        "q": "¿Cómo actualizo RoamKey?",
+        "a": "RoamKey todavía no se actualiza solo. Descarga la nueva versión, cierra RoamKey, instala la nueva versión sobre la anterior y haz lo mismo en tus otros equipos. Se conservan la configuración y las conexiones. Usa la misma versión en todos los equipos."
+      },
+      "trust": {
+        "q": "¿Es seguro en una red pública o de invitados?",
+        "a": "Usa RoamKey solo en una red de confianza. La detección se basa en anuncios que cualquier dispositivo de la red local puede enviar; RoamKey limita lo que ese dispositivo puede hacer, pero no elimina el riesgo. Un equipo nuevo no recibe entrada, texto del portapapeles ni archivos hasta que haces clic en <strong>Permitir</strong>, así que permite solo equipos que reconozcas: el nombre que aparece en el aviso puede ser falso. Si no puedes evitar una red no fiable, activa <strong>Preguntar antes de unirse a un equipo principal</strong> y presiona <strong>Ignorar</strong> en los equipos que no conozcas."
+      }
+    },
+    "contact": "¿Falta tu pregunta? <a href=\"{issuesUrl}\">Abre una incidencia en GitHub</a> o escribe a <a href=\"mailto:{email}\">{email}</a>."
+  },
+  "privacy": {
+    "title": "Privacidad",
+    "lead": "Esta página explica qué registra el sitio web roamkey.ai sobre una visita. Es breve porque el sitio registra poco.",
+    "updated": "Última actualización: {updated}.",
+    "who": {
+      "title": "Quién gestiona este sitio",
+      "text": "roamkey.ai lo publica {publisherFull}. Puedes escribirnos a <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "cookies": {
+      "title": "Sin cookies ni seguimiento",
+      "text": "Este sitio no instala cookies. No carga publicidad, ni analíticas de terceros, ni scripts de seguimiento, por eso no ves ningún aviso de cookies."
+    },
+    "log": {
+      "title": "Qué registra el servidor",
+      "text": "Como la mayoría de los servidores web, el nuestro guarda un registro de accesos. De cada petición anota la hora, la dirección solicitada (con la cadena de consulta, si la hay), el código de estado y el tamaño de la respuesta, tu dirección de red (IP), la identificación de tu navegador (User-Agent), la dirección de la página de la que vienes (Referer) y los idiomas preferidos de tu navegador (Accept-Language). No registra cookies ni ninguna otra cabecera de la petición.",
+      "click": "Cuando haces clic en un botón de descarga, la página envía una petición más a este sitio que indica en el botón de qué sistema se hizo clic. No añade nada personal: como cualquier otra petición, solo deja una línea en el mismo registro.",
+      "use": "Usamos el registro para contar visitas y descargas, ver qué páginas se leen y qué rastreadores pasan por aquí, y detectar errores. No lo usamos para averiguar quién eres, y no lo vendemos ni lo compartimos con fines publicitarios.",
+      "keep": "El registro empieza un archivo nuevo cada día y los archivos se borran a los 90 días, así que una entrada se conserva como máximo 91 días. Cuando el registro crece mucho, los archivos más antiguos se borran antes."
+    },
+    "storage": {
+      "title": "Qué se guarda en tu navegador",
+      "text": "Si cierras el aviso que ofrece esta página en tu idioma, tu navegador lo recuerda en su almacenamiento local para que el aviso siga cerrado. Es un único ajuste y no se nos envía. No se guarda nada más."
+    },
+    "downloads": {
+      "title": "Descargas",
+      "text": "Los instaladores están alojados en GitHub. Cuando descargas uno, tu navegador se comunica con GitHub y se aplica la <a href=\"{githubPrivacyUrl}\">declaración de privacidad de GitHub</a>. Lo mismo ocurre con los enlaces al código fuente y al seguimiento de incidencias."
+    },
+    "app": {
+      "title": "La aplicación RoamKey",
+      "text": "Esta página trata del sitio web. La aplicación funciona en tu red local y no necesita cuenta. Consulta <a href=\"{faqUrl}#local\">¿Sale algo de mi red local?</a> en las preguntas frecuentes."
+    },
+    "requests": {
+      "title": "Preguntas y solicitudes",
+      "text": "Si tienes alguna pregunta sobre esta página, quieres saber qué contiene el registro sobre tu dirección o quieres que se borre, escribe a <a href=\"mailto:{email}\">{email}</a>."
+    },
+    "changes": {
+      "title": "Cambios",
+      "text": "Si cambia lo que registra el sitio, actualizaremos esta página y la fecha de arriba."
+    }
+  },
+  "notfound": {
+    "title": "Esta página no existe",
+    "text": "Puede que la dirección esté mal escrita o que la página se haya movido.",
+    "home": "Ir a la página de inicio",
+    "download": "Descargar RoamKey",
+    "faq": "Leer las preguntas frecuentes"
+  }
+}

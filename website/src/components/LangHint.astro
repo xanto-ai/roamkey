@@ -1,0 +1,43 @@
+---
+// "This page is available in your language": shown on English pages to
+// visitors whose browser prefers one of the other 17 languages. Never a
+// redirect. All 17 notices are in the HTML, each in its own language and
+// hidden; enhance.ts shows the matching one, and remembers a dismissal in the
+// browser's local storage.
+import { DEFAULT_LOCALE, LOCALES, pagePath, useTranslations } from '../i18n';
+import type { PageId } from '../i18n/locales';
+
+interface Props {
+  page: PageId;
+}
+
+const { page } = Astro.props;
+const others = LOCALES.filter((l) => l.code !== DEFAULT_LOCALE.code);
+---
+
+<div class="lang-hint" data-lang-hint hidden>
+  {
+    others.map((l) => {
+      const tr = useTranslations(l.code, page);
+      return (
+        <div
+          class="lang-hint-box"
+          role="region"
+          aria-label={tr.plain('nav.language')}
+          lang={l.hreflang}
+          dir={l.dir}
+          data-hint={l.hreflang}
+          hidden
+        >
+          <span>{tr.plain('hint.message')}</span>
+          <a href={pagePath(l, page)} hreflang={l.hreflang}>
+            {l.name}
+          </a>
+          <button type="button" class="lang-hint-close" data-hint-close aria-label={tr.plain('hint.dismiss')}>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      );
+    })
+  }
+</div>
