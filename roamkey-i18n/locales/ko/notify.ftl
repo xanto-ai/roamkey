@@ -138,3 +138,7 @@ notify-renamed-more-short = 외 { $count }개
 notify-peer-unsupported = ‘{ $name }’은(는) 아직 파일 전송을 지원하지 않습니다. 키보드, 마우스, 텍스트 클립보드는 계속 사용할 수 있습니다.
 notify-peer-unsupported-no-name = 상대 PC는 아직 파일 전송을 지원하지 않습니다. 키보드, 마우스, 텍스트 클립보드는 계속 사용할 수 있습니다.
 notify-unnamed-files = 파일
+
+## Keys not delivered
+notify-keys-undelivered = ‘{ $name }’에 전달되지 않은 키 입력이 { $count }번 있습니다. 그쪽 내용을 확인하세요.
+notify-keys-undelivered-no-name = 상대 PC에 전달되지 않은 키 입력이 { $count }번 있습니다. 그쪽 내용을 확인하세요.

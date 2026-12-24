@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = “{ $name }” ainda não oferece suporte à transferência de arquivos. Teclado, mouse e área de transferência de texto continuam funcionando.
 notify-peer-unsupported-no-name = O outro computador ainda não oferece suporte à transferência de arquivos. Teclado, mouse e área de transferência de texto continuam funcionando.
 notify-unnamed-files = Arquivo
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } tecla pressionada não chegou a “{ $name }”. Confira o que você digitou lá.
+       *[other] { $count } teclas pressionadas não chegaram a “{ $name }”. Confira o que você digitou lá.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } tecla pressionada não chegou ao outro computador. Confira o que você digitou lá.
+       *[other] { $count } teclas pressionadas não chegaram ao outro computador. Confira o que você digitou lá.
+    }

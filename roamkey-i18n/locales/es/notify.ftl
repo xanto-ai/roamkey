@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = “{ $name }” aún no admite la transferencia de archivos. El teclado, el ratón y el portapapeles de texto siguen funcionando.
 notify-peer-unsupported-no-name = El otro equipo aún no admite la transferencia de archivos. El teclado, el ratón y el portapapeles de texto siguen funcionando.
 notify-unnamed-files = Archivo
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } pulsación de tecla no llegó a “{ $name }”. Revisa lo que escribiste allí.
+       *[other] { $count } pulsaciones de teclas no llegaron a “{ $name }”. Revisa lo que escribiste allí.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } pulsación de tecla no llegó al otro equipo. Revisa lo que escribiste allí.
+       *[other] { $count } pulsaciones de teclas no llegaron al otro equipo. Revisa lo que escribiste allí.
+    }

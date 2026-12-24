@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = „{ $name }“ unterstützt die Dateiübertragung noch nicht. Tastatur, Maus und Text-Zwischenablage funktionieren weiterhin.
 notify-peer-unsupported-no-name = Der andere Computer unterstützt die Dateiübertragung noch nicht. Tastatur, Maus und Text-Zwischenablage funktionieren weiterhin.
 notify-unnamed-files = Dateien
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } Tastendruck ist nicht bei „{ $name }“ angekommen. Prüfen Sie dort den eingegebenen Text.
+       *[other] { $count } Tastendrücke sind nicht bei „{ $name }“ angekommen. Prüfen Sie dort den eingegebenen Text.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } Tastendruck ist nicht beim anderen Computer angekommen. Prüfen Sie dort den eingegebenen Text.
+       *[other] { $count } Tastendrücke sind nicht beim anderen Computer angekommen. Prüfen Sie dort den eingegebenen Text.
+    }

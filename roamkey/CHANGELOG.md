@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- *(input)* key presses are no longer lost or doubled while controlling another computer over a poor connection: every key press and click is repeated until the other computer confirms it and is carried out in order, a hiccup of up to a second no longer hands the control back, and releasing a key that was lost on the way no longer leaves the next press swallowed. If the connection is down for more than 5 seconds, the mouse and keyboard return to the host and a notification says how many key presses did not arrive and for which computer; they are not typed afterwards by themselves. The shortcut that takes the mouse back always works. Both computers need this version
+
 ### Fixed
 
 - *(gtk)* a computer can be dropped between two others on the arrangement canvas and goes in between them in one drag, the row making room; before, it swapped with one of the two and getting it in between took several drags. Dropping it on the middle of a tile still swaps the two

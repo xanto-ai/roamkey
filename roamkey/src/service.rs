@@ -766,8 +766,9 @@ struct CaptureTarget {
 
 /// Whether the pointer should be treated as being on `handle` now.
 /// `current_session` is the client's transport session right now: capture
-/// releases whenever the session it entered on closes or is replaced, so
-/// a different (or no) session means the pointer has left. Past
+/// releases whenever the session it entered on closes or is replaced (or
+/// reports [`ICaptureEvent::ControlResumed`]), so a different (or no) session
+/// means the pointer has left. Past
 /// [`CAPTURE_TARGET_MAX_AGE`] the entry is presumed released.
 fn pointer_on_client(
     target: Option<&CaptureTarget>,
@@ -2723,6 +2724,17 @@ impl Service {
                     since: Instant::now(),
                 });
                 self.spawn_hook_command(handle);
+            }
+            ICaptureEvent::ControlResumed(handle) => {
+                // Still the same visit, so `Fastest` keeps its hands off.
+                if let Some(target) = self.capture_target.as_mut() {
+                    if target.handle == handle {
+                        target.session = self.conn.current_session(handle);
+                    }
+                }
+            }
+            ICaptureEvent::InputUndelivered { handle, count } => {
+                crate::notify::keys_undelivered(count, &self.client_display_name(handle));
             }
             // Need async work; dispatched by the main loop before reaching
             // here.

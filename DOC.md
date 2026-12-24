@@ -920,6 +920,58 @@ computer is offline the host still removes it; the computer then shows "Waiting 
 the host to connect". After the next **Discover** (`r` changes) the computer is a
 candidate again and appears under **New computers found**.
 
+## Reliable key input (events 38–40)
+
+Keys and clicks are not lost when UDP datagrams are lost, reordered or delayed, and
+a connection that breaks while the user types is picked up again. Event numbers 38–40
+and the capability bit are appended like the earlier ones; an older peer skips them.
+
+| Bit | Name | Meaning |
+|---|---|---|
+| `1 << 8` | `CAP_RELIABLE_INPUT_V1` | Events 38–40: numbered, acknowledged input during a control |
+
+| Tag | Event | Direction | Content |
+|---|---|---|---|
+| 38 | `InputFrame` | host to controlled | version byte `1`, `serial u32`, `first_seq u64`, `held_keys` (at most 32), `items`; variable, at most 1200 bytes |
+| 39 | `InputAck` | controlled to host | `serial u32`, `applied_seq u64`; fixed size |
+| 40 | `InputLeave` | host to controlled | `serial u32`, `mode u32`, `last_seq u64`; fixed size, answered with `HandoverLeaveAck` |
+
+`items` are the existing input events in their existing encoding, numbered from 1 in
+each control (`serial`), so mouse moves and clicks keep their order relative to key
+presses. `InputAck` is cumulative: `applied_seq` is the last item executed in order, and
+0 means none. A frame that is malformed, has an unknown version, a `serial` of 0 or
+the wrong length is dropped without ending the connection; its text form shows
+numbers only, never keys.
+
+**Mechanism.** Both sides must have `CAP_RELIABLE_INPUT_V1` when the pointer enters;
+otherwise `HandoverInput` and `HandoverLeave` behave as in 0.19.1, and the choice does
+not change during a control. The host numbers every input and keeps it until
+`InputAck` covers it; there is no timeout that drops a single input. Each frame
+carries all items that are not yet acknowledged, so one lost datagram is repaired by the
+next, and a timer repeats the frame (10–100 ms, longer after repeated failures) when
+nothing new is typed. The controlled computer executes only items that continue
+`applied_seq` without a gap, skips duplicates, and advances `applied_seq` only after the
+system call that injects the input has succeeded. `held_keys` lets it release a key
+whose release was lost and press one whose press was lost. Auto-repeat is bound to the
+link: while a key is held the host sends a frame at least every 100 ms, the controlled
+computer pauses repeating after 250 ms without one, releases all keys after 1 s and the
+mouse buttons after 6 s (when the host can't come back any more), but keeps the control. `InputLeave` carries `last_seq`; the controlled computer executes
+up to it (moves are only counted once the pointer has left) before it releases the keys
+and confirms.
+
+**Broken or silent connection.** The host keeps taking over and queuing input and dials
+again at once. The controlled computer keeps `applied_seq`, and a frame with a known
+`serial` on the new connection, recognised by the certificate and not the address,
+continues where it stopped; an unknown `serial` is answered with `OwnershipLost`. After
+5 seconds without any acknowledgement, the control returns to the host, the pending
+key presses are counted and `notify-keys-undelivered` tells the user how many, and for
+which computer, never which keys. Nothing is typed afterwards on its own. The
+shortcut that takes the mouse back works in every phase. Each side writes one
+log line per control with counts only (`items`, `keys`, `applied`, `resent`, `undelivered`).
+
+**Old peers.** A new host with an old controlled computer, or the other way round,
+behaves exactly as before: no numbering, no acknowledgements and no notification.
+
 ## Roles and joining configuration keys
 
 The following keys are in `config.toml`. They are read and written by RoamKey;

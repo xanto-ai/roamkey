@@ -58,6 +58,11 @@ impl Capture for WindowsInputCapture {
         Ok(())
     }
 
+    /// `release` only posts the request to the capture thread.
+    fn announces_stop(&self) -> bool {
+        true
+    }
+
     async fn set_crossing_modifier(
         &mut self,
         pos: Position,
@@ -84,7 +89,7 @@ impl WindowsInputCapture {
         // freezes input system-wide and the OS then removes the
         // hook). A capacity of 10 filled almost immediately under
         // any consumer stall; 1024 rides out brief stalls so the
-        // hooks' try_send path rarely has to drop an event.
+        // hooks rarely have to hold an event back (see `outbox`).
         let (event_tx, event_rx) = channel(1024);
         let event_thread = EventThread::new(event_tx);
         Self {

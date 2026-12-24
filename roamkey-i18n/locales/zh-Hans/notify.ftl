@@ -159,3 +159,7 @@ notify-renamed-more-short =
 notify-peer-unsupported = “{ $name }”还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。
 notify-peer-unsupported-no-name = 另一台电脑还不支持文件传输。键盘、鼠标和文字剪贴板仍可正常使用。
 notify-unnamed-files = 文件
+
+## Keys not delivered
+notify-keys-undelivered = 有 { $count } 次按键没有送到“{ $name }”，请核对那边的内容。
+notify-keys-undelivered-no-name = 有 { $count } 次按键没有送到另一台电脑，请核对那边的内容。

@@ -208,7 +208,8 @@ impl Emulation for DummyEmulation {
         event: Event,
         client_handle: EmulationHandle,
     ) -> Result<(), EmulationError> {
-        log::info!("received event: ({client_handle}) {event}");
+        // Never the event itself: it may be a key press.
+        log::trace!("received an event for client {client_handle}");
         if self.log.is_some() {
             let (kind, fields) = describe(&event);
             self.write_line(Some(client_handle), kind, &fields);

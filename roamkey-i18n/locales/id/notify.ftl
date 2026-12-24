@@ -145,3 +145,7 @@ notify-renamed-more-short = dan { $count } lagi
 notify-peer-unsupported = “{ $name }” belum mendukung transfer file. Keyboard, mouse, dan papan klip teks tetap berfungsi.
 notify-peer-unsupported-no-name = Komputer lain belum mendukung transfer file. Keyboard, mouse, dan papan klip teks tetap berfungsi.
 notify-unnamed-files = File
+
+## Keys not delivered
+notify-keys-undelivered = { $count } penekanan tombol tidak sampai ke “{ $name }”. Periksa isinya di sana.
+notify-keys-undelivered-no-name = { $count } penekanan tombol tidak sampai ke komputer lain. Periksa isinya di sana.

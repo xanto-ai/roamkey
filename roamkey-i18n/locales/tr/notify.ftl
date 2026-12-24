@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = “{ $name }” bilgisayarı henüz dosya aktarımını desteklemiyor. Klavye, fare ve metin panosu çalışmaya devam ediyor.
 notify-peer-unsupported-no-name = Diğer bilgisayar henüz dosya aktarımını desteklemiyor. Klavye, fare ve metin panosu çalışmaya devam ediyor.
 notify-unnamed-files = Dosya
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] “{ $name }” bilgisayarına ulaşmayan { $count } tuş vuruşu var. Orada yazdıklarınızı kontrol edin.
+       *[other] “{ $name }” bilgisayarına ulaşmayan { $count } tuş vuruşu var. Orada yazdıklarınızı kontrol edin.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] Diğer bilgisayara ulaşmayan { $count } tuş vuruşu var. Orada yazdıklarınızı kontrol edin.
+       *[other] Diğer bilgisayara ulaşmayan { $count } tuş vuruşu var. Orada yazdıklarınızı kontrol edin.
+    }

@@ -173,3 +173,15 @@ notify-renamed-more-short =
 notify-peer-unsupported = « { $name } » ne prend pas encore en charge le transfert de fichiers. Le clavier, la souris et le presse-papiers de texte continuent de fonctionner.
 notify-peer-unsupported-no-name = L’autre ordinateur ne gère pas encore le transfert de fichiers. Clavier, souris et presse-papiers de texte continuent de fonctionner.
 notify-unnamed-files = Fichier
+
+## Keys not delivered
+notify-keys-undelivered =
+    { $count ->
+        [one] { $count } frappe n’est pas arrivée sur « { $name } ». Vérifiez ce que vous y avez saisi.
+       *[other] { $count } frappes ne sont pas arrivées sur « { $name } ». Vérifiez ce que vous y avez saisi.
+    }
+notify-keys-undelivered-no-name =
+    { $count ->
+        [one] { $count } frappe n’est pas arrivée sur l’autre ordinateur. Vérifiez ce que vous y avez saisi.
+       *[other] { $count } frappes ne sont pas arrivées sur l’autre ordinateur. Vérifiez ce que vous y avez saisi.
+    }

@@ -329,7 +329,6 @@ async fn ei_event_handler(
 ) -> Result<(), EmulationError> {
     loop {
         let event = events.next().await.ok_or(EmulationError::EndOfStream)??;
-        log::debug!("{event:?}");
         match event {
             EiEvent::Disconnected(e) => {
                 log::debug!("ei disconnected: {e:?}");
@@ -398,9 +397,7 @@ async fn ei_event_handler(
                 log::debug!("device resumed: {:?}", e.device().device_type());
                 e.device().device().start_emulating(0, 0);
             }
-            EiEvent::KeyboardModifiers(e) => {
-                log::debug!("modifiers: {e:?}");
-            }
+            EiEvent::KeyboardModifiers(_) => {}
             // only for receiver context
             // EiEvent::Frame(_) => { },
             // EiEvent::DeviceStartEmulating(_) => { },

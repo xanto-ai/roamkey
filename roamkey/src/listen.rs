@@ -207,7 +207,7 @@ pub(crate) struct RoamKeyListener {
     /// dismissal instead of waiting out `RECV_IDLE_TIMEOUT`.
     #[cfg(target_os = "macos")]
     #[allow(dead_code)]
-    power_observer: crate::macos_power::PowerObserver,
+    power_observer: Option<crate::macos_power::PowerObserver>,
 }
 
 type VerifyPeerCertificateFn = Arc<
@@ -372,7 +372,7 @@ impl RoamKeyListener {
             port_changed,
             request_port_change,
             #[cfg(target_os = "macos")]
-            power_observer,
+            power_observer: Some(power_observer),
         })
     }
 
@@ -413,7 +413,10 @@ impl RoamKeyListener {
         session: ListenerSession,
         event: ProtoEvent,
     ) {
-        log::trace!("reply {event} >=>=>=>=>=> {addr} session {session}");
+        log::trace!(
+            "reply {} >=>=>=>=>=> {addr} session {session}",
+            ForLog(&event)
+        );
         let bytes_owned = match &event {
             ProtoEvent::FilePreview { .. } => roamkey_proto::encode_drag_preview(&event),
             ProtoEvent::Clipboard { .. } => encode_clipboard_event(&event),
@@ -457,22 +460,12 @@ impl RoamKeyListener {
         addr: SocketAddr,
         session: ListenerSession,
     ) -> Option<String> {
-        let conn = self
-            .conns
+        self.conns
             .lock()
             .await
             .get(&addr)
             .filter(|slot| slot.session == session)
-            .map(|slot| slot.conn.clone());
-        if let Some(conn) = conn {
-            let conn: &DTLSConn = conn.as_any().downcast_ref().expect("dtls conn");
-            let certs = conn.connection_state().await.peer_certificates;
-            let cert = certs.first()?;
-            let fingerprint = crypto::generate_fingerprint(cert);
-            Some(fingerprint)
-        } else {
-            None
-        }
+            .map(|slot| slot.fingerprint.clone())
     }
 }
 
@@ -951,7 +944,7 @@ async fn read_loop(
         let datagram = &b[..n];
         match decode_listen_datagram(datagram) {
             Some(event) if !handshake_allows_event(hello_ok.get(), &event) => {
-                log::debug!("ignoring pre-Hello event from {addr}: {event}");
+                log::debug!("ignoring pre-Hello event from {addr}: {}", ForLog(&event));
             }
             Some(ProtoEvent::Hello {
                 magic,
@@ -1061,6 +1054,30 @@ async fn hello_watchdog(addr: SocketAddr, conn: ArcConn, hello_ok: Rc<Cell<bool>
     }
 }
 
+/// A frame as it may appear in the log, whatever the level: of a keyboard
+/// event only the kind, never which key.
+pub(crate) struct ForLog<'a>(pub(crate) &'a ProtoEvent);
+
+impl std::fmt::Display for ForLog<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use input_event::{Event, KeyboardEvent};
+        let kind = |event: &Event| match event {
+            Event::Keyboard(KeyboardEvent::Key { .. }) => Some("key"),
+            Event::Keyboard(KeyboardEvent::Modifiers { .. }) => Some("modifiers"),
+            _ => None,
+        };
+        match self.0 {
+            ProtoEvent::Input(event) if kind(event).is_some() => {
+                f.write_str(kind(event).unwrap_or_default())
+            }
+            ProtoEvent::HandoverInput { serial, event } if kind(event).is_some() => {
+                write!(f, "handover {serial}: {}", kind(event).unwrap_or_default())
+            }
+            event => event.fmt(f),
+        }
+    }
+}
+
 /// Classify a DTLS datagram by its first-byte event-type tag and
 /// route through a variable-length codec or the fixed-buffer `try_into` path.
 /// Mirrors `decode_proto_datagram` on the connect side so both directions
@@ -1077,6 +1094,9 @@ fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     if tag == EventType::DisplayLayout as u8 {
         return decode_display_layout_event(bytes).ok();
     }
+    if tag == EventType::InputFrame as u8 {
+        return roamkey_proto::decode_input_frame(bytes).ok();
+    }
     // Group layout/control frames; unknown op, wrong version or truncation count as undecodable and the caller skips them.
     if tag == EventType::GroupLayout as u8 {
         return roamkey_proto::decode_group_layout(bytes).ok();
@@ -1085,6 +1105,164 @@ fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
         return roamkey_proto::decode_group_control(bytes).ok();
     }
     decode_fixed_event(bytes).ok()
+}
+
+/// Connections without a network, for tests of what sits above the listener.
+#[cfg(test)]
+pub(crate) mod testing {
+    use super::*;
+    use std::{any::Any, future::Future, pin::Pin};
+
+    /// Keeps what is sent and never receives anything.
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<Vec<u8>>>);
+
+    type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, Error>> + Send + 'a>>;
+
+    // Written out what `#[async_trait]` generates for the trait.
+    impl Conn for Recorder {
+        fn connect<'a, 'r>(&'a self, _: SocketAddr) -> Answer<'r, ()>
+        where
+            'a: 'r,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn recv<'a, 'b, 'r>(&'a self, _: &'b mut [u8]) -> Answer<'r, usize>
+        where
+            'a: 'r,
+            'b: 'r,
+        {
+            Box::pin(std::future::pending())
+        }
+        fn recv_from<'a, 'b, 'r>(&'a self, _: &'b mut [u8]) -> Answer<'r, (usize, SocketAddr)>
+        where
+            'a: 'r,
+            'b: 'r,
+        {
+            Box::pin(std::future::pending())
+        }
+        fn send<'a, 'b, 'r>(&'a self, buf: &'b [u8]) -> Answer<'r, usize>
+        where
+            'a: 'r,
+            'b: 'r,
+        {
+            self.0.lock().unwrap().push(buf.to_vec());
+            Box::pin(std::future::ready(Ok(buf.len())))
+        }
+        fn send_to<'a, 'b, 'r>(&'a self, buf: &'b [u8], _: SocketAddr) -> Answer<'r, usize>
+        where
+            'a: 'r,
+            'b: 'r,
+        {
+            self.send(buf)
+        }
+        fn local_addr(&self) -> Result<SocketAddr, Error> {
+            Ok(([127, 0, 0, 1], 0).into())
+        }
+        fn remote_addr(&self) -> Option<SocketAddr> {
+            None
+        }
+        fn close<'a, 'r>(&'a self) -> Answer<'r, ()>
+        where
+            'a: 'r,
+        {
+            Box::pin(async { Ok(()) })
+        }
+        fn as_any(&self) -> &(dyn Any + Send + Sync) {
+            self
+        }
+    }
+
+    /// The network side of a listener made by [`listener`].
+    pub(crate) struct Network {
+        listen_tx: Sender<ListenEvent>,
+        conns: Rc<AsyncMutex<HashMap<SocketAddr, AcceptedConnection>>>,
+        sessions: ListenerSessions,
+        sent: HashMap<ListenerSession, Arc<Recorder>>,
+    }
+
+    pub(crate) fn listener() -> (RoamKeyListener, Network) {
+        let (listen_tx, listen_rx) = channel();
+        let (request_port_change, _) = channel();
+        let (_, port_changed) = channel();
+        let conns: Rc<AsyncMutex<HashMap<_, _>>> = Default::default();
+        let sessions = ListenerSessions::default();
+        let listener = RoamKeyListener {
+            listen_rx,
+            listen_tx: listen_tx.clone(),
+            listen_task: spawn_local(async {}),
+            conns: conns.clone(),
+            sessions: sessions.clone(),
+            request_port_change,
+            port_changed,
+            #[cfg(target_os = "macos")]
+            power_observer: None,
+        };
+        let network = Network {
+            listen_tx,
+            conns,
+            sessions,
+            sent: HashMap::new(),
+        };
+        (listener, network)
+    }
+
+    impl Network {
+        pub(crate) async fn accept(&mut self, addr: SocketAddr, fp: &str) -> ListenerSession {
+            let session = self.sessions.allocate(addr);
+            let conn = Arc::new(Recorder::default());
+            self.sent.insert(session, conn.clone());
+            let slot = AcceptedConnection {
+                session,
+                conn,
+                fingerprint: fp.to_owned(),
+            };
+            self.conns.lock().await.insert(addr, slot);
+            let _ = self.listen_tx.send(ListenEvent::Accept {
+                addr,
+                session,
+                fingerprint: fp.to_owned(),
+            });
+            session
+        }
+
+        pub(crate) async fn disconnect(&mut self, addr: SocketAddr, session: ListenerSession) {
+            remove_connection_if_current(&mut *self.conns.lock().await, addr, session);
+            self.sessions.remove_if_current(addr, session);
+            let _ = self
+                .listen_tx
+                .send(ListenEvent::Disconnected { addr, session });
+        }
+
+        /// A datagram as it would arrive, through the real codecs.
+        pub(crate) fn deliver(
+            &self,
+            addr: SocketAddr,
+            session: ListenerSession,
+            event: ProtoEvent,
+        ) {
+            let bytes = if let ProtoEvent::InputFrame(_) = event {
+                roamkey_proto::encode_input_frame(&event).expect("encode")
+            } else {
+                let (bytes, len): ([u8; MAX_EVENT_SIZE], usize) = event.into();
+                bytes[..len].to_vec()
+            };
+            let event = decode_listen_datagram(&bytes).expect("decode");
+            let _ = self.listen_tx.send(ListenEvent::Msg {
+                event,
+                addr,
+                session,
+            });
+        }
+
+        /// What was sent to the peer since the last call.
+        pub(crate) fn take_sent(&self, session: ListenerSession) -> Vec<ProtoEvent> {
+            let sent = std::mem::take(&mut *self.sent[&session].0.lock().unwrap());
+            sent.iter()
+                .map(|bytes| decode_listen_datagram(bytes).expect("decode"))
+                .collect()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1143,6 +1321,54 @@ mod tests {
         // A truncated frame is likewise just skipped.
         let layout = roamkey_proto::encode_group_layout(&sample_group_layout()).expect("encode");
         assert!(decode_listen_datagram(&layout[..layout.len() - 1]).is_none());
+    }
+
+    #[test]
+    fn listen_reliable_input_frames_decode_through_their_codec() {
+        let frame = ProtoEvent::InputFrame(roamkey_proto::InputFrame {
+            serial: 3,
+            first_seq: 9,
+            held_keys: vec![42],
+            items: vec![key_down()],
+        });
+        let bytes = roamkey_proto::encode_input_frame(&frame).expect("encode");
+        let Some(ProtoEvent::InputFrame(decoded)) = decode_listen_datagram(&bytes) else {
+            panic!("not an input frame");
+        };
+        assert!(decoded.serial == 3 && decoded.first_seq == 9);
+        assert!(decoded.held_keys == [42] && decoded.items == [key_down()]);
+        assert!(decode_listen_datagram(&bytes[..bytes.len() - 1]).is_none());
+    }
+
+    fn key_down() -> input_event::Event {
+        input_event::Event::Keyboard(input_event::KeyboardEvent::Key {
+            time: 0,
+            key: 30,
+            state: 1,
+        })
+    }
+
+    #[test]
+    fn logged_frames_never_name_a_key() {
+        let mods = input_event::Event::Keyboard(input_event::KeyboardEvent::Modifiers {
+            depressed: 1,
+            latched: 0,
+            locked: 0,
+            group: 0,
+        });
+        let scoped = |event| ProtoEvent::HandoverInput { serial: 7, event };
+        assert_eq!(ForLog(&ProtoEvent::Input(key_down())).to_string(), "key");
+        assert_eq!(
+            ForLog(&ProtoEvent::Input(mods.clone())).to_string(),
+            "modifiers"
+        );
+        assert_eq!(ForLog(&scoped(key_down())).to_string(), "handover 7: key");
+        assert_eq!(ForLog(&scoped(mods)).to_string(), "handover 7: modifiers");
+        // Everything else is shown as before.
+        assert_eq!(
+            ForLog(&ProtoEvent::Ping).to_string(),
+            ProtoEvent::Ping.to_string()
+        );
     }
 
     async fn test_conn() -> ArcConn {

@@ -23,6 +23,9 @@
 //! key <code> <down|up>            # keyboard key; <code> is the decimal scancode
 //! button <code> <down|up>         # pointer button; <code> is the decimal button code
 //! release                         # the backend ends the capture (like AutoRelease)
+//! stoplag <ms>                    # from now on the backend stops only <ms> after an
+//!                                 # upper-layer release, like macOS and Windows; input
+//!                                 # until then still belongs to the capture (default 0)
 //! dragfiles <path>[|<path>...]    # the next edge hit happens while dragging these files
 //! dragfiles-back <path>[|<path>...] # same, but the press was replayed for a host: the
 //!                                 # edge hit hands the files back to it
@@ -34,7 +37,7 @@
 //! `move`, `key` and `button` are skipped (debug log) while not capturing,
 //! i.e. before the first `begin`, and after `release` (either the script
 //! instruction or an upper-layer `Capture::release()`), until the next
-//! `begin`. `wait` always applies. A missing file or an unparsable line is
+//! `begin`. A `begin` during a `stoplag` ends the previous capture first. `wait` always applies. A missing file or an unparsable line is
 //! logged as a warning and skipped; the backend never panics on bad input.
 //!
 //! # File drags (macOS and Windows)
@@ -125,6 +128,8 @@ enum Instruction {
         down: bool,
     },
     Release,
+    /// `stoplag <ms>`
+    StopLag(u64),
     /// `dragfiles <paths>`, or `dragfiles-back <paths>` with `replay`
     DragFiles {
         paths: Vec<PathBuf>,
@@ -254,6 +259,10 @@ fn parse_line(line: &str) -> Result<Option<Instruction>, String> {
             arity(0)?;
             Instruction::Release
         }
+        "stoplag" => {
+            arity(1)?;
+            Instruction::StopLag(parse_num(args[0], "milliseconds")?)
+        }
         "dragtext" => {
             arity(0)?;
             Instruction::DragText
@@ -300,6 +309,10 @@ struct Script {
     timer: Option<Pin<Box<Sleep>>>,
     /// Edge of the current capture; `None` while not capturing.
     capturing: Option<Position>,
+    /// Set by `stoplag`.
+    stop_lag: Duration,
+    /// A capture released by the upper layer, until it really stops.
+    stopping: Option<(Position, Pin<Box<Sleep>>)>,
     drag: Option<HeldDrag>,
     /// Where the last release put the cursor.
     #[cfg(any(target_os = "macos", windows))]
@@ -441,6 +454,8 @@ impl DummyInputCapture {
                 next_at: Instant::now(),
                 timer: None,
                 capturing: None,
+                stop_lag: Duration::ZERO,
+                stopping: None,
                 drag: None,
                 #[cfg(any(target_os = "macos", windows))]
                 landing: (0, 0),
@@ -502,6 +517,10 @@ impl Script {
         pos: Position,
         normalized_cursor: Option<(f32, f32)>,
     ) -> Option<CaptureEvent> {
+        if self.stopping.is_some() {
+            log::debug!("dummy capture: hit on {pos} ignored, the last capture is still ending");
+            return None;
+        }
         let mut event = begin_event(normalized_cursor);
         match self.drag.take() {
             Some(HeldDrag::Text) => {
@@ -629,6 +648,18 @@ impl Script {
 
     fn poll_next(&mut self, cx: &mut Context<'_>) -> Poll<(Position, CaptureEvent)> {
         loop {
+            if let Some((pos, timer)) = self.stopping.as_mut() {
+                let pos = *pos;
+                let begins = matches!(
+                    self.instructions.get(self.next),
+                    Some(Instruction::Begin(_) | Instruction::BeginAt(..))
+                );
+                if timer.as_mut().poll(cx).is_ready() || (begins && self.timer.is_none()) {
+                    self.stopping = None;
+                    self.capturing = None;
+                    return Poll::Ready((pos, CaptureEvent::Stopped));
+                }
+            }
             if let Some(timer) = self.timer.as_mut() {
                 ready!(timer.as_mut().poll(cx));
                 self.timer = None;
@@ -657,6 +688,10 @@ impl Script {
                 }
                 Instruction::DragFiles { paths, replay } => {
                     self.hold_files(paths, replay);
+                    continue;
+                }
+                Instruction::StopLag(ms) => {
+                    self.stop_lag = Duration::from_millis(ms);
                     continue;
                 }
                 Instruction::DragText => {
@@ -694,7 +729,7 @@ impl Script {
                         (false, None) => {}
                     }
                     let Some(pos) = self.capturing else {
-                        log::debug!("dummy capture script: {other:?} skipped, not capturing");
+                        log::debug!("dummy capture script: input skipped, not capturing");
                         continue;
                     };
                     let event = match other {
@@ -744,7 +779,12 @@ impl Capture for DummyInputCapture {
 
     async fn release(&mut self, warp_target: Option<(i32, i32)>) -> Result<(), CaptureError> {
         if let Some(script) = self.script.as_mut() {
-            script.capturing = None;
+            match script.capturing.filter(|_| !script.stop_lag.is_zero()) {
+                Some(pos) => {
+                    script.stopping = Some((pos, Box::pin(time::sleep(script.stop_lag))));
+                }
+                None => script.capturing = None,
+            }
             #[cfg(any(target_os = "macos", windows))]
             if let Some(target) = warp_target {
                 script.landing = target;
@@ -752,6 +792,10 @@ impl Capture for DummyInputCapture {
         }
         self.log_release(warp_target);
         Ok(())
+    }
+
+    fn announces_stop(&self) -> bool {
+        self.script.as_ref().is_some_and(|s| s.stopping.is_some())
     }
 
     async fn set_report_only(&mut self, pos: Position, on: bool) -> Result<bool, CaptureError> {
@@ -882,6 +926,7 @@ mod tests {
             }
         );
         assert_eq!(ok("release"), Instruction::Release);
+        assert_eq!(ok("stoplag 40"), Instruction::StopLag(40));
     }
 
     #[test]
@@ -914,6 +959,8 @@ mod tests {
             "button x down",
             "button 1",
             "release now",
+            "stoplag",
+            "stoplag x",
             "jump 3",
         ] {
             assert!(parse_line(bad).is_err(), "`{bad}` should be rejected");
@@ -1036,6 +1083,39 @@ mod tests {
             ev,
             CaptureEvent::Input(Event::Pointer(PointerEvent::Motion { dx, .. })) if dx == 4.0
         ));
+    }
+
+    #[tokio::test]
+    async fn with_a_stop_lag_input_after_the_release_is_still_captured() {
+        let script = "stoplag 60\nbegin top\nkey 30 down\nkey 30 up\nwait 200\nkey 31 down\n\
+             begin left\nkey 31 down\n";
+        let mut c = DummyInputCapture::with_script(Some(parse_script(script, "test")));
+        next(&mut c).await;
+        c.release(None).await.unwrap();
+        assert!(c.announces_stop());
+        for state in [1, 0] {
+            let (pos, ev) = next(&mut c).await;
+            assert_eq!(pos, Position::Top);
+            assert!(matches!(
+                ev,
+                CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { key: 30, state: s, .. }))
+                    if s == state
+            ));
+        }
+        assert_eq!(next(&mut c).await, (Position::Top, CaptureEvent::Stopped));
+        assert!(!c.announces_stop());
+        assert!(matches!(
+            next(&mut c).await,
+            (Position::Left, CaptureEvent::Begin { .. })
+        ));
+
+        // The next `begin` waits for the end of the last capture.
+        let script = "stoplag 60000\nbegin top\nbegin left\n";
+        let mut c = DummyInputCapture::with_script(Some(parse_script(script, "test")));
+        next(&mut c).await;
+        c.release(None).await.unwrap();
+        assert_eq!(next(&mut c).await, (Position::Top, CaptureEvent::Stopped));
+        assert_eq!(next(&mut c).await.0, Position::Left);
     }
 
     fn desktop_capture(

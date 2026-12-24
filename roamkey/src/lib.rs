@@ -29,6 +29,7 @@ mod network;
 mod notify;
 pub mod panic_log;
 mod pictures;
+mod reliable_input;
 pub mod roles;
 mod route;
 pub mod service;

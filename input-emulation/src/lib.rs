@@ -1768,6 +1768,27 @@ mod key_lease_tests {
         assert_eq!(rig.take(), vec![Rec::Key(A, 1), Rec::Button(BTN_LEFT, 1)]);
     }
 
+    #[tokio::test]
+    async fn a_refused_event_changes_no_record_and_is_injected_once_when_repeated() {
+        let mut rig = Rig::new(RepeatMode::Synthesized);
+        rig.emu.create(H).await;
+        rig.plan(&[true]);
+        assert!(rig.try_event(key_event(A, 1)).await.is_err());
+        assert!(rig.take().is_empty());
+        assert!(rig.pressed().is_empty());
+        rig.key(A, 1).await;
+        assert_eq!(rig.take(), vec![Rec::Key(A, 1)]);
+        assert_eq!(rig.pressed(), vec![A]);
+
+        rig.plan(&[true]);
+        assert!(rig.try_event(key_event(A, 0)).await.is_err());
+        assert!(rig.take().is_empty());
+        assert_eq!(rig.pressed(), vec![A]);
+        rig.key(A, 0).await;
+        assert_eq!(rig.take(), vec![Rec::Key(A, 0)]);
+        assert!(rig.pressed().is_empty());
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_refused_release_keeps_the_lease_record_and_its_press_time() {
         let mut rig = Rig::leased(RepeatMode::System).await;

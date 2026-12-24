@@ -2,10 +2,9 @@ use std::{
     collections::{HashMap, HashSet, VecDeque},
     fmt::Display,
     future::Future,
-    mem::swap,
     pin::Pin,
     sync::atomic::{AtomicBool, Ordering},
-    task::{Poll, ready},
+    task::Poll,
     time::Duration,
 };
 
@@ -22,6 +21,8 @@ use input_event::{
 
 pub use error::{CaptureCreationError, CaptureError, InputCaptureError};
 
+use key_check::KeyCheck;
+
 pub mod clipboard;
 #[cfg(all(unix, not(target_os = "macos")))]
 pub mod desktop_entries;
@@ -29,6 +30,7 @@ pub mod error;
 #[cfg(any(target_os = "macos", windows))]
 pub mod file_drag;
 pub mod frontmost_app;
+mod key_check;
 pub mod paste_hook;
 #[cfg(target_os = "macos")]
 pub mod pasteboard_files;
@@ -49,6 +51,10 @@ mod windows;
 #[cfg(any(windows, all(test, target_os = "macos")))]
 #[path = "windows/drag_logic.rs"]
 mod drag_logic;
+/// Likewise portable: the event queue of the Windows hooks.
+#[cfg(any(windows, all(test, target_os = "macos")))]
+#[path = "windows/outbox.rs"]
+mod outbox;
 
 /// Clipboard file list and Ctrl+V replay, the Windows counterpart of
 /// `pasteboard_files`.
@@ -109,6 +115,11 @@ pub enum CaptureEvent {
     /// at the host-adjacent edge of the guest and kept pushing). The
     /// capture loop should treat this like a release-bind chord.
     AutoRelease,
+    /// The capture ended by one of the `release` calls of [`InputCapture`] is
+    /// over: all input it took came before this event, none will follow.
+    /// Every handle that got the `Begin` gets this exactly once, even if it
+    /// was destroyed meanwhile. See [`InputCapture::release`].
+    Stopped,
     #[cfg(any(target_os = "macos", windows))]
     FileDrop {
         files: file_drag::Files,
@@ -138,10 +149,13 @@ impl Display for CaptureEvent {
                 cursor: Some((x, y)),
                 ..
             } => write!(f, "begin capture @ ({x}, {y})"),
+            // This text ends up in logs, so it must not show what was typed.
+            CaptureEvent::Input(Event::Keyboard(_)) => write!(f, "keyboard event"),
             CaptureEvent::Input(e) => write!(f, "{e}"),
             #[cfg(any(target_os = "macos", windows))]
             CaptureEvent::FileDrop { .. } => write!(f, "file drop"),
             CaptureEvent::AutoRelease => write!(f, "auto-release"),
+            CaptureEvent::Stopped => write!(f, "capture stopped"),
             CaptureEvent::HostInputState(state) => write!(f, "host input {state:?}"),
             CaptureEvent::EdgeReport {
                 normalized_cursor: None,
@@ -245,6 +259,13 @@ pub struct InputCapture {
     /// task still calls `release()` to flush network state, but must not queue
     /// a second backend release that can race a newly-created capture.
     backend_capture_released: bool,
+    /// The capture that was released but may still deliver input.
+    stopping: Option<Stopping>,
+    /// Looks for key releases the backend did not deliver.
+    key_check: KeyCheck,
+    /// Next look of `key_check`; only meaningful while `key_check_armed`.
+    key_check_timer: Pin<Box<Sleep>>,
+    key_check_armed: bool,
     /// Modeled cursor position on the guest along the entry axis,
     /// relative to the host-adjacent edge. 0 = at the entry edge,
     /// growing values = further into the guest. Clamped at 0 from
@@ -341,6 +362,13 @@ pub struct InputCapture {
     /// fire happens even when no further backend events arrive
     /// (the user pinned the cursor against the wall and stopped).
     wall_press_timer: Pin<Box<Sleep>>,
+}
+
+/// A capture between the request to release it and its actual end.
+struct Stopping {
+    pos: Position,
+    /// Who it belongs to. The handles at `pos` may change before it ends.
+    handles: Vec<CaptureHandle>,
 }
 
 /// Project a motion delta onto the entry axis. Positive return =
@@ -565,17 +593,7 @@ impl InputCapture {
             "[release-warp] release to {pos} edge at fraction {fraction:.3}: capture_pos={:?} → warp_target={warp_target:?}",
             self.capture_pos,
         );
-        self.pressed_keys.clear();
-        self.reset_wall_press_state();
-        if self.backend_capture_released {
-            log::debug!("backend already released capture; completing edge release only");
-            return Ok(());
-        }
-        let result = self.capture.release(warp_target).await;
-        if result.is_ok() {
-            self.backend_capture_released = true;
-        }
-        result
+        self.end_capture(warp_target).await
     }
 
     /// Configure an optional backend-side modifier preflight for one edge.
@@ -591,6 +609,16 @@ impl InputCapture {
     }
 
     /// release mouse
+    ///
+    /// The backend may stop later than this returns. Input it took until then
+    /// is still delivered, to the same handles, followed by one
+    /// [`CaptureEvent::Stopped`] each. The same holds for the other two
+    /// release functions, and also after a [`CaptureEvent::AutoRelease`]:
+    /// release then as well, and `Stopped` marks the end.
+    ///
+    /// There is nothing more to wait for when no capture was running, or when
+    /// it was already released; such a call adds no second `Stopped`.
+    /// [`Self::stop_pending`] tells whether one is still to come.
     pub async fn release(&mut self) -> Result<(), CaptureError> {
         // Compute the host-side warp target before resetting the
         // wall-press / virtual_cursor state — once those are cleared
@@ -607,17 +635,7 @@ impl InputCapture {
                 .and_then(|p| self.peer_bounds.get(&p).copied()),
             self.capture.display_bounds(),
         );
-        self.pressed_keys.clear();
-        self.reset_wall_press_state();
-        if self.backend_capture_released {
-            log::debug!("backend already released capture; completing wrapper teardown only");
-            return Ok(());
-        }
-        let result = self.capture.release(warp_target).await;
-        if result.is_ok() {
-            self.backend_capture_released = true;
-        }
-        result
+        self.end_capture(warp_target).await
     }
 
     /// Release without applying a host-side cursor warp. Used when
@@ -633,17 +651,59 @@ impl InputCapture {
             "[release-warp] handover release: capture_pos={:?} — skipping host warp, peer's CursorPos is authoritative",
             self.capture_pos,
         );
-        self.pressed_keys.clear();
+        self.end_capture(None).await
+    }
+
+    /// Common part of all releases, see [`Self::release`].
+    async fn end_capture(&mut self, warp_target: Option<(i32, i32)>) -> Result<(), CaptureError> {
+        let ended = self.capture_pos.map(|pos| Stopping {
+            pos,
+            handles: self.position_map.get(&pos).cloned().unwrap_or_default(),
+        });
+        self.clear_pressed_keys();
         self.reset_wall_press_state();
         if self.backend_capture_released {
-            log::debug!("backend already released capture; completing handover teardown only");
+            log::debug!("backend already released capture; completing wrapper teardown only");
+            if let Some(ended) = ended {
+                self.queue_stopped(ended);
+            }
             return Ok(());
         }
-        let result = self.capture.release(None).await;
-        if result.is_ok() {
-            self.backend_capture_released = true;
-        }
-        result
+        self.capture.release(warp_target).await?;
+        self.backend_capture_released = true;
+        self.stopping = ended.filter(|ended| !ended.handles.is_empty());
+        Ok(())
+    }
+
+    /// Whether a [`CaptureEvent::Stopped`] is still to come from this stream.
+    pub fn stop_pending(&self) -> bool {
+        self.stopping.is_some()
+            || self
+                .pending
+                .iter()
+                .any(|(_, event)| *event == CaptureEvent::Stopped)
+    }
+
+    /// How many lost key releases were made up for since this was created
+    /// (macOS only, elsewhere always 0).
+    pub fn recovered_key_releases(&self) -> u64 {
+        self.key_check.recovered()
+    }
+
+    /// Report the end of a released capture, after everything already queued.
+    fn queue_stopped(&mut self, ended: Stopping) {
+        self.clear_pressed_keys();
+        self.pending.extend(
+            ended
+                .handles
+                .into_iter()
+                .map(|id| (id, CaptureEvent::Stopped)),
+        );
+    }
+
+    fn clear_pressed_keys(&mut self) {
+        self.pressed_keys.clear();
+        self.key_check.clear();
     }
 
     /// Configure the wall-press auto-release pixel threshold.
@@ -1231,6 +1291,7 @@ impl InputCapture {
     /// the local tap has flipped to passthrough and never reach
     /// the peer.
     pub fn take_pressed_keys(&mut self) -> HashSet<scancode::Linux> {
+        self.key_check.clear();
         std::mem::take(&mut self.pressed_keys)
     }
 
@@ -1262,6 +1323,10 @@ impl InputCapture {
             release_threshold_px: 0,
             capture_pos: None,
             backend_capture_released: true,
+            stopping: None,
+            key_check: KeyCheck::default(),
+            key_check_timer: Box::pin(tokio::time::sleep(Duration::from_secs(0))),
+            key_check_armed: false,
             virtual_pos: 0.0,
             wall_pressure: 0.0,
             virtual_cursor: None,
@@ -1290,9 +1355,144 @@ impl InputCapture {
             // Never log which key: the log file is on by default, and this would
             // record everything typed on the other computers, passwords included.
             match state {
-                1 => self.pressed_keys.insert(scancode),
-                _ => self.pressed_keys.remove(&scancode),
+                1 => {
+                    self.pressed_keys.insert(scancode);
+                    self.key_check
+                        .pressed(scancode, self.capture.key_is_down(scancode));
+                }
+                _ => {
+                    self.pressed_keys.remove(&scancode);
+                    self.key_check.unpressed(scancode);
+                }
             };
+        }
+    }
+
+    /// Take one event of the backend and queue what the caller gets to see.
+    fn accept(&mut self, mut pos: Position, event: CaptureEvent) {
+        let event = match event {
+            CaptureEvent::Begin { .. } => {
+                // A backend that stops before `release` returns can begin
+                // anew without having been idle in between.
+                if let Some(ended) = self.stopping.take() {
+                    self.queue_stopped(ended);
+                }
+                self.backend_capture_released = false;
+                event
+            }
+            CaptureEvent::AutoRelease | CaptureEvent::Stopped => {
+                // Whichever comes first ends a released capture. Both arrive
+                // if the backend had stopped on its own before it saw the
+                // release request.
+                if let Some(ended) = self.stopping.take() {
+                    self.queue_stopped(ended);
+                    return;
+                }
+                if event == CaptureEvent::Stopped {
+                    if self.backend_capture_released {
+                        return;
+                    }
+                    // The release was meant for the capture before this one.
+                    // The edge that comes with the event means nothing then.
+                    pos = self.capture_pos.unwrap_or(pos);
+                    log::warn!("capture at {pos} ended by the release of the previous one");
+                }
+                self.backend_capture_released = true;
+                CaptureEvent::AutoRelease
+            }
+            CaptureEvent::Input(_) if self.backend_capture_released && self.stopping.is_none() => {
+                // Never log which: it may be a key press.
+                log::debug!("dropping input that belongs to no capture");
+                return;
+            }
+            CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { key, state: 0, .. }))
+                if scancode::Linux::try_from(key)
+                    .is_ok_and(|key| self.key_check.is_late_release(key)) =>
+            {
+                return;
+            }
+            event => event,
+        };
+        self.forward(pos, event);
+    }
+
+    /// Track an event and queue it for the handles it belongs to.
+    fn forward(&mut self, pos: Position, event: CaptureEvent) {
+        if let CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { key, state, .. })) = &event
+        {
+            self.update_pressed_keys(*key, *state);
+        }
+
+        // wall-press auto-release tracking. Runs against every event
+        // before routing so a single global accumulator stays consistent
+        // regardless of how many handles exist at this position. The
+        // fire itself is deferred and driven by `wall_press_timer`
+        // so the peer's Leave can cancel it.
+        self.track_wall_press(pos, &event);
+
+        let stopping = self
+            .stopping
+            .as_ref()
+            .filter(|stopping| stopping.pos == pos && matches!(event, CaptureEvent::Input(_)))
+            .map(|stopping| &stopping.handles);
+        if let Some(handles) = stopping.or_else(|| self.position_map.get(&pos)) {
+            self.pending
+                .extend(handles.iter().map(|&id| (id, event.clone())));
+        }
+    }
+
+    /// The backend has nothing more to deliver right now.
+    fn backend_idle(&mut self, cx: &mut std::task::Context<'_>) {
+        if self.stopping.is_some() && !self.capture.announces_stop() {
+            if let Some(ended) = self.stopping.take() {
+                self.queue_stopped(ended);
+            }
+        }
+        self.poll_key_check(cx);
+    }
+
+    /// Release keys the system no longer reports as down. Only runs when the
+    /// backend is idle, so a release waiting in its queue is not taken for a
+    /// lost one.
+    fn poll_key_check(&mut self, cx: &mut std::task::Context<'_>) {
+        let Some(pos) = self.capture_pos.filter(|_| {
+            !self.backend_capture_released
+                && self.key_check.is_needed()
+                && self.capture.reports_key_state()
+        }) else {
+            self.key_check_armed = false;
+            return;
+        };
+        let next = tokio::time::Instant::now() + key_check::INTERVAL;
+        if !self.key_check_armed {
+            self.key_check_armed = true;
+            self.key_check_timer.as_mut().reset(next);
+        }
+        if self.key_check_timer.as_mut().poll(cx).is_pending() {
+            return;
+        }
+        // Re-arm and poll once more, or nothing would wake the stream.
+        self.key_check_timer.as_mut().reset(next);
+        let _ = self.key_check_timer.as_mut().poll(cx);
+
+        let capture = &self.capture;
+        let lost = self.key_check.check(|key| capture.key_is_down(key));
+        if lost.is_empty() {
+            return;
+        }
+        // Numbers only, never which key.
+        log::warn!(
+            "{} key release(s) never arrived here, released now ({} in total)",
+            lost.len(),
+            self.key_check.recovered(),
+        );
+        for key in lost {
+            let release = KeyboardEvent::Key {
+                time: 0,
+                key: key as u32,
+                state: 0,
+            };
+            self.forward(pos, CaptureEvent::Input(Event::Keyboard(release)));
         }
     }
 }
@@ -1335,8 +1535,16 @@ impl Stream for InputCapture {
             }
         }
 
-        // ready
-        let event = ready!(self.capture.poll_next_unpin(cx));
+        let event = match self.capture.poll_next_unpin(cx) {
+            Poll::Ready(event) => event,
+            Poll::Pending => {
+                self.backend_idle(cx);
+                return match self.pending.pop_front() {
+                    Some(e) => Poll::Ready(Some(Ok(e))),
+                    None => Poll::Pending,
+                };
+            }
+        };
 
         // stream closed
         let event = match event {
@@ -1350,56 +1558,18 @@ impl Stream for InputCapture {
             Err(e) => return Poll::Ready(Some(Err(e))),
         };
 
-        match &event {
-            CaptureEvent::Begin { .. } => self.backend_capture_released = false,
-            CaptureEvent::AutoRelease => self.backend_capture_released = true,
-            _ => {}
-        }
-
-        // handle key presses
-        if let CaptureEvent::Input(Event::Keyboard(KeyboardEvent::Key { key, state, .. })) = &event
-        {
-            self.update_pressed_keys(*key, *state);
-        }
-
-        // wall-press auto-release tracking. Runs against every event
-        // before routing so a single global accumulator stays consistent
-        // regardless of how many handles exist at this position. The
-        // fire itself is deferred and driven by `wall_press_timer`
-        // above so the peer's Leave can cancel it.
-        self.track_wall_press(pos, &event);
-
-        let len = self
-            .position_map
-            .get(&pos)
-            .map(|ids| ids.len())
-            .unwrap_or(0);
-
-        match len {
-            0 => {
-                // The backend can queue a final AutoRelease while destroy()
-                // removes the last handle at this edge. We consumed that
-                // stale event, so its fd readiness cannot wake us again.
-                // Schedule one clean top-level poll to arm every timer/backend
-                // source instead of leaving the stream asleep indefinitely.
+        self.accept(pos, event);
+        match self.pending.pop_front() {
+            Some(e) => Poll::Ready(Some(Ok(e))),
+            None => {
+                // The event was dropped, or the backend queued a final
+                // AutoRelease while destroy() removed the last handle at this
+                // edge. We consumed it, so its fd readiness cannot wake us
+                // again. Schedule one clean top-level poll to arm every
+                // timer/backend source instead of leaving the stream asleep
+                // indefinitely.
                 cx.waker().wake_by_ref();
                 Poll::Pending
-            }
-            1 => {
-                let id = self.position_map.get(&pos).expect("no id")[0];
-                Poll::Ready(Some(Ok((id, event))))
-            }
-            _ => {
-                let mut position_map = HashMap::new();
-                swap(&mut self.position_map, &mut position_map);
-                {
-                    for &id in position_map.get(&pos).expect("position") {
-                        self.pending.push_back((id, event.clone()));
-                    }
-                }
-                swap(&mut self.position_map, &mut position_map);
-
-                Poll::Ready(Some(Ok(self.pending.pop_front().expect("event"))))
             }
         }
     }
@@ -1421,6 +1591,26 @@ trait Capture: Stream<Item = Result<(Position, CaptureEvent), CaptureError>> + U
     /// the spot where capture started. Backends that don't hide the
     /// system cursor or can't warp it can ignore the parameter.
     async fn release(&mut self, warp_target: Option<(i32, i32)>) -> Result<(), CaptureError>;
+
+    /// Whether a release that has already returned is still being carried out.
+    /// The backend then queues [`CaptureEvent::Stopped`] behind the last input
+    /// it took, for every release, and begins no new capture before that. By
+    /// default the capture is over once `release` returns and the wrapper
+    /// reports it after emptying the backend's queue.
+    fn announces_stop(&self) -> bool {
+        false
+    }
+
+    /// Whether [`Self::key_is_down`] can be answered at all.
+    fn reports_key_state(&self) -> bool {
+        false
+    }
+
+    /// Whether the operating system considers a key held right now, also while
+    /// the backend swallows its events. `None` if it cannot tell.
+    fn key_is_down(&self, _key: scancode::Linux) -> Option<bool> {
+        None
+    }
 
     /// Configure a modifier that must be held before this edge takes pointer
     /// ownership. The default is intentionally a no-op: the higher-level gate
@@ -1905,6 +2095,11 @@ mod tests {
         destroys: Vec<Position>,
         releases: Vec<Option<(i32, i32)>>,
         queue: VecDeque<(Position, CaptureEvent)>,
+        /// Stops later than `release` returns; the test queues `Stopped`.
+        announces_stop: bool,
+        /// Keys the system reports as down; `None` if it cannot tell.
+        system_keys: Option<HashSet<scancode::Linux>>,
+        polls: usize,
     }
 
     /// In-process backend: `hit` simulates the cursor reaching an edge and
@@ -1994,6 +2189,19 @@ mod tests {
             Ok(())
         }
 
+        fn announces_stop(&self) -> bool {
+            self.state.lock().unwrap().announces_stop
+        }
+
+        fn reports_key_state(&self) -> bool {
+            self.state.lock().unwrap().system_keys.is_some()
+        }
+
+        fn key_is_down(&self, key: scancode::Linux) -> Option<bool> {
+            let state = self.state.lock().unwrap();
+            state.system_keys.as_ref().map(|keys| keys.contains(&key))
+        }
+
         fn display_layout(&self) -> Option<DisplayLayout> {
             self.layout.clone()
         }
@@ -2004,7 +2212,9 @@ mod tests {
 
         fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
             // Tests only poll after queueing; an empty queue is a test bug.
-            match self.state.lock().unwrap().queue.pop_front() {
+            let mut state = self.state.lock().unwrap();
+            state.polls += 1;
+            match state.queue.pop_front() {
                 Some(event) => Poll::Ready(Some(Ok(event))),
                 None => Poll::Pending,
             }
@@ -2034,6 +2244,253 @@ mod tests {
             key,
             state,
         }))
+    }
+
+    /// Everything the stream delivers until it stays silent for `ms`.
+    async fn events_within(
+        capture: &mut InputCapture,
+        ms: u64,
+    ) -> Vec<(CaptureHandle, CaptureEvent)> {
+        let mut events = vec![];
+        while let Ok(event) = tokio::time::timeout(Duration::from_millis(ms), capture.next()).await
+        {
+            events.push(event.expect("stream open").expect("no capture error"));
+        }
+        events
+    }
+
+    const A: u32 = scancode::Linux::KeyA as u32;
+    const B: u32 = scancode::Linux::KeyB as u32;
+    const STOPPED: CaptureEvent = CaptureEvent::Stopped;
+
+    /// A backend that stops after `release` returned, capturing for `handles`.
+    async fn late_stopper(handles: &[CaptureHandle]) -> (InputCapture, MockBackend) {
+        let (mut capture, backend) = mock_capture(true, None);
+        backend.state.lock().unwrap().announces_stop = true;
+        for &handle in handles {
+            capture.create(handle, Position::Right).await.unwrap();
+        }
+        backend.hit(Position::Right, (1.0, 0.5));
+        for _ in handles {
+            next_event(&mut capture).await;
+        }
+        (capture, backend)
+    }
+
+    #[tokio::test]
+    async fn input_in_flight_at_a_release_comes_before_stopped_and_keeps_its_handle() {
+        let (mut capture, backend) = late_stopper(&[7]).await;
+        backend.push(Position::Right, key(A, 1));
+        next_event(&mut capture).await;
+
+        capture.release().await.unwrap();
+        assert!(capture.stop_pending());
+        assert!(!capture.keys_pressed(&[scancode::Linux::KeyA]));
+        // The edge is rebuilt before the backend got around to stopping.
+        capture.destroy(7).await.unwrap();
+        capture.create(8, Position::Right).await.unwrap();
+        assert!(events_within(&mut capture, 20).await.is_empty());
+
+        backend.push(Position::Right, key(A, 0));
+        backend.push(Position::Right, key(B, 1));
+        backend.push(Position::Right, STOPPED);
+        // Belongs to nothing any more.
+        backend.push(Position::Right, key(B, 0));
+        backend.push(Position::Right, key(A, 1));
+        assert_eq!(
+            events_within(&mut capture, 20).await,
+            [(7, key(A, 0)), (7, key(B, 1)), (7, STOPPED)]
+        );
+        assert!(!capture.stop_pending());
+        assert!(capture.pressed_keys_snapshot().is_empty());
+
+        // The next capture is an ordinary one, for the new handle.
+        backend.hit(Position::Right, (1.0, 0.5));
+        backend.push(Position::Right, key(A, 1));
+        assert!(matches!(
+            next_event(&mut capture).await,
+            (8, CaptureEvent::Begin { .. })
+        ));
+        assert_eq!(next_event(&mut capture).await, (8, key(A, 1)));
+    }
+
+    #[tokio::test]
+    async fn a_backend_without_a_marker_gets_one_after_its_queue_is_empty() {
+        let (mut capture, backend) = mock_capture(true, None);
+        capture.create(1, Position::Left).await.unwrap();
+        capture.create(2, Position::Left).await.unwrap();
+        backend.hit(Position::Left, (0.0, 0.5));
+        backend.push(Position::Left, key(A, 1));
+        next_event(&mut capture).await;
+        capture.release_no_host_warp().await.unwrap();
+        let events = events_within(&mut capture, 20).await;
+        // Handle 2 had not seen the Begin yet when the release was requested.
+        assert!(matches!(events[0], (2, CaptureEvent::Begin { .. })));
+        assert_eq!(
+            events[1..],
+            [(1, key(A, 1)), (2, key(A, 1)), (1, STOPPED), (2, STOPPED)]
+        );
+
+        // Without a pause, a new capture still comes after the marker.
+        backend.hit(Position::Left, (0.0, 0.5));
+        events_within(&mut capture, 20).await;
+        capture.release().await.unwrap();
+        backend.hit(Position::Left, (0.0, 0.5));
+        let events = events_within(&mut capture, 20).await;
+        assert_eq!(events[..2], [(1, STOPPED), (2, STOPPED)]);
+        assert!(matches!(events[2], (1, CaptureEvent::Begin { .. })));
+        assert_eq!(events.len(), 4);
+    }
+
+    #[tokio::test]
+    async fn the_dummy_backend_marks_the_end_of_a_capture() {
+        let mut capture = InputCapture::new(Some(Backend::Dummy)).await.unwrap();
+        capture.create(3, Position::Left).await.unwrap();
+        next_event(&mut capture).await;
+        capture.release().await.unwrap();
+        loop {
+            match next_event(&mut capture).await {
+                (3, CaptureEvent::Input(_)) => {}
+                (3, CaptureEvent::Stopped) => break,
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        // The demo motion goes on but is nobody's any more.
+        assert!(events_within(&mut capture, 20).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn repeated_releases_get_one_stopped() {
+        let (mut capture, backend) = late_stopper(&[7]).await;
+        for _ in 0..3 {
+            capture.release().await.unwrap();
+        }
+        assert_eq!(backend.state.lock().unwrap().releases.len(), 1);
+        assert!(capture.stop_pending());
+        backend.push(Position::Right, STOPPED);
+        assert_eq!(events_within(&mut capture, 20).await, [(7, STOPPED)]);
+
+        capture.release().await.unwrap();
+        capture
+            .release_to_edge(Position::Right, None)
+            .await
+            .unwrap();
+        assert!(!capture.stop_pending());
+        assert!(events_within(&mut capture, 20).await.is_empty());
+        assert_eq!(backend.state.lock().unwrap().releases.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn auto_release_adds_no_marker_until_it_is_answered_by_a_release() {
+        let (mut capture, backend) = late_stopper(&[7]).await;
+        backend.push(Position::Right, key(A, 1));
+        backend.push(Position::Right, CaptureEvent::AutoRelease);
+        assert_eq!(
+            events_within(&mut capture, 20).await,
+            [(7, key(A, 1)), (7, CaptureEvent::AutoRelease)]
+        );
+        assert!(!capture.stop_pending());
+        // Still there for the key-ups the caller owes the peer.
+        assert!(capture.keys_pressed(&[scancode::Linux::KeyA]));
+
+        capture.release().await.unwrap();
+        assert!(capture.stop_pending());
+        assert_eq!(events_within(&mut capture, 20).await, [(7, STOPPED)]);
+        assert!(!capture.stop_pending());
+        assert!(backend.state.lock().unwrap().releases.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_release_crossing_an_auto_release_ends_with_one_stopped() {
+        let (mut capture, backend) = late_stopper(&[7]).await;
+        capture.release().await.unwrap();
+        backend.push(Position::Right, key(A, 1));
+        backend.push(Position::Right, CaptureEvent::AutoRelease);
+        // The backend answers the release although nothing was left to stop.
+        backend.push(Position::Left, STOPPED);
+        assert_eq!(
+            events_within(&mut capture, 20).await,
+            [(7, key(A, 1)), (7, STOPPED)]
+        );
+
+        // It may even have begun anew; that capture is what the release ended.
+        backend.hit(Position::Right, (1.0, 0.5));
+        next_event(&mut capture).await;
+        capture.release().await.unwrap();
+        backend.push(Position::Right, CaptureEvent::AutoRelease);
+        backend.hit(Position::Right, (1.0, 0.5));
+        backend.push(Position::Right, STOPPED);
+        let events = events_within(&mut capture, 20).await;
+        assert_eq!(events[0], (7, STOPPED));
+        assert!(matches!(events[1], (7, CaptureEvent::Begin { .. })));
+        assert_eq!(events[2..], [(7, CaptureEvent::AutoRelease)]);
+        assert!(capture.backend_capture_released);
+    }
+
+    #[tokio::test]
+    async fn a_lost_release_is_made_up_for_once_and_like_a_real_one() {
+        let (mut capture, backend) = late_stopper(&[7, 8]).await;
+        let hold = |keys: &[scancode::Linux]| {
+            backend.state.lock().unwrap().system_keys = Some(keys.iter().copied().collect());
+        };
+        hold(&[scancode::Linux::KeyA]);
+        backend.push(Position::Right, key(A, 1));
+        // Never shown as down by the system.
+        backend.push(Position::Right, key(B, 1));
+        let polls = backend.state.lock().unwrap().polls;
+        assert_eq!(events_within(&mut capture, 600).await.len(), 4);
+        assert_eq!(capture.recovered_key_releases(), 0);
+        // Woken by the timer only, never spinning.
+        assert!(backend.state.lock().unwrap().polls - polls < 12);
+
+        hold(&[]);
+        assert_eq!(
+            events_within(&mut capture, 700).await,
+            [(7, key(A, 0)), (8, key(A, 0))]
+        );
+        assert_eq!(capture.recovered_key_releases(), 1);
+        assert!(!capture.keys_pressed(&[scancode::Linux::KeyA]));
+        assert!(capture.keys_pressed(&[scancode::Linux::KeyB]));
+
+        // The real one shows up after all: dropped, but the next press and
+        // release of the same key go through.
+        for state in [0, 1, 0] {
+            backend.push(Position::Right, key(A, state));
+        }
+        assert_eq!(
+            events_within(&mut capture, 20).await,
+            [
+                (7, key(A, 1)),
+                (8, key(A, 1)),
+                (7, key(A, 0)),
+                (8, key(A, 0))
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn keys_are_not_checked_outside_a_capture() {
+        let (mut capture, backend) = late_stopper(&[7]).await;
+        backend.state.lock().unwrap().system_keys = Some(HashSet::from([scancode::Linux::KeyA]));
+        backend.push(Position::Right, key(A, 1));
+        next_event(&mut capture).await;
+        backend.state.lock().unwrap().system_keys = Some(HashSet::new());
+        capture.release().await.unwrap();
+        assert!(events_within(&mut capture, 700).await.is_empty());
+        assert_eq!(capture.recovered_key_releases(), 0);
+    }
+
+    #[test]
+    fn events_are_displayed_without_what_was_typed() {
+        assert_eq!(key(A, 1).to_string(), "keyboard event");
+        let modifiers = KeyboardEvent::Modifiers {
+            depressed: 1,
+            latched: 0,
+            locked: 0,
+            group: 0,
+        };
+        let event = CaptureEvent::Input(Event::Keyboard(modifiers));
+        assert_eq!(event.to_string(), "keyboard event");
     }
 
     #[tokio::test]
