@@ -1280,7 +1280,7 @@ Files and folders copied in Finder (macOS) or File Explorer (Windows), one or ma
 
 Transfer is lazy: copying only announces the file list. The bytes move when you press **⌘V** (macOS) or **Ctrl+V** (Windows) on the receiving device.
 
-On macOS, press ⌘V once in a Finder window or on the desktop and carry on with something else. RoamKey asks Finder which folder is open at that moment, downloads in the background and puts the files there, however long it takes. The first time, macOS asks whether RoamKey may control Finder. If you don't allow it, pasting in Finder works as in other apps, described below (you can change it later in System Settings → Privacy & Security → Automation).
+On macOS, press ⌘V once in a Finder window or on the desktop and carry on with something else. RoamKey asks Finder which folder is open at that moment, downloads in the background and puts the files there, however long it takes. The first time, macOS asks whether RoamKey may control Finder. If you don't allow it, pasting in Finder works as in other apps, described below, except that this first time you press ⌘V once more (you can change it later in System Settings → Privacy & Security → Automation).
 
 In any other app on macOS:
 
