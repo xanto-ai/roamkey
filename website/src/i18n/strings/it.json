@@ -457,6 +457,18 @@
       "trust": {
         "q": "È sicuro su una rete pubblica o per ospiti?",
         "a": "Usa RoamKey solo su una rete di cui ti fidi. Il rilevamento si basa su annunci che qualsiasi dispositivo della rete locale può inviare; RoamKey limita ciò che un dispositivo del genere può fare, ma non elimina il rischio. Un nuovo computer non riceve input, testo degli appunti né file finché non fai clic su <strong>Consenti</strong>, quindi consenti solo computer che riconosci: il nome mostrato nella richiesta può essere falsificato. Se non puoi evitare una rete non fidata, attiva <strong>Chiedi prima di unirti a un computer principale</strong> e premi <strong>Ignora</strong> sui computer che non conosci."
+      },
+      "compare": {
+        "q": "In cosa RoamKey è diverso da Synergy, Deskflow o Mouse Without Borders?",
+        "a": "RoamKey è gratuito e open source, funziona su macOS, Windows e Linux, cifra ogni connessione e trova da solo gli altri computer sulla rete locale. Il confronto con ciascuno degli altri programmi dipende da dettagli che cambiano nel tempo, quindi si trova in pagine separate. Ogni confronto indica le sue fonti e il giorno in cui sono state verificate, e dice quando l’altro prodotto è la scelta migliore."
+      },
+      "count": {
+        "q": "Quanti computer posso usare?",
+        "a": "Non è indicato un massimo. Sul computer principale ogni computer è un riquadro su una griglia con una cella per ciascun computer, e non c’è un limite al numero di computer che puoi disporre; il puntatore può attraversarne diversi di seguito. Nessuna edizione di RoamKey pone un limite, perché esiste una sola edizione, gratuita. La disposizione di più computer non è ancora stata testata su Linux."
+      },
+      "files": {
+        "q": "Posso copiare file tra computer?",
+        "a": "Sì, tra Mac e computer Windows, in ogni combinazione. Copia file o cartelle nel Finder o in Esplora file, passa all’altro computer e incolla: vengono inviati, cifrati, solo quando incolli. Puoi anche trascinare i file oltre il bordo dello schermo, ma non da un computer controllato a un altro. Su Windows la copia e il trascinamento dei file sono una novità e richiedono ulteriori test, e Linux non li supporta ancora. <strong>Invia file</strong> e <strong>Ricevi file</strong> nelle Impostazioni li disattivano per un computer."
       }
     },
     "contact": "Manca la tua domanda? <a href=\"{issuesUrl}\">Apri una segnalazione su GitHub</a> oppure scrivi a <a href=\"mailto:{email}\">{email}</a>."

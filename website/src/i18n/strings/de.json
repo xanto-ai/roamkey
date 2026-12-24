@@ -454,6 +454,18 @@
       "trust": {
         "q": "Ist es in einem öffentlichen oder Gastnetzwerk sicher?",
         "a": "Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen. Die Erkennung beruht auf Ankündigungen, die jedes Gerät im lokalen Netzwerk senden kann; RoamKey begrenzt, was ein solches Gerät tun kann, beseitigt das Risiko aber nicht. Ein neuer Computer erhält keine Eingaben, keinen Text aus der Zwischenablage und keine Dateien, bis Sie auf <strong>Erlauben</strong> klicken. Erlauben Sie also nur Computer, die Sie kennen: Der in der Abfrage angezeigte Name kann gefälscht sein. Wenn sich ein nicht vertrauenswürdiges Netzwerk nicht vermeiden lässt, schalten Sie <strong>Vor dem Verbinden nachfragen</strong> ein und klicken Sie bei unbekannten Computern auf <strong>Ignorieren</strong>."
+      },
+      "compare": {
+        "q": "Wie unterscheidet sich RoamKey von Synergy, Deskflow oder Mouse Without Borders?",
+        "a": "RoamKey ist kostenlos und Open Source, läuft unter macOS, Windows und Linux, verschlüsselt jede Verbindung und findet Ihre anderen Computer im lokalen Netzwerk von selbst. Wie das im Vergleich zu jedem der anderen Programme aussieht, hängt von Einzelheiten ab, die sich mit der Zeit ändern, daher stehen sie auf eigenen Seiten. Jeder Vergleich nennt seine Quellen und den Tag, an dem sie geprüft wurden, und sagt, wenn das andere Produkt die bessere Wahl ist."
+      },
+      "count": {
+        "q": "Wie viele Computer kann ich verwenden?",
+        "a": "Ein Höchstwert ist nicht angegeben. Auf dem Hauptcomputer ist jeder Computer eine Kachel auf einem Raster mit einer Zelle für jeden Computer, und die Zahl der Computer, die Sie anordnen können, ist nicht begrenzt; der Zeiger kann mehrere davon hintereinander durchqueren. Auch keine Edition von RoamKey begrenzt die Zahl, denn es gibt nur die eine kostenlose Edition. Das Anordnen mehrerer Computer wurde unter Linux noch nicht getestet."
+      },
+      "files": {
+        "q": "Kann ich Dateien zwischen Computern kopieren?",
+        "a": "Ja, zwischen Macs und Windows-Computern, in jeder Kombination. Kopieren Sie Dateien oder Ordner im Finder oder Datei-Explorer, wechseln Sie zum anderen Computer und fügen Sie ein; sie werden verschlüsselt gesendet, erst wenn Sie einfügen. Sie können Dateien auch über den Bildschirmrand ziehen, nicht aber von einem gesteuerten Computer zu einem anderen. Unter Windows ist das Kopieren und Ziehen von Dateien neu und braucht mehr Tests, und Linux unterstützt es noch nicht. Mit <strong>Dateien senden</strong> und <strong>Dateien empfangen</strong> in den Einstellungen schalten Sie es für einen Computer ab."
       }
     },
     "contact": "Ihre Frage fehlt? <a href=\"{issuesUrl}\">Eröffnen Sie ein Issue auf GitHub</a> oder schreiben Sie an <a href=\"mailto:{email}\">{email}</a>."

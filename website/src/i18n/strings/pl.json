@@ -452,6 +452,18 @@
       "trust": {
         "q": "Czy jest bezpieczny w sieci publicznej lub dla gości?",
         "a": "Używaj RoamKey tylko w sieci, której ufasz. Wykrywanie opiera się na ogłoszeniach, które może wysłać każde urządzenie w sieci lokalnej; RoamKey ogranicza to, co takie urządzenie może zrobić, ale nie usuwa ryzyka. Nowy komputer nie dostaje żadnych danych z klawiatury i myszy, tekstu ze schowka ani plików, dopóki nie klikniesz <strong>Zezwól</strong>, więc zezwalaj tylko komputerom, które rozpoznajesz: nazwa widoczna w pytaniu może być sfałszowana. Jeśli nie da się uniknąć sieci, której nie ufasz, włącz <strong>Pytaj przed dołączeniem do komputera głównego</strong> i naciśnij <strong>Ignoruj</strong> przy nieznanych komputerach."
+      },
+      "compare": {
+        "q": "Czym RoamKey różni się od Synergy, Deskflow i Mouse Without Borders?",
+        "a": "RoamKey jest darmowy i ma otwarty kod, działa na macOS, Windows i Linuksie, szyfruje każde połączenie i sam znajduje Twoje pozostałe komputery w sieci lokalnej. To, jak wypada to na tle każdego z pozostałych programów, zależy od szczegółów, które z czasem się zmieniają, dlatego opisano je na osobnych stronach. Każde porównanie podaje swoje źródła i dzień sprawdzenia oraz mówi, kiedy lepszy jest drugi produkt."
+      },
+      "count": {
+        "q": "Ilu komputerów mogę używać?",
+        "a": "Nie podano maksymalnej liczby. Na komputerze głównym każdy komputer jest kafelkiem na siatce, w której na każdy komputer przypada jedna komórka, i nie ma limitu liczby komputerów, które można ułożyć; wskaźnik może przejść przez kilka z nich po kolei. Żadna edycja RoamKey też nie ogranicza tej liczby, bo jest tylko jedna, darmowa edycja. Układanie kilku komputerów nie zostało jeszcze przetestowane na Linuksie."
+      },
+      "files": {
+        "q": "Czy mogę kopiować pliki między komputerami?",
+        "a": "Tak, między Makami i komputerami z Windows, w każdej kombinacji. Skopiuj pliki lub foldery w Finderze albo w Eksploratorze plików, przejdź na drugi komputer i wklej; są wysyłane, w postaci zaszyfrowanej, dopiero przy wklejaniu. Pliki można też przeciągać przez krawędź ekranu, ale nie z jednego sterowanego komputera na drugi. W Windows kopiowanie i przeciąganie plików jest nowe i wymaga dalszych testów, a Linux jeszcze tego nie obsługuje. Opcje <strong>Wysyłaj pliki</strong> i <strong>Odbieraj pliki</strong> w Ustawieniach wyłączają tę funkcję dla jednego komputera."
       }
     },
     "contact": "Nie ma Twojego pytania? <a href=\"{issuesUrl}\">Otwórz zgłoszenie na GitHubie</a> lub napisz na <a href=\"mailto:{email}\">{email}</a>."

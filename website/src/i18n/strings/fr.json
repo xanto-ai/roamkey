@@ -456,6 +456,18 @@
       "trust": {
         "q": "Est-ce sûr sur un réseau public ou invité ?",
         "a": "N’utilisez RoamKey que sur un réseau de confiance. La détection repose sur des annonces que n’importe quel appareil du réseau local peut envoyer ; RoamKey limite ce qu’un tel appareil peut faire, mais ne supprime pas le risque. Un nouvel ordinateur ne reçoit ni saisie, ni texte du presse-papiers, ni fichier tant que vous n’avez pas cliqué sur <strong>Autoriser</strong> : n’autorisez donc que des ordinateurs que vous reconnaissez, car le nom affiché dans l’invite peut être falsifié. Si vous ne pouvez pas éviter un réseau non fiable, activez <strong>Demander avant de rejoindre un ordinateur principal</strong> et cliquez sur <strong>Ignorer</strong> pour les ordinateurs que vous ne connaissez pas."
+      },
+      "compare": {
+        "q": "En quoi RoamKey diffère-t-il de Synergy, Deskflow ou Mouse Without Borders ?",
+        "a": "RoamKey est gratuit et libre, fonctionne sous macOS, Windows et Linux, chiffre chaque connexion et trouve tout seul vos autres ordinateurs sur le réseau local. La comparaison avec chacun des autres programmes dépend de détails qui changent avec le temps : ils ont donc des pages séparées. Chaque comparaison nomme ses sources et le jour où elles ont été vérifiées, et indique quand l’autre produit est le meilleur choix."
+      },
+      "count": {
+        "q": "Combien d’ordinateurs puis-je utiliser ?",
+        "a": "Aucun maximum n’est annoncé. Sur l’ordinateur principal, chaque ordinateur est une vignette sur une grille d’une cellule par ordinateur, et le nombre d’ordinateurs que vous pouvez disposer n’est pas limité ; le pointeur peut en traverser plusieurs de suite. Aucune édition de RoamKey ne limite non plus ce nombre, puisqu’il n’existe que l’édition gratuite. La disposition de plusieurs ordinateurs n’a pas encore été testée sous Linux."
+      },
+      "files": {
+        "q": "Puis-je copier des fichiers entre ordinateurs ?",
+        "a": "Oui, entre Mac et ordinateurs Windows, dans toutes les combinaisons. Copiez des fichiers ou des dossiers dans le Finder ou l’Explorateur de fichiers, passez à l’autre ordinateur et collez ; ils ne sont envoyés, chiffrés, qu’au moment du collage. Vous pouvez aussi les glisser au-delà du bord de l’écran, mais pas d’un ordinateur contrôlé à un autre. Sous Windows, la copie et le glissement de fichiers sont nouveaux et demandent davantage de tests, et Linux ne les prend pas encore en charge. <strong>Envoyer des fichiers</strong> et <strong>Recevoir des fichiers</strong> dans les Réglages les désactivent pour un ordinateur."
       }
     },
     "contact": "Votre question n’y est pas ? <a href=\"{issuesUrl}\">Ouvrez un ticket sur GitHub</a> ou écrivez à <a href=\"mailto:{email}\">{email}</a>."

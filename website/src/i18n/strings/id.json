@@ -454,6 +454,18 @@
       "trust": {
         "q": "Apakah aman di jaringan publik atau jaringan tamu?",
         "a": "Gunakan RoamKey hanya di jaringan yang Anda percayai. Penemuan komputer bergantung pada pengumuman yang dapat dikirim perangkat mana pun di jaringan lokal; RoamKey membatasi apa yang dapat dilakukan perangkat semacam itu, tetapi tidak menghilangkan risikonya. Komputer baru tidak mendapat input, teks papan klip, maupun file sampai Anda mengklik <strong>Izinkan</strong>, jadi izinkan hanya komputer yang Anda kenali: nama yang tampil di permintaan bisa dipalsukan. Jika Anda tidak bisa menghindari jaringan yang tidak tepercaya, aktifkan <strong>Tanya sebelum bergabung dengan komputer utama</strong> dan klik <strong>Abaikan</strong> pada komputer yang tidak Anda kenal."
+      },
+      "compare": {
+        "q": "Apa bedanya RoamKey dengan Synergy, Deskflow, atau Mouse Without Borders?",
+        "a": "RoamKey gratis dan open source, berjalan di macOS, Windows, dan Linux, mengenkripsi setiap koneksi, dan menemukan komputer Anda yang lain di jaringan lokal dengan sendirinya. Perbandingannya dengan masing-masing program lain bergantung pada detail yang berubah dari waktu ke waktu, jadi ada di halaman tersendiri. Setiap perbandingan menyebut sumbernya dan tanggal pemeriksaannya, serta menyatakan kapan produk lain adalah pilihan yang lebih baik."
+      },
+      "count": {
+        "q": "Berapa banyak komputer yang bisa saya pakai?",
+        "a": "Tidak ada batas maksimum yang dinyatakan. Di komputer utama, setiap komputer adalah ubin pada kisi dengan satu sel untuk tiap komputer, dan jumlah komputer yang dapat disusun tidak dibatasi; kursor bisa melintasi beberapa komputer berturut-turut. Tidak ada edisi RoamKey yang membatasi jumlahnya, karena hanya ada satu edisi gratis. Penyusunan beberapa komputer belum diuji di Linux."
+      },
+      "files": {
+        "q": "Bisakah saya menyalin file antarkomputer?",
+        "a": "Ya, antara Mac dan komputer Windows, dalam semua kombinasi. Salin file atau folder di Finder atau File Explorer, pindah ke komputer lain, lalu tempel; file dikirim dengan terenkripsi, hanya saat Anda menempel. Anda juga bisa menyeret file melewati tepi layar, tetapi tidak dari satu komputer yang dikendalikan ke komputer lain. Di Windows, menyalin dan menyeret file masih baru dan perlu diuji lebih lanjut, dan Linux belum mendukungnya. <strong>Kirim file</strong> dan <strong>Terima file</strong> di Pengaturan menonaktifkannya untuk satu komputer."
       }
     },
     "contact": "Pertanyaan Anda belum terjawab? <a href=\"{issuesUrl}\">Buka issue di GitHub</a> atau tulis ke <a href=\"mailto:{email}\">{email}</a>."

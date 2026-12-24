@@ -296,7 +296,8 @@ function missingFrom(a, b) {
 
 // ------------------------------------------------------------------ content
 
-const collapse = (text) => text.replace(/\s+/g, ' ').trim();
+// Only ASCII whitespace: U+00A0 and U+202F (French punctuation) must stay as the pages carry them.
+const collapse = (text) => text.replace(/[ \t\n\r\f\v]+/g, ' ').replace(/^ | $/g, '');
 /** What a reader sees of a piece of HTML: without tags, entities decoded. */
 const visible = (html) => collapse(decode(html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')));
 

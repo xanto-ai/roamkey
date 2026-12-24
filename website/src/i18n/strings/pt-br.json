@@ -452,6 +452,18 @@
       "trust": {
         "q": "É seguro em uma rede pública ou de convidados?",
         "a": "Use o RoamKey apenas em uma rede em que você confia. A descoberta depende de anúncios que qualquer dispositivo da rede local pode enviar; o RoamKey limita o que um dispositivo assim pode fazer, mas não elimina o risco. Um computador novo não recebe entrada, texto da área de transferência nem arquivos até que você clique em <strong>Permitir</strong>, então permita apenas computadores que você reconheça: o nome exibido no aviso pode ser forjado. Se não puder evitar uma rede não confiável, ative <strong>Perguntar antes de se conectar a um computador principal</strong> e clique em <strong>Ignorar</strong> nos computadores que você não conhece."
+      },
+      "compare": {
+        "q": "Em que o RoamKey difere do Synergy, do Deskflow ou do Mouse Without Borders?",
+        "a": "O RoamKey é grátis e de código aberto, roda no macOS, no Windows e no Linux, criptografa toda conexão e encontra sozinho os seus outros computadores na rede local. Como isso se compara a cada um dos outros programas depende de detalhes que mudam com o tempo, por isso eles ficam em páginas separadas. Cada comparativo cita as fontes e o dia em que foram verificadas, e diz quando o outro produto é a melhor escolha."
+      },
+      "count": {
+        "q": "Quantos computadores posso usar?",
+        "a": "Não há um máximo declarado. No computador principal, cada computador é um bloco em uma grade com uma célula para cada computador, e não há limite de quantos computadores você pode organizar; o cursor pode atravessar vários deles em sequência. Nenhuma edição do RoamKey limita a quantidade, porque existe apenas a edição grátis. Organizar vários computadores ainda não foi testado no Linux."
+      },
+      "files": {
+        "q": "Posso copiar arquivos entre computadores?",
+        "a": "Sim, entre Macs e computadores Windows, em todas as combinações. Copie arquivos ou pastas no Finder ou no Explorador de Arquivos, passe para o outro computador e cole; eles são enviados, criptografados, somente quando você cola. Você também pode arrastar arquivos pela borda da tela, mas não de um computador controlado para outro. No Windows, copiar e arrastar arquivos é novo e precisa de mais testes, e o Linux ainda não oferece suporte. <strong>Enviar arquivos</strong> e <strong>Receber arquivos</strong> nas Configurações desativam o recurso para um computador."
       }
     },
     "contact": "Sua pergunta não está aqui? <a href=\"{issuesUrl}\">Abra uma issue no GitHub</a> ou escreva para <a href=\"mailto:{email}\">{email}</a>."

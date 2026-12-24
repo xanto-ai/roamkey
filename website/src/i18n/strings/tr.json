@@ -450,6 +450,18 @@
       "trust": {
         "q": "Herkese açık veya misafir ağında güvenli mi?",
         "a": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın. Bulma, yerel ağdaki her cihazın gönderebileceği duyurulara dayanır; RoamKey böyle bir cihazın yapabileceklerini sınırlar ama riski ortadan kaldırmaz. Yeni bir bilgisayar, siz <strong>İzin ver</strong> düğmesine tıklayana kadar girdi, pano metni veya dosya almaz; bu yüzden yalnızca tanıdığınız bilgisayarlara izin verin: istemde görünen ad sahte olabilir. Güvenilmeyen bir ağdan kaçınamıyorsanız <strong>Bir ana bilgisayara katılmadan önce sor</strong> seçeneğini açın ve tanımadığınız bilgisayarlarda <strong>Yoksay</strong> düğmesine basın."
+      },
+      "compare": {
+        "q": "RoamKey; Synergy, Deskflow veya Mouse Without Borders’tan nasıl farklı?",
+        "a": "RoamKey ücretsiz ve açık kaynaklıdır; macOS, Windows ve Linux’ta çalışır, her bağlantıyı şifreler ve diğer bilgisayarlarınızı yerel ağda kendiliğinden bulur. Diğer programlarla karşılaştırması zamanla değişen ayrıntılara bağlıdır; bu yüzden her biri ayrı bir sayfadadır. Her karşılaştırma kaynaklarını ve kontrol edildikleri günü belirtir, diğer ürünün daha iyi seçim olduğu durumları da söyler."
+      },
+      "count": {
+        "q": "Kaç bilgisayar kullanabilirim?",
+        "a": "Belirtilmiş bir üst sınır yok. Ana bilgisayarda her bilgisayar, her bilgisayar için bir hücresi olan bir ızgarada kutucuk olarak yer alır ve düzenleyebileceğiniz bilgisayar sayısında sınır yoktur; imleç art arda birkaçından geçebilir. RoamKey’in hiçbir sürümü de sayıyı sınırlamaz, çünkü yalnızca tek bir ücretsiz sürüm vardır. Birden çok bilgisayarı düzenleme Linux’ta henüz sınanmadı."
+      },
+      "files": {
+        "q": "Bilgisayarlar arasında dosya kopyalayabilir miyim?",
+        "a": "Evet; Mac ve Windows bilgisayarlar arasında, her birleşimde. Dosyaları veya klasörleri Finder’da ya da Dosya Gezgini’nde kopyalayın, diğer bilgisayara geçin ve yapıştırın; dosyalar yalnızca yapıştırdığınızda, şifrelenerek gönderilir. Dosyaları ekran kenarından sürükleyerek de taşıyabilirsiniz, ancak denetlenen bir bilgisayardan diğerine olmaz. Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması gerekir; Linux ise henüz desteklemiyor. Ayarlar’daki <strong>Dosya gönder</strong> ve <strong>Dosya al</strong> seçenekleri bunu tek bir bilgisayar için kapatır."
       }
     },
     "contact": "Sorunuz burada yok mu? <a href=\"{issuesUrl}\">GitHub’da bir konu açın</a> veya <a href=\"mailto:{email}\">{email}</a> adresine yazın."

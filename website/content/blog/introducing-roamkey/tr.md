@@ -1,0 +1,59 @@
+---
+title: "RoamKey’le tanışın: tüm bilgisayarlarınız için tek klavye ve fare"
+description: RoamKey 0.19.0 ilk herkese açık sürümdür. Programın ne yaptığı, nereden geldiği, bu sürümün neleri içerdiği ve henüz neyin olmadığı.
+author: team
+published: 2026-12-24
+updated: 2026-12-24
+coverAlt: Bu yazının başlığı, RoamKey logosunun yanında
+topic: t007
+related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+---
+
+RoamKey 0.19.0, 2026-12-22 tarihinde yayımlandı. İlk herkese açık sürümdür. Bu yazı onun ne olduğunu, nereden geldiğini, sürümün neleri içerdiğini ve nelerin hâlâ eksik olduğunu anlatır.
+
+## RoamKey nedir
+
+RoamKey bir yazılım KVM’dir. Masanızdaki bilgisayarlar arasında tek klavye ve fareyi yerel ağ üzerinden paylaşır. İmleci bir ekranın kenarından geçirirsiniz ve sonraki bilgisayarda devam eder. Klavye onu izler, pano metni ve dosyalar da.
+
+Bir masada iki veya daha fazla bilgisayarla, örneğin bir Mac ve bir Windows PC ile çalışanlar içindir. Terim size yeniyse [Yazılım KVM nedir?](/guides/what-is-a-software-kvm/) yazısını okuyun.
+
+![Bir imleç ortadaki Mac’ten çıkar, sağdaki Windows bilgisayara girer ve orada metin yazılır, ardından soldaki MacBook’a geri geçer; hepsi tek klavye ve fareyle](/media/hero.en.webp)
+
+## Ücretsiz ve tamamı
+
+RoamKey, GNU Genel Kamu Lisansı’nın 3. veya sonraki sürümü (GPL-3.0-or-later) kapsamında özgür yazılımdır. Tek bir sürümü vardır. Ücretli bir kademesi, bilgisayar sayısında sınırı, hesabı ve lisans anahtarı yoktur. Şifreleme, pano eşitleme ve dosya kopyalama onun parçasıdır.
+
+## Nereden geliyor
+
+RoamKey, Jon Kinney ve katkıda bulunanların [Mousehop](https://github.com/jondkinney/mousehop) projesinin, o da Ferdinand Schober ve katkıda bulunanların [lan-mouse](https://github.com/feschber/lan-mouse) projesinin çatalı olduğundan, bu projelerin değiştirilmiş bir sürümüdür. Onların emeği sayesinde var. Aralık 2026’dan beri değiştirilmektedir ve işleme geçmişi özgün her işlemi ve yazarı korur. RoamKey, iki projeyle de bağlantılı değildir ve onlar tarafından desteklenmez; onlara bağlanamaz.
+
+Daha önce Mousehop kullandıysanız RoamKey ilk açılışında ayarlarını ve sertifikasını kopyalar; böylece bağlantılarınız çalışmaya devam eder.
+
+## 0.19.0 neleri içerir
+
+- **Adressiz bir kurulum.** Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğerlerini yerel ağda bulur ve tanıdığınız her biri için **İzin ver** düğmesine tıklarsınız. Bkz. [Başlarken](/docs/getting-started/).
+- **Masanız gibi bir yerleşim.** Her bilgisayar bir tuvalde bir kutucuktur. Kutucukları istediğiniz yana sürükleyin; imleç art arda birkaç bilgisayardan geçebilir. Her kutucuk, bilgisayarının gerçek duvar kâğıdını gösterir.
+- **Değiştirebileceğiniz bir ana bilgisayar.** Başka bir bilgisayarda **Bu bilgisayarı ana bilgisayar yap** düğmesine tıklayın; aynı yerleşimle devralır.
+- **Pano metni.** Bir bilgisayarda kopyalayın, diğerinde yapıştırın; kopya başına 4 KiB’a kadar düz metin olarak.
+- **macOS ve Windows’ta dosyalar.** Dosya veya klasörleri kopyalayın, geçin ve yapıştırın. Yapıştırdığınızda gönderilirler.
+- **Şifreleme.** Klavye ve fare girdisi DTLS ile, dosyalar TLS ile iletilir. Bkz. [Varsayılan olarak şifreleme](/blog/encryption-by-default/).
+- **18 dil.** Arayüzün tamamı. Bkz. [RoamKey 18 dilde](/blog/eighteen-languages/).
+- **İmzalı yükleyiciler.** Apple silicon’lı macOS için, macOS 15 veya üzeri, ve 64 bit Windows 10 veya üzeri için. macOS uygulaması Apple tarafından noter onayından geçirilmiştir. Linux’ta RoamKey kaynaktan derlenir.
+
+Bu sürümün tam listesi [değişiklik günlüğü sayfasındadır](/changelog/0-19-0/).
+
+## Henüz olmayanlar
+
+- **Linux paketleri.** Linux paketi ve Intel işlemcili Mac’ler için yükleyici yoktur. İkisi de kaynaktan derlenir.
+- **Linux’ta dosyalar.** Dosya kopyalama ve sürükleme Linux’ta henüz desteklenmiyor; Windows’a ve Windows’tan dosya kopyalama yenidir ve daha fazla sınanması gerekir.
+- **X11 altında Linux ana bilgisayar.** X11 altında bir Linux bilgisayar denetlenebilir ama diğer bilgisayarları denetleyemez. Birden çok bilgisayarı yerleştirme Linux’ta sınanmadı.
+- **Panoda düz metinden fazlası.** Görseller ve biçimli metin eşitlenmez ve 4 KiB’tan uzun metin gönderilmez.
+- **Otomatik güncellemeler.** RoamKey kendini güncellemez. Yeni sürümler elle kurulur.
+- **Telefonlar ve tabletler.** Telefonlar veya tabletler için bir sürüm yoktur.
+- **Yerel ağ dışında kullanım.** RoamKey yalnızca yerel ağda çalışır.
+
+Bu sürümün bilinen bir sorunu: Windows’ta `roamkey cli` ile gönderilen bir komut kaybolabilir.
+
+## Deneyin
+
+[RoamKey’i indirin](/download/), iki bilgisayara kurun ve imleci karşıya geçirin. Yalnızca güvendiğiniz bir ağda kullanın ve yalnızca tanıdığınız bilgisayarlara izin verin. Bir şey çalışmazsa [GitHub’da bir konu açın](https://github.com/xanto-ai/roamkey/issues). Şu anda en çok Windows ve Linux masaüstlerinden gelen bildirimler yardımcı olur.

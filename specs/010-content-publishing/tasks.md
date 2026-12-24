@@ -27,7 +27,7 @@
 - [x] T004 新建 `website/src/markdown/plugins.mjs`：站内链接加语言前缀、以英文标题生成统一锚点、站外链接属性、表格外框（约定第 3、4 节）
 - [x] T005 修改 `website/astro.config.mjs`：接入 `website/src/markdown/plugins.mjs`
 - [x] T006 修改 `website/src/i18n/index.ts`：内容页的地址、规范地址、语言版本标注与修改日期
-- [ ] T007 修改 `website/src/i18n/strings/en.json`：栏目名与简介、文章页与列表页的界面文字、“资源”菜单、“最新文章”、订阅源、3 个新的常见问题
+- [x] T007 修改 `website/src/i18n/strings/en.json`：栏目名与简介、文章页与列表页的界面文字、“资源”菜单、“最新文章”、订阅源、3 个新的常见问题
 - [x] T008 新建 `website/src/styles/article.css`：文章与列表的样式，只进内容页的 `<head>`
 - [x] T009 新建 `website/src/components/ArticleList.astro`：列表条目（约定第 4 节的 `[data-item]`）
 - [x] T010 新建 `website/src/components/PageSection.astro`：栏目列表页（约定第 4 节）
@@ -61,30 +61,30 @@
 
 **目标**：使用文档、教程、博客三个栏目的首批内容与扩充后的常见问题。**独立验收**：逐页打开，核对每页开头是否回答了标题的问题。
 
-- [ ] T036 [P] [US1] 新建 `website/content/docs/getting-started/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Getting Started、Roles
-- [ ] T037 [P] [US1] 新建 `website/content/docs/adding-a-computer/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Allowing a new computer、Discover、Adding a computer by IP address
-- [ ] T038 [P] [US1] 新建 `website/content/docs/who-may-control/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Who may control a computer
-- [ ] T039 [P] [US1] 新建 `website/content/docs/arranging-computers/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Arranging computers
-- [ ] T040 [P] [US1] 新建 `website/content/docs/changing-the-host/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Changing the host
-- [ ] T041 [P] [US1] 新建 `website/content/docs/clipboard-sync/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Clipboard Sync 及其小节（不含复制文件）
-- [ ] T042 [P] [US1] 新建 `website/content/docs/copying-files/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Copying files、Windows、Windows limitations、Limitations
-- [ ] T043 [P] [US1] 新建 `website/content/docs/settings-and-language/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Settings、Language
-- [ ] T044 [P] [US1] 新建 `website/content/docs/encryption/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Encryption、Security of automatic joining
-- [ ] T045 [P] [US1] 新建 `website/content/docs/os-support/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 OS Support、Caveats、Android & IOS、Detailed OS Support
-- [ ] T046 [P] [US1] 新建 `website/content/docs/installation/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Installation、Launch at Login、两节 Upgrading
-- [ ] T047 [P] [US1] 新建 `website/content/docs/configuration/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Configuration、Sharing defaults、Command as Control、Require a modifier、Multi-homed peers
-- [ ] T048 [P] [US1] 新建 `website/content/docs/command-line/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Usage、Logs、Systemd Service
-- [ ] T049 [P] [US1] 新建 `website/content/docs/building-from-source/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 三种编译安装方式、Conditional compilation、Dependencies & Compiling from Source
-- [ ] T050 [P] [US1] 新建 `website/content/guides/what-is-a-software-kvm/en.md`：软件 KVM 是什么，和硬件切换器的区别
-- [ ] T051 [P] [US1] 新建 `website/content/guides/computers-cannot-connect/en.md`：电脑找不到对方、连不上怎么办
-- [ ] T052 [P] [US1] 新建 `website/content/guides/share-keyboard-and-mouse-between-mac-and-windows/en.md`：一套键鼠控制 Mac 与 Windows
-- [ ] T053 [P] [US1] 新建 `website/content/guides/copy-and-paste-between-computers/en.md`：在电脑之间复制粘贴
-- [ ] T054 [P] [US1] 新建 `website/content/guides/roamkey-on-linux/en.md`：Linux 的 Wayland 与 X11 下能做什么、不能做什么
-- [ ] T055 [P] [US1] 新建 `website/content/guides/three-or-more-computers/en.md`：三台及以上怎样排列
-- [ ] T056 [P] [US1] 新建 `website/content/blog/introducing-roamkey/en.md`：漫键是什么、从哪里来
-- [ ] T057 [P] [US1] 新建 `website/content/blog/encryption-by-default/en.md`：为什么加密默认开启且不加价
-- [ ] T058 [P] [US1] 新建 `website/content/blog/eighteen-languages/en.md`：界面与官网的 18 种语言
-- [ ] T059 [US1] 修改 `website/src/data/site.ts`：常见问题增加 3 问（与同类软件的区别、最多几台、能否复制文件），每问指向站内的详细页面
+- [x] T036 [P] [US1] 新建 `website/content/docs/getting-started/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Getting Started、Roles
+- [x] T037 [P] [US1] 新建 `website/content/docs/adding-a-computer/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Allowing a new computer、Discover、Adding a computer by IP address
+- [x] T038 [P] [US1] 新建 `website/content/docs/who-may-control/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Who may control a computer
+- [x] T039 [P] [US1] 新建 `website/content/docs/arranging-computers/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Arranging computers
+- [x] T040 [P] [US1] 新建 `website/content/docs/changing-the-host/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Changing the host
+- [x] T041 [P] [US1] 新建 `website/content/docs/clipboard-sync/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Clipboard Sync 及其小节（不含复制文件）
+- [x] T042 [P] [US1] 新建 `website/content/docs/copying-files/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Copying files、Windows、Windows limitations、Limitations
+- [x] T043 [P] [US1] 新建 `website/content/docs/settings-and-language/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Settings、Language
+- [x] T044 [P] [US1] 新建 `website/content/docs/encryption/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Encryption、Security of automatic joining
+- [x] T045 [P] [US1] 新建 `website/content/docs/os-support/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 OS Support、Caveats、Android & IOS、Detailed OS Support
+- [x] T046 [P] [US1] 新建 `website/content/docs/installation/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Installation、Launch at Login、两节 Upgrading
+- [x] T047 [P] [US1] 新建 `website/content/docs/configuration/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Configuration、Sharing defaults、Command as Control、Require a modifier、Multi-homed peers
+- [x] T048 [P] [US1] 新建 `website/content/docs/command-line/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 Usage、Logs、Systemd Service
+- [x] T049 [P] [US1] 新建 `website/content/docs/building-from-source/en.md`：依据 0.19.0 手册（`git show e6d6eee:docs/GUIDE.md`）的 三种编译安装方式、Conditional compilation、Dependencies & Compiling from Source
+- [x] T050 [P] [US1] 新建 `website/content/guides/what-is-a-software-kvm/en.md`：软件 KVM 是什么，和硬件切换器的区别
+- [x] T051 [P] [US1] 新建 `website/content/guides/computers-cannot-connect/en.md`：电脑找不到对方、连不上怎么办
+- [x] T052 [P] [US1] 新建 `website/content/guides/share-keyboard-and-mouse-between-mac-and-windows/en.md`：一套键鼠控制 Mac 与 Windows
+- [x] T053 [P] [US1] 新建 `website/content/guides/copy-and-paste-between-computers/en.md`：在电脑之间复制粘贴
+- [x] T054 [P] [US1] 新建 `website/content/guides/roamkey-on-linux/en.md`：Linux 的 Wayland 与 X11 下能做什么、不能做什么
+- [x] T055 [P] [US1] 新建 `website/content/guides/three-or-more-computers/en.md`：三台及以上怎样排列
+- [x] T056 [P] [US1] 新建 `website/content/blog/introducing-roamkey/en.md`：漫键是什么、从哪里来
+- [x] T057 [P] [US1] 新建 `website/content/blog/encryption-by-default/en.md`：为什么加密默认开启且不加价
+- [x] T058 [P] [US1] 新建 `website/content/blog/eighteen-languages/en.md`：界面与官网的 18 种语言
+- [x] T059 [US1] 修改 `website/src/data/site.ts`：常见问题增加 3 问（与同类软件的区别、最多几台、能否复制文件），每问指向站内的详细页面
 - [x] T060 [US1] 修改 `website/src/components/FaqList.astro`：回答后链接到站内详细页面
 - [ ] T061 [US1] 验证US1 场景 1：导航能进入五个栏目，各有列表页，按主题或时间排列，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T062 [US1] 验证US1 场景 2：使用文档每个主题一页，内容与 0.19.0 手册对应章节一致，有页内目录与上一篇、下一篇，记入 `specs/010-content-publishing/acceptance.md`
@@ -98,15 +98,15 @@
 **目标**：9 页对比，每条关于对方的事实带来源与核对日期。**独立验收**：逐页检查来源与核对日期。
 
 - [x] T067 [US2] 新建 `website/content/products.json`：其他产品的名称清单（约定第 9 节）
-- [ ] T068 [P] [US2] 新建 `website/content/compare/synergy/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T069 [P] [US2] 新建 `website/content/compare/deskflow/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T070 [P] [US2] 新建 `website/content/compare/input-leap-and-barrier/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T071 [P] [US2] 新建 `website/content/compare/lan-mouse/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T072 [P] [US2] 新建 `website/content/compare/mouse-without-borders/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T073 [P] [US2] 新建 `website/content/compare/logitech-flow/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T074 [P] [US2] 新建 `website/content/compare/apple-universal-control/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T075 [P] [US2] 新建 `website/content/compare/sharemouse/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
-- [ ] T076 [US2] 新建 `website/content/compare/software-kvm-overview/en.md`：同类软件总览
+- [x] T068 [P] [US2] 新建 `website/content/compare/synergy/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T069 [P] [US2] 新建 `website/content/compare/deskflow/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T070 [P] [US2] 新建 `website/content/compare/input-leap-and-barrier/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T071 [P] [US2] 新建 `website/content/compare/lan-mouse/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T072 [P] [US2] 新建 `website/content/compare/mouse-without-borders/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T073 [P] [US2] 新建 `website/content/compare/logitech-flow/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T074 [P] [US2] 新建 `website/content/compare/apple-universal-control/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T075 [P] [US2] 新建 `website/content/compare/sharemouse/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
+- [x] T076 [US2] 新建 `website/content/compare/software-kvm-overview/en.md`：同类软件总览
 - [x] T077 [US2] 新建 `website/scripts/review.mjs`：到期复核的对比页、待写选题数、最近的发布记录、自动发文状态（约定第 8 节）
 - [ ] T078 [US2] 验证US2 场景 1：首批有 8 个对象各一页与一页总览，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T079 [US2] 验证US2 场景 2：每页有逐项对比表（价格与许可证、支持的系统、是否需要账号、剪贴板与文件、加密、配置方式、维护状况）与“何时选对方更合适”，记入 `specs/010-content-publishing/acceptance.md`
@@ -140,10 +140,10 @@
 
 **目标**：选题清单、更新日志、自动发文。**独立验收**：查看选题清单与发布记录。
 
-- [ ] T100 [US4] 新建 `website/content/topics.json`：不少于 30 个待写选题，各有要回答的问题、栏目与依据；首批已写的标为已发布
+- [x] T100 [US4] 新建 `website/content/topics.json`：不少于 30 个待写选题，各有要回答的问题、栏目与依据；首批已写的标为已发布
 - [x] T101 [US4] 新建 `website/content/schedule.json`：自动发文的开关与节奏（每周 2 篇，周二、周五；起初停用，启用见后）
 - [x] T102 [US4] 新建 `website/content/README.md`：写作格式、发布步骤、自动发文的固定流程、暂停与调频（约定第 10 节）
-- [ ] T103 [US4] 新建 `website/content/changelog/0-19-0/en.md`：0.19.0 的更新日志页，与 `roamkey/CHANGELOG.md` 的 0.19.0 一节对应并链接到下载页
+- [x] T103 [US4] 新建 `website/content/changelog/0-19-0/en.md`：0.19.0 的更新日志页，与 `roamkey/CHANGELOG.md` 的 0.19.0 一节对应并链接到下载页
 - [ ] T104 [US4] 向用户说明自动发文在哪里运行、每次做什么、怎样暂停，然后在平台上建立每周二、周五的定时任务并把 `website/content/schedule.json` 置为启用；记下定时任务的名称与取消办法
 - [ ] T105 [US4] 验证US4 场景 1：选题清单不少于 30 个待写选题，各有问题、栏目与依据，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T106 [US4] 验证US4 场景 2：按自动发文的流程实际走一遍（取题、写作、核对、翻译、发布），上线并留下发布记录；另演练一篇未通过检查的不上线并记录原因，记入 `specs/010-content-publishing/acceptance.md`

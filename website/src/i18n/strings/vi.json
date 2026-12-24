@@ -452,6 +452,18 @@
       "trust": {
         "q": "Dùng trên mạng công cộng hoặc mạng dành cho khách có an toàn không?",
         "a": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng. Việc tự tìm máy dựa vào các thông báo mà bất kỳ thiết bị nào trong mạng cục bộ cũng gửi được; RoamKey hạn chế những gì thiết bị như vậy làm được, nhưng không loại bỏ hoàn toàn rủi ro. Máy tính mới sẽ không nhận được thao tác nhập, văn bản bảng nhớ tạm hay tệp nào cho đến khi bạn bấm <strong>Cho phép</strong>, vì vậy chỉ cho phép những máy tính bạn nhận ra: tên hiển thị trong lời nhắc có thể bị giả mạo. Khi không tránh được mạng không đáng tin, hãy bật <strong>Hỏi trước khi kết nối với máy tính chính</strong> và bấm <strong>Bỏ qua</strong> với những máy tính bạn không biết."
+      },
+      "compare": {
+        "q": "RoamKey khác Synergy, Deskflow hay Mouse Without Borders ở điểm nào?",
+        "a": "RoamKey miễn phí và mã nguồn mở, chạy trên macOS, Windows và Linux, mã hóa mọi kết nối và tự tìm các máy tính khác của bạn trong mạng cục bộ. So sánh với từng chương trình còn lại phụ thuộc vào những chi tiết thay đổi theo thời gian, nên chúng nằm trên các trang riêng. Mỗi bản so sánh nêu nguồn và ngày đã kiểm tra, và cho biết khi nào sản phẩm kia là lựa chọn tốt hơn."
+      },
+      "count": {
+        "q": "Tôi dùng được bao nhiêu máy tính?",
+        "a": "Không có mức tối đa nào được nêu. Trên máy tính chính, mỗi máy tính là một ô trên lưới với mỗi máy tính một ô, và không giới hạn số máy tính bạn có thể sắp xếp; con trỏ có thể đi qua nhiều máy liên tiếp. Không phiên bản RoamKey nào giới hạn con số này, vì chỉ có một phiên bản miễn phí duy nhất. Việc sắp xếp nhiều máy tính chưa được kiểm tra trên Linux."
+      },
+      "files": {
+        "q": "Tôi có thể sao chép tệp giữa các máy tính không?",
+        "a": "Có, giữa các máy Mac và máy tính Windows, ở mọi tổ hợp. Hãy sao chép tệp hoặc thư mục trong Finder hoặc File Explorer, chuyển sang máy tính kia rồi dán; chúng được gửi, có mã hóa, chỉ khi bạn dán. Bạn cũng có thể kéo tệp qua cạnh màn hình, nhưng không kéo được từ một máy tính được điều khiển sang máy khác. Trên Windows, việc sao chép và kéo tệp còn mới và cần được thử nghiệm thêm, còn Linux chưa hỗ trợ. <strong>Gửi tệp</strong> và <strong>Nhận tệp</strong> trong Cài đặt tắt tính năng này cho một máy tính."
       }
     },
     "contact": "Không thấy câu hỏi của bạn? <a href=\"{issuesUrl}\">Hãy mở một issue trên GitHub</a> hoặc viết thư tới <a href=\"mailto:{email}\">{email}</a>."

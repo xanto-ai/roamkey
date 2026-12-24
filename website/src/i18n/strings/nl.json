@@ -460,6 +460,18 @@
       "trust": {
         "q": "Is het veilig op een openbaar netwerk of gastennetwerk?",
         "a": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt. Het zoeken van computers berust op aankondigingen die elk apparaat op het lokale netwerk kan sturen; RoamKey beperkt wat zo’n apparaat kan doen, maar neemt het risico niet weg. Een nieuwe computer krijgt geen invoer, geen klembordtekst en geen bestanden totdat je op <strong>Toestaan</strong> klikt, dus sta alleen computers toe die je herkent: de naam in de melding kan vervalst zijn. Kun je een onbetrouwbaar netwerk niet vermijden, zet dan <strong>Vragen voordat je verbindt</strong> aan en klik op <strong>Negeren</strong> bij computers die je niet kent."
+      },
+      "compare": {
+        "q": "Hoe verschilt RoamKey van Synergy, Deskflow of Mouse Without Borders?",
+        "a": "RoamKey is gratis en open source, draait op macOS, Windows en Linux, versleutelt elke verbinding en vindt je andere computers op het lokale netwerk vanzelf. Hoe dat zich verhoudt tot elk van de andere programma’s hangt af van details die na verloop van tijd veranderen, daarom staan ze op aparte pagina’s. Elke vergelijking noemt haar bronnen en de dag waarop ze zijn gecontroleerd, en vermeldt wanneer het andere product de betere keuze is."
+      },
+      "count": {
+        "q": "Hoeveel computers kan ik gebruiken?",
+        "a": "Er is geen vast maximum. Op de hoofdcomputer is elke computer een tegel op een raster met één cel per computer, en er is geen limiet aan het aantal computers dat je kunt schikken; de aanwijzer kan er meerdere achter elkaar oversteken. Ook geen enkele uitgave van RoamKey beperkt het aantal, omdat er maar één gratis uitgave is. Het schikken van meerdere computers is op Linux nog niet getest."
+      },
+      "files": {
+        "q": "Kan ik bestanden tussen computers kopiëren?",
+        "a": "Ja, tussen Macs en Windows-computers, in elke combinatie. Kopieer bestanden of mappen in Finder of Verkenner, ga naar de andere computer en plak ze; ze worden pas verstuurd, versleuteld, op het moment dat je plakt. Je kunt bestanden ook over de schermrand slepen, maar niet van de ene bestuurde computer naar de andere. Op Windows is het kopiëren en slepen van bestanden nieuw en moet het nog beter getest worden, en Linux ondersteunt het nog niet. Met <strong>Bestanden verzenden</strong> en <strong>Bestanden ontvangen</strong> in Instellingen schakel je het uit voor één computer."
       }
     },
     "contact": "Staat je vraag er niet bij? <a href=\"{issuesUrl}\">Open een issue op GitHub</a> of schrijf naar <a href=\"mailto:{email}\">{email}</a>."

@@ -1,0 +1,100 @@
+---
+title: PC 사이의 클립보드 동기화가 작동하는 방식
+description: RoamKey 클립보드 동기화가 보내는 내용, 방향별·PC별 스위치, 암호 관리자를 제외하는 방법, 제한 사항을 설명합니다.
+author: team
+published: 2026-12-24
+updated: 2026-12-24
+coverAlt: 클립보드 동기화를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
+product: 0.19.0
+order: 6
+guide: [clipboard-sync]
+related: [docs/copying-files, docs/configuration, docs/encryption]
+---
+
+한 PC에서 텍스트를 복사해 다른 PC에 붙여넣으세요. RoamKey는 연결된 PC 사이에서 클립보드를 양방향으로 동기화합니다. 한 번에 복사하는 일반 텍스트는 4 KiB까지이며, macOS와 Windows에서는 파일과 폴더도 됩니다. 새 연결에서는 켜져 있고, 방향은 PC 쌍마다 따로 끌 수 있습니다.
+
+![Mac에서 복사한 텍스트를 Windows PC의 창에 붙여넣는 모습](/media/clipboard.en.webp)
+
+## 동기화되는 내용
+
+- macOS, Windows, Linux의 **텍스트**.
+- macOS와 Windows의 **파일과 폴더**. 붙여넣을 때만 전송됩니다. [파일 복사와 드래그](/docs/copying-files/)를 참고하세요.
+
+클립보드 텍스트는 배치에서 메인 PC 옆에 있지 않은 PC에도 전달됩니다. **허용**을 기다리는 PC는 아무것도 받지 못합니다. [PC 추가하기](/docs/adding-a-computer/)를 참고하세요.
+
+## 방향마다 스위치 하나
+
+방향마다 따로 제어되며, 그 방향으로 클립보드 텍스트가 흐르려면 양쪽 모두 허용해야 합니다.
+
+| 방향 | `config.toml`의 키 | 위치 | 설정 창 |
+| --- | --- | --- | --- |
+| 보내기 | `clipboard_send` | 각 `[[clients]]` 항목 | **상대 PC와 클립보드 공유** |
+| 받기 | `clipboard_receive` | 각 `[authorized_fingerprints]` 항목 | **상대 PC의 클립보드 받기** |
+
+`clipboard_send`가 켜져 있으면 이 PC에서 복사한 내용이 그 상대 PC로 갑니다. `clipboard_receive`가 켜져 있으면 그 상대 PC의 클립보드 텍스트가 이 PC의 클립보드에 적용됩니다.
+
+파일에는 같은 두 위치에 별도의 스위치 한 쌍, `file_send`와 `file_receive`가 있습니다. 텍스트는 `clipboard_*` 키로, 파일은 `file_*` 키로 판단하므로 파일을 꺼도 텍스트 동기화는 계속 동작하고 그 반대도 마찬가지입니다. 각 방향마다 양쪽을 모두 확인합니다.
+
+직접 작성한 `config.toml`에서 클립보드 키가 없으면 꺼진 것으로 간주하고, 파일 키가 없으면 클립보드 키를 따릅니다. 새 연결의 기본값은 [공유 기본값](/docs/configuration/#sharing-defaults)에 있습니다.
+
+## 제어받는 PC의 클립보드
+
+제어받기만 하는 PC에는 자신을 제어하는 PC에 대한 `[[clients]]` 항목이 없습니다. 그래도 클립보드를 보낼 수 있습니다. 복사한 내용은 제어하는 PC에서 이미 들어와 있는 연결을 통해 되돌아갑니다. 그래서 가운데에 있는 PC 한 대가 나머지를 움직일 수 있으며, 모든 PC를 서로의 클라이언트로 설정할 필요가 없습니다. 양쪽이 모두 허용해야 합니다.
+
+- **제어받는 PC**: 제어하는 PC의 `[authorized_fingerprints]` 항목에 `clipboard_send = true`(설정 창에서는 **상대 PC로 클립보드 되돌려 보내기**).
+- **제어하는 PC**: 그 PC의 `[[clients]]` 항목에 `clipboard_receive = true`(설정 창에서는 **상대 PC의 클립보드 받기**).
+
+```toml
+# on the controlled device
+[authorized_fingerprints."<controller fingerprint>"]
+description = "center"
+clipboard_receive = true   # controller → this device
+clipboard_send = true      # this device → controller
+file_receive = true        # files: controller → this device
+file_send = true           # files: this device → controller
+
+# on the controller
+[[clients]]
+hostname = "studio-mac.local"
+position = "right"
+clipboard_send = true      # controller → device
+clipboard_receive = true   # device → controller
+file_send = true           # files: controller → device
+file_receive = true        # files: device → controller
+```
+
+제어하는 PC는 텍스트를 적용하고 다른 클립보드 상대에게도 전달하므로 모든 PC가 같은 클립보드를 갖게 됩니다. 제어받는 PC에서 복사한 내용은 제어하는 PC가 연결되어 있는 동안에만 전송됩니다. 연결이 끊긴 동안 복사한 내용은 대기열에 쌓이지 않습니다.
+
+## 앱을 클립보드에서 제외하기
+
+제외 목록은 클립보드 내용을 절대 전송하면 안 되는 앱을 지정합니다. 암호 관리자, 민감한 편집기, Apple 메시지가 그 예입니다. RoamKey는 복사하는 순간 가장 앞에 있는 앱을 확인합니다.
+
+설정 창에서 **클립보드 개인정보 보호 → 관리**를 여세요. 이 PC에서 지금 실행 중인 앱을 이름과 아이콘으로 검색해 고를 수 있는 선택기와, 현재 제외된 앱의 목록이 있으며, 각 앱은 한 번의 클릭으로 제거할 수 있습니다.
+
+`config.toml`에서는 이 목록이 `clipboard_suppress_apps`이며, 시스템마다 슬롯이 하나씩 있습니다.
+
+```toml
+[clipboard_suppress_apps]
+macos = ["com.1password.1password", "com.apple.MobileSMS"]
+windows = ["1Password.exe"]
+linux_wayland = ["org.keepassxc.KeePassXC"]
+linux_x11 = ["KeePassXC"]
+```
+
+각 PC는 자신의 시스템 슬롯만 읽고 쓰며 다른 슬롯은 건드리지 않습니다. 그래서 설정 파일 하나를 예를 들어 dotfiles 저장소를 통해 여러 PC에서 사용해도, 한 PC가 자신의 식별자를 엉뚱한 슬롯에 쓰는 일이 없습니다.
+
+## macOS의 자동 제외
+
+macOS의 RoamKey는 사용자의 목록 외에도 [`org.nspasteboard.ConcealedType`](https://nspasteboard.org/) 유형이 붙은 클립보드 내용을 제외합니다. 이것은 1Password, Bitwarden, KeePassXC와 대부분의 최신 암호 관리자가 쓰는 커뮤니티 규약이므로, 목록에 항목이 없어도 그 앱들이 복사한 내용은 제외됩니다.
+
+## 세 대 이상의 PC
+
+RoamKey가 보내는 모든 복사에는 그 내용이 온 PC의 인증서 지문이 붙어 있습니다. RoamKey는 각 복사의 출처와 내용을 1초 동안 기억하고 같은 것을 다시 전달하지 않습니다. 그래서 PC가 세 대 이상이어도 복사한 내용이 출발한 곳으로 되돌아오지 않습니다. A에서 B를 거쳐 C로 간 내용은 A로 돌아오지 않습니다.
+
+## 제한 사항
+
+- **텍스트와 파일만 지원하며**, 파일은 macOS와 Windows에서만 됩니다. 이미지와 서식 있는 텍스트(RTF, HTML)는 동기화되지 않으며, 여러 형식을 한꺼번에 담은 클립보드도 마찬가지입니다.
+- **한 번에 4 KiB까지의 텍스트.** 더 긴 텍스트는 전송되지 않습니다. 복사한 PC의 클립보드에는 영향이 없습니다.
+- **UTF-8만 지원합니다.** 잘못된 바이트 시퀀스는 거부됩니다.
+- **아주 빠른 연속 복사는 한 번으로 취급될 수 있습니다.** macOS에는 클립보드 변경을 알리는 기본 이벤트가 없어서 RoamKey는 일정한 간격으로 클립보드를 확인해 변경을 알아챕니다. 한 번의 확인 안에서 아주 빠르게 연달아 한 복사는 합쳐질 수 있습니다.
+- **이전 버전의 연결.** **허용**이 생기기 전 버전에서 메인 PC가 자동으로 만든 연결은 포인터가 그 PC로 한 번 이동하기 전까지 클립보드 텍스트를 받지 못합니다. [RoamKey가 연결을 암호화하는 방법](/docs/encryption/#connections-from-earlier-versions)을 참고하세요.

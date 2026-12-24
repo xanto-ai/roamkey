@@ -450,6 +450,18 @@
       "trust": {
         "q": "¿Es seguro en una red pública o de invitados?",
         "a": "Usa RoamKey solo en una red de confianza. La detección se basa en anuncios que cualquier dispositivo de la red local puede enviar; RoamKey limita lo que ese dispositivo puede hacer, pero no elimina el riesgo. Un equipo nuevo no recibe entrada, texto del portapapeles ni archivos hasta que haces clic en <strong>Permitir</strong>, así que permite solo equipos que reconozcas: el nombre que aparece en el aviso puede ser falso. Si no puedes evitar una red no fiable, activa <strong>Preguntar antes de unirse a un equipo principal</strong> y presiona <strong>Ignorar</strong> en los equipos que no conozcas."
+      },
+      "compare": {
+        "q": "¿En qué se diferencia RoamKey de Synergy, Deskflow o Mouse Without Borders?",
+        "a": "RoamKey es gratuito y de código abierto, funciona en macOS, Windows y Linux, cifra todas las conexiones y encuentra solo tus otros equipos en la red local. Cómo se compara con cada uno de los otros programas depende de detalles que cambian con el tiempo, por eso están en páginas aparte. Cada comparativa cita sus fuentes y el día en que se comprobaron, e indica cuándo el otro producto es la mejor opción."
+      },
+      "count": {
+        "q": "¿Cuántos equipos puedo usar?",
+        "a": "No hay un máximo establecido. En el equipo principal, cada equipo es una ficha en una cuadrícula con una celda por equipo, y no hay límite de equipos que puedas organizar; el puntero puede cruzar varios seguidos. Tampoco hay una edición de RoamKey que limite el número, porque solo existe la edición gratuita. Todavía no se ha probado organizar varios equipos en Linux."
+      },
+      "files": {
+        "q": "¿Puedo copiar archivos entre equipos?",
+        "a": "Sí, entre Mac y equipos con Windows, en cualquier combinación. Copia archivos o carpetas en Finder o en el Explorador de archivos, pasa al otro equipo y pega; se envían cifrados, y solo cuando pegas. También puedes arrastrar archivos por el borde de la pantalla, pero no de un equipo controlado a otro. En Windows, copiar y arrastrar archivos es nuevo y necesita más pruebas, y Linux todavía no lo admite. <strong>Enviar archivos</strong> y <strong>Recibir archivos</strong> en Configuración lo desactivan para un equipo."
       }
     },
     "contact": "¿Falta tu pregunta? <a href=\"{issuesUrl}\">Abre una incidencia en GitHub</a> o escribe a <a href=\"mailto:{email}\">{email}</a>."
