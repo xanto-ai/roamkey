@@ -17,6 +17,7 @@
 - 同一个工作区里有别的任务的未提交改动，所以质量门没有直接在工作区里跑，而是：`git archive HEAD`（提交 `58f9fae`）导出到临时目录，再把本功能改动的文件放进去。6 个与别的任务共用的文件（`README.md`、`docs/GUIDE.md`、`docs/readme/README.zh-CN.md`、`roamkey-gtk/src/lib.rs`、`roamkey-ipc/src/lib.rs`、`roamkey/CHANGELOG.md`）只带上本功能的那部分改动。
 - 本机环境变量 `CARGO_TARGET_DIR` 固定指向工作区的 `target`。第一次运行时没有注意到，产物落在了共用目录；之后改为显式指定副本自己的 `target` 重跑。下面的结果都是重跑的结果。
 - 系统：macOS（Apple 芯片）。没有 Windows、Linux 的运行环境。
+- 提交：本功能的代码与文档是提交 `b81a60b`。质量门运行时的基础是 `58f9fae`；提交时分支上多了一个别的任务的提交 `853fb68`，它只改了 `website/` 目录和 `specs/010-content-publishing/` 下的三份文档，没有程序代码（已核对），不影响这里的结果。暂存的 72 个文件与通过质量门的隔离副本逐文件比对一致。
 
 ## 3. 质量门
 
