@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-23
+
+### Fixed
+
+- computers connect again by themselves after changing to another network or back: the change of address could go unannounced until RoamKey was restarted, so the host neither found the computer nor learned its new address
+- a connection made before the upgrade to automatic discovery follows a computer whose host name changes with the network, and no longer takes the address of another computer that has the same name
+
 ## [0.19.0] - 2026-12-22
 
 ### Added
