@@ -440,7 +440,7 @@ pub struct ClientConfig {
     pub managed: bool,
     /// Sharing data with this computer is allowed: the pointer has
     /// entered it at least once, or the connection was created after
-    /// the user clicked "Allow" on the host (so it starts out `true`).
+    /// the user added it on the host (so it starts out `true`).
     /// Only meaningful for [`Self::managed`] connections: until it is
     /// set, no clipboard text or files flow over them in either
     /// direction (an advertisement is unauthenticated, so a connection
@@ -1056,6 +1056,20 @@ pub enum FrontendRequest {
     /// [`DeviceStatus::WaitingApproval`]; anything else is logged and
     /// ignored.
     IgnoreDevice(String),
+    /// Q17: the user dragged the card of the computer with this
+    /// certificate fingerprint into the arrangement: allow it like Q14,
+    /// but place it as the drop says instead of automatically (`cell` and
+    /// `push` as in Q09; `Arrangement::apply_entry`, which replaces a
+    /// target that does not fit the daemon's arrangement). Only takes
+    /// effect for a computer the host currently lists as
+    /// [`DeviceStatus::WaitingApproval`]; anything else is logged and
+    /// ignored. `push` is omitted from the JSON when `None`.
+    AllowDeviceAt {
+        fingerprint: String,
+        cell: Cell,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        push: Option<Position>,
+    },
     /// Q09: the user dropped the tile `key` (the host's own included) on
     /// `cell` of the arrangement. The daemon re-checks the cell against
     /// the drop candidates and replies with V04. `push` is set when the
@@ -1483,6 +1497,16 @@ mod tests {
             FrontendRequest::SetRequireJoinConfirm(true),
             FrontendRequest::AllowDevice(fp.clone()),
             FrontendRequest::IgnoreDevice(fp.clone()),
+            FrontendRequest::AllowDeviceAt {
+                fingerprint: fp.clone(),
+                cell: Cell::new(-1, 0),
+                push: None,
+            },
+            FrontendRequest::AllowDeviceAt {
+                fingerprint: fp.clone(),
+                cell: Cell::new(1, 0),
+                push: Some(Position::Right),
+            },
             FrontendRequest::ArrangeDrop {
                 key: fp.clone(),
                 cell: Cell::new(-1, 2),
@@ -1597,6 +1621,41 @@ mod tests {
             serde_json::to_string(&FrontendRequest::IgnoreDevice(fp)).unwrap(),
             r#"{"IgnoreDevice":"sample-fingerprint"}"#
         );
+    }
+
+    #[test]
+    fn allow_at_request_has_the_documented_json() {
+        // Q17 on an empty cell: no `push` in the JSON.
+        let request = FrontendRequest::AllowDeviceAt {
+            fingerprint: "sample-fingerprint".into(),
+            cell: Cell::new(-1, 0),
+            push: None,
+        };
+        let json =
+            r#"{"AllowDeviceAt":{"fingerprint":"sample-fingerprint","cell":{"x":-1,"y":0}}}"#;
+        assert_eq!(serde_json::to_string(&request).unwrap(), json);
+        assert!(matches!(
+            serde_json::from_str::<FrontendRequest>(json).unwrap(),
+            FrontendRequest::AllowDeviceAt { ref fingerprint, cell, push: None }
+                if fingerprint == "sample-fingerprint" && cell == Cell::new(-1, 0)
+        ));
+        // Between two computers: the side that makes room, written like
+        // the `push` of Q09.
+        let insert = FrontendRequest::AllowDeviceAt {
+            fingerprint: "sample-fingerprint".into(),
+            cell: Cell::new(1, 0),
+            push: Some(Position::Right),
+        };
+        let json = r#"{"AllowDeviceAt":{"fingerprint":"sample-fingerprint","cell":{"x":1,"y":0},"push":"right"}}"#;
+        assert_eq!(serde_json::to_string(&insert).unwrap(), json);
+        assert!(matches!(
+            serde_json::from_str::<FrontendRequest>(json).unwrap(),
+            FrontendRequest::AllowDeviceAt { ref fingerprint, cell, push: Some(Position::Right) }
+                if fingerprint == "sample-fingerprint" && cell == Cell::new(1, 0)
+        ));
+        // The capitalised spelling is not a `Position`.
+        let capitalised = r#"{"AllowDeviceAt":{"fingerprint":"sample-fingerprint","cell":{"x":1,"y":0},"push":"Right"}}"#;
+        assert!(serde_json::from_str::<FrontendRequest>(capitalised).is_err());
     }
 
     #[test]

@@ -20,18 +20,19 @@ The full manual: every screen, setting and platform detail. For a quick look, st
 2. On the computer that has the keyboard and mouse attached, click
    **Make This the Host**. The window grows and starts "Looking for nearby
    computers…".
-3. The other computers show up in that window one by one, in a **New
-   computers found** section. A computer that has never joined a host has
-   nothing to confirm on its own side, but the host does not connect to it yet:
-   each one has an **Allow** and an **Ignore** button, and its status reads
-   "Waiting for you to allow it". You do not type an address. (Computers that
-   already belong to another host, or that ask first, see
+3. The other computers show up in that window one by one, as cards in a
+   **Computers waiting to be added** section below the canvas. A computer that
+   has never joined a host has nothing to confirm on its own side, but the host
+   does not connect to it yet, and its status reads "Waiting to be added". You
+   do not type an address. (Computers that already belong to another host, or
+   that ask first, see
    [Who may control a computer](#who-may-control-a-computer).)
-4. Click **Allow** on each computer you recognize. The host connects to it, puts
-   its tile on the canvas next to the computers already there, and remembers it,
-   so it connects by itself from then on and you are not asked again. **Ignore**
-   leaves it unconnected and removes the prompt; see
-   [Allowing a new computer](#allowing-a-new-computer).
+4. Drag the card of each computer you recognize into the arrangement above and
+   release it where you want that computer to sit. The host connects to it,
+   puts its tile there, and remembers it, so it connects by itself from then on
+   and you are not asked again. The close button on a card (**Don’t Add**) leaves
+   it unconnected and removes the card; see
+   [Adding a new computer](#adding-a-new-computer).
 5. Drag the tiles so they match how the computers sit on your desk; see
    [Arranging computers](#arranging-computers).
 6. Move the pointer over the screen edge where a computer's tile touches this
@@ -41,8 +42,8 @@ The full manual: every screen, setting and platform detail. For a quick look, st
 
 Closing the window does not disconnect anything: RoamKey keeps running in the
 menu bar or tray. A computer that opens RoamKey
-later, while the host window is showing, appears by itself (waiting for your
-**Allow**); press **Discover** if one was missed.
+later, while the host window is showing, appears by itself (as a card
+waiting to be added); press **Discover** if one was missed.
 
 If automatic discovery cannot find a computer (for example on a guest Wi-Fi that
 blocks devices from seeing each other), add it by hand, see
@@ -55,7 +56,7 @@ Every computer is in exactly one of three states.
 | Role | What you see | What it means |
 |---|---|---|
 | Standby | The home screen with **Make This the Host** | Nothing is shared. The computer can be found by a host. |
-| Host | A larger window with the arrangement canvas (one tile per computer), a **New computers found** section below it for computers waiting for your **Allow**, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been allowed yet is not connected. |
+| Host | A larger window with the arrangement canvas (one tile per computer), a **Computers waiting to be added** section below it with one card per new computer, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been added yet is not connected. |
 | Controlled | "Connected to the host", the host's name, **Make This the Host Instead** and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. See [Changing the host](#changing-the-host). |
 
 **Stop Being the Host** returns the host to the home screen and the computers it
@@ -93,58 +94,85 @@ it becomes a host again. A computer that is itself a host never joins another
 host; if two computers are made hosts at about the same time, both stay hosts
 and the others ask you to choose.
 
-### Allowing a new computer
+<a id="allowing-a-new-computer"></a>
 
-A computer that has never been allowed on this host and announces "I belong to
-you" is listed in the **New computers found** section of the host window instead
-of being connected. The section explains: "Once allowed, it receives your
-keyboard and mouse input and shares the clipboard and files with this computer.
-Only allow computers you recognize." Each row shows the computer's name and
-address, with two buttons:
+### Adding a new computer
 
-- **Allow** connects to it right away, puts it on the canvas, and remembers it.
-  The record is the connection itself in the host's configuration, so when that
+A computer that has never been added on this host and announces "I belong to
+you" is shown as a card in the **Computers waiting to be added** section of the
+host window instead of being connected. There is no text under that title: a
+short animation shows what to do instead. A see-through copy of the first card
+lifts off, moves up to a dashed outline on the canvas and fades; it plays three
+times and stops, plays again when another new card appears, plays once more when
+the pointer rests on a card, and no longer plays by itself once you have dragged
+a computer in (until RoamKey restarts). It adds nothing and moves nothing. When
+the system has animations turned off it does not play; resting the pointer on a
+card then just shows the dashed outline. Adding a computer means it receives your keyboard and
+mouse input and shares the clipboard and files with this computer, so only add
+computers you recognize. Each card looks like a tile on the canvas: the same
+size, the computer's wallpaper (a blurred version until it is added; the sharp
+picture is only sent once the two are connected), its name, system and address,
+and the status **Waiting to be added**. You can do three things with it:
+
+- **Drag it into the arrangement** and release it. This connects to it right
+  away, puts it on the canvas where you released it (a dashed outline shows the
+  spot while you drag; you can also drop it between two computers), and
+  remembers it. Releasing outside the arrangement, or pressing Esc, cancels:
+  nothing is added and the card stays. Dropping it onto a computer that is
+  already there puts it in the nearest free spot; it does not swap or push
+  anything. The record is the connection itself in the host's configuration, so when that
   computer restarts, changes address, or you stop being the host and become one
   again, it reconnects without asking. Clipboard and files are shared according
   to the usual switches (see [Sharing defaults](#sharing-defaults)) from the
   moment it connects; you do not have to move the pointer onto it first.
-  Anything you copied before pressing **Allow** is not sent afterwards; copy
-  again. Where it lands is described in
-  [Arranging computers](#arranging-computers).
-- **Ignore** does not connect and removes the prompt. A computer you ignored
+  Anything you copied before adding it is not sent afterwards; copy
+  again. If you dragged it to the wrong place, choose **Remove** on its tile.
+  A card is greyed right after you let go; if the computer was not added (for
+  example because the limit of computers is reached), the card can be used again
+  after five seconds.
+- **Add** in the card's menu (right-click, or select the card with the keyboard
+  and press Enter) does the same without dragging: the computer goes to the
+  automatic spot described in [Arranging computers](#arranging-computers).
+- **Don’t Add** (the close button that appears in the card's corner when the
+  pointer is on it, or the same item in its menu)
+  does not connect and removes the card. A computer you dismissed
   stays quiet, even if it goes offline and comes back or changes address, until
   you press **Discover** or make this computer the host again. The choice is
   saved in the configuration, so it also holds across a restart of RoamKey.
 
-Until you press **Allow**, the host does not connect to that computer, gives it
+Until you add it, the host does not connect to that computer, gives it
 no place on the canvas, and sends it no keyboard or mouse input, no clipboard text and no file
 notices; it also ignores any clipboard change that computer tries to make. The
-prompt stays until you act: it does not time out, and it goes away when the
+card stays until you act: it does not time out, and it goes away when the
 computer leaves the network (about ten seconds after its announcements stop) and
 returns if it is still waiting. A host window
-that is not showing does not pop up or send a notification; the prompt is there
-when you open it. Stopping being the host clears all prompts (computers you
-ignored stay ignored until the next **Discover**).
+that is not showing does not pop up or send a notification; the card is there
+when you open it. Stopping being the host clears all cards (computers you
+dismissed stay dismissed until the next **Discover**).
 
 This protects against computers the host has never trusted. It does not take
 back trust this computer gave earlier: a computer that this one once joined as
 *its* host stays in this computer's list of authorized computers (Settings,
 Incoming Connections) until you disconnect from it or join another host. Making
 this computer the host does not remove it, so that older host can still connect
-in without an **Allow**. Remove it from that list if it should no longer be able
+in without being added again. Remove it from that list if it should no longer be able
 to.
 
-Several computers can be waiting at once, and each is allowed or ignored on its
-own. To take back an **Allow**, choose **Remove** on its tile (see
+Several computers can be waiting at once, and each is added or dismissed on its
+own. To take back an addition, choose **Remove** on its tile (see
 [Arranging computers](#arranging-computers)) or delete the computer in Settings
 (Outgoing Connections); it asks again after the next **Discover** or the next
-time this computer becomes the host. There is no command-line equivalent of **Allow** and
-**Ignore**.
+time this computer becomes the host. There is no command-line equivalent of adding or dismissing.
 
-On the computer being allowed, which has already joined this host, the window
-reads "Waiting for the host to connect", and under it "If “<host name>” shows a
-prompt, click Allow there". The same text also shows when the host simply has
-not dialed yet, so it does not always mean a prompt is waiting.
+A computer that has not accepted joining this host yet (its question about
+joining is still open, for example because **Ask before joining a host** is on
+there; that setting is off by default) is not shown in the host window. Its card
+appears once it accepts.
+
+On the computer waiting to be added, which has already joined this host, the
+window reads "Waiting for the host to connect", and under it "On “<host name>”,
+drag this computer into the arrangement". The same text also shows when the host
+simply has not dialed yet, so it does not always mean a card is waiting.
 
 Computers this host connected to before this version, and computers you added by
 IP address, are not asked about. See [Security of automatic
@@ -168,8 +196,9 @@ connected is greyed out and says "Offline".
 **Placement.** The tiles sit on a grid of equal cells, one per computer, and
 there is no limit on how many computers you can arrange. A computer you allow
 takes the free cell nearest to the host that touches a computer already on the
-canvas, so computers allowed one after another land in the order you press
-**Allow**. The first four land on the right, then left, then below, then above
+canvas, so computers added from a card's menu (**Add**) one after another land
+in the order you choose it. A computer dragged in lands where you released it.
+The first four land on the right, then left, then below, then above
 the host; later ones fill the corners and the next ring outward.
 
 **Moving a tile.**
@@ -215,10 +244,10 @@ computer on the way is offline, so this one can't be reached right now".
   seconds. It is offered only for computers running a version that supports it.
 - **Details…** opens Settings with that computer's row expanded.
 - **Remove** asks "Remove “<name>”?" and, once confirmed, takes the computer off
-  the canvas and withdraws your **Allow**. It goes back to its home screen. The
+  the canvas and withdraws your adding it. It goes back to its home screen. The
   others close up the gap. It does not come back by itself: after the next
-  **Discover** it appears again under **New computers found**, and you have to
-  press **Allow** again; it is then placed afresh, not in its old cell. The host
+  **Discover** it appears again under **Computers waiting to be added**, and you
+  have to add it again; it is then placed afresh, not in its old cell. The host
   cannot be removed, and neither can a computer you added by IP address (delete
   that one in Settings).
 - **Fit to Window** (a button on the canvas) rescales the canvas; with many
@@ -234,7 +263,7 @@ computer is already there, the two swap.
   most 640 pixels on the longest side. The host fetches it over the encrypted
   connection, and only from a computer it is connected to at that moment. It is
   never put in the local network announcement, never offered to a computer that
-  is still waiting for your **Allow** or to any other computer, and kept in
+  is still waiting to be added or to any other computer, and kept in
   memory only, not on disk and not in the log. The wallpaper file itself never
   leaves the computer. The host fetches the picture when a computer connects and
   when its colours change, and asks again every 30 seconds; with no window open
@@ -275,13 +304,13 @@ computers keep their relative positions.
   instead ("The host has handed over to “<name>”. Join it?"). A computer that
   was offline at the time follows when it returns.
 - The computers that were already in the arrangement are treated as allowed on
-  the new host: they do not show "Waiting for you to allow it", connect at once,
+  the new host: they do not show "Waiting to be added", connect at once,
   and take their old cells. Computers that appear after the handover are asked
-  about as usual and need **Allow**.
+  about as usual and have to be dragged in.
 - When the old host is offline, the button is disabled with "The host is
   offline. Disconnect first, then make this the host". Then press
   **Disconnect**, and **Make This the Host**; this is not a handover, so the
-  other computers have to be allowed again on the new host.
+  other computers have to be added again on the new host.
 - Other messages: "Couldn't take over: the host didn't answer", "Couldn't take
   over: the host declined", "The host runs an older version of RoamKey that
   can't hand over", "The host is handing over to another computer".
@@ -292,18 +321,18 @@ computers keep their relative positions.
 after 15 seconds, or earlier when new computers were found and nothing new has
 appeared for 4 seconds, and then reports "Found N computers" or "No new
 computers nearby". ("No new computers nearby" is not shown while computers are
-still waiting for your **Allow**, so it never sits next to their prompts.) When
-the new computers are waiting for your **Allow**, the
-result says "Found N new computers waiting for you to allow them", or, when only
-some of them wait, "Found N new computers, M waiting for you to allow them".
-Once you have allowed or ignored them all, that line changes to "Found N
-computers". If you press a button and nothing happens within five seconds, the
-buttons become clickable again so you can repeat the choice.
+still waiting to be added, so it never sits next to their cards.) When
+the new computers are waiting to be added, the
+result says "Found N new computers; drag them into the arrangement to add them"
+(or, for one, "Found 1 new computer; drag it into the arrangement to add it"),
+or, when only some of them wait, "Found N new computers, M waiting to be added".
+Once you have added or dismissed them all, that line changes to "Found N
+computers".
 Computers already in the window keep their position and connection. A computer
 you removed from the canvas or deleted in Settings is not re-created by itself;
 it comes back the next time you press **Discover** or make the computer a host,
-and it has to be allowed again. Pressing **Discover** also brings back the
-prompts for computers you ignored.
+and it has to be added again. Pressing **Discover** also brings back the
+cards of computers you dismissed.
 
 If nothing is found, RoamKey shows "No other computers found" with three things
 to check:
@@ -423,8 +452,9 @@ There are currently no mitigations in place for timing side-channel attacks.
 ### Security of automatic joining
 
 - The host no longer connects to a new computer by itself. A computer that
-  announces "I belong to you" is only listed under **New computers found** until
-  you press **Allow**. Before that the host does not connect to it, gives it no
+  announces "I belong to you" is only shown as a card under **Computers waiting
+  to be added** until you drag it into the arrangement (or choose **Add** in its
+  menu). Before that the host does not connect to it, gives it no
   side, sends it no keyboard or mouse input, clipboard text or file notices, and
   does not let it change the host's clipboard. This is the main protection
   against a device that merely claims to belong to the host.
@@ -458,8 +488,8 @@ There are currently no mitigations in place for timing side-channel attacks.
   offline, switched off or unreachable on the host. It cannot take control of
   anything that way, because the host still checks the certificate fingerprint
   when it connects.
-- **Allow** means consent to sharing. A computer you press **Allow** on is
-  connected at once and shares clipboard text and files according to the usual
+- Adding a computer means consent to sharing. A computer you drag into the
+  arrangement (or add from its card's menu) is connected at once and shares clipboard text and files according to the usual
   switches (see [Sharing defaults](#sharing-defaults)) from the first moment; the
   host does not wait for the pointer to enter it. This is remembered in the
   host's configuration (`entered = true`). Keyboard and mouse forwarding, and
@@ -472,16 +502,16 @@ There are currently no mitigations in place for timing side-channel attacks.
   recorded. Computers you added by IP address, or older connections the host took
   over when the computer announced itself, are not held back. The host enforces
   this; the controlled computer does not check it.
-- **Ignore** (like **Remove**) is saved in the configuration, so the prompt stays
+- **Don’t Add** (like **Remove**) is saved in the configuration, so the card stays
   away after a restart as well. **Discover** or becoming the host again brings
   it back. The host window gives no notification when it is not showing, so a
-  waiting prompt can go unnoticed.
+  waiting card can go unnoticed.
 - Handing the host role over (see [Changing the host](#changing-the-host)) is
   announced by the old host over its encrypted connection, and only to
   computers that belong to it. A controlled computer follows only a new host
   that is in the arrangement it saved, and not after you pressed **Disconnect**.
   Computers that were in the arrangement being handed over count as allowed on
-  the new host; computers that appear later still need **Allow**, and so does
+  the new host; computers that appear later still have to be added, and so does
   every computer after a **Disconnect** followed by **Make This the Host**.
 - A computer's wallpaper leaves it in two forms; see
   [Arranging computers](#arranging-computers). The 40 average colours in its
@@ -498,21 +528,21 @@ There are currently no mitigations in place for timing side-channel attacks.
 > limits what such a device can do, but it does not remove the risk.
 >
 > - **On a host.** A host still believes an announcement that says "I belong to
->   you", so an untrusted device can appear in the **New computers found**
->   section. Until you press **Allow** it gets nothing: no connection, no side,
+>   you", so an untrusted device can appear in the **Computers waiting to be
+>   added** section. Until you add it, it gets nothing: no connection, no side,
 >   no keyboard and mouse input, no clipboard text or files, and it cannot change
 >   your clipboard. (A computer this one joined as its host earlier is a separate
->   case; see [Allowing a new computer](#allowing-a-new-computer).) The remaining
->   risk is that you press **Allow** on an
->   impostor. The name and address in the prompt can be forged: an impostor can
+>   case; see [Adding a new computer](#adding-a-new-computer).) The remaining
+>   risk is that you add an
+>   impostor. The name and address on the card can be forged: an impostor can
 >   use the same name as one of your computers. The certificate fingerprint
->   cannot be forged, but the prompt does not show it. After **Allow** it is
+>   cannot be forged, but the card does not show it. After it is added it is
 >   treated like any controlled computer: it receives your keyboard and mouse
 >   input and shares clipboard and files at once, and it can leave your pointer
 >   stuck on it until you press the release key combination or push back. Only
->   allow computers you recognize. Connections added by IP address in an earlier
+>   add computers you recognize. Connections added by IP address in an earlier
 >   version, and an earlier manual connection that discovery takes over ("claims"
->   the first time the computer announces itself), do not go through this prompt,
+>   the first time the computer announces itself), do not go through this step,
 >   and neither do connections the host created before this version.
 > - **On a computer that belongs to no host.** A computer that has never joined a
 >   host joins the only host it sees after it starts. If an attacker's host
@@ -523,17 +553,17 @@ There are currently no mitigations in place for timing side-channel attacks.
 > - **On an untrusted network** (guest Wi-Fi, public networks). The checks above
 >   reduce the damage; they do not make these networks safe. Announcements are
 >   not authenticated, so a device can still interfere with discovery, for
->   example by making a computer look offline or by flooding the **New computers
->   found** section with prompts; this is denial of service, not control. Use
+>   example by making a computer look offline or by flooding the **Computers
+>   waiting to be added** section with cards; this is denial of service, not control. Use
 >   RoamKey only on a network you trust. Where you cannot, turn on **Ask before
->   joining a host**, press **Ignore** on computers you do not recognize, and
->   delete one in Settings (Outgoing Connections) if it was allowed by mistake.
+>   joining a host**, close the cards (**Don’t Add**) of computers you do not recognize, and
+>   delete one in Settings (Outgoing Connections) if it was added by mistake.
 >
-> Deleting is not permanent, and it withdraws the **Allow**. The host forgets
+> Deleting is not permanent, and it withdraws the addition. The host forgets
 > that you deleted a computer when you press **Discover**, when you make this
 > computer the host again, and when RoamKey restarts. If that device is still
-> announcing that it belongs to you, it appears again under **New computers
-> found** and has to be allowed again.
+> announcing that it belongs to you, it appears again under **Computers
+> waiting to be added** and has to be added again.
 
 ## OS Support
 
@@ -856,8 +886,8 @@ the gtk frontend (see conditional compilation).
 By default the gtk frontend will open when running `roamkey`. See
 [Getting Started](#getting-started) for the steps: open RoamKey on every
 computer, press **Make This the Host** on the one with the keyboard and mouse,
-and the other computers appear in the **New computers found** section; press
-**Allow** on each one you recognize to connect it.
+and the other computers appear as cards in the **Computers waiting to be
+added** section; drag each one you recognize into the arrangement to connect it.
 
 If discovery cannot find a computer, add it by IP address in **Settings** (see
 [Adding a computer by IP address](#adding-a-computer-by-ip-address)).
@@ -980,8 +1010,8 @@ Nothing has to be set up again. The first time a host starts, RoamKey builds the
 arrangement from what is there: the host sits in the middle, and each connection
 goes to the cell on the side it had (`position`); if two connections had the
 same side, the second one is placed automatically. The arrangement is saved at
-once. Connections that already exist count as allowed, so they connect without
-**Allow**. Computers you had ignored but not allowed are asked about again
+once. Connections that already exist count as added, so they connect without
+being dragged in. Computers you had dismissed but not added are asked about again
 once, because that choice used to be kept only while RoamKey ran.
 
 RoamKey keeps writing `position` as the side next to the host (and leaves it
@@ -1119,7 +1149,7 @@ file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
 # when true: clipboard and file sharing with this computer is open. Set when
-# you press Allow, or, on a connection created before Allow existed, once the
+# you add the computer, or, on a connection created before adding existed, once the
 # pointer has entered this computer. While it is absent on such an older
 # connection, nothing is shared. Connections you add by hand have no such key
 # and are never held back.

@@ -13,7 +13,8 @@
 //! - I1: no two computers share a cell.
 //! - I2: all cells are 4-connected (offline computers count as well).
 //! - I3: the host is present and sits at `(0, 0)`.
-//! - I4: apart from `insert*` and `remove`, the set of keys never changes.
+//! - I4: apart from `insert*`, `apply_entry` and `remove`, the set of keys
+//!   never changes.
 //! - I5: a swap or a drop in place does not change the set of occupied
 //!   cells (for a swap: before the final normalisation, which may
 //!   translate everything when the host took part).
@@ -512,6 +513,134 @@ impl Arrangement {
         (out, DropKind::Insert)
     }
 
+    /// How a computer that is not part of the arrangement yet lands when
+    /// it is released with its centre at `center` (feature 013, contracts
+    /// E13-01). The nearest of three kinds of points decides: the centre
+    /// of a computer's cell ("blocked"), the insertion points between two
+    /// side-by-side computers (as in [`Self::pick_drop`]) and the centres
+    /// of the empty cells next to a computer. Ties: blocked, insertion,
+    /// empty cell; within a kind the smaller `(y, x)` of the landing cell,
+    /// between insertions then a left/right pair before a top/bottom pair.
+    ///
+    /// A newcomer has no cell to give in return, so "blocked" neither
+    /// swaps nor pushes: it lands on the empty cell nearest to `center`
+    /// (ties by `(y, x)`). A NaN centre, or an arrangement without any
+    /// computer, yields the auto placement.
+    ///
+    /// The result is always legal for [`Self::apply_entry`]: without
+    /// `push` the cell is empty and next to a computer, with `push` the
+    /// cell and the one behind it (against `push`) both hold a computer.
+    pub fn pick_entry(&self, center: (f64, f64)) -> DropTarget {
+        let occupied = self.cell_set();
+        if occupied.is_empty() || center.0.is_nan() || center.1.is_nan() {
+            return DropTarget::cell(self.auto_place());
+        }
+        let dist2 = |(x, y): (f64, f64)| (x - center.0).powi(2) + (y - center.1).powi(2);
+        let nearer = |a: f64, b: f64| a.partial_cmp(&b).unwrap_or(Ordering::Equal);
+        let free = free_cells(&occupied);
+        // (distance², tier, landing cell (y, x), 0 = left/right 1 = top/bottom)
+        type Rank = (f64, u8, (i32, i32), u8);
+        // `None` stands for "blocked".
+        let blocked = occupied
+            .iter()
+            .map(|c| -> (Rank, Option<DropTarget>) { ((dist2(c.center()), 0, c.yx(), 0), None) });
+        let between =
+            insertion_points(&occupied)
+                .into_iter()
+                .map(|(point, target, orientation)| {
+                    let rank: Rank = (dist2(point), 1, target.cell.yx(), orientation);
+                    (rank, Some(target))
+                });
+        let empty = free.iter().map(|c| {
+            let rank: Rank = (dist2(c.center()), 2, c.yx(), 0);
+            (rank, Some(DropTarget::cell(*c)))
+        });
+        let nearest = blocked
+            .chain(between)
+            .chain(empty)
+            .min_by(|(a, _), (b, _)| {
+                nearer(a.0, b.0)
+                    .then(a.1.cmp(&b.1))
+                    .then(a.2.cmp(&b.2))
+                    .then(a.3.cmp(&b.3))
+            })
+            .and_then(|(_, target)| target);
+        let target = nearest.unwrap_or_else(|| {
+            let cell = free
+                .iter()
+                .copied()
+                .min_by(|a, b| {
+                    nearer(dist2(a.center()), dist2(b.center())).then(a.yx().cmp(&b.yx()))
+                })
+                .unwrap_or_else(|| self.auto_place());
+            DropTarget::cell(cell)
+        });
+        debug_assert!(entry_is_legal(&occupied, target));
+        target
+    }
+
+    /// Add `key`, a computer that is not part of the arrangement yet, as
+    /// `target` says (feature 013, contracts E13-02). With a legal `push`
+    /// (a computer on `target.cell` and another right behind it, against
+    /// `push`) the run of computers starting at `target.cell` towards
+    /// `push` moves one cell towards `push` and `key` lands on
+    /// `target.cell`; without `push` it lands on `target.cell` when that
+    /// is an empty cell next to a computer. Any other target (a stale or
+    /// forged request) is replaced by [`Self::pick_entry`] with the centre
+    /// of `target.cell`. Normalised at the end, which only translates
+    /// anything when the host was part of the run. Returned unchanged when
+    /// `key` is already part of the arrangement.
+    pub fn apply_entry(&self, host: &str, key: &str, target: DropTarget) -> Arrangement {
+        if self.contains(key) {
+            return self.clone();
+        }
+        let valid_in = cfg!(debug_assertions) && self.is_valid(host);
+        let occupied = self.cell_set();
+        let target = if entry_is_legal(&occupied, target) {
+            target
+        } else {
+            self.pick_entry(target.cell.center())
+        };
+        let mut out = self.clone();
+        let mut past_end = None;
+        if let Some(push) = target.push {
+            let mut run: HashSet<Cell> = HashSet::new();
+            let mut end = target.cell;
+            while occupied.contains(&end) {
+                run.insert(end);
+                end = end.step(push);
+            }
+            let (dx, dy) = side_offset(push);
+            for c in out.cells.values_mut() {
+                if run.contains(c) {
+                    *c = c.shifted(dx, dy);
+                }
+            }
+            past_end = Some(end);
+        }
+        out.cells.insert(key.to_owned(), target.cell);
+        // Nobody left a cell: the old cells plus either the landing cell or
+        // the one past the end of the run, each next to a cell that was
+        // already taken, so the arrangement stays in one piece (as I6).
+        debug_assert_eq!(
+            out.cell_set(),
+            occupied
+                .iter()
+                .copied()
+                .chain([past_end.unwrap_or(target.cell)])
+                .collect(),
+            "entry changed more than the run"
+        );
+        out.normalize(host);
+
+        debug_assert!(!valid_in || out.is_valid(host), "apply_entry broke I1–I3");
+        debug_assert!(
+            out.contains(key) && out.len() == self.len() + 1,
+            "apply_entry did not add exactly one computer"
+        );
+        out
+    }
+
     /// Move `mover` one step towards `dir` (arrow keys and menu, contracts
     /// 1.3.2): swap with whoever sits on the target cell; else move there
     /// when it is a drop candidate; else move to the empty candidate beyond
@@ -775,6 +904,38 @@ fn insertion_points(others: &HashSet<Cell>) -> Vec<((f64, f64), DropTarget, u8)>
 /// `cell` must not be the mover's own cell `own`.
 fn insertion_is_legal(others: &HashSet<Cell>, own: Cell, cell: Cell, push: Position) -> bool {
     cell != own && others.contains(&cell) && others.contains(&cell.step(push.opposite()))
+}
+
+/// The empty cells directly next to a cell of `occupied`, in `(y, x)`
+/// order.
+fn free_cells(occupied: &HashSet<Cell>) -> Vec<Cell> {
+    let free: BTreeSet<(i32, i32)> = occupied
+        .iter()
+        .flat_map(|c| c.neighbors())
+        .filter(|c| !occupied.contains(c))
+        .map(|c| c.yx())
+        .collect();
+    free.into_iter().map(|(y, x)| Cell::new(x, y)).collect()
+}
+
+/// Whether a computer from outside the arrangement can land as `target`
+/// says (feature 013, contracts 1.2): with `push`, on a computer's cell
+/// with another computer right behind it (against `push`); without, on an
+/// empty cell next to a computer.
+fn entry_is_legal(occupied: &HashSet<Cell>, target: DropTarget) -> bool {
+    match target.push {
+        Some(push) => {
+            occupied.contains(&target.cell) && occupied.contains(&target.cell.step(push.opposite()))
+        }
+        // Looked up from the occupied side: `target.cell` may come straight
+        // from a request, and stepping off an extreme cell would overflow.
+        None => {
+            !occupied.contains(&target.cell)
+                && occupied
+                    .iter()
+                    .any(|c| c.neighbors().contains(&target.cell))
+        }
+    }
 }
 
 fn is_connected(cells: &HashSet<Cell>) -> bool {
@@ -2043,6 +2204,453 @@ mod tests {
                 a = a.remove(HOST, &key).unwrap();
                 assert!(a.is_valid(HOST));
             }
+        }
+    }
+
+    // ---- a new computer dragged in (feature 013, contracts 1.1, 1.2) ----
+
+    const NEW: &str = "sample-new";
+
+    /// The host A with B on its right (contracts 1.1).
+    fn host_and_b() -> Arrangement {
+        arr(&[(HOST, 0, 0), ("sample-b", 1, 0)])
+    }
+
+    /// What `apply_entry` must return for a legal `target`, worked out
+    /// cell by cell: the run from `target.cell` towards `push` moves one
+    /// cell, nobody else moves, and only a host that was part of the run
+    /// makes the normalisation translate anything.
+    fn entered(a: &Arrangement, key: &str, target: DropTarget) -> Arrangement {
+        let occupied = a.cell_set();
+        let run = target
+            .push
+            .map_or(0, |push| run_len(&occupied, target.cell, push));
+        let in_run = |cell: Cell| {
+            let mut c = target.cell;
+            (0..run).any(|_| {
+                let hit = c == cell;
+                c = c.step(target.push.unwrap());
+                hit
+            })
+        };
+        let moved = |cell: Cell| match target.push {
+            Some(push) if in_run(cell) => cell.step(push),
+            _ => cell,
+        };
+        let host = moved(a.get(HOST).unwrap());
+        a.iter()
+            .map(|(k, cell)| (k.to_owned(), moved(cell)))
+            .chain([(key.to_owned(), target.cell)])
+            .map(|(k, cell)| (k, cell.shifted(-host.x, -host.y)))
+            .collect()
+    }
+
+    #[test]
+    fn entry_contract_examples_next_to_the_host_and_b() {
+        let a = host_and_b();
+        // Left of the host.
+        assert_eq!(a.pick_entry((-0.5, 0.5)), DropTarget::cell(c(-1, 0)));
+        // The middle of the shared edge: between the two, B makes room.
+        assert_eq!(a.pick_entry((1.0, 0.5)), insert_at(c(1, 0), Right));
+        // The middle of B: blocked, so the nearest empty cell; (1, -1),
+        // (1, 1) and (2, 0) are equally near, the smallest (y, x) wins.
+        assert_eq!(a.pick_entry((1.5, 0.5)), DropTarget::cell(c(1, -1)));
+        // 0.2 from the insertion point, 0.3 from B's centre: insertion.
+        assert_eq!(a.pick_entry((1.2, 0.5)), insert_at(c(1, 0), Right));
+        // 0.2 from B's centre, 0.3 from the insertion point: blocked.
+        assert_eq!(a.pick_entry((1.3, 0.5)), DropTarget::cell(c(1, -1)));
+        // The other outer quarter of B is no insertion: nobody beyond it.
+        assert_eq!(a.pick_entry((1.8, 0.5)), DropTarget::cell(c(2, 0)));
+    }
+
+    #[test]
+    fn entry_contract_example_between_two_computers_above_each_other() {
+        let a = arr(&[(HOST, 0, 0), ("sample-c", 0, 1)]);
+        let target = a.pick_entry((0.5, 1.0));
+        assert_eq!(target, insert_at(c(0, 1), Bottom));
+        assert_eq!(
+            a.apply_entry(HOST, NEW, target),
+            arr(&[(HOST, 0, 0), (NEW, 0, 1), ("sample-c", 0, 2)])
+        );
+    }
+
+    #[test]
+    fn entry_far_away_snaps_to_the_nearest_empty_cell() {
+        let a = host_and_b();
+        // Contracts 1.1: far to the right.
+        assert_eq!(a.pick_entry((9.0, 0.5)), DropTarget::cell(c(2, 0)));
+        assert_eq!(a.pick_entry((-10.5, 0.5)), DropTarget::cell(c(-1, 0)));
+        assert_eq!(a.pick_entry((0.5, -20.0)), DropTarget::cell(c(0, -1)));
+        assert_eq!(a.pick_entry((1.5, 30.0)), DropTarget::cell(c(1, 1)));
+        // Far off diagonally: (1, 1) is nearer than (2, 0).
+        assert_eq!(a.pick_entry((9.5, 9.5)), DropTarget::cell(c(1, 1)));
+        for center in [(9.0, 0.5), (-10.5, 0.5), (0.5, -20.0), (9.5, 9.5)] {
+            let target = a.pick_entry(center);
+            let out = a.apply_entry(HOST, NEW, target);
+            assert_eq!(out.get(NEW), Some(target.cell));
+            assert!(out.is_valid(HOST));
+        }
+    }
+
+    #[test]
+    fn entry_on_the_middle_of_a_computer_neither_swaps_nor_pushes() {
+        let a = host_and_b();
+        // On B.
+        let target = a.pick_entry(c(1, 0).center());
+        assert_eq!(target, DropTarget::cell(c(1, -1)));
+        assert_eq!(
+            a.apply_entry(HOST, NEW, target),
+            arr(&[(HOST, 0, 0), ("sample-b", 1, 0), (NEW, 1, -1)])
+        );
+        // On the host: the same rule, the host stays where it is.
+        let target = a.pick_entry(c(0, 0).center());
+        assert_eq!(target, DropTarget::cell(c(0, -1)));
+        assert_eq!(
+            a.apply_entry(HOST, NEW, target),
+            arr(&[(HOST, 0, 0), ("sample-b", 1, 0), (NEW, 0, -1)])
+        );
+        // Anywhere on any tile of a larger arrangement: everybody keeps
+        // their cell and the newcomer gets an empty one.
+        let a = grown(7);
+        for (_, cell) in a.iter() {
+            let target = a.pick_entry(cell.center());
+            assert_eq!(target.push, None);
+            assert_eq!(a.key_at(target.cell), None);
+            let out = a.apply_entry(HOST, NEW, target);
+            for (key, old) in a.iter() {
+                assert_eq!(out.get(key), Some(old), "{key} was moved");
+            }
+            assert_eq!(out.get(NEW), Some(target.cell));
+        }
+    }
+
+    #[test]
+    fn entry_ties_follow_blocked_insert_empty() {
+        let a = host_and_b();
+        // B's centre and the insertion point at the same distance: blocked.
+        assert_eq!(a.pick_entry((1.25, 0.5)), DropTarget::cell(c(1, -1)));
+        // The insertion point and two empty cells: insertion.
+        assert_eq!(a.pick_entry((1.0, 1.125)), insert_at(c(1, 0), Right));
+        // A computer's centre and an empty cell's: blocked, which then
+        // takes the nearest empty cell.
+        let alone = Arrangement::new(HOST);
+        assert_eq!(alone.pick_entry((1.0, 0.5)), DropTarget::cell(c(1, 0)));
+        // Two empty cells at the same distance: smaller (y, x) first.
+        assert_eq!(a.pick_entry((-0.5, -0.5)), DropTarget::cell(c(0, -1)));
+        // Four insertions around a corner: smallest (y, x) landing cell.
+        let block = arr(&[
+            (HOST, 0, 0),
+            ("sample-b", 1, 0),
+            ("sample-c", 0, 1),
+            ("sample-e", 1, 1),
+        ]);
+        assert_eq!(block.pick_entry((1.0, 1.0)), insert_at(c(1, 0), Right));
+        // Two insertions landing on the same cell E: left/right first.
+        assert_eq!(block.pick_entry((1.125, 1.125)), insert_at(c(1, 1), Right));
+    }
+
+    #[test]
+    fn entry_with_a_nan_centre_is_auto_placed() {
+        let a = host_and_b();
+        let auto = DropTarget::cell(a.auto_place());
+        assert_eq!(auto, DropTarget::cell(c(-1, 0)));
+        assert_eq!(a.pick_entry((f64::NAN, 0.5)), auto);
+        assert_eq!(a.pick_entry((0.5, f64::NAN)), auto);
+        assert_eq!(a.pick_entry((f64::NAN, f64::NAN)), auto);
+        // Infinite centres never panic and still give a legal target.
+        for center in [
+            (f64::INFINITY, 0.5),
+            (0.5, f64::NEG_INFINITY),
+            (f64::NEG_INFINITY, f64::INFINITY),
+        ] {
+            let target = a.pick_entry(center);
+            assert!(entry_is_legal(&a.cell_set(), target), "{center:?}");
+        }
+        // Nobody there at all: the origin.
+        let nobody = Arrangement::default();
+        assert_eq!(nobody.pick_entry((3.5, 3.5)), DropTarget::cell(c(0, 0)));
+    }
+
+    #[test]
+    fn apply_entry_makes_room_in_a_row() {
+        // US1 scenario 4: host – C, B dragged between them.
+        let a = arr(&[(HOST, 0, 0), ("sample-c", 1, 0)]);
+        let target = a.pick_entry((1.0, 0.5));
+        assert_eq!(target, insert_at(c(1, 0), Right));
+        assert_eq!(
+            a.apply_entry(HOST, "sample-b", target),
+            arr(&[(HOST, 0, 0), ("sample-b", 1, 0), ("sample-c", 2, 0)])
+        );
+        // Between B and C of host – B – C with D under B: n⁺ = 1 (C),
+        // n⁻ = 2 (B, A) → C makes room; D and the others stay.
+        let a = three_over_one();
+        let target = a.pick_entry((2.0, 0.5));
+        assert_eq!(target, insert_at(c(2, 0), Right));
+        assert_eq!(
+            a.apply_entry(HOST, NEW, target),
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-b", 1, 0),
+                (NEW, 2, 0),
+                ("sample-c", 3, 0),
+                ("sample-d", 1, 1),
+            ])
+        );
+        // Between the host and B: n⁺ = 2, n⁻ = 1 → the host makes room to
+        // the left, and normalising brings it back to the origin. The row
+        // reads host, new, B, C and D is still under B.
+        let target = a.pick_entry((1.0, 0.5));
+        assert_eq!(target, insert_at(c(0, 0), Left));
+        let out = a.apply_entry(HOST, NEW, target);
+        assert_eq!(
+            out,
+            arr(&[
+                (HOST, 0, 0),
+                (NEW, 1, 0),
+                ("sample-b", 2, 0),
+                ("sample-c", 3, 0),
+                ("sample-d", 2, 1),
+            ])
+        );
+        assert_eq!(out.neighbor(HOST, Right), Some(NEW));
+        assert_eq!(out.neighbor(NEW, Right), Some("sample-b"));
+        assert_eq!(out.neighbor("sample-b", Right), Some("sample-c"));
+        assert_eq!(out.neighbor("sample-b", Bottom), Some("sample-d"));
+    }
+
+    #[test]
+    fn apply_entry_makes_room_in_a_column() {
+        // A column host, B, C with D right of the host.
+        let a = arr(&[
+            (HOST, 0, 0),
+            ("sample-b", 0, 1),
+            ("sample-c", 0, 2),
+            ("sample-d", 1, 0),
+        ]);
+        // Between B and C: n⁺ = 1 (C), n⁻ = 2 (B, A) → C moves down.
+        let target = a.pick_entry((0.5, 2.0));
+        assert_eq!(target, insert_at(c(0, 2), Bottom));
+        let out = a.apply_entry(HOST, NEW, target);
+        assert_eq!(
+            out,
+            arr(&[
+                (HOST, 0, 0),
+                ("sample-b", 0, 1),
+                (NEW, 0, 2),
+                ("sample-c", 0, 3),
+                ("sample-d", 1, 0),
+            ])
+        );
+        assert_eq!(out.neighbor("sample-b", Bottom), Some(NEW));
+        assert_eq!(out.neighbor(NEW, Bottom), Some("sample-c"));
+        // Between the host and B: n⁺ = 2, n⁻ = 1 → the host moves up; the
+        // column reads host, new, B, C. D's row did not move, so it is now
+        // next to the newcomer.
+        let target = a.pick_entry((0.5, 1.0));
+        assert_eq!(target, insert_at(c(0, 0), Top));
+        let out = a.apply_entry(HOST, NEW, target);
+        assert_eq!(
+            out,
+            arr(&[
+                (HOST, 0, 0),
+                (NEW, 0, 1),
+                ("sample-b", 0, 2),
+                ("sample-c", 0, 3),
+                ("sample-d", 1, 1),
+            ])
+        );
+        assert_eq!(out.neighbor(HOST, Bottom), Some(NEW));
+        assert_eq!(out.neighbor(NEW, Bottom), Some("sample-b"));
+        assert_eq!(out.neighbor("sample-b", Bottom), Some("sample-c"));
+    }
+
+    #[test]
+    fn apply_entry_lands_on_an_empty_cell_next_to_a_computer() {
+        let a = three_over_one();
+        let free = free_cells(&a.cell_set());
+        assert_eq!(
+            free,
+            vec![
+                c(0, -1),
+                c(1, -1),
+                c(2, -1),
+                c(-1, 0),
+                c(3, 0),
+                c(0, 1),
+                c(2, 1),
+                c(1, 2),
+            ]
+        );
+        for cell in free {
+            let out = a.apply_entry(HOST, NEW, DropTarget::cell(cell));
+            assert_eq!(out.get(NEW), Some(cell));
+            assert_eq!(out.len(), a.len() + 1);
+            for (key, old) in a.iter() {
+                assert_eq!(out.get(key), Some(old), "{key} was moved");
+            }
+            assert!(out.is_valid(HOST));
+        }
+    }
+
+    #[test]
+    fn apply_entry_replaces_an_illegal_target() {
+        let a = host_and_b();
+        let fallback = |cell: Cell| a.apply_entry(HOST, NEW, a.pick_entry(cell.center()));
+        // A taken cell without `push`: the nearest empty cell instead.
+        let out = a.apply_entry(HOST, NEW, DropTarget::cell(c(1, 0)));
+        assert_eq!(out, fallback(c(1, 0)));
+        assert_eq!(out, arr(&[(HOST, 0, 0), ("sample-b", 1, 0), (NEW, 1, -1)]));
+        // Nobody behind B against Left: not an insertion.
+        let out = a.apply_entry(HOST, NEW, insert_at(c(1, 0), Left));
+        assert_eq!(out, fallback(c(1, 0)));
+        assert_eq!(out.get("sample-b"), Some(c(1, 0)));
+        // `push` on an empty cell next to a computer: it just lands there.
+        let out = a.apply_entry(HOST, NEW, insert_at(c(-1, 0), Left));
+        assert_eq!(out, arr(&[(HOST, 0, 0), ("sample-b", 1, 0), (NEW, -1, 0)]));
+        // An empty cell that touches nobody, with and without `push`.
+        for target in [DropTarget::cell(c(9, 9)), insert_at(c(9, 9), Top)] {
+            let out = a.apply_entry(HOST, NEW, target);
+            assert_eq!(out, fallback(c(9, 9)));
+            assert_eq!(out.get(NEW), Some(c(1, 1)));
+        }
+        // Cells at the edge of the coordinate range never overflow.
+        for cell in [c(i32::MAX, i32::MIN), c(i32::MIN, i32::MAX)] {
+            for push in [None, Some(Left), Some(Right), Some(Top), Some(Bottom)] {
+                let out = a.apply_entry(HOST, NEW, DropTarget { cell, push });
+                assert_eq!(out, fallback(cell));
+                assert!(out.is_valid(HOST) && out.len() == 3);
+            }
+        }
+    }
+
+    #[test]
+    fn apply_entry_of_a_known_key_changes_nothing() {
+        let a = three_over_one();
+        for target in [
+            DropTarget::cell(c(-1, 0)),
+            DropTarget::cell(c(1, 0)),
+            insert_at(c(1, 0), Right),
+            insert_at(c(9, 9), Top),
+        ] {
+            assert_eq!(a.apply_entry(HOST, "sample-d", target), a);
+            assert_eq!(a.apply_entry(HOST, HOST, target), a);
+        }
+    }
+
+    #[test]
+    fn apply_entry_keeps_the_invariants_for_every_legal_target() {
+        for n in [0, 1, 4, 9, 23] {
+            let a = grown(n);
+            let occupied = a.cell_set();
+            let targets: Vec<DropTarget> = free_cells(&occupied)
+                .into_iter()
+                .map(DropTarget::cell)
+                .chain(insertion_points(&occupied).into_iter().map(|(_, t, _)| t))
+                .collect();
+            assert!(!targets.is_empty());
+            for target in targets {
+                assert!(entry_is_legal(&occupied, target));
+                let out = a.apply_entry(HOST, NEW, target);
+                // I1–I3: no shared cell, one piece, the host at the origin.
+                assert!(out.is_valid(HOST), "{n} computers, {target:?}");
+                assert_eq!(out.cell_set().len(), out.len());
+                assert_eq!(out.get(HOST), Some(Cell::ORIGIN));
+                // Exactly one more, and it is the newcomer.
+                assert_eq!(out.len(), a.len() + 1);
+                assert!(a.iter().all(|(k, _)| out.contains(k)) && out.contains(NEW));
+                assert_eq!(out, entered(&a, NEW, target));
+            }
+        }
+    }
+
+    /// Random arrangements, random release points: the result is always
+    /// valid and the newcomer lands on the cell `pick_entry` named (the
+    /// same cell before normalisation, which only translates when the
+    /// host was pushed). Stale and forged targets are thrown in as well.
+    fn run_random_entries(seed: u64, steps: usize) {
+        let mut rng = Lcg(seed);
+        let mut a = Arrangement::new(HOST);
+        let (mut inserts, mut blocked, mut host_pushed, mut replaced) = (0, 0, 0, 0);
+        for step in 0..steps {
+            // Keep the size in a range where the shapes stay irregular.
+            while a.len() > 30 {
+                let key = random_key(&mut rng, &a);
+                if key != HOST {
+                    a = a.remove(HOST, &key).unwrap();
+                }
+            }
+            if rng.below(4) == 0 {
+                let mover = random_key(&mut rng, &a);
+                let cands = a.drop_candidates(&mover);
+                a = a.apply_drop(HOST, &mover, cands[rng.below(cands.len())]).0;
+            }
+            let key = format!("sample-{step:05}");
+            let occupied = a.cell_set();
+            let (x0, x1, y0, y1) = bounds(&a);
+            let out = if rng.below(5) == 0 {
+                // As a stale or forged request would send it.
+                let cell = c(rng.range(x0 - 2, x1 + 2), rng.range(y0 - 2, y1 + 2));
+                let push = match rng.below(5) {
+                    4 => None,
+                    i => Some(DIRS[i]),
+                };
+                let target = DropTarget { cell, push };
+                let out = a.apply_entry(HOST, &key, target);
+                let used = if entry_is_legal(&occupied, target) {
+                    target
+                } else {
+                    replaced += 1;
+                    a.pick_entry(cell.center())
+                };
+                assert_eq!(out, entered(&a, &key, used), "seed {seed} step {step}");
+                out
+            } else {
+                // Points on a 1/8 grid hit centres and insertion points
+                // exactly now and then.
+                let center = (
+                    f64::from(rng.range((x0 - 3) * 8, (x1 + 4) * 8)) / 8.0,
+                    f64::from(rng.range((y0 - 3) * 8, (y1 + 4) * 8)) / 8.0,
+                );
+                let target = a.pick_entry(center);
+                assert!(
+                    entry_is_legal(&occupied, target),
+                    "seed {seed} step {step}: {center:?} -> {target:?}"
+                );
+                let under = c(center.0.floor() as i32, center.1.floor() as i32);
+                inserts += usize::from(target.push.is_some());
+                blocked += usize::from(target.push.is_none() && occupied.contains(&under));
+                let out = a.apply_entry(HOST, &key, target);
+                let expected = entered(&a, &key, target);
+                host_pushed += usize::from(expected.get(&key) != Some(target.cell));
+                assert_eq!(
+                    out, expected,
+                    "seed {seed} step {step}: {center:?} -> {target:?}"
+                );
+                out
+            };
+            assert!(
+                out.is_valid(HOST),
+                "seed {seed} step {step}: {a:?} -> {out:?}"
+            );
+            assert_eq!(out.len(), a.len() + 1);
+            assert_eq!(out.cell_set().len(), out.len());
+            assert!(a.iter().all(|(k, _)| out.contains(k)) && out.contains(&key));
+            // Dragging it in again changes nothing.
+            assert_eq!(out.apply_entry(HOST, &key, DropTarget::cell(c(0, 0))), out);
+            a = out;
+        }
+        assert!(
+            inserts > 0 && blocked > 0 && host_pushed > 0 && replaced > 0,
+            "seed {seed}: not every case was exercised \
+             ({inserts} {blocked} {host_pushed} {replaced})"
+        );
+    }
+
+    #[test]
+    fn random_entries_land_where_pick_entry_said() {
+        run_random_entries(13, 4_000);
+        for seed in [0x5eed, 0xdead_beef, 42] {
+            run_random_entries(seed, 1_500);
         }
     }
 }

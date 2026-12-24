@@ -32,11 +32,11 @@
 <tr>
 <td width="40%" valign="middle">
 
-### Click, allow, go
+### Click, drag, go
 
 1. Open RoamKey on every computer.
 2. On the one with the keyboard and mouse, click **Make This the Host**.
-3. The others show up by themselves. Click **Allow** on each one you recognize.
+3. The others show up by themselves. Drag each one you recognize into the arrangement.
 
 No IP addresses, no config files, no account.
 
@@ -129,7 +129,7 @@ The whole interface switches at once, including right-to-left Arabic, and follow
 **Also in the box:**
 
 - **[Encrypted](docs/GUIDE.md#encryption):** DTLS for input and TLS for files, with a certificate for every computer.
-- **[You decide who joins](docs/GUIDE.md#allowing-a-new-computer):** a new computer gets nothing until you click **Allow**.
+- **[You decide who joins](docs/GUIDE.md#adding-a-new-computer):** a new computer gets nothing until you drag it into the arrangement.
 - **[Always ready](docs/GUIDE.md#launch-at-login):** starts at sign-in and stays in the menu bar or tray.
 - **[⌘ works as Ctrl](docs/GUIDE.md#macos-command-as-control):** optional, for a Mac keyboard controlling Windows or Linux.
 - **[No accidental crossings](docs/GUIDE.md#require-a-modifier-to-cross):** optionally cross only while a key is held.

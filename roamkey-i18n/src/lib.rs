@@ -724,8 +724,8 @@ mod tests {
         ("arrange-fit", "Fit to Window", "适合窗口"),
         (
             "arrange-remove-explain",
-            "It goes back to its home screen. After you click Discover, it shows up again and you can click Allow to add it back.",
-            "它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。",
+            "It goes back to its home screen. After you click Discover, it shows up again and you can drag it back into the arrangement.",
+            "它会回到首屏。下次点“发现”后它会再次出现，把它拖进排列里就能加回来。",
         ),
         ("arrange-remove-cancel", "Cancel", "取消"),
         (
@@ -782,17 +782,26 @@ mod tests {
         ),
         (
             "device-status-waiting-approval",
-            "Waiting for you to allow it",
-            "等待你允许",
+            "Waiting to be added",
+            "待接入",
         ),
-        ("host-approval-title", "New computers found", "发现了新电脑"),
         (
-            "host-approval-explain",
-            "Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize.",
-            "允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。",
+            "host-pending-title",
+            "Computers waiting to be added",
+            "待接入的电脑",
         ),
-        ("host-approval-allow", "Allow", "允许"),
-        ("host-approval-ignore", "Ignore", "忽略"),
+        ("host-pending-admit", "Add", "接入"),
+        ("host-pending-dismiss", "Don’t Add", "不接入"),
+        (
+            "host-pending-drag-hint",
+            "Drop it on the arrangement above to add it; drop it anywhere else to cancel",
+            "拖到上面的排列里松手即可接入；在别处松手就取消",
+        ),
+        (
+            "host-pending-drop-hint",
+            "Release to add it where the dashed outline is",
+            "松手，就接入并放在虚线框的位置",
+        ),
         ("os-macos", "macOS", "macOS"),
         ("os-windows", "Windows", "Windows"),
         ("os-linux", "Linux", "Linux"),
@@ -809,10 +818,13 @@ mod tests {
     #[test]
     fn awaiting_messages_pluralize_and_substitute() {
         let one = |n: i32| t_with(Language::En, "home-found-awaiting", |a| a.set("n", n));
-        assert_eq!(one(1), "Found 1 new computer waiting for you to allow it");
+        assert_eq!(
+            one(1),
+            "Found 1 new computer; drag it into the arrangement to add it"
+        );
         assert_eq!(
             one(2),
-            "Found 2 new computers waiting for you to allow them"
+            "Found 2 new computers; drag them into the arrangement to add them"
         );
         let some = |m: i32| {
             t_with(Language::En, "home-found-some-awaiting", |a| {
@@ -820,29 +832,23 @@ mod tests {
                 a.set("m", m)
             })
         };
-        assert_eq!(
-            some(1),
-            "Found 2 new computers, 1 waiting for you to allow it"
-        );
-        assert_eq!(
-            some(2),
-            "Found 2 new computers, 2 waiting for you to allow them"
-        );
+        assert_eq!(some(1), "Found 2 new computers, 1 waiting to be added");
+        assert_eq!(some(2), "Found 2 new computers, 2 waiting to be added");
         assert_eq!(
             t_with(Language::ZhHans, "home-found-awaiting", |a| a.set("n", 2)),
-            "找到 2 台新电脑，等待你允许"
+            "找到 2 台新电脑，拖到排列里即可接入"
         );
         assert_eq!(
             t_with(Language::ZhHans, "home-found-some-awaiting", |a| {
                 a.set("n", 2);
                 a.set("m", 1)
             }),
-            "找到 2 台新电脑，其中 1 台等待你允许"
+            "找到 2 台新电脑，其中 1 台待接入"
         );
         assert_eq!(
             t_with(Language::ZhHans, "controlled-approve-hint", |a| a
                 .set("name", "sample-host")),
-            "如果“sample-host”上出现了提示，请点“允许”"
+            "请在“sample-host”上把这台电脑拖进排列里"
         );
     }
 

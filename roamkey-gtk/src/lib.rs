@@ -19,6 +19,7 @@ mod macos_privacy;
 mod macos_status_item;
 mod main_window;
 mod modal_keys;
+mod pending_card;
 #[cfg(target_os = "macos")]
 mod permissions_window;
 mod radar;
@@ -95,6 +96,7 @@ pub mod dev_snapshot {
     pub use super::arrangement_canvas::ArrangementCanvas;
     pub use super::device_tile::DeviceTile;
     pub use super::main_window::MainWindow;
+    pub use super::pending_card::PendingCard;
 
     /// Show the "Identify" overlay once and block until it is gone.
     pub fn identify_blocking(name: &str, secs: u32) {

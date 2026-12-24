@@ -35,7 +35,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 use roamkey_gtk::{
     dev_snapshot,
-    dev_snapshot::{DeviceTile, MainWindow},
+    dev_snapshot::{DeviceTile, MainWindow, PendingCard},
 };
 use roamkey_i18n::Language;
 use roamkey_ipc::{
@@ -128,16 +128,26 @@ impl Group {
         }
     }
 
-    /// `computer` changes its status; it gets a cell once it is allowed.
+    /// `computer` changes its status; it gets a cell once it is added,
+    /// unless it was dragged to one already ([`Self::place`]).
     fn set(&mut self, computer: Computer, status: DeviceStatus) {
         self.computers
             .retain(|(c, _)| c.fingerprint != computer.fingerprint);
         self.computers.push((computer, status));
-        if status != DeviceStatus::WaitingApproval {
+        if status != DeviceStatus::WaitingApproval
+            && !self.arrangement.contains(computer.fingerprint)
+        {
             self.arrangement = self
                 .arrangement
                 .insert(self.me.fingerprint, computer.fingerprint);
         }
+    }
+
+    /// `computer` was dragged onto the canvas: it lands as `target` says.
+    fn place(&mut self, computer: Computer, target: DropTarget) {
+        self.arrangement =
+            self.arrangement
+                .apply_entry(self.me.fingerprint, computer.fingerprint, target);
     }
 
     fn event(&self) -> FrontendEvent {
@@ -190,6 +200,9 @@ struct Tour {
 impl Tour {
     fn new(me: Computer, wallpapers: &Path) -> Result<Self, String> {
         let window = MainWindow::default();
+        // The guide animation starts on its own clock; a recording has to
+        // come out the same every time, so it does not play here.
+        window.set_guide_manual(true);
         let requests = Rc::new(RefCell::new(VecDeque::new()));
         window.connect_request({
             let requests = requests.clone();
@@ -341,10 +354,15 @@ impl Tour {
         let point = graphene::Point::new(self.pointer.0 as f32, self.pointer.1 as f32);
         for widget in descendants(&self.window) {
             let tile = widget.downcast_ref::<DeviceTile>();
-            if tile.is_none() && !widget.is::<gtk::Button>() {
+            let card = widget.downcast_ref::<PendingCard>();
+            if tile.is_none() && card.is_none() && !widget.is::<gtk::Button>() {
                 continue;
             }
             let inside = widget.is_mapped() && self.bounds(&widget).contains_point(&point);
+            // A waiting card shows its round button under the pointer.
+            if let Some(card) = card {
+                card.simulate_hover(inside);
+            }
             if inside {
                 widget.set_state_flags(gtk::StateFlags::PRELIGHT, false);
             } else {
@@ -477,6 +495,44 @@ impl Tour {
         self.event(group.event());
     }
 
+    /// Drag the waiting card under the pointer to `to`, a place over the
+    /// canvas, and let go; the group adds the computer where the canvas
+    /// says.
+    fn drag_in(&mut self, computer: Computer, to: Point, secs: f64, bend: f64, group: &mut Group) {
+        let card = self
+            .window
+            .pending_card(computer.fingerprint)
+            .expect("a card for the computer");
+        let start = self.pointer;
+        let origin = self.bounds(card.upcast_ref()).top_left();
+        self.pressed = true;
+        assert!(card.simulate_press((
+            start.0 - f64::from(origin.x()),
+            start.1 - f64::from(origin.y())
+        )));
+        self.hold(0.2);
+        self.mark("lift");
+        self.dragging = true;
+        self.glide(to, secs, bend, |tour| {
+            card.simulate_motion((tour.pointer.0 - start.0, tour.pointer.1 - start.1));
+        });
+        self.hold(0.45);
+        self.pressed = false;
+        self.dragging = false;
+        self.mark("drop");
+        card.simulate_release(true);
+        let FrontendRequest::AllowDeviceAt {
+            fingerprint,
+            cell,
+            push,
+        } = self.request()
+        else {
+            panic!("letting a card go on the canvas sends AllowDeviceAt");
+        };
+        assert_eq!(fingerprint, computer.fingerprint);
+        group.place(computer, DropTarget { cell, push });
+    }
+
     /// Write the frames and `timeline.json` to `dir`.
     fn save(self, dir: &Path, scale: f32) -> Result<(), String> {
         let mut seen: Vec<(glib::Bytes, String)> = Vec::new();
@@ -526,7 +582,8 @@ fn frames_in(secs: f64) -> u32 {
 
 // ---- Scenes ----
 
-/// First screen, Make This the Host, and two computers allowed in turn.
+/// First screen, Make This the Host, and two computers dragged in, one to
+/// each side of the host.
 fn setup(tour: &mut Tour) -> Result<(), String> {
     use DeviceStatus::{Connected, Connecting, WaitingApproval};
     tour.role(Role::Standby, None);
@@ -549,11 +606,23 @@ fn setup(tour: &mut Tour) -> Result<(), String> {
         group.set(computer, WaitingApproval);
         tour.event(group.event());
         tour.mark("found");
-        // The row is laid out with the next frames.
+        // The card is laid out with the next frames.
         tour.hold(0.9);
-        let allow = tour.button("host-approval-allow", 0);
-        let request = tour.click(&allow, if n == 0 { 0.8 } else { 0.5 });
-        assert!(matches!(request, FrontendRequest::AllowDevice(fp) if fp == computer.fingerprint));
+        let card = tour
+            .window
+            .pending_card(computer.fingerprint)
+            .expect("a card for the new computer");
+        let on_card = tour.center(card.upcast_ref());
+        tour.move_to(on_card, if n == 0 { 0.8 } else { 0.5 });
+        tour.hold(0.25);
+        // The free cell right of the host, then the one left of it.
+        let canvas = tour.window.arrangement_canvas();
+        let host = canvas.tile(STUDIO.fingerprint).expect("the host's tile");
+        // Tile plus gap, at the canvas' current scale.
+        let pitch = f64::from(tour.bounds(&host).width()) * 200.0 / 184.0;
+        let (x, y) = tour.center(&host);
+        let side = if n == 0 { 1.0 } else { -1.0 };
+        tour.drag_in(computer, (x + side * pitch, y), 1.0, 18.0, &mut group);
         tour.hold(0.2);
         group.set(computer, Connecting);
         tour.event(group.event());

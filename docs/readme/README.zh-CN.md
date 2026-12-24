@@ -32,11 +32,11 @@
 <tr>
 <td width="40%" valign="middle">
 
-### 点一下，允许，就好了
+### 点一下，拖一下，就好了
 
 1. 在每台电脑上打开漫键。
 2. 在接着键盘鼠标的那台上，点**设为主控端**。
-3. 其他电脑会自己出现，认识的就点**允许**。
+3. 其他电脑会自己出现，认识的就拖进排列里接入。
 
 不用填 IP 地址，不用改配置文件，也不用注册账号。
 
@@ -129,7 +129,7 @@
 **还有这些：**
 
 - **[全程加密](../GUIDE.md#encryption)：** 键鼠走 DTLS，文件走 TLS，每台电脑有自己的证书。
-- **[谁能加入由你决定](../GUIDE.md#allowing-a-new-computer)：** 点**允许**之前，新电脑什么也收不到。
+- **[谁能加入由你决定](../GUIDE.md#adding-a-new-computer)：** 拖进排列里接入之前，新电脑什么也收不到。
 - **[随时可用](../GUIDE.md#launch-at-login)：** 登录后自动启动，待在菜单栏或托盘里。
 - **[⌘ 当 Ctrl 用](../GUIDE.md#macos-command-as-control)：** 可选，用 Mac 键盘控制 Windows 或 Linux 时更顺手。
 - **[防止误穿越](../GUIDE.md#require-a-modifier-to-cross)：** 可选，按住指定的键才让鼠标过去。

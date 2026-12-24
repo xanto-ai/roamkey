@@ -16,7 +16,10 @@ use roamkey_ipc::{
 use crate::arrangement_canvas::ArrangementCanvas;
 use crate::device_tile::DeviceTile;
 use crate::i18n::ChangedHandle;
+use crate::pending_card::PendingCard;
 use crate::radar::Radar;
+
+use super::{GhostPlace, Guide, GuideWait, PendingDrag};
 
 /// Receives every request the window wants sent to the daemon.
 pub type RequestHandler = Rc<dyn Fn(&super::MainWindow, FrontendRequest)>;
@@ -68,20 +71,32 @@ pub struct MainWindow {
     pub troubleshoot_tip2: TemplateChild<gtk::Label>,
     #[template_child]
     pub troubleshoot_tip3: TemplateChild<gtk::Button>,
+    /// The whole host screen, with `drag_layer` on top.
     #[template_child]
-    pub approval_box: TemplateChild<gtk::Box>,
+    pub host_overlay: TemplateChild<gtk::Overlay>,
     #[template_child]
-    pub approval_title: TemplateChild<gtk::Label>,
-    #[template_child]
-    pub approval_explain: TemplateChild<gtk::Label>,
-    #[template_child]
-    pub approval_list: TemplateChild<gtk::Box>,
-    /// Holds the two lists below; scrolls when there are many computers.
+    pub canvas_area: TemplateChild<gtk::Overlay>,
+    /// Holds the computers waiting to be added; scrolls when there are
+    /// many, so the canvas always stays.
     #[template_child]
     pub pending_scroller: TemplateChild<gtk::ScrolledWindow>,
-    /// Computers that have not accepted yet.
     #[template_child]
-    pub waiting_list: TemplateChild<gtk::FlowBox>,
+    pub pending_title: TemplateChild<gtk::Label>,
+    /// One `PendingCard` per computer waiting to be added.
+    #[template_child]
+    pub pending_cards: TemplateChild<gtk::FlowBox>,
+    /// Above everything on the host screen, never takes the pointer.
+    #[template_child]
+    pub drag_layer: TemplateChild<gtk::Fixed>,
+    /// Follows the pointer while a card is dragged.
+    #[template_child]
+    pub drag_ghost: TemplateChild<DeviceTile>,
+    /// The guide animation: a see-through copy of the first card and a
+    /// pointer on it.
+    #[template_child]
+    pub guide_tile: TemplateChild<DeviceTile>,
+    #[template_child]
+    pub guide_pointer: TemplateChild<gtk::DrawingArea>,
     #[template_child]
     pub connected_label: TemplateChild<gtk::Label>,
     #[template_child]
@@ -132,10 +147,32 @@ pub struct MainWindow {
     /// How many of `last_round` were still waiting to be allowed when the
     /// round ended.
     pub last_awaiting: Cell<u32>,
-    /// Fingerprints whose Allow/Ignore was clicked, with the click time;
-    /// their buttons stay grey for a few seconds or until the daemon's
-    /// next list drops the row.
+    /// Fingerprints a request was sent for (added, added at a place, not
+    /// added), with the time; their cards stay grey for a few seconds or
+    /// until the daemon's next list drops them.
     pub answered: RefCell<HashMap<String, std::time::Instant>>,
+    /// The cards in `pending_cards`, in the order shown.
+    pub cards: RefCell<Vec<PendingCard>>,
+    /// The card being dragged towards the canvas.
+    pub(super) pending_drag: RefCell<Option<PendingDrag>>,
+    /// Where `drag_ghost` was put last.
+    pub(super) ghost_at: Cell<GhostPlace>,
+    /// `drag_ghost` flying back to its card after a drag that added nothing.
+    pub(super) ghost_return: RefCell<Option<adw::TimedAnimation>>,
+    /// The guide animation while it plays.
+    pub(super) guide: RefCell<Option<Guide>>,
+    /// A guide about to start: after a new card, or once the pointer has
+    /// rested on a card.
+    pub(super) guide_wait: RefCell<Option<GuideWait>>,
+    /// A new card has not had its guide yet (e.g. the window was hidden).
+    pub guide_due: Cell<bool>,
+    /// A computer was dragged in since the program started: the user knows
+    /// how. In memory only.
+    pub guide_taught: Cell<bool>,
+    /// The dashed box shown instead of the guide while animations are off.
+    pub guide_static: Cell<bool>,
+    /// Examples: no timers and no animation clock, see `set_guide_manual`.
+    pub guide_manual: Cell<bool>,
     pub require_join_confirm: Cell<bool>,
     /// `None` until the daemon reported it (V09).
     pub takeover: Cell<Option<TakeOverStatus>>,
@@ -186,7 +223,20 @@ impl ObjectImpl for MainWindow {
     }
 }
 
-impl WidgetImpl for MainWindow {}
+impl WidgetImpl for MainWindow {
+    fn map(&self) {
+        self.parent_map();
+        self.obj().guide_resume();
+    }
+
+    fn unmap(&self) {
+        // Nothing plays, and nothing is dragged, in a window nobody sees.
+        let obj = self.obj();
+        obj.guide_cancel();
+        obj.cancel_pending_drag();
+        self.parent_unmap();
+    }
+}
 impl WindowImpl for MainWindow {}
 impl ApplicationWindowImpl for MainWindow {}
 impl AdwApplicationWindowImpl for MainWindow {}

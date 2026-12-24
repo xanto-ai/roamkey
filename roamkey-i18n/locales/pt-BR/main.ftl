@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } novo computador encontrado, aguardando que você o permita
-       *[other] { $n } novos computadores encontrados, aguardando que você os permita
+        [one] { $n } novo computador encontrado; arraste-o para a disposição para adicioná-lo
+       *[other] { $n } novos computadores encontrados; arraste-os para a disposição para adicioná-los
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } novos computadores encontrados; { $m } aguardando que você o permita
-       *[other] { $n } novos computadores encontrados; { $m } aguardando que você os permita
+        [one] { $n } novos computadores encontrados; { $m } aguardando para ser adicionado
+       *[other] { $n } novos computadores encontrados; { $m } aguardando para serem adicionados
     }
 home-none-new = Nenhum computador novo por perto
 home-troubleshoot-title = Nenhum outro computador encontrado
@@ -31,10 +31,12 @@ home-discover-button = Procurar
 
 ## Host screen
 
-host-approval-title = Novos computadores encontrados
-host-approval-explain = Depois de permitido, o novo computador recebe tudo o que você faz no teclado e no mouse e compartilha a área de transferência e os arquivos com este computador. Permita apenas computadores que você reconheça.
-host-approval-allow = Permitir
-host-approval-ignore = Ignorar
+host-pending-title = Computadores aguardando para serem adicionados
+host-pending-admit = Adicionar
+host-pending-dismiss = Não adicionar
+host-pending-card-label = { $name }, aguardando para ser adicionado. Arraste-o para a disposição para adicioná-lo ou pressione Enter para abrir o menu
+host-pending-drag-hint = Solte-o sobre a disposição acima para adicioná-lo; solte-o em qualquer outro lugar para cancelar
+host-pending-drop-hint = Solte para adicioná-lo onde está o contorno tracejado
 host-connected-count =
     { $n ->
         [one] { $n } conectado
@@ -76,8 +78,8 @@ device-status-offline = Off-line
 device-status-disconnected = Desconectado
 device-status-waiting-confirm = Aguardando o outro aceitar
 controlled-connecting = Aguardando o computador principal se conectar
-controlled-approve-hint = Se “{ $name }” mostrar um aviso, clique em “Permitir” lá
-device-status-waiting-approval = Aguardando sua permissão
+controlled-approve-hint = Em “{ $name }”, arraste este computador para a disposição
+device-status-waiting-approval = Aguardando adição
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Remover
 arrange-no-room = Não há espaço nesse lado
 arrange-fit = Ajustar à janela
 arrange-remove-title = Remover “{ $name }”?
-arrange-remove-explain = Ele volta para a tela inicial dele. Depois que você clicar em “Procurar”, ele aparece de novo e você pode clicar em “Permitir” para adicioná-lo outra vez.
+arrange-remove-explain = Ele volta para a tela inicial dele. Depois que você clicar em “Procurar”, ele aparece de novo e você pode arrastá-lo para a disposição para adicioná-lo outra vez.
 arrange-remove-cancel = Cancelar
 device-unreachable = Há um computador off-line no caminho; não dá para alcançar este agora
 

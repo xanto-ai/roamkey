@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } नया कंप्यूटर मिला, जिसे आपकी अनुमति का इंतज़ार है
-       *[other] { $n } नए कंप्यूटर मिले, जिन्हें आपकी अनुमति का इंतज़ार है
+        [one] { $n } नया कंप्यूटर मिला; उसे जोड़ने के लिए व्यवस्था में खींचें
+       *[other] { $n } नए कंप्यूटर मिले; उन्हें जोड़ने के लिए व्यवस्था में खींचें
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } नए कंप्यूटर मिले, जिनमें से { $m } को आपकी अनुमति का इंतज़ार है
-       *[other] { $n } नए कंप्यूटर मिले, जिनमें से { $m } को आपकी अनुमति का इंतज़ार है
+        [one] { $n } नए कंप्यूटर मिले, जिनमें से { $m } को जोड़े जाने का इंतज़ार है
+       *[other] { $n } नए कंप्यूटर मिले, जिनमें से { $m } को जोड़े जाने का इंतज़ार है
     }
 home-none-new = आस-पास कोई नया कंप्यूटर नहीं है
 home-troubleshoot-title = कोई दूसरा कंप्यूटर नहीं मिला
@@ -31,10 +31,12 @@ home-discover-button = खोजें
 
 ## Host screen
 
-host-approval-title = नए कंप्यूटर मिले
-host-approval-explain = अनुमति मिलने के बाद वह कंप्यूटर आपके कीबोर्ड और माउस का इनपुट पाएगा और इस कंप्यूटर के साथ क्लिपबोर्ड और फ़ाइलें शेयर करेगा। सिर्फ़ उन्हीं कंप्यूटरों को अनुमति दें जिन्हें आप पहचानते हैं।
-host-approval-allow = अनुमति दें
-host-approval-ignore = अनदेखा करें
+host-pending-title = जोड़े जाने की प्रतीक्षा वाले कंप्यूटर
+host-pending-admit = जोड़ें
+host-pending-dismiss = न जोड़ें
+host-pending-card-label = { $name }, जोड़े जाने का इंतज़ार। जोड़ने के लिए इसे व्यवस्था में खींचें, या मेन्यू के लिए एंटर दबाएँ
+host-pending-drag-hint = जोड़ने के लिए इसे ऊपर की व्यवस्था पर छोड़ें; कहीं और छोड़ने पर रद्द हो जाएगा
+host-pending-drop-hint = छोड़ें, और यह बिंदीदार रेखा वाली जगह पर जुड़ जाएगा
 host-connected-count =
     { $n ->
         [one] { $n } कंप्यूटर कनेक्ट है
@@ -76,8 +78,8 @@ device-status-offline = ऑफ़लाइन
 device-status-disconnected = डिस्कनेक्ट किया गया
 device-status-waiting-confirm = वहाँ से मंज़ूरी का इंतज़ार
 controlled-connecting = मुख्य कंप्यूटर के कनेक्ट होने का इंतज़ार है
-controlled-approve-hint = अगर “{ $name }” पर कोई संदेश दिखे, तो वहाँ “अनुमति दें” पर क्लिक करें
-device-status-waiting-approval = आपकी अनुमति का इंतज़ार
+controlled-approve-hint = “{ $name }” पर इस कंप्यूटर को व्यवस्था में खींचें
+device-status-waiting-approval = जोड़े जाने का इंतज़ार
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = हटाएँ
 arrange-no-room = उस तरफ़ जगह नहीं है
 arrange-fit = विंडो में फ़िट करें
 arrange-remove-title = “{ $name }” को हटाएँ?
-arrange-remove-explain = वह कंप्यूटर अपनी होम स्क्रीन पर लौट जाएगा। “खोजें” पर क्लिक करने के बाद वह फिर दिखेगा और आप “अनुमति दें” पर क्लिक करके उसे वापस जोड़ सकेंगे।
+arrange-remove-explain = वह कंप्यूटर अपनी होम स्क्रीन पर लौट जाएगा। “खोजें” पर क्लिक करने के बाद वह फिर दिखेगा और आप उसे व्यवस्था में खींचकर वापस जोड़ सकेंगे।
 arrange-remove-cancel = रद्द करें
 device-unreachable = बीच का एक कंप्यूटर ऑफ़लाइन है, इसलिए अभी यहाँ नहीं पहुँच सकते
 

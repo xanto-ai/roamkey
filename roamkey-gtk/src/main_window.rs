@@ -3,9 +3,14 @@
 //! member screen depending on this computer's role.
 //!
 //! The window only displays what the daemon reports (events V01–V07, V09,
-//! V10, V13) and turns user actions into requests (Q01–Q06, Q09–Q15) handed to
+//! V10, V13) and turns user actions into requests (Q01–Q06, Q09–Q15, Q17) handed to
 //! the closure set with [`MainWindow::connect_request`]. It never talks to the daemon
 //! itself.
+//!
+//! Computers waiting to be added (feature 013) are cards below the host's
+//! canvas. Dragging one onto the canvas adds it where it is dropped; the
+//! window follows the pointer itself (see `pending_card.rs`) and shows a
+//! copy of the card under it. A short guide animation shows the gesture.
 
 mod imp;
 
@@ -19,7 +24,7 @@ use std::{
 
 use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, glib, graphene, gsk};
 use roamkey_ipc::{
     DeviceStatus, DeviceTile as TileData, FrontendEvent, FrontendRequest, HostInfo, JoinPrompt,
     LocalIdentity, OwnerInfo, OwnerStatus, Role, TakeOverBlock, TakeOverFailure, TakeOverStatus,
@@ -30,6 +35,7 @@ use crate::arrangement_canvas::{ArrangementCanvas, CanvasEntry, CanvasItem, host
 use crate::device_tile::{self, DeviceTile, STATUS_CSS_CLASSES, TileInfo, TileMenu, TileVariant};
 use crate::i18n::{self, tr};
 use crate::modal_keys::wire_close_shortcuts;
+use crate::pending_card::PendingCard;
 
 /// Which screen the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,8 +101,9 @@ pub fn disambiguate(entries: &[(&str, Option<IpAddr>)]) -> Vec<String> {
         .collect()
 }
 
-/// Computers waiting for the user's Allow/Ignore decision; they live in
-/// their own section, never on the canvas.
+/// Computers waiting to be added: each is a card below the canvas, never a
+/// tile on it. Computers that have not accepted yet
+/// (`DeviceStatus::WaitingConfirm`) are shown nowhere in this window.
 pub fn awaiting_approval(tiles: &[TileData]) -> Vec<usize> {
     tiles
         .iter()
@@ -106,15 +113,178 @@ pub fn awaiting_approval(tiles: &[TileData]) -> Vec<usize> {
         .collect()
 }
 
-/// Computers listed below the canvas without a decision to make: those
-/// that have not accepted yet (they have no cell).
-pub fn waiting_below(tiles: &[TileData]) -> Vec<usize> {
-    tiles
-        .iter()
-        .enumerate()
-        .filter(|(_, t)| !on_canvas(t) && t.status != DeviceStatus::WaitingApproval)
-        .map(|(idx, _)| idx)
-        .collect()
+/// What the line under the canvas is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrangeHint {
+    /// Nothing is dragged in.
+    Idle,
+    /// A card is dragged, not over the canvas.
+    Dragging,
+    /// A card is over the canvas: letting go adds the computer.
+    OverCanvas,
+}
+
+/// Text key of the line under the canvas.
+pub fn arrange_hint_key(hint: ArrangeHint) -> &'static str {
+    match hint {
+        ArrangeHint::Idle => "arrange-hint",
+        ArrangeHint::Dragging => "host-pending-drag-hint",
+        ArrangeHint::OverCanvas => "host-pending-drop-hint",
+    }
+}
+
+// ---- The guide animation ----
+
+/// One round of the guide: the card's copy rises, travels to the dashed
+/// box and fades.
+pub const GUIDE_ROUND_MS: u32 = 2400;
+/// Rounds played for a new card; then it stops, so nothing keeps moving.
+pub const GUIDE_ROUNDS: u32 = 3;
+/// A new card's guide starts this long after the card appeared.
+pub const GUIDE_START_DELAY: Duration = Duration::from_millis(600);
+/// The pointer rests this long on a card before the guide plays again.
+pub const GUIDE_DWELL: Duration = Duration::from_millis(900);
+/// How solid the card's copy is at most.
+pub const GUIDE_OPACITY: f64 = 0.82;
+/// How long the dragged card's picture takes to fly back to its card.
+const GHOST_RETURN_MS: u32 = 160;
+
+/// Why the guide might play.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuideTrigger {
+    /// A computer waiting to be added appeared.
+    NewCard,
+    /// The pointer rested on a card without dragging it.
+    Dwell,
+}
+
+/// What decides whether the guide plays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GuideState {
+    /// Cards that can be dragged right now.
+    pub cards: usize,
+    /// A card or a canvas tile is pressed or dragged.
+    pub dragging: bool,
+    /// A card's menu is open.
+    pub menu_open: bool,
+    /// The window is on screen.
+    pub visible: bool,
+    pub playing: bool,
+    /// A computer was dragged in since the program started.
+    pub taught: bool,
+    /// The system's setting for interface animations.
+    pub animations: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuidePlan {
+    Nothing,
+    /// Play this many rounds.
+    Play(u32),
+    /// Animations are off: only the dashed box, while the pointer rests
+    /// on a card.
+    StaticHint,
+}
+
+/// Whether the guide plays for `trigger`, and how often. It never plays
+/// over something the user is doing, in a window nobody sees, or twice at
+/// once; once a computer has been dragged in it is not needed any more.
+pub fn guide_plan(trigger: GuideTrigger, state: GuideState) -> GuidePlan {
+    let idle =
+        state.cards > 0 && !state.dragging && !state.menu_open && state.visible && !state.playing;
+    if !idle {
+        return GuidePlan::Nothing;
+    }
+    match (trigger, state.animations) {
+        (GuideTrigger::Dwell, false) => GuidePlan::StaticHint,
+        (GuideTrigger::NewCard, false) => GuidePlan::Nothing,
+        _ if state.taught => GuidePlan::Nothing,
+        (GuideTrigger::NewCard, true) => GuidePlan::Play(GUIDE_ROUNDS),
+        (GuideTrigger::Dwell, true) => GuidePlan::Play(1),
+    }
+}
+
+/// The guide's picture at one moment of a round.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GuideFrame {
+    pub opacity: f64,
+    /// 0 on the card, 1 on the dashed box.
+    pub travel: f64,
+    /// 0..1: how far it is lifted off the card (a little up and bigger).
+    pub lift: f64,
+}
+
+/// The guide at `t` (0..1) of a round: appear and lift, travel, rest on
+/// the dashed box, fade.
+pub fn guide_frame(t: f64) -> GuideFrame {
+    const LIFTED: f64 = 0.14;
+    const ARRIVED: f64 = 0.70;
+    const FADING: f64 = 0.84;
+    let ease = |x: f64| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let t = t.clamp(0.0, 1.0);
+    if t < LIFTED {
+        let k = ease(t / LIFTED);
+        GuideFrame {
+            opacity: GUIDE_OPACITY * k,
+            travel: 0.0,
+            lift: k,
+        }
+    } else if t < ARRIVED {
+        let k = ease((t - LIFTED) / (ARRIVED - LIFTED));
+        GuideFrame {
+            opacity: GUIDE_OPACITY,
+            travel: k,
+            lift: 1.0 - k,
+        }
+    } else {
+        let k = ease((t - FADING) / (1.0 - FADING));
+        GuideFrame {
+            opacity: GUIDE_OPACITY * (1.0 - k),
+            travel: 1.0,
+            lift: 0.0,
+        }
+    }
+}
+
+/// A card being dragged towards the canvas.
+#[derive(Clone, Debug)]
+struct PendingDrag {
+    fingerprint: String,
+    /// The computer's key on the canvas once it is added.
+    key: String,
+    /// Whether the pointer is over the canvas, on a place to land.
+    over: bool,
+}
+
+/// Where the dragged card's picture is on the layer above the host screen.
+#[derive(Clone, Copy, Debug, Default)]
+struct GhostPlace {
+    /// Where the pressed point is, in the layer's coordinates.
+    at: (f64, f64),
+    scale: f64,
+    /// The pressed point, in the picture's own coordinates.
+    anchor: (f64, f64),
+}
+
+/// The guide animation while it plays.
+#[derive(Clone, Debug)]
+struct Guide {
+    /// The card it starts from.
+    fingerprint: String,
+    rounds: u32,
+    /// `None` when an example drives it by hand.
+    animation: Option<adw::TimedAnimation>,
+}
+
+/// A guide about to start.
+#[derive(Debug)]
+struct GuideWait {
+    trigger: GuideTrigger,
+    /// `None` when an example fires it by hand.
+    source: Option<glib::SourceId>,
 }
 
 /// The "make this the host instead" part of the member screen.
@@ -210,12 +380,13 @@ pub fn visible_discovery_message(
     }
 }
 
-/// How long a clicked Allow/Ignore row stays grey before it can be clicked
-/// again, in case the daemon dropped the request and sent no new list.
+/// How long a card stays grey after a request for it was sent before it
+/// can be used again, in case the daemon dropped the request and sent no
+/// new list.
 pub const APPROVAL_GREY_TIME: Duration = Duration::from_secs(5);
 
-/// Whether a waiting row's buttons are clickable: always, unless they were
-/// clicked less than [`APPROVAL_GREY_TIME`] ago.
+/// Whether a waiting card can be used: always, unless a request for it was
+/// sent less than [`APPROVAL_GREY_TIME`] ago.
 pub fn approval_clickable(clicked_at: Option<Instant>, now: Instant) -> bool {
     match clicked_at {
         Some(at) => now.saturating_duration_since(at) >= APPROVAL_GREY_TIME,
@@ -304,6 +475,7 @@ impl MainWindow {
         imp.home_tile.set_variant(TileVariant::Hero);
         imp.member_tile.set_variant(TileVariant::Hero);
         self.setup_canvas();
+        self.setup_pending();
 
         imp.settings_button.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
@@ -352,9 +524,7 @@ impl MainWindow {
             (&imp.home_hint, "home-hint"),
             (&imp.home_status, "home-status-waiting"),
             (&imp.troubleshoot_title, "home-troubleshoot-title"),
-            (&imp.approval_title, "host-approval-title"),
-            (&imp.approval_explain, "host-approval-explain"),
-            (&imp.arrange_hint, "arrange-hint"),
+            (&imp.pending_title, "host-pending-title"),
         ] {
             i18n::bind(&**label, "label", key);
         }
@@ -381,8 +551,16 @@ impl MainWindow {
         self.refresh_device_texts();
         self.refresh_prompt();
         // Tiles skip updates that change nothing but the language.
-        for tile in [&imp.home_tile, &imp.member_tile] {
+        for tile in [
+            &imp.home_tile,
+            &imp.member_tile,
+            &imp.drag_ghost,
+            &imp.guide_tile,
+        ] {
             tile.retranslate();
+        }
+        for card in imp.cards.borrow().iter() {
+            card.retranslate();
         }
         for item in imp.canvas.items() {
             if let Some(tile) = self.canvas_tile_of(&item.key) {
@@ -525,9 +703,9 @@ impl MainWindow {
 
     /// Install the receiver of every request the window wants sent to the
     /// daemon: `BecomeHost`, `ExitHost`, `Discover`, `JoinHost`,
-    /// `DeclineHost`, `DisconnectFromHost`, `AllowDevice`, `IgnoreDevice`,
-    /// `ArrangeDrop`, `ArrangeStep`, `RemoveDevice`, `IdentifyDevice` and
-    /// `TakeOverHost`. Replaces any previous receiver.
+    /// `DeclineHost`, `DisconnectFromHost`, `AllowDevice`, `AllowDeviceAt`,
+    /// `IgnoreDevice`, `ArrangeDrop`, `ArrangeStep`, `RemoveDevice`,
+    /// `IdentifyDevice` and `TakeOverHost`. Replaces any previous receiver.
     pub fn connect_request<F: Fn(&Self, FrontendRequest) + 'static>(&self, f: F) {
         self.imp().request_handler.replace(Some(Rc::new(f)));
     }
@@ -854,14 +1032,14 @@ impl MainWindow {
 
     fn refresh_devices(&self) {
         let imp = self.imp();
-        // Computers waiting for approval or for the other side to accept
-        // get no tile; the lists below the canvas show them (T15).
+        // Computers waiting to be added get no tile but a card below the
+        // canvas; those that have not accepted yet are not shown at all.
         imp.canvas
             .set_devices(imp.identity.borrow().as_ref(), &imp.devices.borrow());
         self.refresh_device_texts();
     }
 
-    /// What the tiles, lists and counters show for the devices the canvas
+    /// What the tiles, cards and counters show for the devices the canvas
     /// already has.
     fn refresh_device_texts(&self) {
         let imp = self.imp();
@@ -896,13 +1074,9 @@ impl MainWindow {
         if let Some(tile) = imp.canvas.host_tile() {
             imp.radar.set_anchor(&tile);
         }
-        imp.arrange_hint.set_visible(devices.iter().any(on_canvas));
 
-        self.refresh_waiting(&devices, &names);
-        self.refresh_approvals(&devices, &names);
-        // `get_visible`: `is_visible` is always false inside a hidden parent.
-        imp.pending_scroller
-            .set_visible(imp.approval_box.get_visible() || imp.waiting_list.get_visible());
+        self.refresh_pending(&devices, &names);
+        self.refresh_arrange_hint();
 
         let n = connected_count(&devices);
         imp.connected_label
@@ -911,144 +1085,672 @@ impl MainWindow {
         self.refresh_discovery();
     }
 
-    /// The tiles of computers that have not accepted yet, below the canvas.
-    fn refresh_waiting(&self, devices: &[TileData], names: &[String]) {
-        let list = &self.imp().waiting_list;
-        while let Some(child) = list.first_child() {
-            list.remove(&child);
+    // ---- Computers waiting to be added (feature 013) ----
+
+    fn setup_pending(&self) {
+        let imp = self.imp();
+        // Cards stay where they are across device lists; only their rank
+        // changes.
+        imp.pending_cards.set_sort_func(|a, b| {
+            let rank = |child: &gtk::FlowBoxChild| {
+                child
+                    .downcast_ref::<PendingCard>()
+                    .map_or(u32::MAX, PendingCard::rank)
+            };
+            rank(a).cmp(&rank(b)).into()
+        });
+        imp.guide_pointer.set_draw_func(draw_pointer);
+
+        // Esc lets go of a dragged card, wherever the keyboard focus is.
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key == gdk::Key::Escape && window.cancel_pending_drag() {
+                    glib::Propagation::Stop
+                } else {
+                    glib::Propagation::Proceed
+                }
+            }
+        ));
+        self.add_controller(keys);
+
+        // The guide makes way for whatever the user does on the canvas.
+        // Only watches: the press goes on to the canvas and its tiles.
+        let press = gtk::GestureClick::new();
+        press.set_button(0);
+        press.set_propagation_phase(gtk::PropagationPhase::Capture);
+        press.connect_pressed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, _, _, _| window.guide_cancel()
+        ));
+        imp.canvas_area.add_controller(press);
+        imp.canvas.connect_hint_withdrawn(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_| window.guide_cancel()
+        ));
+        // A new card that turned up while a tile was held or dragged still
+        // gets its guide.
+        imp.canvas.connect_press_ended(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_| window.guide_resume()
+        ));
+    }
+
+    fn new_card(&self, fingerprint: &str) -> PendingCard {
+        let card = PendingCard::new(fingerprint);
+        card.connect_drag_begin(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |card| window.pending_drag_begin(card)
+        ));
+        card.connect_drag_update(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |card, x, y| window.pending_drag_update(card, (x, y))
+        ));
+        card.connect_drag_end(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |card, cancelled| window.pending_drag_end(card, cancelled)
+        ));
+        card.connect_admit(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |card| {
+                let fingerprint = card.fingerprint();
+                window.answer_card(
+                    &fingerprint,
+                    FrontendRequest::AllowDevice(fingerprint.clone()),
+                )
+            }
+        ));
+        card.connect_dismiss(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |card| {
+                let fingerprint = card.fingerprint();
+                window.answer_card(
+                    &fingerprint,
+                    FrontendRequest::IgnoreDevice(fingerprint.clone()),
+                )
+            }
+        ));
+        card.connect_hover(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_, inside| window.card_hover(inside)
+        ));
+        card.connect_engaged(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_| window.guide_cancel()
+        ));
+        card
+    }
+
+    /// The card of the computer with this fingerprint.
+    #[doc(hidden)]
+    pub fn pending_card(&self, fingerprint: &str) -> Option<PendingCard> {
+        let cards = self.imp().cards.borrow();
+        cards
+            .iter()
+            .find(|c| c.fingerprint() == fingerprint)
+            .cloned()
+    }
+
+    /// One card per computer waiting to be added. A card is only removed
+    /// when the daemon's next list no longer has the computer; after a
+    /// request it just goes grey. Cards are kept, not rebuilt, so a drag or
+    /// an open menu survives a new list.
+    fn refresh_pending(&self, devices: &[TileData], names: &[String]) {
+        let imp = self.imp();
+        let mut waiting = Vec::new();
+        // Only a host adds computers; a list left over from being one does
+        // not count.
+        if imp.role.get() == Role::Host {
+            for idx in awaiting_approval(devices) {
+                match &devices[idx].fingerprint {
+                    Some(fingerprint) => waiting.push((idx, fingerprint.clone())),
+                    None => {
+                        log::warn!("main window: computer waiting to be added has no fingerprint")
+                    }
+                }
+            }
         }
-        let waiting = waiting_below(devices);
-        for idx in &waiting {
+        imp.answered
+            .borrow_mut()
+            .retain(|fp, _| waiting.iter().any(|(_, w)| w == fp));
+
+        let shown: Vec<String> = imp.cards.borrow().iter().map(|c| c.fingerprint()).collect();
+        let wanted: Vec<&String> = waiting.iter().map(|(_, fp)| fp).collect();
+        let changed = shown.iter().collect::<Vec<_>>() != wanted;
+        if changed {
+            // The guide starts from a card that may be gone or moved.
+            self.guide_cancel();
+        }
+
+        // Computers that left; a drag of one ends here.
+        let gone: Vec<PendingCard> = {
+            let cards = imp.cards.borrow();
+            cards
+                .iter()
+                .filter(|c| !wanted.contains(&&c.fingerprint()))
+                .cloned()
+                .collect()
+        };
+        for card in gone {
+            if card.is_dragging() {
+                card.cancel_drag();
+                self.stop_ghost_return();
+            }
+            imp.cards.borrow_mut().retain(|c| c != &card);
+            imp.pending_cards.remove(&card);
+        }
+
+        let now = Instant::now();
+        let mut added = false;
+        for (rank, (idx, fingerprint)) in waiting.iter().enumerate() {
             let data = &devices[*idx];
-            let tile = DeviceTile::new(TileVariant::Compact);
-            tile.set_info(&TileInfo {
-                seed: color_seed(data.fingerprint.as_deref(), data.handle, &data.name),
+            let card = match self.pending_card(fingerprint) {
+                Some(card) => card,
+                None => {
+                    let card = self.new_card(fingerprint);
+                    imp.pending_cards.insert(&card, -1);
+                    imp.cards.borrow_mut().push(card.clone());
+                    added = true;
+                    card
+                }
+            };
+            card.set_rank(rank as u32);
+            // The wallpaper is the blurred one the computer announces; the
+            // real picture only comes once it is added.
+            card.set_info(&TileInfo {
+                seed: color_seed(Some(fingerprint), data.handle, &data.name),
                 name: names[idx + 1].clone(),
                 subtitle: device_tile::subtitle(data.os, data.address),
                 status: Some(data.status),
                 wallpaper: data.wallpaper.clone(),
                 ..TileInfo::default()
             });
-            list.insert(&tile, -1);
+            let sent_at = imp.answered.borrow().get(fingerprint).copied();
+            card.set_busy(!approval_clickable(sent_at, now));
         }
-        // Empty columns would push the tiles off centre.
-        list.set_max_children_per_line(waiting.len().clamp(1, 4) as u32);
-        list.set_visible(!waiting.is_empty());
+        imp.cards.borrow_mut().sort_by_key(PendingCard::rank);
+        imp.pending_cards.invalidate_sort();
+        imp.pending_scroller.set_visible(!waiting.is_empty());
+
+        if waiting.is_empty() {
+            imp.guide_due.set(false);
+        } else if added {
+            imp.guide_due.set(true);
+        }
+        // Also when a card left while a new one still waits for its guide.
+        if changed && imp.guide_due.get() {
+            self.guide_schedule(GuideTrigger::NewCard);
+        }
     }
 
-    /// The "new computers found" section: one row per computer waiting for
-    /// the user's decision. A row is only removed when the daemon's next
-    /// list no longer has it; after a click its buttons just go grey.
-    fn refresh_approvals(&self, devices: &[TileData], names: &[String]) {
+    /// The line under the canvas: how to arrange, or what letting go of the
+    /// dragged card will do.
+    fn refresh_arrange_hint(&self) {
         let imp = self.imp();
-        while let Some(child) = imp.approval_list.first_child() {
-            imp.approval_list.remove(&child);
-        }
-        let mut waiting = Vec::new();
-        for idx in awaiting_approval(devices) {
-            match &devices[idx].fingerprint {
-                Some(fingerprint) => waiting.push((idx, fingerprint.clone())),
-                None => log::warn!("main window: computer waiting for approval has no fingerprint"),
-            }
-        }
-        imp.answered
-            .borrow_mut()
-            .retain(|fp, _| waiting.iter().any(|(_, w)| w == fp));
-        let now = Instant::now();
-        for (idx, fingerprint) in &waiting {
-            let data = &devices[*idx];
-            let clicked_at = imp.answered.borrow().get(fingerprint).copied();
-            let sensitive = approval_clickable(clicked_at, now);
-            let row = self.approval_row(data, &names[idx + 1], fingerprint, sensitive);
-            imp.approval_list.append(&row);
-        }
-        imp.approval_box.set_visible(!waiting.is_empty());
+        let hint = match imp.pending_drag.borrow().as_ref() {
+            None => ArrangeHint::Idle,
+            Some(drag) if drag.over => ArrangeHint::OverCanvas,
+            Some(_) => ArrangeHint::Dragging,
+        };
+        imp.arrange_hint.set_text(&tr!(arrange_hint_key(hint)));
+        // Also with nothing but cards, so that the line does not appear,
+        // and push the cards down, the moment one is dragged.
+        let shown = imp.devices.borrow().iter().any(on_canvas) || !imp.cards.borrow().is_empty();
+        imp.arrange_hint.set_visible(shown);
     }
 
-    fn approval_row(
-        &self,
-        data: &TileData,
-        name: &str,
-        fingerprint: &str,
-        sensitive: bool,
-    ) -> gtk::Box {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("approval-row");
-        let dot = DeviceTile::new(TileVariant::Swatch);
-        dot.set_info(&TileInfo {
-            seed: color_seed(Some(fingerprint), data.handle, &data.name),
-            ..TileInfo::default()
-        });
-        dot.set_valign(gtk::Align::Center);
-        row.append(&dot);
-        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        text.set_hexpand(true);
-        text.set_valign(gtk::Align::Center);
-        let title = gtk::Label::new(Some(name));
-        title.set_xalign(0.0);
-        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        text.append(&title);
-        let sub = device_tile::subtitle(data.os, data.address);
-        if !sub.is_empty() {
-            let sub = gtk::Label::new(Some(&sub));
-            sub.set_xalign(0.0);
-            sub.add_css_class("caption");
-            sub.add_css_class("dim-label");
-            text.append(&sub);
-        }
-        row.append(&text);
-        let ignore = gtk::Button::with_label(&tr!("host-approval-ignore"));
-        let allow = gtk::Button::with_label(&tr!("host-approval-allow"));
-        allow.add_css_class("suggested-action");
-        for (button, allow_it) in [(&ignore, false), (&allow, true)] {
-            button.set_valign(gtk::Align::Center);
-            button.set_sensitive(sensitive);
-            let fingerprint = fingerprint.to_owned();
-            // Weak: the two buttons must not keep each other alive, or a
-            // row removed by `refresh_approvals` would never be freed.
-            button.connect_clicked(glib::clone!(
-                #[weak(rename_to = window)]
-                self,
-                #[weak]
-                ignore,
-                #[weak]
-                allow,
-                move |_| {
-                    // Grey the row out in place; it is not rebuilt inside
-                    // its own click handler.
-                    ignore.set_sensitive(false);
-                    allow.set_sensitive(false);
-                    window.answer_approval(&fingerprint, allow_it)
-                }
-            ));
-            row.append(button);
-        }
-        row
-    }
-
-    /// Allow (Q14) or ignore (Q15) a computer. The row stays until the
-    /// daemon sends a new list; the buttons are grey for
-    /// [`APPROVAL_GREY_TIME`], then the row is redrawn from the last list
-    /// so a request the daemon dropped can be repeated.
-    fn answer_approval(&self, fingerprint: &str, allow: bool) {
+    /// Send `request` about a waiting computer (Q14, Q15, Q17). Its card
+    /// stays until the daemon sends a new list; it is grey for
+    /// [`APPROVAL_GREY_TIME`], then usable again so that a request the
+    /// daemon dropped can be repeated.
+    fn answer_card(&self, fingerprint: &str, request: FrontendRequest) {
         self.imp()
             .answered
             .borrow_mut()
             .insert(fingerprint.to_owned(), Instant::now());
+        if let Some(card) = self.pending_card(fingerprint) {
+            card.set_busy(true);
+        }
         // A little late, so the elapsed time is surely past the limit.
         glib::timeout_add_local_once(
             APPROVAL_GREY_TIME + Duration::from_millis(100),
             glib::clone!(
                 #[weak(rename_to = window)]
                 self,
-                move || window.refresh_devices()
+                move || window.refresh_device_texts()
             ),
         );
-        self.send(if allow {
-            FrontendRequest::AllowDevice(fingerprint.to_owned())
+        self.send(request);
+    }
+
+    // ---- Dragging a card onto the canvas ----
+
+    fn pending_drag_begin(&self, card: &PendingCard) {
+        let imp = self.imp();
+        self.guide_cancel();
+        self.stop_ghost_return();
+        let fingerprint = card.fingerprint();
+        let key = imp
+            .devices
+            .borrow()
+            .iter()
+            .find(|d| {
+                d.status == DeviceStatus::WaitingApproval
+                    && d.fingerprint.as_deref() == Some(fingerprint.as_str())
+            })
+            .map(|d| d.key.clone());
+        let Some(key) = key else {
+            card.cancel_drag();
+            return;
+        };
+        imp.pending_drag.replace(Some(PendingDrag {
+            fingerprint,
+            key,
+            over: false,
+        }));
+        imp.drag_ghost.set_info(&card.info());
+        imp.canvas_area.add_css_class("accepting");
+        self.refresh_arrange_hint();
+    }
+
+    /// The pointer is at `at` in the card's coordinates.
+    fn pending_drag_update(&self, card: &PendingCard, at: (f64, f64)) {
+        let imp = self.imp();
+        let Some(drag) = imp.pending_drag.borrow().clone() else {
+            return;
+        };
+        let at = graphene::Point::new(at.0 as f32, at.1 as f32);
+        let on_canvas = card
+            .compute_point(&*imp.canvas, &at)
+            .map(|p| (f64::from(p.x()), f64::from(p.y())));
+        // The canvas decides whether the pointer is over it.
+        let over = imp.canvas.guest_motion(&drag.key, on_canvas).is_some();
+        if over != drag.over {
+            if let Some(drag) = imp.pending_drag.borrow_mut().as_mut() {
+                drag.over = over;
+            }
+            self.refresh_arrange_hint();
+        }
+
+        let Some(on_layer) = card.compute_point(&*imp.drag_layer, &at) else {
+            return;
+        };
+        // The pressed point of the picture stays under the pointer. Over
+        // the canvas the picture is as big as the tile it becomes.
+        let (gx, gy) = card.grab_point().unwrap_or_default();
+        let anchor = card
+            .compute_point(&card.tile(), &graphene::Point::new(gx as f32, gy as f32))
+            .map_or((gx, gy), |p| (f64::from(p.x()), f64::from(p.y())));
+        let scale = if over { imp.canvas.view_scale() } else { 1.0 };
+        let at = (f64::from(on_layer.x()), f64::from(on_layer.y()));
+        imp.ghost_at.set(GhostPlace { at, scale, anchor });
+        self.place_on_layer(&*imp.drag_ghost, at, scale, anchor);
+        imp.drag_ghost.set_opacity(1.0);
+        imp.drag_ghost.set_visible(true);
+    }
+
+    /// Let go on the canvas: ask the daemon to add the computer there
+    /// (Q17). Anywhere else, or abandoned: nothing happens.
+    fn pending_drag_end(&self, card: &PendingCard, cancelled: bool) {
+        let imp = self.imp();
+        let Some(drag) = imp.pending_drag.take() else {
+            return;
+        };
+        imp.canvas_area.remove_css_class("accepting");
+        let target = if cancelled {
+            imp.canvas.guest_cancel();
+            None
         } else {
-            FrontendRequest::IgnoreDevice(fingerprint.to_owned())
+            imp.canvas.guest_drop()
+        };
+        self.refresh_arrange_hint();
+        match target {
+            Some(target) => {
+                imp.drag_ghost.set_visible(false);
+                // The user knows how now; the guide has done its job.
+                imp.guide_taught.set(true);
+                self.answer_card(
+                    &drag.fingerprint,
+                    FrontendRequest::AllowDeviceAt {
+                        fingerprint: drag.fingerprint.clone(),
+                        cell: target.cell,
+                        push: target.push,
+                    },
+                );
+            }
+            None => {
+                self.return_ghost(card);
+                if imp.guide_due.get() {
+                    self.guide_schedule(GuideTrigger::NewCard);
+                }
+            }
+        }
+    }
+
+    /// Abandon the drag of a card, if there is one (Esc, the window went
+    /// away). Returns whether there was.
+    pub(crate) fn cancel_pending_drag(&self) -> bool {
+        let fingerprint = {
+            let drag = self.imp().pending_drag.borrow();
+            drag.as_ref().map(|d| d.fingerprint.clone())
+        };
+        match fingerprint.and_then(|fp| self.pending_card(&fp)) {
+            Some(card) => {
+                card.cancel_drag();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Put `widget`, a child of the layer above the host screen, so that
+    /// its point `anchor` is at `at`, drawn at `scale`.
+    fn place_on_layer(
+        &self,
+        widget: &impl IsA<gtk::Widget>,
+        at: (f64, f64),
+        scale: f64,
+        anchor: (f64, f64),
+    ) {
+        let transform = gsk::Transform::new()
+            .translate(&graphene::Point::new(at.0 as f32, at.1 as f32))
+            .scale(scale as f32, scale as f32)
+            .translate(&graphene::Point::new(-anchor.0 as f32, -anchor.1 as f32));
+        self.imp()
+            .drag_layer
+            .set_child_transform(widget, Some(&transform));
+    }
+
+    /// The dragged card's picture flies back to its card, then goes.
+    fn return_ghost(&self, card: &PendingCard) {
+        let imp = self.imp();
+        if !imp.drag_ghost.get_visible() {
+            return;
+        }
+        let GhostPlace {
+            at: from,
+            scale,
+            anchor,
+        } = imp.ghost_at.get();
+        let home = card
+            .tile()
+            .compute_point(
+                &*imp.drag_layer,
+                &graphene::Point::new(anchor.0 as f32, anchor.1 as f32),
+            )
+            .map(|p| (f64::from(p.x()), f64::from(p.y())));
+        let Some(home) = home else {
+            imp.drag_ghost.set_visible(false);
+            return;
+        };
+        let target = adw::CallbackAnimationTarget::new(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |t| {
+                let at = (lerp(from.0, home.0, t), lerp(from.1, home.1, t));
+                let ghost = &window.imp().drag_ghost;
+                window.place_on_layer(&**ghost, at, lerp(scale, 1.0, t), anchor);
+                ghost.set_opacity(lerp(1.0, 0.4, t));
+            }
+        ));
+        // libadwaita jumps to the end when animations are off or the
+        // window is not on screen.
+        let animation =
+            adw::TimedAnimation::new(&*imp.drag_ghost, 0.0, 1.0, GHOST_RETURN_MS, target);
+        animation.connect_done(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |animation| {
+                let imp = window.imp();
+                let current = imp.ghost_return.borrow().clone();
+                if current.as_ref() == Some(animation) {
+                    imp.ghost_return.take();
+                    imp.drag_ghost.set_visible(false);
+                }
+            }
+        ));
+        imp.ghost_return.replace(Some(animation.clone()));
+        animation.play();
+    }
+
+    fn stop_ghost_return(&self) {
+        let imp = self.imp();
+        if let Some(animation) = imp.ghost_return.take() {
+            animation.pause();
+        }
+        imp.drag_ghost.set_visible(false);
+    }
+
+    // ---- The guide animation ----
+
+    fn guide_state(&self) -> GuideState {
+        let imp = self.imp();
+        let cards = imp.cards.borrow();
+        GuideState {
+            cards: cards.iter().filter(|c| !c.is_busy()).count(),
+            dragging: imp.pending_drag.borrow().is_some()
+                || cards.iter().any(|c| c.grab_point().is_some())
+                || imp.canvas.is_pressed(),
+            menu_open: cards.iter().any(PendingCard::is_menu_open),
+            visible: imp.guide_manual.get() || self.is_mapped(),
+            playing: imp.guide.borrow().is_some(),
+            taught: imp.guide_taught.get(),
+            animations: self.settings().is_gtk_enable_animations(),
+        }
+    }
+
+    /// Play the guide after the delay that goes with `trigger`, if it still
+    /// applies then.
+    fn guide_schedule(&self, trigger: GuideTrigger) {
+        let imp = self.imp();
+        self.guide_unschedule();
+        let source = (!imp.guide_manual.get()).then(|| {
+            let delay = match trigger {
+                GuideTrigger::NewCard => GUIDE_START_DELAY,
+                GuideTrigger::Dwell => GUIDE_DWELL,
+            };
+            glib::timeout_add_local_once(
+                delay,
+                glib::clone!(
+                    #[weak(rename_to = window)]
+                    self,
+                    move || {
+                        // The source is gone once this returns: forget it
+                        // before anything could try to remove it.
+                        window.imp().guide_wait.take();
+                        window.guide_try(trigger);
+                    }
+                ),
+            )
         });
+        imp.guide_wait.replace(Some(GuideWait { trigger, source }));
+    }
+
+    fn guide_unschedule(&self) {
+        if let Some(source) = self.imp().guide_wait.take().and_then(|w| w.source) {
+            source.remove();
+        }
+    }
+
+    fn guide_try(&self, trigger: GuideTrigger) {
+        let imp = self.imp();
+        match guide_plan(trigger, self.guide_state()) {
+            GuidePlan::Nothing => {}
+            GuidePlan::Play(rounds) => self.guide_play(rounds),
+            GuidePlan::StaticHint => {
+                imp.guide_static.set(imp.canvas.guest_hint(true).is_some());
+            }
+        }
+    }
+
+    /// A see-through copy of the first card travels to where the computer
+    /// would land (the canvas marks the cell), `rounds` times. Nothing is
+    /// asked of the daemon and nothing on the canvas moves.
+    fn guide_play(&self, rounds: u32) {
+        let imp = self.imp();
+        let first = imp.cards.borrow().iter().find(|c| !c.is_busy()).cloned();
+        let Some(card) = first else { return };
+        imp.guide_tile.set_info(&card.info());
+        let animation = (!imp.guide_manual.get()).then(|| {
+            let target = adw::CallbackAnimationTarget::new(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |value| window.guide_show(value)
+            ));
+            let animation = adw::TimedAnimation::new(
+                &*imp.drag_layer,
+                0.0,
+                f64::from(rounds),
+                GUIDE_ROUND_MS * rounds,
+                target,
+            );
+            // Each round has its own easing, see `guide_frame`.
+            animation.set_easing(adw::Easing::Linear);
+            animation.connect_done(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |animation| {
+                    let current = window.imp().guide.borrow().clone();
+                    if current.and_then(|g| g.animation).as_ref() == Some(animation) {
+                        window.guide_stop();
+                    }
+                }
+            ));
+            animation
+        });
+        imp.guide.replace(Some(Guide {
+            fingerprint: card.fingerprint(),
+            rounds,
+            animation: animation.clone(),
+        }));
+        self.guide_show(0.0);
+        // The canvas may have refused its dashed box, which stops the guide
+        // (`guide_show`): a new card's guide is still owed then.
+        if imp.guide.borrow().is_none() {
+            return;
+        }
+        imp.guide_due.set(false);
+        if let Some(animation) = animation {
+            animation.play();
+        }
+    }
+
+    /// Draw the guide `value` rounds in. Where it starts and where it lands
+    /// are looked up every time: the window may be resized meanwhile.
+    fn guide_show(&self, value: f64) {
+        let imp = self.imp();
+        let Some(guide) = imp.guide.borrow().clone() else {
+            return;
+        };
+        if value >= f64::from(guide.rounds) {
+            // The animation says so itself (`done`); an example does not.
+            if guide.animation.is_none() {
+                self.guide_stop();
+            }
+            return;
+        }
+        let card = self.pending_card(&guide.fingerprint);
+        let (Some(card), Some((x, y, canvas_scale))) = (card, imp.canvas.guest_hint(true)) else {
+            self.guide_stop();
+            return;
+        };
+        let tile = card.tile();
+        let size = |got: i32, natural: f64| if got > 0 { f64::from(got) } else { natural };
+        let (w, h) = (
+            size(tile.width(), crate::arrangement_canvas::TILE_SIZE.0),
+            size(tile.height(), crate::arrangement_canvas::TILE_SIZE.1),
+        );
+        let centre = (w / 2.0, h / 2.0);
+        let from = tile.compute_point(
+            &*imp.drag_layer,
+            &graphene::Point::new(centre.0 as f32, centre.1 as f32),
+        );
+        let to = imp
+            .canvas
+            .compute_point(&*imp.drag_layer, &graphene::Point::new(x as f32, y as f32));
+        let (Some(from), Some(to)) = (from, to) else {
+            self.guide_stop();
+            return;
+        };
+
+        let frame = guide_frame(value.fract());
+        let at = (
+            lerp(f64::from(from.x()), f64::from(to.x()), frame.travel),
+            lerp(f64::from(from.y()), f64::from(to.y()), frame.travel) - 8.0 * frame.lift,
+        );
+        let scale = lerp(1.0, canvas_scale, frame.travel) * (1.0 + 0.04 * frame.lift);
+        self.place_on_layer(&*imp.guide_tile, at, scale, centre);
+        imp.guide_tile.set_opacity(frame.opacity);
+        imp.guide_tile.set_visible(true);
+        // The arrow's tip sits a little right of and below the centre, as
+        // if it held the card there.
+        self.place_on_layer(&*imp.guide_pointer, at, scale, (-4.0, -4.0));
+        imp.guide_pointer
+            .set_opacity((frame.opacity / GUIDE_OPACITY).clamp(0.0, 1.0));
+        imp.guide_pointer.set_visible(true);
+    }
+
+    /// Take the guide's picture and the dashed box away, now.
+    fn guide_stop(&self) {
+        let imp = self.imp();
+        if let Some(animation) = imp.guide.take().and_then(|g| g.animation) {
+            animation.pause();
+        }
+        imp.guide_tile.set_visible(false);
+        imp.guide_pointer.set_visible(false);
+        imp.guide_static.set(false);
+        imp.canvas.guest_hint(false);
+    }
+
+    /// The user does something, or what the guide shows is no longer true:
+    /// stop it, and do not start one that was about to.
+    pub(crate) fn guide_cancel(&self) {
+        self.guide_unschedule();
+        self.guide_stop();
+    }
+
+    /// The window is on screen (again), or the canvas is no longer pressed:
+    /// a new card still gets its guide.
+    pub(crate) fn guide_resume(&self) {
+        if self.imp().guide_due.get() {
+            self.guide_schedule(GuideTrigger::NewCard);
+        }
+    }
+
+    /// The pointer came onto a card or left it. Resting on it plays the
+    /// guide once more; with animations off it shows the dashed box for as
+    /// long as the pointer stays.
+    fn card_hover(&self, inside: bool) {
+        let imp = self.imp();
+        let waiting = imp.guide_wait.borrow().as_ref().map(|w| w.trigger);
+        if inside {
+            // A new card's guide is about to play anyway.
+            if waiting != Some(GuideTrigger::NewCard) {
+                self.guide_schedule(GuideTrigger::Dwell);
+            }
+            return;
+        }
+        if waiting == Some(GuideTrigger::Dwell) {
+            self.guide_unschedule();
+        }
+        if imp.guide_static.replace(false) {
+            imp.canvas.guest_hint(false);
+        }
     }
 
     fn handle_of(&self, key: &str) -> Option<u64> {
@@ -1296,6 +1998,93 @@ impl MainWindow {
         self.imp().canvas.get()
     }
 
+    /// The cards of the computers waiting to be added, in the order shown.
+    #[doc(hidden)]
+    pub fn pending_cards(&self) -> Vec<PendingCard> {
+        self.imp().cards.borrow().clone()
+    }
+
+    /// The host screen with the layer above it: what an example lays out
+    /// by hand to drive a drag in a window that is never shown.
+    #[doc(hidden)]
+    pub fn host_screen(&self) -> gtk::Widget {
+        self.imp().host_overlay.get().upcast()
+    }
+
+    /// The picture that follows the pointer while a card is dragged.
+    #[doc(hidden)]
+    pub fn drag_picture(&self) -> DeviceTile {
+        self.imp().drag_ghost.get()
+    }
+
+    /// The guide's picture: the card's copy and the pointer on it.
+    #[doc(hidden)]
+    pub fn guide_picture(&self) -> (DeviceTile, gtk::Widget) {
+        let imp = self.imp();
+        (imp.guide_tile.get(), imp.guide_pointer.get().upcast())
+    }
+
+    /// What the line under the canvas says right now.
+    #[doc(hidden)]
+    pub fn arrange_hint_text(&self) -> String {
+        self.imp().arrange_hint.text().into()
+    }
+
+    /// Examples drive the guide by hand: the window counts as on screen, a
+    /// guide that would start after a delay waits for [`Self::guide_fire`]
+    /// instead, and one that plays stands still until [`Self::guide_seek`].
+    /// The product uses timers and `adw::TimedAnimation` for the same steps.
+    #[doc(hidden)]
+    pub fn set_guide_manual(&self, manual: bool) {
+        self.guide_cancel();
+        self.imp().guide_manual.set(manual);
+    }
+
+    /// The guide that is waiting for its delay to pass.
+    #[doc(hidden)]
+    pub fn guide_waiting(&self) -> Option<GuideTrigger> {
+        self.imp().guide_wait.borrow().as_ref().map(|w| w.trigger)
+    }
+
+    /// The delay passed. Returns whether a guide was waiting.
+    #[doc(hidden)]
+    pub fn guide_fire(&self) -> bool {
+        let Some(wait) = self.imp().guide_wait.take() else {
+            return false;
+        };
+        if let Some(source) = wait.source {
+            source.remove();
+        }
+        self.guide_try(wait.trigger);
+        true
+    }
+
+    /// How many rounds the guide that plays right now has.
+    #[doc(hidden)]
+    pub fn guide_rounds(&self) -> Option<u32> {
+        self.imp().guide.borrow().as_ref().map(|g| g.rounds)
+    }
+
+    /// Show the guide `value` rounds in (0.5 is the middle of the first
+    /// round); at its number of rounds it ends.
+    #[doc(hidden)]
+    pub fn guide_seek(&self, value: f64) {
+        self.guide_show(value);
+    }
+
+    /// Whether the dashed box is shown in place of the guide (animations
+    /// are off and the pointer rests on a card).
+    #[doc(hidden)]
+    pub fn guide_static_hint(&self) -> bool {
+        self.imp().guide_static.get()
+    }
+
+    /// Whether a computer was dragged in since the program started.
+    #[doc(hidden)]
+    pub fn guide_taught(&self) -> bool {
+        self.imp().guide_taught.get()
+    }
+
     /// Open the menu of the tile with this key once the window is shown.
     #[doc(hidden)]
     pub fn popup_device_menu_when_shown(&self, key: &str) {
@@ -1369,6 +2158,49 @@ fn canvas_tile(item: &CanvasItem, name: String) -> (TileInfo, TileMenu) {
             },
         ),
     }
+}
+
+/// The guide's pointer: the usual arrow, white with a dark outline so it
+/// shows on any wallpaper.
+fn draw_pointer(_: &gtk::DrawingArea, cr: &gtk::cairo::Context, width: i32, height: i32) {
+    const OUTLINE: [(f64, f64); 7] = [
+        (5.0, 2.0),
+        (5.0, 19.0),
+        (9.6, 14.9),
+        (12.6, 21.6),
+        (15.4, 20.3),
+        (12.5, 13.8),
+        (18.6, 13.4),
+    ];
+    let scale = f64::from(width.min(height)) / 24.0;
+    cr.scale(scale, scale);
+    let trace = |dy: f64| {
+        cr.new_path();
+        for (i, (x, y)) in OUTLINE.iter().enumerate() {
+            if i == 0 {
+                cr.move_to(*x, *y + dy);
+            } else {
+                cr.line_to(*x, *y + dy);
+            }
+        }
+        cr.close_path();
+    };
+    cr.set_line_join(gtk::cairo::LineJoin::Round);
+    // A soft shadow below, then the arrow. Drawing errors only leave the
+    // arrow out.
+    trace(1.4);
+    cr.set_source_rgba(0.0, 0.0, 0.0, 0.3);
+    let _ = cr.fill();
+    trace(0.0);
+    cr.set_source_rgb(1.0, 1.0, 1.0);
+    let _ = cr.fill_preserve();
+    cr.set_source_rgb(0.07, 0.07, 0.07);
+    cr.set_line_width(1.4);
+    let _ = cr.stroke();
+}
+
+fn lerp(from: f64, to: f64, t: f64) -> f64 {
+    from + (to - from) * t
 }
 
 /// Text key of the question on a confirm card.
@@ -1487,7 +2319,7 @@ mod tests {
     }
 
     #[test]
-    fn computers_without_a_cell_are_listed_below_the_canvas() {
+    fn only_computers_waiting_to_be_added_get_a_card() {
         let tiles = vec![
             tile("a", Some((1, 0)), DeviceStatus::Connected),
             tile("b", None, DeviceStatus::WaitingApproval),
@@ -1496,10 +2328,141 @@ mod tests {
             tile("e", None, DeviceStatus::WaitingApproval),
         ];
         assert_eq!(awaiting_approval(&tiles), vec![1, 4]);
-        assert_eq!(waiting_below(&tiles), vec![2]);
-        // Nobody is lost and nobody shown twice.
-        let on = tiles.iter().filter(|t| on_canvas(t)).count();
-        assert_eq!(on + 2 + 1, tiles.len());
+        // One that has not accepted yet is neither a card nor a tile.
+        let hidden: Vec<&str> = tiles
+            .iter()
+            .enumerate()
+            .filter(|(idx, t)| !on_canvas(t) && !awaiting_approval(&tiles).contains(idx))
+            .map(|(_, t)| t.key.as_str())
+            .collect();
+        assert_eq!(hidden, ["c"]);
+    }
+
+    #[test]
+    fn the_line_under_the_canvas_follows_the_drag() {
+        assert_eq!(arrange_hint_key(ArrangeHint::Idle), "arrange-hint");
+        assert_eq!(
+            arrange_hint_key(ArrangeHint::Dragging),
+            "host-pending-drag-hint"
+        );
+        assert_eq!(
+            arrange_hint_key(ArrangeHint::OverCanvas),
+            "host-pending-drop-hint"
+        );
+    }
+
+    fn guide_ready() -> GuideState {
+        GuideState {
+            cards: 1,
+            dragging: false,
+            menu_open: false,
+            visible: true,
+            playing: false,
+            taught: false,
+            animations: true,
+        }
+    }
+
+    #[test]
+    fn guide_plays_three_rounds_for_a_new_card_and_one_for_a_resting_pointer() {
+        use GuideTrigger::*;
+        assert_eq!(guide_plan(NewCard, guide_ready()), GuidePlan::Play(3));
+        assert_eq!(guide_plan(Dwell, guide_ready()), GuidePlan::Play(1));
+        assert_eq!(GUIDE_ROUNDS, 3);
+    }
+
+    #[test]
+    fn guide_never_plays_over_what_the_user_is_doing() {
+        use GuideTrigger::*;
+        let ready = guide_ready();
+        for state in [
+            GuideState { cards: 0, ..ready },
+            GuideState {
+                dragging: true,
+                ..ready
+            },
+            GuideState {
+                menu_open: true,
+                ..ready
+            },
+            GuideState {
+                visible: false,
+                ..ready
+            },
+            GuideState {
+                playing: true,
+                ..ready
+            },
+        ] {
+            for trigger in [NewCard, Dwell] {
+                assert_eq!(guide_plan(trigger, state), GuidePlan::Nothing, "{state:?}");
+                // Nor the dashed box alone.
+                let still = GuideState {
+                    animations: false,
+                    ..state
+                };
+                assert_eq!(guide_plan(trigger, still), GuidePlan::Nothing, "{still:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn guide_is_over_once_a_computer_was_dragged_in() {
+        use GuideTrigger::*;
+        let taught = GuideState {
+            taught: true,
+            ..guide_ready()
+        };
+        assert_eq!(guide_plan(NewCard, taught), GuidePlan::Nothing);
+        assert_eq!(guide_plan(Dwell, taught), GuidePlan::Nothing);
+    }
+
+    #[test]
+    fn without_animations_only_the_dashed_box_shows_under_a_resting_pointer() {
+        use GuideTrigger::*;
+        let still = GuideState {
+            animations: false,
+            ..guide_ready()
+        };
+        assert_eq!(guide_plan(NewCard, still), GuidePlan::Nothing);
+        assert_eq!(guide_plan(Dwell, still), GuidePlan::StaticHint);
+        // Nothing moves there, so it stays a help after the first drag.
+        let taught = GuideState {
+            taught: true,
+            ..still
+        };
+        assert_eq!(guide_plan(Dwell, taught), GuidePlan::StaticHint);
+    }
+
+    #[test]
+    fn a_guide_round_rises_travels_rests_and_fades() {
+        let start = guide_frame(0.0);
+        assert_eq!((start.opacity, start.travel, start.lift), (0.0, 0.0, 0.0));
+        let lifted = guide_frame(0.14);
+        assert!((lifted.opacity - GUIDE_OPACITY).abs() < 1e-9);
+        assert!(lifted.travel == 0.0 && (lifted.lift - 1.0).abs() < 1e-9);
+        let half = guide_frame(0.42);
+        assert!((half.travel - 0.5).abs() < 1e-9 && half.opacity == GUIDE_OPACITY);
+        for t in [0.70, 0.77, 0.84] {
+            let rest = guide_frame(t);
+            assert_eq!(
+                (rest.opacity, rest.travel, rest.lift),
+                (GUIDE_OPACITY, 1.0, 0.0),
+                "{t}"
+            );
+        }
+        let end = guide_frame(1.0);
+        assert_eq!((end.opacity, end.travel), (0.0, 1.0));
+        // Never further than the dashed box, never more solid than allowed,
+        // and it only ever moves towards the box.
+        let mut travelled = 0.0;
+        for step in 0..=200 {
+            let frame = guide_frame(f64::from(step) / 200.0);
+            assert!((0.0..=GUIDE_OPACITY).contains(&frame.opacity));
+            assert!((0.0..=1.0).contains(&frame.travel) && (0.0..=1.0).contains(&frame.lift));
+            assert!(frame.travel >= travelled);
+            travelled = frame.travel;
+        }
     }
 
     #[test]
@@ -1619,7 +2582,7 @@ mod tests {
     }
 
     #[test]
-    fn clicked_row_is_clickable_again_after_the_grey_time() {
+    fn greyed_card_can_be_used_again_after_the_grey_time() {
         let t0 = Instant::now();
         assert!(approval_clickable(None, t0));
         assert!(!approval_clickable(Some(t0), t0));
@@ -1651,14 +2614,14 @@ mod tests {
     }
 
     #[test]
-    fn approval_texts_exist_in_both_languages() {
+    fn pending_texts_exist_in_both_languages() {
         use crate::i18n::{Language, translate_in};
         for lang in [Language::En, Language::ZhHans] {
             for key in [
-                "host-approval-title",
-                "host-approval-explain",
-                "host-approval-allow",
-                "host-approval-ignore",
+                "host-pending-title",
+                "host-pending-drag-hint",
+                "host-pending-drop-hint",
+                "arrange-hint",
                 "controlled-approve-hint",
             ] {
                 assert_ne!(translate_in(lang, key, None), key, "{key}");

@@ -8,8 +8,8 @@ home-status-waiting = Đang chờ máy tính chính…
 home-no-network = Chưa kết nối mạng
 home-discovering = Đang tìm các máy tính ở gần…
 home-found-count = Đã tìm thấy { $n } máy tính
-home-found-awaiting = Đã tìm thấy { $n } máy tính mới đang chờ bạn cho phép
-home-found-some-awaiting = Đã tìm thấy { $n } máy tính mới, { $m } máy đang chờ bạn cho phép
+home-found-awaiting = Đã tìm thấy { $n } máy tính mới; kéo vào phần sắp xếp để thêm
+home-found-some-awaiting = Đã tìm thấy { $n } máy tính mới, { $m } máy đang chờ được thêm
 home-none-new = Không có máy tính mới ở gần
 home-troubleshoot-title = Không tìm thấy máy tính nào khác
 home-troubleshoot-1 = Hãy đảm bảo các máy đó ở cùng mạng với máy tính này
@@ -19,10 +19,12 @@ home-discover-button = Tìm
 
 ## Host screen
 
-host-approval-title = Tìm thấy máy tính mới
-host-approval-explain = Sau khi được cho phép, máy tính đó sẽ nhận thao tác bàn phím và chuột của bạn, đồng thời chia sẻ bảng nhớ tạm và tệp với máy tính này. Chỉ cho phép những máy tính bạn nhận ra.
-host-approval-allow = Cho phép
-host-approval-ignore = Bỏ qua
+host-pending-title = Máy tính đang chờ được thêm
+host-pending-admit = Thêm
+host-pending-dismiss = Không thêm
+host-pending-card-label = { $name }, đang chờ được thêm. Kéo vào phần sắp xếp để thêm, hoặc nhấn Enter để mở menu
+host-pending-drag-hint = Thả vào phần sắp xếp ở trên để thêm; thả ở nơi khác để hủy
+host-pending-drop-hint = Thả để thêm vào chỗ có khung nét đứt
 host-connected-count = { $n } máy đã kết nối
 host-stop = Thôi làm máy tính chính
 host-badge = Máy tính chính
@@ -60,8 +62,8 @@ device-status-offline = Ngoại tuyến
 device-status-disconnected = Đã ngắt kết nối
 device-status-waiting-confirm = Chờ máy kia chấp nhận
 controlled-connecting = Đang chờ máy tính chính kết nối
-controlled-approve-hint = Nếu “{ $name }” hiện lời nhắc, hãy bấm “Cho phép” ở máy đó
-device-status-waiting-approval = Đang chờ bạn cho phép
+controlled-approve-hint = Trên “{ $name }”, hãy kéo máy tính này vào phần sắp xếp
+device-status-waiting-approval = Đang chờ được thêm
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -79,7 +81,7 @@ arrange-remove = Xóa
 arrange-no-room = Không còn chỗ ở phía đó
 arrange-fit = Vừa với cửa sổ
 arrange-remove-title = Xóa “{ $name }”?
-arrange-remove-explain = Máy tính đó sẽ quay về màn hình chính của nó. Sau khi bạn bấm “Tìm”, nó sẽ hiện lại và bạn có thể bấm “Cho phép” để thêm lại.
+arrange-remove-explain = Máy tính đó sẽ quay về màn hình chính của nó. Sau khi bạn bấm “Tìm”, nó sẽ hiện lại và bạn có thể kéo nó vào phần sắp xếp để thêm lại.
 arrange-remove-cancel = Hủy
 device-unreachable = Có máy tính ở giữa đang ngoại tuyến nên con trỏ chưa thể tới được
 

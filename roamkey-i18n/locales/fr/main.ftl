@@ -14,13 +14,13 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-        [one] { $n } nouvel ordinateur trouvé, en attente de votre autorisation
-       *[other] { $n } nouveaux ordinateurs trouvés, en attente de votre autorisation
+        [one] { $n } nouvel ordinateur trouvé ; faites-le glisser dans la disposition pour l’ajouter
+       *[other] { $n } nouveaux ordinateurs trouvés ; faites-les glisser dans la disposition pour les ajouter
     }
 home-found-some-awaiting =
     { $m ->
-        [one] { $n } nouveaux ordinateurs trouvés, dont { $m } en attente de votre autorisation
-       *[other] { $n } nouveaux ordinateurs trouvés, dont { $m } en attente de votre autorisation
+        [one] { $n } nouveaux ordinateurs trouvés, dont { $m } en attente d’ajout
+       *[other] { $n } nouveaux ordinateurs trouvés, dont { $m } en attente d’ajout
     }
 home-none-new = Aucun nouvel ordinateur à proximité
 home-troubleshoot-title = Aucun autre ordinateur trouvé
@@ -31,10 +31,12 @@ home-discover-button = Rechercher
 
 ## Host screen
 
-host-approval-title = Nouveaux ordinateurs trouvés
-host-approval-explain = Une fois autorisé, le nouvel ordinateur reçoit vos saisies au clavier et à la souris, et partage le presse-papiers et les fichiers avec cet ordinateur. N’autorisez que les ordinateurs que vous reconnaissez.
-host-approval-allow = Autoriser
-host-approval-ignore = Ignorer
+host-pending-title = Ordinateurs en attente d’ajout
+host-pending-admit = Ajouter
+host-pending-dismiss = Ne pas ajouter
+host-pending-card-label = { $name }, en attente d’ajout. Faites-le glisser dans la disposition pour l’ajouter, ou appuyez sur Entrée pour ouvrir le menu
+host-pending-drag-hint = Déposez-le sur la disposition ci-dessus pour l’ajouter ; déposez-le ailleurs pour annuler
+host-pending-drop-hint = Relâchez pour l’ajouter à l’emplacement du contour en pointillés
 host-connected-count =
     { $n ->
         [one] { $n } connecté
@@ -76,8 +78,8 @@ device-status-offline = Hors ligne
 device-status-disconnected = Déconnecté
 device-status-waiting-confirm = En attente de son accord
 controlled-connecting = En attente de la connexion de l’ordinateur principal
-controlled-approve-hint = Si « { $name } » affiche une invite, cliquez sur « Autoriser » sur cet ordinateur-là
-device-status-waiting-approval = Attend votre autorisation
+controlled-approve-hint = Sur « { $name } », faites glisser cet ordinateur dans la disposition
+device-status-waiting-approval = En attente d’ajout
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -95,7 +97,7 @@ arrange-remove = Supprimer
 arrange-no-room = Il n’y a pas de place de ce côté
 arrange-fit = Adapter à la fenêtre
 arrange-remove-title = Supprimer « { $name } » ?
-arrange-remove-explain = Il revient à son écran d’accueil. Après un clic sur « Rechercher », il réapparaît et vous pouvez cliquer sur « Autoriser » pour l’ajouter de nouveau.
+arrange-remove-explain = Il revient à son écran d’accueil. Après un clic sur « Rechercher », il réapparaît et vous pouvez le faire glisser dans la disposition pour l’ajouter de nouveau.
 arrange-remove-cancel = Annuler
 device-unreachable = Un ordinateur intermédiaire est hors ligne : celui-ci est injoignable
 

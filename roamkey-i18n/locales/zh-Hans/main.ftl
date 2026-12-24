@@ -12,11 +12,11 @@ home-found-count =
     }
 home-found-awaiting =
     { $n ->
-       *[other] 找到 { $n } 台新电脑，等待你允许
+       *[other] 找到 { $n } 台新电脑，拖到排列里即可接入
     }
 home-found-some-awaiting =
     { $n ->
-       *[other] 找到 { $n } 台新电脑，其中 { $m } 台等待你允许
+       *[other] 找到 { $n } 台新电脑，其中 { $m } 台待接入
     }
 home-none-new = 附近没有新的电脑了
 home-troubleshoot-title = 没有找到其他电脑
@@ -26,10 +26,12 @@ home-troubleshoot-3 = 也可以按 IP 手动添加
 home-discover-button = 发现
 
 ## Host screen
-host-approval-title = 发现了新电脑
-host-approval-explain = 允许后，它可以接收你的键盘和鼠标操作，并与这台电脑互通剪贴板和文件。只允许你认得的电脑。
-host-approval-allow = 允许
-host-approval-ignore = 忽略
+host-pending-title = 待接入的电脑
+host-pending-admit = 接入
+host-pending-dismiss = 不接入
+host-pending-card-label = { $name }，待接入。拖到排列里接入，或按回车打开菜单
+host-pending-drag-hint = 拖到上面的排列里松手即可接入；在别处松手就取消
+host-pending-drop-hint = 松手，就接入并放在虚线框的位置
 host-connected-count = 已连接 { $n } 台
 host-stop = 退出主控端
 host-badge = 主控端
@@ -63,8 +65,8 @@ device-status-offline = 离线
 device-status-disconnected = 已断开
 device-status-waiting-confirm = 等待对方确认
 controlled-connecting = 等待主控端连接
-controlled-approve-hint = 如果“{ $name }”上出现了提示，请点“允许”
-device-status-waiting-approval = 等待你允许
+controlled-approve-hint = 请在“{ $name }”上把这台电脑拖进排列里
+device-status-waiting-approval = 待接入
 os-macos = macOS
 os-windows = Windows
 os-linux = Linux
@@ -81,7 +83,7 @@ arrange-remove = 移除
 arrange-no-room = 这边没有可以放的位置
 arrange-fit = 适合窗口
 arrange-remove-title = 移除“{ $name }”？
-arrange-remove-explain = 它会回到首屏。下次点“发现”后它会再次出现，点“允许”就能加回来。
+arrange-remove-explain = 它会回到首屏。下次点“发现”后它会再次出现，把它拖进排列里就能加回来。
 arrange-remove-cancel = 取消
 device-unreachable = 要经过的电脑离线，暂时到不了
 
