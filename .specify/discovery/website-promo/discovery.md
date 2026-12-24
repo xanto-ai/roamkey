@@ -344,7 +344,7 @@ M 类支持的关键事实：
 - 交付顺序：2
 - 承载的故事与验收条件：US1–US4
 - 依赖的前序 feature 与已交付资源：`specs/008-website-launch`
-- 状态：已确认
+- 状态：已上线并通过验收与两轮只读复核（2026-12-24，线上发布名 `20261224T132725Z`）；限定见该目录的 `acceptance.md`
 - 确认依据：`specs/009-nine-grid-live-demo/spec.md` 的“需求确认”一节（用户 2026-12-24 答复）
 
 ### specs/010-content-publishing 内容栏目与持续发文
@@ -352,7 +352,7 @@ M 类支持的关键事实：
 - 交付顺序：3
 - 承载的故事与验收条件：US1–US5
 - 依赖的前序 feature 与已交付资源：`specs/008-website-launch`
-- 状态：已确认
+- 状态：实施中（2026-12-24 起；计划与任务清单已生成）
 - 确认依据：`specs/010-content-publishing/spec.md` 的“需求确认”一节（用户 2026-12-24 答复）
 
 ### specs/011-promo-video 官网宣传视频
