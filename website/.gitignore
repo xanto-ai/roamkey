@@ -13,5 +13,7 @@ public/media/
 *.log
 .DS_Store
 
-# sharing pictures of the articles, drawn by scripts/og.mjs
+# sharing pictures of the articles, drawn by scripts/og.mjs, and the list of
+# what each was drawn from (kept outside public/ so that it is not published)
 public/og/
+.cache/

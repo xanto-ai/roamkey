@@ -16,9 +16,14 @@
 // rather than an SVG renderer, because it lays out all 18 languages, Arabic
 // and Hindi included, with the fonts of the system.
 //
-// Only what changed is drawn: public/og/manifest.json keeps a checksum of
-// what each picture was drawn from. Pictures of articles that are gone are
-// removed. With nothing to draw no browser is needed.
+// Only what changed is drawn: website/.cache/og-manifest.json keeps a
+// checksum of what each picture was drawn from. That list is this machine's
+// memory and nothing else: it is not in git and not in public/, so it is
+// never published. When it is missing or unreadable, every picture is drawn
+// again (about 0.1 seconds each): a picture whose origin is not on record is
+// not trusted to be current. Pictures of articles that are gone are removed,
+// and so is any other file in public/og, which holds PNG pictures only. With
+// nothing to draw no browser is needed.
 //
 // Needs, when there is something to draw:
 //   Google Chrome   at /Applications/Google Chrome.app/…, or the Chromium-based
@@ -322,38 +327,53 @@ async function reduce(raw, target) {
 
 // ------------------------------------------------------------------------ run
 
-function pictures(dir) {
+/** Every file below a directory. */
+function filesIn(dir) {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? pictures(join(dir, entry.name)) : entry.name.endsWith('.png') ? [join(dir, entry.name)] : [],
-  );
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesIn(join(dir, entry.name)) : [join(dir, entry.name)]));
 }
 
+const DEFAULT_OUT = join(website, 'public', 'og');
+/** The checksums of the pictures in public/og. Outside public/, so that the build does not publish it. */
+const DEFAULT_MANIFEST = join(website, '.cache', 'og-manifest.json');
+
 /**
- * Brings public/og in line with the content directory.
+ * Brings the pictures in line with the content directory.
+ *   out       where the pictures go; this script owns the directory
+ *   manifest  the list of checksums that belongs to `out` (another `out`
+ *             needs a list of its own)
  * Returns { total, drawn, unchanged, removed, largest, seconds }.
  */
-export async function drawCovers({ dir = contentDir(website), out = join(website, 'public', 'og'), force = false, log = () => {} } = {}) {
+export async function drawCovers({ dir = contentDir(website), out = DEFAULT_OUT, manifest: manifestFile = DEFAULT_MANIFEST, force = false, log = () => {} } = {}) {
   const started = Date.now();
   const { covers, skipped } = wantedCovers(dir);
   for (const file of skipped) log(`og: ${file} has no title in its front matter; no picture for it (node website/scripts/content-check.mjs says more)`);
 
-  const manifestFile = join(out, 'manifest.json');
+  // Without the list nothing is known about the pictures that are there:
+  // all of them are drawn again.
   let manifest = {};
   try {
-    manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    const read = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    if (read && typeof read === 'object' && !Array.isArray(read)) manifest = read;
   } catch {
-    // none yet, or unreadable: everything is drawn
+    // none yet, or unreadable
   }
   const todo = covers.filter((cover) => force || manifest[cover.name] !== cover.hash || !existsSync(join(out, cover.name)));
+  const writeManifest = (entries) => {
+    mkdirSync(dirname(manifestFile), { recursive: true });
+    writeFileSync(manifestFile, `${JSON.stringify(Object.fromEntries(Object.entries(entries).sort()), null, 2)}\n`);
+  };
 
-  // Pictures nobody needs any more, and the directories they leave empty.
+  // Pictures nobody needs any more, whatever else got into the directory (a
+  // half-written picture of a run that was stopped, the list an older version
+  // of this script kept here), and the directories they leave empty.
   const wanted = new Set(covers.map((cover) => join(out, cover.name)));
   let removed = 0;
-  for (const file of pictures(out)) {
+  for (const file of filesIn(out)) {
     if (wanted.has(file)) continue;
     rmSync(file);
-    removed += 1;
+    if (file.endsWith('.png')) removed += 1;
+    else log(`og: removed ${relative(repo, file)}, which is not a sharing picture`);
     try {
       rmdirSync(dirname(file));
     } catch {
@@ -405,21 +425,18 @@ export async function drawCovers({ dir = contentDir(website), out = join(website
       await browser.close();
       rmSync(work, { recursive: true, force: true });
       // What was finished stays finished, also when a later picture failed.
-      if (existsSync(out) || Object.keys(done).length) {
-        mkdirSync(out, { recursive: true });
-        writeFileSync(manifestFile, `${JSON.stringify(Object.fromEntries(Object.entries(done).sort()), null, 2)}\n`);
-      }
+      writeManifest(done);
     }
-  } else if (existsSync(out) && (removed || Object.keys(manifest).length !== Object.keys(done).length)) {
-    writeFileSync(manifestFile, `${JSON.stringify(Object.fromEntries(Object.entries(done).sort()), null, 2)}\n`);
+  } else if (covers.length && Object.keys(manifest).sort().join('\n') !== Object.keys(done).sort().join('\n')) {
+    writeManifest(done);
   }
-  // With no article there is no picture, and nothing of this script is left in public/.
-  if (covers.length === 0 && existsSync(out)) {
+  // With no article there is no picture, no list, and no directory in public/.
+  if (covers.length === 0) {
     rmSync(manifestFile, { force: true });
     try {
       rmdirSync(out);
     } catch {
-      // something else is in there
+      // not there
     }
   }
 
@@ -431,7 +448,7 @@ export async function drawCovers({ dir = contentDir(website), out = join(website
 }
 
 async function main() {
-  const out = join(website, 'public', 'og');
+  const out = DEFAULT_OUT;
   try {
     const result = await drawCovers({ out, force: process.argv.includes('--force'), log: (line) => console.log(line) });
     console.log(

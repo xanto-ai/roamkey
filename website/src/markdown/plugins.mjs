@@ -13,8 +13,10 @@
 //   2. localizeHtml()  runs once per page, in PageArticle.astro. It replaces
 //                      the markers: the language prefix of links inside the
 //                      site, the anchors of the headings (taken from the
-//                      original, so all languages share them), the heading of
-//                      the footnote list and the labels of its back links.
+//                      original, so all languages share them), the language
+//                      set of the demo pictures (".en." or ".zh."), the
+//                      heading of the footnote list and the labels of its
+//                      back links.
 //
 // The markers are private-use characters, which no article contains
 // (scripts/content-check.mjs refuses them), so replacing them is plain text
@@ -34,6 +36,13 @@ const CLOSE = '';
 export const PREFIX_MARK = `${OPEN}p${CLOSE}`;
 /** The heading of the footnote list. */
 export const SOURCES_MARK = `${OPEN}s${CLOSE}`;
+/**
+ * In the address of a demo picture, in place of the "en" of "/media/name.en.webp":
+ * replaced by the picture set of the page's language.
+ */
+export const PICTURE_MARK = `${OPEN}m${CLOSE}`;
+const PICTURE_ADDRESS = /^(\/media\/[A-Za-z0-9-]+)\.en\.([A-Za-z0-9]+)$/;
+const PICTURE_MARKED = new RegExp(`/media/([A-Za-z0-9-]+)\\.${PICTURE_MARK}\\.`, 'g');
 const headingMark = (index) => `${OPEN}h${index}${CLOSE}`;
 const HEADING_MARK = new RegExp(`${OPEN}h(\\d+)${CLOSE}`, 'g');
 const BACK_MARK = new RegExp(`${OPEN}b(\\d+(?:-\\d+)?)${CLOSE}`, 'g');
@@ -230,6 +239,9 @@ export function hastPlugins({ publicDir }) {
             visit(node, ctx) {
               const src = node.properties?.src;
               if (typeof src !== 'string' || !src.startsWith('/')) return;
+              // The size keeps the text from jumping when the picture arrives.
+              // It is measured on the file the article names; the same picture
+              // in another language has the same size.
               const size = sizeOf(src);
               if (size) {
                 ctx.setProperty(node, 'width', size.width);
@@ -237,6 +249,11 @@ export function hastPlugins({ publicDir }) {
               }
               ctx.setProperty(node, 'loading', 'lazy');
               ctx.setProperty(node, 'decoding', 'async');
+              // An article names the English demo picture in every language
+              // (translations keep the addresses); which language's picture a
+              // page shows is decided for the page, in step 2.
+              const demo = src.match(PICTURE_ADDRESS);
+              if (demo) ctx.setProperty(node, 'src', `${demo[1]}.${PICTURE_MARK}.${demo[2]}`);
             },
           },
           {
@@ -262,9 +279,12 @@ const escapeHtml = (text) =>
  *   anchors    anchorsFor() of the original's headings
  *   sources    the heading of the footnote list, in the page's language
  *   backLabel  (reference) => the label of a footnote's back link
+ *   pictureSet (name) => "en" or the set of the page's language ("zh"), for
+ *              the demo picture /media/<name>.en.<type>; English when left out
  */
-export function localizeHtml(html, { prefix, anchors, sources, backLabel }) {
+export function localizeHtml(html, { prefix, anchors, sources, backLabel, pictureSet = () => 'en' }) {
   return html
+    .replace(PICTURE_MARKED, (_, name) => `/media/${name}.${pictureSet(name)}.`)
     .replaceAll(PREFIX_MARK, prefix)
     .replace(HEADING_MARK, (_, index) => anchors[Number(index)] ?? `section-${Number(index) + 1}`)
     .replaceAll(SOURCES_MARK, escapeHtml(sources))

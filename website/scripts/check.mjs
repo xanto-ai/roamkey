@@ -36,7 +36,9 @@
 //                languages, as content-contract.md describes them: the marks
 //                of the page, its headings and anchors, sources, neighbours,
 //                page information and structured data, the sharing picture
-//                (1200 × 630, 60 kB at most), no script of its own; the
+//                (1200 × 630, 60 kB at most; nothing but PNG pictures in
+//                dist/og), the demo pictures in the set of the page's
+//                language and with their sizes, no script of its own; the
 //                newest articles on the home page; the menu of the sections
 //                in the header and the footer; the pages at old addresses
 //   site files   sitemap.xml, robots.txt, llms.txt, the feeds, favicon.svg,
@@ -112,6 +114,11 @@ const FEED_SIZE = 20;
 const LATEST_SIZE = 3;
 const RELATED_SIZE = 3;
 const COVER = { width: 1200, height: 630, bytes: 60 * 1024 };
+// The languages whose pages show the Chinese set of the demo pictures
+// ("media" in src/i18n/locales.ts); every other language shows the English
+// one. The Chinese pictures are in simplified Chinese, so the pages in
+// traditional Chinese show the English set, as the home page does.
+const CHINESE_PICTURES = ['zh-hans'];
 // A rule of src/styles/article.css: where it is, the sheet is.
 const ARTICLE_STYLES = '.article-layout';
 
@@ -324,8 +331,11 @@ function checkSources() {
     const original = article.files.get(article.original);
     const { data, tree, footnotes } = original.parsed;
     const depths = [];
+    const pictures = [];
     const visit = (node) => {
       if (node.type === 'heading') depths.push(node.depth);
+      if (node.type === 'image') pictures.push(node.url);
+      if (node.type === 'imageReference') pictures.push(original.parsed.definitions.get(node.identifier) ?? '');
       for (const child of node.children ?? []) visit(child);
     };
     visit(tree);
@@ -343,6 +353,7 @@ function checkSources() {
       outdated: data.outdated === true,
       related: data.related ?? [],
       headings: depths.map((depth, index) => ({ depth, anchor: article.anchors[index] })),
+      pictures,
       sources: footnotes.size > 0,
       text: new Map([...article.files].map(([code, file]) => [code, file.parsed.data])),
     };
@@ -379,6 +390,18 @@ function contentPages(locale) {
 const versionsOf = (page) => LOCALES.filter((l) => !page.languages || page.languages.includes(l.code));
 const defaultOf = (page) => LOCALES.find((l) => l.code === (page.defaultLanguage ?? 'en')) ?? LOCALES[0];
 const coverOf = (article, code) => `/og/${article.section}/${article.slug}.${code}.png`;
+
+/**
+ * The address a demo picture of an article has on a page: the article names
+ * the English file ("/media/arrange.en.webp") in every language, and a
+ * language that has a set of its own shows that file where there is one.
+ */
+function pictureOn(locale, address) {
+  const named = address.match(/^(\/media\/[A-Za-z0-9-]+)\.en\.([A-Za-z0-9]+)$/);
+  if (!named || !CHINESE_PICTURES.includes(locale.code)) return address;
+  const own = `${named[1]}.zh.${named[2]}`;
+  return existsSync(fileFor(own)) ? own : address;
+}
 
 /** Where an old address leads in a language, or null when the article does not exist in it. */
 function redirectTarget(locale, to) {
@@ -1088,6 +1111,21 @@ function checkContentPage(where, loaded, locale, page, { title, description, met
     if (relation.includes('nofollow')) fail(where, `the link to ${link.attrs.href} is marked nofollow; a source is a reference`);
   }
 
+  // The pictures: in the set of the page's language, there, and with the
+  // room they need kept free before they arrive.
+  const shown = between(content2.at, textEnd).filter((el) => el.tag === 'img');
+  const wantedPictures = article.pictures.map((address) => pictureOn(locale, address));
+  if ([...shown.map((img) => img.attrs.src ?? '')].sort().join(' ') !== [...wantedPictures].sort().join(' ')) {
+    fail(where, `the pictures of the article are "${shown.map((img) => img.attrs.src).join(', ')}", expected "${wantedPictures.join(', ')}" (the set of this language where a picture has one)`);
+  }
+  for (const img of shown) {
+    const name = img.attrs.src ?? '(no src)';
+    if (img.attrs.src && !existsSync(fileFor(img.attrs.src))) fail(where, `picture ${name} is not in the build`);
+    if (!/^[1-9]\d*$/.test(img.attrs.width ?? '') || !/^[1-9]\d*$/.test(img.attrs.height ?? '')) fail(where, `picture ${name} has no width and height; the text would jump when it arrives`);
+    if (img.attrs.loading !== 'lazy' || img.attrs.decoding !== 'async') fail(where, `picture ${name} is not marked loading="lazy" decoding="async"`);
+    if (!img.attrs.alt) fail(where, `picture ${name} has no description`);
+  }
+
   // Neighbours in the documentation.
   const list = content.list(article.section, locale.code);
   const position = list.indexOf(article);
@@ -1633,14 +1671,18 @@ function checkFeeds() {
   }
 }
 
-/** No sharing picture in the build that no article uses. */
+/** dist/og holds the sharing pictures of the articles and nothing else. */
 function checkCovers() {
   const dir = join(dist, 'og');
-  if (!content || !everything || !existsSync(dir)) return;
-  const wanted = new Set(content.articles.flatMap((a) => a.languages.map((code) => fileFor(coverOf(a, code)))));
+  if (!existsSync(dir)) return;
+  const wanted = content ? new Set(content.articles.flatMap((a) => a.languages.map((code) => fileFor(coverOf(a, code))))) : null;
   const walk = (at) => readdirSync(at, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(at, entry.name)) : [join(at, entry.name)]));
   for (const file of walk(dir)) {
-    if (file.endsWith('.png') && !wanted.has(file)) fail(rel(file), 'is a sharing picture of no article (node website/scripts/og.mjs removes it)');
+    // Whatever is in public/og is published: a list, a note or a half-written
+    // file has no business there.
+    const isPng = file.endsWith('.png') && readFileSync(file).subarray(1, 4).toString('latin1') === 'PNG';
+    if (!isPng) fail(rel(file), 'is not a PNG picture; dist/og holds the sharing pictures of the articles only (node website/scripts/og.mjs cleans public/og)');
+    else if (wanted && everything && !wanted.has(file)) fail(rel(file), 'is a sharing picture of no article (node website/scripts/og.mjs removes it)');
   }
 }
 

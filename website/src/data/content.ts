@@ -10,7 +10,7 @@ import { LOCALES, absolute, contentPath, getLocale, type ContentRef, type Transl
 import type { Locale } from '../i18n/locales';
 import { anchorsFor, localizeHtml, writtenHeadings } from '../markdown/plugins.mjs';
 import { SECTIONS as SECTION_NAMES, contentDir } from './content-dir.mjs';
-import { SITE_URL } from './site';
+import { MEDIA, SITE_URL, type MediaName } from './site';
 
 export type Section = 'docs' | 'compare' | 'guides' | 'blog' | 'changelog';
 export const SECTIONS = SECTION_NAMES as Section[];
@@ -267,6 +267,9 @@ export function renderArticle(article: Article, tr: Translator): RenderedArticle
     anchors: article.anchors,
     sources: tr.plain('content.article.sources'),
     backLabel: (reference: string) => tr.plain('content.article.backToRef', { n: reference }),
+    // The rule of picture() in i18n/index.ts: a demo picture that exists per
+    // language is shown in the set of the page's language, the others as they are.
+    pictureSet: (name: string) => (name in MEDIA && MEDIA[name as MediaName].localized ? tr.locale.media : 'en'),
   });
   // The renderer puts the footnotes last, in a section of their own. Articles
   // contain no HTML of their own, so this text cannot occur anywhere else.
