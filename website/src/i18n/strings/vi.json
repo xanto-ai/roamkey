@@ -3,7 +3,8 @@
     "meta.siteName",
     "nav.brand",
     "nav.faq",
-    "nav.menu"
+    "nav.menu",
+    "content.sections.blog.name"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -39,6 +40,7 @@
     "facts": "Thông tin sản phẩm",
     "faq": "FAQ",
     "guide": "Hướng dẫn",
+    "resources": "Tài nguyên",
     "source": "Mã nguồn",
     "menu": "Menu",
     "language": "Ngôn ngữ",
@@ -49,6 +51,8 @@
     "product": "Sản phẩm",
     "project": "Dự án",
     "site": "Trang web này",
+    "resources": "Tài nguyên",
+    "feed": "Nguồn cấp Atom",
     "languages": "Ngôn ngữ",
     "issues": "Báo lỗi",
     "releases": "Tất cả phiên bản",
@@ -245,6 +249,10 @@
       "title": "Câu hỏi thường gặp",
       "all": "Tất cả câu hỏi và trả lời"
     },
+    "latest": {
+      "title": "Bài viết mới nhất",
+      "all": "Tất cả bài viết trên blog"
+    },
     "credits": {
       "title": "Ghi công và giấy phép",
       "text": "RoamKey là <strong>bản chỉnh sửa</strong> của <a href=\"{mousehopUrl}\">Mousehop</a> do Jon Kinney và những người đóng góp thực hiện, vốn là một nhánh phát triển (fork) của <a href=\"{lanMouseUrl}\">lan-mouse</a> do Ferdinand Schober và những người đóng góp thực hiện. RoamKey có được là nhờ công sức của họ: xin cảm ơn. RoamKey được chỉnh sửa từ tháng 12 năm 2026, không liên kết hay được hai dự án này bảo trợ, và không thể kết nối với chúng. <a href=\"{noticeUrl}\">NOTICE</a> có đầy đủ thông tin ghi công, và lịch sử commit giữ nguyên mọi commit và tác giả gốc.",
@@ -391,6 +399,7 @@
     "title": "Câu hỏi thường gặp",
     "lead": "Các câu trả lời ngắn, lấy từ hướng dẫn. Liên kết dưới mỗi câu trả lời dẫn đến phần chi tiết.",
     "guideLink": "Chi tiết trong hướng dẫn",
+    "docLink": "Đọc chi tiết",
     "items": {
       "network": {
         "q": "RoamKey có chạy qua Wi-Fi không, và tôi có thấy độ trễ không?",
@@ -493,5 +502,68 @@
     "home": "Về trang chủ",
     "download": "Tải RoamKey",
     "faq": "Đọc phần hỏi đáp"
+  },
+  "content": {
+    "team": "Đội ngũ RoamKey",
+    "sections": {
+      "docs": {
+        "name": "Tài liệu",
+        "title": "Tài liệu RoamKey",
+        "description": "Cách thiết lập và sử dụng RoamKey: thêm và sắp xếp máy tính, bảng nhớ tạm và tệp, mã hóa, cài đặt và những gì hoạt động trên từng hệ điều hành.",
+        "lead": "Cách thiết lập và sử dụng RoamKey, mỗi trang một chủ đề."
+      },
+      "compare": {
+        "name": "So sánh",
+        "title": "So sánh RoamKey với phần mềm tương tự",
+        "description": "So sánh RoamKey với các phần mềm chia sẻ bàn phím và chuột khác theo từng tính năng, có dẫn nguồn cho mọi thông tin về sản phẩm kia.",
+        "lead": "Theo từng tính năng, có dẫn nguồn cho mọi thông tin về sản phẩm kia cùng ngày kiểm tra."
+      },
+      "guides": {
+        "name": "Hướng dẫn từng bước",
+        "title": "Hướng dẫn từng bước cho RoamKey",
+        "description": "Hướng dẫn từng bước để dùng chung một bàn phím và chuột giữa các máy tính: thiết lập, sửa lỗi kết nối, sao chép giữa các hệ điều hành.",
+        "lead": "Giải đáp từng bước cho các câu hỏi thường gặp về việc dùng chung một bàn phím và chuột."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "Blog RoamKey",
+        "description": "Tin tức và chuyện hậu trường từ đội ngũ RoamKey: có gì mới, vì sao mọi thứ hoạt động như vậy và dự án đang đi về đâu.",
+        "lead": "Tin tức và chuyện hậu trường từ đội ngũ RoamKey."
+      },
+      "changelog": {
+        "name": "Nhật ký thay đổi",
+        "title": "Nhật ký thay đổi của RoamKey",
+        "description": "Những thay đổi trong từng phiên bản công khai của RoamKey, mới nhất xếp trước, kèm liên kết tải xuống cho mỗi bản phát hành.",
+        "lead": "Những thay đổi trong từng phiên bản công khai, mới nhất xếp trước."
+      }
+    },
+    "list": {
+      "empty": "Chưa có bài nào được đăng ở đây.",
+      "subscribe": "Theo dõi bằng trình đọc nguồn cấp"
+    },
+    "article": {
+      "published": "Đăng ngày {day}",
+      "updated": "Cập nhật ngày {day}",
+      "product": "Áp dụng cho RoamKey {product}",
+      "toc": "Trong trang này",
+      "checked": "Thông tin về các sản phẩm khác được kiểm tra ngày {day}.",
+      "outdated": "Một số thông tin trên trang này có thể đã cũ.",
+      "sources": "Nguồn",
+      "backToRef": "Quay lại vị trí tham chiếu {n}",
+      "prev": "Trang trước",
+      "next": "Trang sau",
+      "pager": "Trang trước và trang sau",
+      "related": "Bài viết liên quan",
+      "feedback": "Thấy lỗi trên trang này? Hãy báo cho chúng tôi"
+    },
+    "redirect": {
+      "title": "Trang này đã chuyển đi",
+      "text": "Trang này có địa chỉ mới.",
+      "link": "Đến địa chỉ mới"
+    },
+    "feed": {
+      "title": "RoamKey: blog và nhật ký thay đổi",
+      "subtitle": "Bài viết mới và ghi chú phát hành từ đội ngũ RoamKey."
+    }
   }
 }

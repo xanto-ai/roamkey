@@ -94,10 +94,13 @@ export const ICON_PNG = '/media/roamkey-512.png';
 export const OG_IMAGE = `${SITE_URL}/og.png`;
 
 /**
- * The questions of the FAQ page, in order, each with the guide section that
- * has the details. The words are in the text files (faq.items.<id>.q / .a).
+ * The questions of the FAQ page, in order, each with the place that has the
+ * details: `doc` names a page of this site as `<section>/<address name>`
+ * (for example `docs/arranging-computers`) and is linked in the language of
+ * the page; without it, `guide` names the section of the manual on GitHub.
+ * The words are in the text files (faq.items.<id>.q / .a).
  */
-export const FAQ_ITEMS: { id: string; guide?: LinkName }[] = [
+export const FAQ_ITEMS: { id: string; guide?: LinkName; doc?: string }[] = [
   { id: 'network', guide: 'guideNetworkUrl' },
   { id: 'encryption', guide: 'guideEncryptionUrl' },
   { id: 'local', guide: 'guideSecurityUrl' },

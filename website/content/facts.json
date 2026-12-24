@@ -1,0 +1,131 @@
+{
+  "versionsSource": "roamkey/CHANGELOG.md (public versions) and website/src/data/release.json (the current one)",
+  "versions": ["0.19.0", "0.18.1", "0.18.0"],
+  "numbers": [
+    {
+      "id": "default-port",
+      "pattern": "\\b(?:default port|port number|UDP port|TCP port|RoamKey(?:'s)? port)\\D{0,12}(\\d{2,5})\\b",
+      "value": "4252",
+      "message": "RoamKey's default port is 4252 (UDP for input, the same number over TCP for files)"
+    },
+    {
+      "id": "clipboard-text-limit",
+      "pattern": "\\b(?:text|clipboard|cop(?:y|ies|ied))\\b[^.]{0,80}?\\b(\\d+(?:\\.\\d+)?)\\s?(?:KiB|KB|kB|kilobytes?)\\b|\\b(\\d+(?:\\.\\d+)?)\\s?(?:KiB|KB|kB|kilobytes?)\\b[^.]{0,40}\\b(?:text|per copy|clipboard)\\b",
+      "value": "4",
+      "message": "clipboard sync covers plain text up to 4 KiB per copy"
+    },
+    {
+      "id": "interface-languages",
+      "pattern": "\\b(\\d+)\\s+(?:interface\\s+)?languages\\b",
+      "value": "18",
+      "message": "the interface and the website come in 18 languages"
+    },
+    {
+      "id": "macos-minimum",
+      "pattern": "\\bmacOS\\s+(\\d{2})\\b",
+      "value": "15",
+      "message": "the installer needs macOS 15 or later on Apple silicon"
+    },
+    {
+      "id": "windows-minimum",
+      "pattern": "\\bWindows\\s+(\\d{1,2})\\s+or\\s+later\\b",
+      "value": "10",
+      "message": "the installer needs 64-bit Windows 10 or later"
+    },
+    {
+      "id": "gnome-minimum",
+      "pattern": "\\bGNOME\\s+(\\d+)\\b",
+      "value": "45",
+      "message": "on Linux, GNOME 45 or later is supported"
+    },
+    {
+      "id": "plasma-minimum",
+      "pattern": "\\bPlasma\\s+(\\d+(?:\\.\\d+)?)\\b",
+      "value": "6.1",
+      "message": "on Linux, KDE Plasma 6.1 or later is supported"
+    },
+    {
+      "id": "sway-minimum",
+      "pattern": "\\bSway\\s+(\\d+(?:\\.\\d+)?)\\b",
+      "value": "1.8",
+      "message": "on Linux, Sway 1.8 or later is supported"
+    }
+  ],
+  "deny": [
+    {
+      "id": "linux-files",
+      "pattern": "\\b(?:cop(?:y|ies|ying|ied)|drag(?:s|ging|ged)?|transfer(?:s|ring|red)?|send(?:s|ing)?|mov(?:e|es|ing))\\b[^.]*\\bfiles?\\b[^.]*\\bLinux\\b|\\bLinux\\b[^.]*\\b(?:cop(?:y|ies|ying|ied)|drag(?:s|ging|ged)?|transfer(?:s|ring|red)?|send(?:s|ing)?)\\b[^.]*\\bfiles?\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|yet|neither|nor|unsupported)\\b|n't\\b",
+      "message": "copying files is not supported on Linux yet (src/data/support.ts, row \"files\")"
+    },
+    {
+      "id": "images-and-rich-text",
+      "pattern": "\\b(?:sync(?:s|ed|ing)?|cop(?:y|ies|ying|ied)|shar(?:e|es|ed|ing)|past(?:e|es|ed|ing)|transfer(?:s|red|ring)?|carr(?:y|ies)|support(?:s|ed)?)\\b[^.]*\\b(?:images?|pictures?|screenshots?|rich text|formatted text)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|yet|neither|nor|unsupported)\\b|n't\\b",
+      "message": "clipboard sync covers plain text and files; images and rich text are not synced (home.support.note)"
+    },
+    {
+      "id": "x11-host",
+      "pattern": "\\bX11\\b[^.]*\\b(?:be the host|as (?:the|a) host|host computer|control(?:s|ling)? (?:other|another|the other)|share its keyboard)\\b|\\b(?:be the host|as (?:the|a) host|control(?:s|ling)? (?:other|another|the other))\\b[^.]*\\bX11\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|yet|neither|nor|unsupported|only be controlled)\\b|n't\\b",
+      "message": "under X11 a Linux computer can be controlled but cannot control other computers (facts.limits.x11)"
+    },
+    {
+      "id": "mobile",
+      "pattern": "\\b(?:Android|iOS|iPadOS|iPhones?|iPads?|phones?|tablets?|mobile)\\b[^.]*\\b(?:apps?|version|client|support(?:s|ed)?|works?|available|runs?|control(?:s|led)?)\\b|\\b(?:apps?|version|client|support(?:s|ed)?|works?|available|runs?)\\b[^.]*\\b(?:Android|iOS|iPadOS|iPhones?|iPads?)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|yet|neither|nor|unsupported|desktop software)\\b|n't\\b",
+      "message": "RoamKey is desktop software for macOS, Windows and Linux; there is no version for phones or tablets"
+    },
+    {
+      "id": "paid-tier",
+      "pattern": "\\bRoamKey\\b[^.]*\\b(?:Pro (?:version|edition|tier|plan)|paid (?:version|edition|tier|plan|license|upgrade)|premium|subscription|free trial|license key|in-app purchase)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor|nothing)\\b|n't\\b",
+      "message": "RoamKey is free: no paid tier, no account, no license key (facts.price)"
+    },
+    {
+      "id": "self-update",
+      "pattern": "\\bRoamKey\\b[^.]*\\b(?:updates? (?:itself|automatically)|auto(?:matic(?:ally)?)?[- ]updat\\w+|self[- ]updat\\w+)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|yet|neither|nor)\\b|n't\\b",
+      "message": "RoamKey does not update itself; new versions are installed by hand (facts.limits.update)"
+    },
+    {
+      "id": "connects-to-upstream",
+      "pattern": "\\b(?:connects?|compatible|interoperat\\w+|works? together|pairs?)\\b[^.]*\\b(?:Mousehop|lan-mouse)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor)\\b|n't\\b",
+      "message": "RoamKey does not connect to Mousehop or lan-mouse (facts.limits.connect)"
+    },
+    {
+      "id": "beyond-local-network",
+      "pattern": "\\b(?:over|across|via|through) the internet\\b|\\b(?:cloud|relay) servers?\\b|\\bfrom anywhere\\b|\\bremote (?:desktop|access)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor)\\b|n't\\b",
+      "message": "RoamKey works on the local network only, with no server in between (facts.network)"
+    }
+  ],
+  "wording": {
+    "performance": [
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:ms|msec|milliseconds?|μs|microseconds?)\\b",
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:fps|frames per second|Hz)\\b",
+      "\\b\\d+(?:\\.\\d+)?\\s?(?:%|percent|x|×|times)\\s+(?:faster|slower|quicker|smoother|more responsive|less (?:lag|latency|delay)|lower (?:lag|latency|delay))\\b",
+      "\\b(?:zero|no)[- ](?:lag|latency|delay)\\b|\\blag[- ]free\\b"
+    ],
+    "disparaging": [
+      "clunky", "bloated", "bloatware", "buggy", "inferior", "terrible", "awful", "horrible", "garbage",
+      "junk", "useless", "crappy", "sucks", "pathetic", "laughable", "amateurish", "half-baked", "crippled",
+      "overpriced", "rip-off", "ripoff", "scam", "greedy", "money grab", "abandonware", "dead project",
+      "sluggish", "laggy", "ugly", "spyware", "worse than", "the worst", "unusable", "a joke"
+    ],
+    "affiliation": [
+      "\\b(?:official(?:ly)?|certified|authorized|endorsed|approved|sponsored) (?:by|partner|replacement|successor)\\b",
+      "\\bin (?:partnership|cooperation|collaboration) with\\b",
+      "\\b(?:partner(?:s|ed|ship)?|affiliat(?:e|ed|ion)) (?:of|with)\\b"
+    ],
+    "affiliationUnless": "\\b(?:not|no|never|neither|nor|without)\\b|n't\\b"
+  },
+  "exampleAddresses": [
+    "192.168.1.10",
+    "192.168.1.20",
+    "192.168.1.30",
+    "office-pc.local",
+    "studio-mac.local"
+  ]
+}

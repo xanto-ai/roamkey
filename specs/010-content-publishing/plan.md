@@ -200,6 +200,7 @@ docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai�
 
 ## 实施编排
 
+- 实施中的调整（2026-12-24，工作包 A 完成后）：新增作者文件 `website/src/data/content-dir.mjs`（构建与各脚本共用的内容目录定位）与 `website/src/components/PageRedirect.astro`（跳转页是独立文档，不套站点布局）；多修改了 `website/src/i18n/locales.ts`、`website/src/components/LangSwitcher.astro`、`website/src/components/LangHint.astro`（语言切换要认内容页的地址）、`website/src/styles/global.css`（“资源”菜单与页脚）、`website/.gitignore`（预览图目录）、`website/pnpm-lock.yaml`。作者文件由 92 个变为 100 个（新增 58、修改 42）。其余取舍见约定第 12 节。
 - 约定与首批内容清单由主会话先定；英文界面文字由工作包 A 起草、主会话核对。
 - 工作包 A（基础，难）：内容集合、路由、文章页与列表页、页面信息、站点地图、订阅源、跳转页、Markdown 插件、内容检查与单元测试、预览图、发布与通知脚本、手册。用一篇样例文章自测，交回时构建、检查、测试全过。
 - 工作包 B（对比事实核实，需联网）：逐个打开 8 个产品的官网、文档或仓库，核实对比表各项，交回一份带来源链接与核对日期的事实表（放在临时目录，不入库）。与 A 并行，不碰仓库文件。

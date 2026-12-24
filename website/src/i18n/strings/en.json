@@ -34,6 +34,7 @@
     "facts": "Product facts",
     "faq": "FAQ",
     "guide": "Guide",
+    "resources": "Resources",
     "source": "Source code",
     "menu": "Menu",
     "language": "Language",
@@ -44,6 +45,8 @@
     "product": "Product",
     "project": "Project",
     "site": "This site",
+    "resources": "Resources",
+    "feed": "Atom feed",
     "languages": "Languages",
     "issues": "Report a problem",
     "releases": "All releases",
@@ -240,6 +243,10 @@
       "title": "Common questions",
       "all": "All questions and answers"
     },
+    "latest": {
+      "title": "Latest articles",
+      "all": "All blog posts"
+    },
     "credits": {
       "title": "Credits and license",
       "text": "RoamKey is a <strong>modified version</strong> of <a href=\"{mousehopUrl}\">Mousehop</a> by Jon Kinney and contributors, which is a fork of <a href=\"{lanMouseUrl}\">lan-mouse</a> by Ferdinand Schober and contributors. It exists because of their work: thank you. RoamKey has been modified since December 2026 and is not affiliated with or endorsed by either project, and it cannot connect to them. <a href=\"{noticeUrl}\">NOTICE</a> has the full attribution, and the commit history keeps every original commit and author.",
@@ -386,6 +393,7 @@
     "title": "Frequently asked questions",
     "lead": "Short answers, taken from the guide. The link under an answer leads to the details.",
     "guideLink": "Details in the guide",
+    "docLink": "Read the details",
     "items": {
       "network": {
         "q": "Does it work over Wi-Fi, and will I notice a delay?",
@@ -488,5 +496,68 @@
     "home": "Go to the home page",
     "download": "Download RoamKey",
     "faq": "Read the FAQ"
+  },
+  "content": {
+    "team": "RoamKey team",
+    "sections": {
+      "docs": {
+        "name": "Documentation",
+        "title": "RoamKey documentation",
+        "description": "How to set up and use RoamKey: adding and arranging computers, clipboard and files, encryption, settings and what works on each system.",
+        "lead": "How to set up and use RoamKey, one topic per page."
+      },
+      "compare": {
+        "name": "Comparisons",
+        "title": "RoamKey compared with similar software",
+        "description": "How RoamKey compares with other keyboard and mouse sharing software, feature by feature, with a source for every fact about the other product.",
+        "lead": "Feature by feature, with a source for every fact about the other product and the date it was checked."
+      },
+      "guides": {
+        "name": "Guides",
+        "title": "RoamKey guides",
+        "description": "Step-by-step guides for sharing one keyboard and mouse between computers: setting up, fixing connection problems, copying between systems.",
+        "lead": "Step-by-step answers to common questions about sharing one keyboard and mouse."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "RoamKey blog",
+        "description": "News and background from the RoamKey team: what is new, why things work the way they do, and where the project is going.",
+        "lead": "News and background from the RoamKey team."
+      },
+      "changelog": {
+        "name": "Changelog",
+        "title": "RoamKey changelog",
+        "description": "What changed in each public version of RoamKey, newest first, with a link to the download for every release.",
+        "lead": "What changed in each public version, newest first."
+      }
+    },
+    "list": {
+      "empty": "Nothing has been published here yet.",
+      "subscribe": "Subscribe with a feed reader"
+    },
+    "article": {
+      "published": "Published {day}",
+      "updated": "Updated {day}",
+      "product": "Applies to RoamKey {product}",
+      "toc": "On this page",
+      "checked": "Facts about other products were checked on {day}.",
+      "outdated": "Some information on this page may be out of date.",
+      "sources": "Sources",
+      "backToRef": "Back to reference {n}",
+      "prev": "Previous",
+      "next": "Next",
+      "pager": "Previous and next page",
+      "related": "Related articles",
+      "feedback": "Found a mistake on this page? Tell us"
+    },
+    "redirect": {
+      "title": "This page has moved",
+      "text": "This page has a new address.",
+      "link": "Go to the new address"
+    },
+    "feed": {
+      "title": "RoamKey: blog and changelog",
+      "subtitle": "New posts and release notes from the RoamKey team."
+    }
   }
 }

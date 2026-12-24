@@ -1,0 +1,10 @@
+[
+  { "id": "synergy", "names": ["Synergy", "Symless"] },
+  { "id": "deskflow", "names": ["Deskflow"] },
+  { "id": "input-leap-and-barrier", "names": ["Input Leap", "InputLeap", "input-leap", "Barrier"] },
+  { "id": "lan-mouse", "names": ["Lan Mouse", "LAN Mouse", "lan-mouse"] },
+  { "id": "mouse-without-borders", "names": ["Mouse Without Borders", "Mouse without Borders", "PowerToys"] },
+  { "id": "logitech-flow", "names": ["Logitech Flow", "Logi Flow", "Logi Options+", "Logi Options", "Logitech"] },
+  { "id": "apple-universal-control", "names": ["Universal Control"] },
+  { "id": "sharemouse", "names": ["ShareMouse", "Bartels Media"] }
+]

@@ -4,21 +4,25 @@
 // redirect. All 17 notices are in the HTML, each in its own language and
 // hidden; enhance.ts shows the matching one, and remembers a dismissal in the
 // browser's local storage.
-import { DEFAULT_LOCALE, LOCALES, pagePath, useTranslations } from '../i18n';
-import type { PageId } from '../i18n/locales';
+import { DEFAULT_LOCALE, LOCALES, useTranslations, type ContentRef } from '../i18n';
+import type { PageKind } from '../i18n/locales';
 
 interface Props {
-  page: PageId;
+  page: PageKind;
+  content?: ContentRef;
 }
 
-const { page } = Astro.props;
-const others = LOCALES.filter((l) => l.code !== DEFAULT_LOCALE.code);
+const { page, content } = Astro.props;
+// An article is offered only in the languages it exists in.
+const others = LOCALES.filter(
+  (l) => l.code !== DEFAULT_LOCALE.code && (!content?.slug || content.languages.includes(l.code)),
+);
 ---
 
 <div class="lang-hint" data-lang-hint hidden>
   {
     others.map((l) => {
-      const tr = useTranslations(l.code, page);
+      const tr = useTranslations(l.code, page, content);
       return (
         <div
           class="lang-hint-box"
@@ -30,7 +34,7 @@ const others = LOCALES.filter((l) => l.code !== DEFAULT_LOCALE.code);
           hidden
         >
           <span>{tr.plain('hint.message')}</span>
-          <a href={pagePath(l, page)} hreflang={l.hreflang}>
+          <a href={tr.here(l)} hreflang={l.hreflang}>
             {l.name}
           </a>
           <button type="button" class="lang-hint-close" data-hint-close aria-label={tr.plain('hint.dismiss')}>

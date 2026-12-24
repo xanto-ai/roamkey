@@ -1,0 +1,50 @@
+---
+// The entries of a list of articles: the list page of a section, and "Latest
+// articles" on the home page. Each entry is a `[data-item]` with the link to
+// the article, its title, its summary and the day it was published
+// (content-contract.md, section 4).
+//
+// "cards" uses the card styles every page already has, so the home page needs
+// no stylesheet for it; "list" is styled by styles/article.css.
+import type { Article } from '../data/content';
+import { SECTIONS } from '../data/content';
+import { formatDate, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+  articles: Article[];
+  variant?: 'list' | 'cards';
+  /** Numbered, for the documentation, whose order is a reading order. */
+  ordered?: boolean;
+  /** Say which section each entry belongs to (lists that mix sections). */
+  showSection?: boolean;
+  heading?: 'h2' | 'h3';
+}
+
+const { tr, articles, variant = 'list', ordered = false, showSection = false, heading: Heading = 'h2' } = Astro.props;
+const List = ordered ? 'ol' : 'ul';
+const code = tr.locale.code;
+---
+
+<List class={variant === 'cards' ? 'cards' : 'article-list'}>
+  {
+    articles.map((article) => {
+      const version = article.versions.get(code)!;
+      const section = SECTIONS.includes(article.section) && showSection ? tr.plain(`content.sections.${article.section}.name`) : null;
+      return (
+        <li data-item>
+          <div class={variant === 'cards' ? 'card' : 'article-item'}>
+            <Heading>
+              <a href={tr.section(article.section, article.slug)}>{version.title}</a>
+            </Heading>
+            <p>{version.description}</p>
+            <p class="muted">
+              {section && <>{section} · </>}
+              <time datetime={article.published}>{formatDate(article.published, tr.locale)}</time>
+            </p>
+          </div>
+        </li>
+      );
+    })
+  }
+</List>

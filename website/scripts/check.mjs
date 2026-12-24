@@ -7,9 +7,16 @@
 //   node website/scripts/check.mjs --dist <directory>   another build output
 //
 // It prints every problem with the place it was found and exits with status 1
-// when there is at least one. Nothing is changed. No npm packages are used.
+// when there is at least one. Nothing is changed.
+//
+// Before anything else it runs the publishing check of the articles
+// (scripts/content-check.mjs, which prints its own lines); a problem there
+// fails this check too, so scripts/deploy.sh cannot publish past it. The
+// environment variable ROAMKEY_CONTENT_DIR names another content directory
+// than website/content, for rehearsals.
 //
 // What it looks at:
+//   articles     the source files, by scripts/content-check.mjs
 //   text files   every language has its file, the same keys as en.json, no
 //                value left in English (unless listed in _keep), the same
 //                placeholders and HTML tags as the English value
@@ -25,12 +32,22 @@
 //                its nine computers, the controls) and its styles in the head;
 //                no other page has either; no page has a <style> in its body;
 //                "{name}" is in the three status texts and nowhere else
-//   site files   sitemap.xml, robots.txt, llms.txt, favicon.svg, og.png
+//   content      the list of every section and every article in each of its
+//                languages, as content-contract.md describes them: the marks
+//                of the page, its headings and anchors, sources, neighbours,
+//                page information and structured data, the sharing picture
+//                (1200 × 630, 60 kB at most), no script of its own; the
+//                newest articles on the home page; the menu of the sections
+//                in the header and the footer; the pages at old addresses
+//   site files   sitemap.xml, robots.txt, llms.txt, the feeds, favicon.svg,
+//                og.png
 //   styles       no physical left/right properties (Arabic is right-to-left)
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { SECTIONS, contentDir } from '../src/data/content-dir.mjs';
+import { checkContent, formatProblem, localDay } from './content-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const website = resolve(here, '..');
@@ -85,7 +102,18 @@ const GROUPS = [
   'notfound',
   'theme',
   'a11y',
+  'content',
 ];
+
+// The content sections (content-contract.md, sections 4 to 6 and 11).
+const ARTICLE_TYPE = { docs: 'TechArticle', guides: 'TechArticle', blog: 'BlogPosting', changelog: 'BlogPosting', compare: 'Article' };
+const FEED_SECTIONS = ['blog', 'changelog'];
+const FEED_SIZE = 20;
+const LATEST_SIZE = 3;
+const RELATED_SIZE = 3;
+const COVER = { width: 1200, height: 630, bytes: 60 * 1024 };
+// A rule of src/styles/article.css: where it is, the sheet is.
+const ARTICLE_STYLES = '.article-layout';
 
 // The demo wall of the home page (demo-contract.md, sections 1, 5 and 8): the
 // computers in the order in which they appear, with their column and row
@@ -188,7 +216,11 @@ if (wanted) {
 }
 const everything = selected.length === LOCALES.length;
 
-const rel = (path) => relative(repo, path) || '.';
+// From the repository root; a place outside it (another content directory) as it is.
+const rel = (path) => {
+  const short = relative(repo, path) || '.';
+  return short.startsWith('..') ? path : short;
+};
 
 function pagePath(locale, page) {
   if (page.id === 'notfound' && !locale.prefix) return '/404.html';
@@ -253,6 +285,109 @@ function missingFrom(a, b) {
     else pool.splice(index, 1);
   }
   return out;
+}
+
+// ------------------------------------------------------------------ content
+
+const collapse = (text) => text.replace(/\s+/g, ' ').trim();
+/** What a reader sees of a piece of HTML: without tags, entities decoded. */
+const visible = (html) => collapse(decode(html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')));
+
+let contentErrors = 0;
+/** What the articles say the site must contain; null while the articles themselves have errors. */
+let content = null;
+/** Addresses the articles may show as examples (facts.json). */
+let exampleAddresses = [];
+
+const bySlug = (a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
+const byDate = (a, b) => (a.published === b.published ? bySlug(a, b) || SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) : a.published < b.published ? 1 : -1);
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || bySlug(a, b);
+
+/**
+ * Runs the publishing check on the source files and, when they pass, works
+ * out from them what the build must contain. From the sources on purpose: the
+ * build is compared with what was written, not with itself.
+ */
+function checkSources() {
+  const dir = contentDir(website);
+  if (!existsSync(dir)) {
+    fail(rel(dir), 'does not exist: there is no content directory to build from');
+    return;
+  }
+  const ctx = checkContent(dir);
+  for (const problem of [...ctx.errors, ...ctx.warnings]) console.log(formatProblem(problem));
+  contentErrors = ctx.errors.length;
+  if (Array.isArray(ctx.facts?.exampleAddresses)) exampleAddresses = ctx.facts.exampleAddresses;
+  if (contentErrors) return;
+
+  const articles = ctx.articles.map((article) => {
+    const original = article.files.get(article.original);
+    const { data, tree, footnotes } = original.parsed;
+    const depths = [];
+    const visit = (node) => {
+      if (node.type === 'heading') depths.push(node.depth);
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(tree);
+    return {
+      section: article.section,
+      slug: article.slug,
+      id: article.id,
+      // In the order of the language menu.
+      languages: LOCALES.filter((l) => article.declared.includes(l.code)).map((l) => l.code),
+      defaultLanguage: article.original,
+      published: data.published,
+      updated: data.updated,
+      order: data.order,
+      checked: data.checked,
+      outdated: data.outdated === true,
+      related: data.related ?? [],
+      headings: depths.map((depth, index) => ({ depth, anchor: article.anchors[index] })),
+      sources: footnotes.size > 0,
+      text: new Map([...article.files].map(([code, file]) => [code, file.parsed.data])),
+    };
+  });
+  const inLanguage = (code) => articles.filter((a) => a.languages.includes(code));
+  content = {
+    dir,
+    articles,
+    redirects: Array.isArray(ctx.redirects) ? ctx.redirects : [],
+    /** The articles of a section in a language, in the order of its list. */
+    list: (section, code) => inLanguage(code).filter((a) => a.section === section).sort(section === 'docs' ? byOrder : byDate),
+    latest: (code) => inLanguage(code).filter((a) => a.section !== 'docs').sort(byDate).slice(0, LATEST_SIZE),
+    feed: (code) => inLanguage(code).filter((a) => FEED_SECTIONS.includes(a.section)).sort(byDate).slice(0, FEED_SIZE),
+  };
+}
+
+const sectionPage = (section) => ({ id: `section ${section}`, kind: 'section', section, slug: section, indexable: true });
+const articlePage = (article) => ({
+  id: `article ${article.id}`,
+  kind: 'article',
+  section: article.section,
+  article,
+  slug: article.id,
+  indexable: true,
+  languages: article.languages,
+  defaultLanguage: article.defaultLanguage,
+});
+/** The content pages a language has: the five lists, and the articles that exist in it. */
+function contentPages(locale) {
+  if (!content) return [];
+  return [...SECTIONS.map(sectionPage), ...content.articles.filter((a) => a.languages.includes(locale.code)).map(articlePage)];
+}
+/** The languages a page exists in, and the one "x-default" points to. */
+const versionsOf = (page) => LOCALES.filter((l) => !page.languages || page.languages.includes(l.code));
+const defaultOf = (page) => LOCALES.find((l) => l.code === (page.defaultLanguage ?? 'en')) ?? LOCALES[0];
+const coverOf = (article, code) => `/og/${article.section}/${article.slug}.${code}.png`;
+
+/** Where an old address leads in a language, or null when the article does not exist in it. */
+function redirectTarget(locale, to) {
+  const [section, slug] = to.split('/').filter(Boolean);
+  if (SECTIONS.includes(section) && slug) {
+    const article = content.articles.find((a) => a.section === section && a.slug === slug);
+    if (!article || !article.languages.includes(locale.code)) return null;
+  }
+  return `${locale.prefix ? `/${locale.prefix}` : ''}${to}`;
 }
 
 // --------------------------------------------------------------- text files
@@ -540,8 +675,43 @@ function checkStructuredData(where, html, locale, page, canonical) {
     const items = crumbs?.itemListElement ?? [];
     if (crumbs && items.length < 2) fail(where, 'BreadcrumbList has fewer than 2 entries');
     if (crumbs && items.at(-1)?.item !== canonical) fail(where, 'BreadcrumbList does not end at this page');
+    if (crumbs && page.kind === 'article') {
+      const wanted = [`${SITE}${pagePath(locale, PAGES[0])}`, `${SITE}${pagePath(locale, sectionPage(page.section))}`, canonical];
+      if (items.map((item) => item.item).join(' ') !== wanted.join(' ')) fail(where, `BreadcrumbList is "${items.map((item) => item.item).join(', ')}", expected home, section, this page`);
+    }
   } else if (byType('BreadcrumbList').length) {
     fail(where, 'has a BreadcrumbList, which this page should not have');
+  }
+
+  for (const type of new Set(Object.values(ARTICLE_TYPE))) {
+    if (byType(type).length && !(page.kind === 'article' && ARTICLE_TYPE[page.section] === type)) fail(where, `has ${type} data, which this page should not have`);
+  }
+  if (page.kind === 'section') need('CollectionPage');
+  else if (byType('CollectionPage').length) fail(where, 'has CollectionPage data, which belongs on the list of a section only');
+  if (page.kind === 'article') {
+    const type = ARTICLE_TYPE[page.section];
+    const node = need(type);
+    const text = page.article.text.get(locale.code) ?? {};
+    const team = plainTexts(locale.code)('content.team') ?? plainTexts('en')('content.team');
+    const cover = `${SITE}${coverOf(page.article, locale.code)}`;
+    if (node) {
+      for (const field of ['headline', 'description', 'inLanguage', 'datePublished', 'dateModified', 'author', 'publisher', 'mainEntityOfPage', 'image']) {
+        if (node[field] === undefined || node[field] === '') fail(where, `${type} has no ${field}`);
+      }
+      const says = (field, value, wanted) => {
+        if (value !== undefined && value !== wanted) fail(where, `${type} ${field} is ${JSON.stringify(value)}, expected ${JSON.stringify(wanted)}`);
+      };
+      says('headline', node.headline, text.title);
+      says('description', node.description, text.description);
+      says('inLanguage', node.inLanguage, locale.hreflang);
+      says('datePublished', node.datePublished, page.article.published);
+      says('dateModified', node.dateModified, page.article.updated);
+      if (node.author && (node.author['@type'] !== 'Organization' || node.author.name !== team)) {
+        fail(where, `${type} author is not the organization "${team}"`);
+      }
+      if (node.publisher && node.publisher['@id'] !== publisher?.['@id'] && node.publisher.name !== publisher?.name) fail(where, `${type} publisher is not the publisher of the site`);
+      if (node.image && ![].concat(node.image).includes(cover)) fail(where, `${type} image is not ${cover}`);
+    }
   }
 
   if (page.id === 'faq') {
@@ -597,17 +767,19 @@ function checkPage(locale, page, seen) {
     else if (canonicals[0].href !== canonical) fail(where, `canonical is "${canonicals[0].href}", expected "${canonical}"`);
     if (/noindex/i.test(robots)) fail(where, 'is marked noindex but should be indexable');
 
-    if (alternates.length !== LOCALES.length + 1) {
-      fail(where, `lists ${alternates.length} language versions, expected ${LOCALES.length} + 1`);
+    // An article written for a few languages lists those and no other.
+    const versions = versionsOf(page);
+    if (alternates.length !== versions.length + 1) {
+      fail(where, `lists ${alternates.length} language versions, expected ${versions.length} + 1`);
     }
-    for (const other of LOCALES) {
+    for (const other of versions) {
       const expected = `${SITE}${pagePath(other, page)}`;
       const found = alternates.filter((a) => a.hreflang === other.hreflang);
       if (found.length !== 1) fail(where, `lists hreflang="${other.hreflang}" ${found.length} times, expected once`);
       else if (found[0].href !== expected) fail(where, `hreflang="${other.hreflang}" points to "${found[0].href}", expected "${expected}"`);
     }
     const fallback = alternates.filter((a) => a.hreflang === 'x-default');
-    const expectedDefault = `${SITE}${pagePath(LOCALES[0], page)}`;
+    const expectedDefault = `${SITE}${pagePath(defaultOf(page), page)}`;
     if (fallback.length !== 1) fail(where, 'has no single hreflang="x-default"');
     else if (fallback[0].href !== expectedDefault) fail(where, `x-default points to "${fallback[0].href}", expected "${expectedDefault}"`);
   } else {
@@ -619,11 +791,25 @@ function checkPage(locale, page, seen) {
   for (const name of ['og:title', 'og:description', 'og:image', 'og:locale', 'og:type', 'twitter:card']) {
     if (!meta(name)) fail(where, `has no ${name}`);
   }
-  if (meta('og:image') && meta('og:image') !== `${SITE}/og.png`) fail(where, `og:image is "${meta('og:image')}"`);
+  const picture = page.kind === 'article' ? `${SITE}${coverOf(page.article, locale.code)}` : `${SITE}/og.png`;
+  if (meta('og:image') && meta('og:image') !== picture) fail(where, `og:image is "${meta('og:image')}", expected "${picture}"`);
   if (page.indexable && meta('og:url') !== canonical) fail(where, `og:url is "${meta('og:url')}", expected "${canonical}"`);
+
+  // Every page names the feed of its language.
+  const feed = `${SITE}${locale.prefix ? `/${locale.prefix}` : ''}/feed.xml`;
+  const feeds = links.filter((l) => l.rel === 'alternate' && l.type === 'application/atom+xml');
+  if (feeds.length !== 1 || feeds[0].href !== feed) fail(where, `does not name the feed of its language once (<link rel="alternate" type="application/atom+xml" href="${feed}">)`);
+  else if (!feeds[0].title) fail(where, 'the link to the feed has no title');
 
   checkStructuredData(where, html, locale, page, canonical);
   checkDemo(where, html, locale, page);
+  checkMenus(where, html, locale);
+  if (page.kind) checkContentPage(where, loaded, locale, page, { title, description, meta });
+  else {
+    if (html.includes(ARTICLE_STYLES)) fail(where, 'carries the stylesheet of the articles (src/styles/article.css), which belongs on the content pages only');
+    if (page.id === 'home') checkLatest(where, html, locale);
+    else if (/\sdata-latest\b/.test(html)) fail(where, 'has the list of the latest articles ([data-latest]), which belongs on the home page only');
+  }
 
   // Links and pictures.
   for (const anchor of elements(html, 'a')) {
@@ -649,7 +835,10 @@ function checkPage(locale, page, seen) {
 
   // Nothing from inside a private network belongs on a public page.
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
-  const privateAddress = text.match(/\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/);
+  // (An article may show one of the example addresses of facts.json.)
+  const privateAddress = [...text.matchAll(/\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b/g)].find(
+    (match) => !exampleAddresses.includes(match[0]),
+  );
   if (privateAddress) fail(where, `contains the private network address ${privateAddress[0]}`);
 
   return true;
@@ -659,14 +848,21 @@ function checkPages() {
   let count = 0;
   for (const locale of selected) {
     const seen = { title: new Map(), description: new Map() };
-    for (const page of PAGES) {
+    for (const page of [...PAGES, ...contentPages(locale)]) {
       if (checkPage(locale, page, seen)) count += 1;
     }
   }
+  count += checkRedirects();
 
-  if (everything) {
-    // No page outside the 108, and none forgotten.
-    const expected = new Set(LOCALES.flatMap((l) => PAGES.map((p) => fileFor(pagePath(l, p)))));
+  // Without a list of the articles nobody can say which pages belong.
+  if (everything && content) {
+    // No page outside the contract, and none forgotten.
+    const expected = new Set(LOCALES.flatMap((l) => [...PAGES, ...contentPages(l)].map((p) => fileFor(pagePath(l, p)))));
+    for (const redirect of content.redirects) {
+      for (const locale of LOCALES) {
+        if (redirectTarget(locale, redirect.to)) expected.add(fileFor(`${locale.prefix ? `/${locale.prefix}` : ''}${redirect.from}`));
+      }
+    }
     const walk = (dir) =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
         entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
@@ -676,7 +872,306 @@ function checkPages() {
       if (!expected.has(file)) fail(rel(file), 'is not one of the pages of the contract');
     }
     if (built.length !== expected.size) {
-      fail(rel(dist), `has ${built.length} pages, expected ${expected.size} (18 languages × 6 pages)`);
+      fail(rel(dist), `has ${built.length} pages, expected ${expected.size} (18 languages × (6 pages + 5 lists), the articles and the old addresses)`);
+    }
+  }
+  return count;
+}
+
+// ------------------------------------------------------------ content pages
+
+/** The header has the menu of the sections, the footer their links and the feed. */
+function checkMenus(where, html, locale) {
+  const prefix = locale.prefix ? `/${locale.prefix}` : '';
+  const part = (open, close) => {
+    const from = html.indexOf(open);
+    const to = from === -1 ? -1 : html.indexOf(close, from);
+    return to === -1 ? null : html.slice(from, to);
+  };
+  const header = part('<header', '</header>');
+  const footer = part('<footer', '</footer>');
+  if (!header) fail(where, 'has no <header>');
+  if (!footer) fail(where, 'has no <footer>');
+  for (const section of SECTIONS) {
+    const address = `${prefix}/${section}/`;
+    if (header) {
+      // Inside a <details>, which opens without a script: the "Resources"
+      // menu of wide screens, and the one menu narrow screens have.
+      const menus = [...header.matchAll(/<details\b[\s\S]*?<\/details>/g)].map((match) => match[0]);
+      const found = menus.filter((menu) => elements(menu, 'a').some((a) => a.href === address)).length;
+      if (found < 2) fail(where, `the header has ${found} menu${found === 1 ? "" : "s"} (<details>) with a link to ${address}, expected 2 (wide and narrow screens)`);
+    }
+    if (footer && !elements(footer, 'a').some((a) => a.href === address)) fail(where, `the footer has no link to ${address}`);
+  }
+  if (footer && !elements(footer, 'a').some((a) => a.href === `${prefix}/feed.xml`)) fail(where, `the footer has no link to ${prefix}/feed.xml`);
+}
+
+/** The items of a list of articles ([data-item]) inside a piece of a page, compared with the articles expected there. */
+function checkItems(where, what, html, locale, articles) {
+  const pieces = html.split(/(?=<[a-z0-9]+\b[^>]*\sdata-item\b)/i).slice(1);
+  if (pieces.length !== articles.length) {
+    fail(where, `${what} has ${pieces.length} items ([data-item]), expected ${articles.length}`);
+    return;
+  }
+  articles.forEach((article, index) => {
+    const piece = pieces[index];
+    const name = `${what}, item ${index + 1}`;
+    const address = pagePath(locale, articlePage(article));
+    const text = article.text.get(locale.code) ?? {};
+    const shown = visible(piece);
+    if (!elements(piece, 'a').some((a) => a.href === address)) fail(where, `${name} does not link to ${address} (the order is wrong, or an article is missing)`);
+    if (!shown.includes(collapse(String(text.title)))) fail(where, `${name} does not show the title of ${article.id}`);
+    if (!shown.includes(collapse(String(text.description)))) fail(where, `${name} does not show the description of ${article.id}`);
+    if (!elements(piece, 'time').some((time) => time.datetime === article.published)) fail(where, `${name} has no <time datetime="${article.published}">`);
+  });
+}
+
+/** The home page lists the newest articles outside the documentation. */
+function checkLatest(where, html, locale) {
+  const latest = content ? content.latest(locale.code) : [];
+  const at = html.search(/<[a-z0-9]+\b[^>]*\sdata-latest\b/i);
+  if (latest.length === 0) {
+    if (at !== -1 && content) fail(where, 'has a list of the latest articles ([data-latest]), but there is no article to list');
+    return;
+  }
+  if (at === -1) {
+    fail(where, 'has no list of the latest articles ([data-latest])');
+    return;
+  }
+  const end = html.indexOf('</section>', at);
+  checkItems(where, 'the list of the latest articles', html.slice(at, end === -1 ? undefined : end), locale, latest);
+}
+
+function checkContentPage(where, loaded, locale, page, { title, description, meta }) {
+  const { html } = loaded;
+  const [head, rest = ''] = html.split('</head>');
+  const body = rest.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
+  const all = openingTags(body);
+  const having = (name, list = all) => list.filter((el) => name in el.attrs);
+  const one = (name, list = all) => {
+    const found = having(name, list);
+    if (found.length !== 1) fail(where, `has ${found.length} elements with ${name}, expected 1`);
+    return found.length === 1 ? found[0] : null;
+  };
+  const none = (name, why) => {
+    if (having(name).length) fail(where, `has an element with ${name}, ${why}`);
+  };
+  const between = (from, to) => all.filter((el) => el.at > from && el.at < to);
+  const main = all.find((el) => el.tag === 'main');
+  const mainEnd = body.indexOf('</main>');
+  if (!main || mainEnd === -1) {
+    fail(where, 'has no <main>');
+    return;
+  }
+
+  // Their styles are in the head, and no script came with them.
+  if (![...head.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].some((sheet) => sheet[1].includes(ARTICLE_STYLES))) {
+    fail(where, 'the styles of the articles (src/styles/article.css) are not in a <style> of the <head>');
+  }
+  const scripts = (text) => [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter((m) => !/application\/ld\+json/.test(m[1])).map((m) => `${m[1].trim()} ${m[2]}`);
+  const plain = loadPage(fileFor(pagePath(locale, PAGES.find((p) => p.id === 'privacy'))));
+  if (plain) {
+    const known = new Set(scripts(plain.html));
+    const own = scripts(html).filter((script) => !known.has(script));
+    if (own.length) fail(where, `has ${own.length} script${own.length === 1 ? '' : 's'} that the other pages do not have; content pages add none`);
+  }
+
+  const texts = plainTexts(locale.code);
+  const english = plainTexts('en');
+  const wording = (key) => texts(key) ?? english(key);
+  const siteName = wording('meta.siteName');
+  const headings = [...body.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((match) => visible(match[1]));
+  if (headings.length !== 1) fail(where, `has ${headings.length} <h1>, expected 1`);
+
+  if (page.kind === 'section') {
+    const lists = all.filter((el) => 'data-section-list' in el.attrs);
+    if (lists.length !== 1 || lists[0].attrs['data-section-list'] !== page.section || lists[0].at < main.at || lists[0].at > mainEnd) {
+      fail(where, `has no single [data-section-list="${page.section}"] inside <main>`);
+      return;
+    }
+    checkItems(where, 'the list', body.slice(lists[0].at, mainEnd), locale, content.list(page.section, locale.code));
+    none('data-article', 'which belongs on the page of an article');
+    return;
+  }
+
+  const { article } = page;
+  const text = article.text.get(locale.code) ?? {};
+  const wantedTitle = collapse(String(text.title));
+  if (headings.length === 1 && headings[0] !== wantedTitle) fail(where, `<h1> is "${headings[0]}", expected the title "${wantedTitle}"`);
+  if (title && !title.startsWith(wantedTitle)) fail(where, `<title> is "${title}", expected it to start with the title of the article`);
+  if (title && siteName && !title.endsWith(siteName)) fail(where, `<title> is "${title}", expected it to end with "${siteName}"`);
+  if (description && description !== collapse(String(text.description))) fail(where, 'the description is not the description of the article');
+
+  // Page information (contract, section 5).
+  const says = (name, wanted) => {
+    if (meta(name) !== wanted) fail(where, `${name} is "${meta(name)}", expected "${wanted}"`);
+  };
+  says('og:type', 'article');
+  says('og:title', wantedTitle);
+  says('og:description', collapse(String(text.description)));
+  says('og:image:alt', collapse(String(text.coverAlt)));
+  says('twitter:card', 'summary_large_image');
+  says('article:published_time', `${article.published}T00:00:00Z`);
+  says('article:modified_time', `${article.updated}T00:00:00Z`);
+
+  // The marks of the page (contract, section 4).
+  const root = all.filter((el) => el.tag === 'article' && 'data-article' in el.attrs);
+  const rootEnd = body.indexOf('</article>');
+  if (root.length !== 1 || rootEnd === -1 || root[0].at < main.at) {
+    fail(where, `has ${root.length} <article data-article>, expected 1 inside <main>`);
+    return;
+  }
+  if (root[0].attrs['data-section'] !== article.section || root[0].attrs['data-slug'] !== article.slug) {
+    fail(where, `<article> says data-section="${root[0].attrs['data-section']}" data-slug="${root[0].attrs['data-slug']}", expected "${article.section}" and "${article.slug}"`);
+  }
+  none('data-section-list', 'which belongs on the list of a section');
+  const inside = between(root[0].at, rootEnd);
+
+  const info = one('data-article-meta', inside);
+  if (info) {
+    const next = inside.find((el) => el.at > info.at && 'data-article-body' in el.attrs)?.at ?? rootEnd;
+    const fields = between(info.at, next);
+    if (having('data-author', fields).length !== 1) fail(where, '[data-article-meta] has no single [data-author]');
+    else {
+      const author = having('data-author', fields)[0];
+      const team = wording('content.team');
+      if (visible(body.slice(author.end, body.indexOf('<', author.end))) !== team) fail(where, `[data-author] is not the text content.team ("${team}")`);
+    }
+    for (const [mark, day] of [['data-published', article.published], ['data-updated', article.updated]]) {
+      const times = having(mark, fields).filter((el) => el.tag === 'time');
+      if (times.length !== 1 || times[0].attrs.datetime !== day) fail(where, `[data-article-meta] has no single <time ${mark} datetime="${day}">`);
+    }
+  }
+
+  const content2 = one('data-article-body', inside);
+  if (!content2) return;
+  const first = inside.find((el) => el.at > content2.at);
+  if (['docs', 'guides'].includes(article.section) && first?.tag !== 'p') {
+    fail(where, `[data-article-body] starts with <${first?.tag}>, expected the paragraph that answers the title`);
+  }
+  // Every heading has the anchor of the original, in every language.
+  const written = between(content2.at, rootEnd).filter((el) => /^h[2-6]$/.test(el.tag) && el.attrs.id && el.attrs.id !== 'footnote-label' && !('data-toc-title' in el.attrs));
+  const bodyEnd = inside.find((el) => el.at > content2.at && ('data-sources' in el.attrs || 'data-related' in el.attrs || 'data-article-cta' in el.attrs))?.at ?? rootEnd;
+  const anchors = written.filter((el) => el.at < bodyEnd).map((el) => `${el.tag}#${el.attrs.id}`);
+  const wantedAnchors = article.headings.map((heading) => `h${heading.depth}#${heading.anchor}`);
+  if (anchors.join(' ') !== wantedAnchors.join(' ')) fail(where, `the headings are "${anchors.join(', ')}", expected "${wantedAnchors.join(', ')}" (the anchors of the original)`);
+
+  const chapters = article.headings.filter((heading) => heading.depth === 2);
+  const toc = having('data-toc', inside);
+  if (chapters.length >= 2) {
+    if (toc.length !== 1 || toc[0].tag !== 'nav') fail(where, `has ${toc.length} <nav data-toc>, expected 1 (the article has ${chapters.length} second-level headings)`);
+    else {
+      const tocEnd = body.indexOf('</nav>', toc[0].at);
+      const listed = between(toc[0].at, tocEnd).filter((el) => el.tag === 'a').map((el) => el.attrs.href);
+      const wanted = chapters.map((heading) => `#${heading.anchor}`);
+      if (listed.join(' ') !== wanted.join(' ')) fail(where, `<nav data-toc> links to "${listed.join(', ')}", expected "${wanted.join(', ')}"`);
+    }
+  } else if (toc.length) fail(where, 'has a <nav data-toc>, but the article has fewer than 2 second-level headings');
+
+  if (article.section === 'compare') {
+    const checked = one('data-checked', inside);
+    if (checked) {
+      const time = inside.find((el) => el.at > checked.at && el.tag === 'time');
+      if (!time || time.at > content2.at || time.attrs.datetime !== article.checked) fail(where, `[data-checked] has no <time datetime="${article.checked}">`);
+    }
+  } else none('data-checked', 'which belongs on a comparison only');
+  if (article.outdated) one('data-outdated', inside);
+  else none('data-outdated', 'but the article is not marked outdated');
+
+  const sources = having('data-sources', inside);
+  if (article.sources && sources.length !== 1) fail(where, `has ${sources.length} lists of sources ([data-sources]), expected 1`);
+  if (!article.sources && sources.length) fail(where, 'has a list of sources ([data-sources]), but the article has no footnotes');
+  const textEnd = inside.find((el) => el.at > content2.at && ('data-related' in el.attrs || 'data-article-cta' in el.attrs))?.at ?? rootEnd;
+  for (const link of between(content2.at, textEnd).filter((el) => el.tag === 'a' && /^https:\/\//.test(el.attrs.href ?? '') && !el.attrs.href.startsWith(`${SITE}/`))) {
+    const relation = (link.attrs.rel ?? '').split(/\s+/);
+    if (!relation.includes('noopener')) fail(where, `the link to ${link.attrs.href} has no rel="noopener"`);
+    if (relation.includes('nofollow')) fail(where, `the link to ${link.attrs.href} is marked nofollow; a source is a reference`);
+  }
+
+  // Neighbours in the documentation.
+  const list = content.list(article.section, locale.code);
+  const position = list.indexOf(article);
+  for (const [mark, neighbour] of [['data-prev', list[position - 1]], ['data-next', list[position + 1]]]) {
+    const found = having(mark, inside);
+    if (article.section !== 'docs' || !neighbour) {
+      if (found.length) fail(where, `has a[${mark}], but there is no such page in the documentation`);
+    } else if (found.length !== 1 || found[0].tag !== 'a' || found[0].attrs.href !== pagePath(locale, articlePage(neighbour))) {
+      fail(where, `has no single a[${mark}] to ${pagePath(locale, articlePage(neighbour))}`);
+    }
+  }
+
+  // What to read next: the named ones, or else the neighbours in the section.
+  const named = article.related.map((id) => content.articles.find((a) => a.id === id && a.languages.includes(locale.code))).filter((a) => a && a !== article);
+  const wantedRelated = article.related.length ? named.slice(0, RELATED_SIZE) : null;
+  const relatedCount = wantedRelated ? wantedRelated.length : Math.min(RELATED_SIZE, list.length - 1);
+  const related = having('data-related', inside);
+  if (relatedCount === 0) {
+    if (related.length) fail(where, 'has [data-related], but there is nothing to list in it');
+  } else if (related.length !== 1) fail(where, `has ${related.length} [data-related], expected 1`);
+  else {
+    const end = inside.find((el) => el.at > related[0].at && 'data-article-cta' in el.attrs)?.at ?? rootEnd;
+    const links = between(related[0].at, end).filter((el) => el.tag === 'a').map((el) => el.attrs.href);
+    if (wantedRelated) {
+      const wanted = wantedRelated.map((a) => pagePath(locale, articlePage(a)));
+      if (links.join(' ') !== wanted.join(' ')) fail(where, `[data-related] links to "${links.join(', ')}", expected "${wanted.join(', ')}"`);
+    } else {
+      const neighbours = new Set(list.filter((a) => a !== article).map((a) => pagePath(locale, articlePage(a))));
+      if (links.length !== relatedCount || new Set(links).size !== links.length || links.some((link) => !neighbours.has(link))) {
+        fail(where, `[data-related] links to "${links.join(', ')}", expected ${relatedCount} other article${relatedCount === 1 ? '' : 's'} of the section`);
+      }
+    }
+  }
+
+  const cta = one('data-article-cta', inside);
+  const download = pagePath(locale, PAGES.find((p) => p.id === 'download'));
+  if (cta && (cta.tag !== 'a' || cta.attrs.href !== download)) fail(where, `a[data-article-cta] leads to "${cta.attrs.href}", expected "${download}"`);
+  const feedback = one('data-feedback', inside);
+  if (feedback && (feedback.tag !== 'a' || !/^https:\/\//.test(feedback.attrs.href ?? ''))) fail(where, 'a[data-feedback] is not a link to the place for corrections');
+
+  // The sharing picture, drawn by scripts/og.mjs.
+  const cover = fileFor(coverOf(article, locale.code));
+  if (!existsSync(cover)) fail(where, `its sharing picture ${rel(cover)} does not exist (run node website/scripts/sync-media.mjs, then build)`);
+  else {
+    const bytes = readFileSync(cover);
+    const isPng = bytes.subarray(1, 4).toString('latin1') === 'PNG';
+    const width = isPng ? bytes.readUInt32BE(16) : 0;
+    const height = isPng ? bytes.readUInt32BE(20) : 0;
+    if (width !== COVER.width || height !== COVER.height) fail(rel(cover), `is ${width} × ${height}, expected ${COVER.width} × ${COVER.height}`);
+    if (bytes.length > COVER.bytes) fail(rel(cover), `is ${bytes.length} bytes; a sharing picture may be ${COVER.bytes / 1024} kB at most`);
+  }
+}
+
+/** A page at every old address, in every language the new one exists in. */
+function checkRedirects() {
+  if (!content) return 0;
+  let count = 0;
+  for (const redirect of content.redirects) {
+    for (const locale of selected) {
+      const to = redirectTarget(locale, redirect.to);
+      if (!to) continue;
+      const from = `${locale.prefix ? `/${locale.prefix}` : ''}${redirect.from}`;
+      const file = fileFor(from);
+      const where = rel(file);
+      const loaded = loadPage(file);
+      if (!loaded) {
+        fail(where, `the page at the old address ${from} is missing (redirects.json)`);
+        continue;
+      }
+      count += 1;
+      const { html } = loaded;
+      const root = elements(html, 'html')[0] ?? {};
+      if (root.lang !== locale.hreflang || root.dir !== locale.dir) fail(where, `<html> says lang="${root.lang}" dir="${root.dir}", expected "${locale.hreflang}" and "${locale.dir}"`);
+      if (!/<title>\s*\S[\s\S]*?<\/title>/.test(html)) fail(where, 'has no <title>');
+      const refresh = elements(html, 'meta').find((m) => (m['http-equiv'] ?? '').toLowerCase() === 'refresh');
+      if (!refresh || refresh.content.replace(/\s+/g, '') !== `0;url=${to}`) fail(where, `has no <meta http-equiv="refresh" content="0; url=${to}">`);
+      const canonicals = elements(html, 'link').filter((l) => l.rel === 'canonical');
+      if (canonicals.length !== 1 || canonicals[0].href !== `${SITE}${to}`) fail(where, `its canonical address is not the new one, ${SITE}${to}`);
+      if (!/<main\b[^>]*\sdata-redirect\b/.test(html)) fail(where, 'has no <main data-redirect>');
+      // For a browser that does not follow the refresh.
+      if (!elements(html.split('</head>')[1] ?? '', 'a').some((a) => a.href === to)) fail(where, `has no link to ${to} in its text`);
+      if (/<script\b/.test(html)) fail(where, 'has a script; the page at an old address needs none');
+      if (!existsSync(fileFor(to))) fail(where, `leads to ${to}, which was not built`);
+      for (const anchor of elements(html, 'a')) if (anchor.href) checkLink(where, anchor.href, loaded);
     }
   }
   return count;
@@ -932,11 +1427,15 @@ function checkSitemap() {
     };
   });
   const byLoc = new Map(entries.map((entry) => [entry.loc, entry]));
-  const today = new Date().toISOString().slice(0, 10);
+  // An article carries the day on its author's wall, which may be ahead of UTC.
+  const today = [new Date().toISOString().slice(0, 10), localDay()].sort().at(-1);
 
   const indexable = PAGES.filter((page) => page.indexable);
+  let listed = 0;
   for (const locale of selected) {
-    for (const page of indexable) {
+    for (const page of [...indexable, ...contentPages(locale)]) {
+      listed += 1;
+      const versions = versionsOf(page);
       const loc = `${SITE}${pagePath(locale, page)}`;
       const entry = byLoc.get(loc);
       if (!entry) {
@@ -948,23 +1447,38 @@ function checkSitemap() {
       } else if (entry.lastmod > today) {
         fail(where, `${loc} has a lastmod in the future (${entry.lastmod})`);
       }
-      if (entry.links.length !== LOCALES.length + 1) {
-        fail(where, `${loc} lists ${entry.links.length} language versions, expected ${LOCALES.length} + 1`);
+      // An article says when it changed; the list of a section changed with its newest article.
+      const changed =
+        page.kind === 'article'
+          ? page.article.updated
+          : page.kind === 'section'
+            ? content.list(page.section, locale.code).reduce((newest, a) => (a.updated > newest ? a.updated : newest), '')
+            : '';
+      if (changed && entry.lastmod !== changed) fail(where, `${loc} has the lastmod ${entry.lastmod}, expected ${changed}`);
+      if (entry.links.length !== versions.length + 1) {
+        fail(where, `${loc} lists ${entry.links.length} language versions, expected ${versions.length} + 1`);
       }
-      for (const other of LOCALES) {
+      for (const other of versions) {
         const expected = `${SITE}${pagePath(other, page)}`;
         if (!entry.links.some((l) => l.hreflang === other.hreflang && l.href === expected)) {
           fail(where, `${loc} does not list hreflang="${other.hreflang}" as ${expected}`);
         }
       }
-      if (!entry.links.some((l) => l.hreflang === 'x-default' && l.href === `${SITE}${pagePath(LOCALES[0], page)}`)) {
+      if (!entry.links.some((l) => l.hreflang === 'x-default' && l.href === `${SITE}${pagePath(defaultOf(page), page)}`)) {
         fail(where, `${loc} has no correct x-default`);
       }
     }
   }
+  // The pages at old addresses are not listed.
+  for (const redirect of content?.redirects ?? []) {
+    for (const locale of LOCALES) {
+      const loc = `${SITE}${locale.prefix ? `/${locale.prefix}` : ''}${redirect.from}`;
+      if (byLoc.has(loc)) fail(where, `lists ${loc}, which is an old address`);
+    }
+  }
 
-  if (everything) {
-    const expected = LOCALES.length * indexable.length;
+  if (everything && content) {
+    const expected = listed;
     if (entries.length !== expected) fail(where, `lists ${entries.length} pages, expected ${expected}`);
     for (const entry of entries) {
       if (!entry.loc.startsWith(`${SITE}/`)) fail(where, `lists "${entry.loc}", which is not on ${SITE}`);
@@ -1022,6 +1536,13 @@ function checkLlms() {
     const url = `${SITE}${pagePath(english, page)}`;
     if (!text.includes(`(${url})`)) fail(where, `does not link to ${url}`);
   }
+  // Every article, in English: title, address, description.
+  for (const article of content?.articles ?? []) {
+    const texts = article.text.get('en');
+    if (!texts) continue;
+    const line = `- [${collapse(String(texts.title))}](${SITE}${pagePath(english, articlePage(article))}): ${collapse(String(texts.description))}`;
+    if (!lines.includes(line)) fail(where, `does not list ${article.id} as "${line.slice(0, 80)}…"`);
+  }
   for (const match of text.matchAll(/\((https?:\/\/[^)\s]+)\)/g)) {
     const url = match[1];
     if (url.startsWith(`${SITE}/`)) {
@@ -1030,6 +1551,96 @@ function checkLlms() {
     } else if (url.includes('/releases/download/') && !releaseLinks.has(url)) {
       fail(where, `download link ${url} is not in src/data/release.json`);
     }
+  }
+}
+
+/** True when the tags of an XML text open and close in order. A reader is not needed for more: the feed has no DTD and no CDATA. */
+function wellFormed(xml) {
+  const stack = [];
+  const text = xml.replace(/^<\?xml[^>]*\?>\s*/, '');
+  if (/<!|<\?/.test(text)) return false;
+  for (const match of text.matchAll(/<(\/?)([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>|<|&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g)) {
+    if (match[2] === undefined) return false; // a "<" that starts no tag, or a bare "&"
+    if (match[4]) continue;
+    if (!match[1]) stack.push(match[2]);
+    else if (stack.pop() !== match[2]) return false;
+  }
+  return stack.length === 0;
+}
+
+/** The feed of every language: Atom 1.0 with the newest posts and release notes. */
+function checkFeeds() {
+  const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+  for (const locale of selected) {
+    const prefix = locale.prefix ? `/${locale.prefix}` : '';
+    const file = fileFor(`${prefix}/feed.xml`);
+    const where = rel(file);
+    if (!existsSync(file)) {
+      fail(where, 'is missing');
+      continue;
+    }
+    const xml = readFileSync(file, 'utf8');
+    if (!wellFormed(xml)) {
+      fail(where, 'is not well-formed XML');
+      continue;
+    }
+    const root = xml.match(/<feed\b([^>]*)>/);
+    if (!root || attributes(root[1]).xmlns !== 'http://www.w3.org/2005/Atom') {
+      fail(where, 'is not an Atom feed (<feed xmlns="http://www.w3.org/2005/Atom">)');
+      continue;
+    }
+    if (attributes(root[1])['xml:lang'] !== locale.hreflang) fail(where, `says xml:lang="${attributes(root[1])['xml:lang']}", expected "${locale.hreflang}"`);
+    const [top, ...entries] = xml.split(/<entry>/);
+    const field = (block, name) => {
+      const found = block.match(new RegExp(`<${name}>([^<]*)</${name}>`));
+      return found ? decode(found[1]) : undefined;
+    };
+    const linksOf = (block) => [...block.matchAll(/<link\b([^>]*)\/>/g)].map((m) => attributes(m[1]));
+    const self = `${SITE}${prefix}/feed.xml`;
+    const texts = plainTexts(locale.code);
+    const title = texts('content.feed.title') ?? plainTexts('en')('content.feed.title');
+    if (field(top, 'title') !== title) fail(where, 'its <title> is not the text content.feed.title');
+    if (field(top, 'id') !== self) fail(where, `its <id> is "${field(top, 'id')}", expected "${self}"`);
+    if (!stamp.test(field(top, 'updated') ?? '')) fail(where, 'has no valid <updated>');
+    if (!linksOf(top).some((l) => l.rel === 'self' && l.href === self)) fail(where, `has no <link rel="self" href="${self}">`);
+    const blog = `${SITE}${pagePath(locale, sectionPage('blog'))}`;
+    if (!linksOf(top).some((l) => l.rel === 'alternate' && l.href === blog)) fail(where, `has no <link rel="alternate" href="${blog}">`);
+
+    if (!content) continue;
+    const wanted = content.feed(locale.code);
+    if (entries.length !== wanted.length) {
+      fail(where, `has ${entries.length} entries, expected ${wanted.length} (the newest ${FEED_SIZE} of ${FEED_SECTIONS.join(' and ')})`);
+      continue;
+    }
+    const newest = wanted.reduce((day, a) => (a.updated > day ? a.updated : day), '');
+    if (newest && field(top, 'updated') !== `${newest}T00:00:00Z`) fail(where, `its <updated> is ${field(top, 'updated')}, expected the newest entry's, ${newest}T00:00:00Z`);
+    wanted.forEach((article, index) => {
+      const block = entries[index];
+      const name = `entry ${index + 1}`;
+      const address = `${SITE}${pagePath(locale, articlePage(article))}`;
+      const text = article.text.get(locale.code) ?? {};
+      if (field(block, 'id') !== address) {
+        fail(where, `${name} has the <id> "${field(block, 'id')}", expected "${address}" (the order is wrong, or an article is missing)`);
+        return;
+      }
+      if (!linksOf(block).some((l) => l.href === address)) fail(where, `${name} has no <link> to ${address}`);
+      if (field(block, 'title') !== collapse(String(text.title))) fail(where, `${name} does not have the title of ${article.id}`);
+      if (field(block, 'summary') !== collapse(String(text.description))) fail(where, `${name} does not have the description of ${article.id} as its <summary>`);
+      if (field(block, 'published') !== `${article.published}T00:00:00Z`) fail(where, `${name} has the <published> ${field(block, 'published')}, expected ${article.published}T00:00:00Z`);
+      if (field(block, 'updated') !== `${article.updated}T00:00:00Z`) fail(where, `${name} has the <updated> ${field(block, 'updated')}, expected ${article.updated}T00:00:00Z`);
+      if (!/<author>\s*<name>[^<]+<\/name>/.test(block)) fail(where, `${name} has no <author>`);
+    });
+  }
+}
+
+/** No sharing picture in the build that no article uses. */
+function checkCovers() {
+  const dir = join(dist, 'og');
+  if (!content || !everything || !existsSync(dir)) return;
+  const wanted = new Set(content.articles.flatMap((a) => a.languages.map((code) => fileFor(coverOf(a, code)))));
+  const walk = (at) => readdirSync(at, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(at, entry.name)) : [join(at, entry.name)]));
+  for (const file of walk(dir)) {
+    if (file.endsWith('.png') && !wanted.has(file)) fail(rel(file), 'is a sharing picture of no article (node website/scripts/og.mjs removes it)');
   }
 }
 
@@ -1090,6 +1701,7 @@ console.log(
   `check: ${everything ? 'all 18 languages' : `languages ${selected.map((l) => l.code).join(', ')} (${selected.length} of ${LOCALES.length})`}`,
 );
 
+checkSources();
 const { keys } = checkTexts();
 await checkDemoData();
 let pages = 0;
@@ -1100,10 +1712,18 @@ if (!existsSync(dist)) {
   checkSitemap();
   checkRobots();
   checkLlms();
+  checkFeeds();
+  checkCovers();
   checkAssets();
 }
 checkStyles();
 
+if (contentErrors) {
+  // Listed above, one "content-check:" line each. What the build should
+  // contain is not known while the articles are wrong, so the content pages
+  // were not looked at.
+  fail(rel(contentDir(website)), `the articles have ${contentErrors} error${contentErrors === 1 ? '' : 's'} (the "content-check:" lines above); the content pages of the build were not checked`);
+}
 if (problems.length) {
   for (const { where, message } of problems) console.log(`  ✗ ${where}: ${message}`);
   const places = new Set(problems.map((p) => p.where.split(' › ')[0].split(':')[0]));
@@ -1111,6 +1731,7 @@ if (problems.length) {
   process.exit(1);
 }
 
+const articleCount = content.articles.length;
 console.log(
-  `check: OK. ${selected.length} language${selected.length === 1 ? '' : 's'}, ${keys} text keys each, ${pages} pages, ${linkCount} links and pictures`,
+  `check: OK. ${selected.length} language${selected.length === 1 ? '' : 's'}, ${keys} text keys each, ${pages} pages, ${linkCount} links and pictures, ${articleCount} article${articleCount === 1 ? '' : 's'}`,
 );

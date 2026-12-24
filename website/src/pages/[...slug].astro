@@ -1,48 +1,117 @@
 ---
-// One route for every "language × page": 18 languages × 5 pages, and the
-// "page not found" page of the 17 languages that have an address prefix.
-// The English one is 404.astro, because it has to be /404.html.
+// One route for every page of the site:
+//   - 18 languages × 5 pages, and the "page not found" page of the 17
+//     languages that have an address prefix (the English one is 404.astro,
+//     because it has to be /404.html);
+//   - the list of each content section in every language, and every article
+//     in each of its languages (content-contract.md, section 4);
+//   - a page at every old address of redirects.json, in every language.
+// A second catch-all route next to this one would compete for the same
+// addresses, so the content pages are made here as well (research.md, R3).
+import PageArticle from '../components/PageArticle.astro';
 import PageDownload from '../components/PageDownload.astro';
 import PageFacts from '../components/PageFacts.astro';
 import PageFaq from '../components/PageFaq.astro';
 import PageHome from '../components/PageHome.astro';
 import PageNotFound from '../components/PageNotFound.astro';
 import PagePrivacy from '../components/PagePrivacy.astro';
-import { useTranslations } from '../i18n';
+import PageRedirect from '../components/PageRedirect.astro';
+import PageSection from '../components/PageSection.astro';
+import {
+  SECTIONS,
+  allArticles,
+  allRedirects,
+  articleRef,
+  latestArticles,
+  redirectSlug,
+  redirectTarget,
+  sectionArticles,
+  sectionRef,
+  type Section,
+} from '../data/content';
+import { contentPath, getLocale, lastModified, useTranslations } from '../i18n';
 import { LOCALES, PAGES, PAGE_SLUG, type PageId } from '../i18n/locales';
 import Base from '../layouts/Base.astro';
-// The demo wall's sheet as text, for the head of the home page only. Imported
-// the usual way it would land in every page: they all come from this route.
+// Two sheets as text, each for the head of the pages that need it: the demo
+// wall's for the home page, the articles' for the content pages. Imported the
+// usual way they would land in every page, since all pages come from here.
+import articleStyles from '../styles/article.css?inline';
 import demoStyles from '../styles/demo.css?inline';
 
-export function getStaticPaths() {
-  const paths: { params: { slug: string | undefined }; props: { locale: string; page: PageId } }[] =
-    [];
+type Props =
+  | { locale: string; page: PageId }
+  | { locale: string; page: 'section'; section: Section }
+  | { locale: string; page: 'article'; section: Section; slug: string }
+  | { locale: string; page: 'redirect'; to: string };
+
+export async function getStaticPaths() {
+  const paths: { params: { slug: string | undefined }; props: Props }[] = [];
+  const trim = (path: string) => path.replace(/^\/|\/$/g, '');
+
   for (const locale of LOCALES) {
     for (const page of PAGES) {
       if (page === 'notfound' && !locale.prefix) continue;
       const slug = [locale.prefix, PAGE_SLUG[page]].filter(Boolean).join('/');
       paths.push({ params: { slug: slug || undefined }, props: { locale: locale.code, page } });
     }
+    for (const section of SECTIONS) {
+      paths.push({
+        params: { slug: trim(contentPath(locale, section)) },
+        props: { locale: locale.code, page: 'section', section },
+      });
+    }
+  }
+
+  const articles = await allArticles();
+  for (const article of articles) {
+    for (const code of article.languages) {
+      paths.push({
+        params: { slug: trim(contentPath(getLocale(code), article.section, article.slug)) },
+        props: { locale: code, page: 'article', section: article.section, slug: article.slug },
+      });
+    }
+  }
+
+  // An old address in a language the article does not exist in gets no page.
+  for (const redirect of allRedirects()) {
+    for (const locale of LOCALES) {
+      const to = redirectTarget(articles, locale, redirect.to);
+      if (to) paths.push({ params: { slug: redirectSlug(locale, redirect.from) }, props: { locale: locale.code, page: 'redirect', to } });
+    }
   }
   return paths;
 }
 
-interface Props {
-  locale: string;
-  page: PageId;
-}
+const props = Astro.props as Props;
+const { locale, page } = props;
+const articles = await allArticles();
 
-const { locale, page } = Astro.props;
-const tr = useTranslations(locale, page);
+const list = props.page === 'section' ? sectionArticles(articles, props.section, locale) : [];
+const article =
+  props.page === 'article' ? articles.find((a) => a.section === props.section && a.slug === props.slug) : undefined;
+const content =
+  props.page === 'section'
+    ? sectionRef(props.section, list, lastModified(getLocale(locale), 'section'))
+    : article
+      ? articleRef(article)
+      : undefined;
+const tr = page === 'redirect' ? undefined : useTranslations(locale, page, content);
 ---
 
-<Base locale={locale} page={page}>
-  {page === 'home' && <style slot="head" is:inline set:html={demoStyles} />}
-  {page === 'home' && <PageHome tr={tr} />}
-  {page === 'download' && <PageDownload tr={tr} />}
-  {page === 'facts' && <PageFacts tr={tr} />}
-  {page === 'faq' && <PageFaq tr={tr} />}
-  {page === 'privacy' && <PagePrivacy tr={tr} />}
-  {page === 'notfound' && <PageNotFound tr={tr} />}
-</Base>
+{props.page === 'redirect' && <PageRedirect locale={locale} to={props.to} />}
+{
+  tr && (
+    <Base locale={locale} page={tr.page} content={content} article={article}>
+      {page === 'home' && <style slot="head" is:inline set:html={demoStyles} />}
+      {content && <style slot="head" is:inline set:html={articleStyles} />}
+      {page === 'home' && <PageHome tr={tr} latest={latestArticles(articles, locale)} />}
+      {page === 'download' && <PageDownload tr={tr} />}
+      {page === 'facts' && <PageFacts tr={tr} />}
+      {page === 'faq' && <PageFaq tr={tr} />}
+      {page === 'privacy' && <PagePrivacy tr={tr} />}
+      {page === 'notfound' && <PageNotFound tr={tr} />}
+      {props.page === 'section' && <PageSection tr={tr} section={props.section} articles={list} />}
+      {article && <PageArticle tr={tr} article={article} articles={articles} />}
+    </Base>
+  )
+}

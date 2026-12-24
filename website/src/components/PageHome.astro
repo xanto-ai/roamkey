@@ -4,7 +4,9 @@
 // features, "every feature is free", what works where, common questions,
 // credits and license.
 import { HOME_FAQ, LINKS, type LinkName, type MediaName } from '../data/site';
+import type { Article } from '../data/content';
 import { DEFAULT_LOCALE, picture, type Translator } from '../i18n';
+import ArticleList from './ArticleList.astro';
 import DemoWall from './DemoWall.astro';
 import DownloadButton from './DownloadButton.astro';
 import FaqList from './FaqList.astro';
@@ -13,9 +15,11 @@ import SupportTable from './SupportTable.astro';
 
 interface Props {
   tr: Translator;
+  /** The newest articles outside the documentation; the section is left out while there are none. */
+  latest?: Article[];
 }
 
-const { tr } = Astro.props;
+const { tr, latest = [] } = Astro.props;
 const { locale } = tr;
 // The guide is in English only; say so next to its links on the other pages.
 const guideNote = locale.code !== DEFAULT_LOCALE.code ? tr.plain('nav.inEnglish') : null;
@@ -174,7 +178,23 @@ const free = ['tier', 'computers', 'included', 'account'];
   </div>
 </section>
 
-<section class="section" id="credits">
+{
+  latest.length > 0 && (
+    <section class="section" id="latest" data-latest>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>{tr.plain('home.latest.title')}</h2>
+        </div>
+        <ArticleList tr={tr} articles={latest} variant="cards" heading="h3" showSection />
+        <p class="faq-more">
+          <a class="more" href={tr.section('blog')}>{tr.plain('home.latest.all')}</a>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+<section class={latest.length > 0 ? 'section soft' : 'section'} id="credits">
   <div class="wrap narrow prose">
     <h2>{tr.plain('home.credits.title')}</h2>
     <p set:html={tr.t('home.credits.text')} />

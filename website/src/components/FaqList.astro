@@ -37,7 +37,14 @@ const inEnglish = tr.locale.code !== DEFAULT_LOCALE.code ? tr.plain('nav.inEngli
             <a href={`#${item.id}`}>{tr.plain(`faq.items.${item.id}.q`)}</a>
           </h2>
           <p set:html={tr.t(`faq.items.${item.id}.a`)} />
-          {item.guide && (
+          {item.doc && (
+            <p>
+              <a class="more" href={tr.section(...(item.doc.split('/') as [string, string]))}>
+                {tr.plain('faq.docLink')}
+              </a>
+            </p>
+          )}
+          {!item.doc && item.guide && (
             <p>
               <a class="more" href={LINKS[item.guide]}>
                 {tr.plain('faq.guideLink')}

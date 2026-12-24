@@ -1,7 +1,8 @@
 {
   "_keep": [
     "meta.siteName",
-    "nav.brand"
+    "nav.brand",
+    "content.sections.blog.name"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -37,6 +38,7 @@
     "facts": "Ürün bilgileri",
     "faq": "SSS",
     "guide": "Kılavuz",
+    "resources": "Kaynaklar",
     "source": "Kaynak kodu",
     "menu": "Menü",
     "language": "Dil",
@@ -47,6 +49,8 @@
     "product": "Ürün",
     "project": "Proje",
     "site": "Bu site",
+    "resources": "Kaynaklar",
+    "feed": "Atom akışı",
     "languages": "Diller",
     "issues": "Sorun bildir",
     "releases": "Tüm sürümler",
@@ -243,6 +247,10 @@
       "title": "Sık sorulan sorular",
       "all": "Tüm sorular ve yanıtlar"
     },
+    "latest": {
+      "title": "Son yazılar",
+      "all": "Tüm blog yazıları"
+    },
     "credits": {
       "title": "Katkılar ve lisans",
       "text": "RoamKey, Jon Kinney ve katkıda bulunanların <a href=\"{mousehopUrl}\">Mousehop</a> projesinin, o da Ferdinand Schober ve katkıda bulunanların <a href=\"{lanMouseUrl}\">lan-mouse</a> projesinin çatalı olduğundan, bu projelerin <strong>değiştirilmiş bir sürümüdür</strong>. Onların emeği sayesinde var: teşekkürler. RoamKey üzerinde Aralık 2026’dan beri değişiklik yapılmaktadır; iki projeyle de bağlantısı yoktur, onlar tarafından desteklenmez ve onlara bağlanamaz. Tam atıf <a href=\"{noticeUrl}\">NOTICE</a> dosyasındadır; işleme geçmişi özgün işlemelerin ve yazarların tümünü korur.",
@@ -389,6 +397,7 @@
     "title": "Sık sorulan sorular",
     "lead": "Kılavuzdan alınmış kısa yanıtlar. Yanıtın altındaki bağlantı ayrıntılara götürür.",
     "guideLink": "Ayrıntılar kılavuzda",
+    "docLink": "Ayrıntıları okuyun",
     "items": {
       "network": {
         "q": "Wi-Fi üzerinden çalışır mı, gecikme hissederim mi?",
@@ -491,5 +500,68 @@
     "home": "Ana sayfaya git",
     "download": "RoamKey’i indirin",
     "faq": "SSS’yi okuyun"
+  },
+  "content": {
+    "team": "RoamKey ekibi",
+    "sections": {
+      "docs": {
+        "name": "Belgeler",
+        "title": "RoamKey belgeleri",
+        "description": "RoamKey nasıl kurulur ve kullanılır: bilgisayar ekleme ve düzenleme, pano ve dosyalar, şifreleme, ayarlar ve her sistemde nelerin çalıştığı.",
+        "lead": "RoamKey’in kurulumu ve kullanımı, her sayfada tek konu."
+      },
+      "compare": {
+        "name": "Karşılaştırmalar",
+        "title": "RoamKey’in benzer yazılımlarla karşılaştırması",
+        "description": "RoamKey’in diğer klavye ve fare paylaşım yazılımlarıyla özellik özellik karşılaştırması; diğer ürünle ilgili her bilginin kaynağı belirtilir.",
+        "lead": "Özellik özellik; diğer ürünle ilgili her bilginin kaynağı ve kontrol edildiği tarih belirtilir."
+      },
+      "guides": {
+        "name": "Rehberler",
+        "title": "RoamKey rehberleri",
+        "description": "Tek klavye ve fareyi bilgisayarlar arasında paylaşmak için adım adım rehberler: kurulum, bağlantı sorunlarını giderme, sistemler arasında kopyalama.",
+        "lead": "Tek klavye ve fareyi paylaşmayla ilgili sık sorulan sorulara adım adım yanıtlar."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "RoamKey blogu",
+        "description": "RoamKey ekibinden haberler ve arka plan: nelerin yeni olduğu, işlerin neden böyle yürüdüğü ve projenin nereye gittiği.",
+        "lead": "RoamKey ekibinden haberler ve arka plan."
+      },
+      "changelog": {
+        "name": "Değişiklik günlüğü",
+        "title": "RoamKey değişiklik günlüğü",
+        "description": "RoamKey’in herkese açık her sürümünde nelerin değiştiği, en yeniden eskiye; her sürüm için indirme bağlantısıyla.",
+        "lead": "Herkese açık her sürümde nelerin değiştiği, en yeniden eskiye."
+      }
+    },
+    "list": {
+      "empty": "Burada henüz bir şey yayımlanmadı.",
+      "subscribe": "Akış okuyucuyla abone olun"
+    },
+    "article": {
+      "published": "Yayımlandı: {day}",
+      "updated": "Güncellendi: {day}",
+      "product": "RoamKey {product} için geçerlidir",
+      "toc": "Bu sayfada",
+      "checked": "Diğer ürünlerle ilgili bilgiler {day} tarihinde kontrol edildi.",
+      "outdated": "Bu sayfadaki bazı bilgiler güncel olmayabilir.",
+      "sources": "Kaynakça",
+      "backToRef": "{n} numaralı göndermeye dön",
+      "prev": "Önceki",
+      "next": "Sonraki",
+      "pager": "Önceki ve sonraki sayfa",
+      "related": "İlgili yazılar",
+      "feedback": "Bu sayfada bir hata mı buldunuz? Bize bildirin"
+    },
+    "redirect": {
+      "title": "Bu sayfa taşındı",
+      "text": "Bu sayfanın yeni bir adresi var.",
+      "link": "Yeni adrese git"
+    },
+    "feed": {
+      "title": "RoamKey: blog ve değişiklik günlüğü",
+      "subtitle": "RoamKey ekibinden yeni yazılar ve sürüm notları."
+    }
   }
 }

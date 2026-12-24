@@ -34,6 +34,7 @@
     "facts": "产品事实",
     "faq": "常见问题",
     "guide": "使用手册",
+    "resources": "资源",
     "source": "源代码",
     "menu": "菜单",
     "language": "语言",
@@ -44,6 +45,8 @@
     "product": "产品",
     "project": "项目",
     "site": "本站",
+    "resources": "资源",
+    "feed": "Atom 订阅源",
     "languages": "语言",
     "issues": "反馈问题",
     "releases": "全部版本",
@@ -240,6 +243,10 @@
       "title": "常见问题",
       "all": "查看全部问题与回答"
     },
+    "latest": {
+      "title": "最新文章",
+      "all": "查看全部博客文章"
+    },
     "credits": {
       "title": "致谢与许可证",
       "text": "漫键是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 及贡献者）的<strong>修改版</strong>，Mousehop 又派生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 及贡献者）。没有他们的工作就没有漫键，衷心感谢。漫键自 2026 年 12 月起修改，与这两个项目没有隶属关系，也未获其背书，并且不能与它们互连。完整署名见 <a href=\"{noticeUrl}\">NOTICE</a>，提交历史保留了每一个原始提交和作者。",
@@ -386,6 +393,7 @@
     "title": "常见问题",
     "lead": "回答都很短，内容取自使用手册。想看细节，请点回答下面的链接。",
     "guideLink": "在手册里查看详情",
+    "docLink": "查看详细说明",
     "items": {
       "network": {
         "q": "用无线网络可以吗？会不会有延迟？",
@@ -488,5 +496,68 @@
     "home": "回到首页",
     "download": "下载漫键",
     "faq": "查看常见问题"
+  },
+  "content": {
+    "team": "漫键团队",
+    "sections": {
+      "docs": {
+        "name": "文档",
+        "title": "漫键 RoamKey 文档",
+        "description": "漫键的安装与使用说明：添加和排列电脑、剪贴板与文件、加密、各项设置，以及每种系统上支持哪些功能。",
+        "lead": "漫键怎么设置、怎么用，一页讲一个主题。"
+      },
+      "compare": {
+        "name": "对比",
+        "title": "漫键 RoamKey 与同类软件对比",
+        "description": "漫键与其他键鼠共享软件的逐项功能对比，关于对方产品的每一条事实都注明出处。",
+        "lead": "逐项功能对比，关于对方产品的每一条事实都注明出处和核对日期。"
+      },
+      "guides": {
+        "name": "教程",
+        "title": "漫键 RoamKey 教程",
+        "description": "一步一步教你在多台电脑之间共用一套键鼠：完成设置、排查连接问题、跨系统复制粘贴。",
+        "lead": "关于共用一套键鼠的常见问题，一步一步给出解答。"
+      },
+      "blog": {
+        "name": "博客",
+        "title": "漫键 RoamKey 博客",
+        "description": "来自漫键团队的消息与背景说明：有哪些新变化，为什么这样设计，项目接下来往哪里走。",
+        "lead": "来自漫键团队的消息与背景说明。"
+      },
+      "changelog": {
+        "name": "更新日志",
+        "title": "漫键 RoamKey 更新日志",
+        "description": "漫键每个公开版本的变化，最新的排在最前，每个版本都附下载链接。",
+        "lead": "每个公开版本的变化，最新的排在最前。"
+      }
+    },
+    "list": {
+      "empty": "这里还没有发布内容。",
+      "subscribe": "用 RSS 阅读器订阅"
+    },
+    "article": {
+      "published": "{day}发布",
+      "updated": "{day}更新",
+      "product": "适用于漫键 {product}",
+      "toc": "本页目录",
+      "checked": "关于其他产品的事实已于{day}核对。",
+      "outdated": "本页的部分内容可能已经过时。",
+      "sources": "资料来源",
+      "backToRef": "回到第 {n} 处引用",
+      "prev": "上一篇",
+      "next": "下一篇",
+      "pager": "上一篇与下一篇",
+      "related": "相关文章",
+      "feedback": "本页有误？告诉我们"
+    },
+    "redirect": {
+      "title": "这个页面已经移走",
+      "text": "这个页面有了新的地址。",
+      "link": "前往新地址"
+    },
+    "feed": {
+      "title": "漫键 RoamKey：博客与更新日志",
+      "subtitle": "来自漫键团队的新文章与版本说明。"
+    }
   }
 }

@@ -3,18 +3,33 @@
 // links, each with one line of description. Version and addresses come from
 // data/release.json, like everywhere else.
 import type { APIRoute } from 'astro';
+import { SECTIONS, allArticles, sectionArticles } from '../data/content';
 import release from '../data/release.json';
 import { LICENSE_ID, LINKS, PRODUCT, REPO_URL } from '../data/site';
-import { DEFAULT_LOCALE, LOCALES, absolute, pagePath, useTranslations } from '../i18n';
+import { DEFAULT_LOCALE, LOCALES, absolute, contentPath, pagePath, useTranslations } from '../i18n';
 
 // One sentence, in English like the rest of this file.
 const SUMMARY =
   'RoamKey is a free, open-source software KVM that shares one keyboard and mouse, along with clipboard text and files, between the macOS, Windows and Linux computers on your desk over the local network.';
 
-export const GET = (() => {
+export const GET = (async () => {
   const en = DEFAULT_LOCALE;
   const tr = useTranslations(en.code, 'home');
   const page = (id: Parameters<typeof pagePath>[1]) => absolute(pagePath(en, id));
+
+  // The articles, by section, in English: title, address, summary.
+  const articles = await allArticles();
+  const content: string[] = [];
+  for (const section of SECTIONS) {
+    const list = sectionArticles(articles, section, en.code);
+    if (list.length === 0) continue;
+    content.push(`## ${tr.plain(`content.sections.${section}.name`)}`, '');
+    for (const article of list) {
+      const version = article.versions.get(en.code)!;
+      content.push(`- [${version.title}](${absolute(contentPath(en, section, article.slug))}): ${version.description}`);
+    }
+    content.push('');
+  }
 
   const lines = [
     `# ${PRODUCT}`,
@@ -31,6 +46,7 @@ export const GET = (() => {
     `- [FAQ](${page('faq')}): Wi-Fi and delay, encryption, what leaves the local network, Wayland and X11, sleep and wake, modifier keys, several monitors, related projects.`,
     `- [Privacy](${page('privacy')}): what this website records and for how long.`,
     '',
+    ...content,
     '## Current version',
     '',
     `- Version: ${release.version}, released ${release.date}`,

@@ -1,11 +1,11 @@
 # RoamKey website
 
-This directory holds the source of the RoamKey website (roamkey.ai). It is a static site built with [Astro](https://astro.build): every page is written to `dist/` as plain HTML at build time, and there is no server-side code. The site is available in 18 languages, each with the same six pages (home, download, facts, FAQ, privacy and a "page not found" page).
+This directory holds the source of the RoamKey website (roamkey.ai). It is a static site built with [Astro](https://astro.build): every page is written to `dist/` as plain HTML at build time, and there is no server-side code. The site is available in 18 languages, each with the same six pages (home, download, facts, FAQ, privacy and a "page not found" page) and five content sections (documentation, comparisons, guides, blog, changelog) whose articles are Markdown files in `content/`; see [The content sections](#the-content-sections).
 
 ## Requirements
 
 - **Node 22 and pnpm.** `package.json` declares `devEngines.runtime` as `node` `^22.23.4` with `onFail: "download"`, so a recent pnpm fetches a matching Node version for the project when the one on your `PATH` does not fit. If you run the scripts under `scripts/` directly with `node`, make sure the `node` on your `PATH` is version 22.
-- **Nothing else is needed for a normal build.** `scripts/sync-media.mjs` only copies files. The tools `rsvg-convert` (librsvg) and `magick` (ImageMagick) are needed only when you redraw the sharing picture `public/og.png` with `--og`.
+- **Nothing else is needed for a build without new articles.** `scripts/sync-media.mjs` copies files and draws the sharing picture of every new or changed article; that drawing needs Google Chrome, `magick` (ImageMagick) and fonts for the 18 languages (see [The content sections](#the-content-sections)). The tools `rsvg-convert` (librsvg) and `magick` are also needed when you redraw the site's own sharing picture `public/og.png` with `--og`.
 - **For deploying:** `rsync`, plus `ssh` for a remote target. The server also needs `rsync` and a POSIX `sh`.
 
 ## Common commands
@@ -14,10 +14,13 @@ Run them from the repository root (the `--dir website` form) or from this direct
 
 ```sh
 pnpm --dir website install            # install dependencies
-pnpm --dir website run sync-media     # copy the demo pictures and the icon into public/media
+pnpm --dir website run sync-media     # copy the demo pictures and the icon into public/media; draw the articles' sharing pictures
 pnpm --dir website run build          # build the site into website/dist
 pnpm --dir website run check          # check the text files and the built site (run after a build)
-pnpm --dir website test               # unit tests of the demo wall's rules (no build needed)
+pnpm --dir website test               # unit tests: the demo wall's rules and the publishing check (no build needed)
+pnpm --dir website run content:check  # the publishing check of the articles (no build needed)
+pnpm --dir website run content:review # comparisons due for review, topics waiting, last publications
+pnpm --dir website run content:publish --dry-run   # what a publication would do; without --dry-run it publishes
 pnpm --dir website run dev            # development server with live reload
 pnpm --dir website run preview        # serve the built site from website/dist
 ```
@@ -33,17 +36,20 @@ Notes:
 
 | Path | Contents |
 | --- | --- |
-| `src/pages/` | Page routes: `[...slug].astro` generates every language and page combination; `404.astro`, `llms.txt.ts`, `robots.txt.ts`, `sitemap.xml.ts` |
+| `content/` | The articles (`<section>/<name>/<language>.md`) and their data files; `content/README.md` is the handbook for writing and publishing |
+| `src/pages/` | Page routes: `[...slug].astro` generates every language and page combination, the list of every content section, every article and the pages at old addresses; `[...lang]/feed.xml.ts` (one Atom feed per language); `404.astro`, `llms.txt.ts`, `robots.txt.ts`, `sitemap.xml.ts` |
+| `src/content.config.ts` | The five content collections and the fields of an article's front matter |
+| `src/markdown/` | `plugins.mjs`: what the site adds to the Markdown rendering of the articles (language prefix of links, shared anchors, `rel` of outside links, table frames) |
 | `src/components/` | Astro components, including one `Page*.astro` per page and `DemoWall.astro`, the demo wall of the home page |
 | `src/layouts/` | The page layout |
 | `src/i18n/` | `locales.ts` (the language list and the page list), `index.ts` (text lookup, placeholders, addresses, dates), `strings/<code>.json` (the texts, one file per language) |
-| `src/data/` | `release.json` (the current public version and its downloads), `site.ts` (site constants and external links), `support.ts` (the platform support table), `demo.ts` (the computers of the demo wall) |
+| `src/data/` | `release.json` (the current public version and its downloads), `site.ts` (site constants and external links), `support.ts` (the platform support table), `demo.ts` (the computers of the demo wall), `content.ts` (the articles: order, neighbours, related, feed) and `content-dir.mjs` (where the content directory is) |
 | `src/demo/` | The demo wall: `model.ts` (its rules), `stage.ts` (input and drawing), `autoplay.ts` (the example it plays by itself) |
 | `src/scripts/` | `enhance.ts`, the small script every page loads |
-| `src/styles/` | Three stylesheets: `global.css` (every page), `motion.css` (page transitions and scroll effects, every page; text is never faded, only the pictures beside the features are), `demo.css` (the demo wall, in the `<head>` of the home page only) |
+| `src/styles/` | Four stylesheets: `global.css` (every page), `motion.css` (page transitions and scroll effects, every page; text is never faded, only the pictures beside the features are), `demo.css` (the demo wall, in the `<head>` of the home page only), `article.css` (articles and their lists, in the `<head>` of the content pages only) |
 | `tests/` | Unit tests, run with `node --test` |
-| `public/` | Files copied as they are: `favicon.svg`, `favicon.ico`, `og.png`, `first/` (first-screen stills), and `media/` (generated, not in git) |
-| `scripts/` | `sync-media.mjs`, `check.mjs`, `deploy.sh`, `rollback.sh`, `stats.mjs` |
+| `public/` | Files copied as they are: `favicon.svg`, `favicon.ico`, `og.png`, `indexnow-key.txt` (the public key file of IndexNow), `first/` (first-screen stills), and `media/` and `og/` (generated, not in git) |
+| `scripts/` | `sync-media.mjs`, `og.mjs`, `check.mjs`, `content-check.mjs`, `publish.mjs`, `notify.mjs`, `review.mjs`, `deploy.sh`, `rollback.sh`, `stats.mjs` |
 | `deploy/` | `roamkey.caddy`, the Caddy site configuration snippet |
 | `astro.config.mjs` | Astro configuration (static output, URLs always end with `/`) |
 
@@ -95,15 +101,37 @@ The same happens in a browser that lacks what the stage is built on (pointer eve
 
 After changing any of this, run the unit tests, build, and run `check`: it verifies on the home page of every language that the still picture, the three steps, the hidden stage with its nine computers and the controls are there and the demo's styles are in the `<head>`, that no other page carries the demo or its styles, and that no page has a `<style>` in its `<body>`.
 
+## The content sections
+
+The five sections are `/docs/`, `/compare/`, `/guides/`, `/blog/` and `/changelog/` (with the language prefix in front for the 17 other languages). Each has a list page in every language, also while it is empty. An article is a directory `content/<section>/<name>/` with one Markdown file per language; its address is `/<section>/<name>/`. Nothing else has to be edited for a new article: the list, the "Latest articles" block of the home page, `sitemap.xml`, `llms.txt`, the feed (`/feed.xml`, one per language, the newest 20 blog posts and release notes) and the sharing picture are made from the files. How to write, translate, check and publish an article, and the fixed procedure of automatic publishing, are in [`content/README.md`](content/README.md); the rules are specified in `specs/010-content-publishing/contracts/content-contract.md`.
+
+How it is built:
+
+- `src/content.config.ts` declares the collections; `src/data/content.ts` is the one place that reads them. `ROAMKEY_CONTENT_DIR` points the build and every script at another content directory (used for rehearsals; a relative path is resolved against the repository root).
+- Astro renders the Markdown once per file. `src/markdown/plugins.mjs` runs inside that rendering and leaves markers where the result depends on the page: the language prefix of links inside the site and the anchors of the headings, which every language takes from the English original so that one link works in all of them. `PageArticle.astro` fills the markers in. Code blocks are coloured with the variables in `article.css`.
+- The interface texts of these pages are the `content.*` keys of `src/i18n/strings/<code>.json`, and follow the rules of [Editing text](#editing-text).
+- An article page adds no script, and its styles (`article.css`) are in the `<head>` of content pages only.
+
+The checks:
+
+- `scripts/content-check.mjs` reads the source files and applies the twelve rules of the contract (fields, languages, structure of translations, links, pictures, sources, duplicates, product facts, the first paragraph, wording, private data, address names). Every rule is a function of its own, tested in `tests/content-check.test.mjs`.
+- `scripts/check.mjs` runs it first and fails with it, then compares the built pages with what the source files say: the marks of lists and articles, anchors, page information and structured data, the feeds, the sitemap, `llms.txt`, the pages at old addresses, and the sharing pictures. `scripts/deploy.sh` runs `check.mjs`, so nothing is published past either check.
+
+The sharing pictures: `scripts/og.mjs` (run by `sync-media.mjs`) draws `public/og/<section>/<name>.<language>.png`, 1200 × 630 and at most 60 kB, for every article in each of its languages. It photographs a small page with the title in a headless Google Chrome and reduces the colours with `magick`, so the machine that builds for publication needs Chrome (or the Chromium-based browser named by `ROAMKEY_CHROME`), ImageMagick and fonts for all 18 languages; a Mac has the fonts. Only new or changed pictures are drawn (`public/og/manifest.json` keeps the checksums; about 0.2 seconds per picture), pictures of removed articles are deleted, and with no article nothing is needed. `public/og/` is not kept in git. Without the browser `sync-media` ends with an error rather than publishing pages whose picture is missing.
+
+Publishing with articles goes through `scripts/publish.mjs`, which wraps `deploy.sh`: check, set `updated` of changed articles, deploy, submit the new and changed addresses to IndexNow (`scripts/notify.mjs`, with the public key in `public/indexnow-key.txt`), and record the result in `content/published.json` and `content/publish-log.jsonl`. `scripts/review.mjs` lists the comparisons whose facts are due for another check. Automatic publishing is off until `content/schedule.json` says otherwise.
+
 ## Adding a language
 
 1. Add a `locale(...)` entry to the `LOCALES` list in `src/i18n/locales.ts`: the code (used in the address prefix and the file name), the `hreflang` value, the name of the language in the language itself, and the `og:locale` value. Pass extra options where needed (`dir: 'rtl'`, `dateTag`, and so on). The `app` field defaults to the `hreflang` value and must match a directory under `roamkey-i18n/locales`, which holds the application's own texts.
 2. Create `src/i18n/strings/<code>.json` by translating `en.json` (keep the keys and the placeholders).
-3. Update the places that keep their own copy of the language list on purpose:
+3. Add the code to `LANGUAGE_CODES` in `src/data/content-dir.mjs`, and translate every article in `content/` that does not declare `languages` (the publishing check asks for the new file).
+4. Update the places that keep their own copy of the language list on purpose:
    - `scripts/check.mjs`: the `LOCALES` list near the top, and the counts that mention 18 languages. The check compares the build with this list and not with itself.
    - `deploy/roamkey.caddy`: the language prefixes in the `@roamkey_lang` matcher inside `handle_errors 404`.
    - `scripts/stats.mjs`: the `LANGUAGE_PREFIXES` list.
-4. Build and run `check`.
+   - `scripts/og.mjs`: `RTL` and `HREFLANG`, when the language is written right to left or its `hreflang` differs from its code.
+5. Build and run `check`.
 
 ## Updating the version after a product release
 

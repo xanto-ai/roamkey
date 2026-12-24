@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Copies the demo pictures, the icon and the wallpapers of the demo wall into
-// website/public/media.
+// website/public/media, and has the sharing pictures of the articles drawn
+// into website/public/og (scripts/og.mjs; only what changed is drawn, and
+// with no article there is nothing to draw).
 //
 // The pictures live in docs/assets/tour (made by docs/tour/build.mjs), the icon
 // in assets/icons/png and the wallpapers in docs/tour/wallpapers (they go to
 // public/media/wallpapers). The website does not keep a second copy in git:
 // public/media is ignored and filled by this script before every build.
 //
-//   node website/scripts/sync-media.mjs          copy the pictures, the icon and the wallpapers
+//   node website/scripts/sync-media.mjs          copy the pictures, the icon and the wallpapers;
+//                                                 draw the sharing pictures of new or changed articles
 //   node website/scripts/sync-media.mjs --og     also draw public/og.png again
 //   node website/scripts/sync-media.mjs --first  also make public/first/hero.*.webp again
 //
@@ -196,7 +199,18 @@ function makeFirst() {
   }
 }
 
+/** The sharing picture of every article: public/og/<section>/<name>.<language>.png. */
+function drawCovers() {
+  try {
+    execFileSync(process.execPath, [join(here, 'og.mjs')], { stdio: 'inherit' });
+  } catch {
+    // og.mjs has said what is wrong (no browser, no ImageMagick, a picture too large).
+    fail('the sharing pictures of the articles could not be drawn (see the line above)');
+  }
+}
+
 copyMedia();
 copyWallpapers();
+drawCovers();
 if (process.argv.includes('--og')) drawOg();
 if (process.argv.includes('--first')) makeFirst();

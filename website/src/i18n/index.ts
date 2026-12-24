@@ -12,6 +12,10 @@
 //   {homeUrl} {downloadUrl} {factsUrl} {faqUrl} {privacyUrl}
 //                    the page in the language of the text
 //   {englishUrl}     the English version of the page being shown
+//   {day} {product} {n}
+//                    filled in by the component that shows the text: a date
+//                    written the way the language writes dates, the product
+//                    version an article was written for, a footnote number
 //   {checksumsUrl}   the checksum file of the current version
 //   any key of LINKS in data/site.ts ({repoUrl}, {guideUrl}, …)
 //
@@ -44,6 +48,7 @@ import {
   getLocale,
   type Locale,
   type PageId,
+  type PageKind,
 } from './locales';
 
 type Tree = { [key: string]: string | string[] | Tree };
@@ -112,6 +117,27 @@ export function absolute(path: string): string {
   return new URL(path, SITE_URL).href;
 }
 
+/**
+ * Address of a content page: the list of a section, or one article of it.
+ * Section and address name are the same in every language.
+ */
+export function contentPath(locale: Locale, section: string, slug?: string): string {
+  return `/${[locale.prefix, section, slug].filter(Boolean).join('/')}/`;
+}
+
+/** Which content page is being shown (data/content.ts builds these). */
+export interface ContentRef {
+  section: string;
+  /** Address name of the article; absent on the list page of a section. */
+  slug?: string;
+  /** Codes of the languages the page exists in: an article may declare fewer than 18. */
+  languages: string[];
+  /** The language the default version (`x-default`) points to. */
+  defaultLanguage: string;
+  /** The day the page last changed (YYYY-MM-DD). */
+  updated: string;
+}
+
 export interface Alternate {
   hreflang: string;
   href: string;
@@ -121,6 +147,19 @@ export interface Alternate {
 export function alternates(page: PageId): Alternate[] {
   const list = LOCALES.map((l) => ({ hreflang: l.hreflang, href: absolute(pagePath(l, page)) }));
   list.push({ hreflang: 'x-default', href: absolute(pagePath(DEFAULT_LOCALE, page)) });
+  return list;
+}
+
+/** The language versions of a content page and its default one. */
+export function contentAlternates(content: ContentRef): Alternate[] {
+  const list = LOCALES.filter((l) => content.languages.includes(l.code)).map((l) => ({
+    hreflang: l.hreflang,
+    href: absolute(contentPath(l, content.section, content.slug)),
+  }));
+  list.push({
+    hreflang: 'x-default',
+    href: absolute(contentPath(getLocale(content.defaultLanguage), content.section, content.slug)),
+  });
   return list;
 }
 
@@ -179,10 +218,12 @@ const PAGE_SOURCES: Record<PageId, string[]> = {
  * text file, its component or the data it shows. Files that are not committed
  * yet count as changed on the day of the build.
  */
-export function lastModified(locale: Locale, page: PageId): string {
+export function lastModified(locale: Locale, page: PageId | 'section'): string {
   const textFile = `src/i18n/strings/${hasOwnTexts(locale.code) ? locale.code : 'en'}.json`;
+  // The list of a section that has no article yet: its texts and its component.
+  const sources = page === 'section' ? ['src/components/PageSection.astro'] : PAGE_SOURCES[page];
   let newest = '';
-  for (const path of [textFile, ...PAGE_SOURCES[page]]) {
+  for (const path of [textFile, ...sources]) {
     const date = gitDate(path);
     if (date === null) return buildDate;
     if (date > newest) newest = date;
@@ -202,13 +243,24 @@ export function publisherFull(locale: Locale): string {
 
 export interface Translator {
   locale: Locale;
-  page: PageId;
+  page: PageKind;
+  /** Set on the pages of the content sections. */
+  content?: ContentRef;
   /** The text for `key`, placeholders filled in. May contain the allowed HTML. */
   t(key: string, extra?: Record<string, string>): string;
   /** The text with its HTML removed, for attributes and structured data. */
   plain(key: string, extra?: Record<string, string>): string;
   /** Address of another page in this language. */
   url(page: PageId, hash?: string): string;
+  /** Address of a section's list, or of one of its articles, in this language. */
+  section(section: string, slug?: string): string;
+  /**
+   * Address of the page being shown, in another language. An article that
+   * does not exist in that language leads to the list of its section there.
+   */
+  here(other: Locale): string;
+  /** The language versions of the page being shown, and the default one. */
+  versions(): Alternate[];
 }
 
 export function stripTags(html: string): string {
@@ -229,16 +281,24 @@ const RUNTIME_PLACEHOLDERS = new Map<string, readonly string[]>([
   ['name', ['home.demo.status.on', 'home.demo.status.copied', 'home.demo.status.pasted']],
 ]);
 
-export function useTranslations(code: string, page: PageId): Translator {
+export function useTranslations(code: string, page: PageKind, content?: ContentRef): Translator {
   const locale = getLocale(code);
   const url = (target: PageId, hash?: string) => pagePath(locale, target) + (hash ? `#${hash}` : '');
+  if ((page === 'section' || page === 'article') !== Boolean(content)) {
+    throw new Error(`useTranslations: a "${page}" page ${content ? 'takes no' : 'needs a'} content reference`);
+  }
+  const here = (other: Locale): string => {
+    if (!content) return pagePath(other, page as PageId);
+    const exists = !content.slug || content.languages.includes(other.code);
+    return contentPath(other, content.section, exists ? content.slug : undefined);
+  };
 
   const values: Record<string, string> = {
     ...LINKS,
     version: release.version,
     checksumsUrl: release.checksumsUrl,
     date: formatDate(release.date, locale),
-    updated: formatDate(lastModified(locale, page), locale),
+    updated: formatDate(content ? content.updated : lastModified(locale, page as PageId), locale),
     publisher: publisherName(locale),
     publisherFull: publisherFull(locale),
     email: CONTACT_EMAIL,
@@ -247,7 +307,7 @@ export function useTranslations(code: string, page: PageId): Translator {
     factsUrl: url('facts'),
     faqUrl: url('faq'),
     privacyUrl: url('privacy'),
-    englishUrl: pagePath(DEFAULT_LOCALE, page),
+    englishUrl: here(DEFAULT_LOCALE),
   };
 
   const t = (key: string, extra?: Record<string, string>): string =>
@@ -264,7 +324,17 @@ export function useTranslations(code: string, page: PageId): Translator {
       throw new Error(`Text "${key}" (${code}) uses the unknown placeholder {${name}}`);
     });
 
-  return { locale, page, t, plain: (key, extra) => stripTags(t(key, extra)), url };
+  return {
+    locale,
+    page,
+    content,
+    t,
+    plain: (key, extra) => stripTags(t(key, extra)),
+    url,
+    section: (section, slug) => contentPath(locale, section, slug),
+    here,
+    versions: () => (content ? contentAlternates(content) : alternates(page as PageId)),
+  };
 }
 
 // -------------------------------------------------------------------- media
@@ -286,4 +356,4 @@ export function picture(locale: Locale, name: MediaName): Picture {
   return { still: `${base}.jpg`, first, animation: `${base}.webp`, width: info.width, height: info.height };
 }
 
-export { INDEXABLE_PAGES, LOCALES, DEFAULT_LOCALE };
+export { INDEXABLE_PAGES, LOCALES, DEFAULT_LOCALE, getLocale };

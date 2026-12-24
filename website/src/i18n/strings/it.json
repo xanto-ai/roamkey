@@ -8,7 +8,8 @@
     "footer.privacy",
     "home.hero.open",
     "download.table.file",
-    "privacy.title"
+    "privacy.title",
+    "content.sections.blog.name"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -44,6 +45,7 @@
     "facts": "Il prodotto in breve",
     "faq": "FAQ",
     "guide": "Guida",
+    "resources": "Risorse",
     "source": "Codice sorgente",
     "menu": "Menu",
     "language": "Lingua",
@@ -54,6 +56,8 @@
     "product": "Prodotto",
     "project": "Progetto",
     "site": "Questo sito",
+    "resources": "Risorse",
+    "feed": "Feed Atom",
     "languages": "Lingue",
     "issues": "Segnala un problema",
     "releases": "Tutte le versioni",
@@ -250,6 +254,10 @@
       "title": "Domande frequenti",
       "all": "Tutte le domande e risposte"
     },
+    "latest": {
+      "title": "Ultimi articoli",
+      "all": "Tutti gli articoli del blog"
+    },
     "credits": {
       "title": "Crediti e licenza",
       "text": "RoamKey è una <strong>versione modificata</strong> di <a href=\"{mousehopUrl}\">Mousehop</a> di Jon Kinney e collaboratori, a sua volta un fork di <a href=\"{lanMouseUrl}\">lan-mouse</a> di Ferdinand Schober e collaboratori. Esiste grazie al loro lavoro: grazie. RoamKey è modificato dal dicembre 2026, non è affiliato né approvato da nessuno dei due progetti e non può connettersi a essi. <a href=\"{noticeUrl}\">NOTICE</a> contiene l’attribuzione completa, e la cronologia dei commit conserva ogni commit e autore originale.",
@@ -396,6 +404,7 @@
     "title": "Domande frequenti",
     "lead": "Risposte brevi, tratte dalla guida. Il link sotto ogni risposta porta ai dettagli.",
     "guideLink": "Dettagli nella guida",
+    "docLink": "Leggi i dettagli",
     "items": {
       "network": {
         "q": "Funziona via Wi-Fi? Noterò un ritardo?",
@@ -498,5 +507,68 @@
     "home": "Vai alla home page",
     "download": "Scarica RoamKey",
     "faq": "Leggi le FAQ"
+  },
+  "content": {
+    "team": "Team di RoamKey",
+    "sections": {
+      "docs": {
+        "name": "Documentazione",
+        "title": "Documentazione di RoamKey",
+        "description": "Come configurare e usare RoamKey: aggiungere e disporre i computer, appunti e file, cifratura, impostazioni e cosa funziona su ogni sistema.",
+        "lead": "Come configurare e usare RoamKey, un argomento per pagina."
+      },
+      "compare": {
+        "name": "Confronti",
+        "title": "RoamKey a confronto con software simili",
+        "description": "RoamKey a confronto con altri software per condividere tastiera e mouse, funzione per funzione, con una fonte per ogni dato sull’altro prodotto.",
+        "lead": "Funzione per funzione, con una fonte per ogni dato sull’altro prodotto e la data della verifica."
+      },
+      "guides": {
+        "name": "Tutorial",
+        "title": "Tutorial di RoamKey",
+        "description": "Guide passo passo per condividere una tastiera e un mouse tra più computer: configurazione, problemi di connessione, copia tra sistemi.",
+        "lead": "Risposte passo passo alle domande più comuni sulla condivisione di una tastiera e un mouse."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "Blog di RoamKey",
+        "description": "Novità e retroscena dal team di RoamKey: cosa c’è di nuovo, perché le cose funzionano così e dove sta andando il progetto.",
+        "lead": "Novità e retroscena dal team di RoamKey."
+      },
+      "changelog": {
+        "name": "Registro delle modifiche",
+        "title": "Registro delle modifiche di RoamKey",
+        "description": "Cosa è cambiato in ogni versione pubblica di RoamKey, a partire dalla più recente, con un link al download di ogni versione.",
+        "lead": "Cosa è cambiato in ogni versione pubblica, a partire dalla più recente."
+      }
+    },
+    "list": {
+      "empty": "Qui non è ancora stato pubblicato nulla.",
+      "subscribe": "Iscriviti con un lettore di feed"
+    },
+    "article": {
+      "published": "Pubblicato il {day}",
+      "updated": "Aggiornato il {day}",
+      "product": "Valido per RoamKey {product}",
+      "toc": "In questa pagina",
+      "checked": "I dati sugli altri prodotti sono stati verificati il {day}.",
+      "outdated": "Alcune informazioni in questa pagina potrebbero non essere aggiornate.",
+      "sources": "Fonti",
+      "backToRef": "Torna al riferimento {n}",
+      "prev": "Precedente",
+      "next": "Successivo",
+      "pager": "Pagina precedente e successiva",
+      "related": "Articoli correlati",
+      "feedback": "Hai trovato un errore in questa pagina? Segnalacelo"
+    },
+    "redirect": {
+      "title": "Questa pagina è stata spostata",
+      "text": "Questa pagina ha un nuovo indirizzo.",
+      "link": "Vai al nuovo indirizzo"
+    },
+    "feed": {
+      "title": "RoamKey: blog e registro delle modifiche",
+      "subtitle": "Nuovi articoli e note di rilascio dal team di RoamKey."
+    }
   }
 }

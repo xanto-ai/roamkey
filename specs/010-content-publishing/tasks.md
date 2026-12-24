@@ -12,6 +12,7 @@
 - spec 的验收场景共 25 条（US1 6 条、US2 5 条、US3 6 条、US4 5 条、US5 3 条），每条恰好对应一条验证任务（US2 场景 3 与 SC-003 是同一件事，合为一条）；另有边界情况 8 条、成功标准 7 条（SC-001、SC-002、SC-004–SC-008）、FR-019 1 条、约定上限 1 条、对前两部分已交付路径的回归 4 条。
 - 没有通配符与多文件行。
 - 未单列的生成文件：17 种语言的译文 `website/content/<栏目>/<地址名>/<语言>.md`（首批 561 个，由翻译步骤从英文原文生成并入库，见 `research.md` R1）；`website/public/og/`（预览图，不入库）；`website/public/media/`；`website/dist/`。
+- 进度（2026-12-24，基础部分完成后）：实施中新增 8 个作者文件（Phase 10 的 T144–T151），任务共 151 条、实现 100 条。基础部分的实现任务已勾选，依据是主会话重跑的结果：没有文章时构建 198 页、`node website/scripts/check.mjs` 输出 `check: OK. 18 languages, 350 text keys each, 198 pages, 18724 links and pictures, 0 articles`、`pnpm --dir website test` 107 项通过；实施者另用 9 篇样例（363 页）自测了各类页面、12 条检查规则与发布演练。17 种语言文件里目前只有基础部分的界面文字；`website/src/i18n/strings/en.json` 与 `website/src/data/site.ts` 还差 3 个新的常见问题，未勾。
 - 受时间限制、交付时不可能完成的两条：SC-006（要等 4 周）、SC-008（要等 8 周且需要谷歌站长工具）。
 
 格式：`[P]` 表示与同阶段其他任务不共用文件、可以并行；`[USn]` 表示所属用户故事。
@@ -20,41 +21,41 @@
 
 **目的**：让一篇 Markdown 文章能生成 18 种语言的页面，并带齐页面信息。完成后用一篇样例文章构建通过。
 
-- [ ] T001 修改 `website/package.json`：新增内容检查、发布、复核的脚本命令；加入解析 YAML 信息区的开发依赖并锁定版本
-- [ ] T002 新建 `website/src/content.config.ts`：五个栏目的内容集合与信息区字段定义（约定第 1、2 节），支持 `ROAMKEY_CONTENT_DIR`
-- [ ] T003 新建 `website/src/data/content.ts`：栏目常量、文章地址、排序、上下篇、相关文章、语言版本与修改日期（约定第 4、5 节）
-- [ ] T004 新建 `website/src/markdown/plugins.mjs`：站内链接加语言前缀、以英文标题生成统一锚点、站外链接属性、表格外框（约定第 3、4 节）
-- [ ] T005 修改 `website/astro.config.mjs`：接入 `website/src/markdown/plugins.mjs`
-- [ ] T006 修改 `website/src/i18n/index.ts`：内容页的地址、规范地址、语言版本标注与修改日期
+- [x] T001 修改 `website/package.json`：新增内容检查、发布、复核的脚本命令；加入解析 YAML 信息区的开发依赖并锁定版本
+- [x] T002 新建 `website/src/content.config.ts`：五个栏目的内容集合与信息区字段定义（约定第 1、2 节），支持 `ROAMKEY_CONTENT_DIR`
+- [x] T003 新建 `website/src/data/content.ts`：栏目常量、文章地址、排序、上下篇、相关文章、语言版本与修改日期（约定第 4、5 节）
+- [x] T004 新建 `website/src/markdown/plugins.mjs`：站内链接加语言前缀、以英文标题生成统一锚点、站外链接属性、表格外框（约定第 3、4 节）
+- [x] T005 修改 `website/astro.config.mjs`：接入 `website/src/markdown/plugins.mjs`
+- [x] T006 修改 `website/src/i18n/index.ts`：内容页的地址、规范地址、语言版本标注与修改日期
 - [ ] T007 修改 `website/src/i18n/strings/en.json`：栏目名与简介、文章页与列表页的界面文字、“资源”菜单、“最新文章”、订阅源、3 个新的常见问题
-- [ ] T008 新建 `website/src/styles/article.css`：文章与列表的样式，只进内容页的 `<head>`
-- [ ] T009 新建 `website/src/components/ArticleList.astro`：列表条目（约定第 4 节的 `[data-item]`）
-- [ ] T010 新建 `website/src/components/PageSection.astro`：栏目列表页（约定第 4 节）
-- [ ] T011 新建 `website/src/components/PageArticle.astro`：文章页的标题、署名与日期、目录、正文、来源、上下篇、相关文章、下载入口、译文反馈（约定第 4 节）
-- [ ] T012 修改 `website/src/layouts/Base.astro`：把内容页的页面信息传给页头，并放入文章样式
-- [ ] T013 修改 `website/src/components/Head.astro`：文章的分享信息、发布与修改时间、结构化数据、订阅源链接（约定第 5 节）
-- [ ] T014 修改 `website/src/pages/[...slug].astro`：生成列表页、文章页与跳转页（约定第 4 节；`research.md` R3、R12）
-- [ ] T015 修改 `website/src/pages/sitemap.xml.ts`：加入列表页与文章页（约定第 6 节）
-- [ ] T016 修改 `website/src/pages/llms.txt.ts`：按栏目列出英文版文章（约定第 6 节）
-- [ ] T017 修改 `website/src/components/Header.astro`：“资源”展开菜单，五个栏目（`research.md` R16）
-- [ ] T018 修改 `website/src/components/Footer.astro`：五个栏目与订阅地址的链接
-- [ ] T019 [P] 修改 `website/src/i18n/strings/zh-hans.json`：翻译 `en.json` 新增的界面文字
-- [ ] T020 [P] 修改 `website/src/i18n/strings/zh-hant.json`：翻译 `en.json` 新增的界面文字
-- [ ] T021 [P] 修改 `website/src/i18n/strings/ja.json`：翻译 `en.json` 新增的界面文字
-- [ ] T022 [P] 修改 `website/src/i18n/strings/ko.json`：翻译 `en.json` 新增的界面文字
-- [ ] T023 [P] 修改 `website/src/i18n/strings/de.json`：翻译 `en.json` 新增的界面文字
-- [ ] T024 [P] 修改 `website/src/i18n/strings/fr.json`：翻译 `en.json` 新增的界面文字
-- [ ] T025 [P] 修改 `website/src/i18n/strings/es.json`：翻译 `en.json` 新增的界面文字
-- [ ] T026 [P] 修改 `website/src/i18n/strings/pt-br.json`：翻译 `en.json` 新增的界面文字
-- [ ] T027 [P] 修改 `website/src/i18n/strings/it.json`：翻译 `en.json` 新增的界面文字
-- [ ] T028 [P] 修改 `website/src/i18n/strings/nl.json`：翻译 `en.json` 新增的界面文字
-- [ ] T029 [P] 修改 `website/src/i18n/strings/pl.json`：翻译 `en.json` 新增的界面文字
-- [ ] T030 [P] 修改 `website/src/i18n/strings/ru.json`：翻译 `en.json` 新增的界面文字
-- [ ] T031 [P] 修改 `website/src/i18n/strings/tr.json`：翻译 `en.json` 新增的界面文字
-- [ ] T032 [P] 修改 `website/src/i18n/strings/ar.json`：翻译 `en.json` 新增的界面文字
-- [ ] T033 [P] 修改 `website/src/i18n/strings/hi.json`：翻译 `en.json` 新增的界面文字
-- [ ] T034 [P] 修改 `website/src/i18n/strings/id.json`：翻译 `en.json` 新增的界面文字
-- [ ] T035 [P] 修改 `website/src/i18n/strings/vi.json`：翻译 `en.json` 新增的界面文字
+- [x] T008 新建 `website/src/styles/article.css`：文章与列表的样式，只进内容页的 `<head>`
+- [x] T009 新建 `website/src/components/ArticleList.astro`：列表条目（约定第 4 节的 `[data-item]`）
+- [x] T010 新建 `website/src/components/PageSection.astro`：栏目列表页（约定第 4 节）
+- [x] T011 新建 `website/src/components/PageArticle.astro`：文章页的标题、署名与日期、目录、正文、来源、上下篇、相关文章、下载入口、译文反馈（约定第 4 节）
+- [x] T012 修改 `website/src/layouts/Base.astro`：把内容页的页面信息传给页头，并放入文章样式
+- [x] T013 修改 `website/src/components/Head.astro`：文章的分享信息、发布与修改时间、结构化数据、订阅源链接（约定第 5 节）
+- [x] T014 修改 `website/src/pages/[...slug].astro`：生成列表页、文章页与跳转页（约定第 4 节；`research.md` R3、R12）
+- [x] T015 修改 `website/src/pages/sitemap.xml.ts`：加入列表页与文章页（约定第 6 节）
+- [x] T016 修改 `website/src/pages/llms.txt.ts`：按栏目列出英文版文章（约定第 6 节）
+- [x] T017 修改 `website/src/components/Header.astro`：“资源”展开菜单，五个栏目（`research.md` R16）
+- [x] T018 修改 `website/src/components/Footer.astro`：五个栏目与订阅地址的链接
+- [x] T019 [P] 修改 `website/src/i18n/strings/zh-hans.json`：翻译 `en.json` 新增的界面文字
+- [x] T020 [P] 修改 `website/src/i18n/strings/zh-hant.json`：翻译 `en.json` 新增的界面文字
+- [x] T021 [P] 修改 `website/src/i18n/strings/ja.json`：翻译 `en.json` 新增的界面文字
+- [x] T022 [P] 修改 `website/src/i18n/strings/ko.json`：翻译 `en.json` 新增的界面文字
+- [x] T023 [P] 修改 `website/src/i18n/strings/de.json`：翻译 `en.json` 新增的界面文字
+- [x] T024 [P] 修改 `website/src/i18n/strings/fr.json`：翻译 `en.json` 新增的界面文字
+- [x] T025 [P] 修改 `website/src/i18n/strings/es.json`：翻译 `en.json` 新增的界面文字
+- [x] T026 [P] 修改 `website/src/i18n/strings/pt-br.json`：翻译 `en.json` 新增的界面文字
+- [x] T027 [P] 修改 `website/src/i18n/strings/it.json`：翻译 `en.json` 新增的界面文字
+- [x] T028 [P] 修改 `website/src/i18n/strings/nl.json`：翻译 `en.json` 新增的界面文字
+- [x] T029 [P] 修改 `website/src/i18n/strings/pl.json`：翻译 `en.json` 新增的界面文字
+- [x] T030 [P] 修改 `website/src/i18n/strings/ru.json`：翻译 `en.json` 新增的界面文字
+- [x] T031 [P] 修改 `website/src/i18n/strings/tr.json`：翻译 `en.json` 新增的界面文字
+- [x] T032 [P] 修改 `website/src/i18n/strings/ar.json`：翻译 `en.json` 新增的界面文字
+- [x] T033 [P] 修改 `website/src/i18n/strings/hi.json`：翻译 `en.json` 新增的界面文字
+- [x] T034 [P] 修改 `website/src/i18n/strings/id.json`：翻译 `en.json` 新增的界面文字
+- [x] T035 [P] 修改 `website/src/i18n/strings/vi.json`：翻译 `en.json` 新增的界面文字
 
 ## Phase 2: User Story 1 - 带着问题来的人，搜到一页讲清楚的内容 (P1)
 
@@ -84,7 +85,7 @@
 - [ ] T057 [P] [US1] 新建 `website/content/blog/encryption-by-default/en.md`：为什么加密默认开启且不加价
 - [ ] T058 [P] [US1] 新建 `website/content/blog/eighteen-languages/en.md`：界面与官网的 18 种语言
 - [ ] T059 [US1] 修改 `website/src/data/site.ts`：常见问题增加 3 问（与同类软件的区别、最多几台、能否复制文件），每问指向站内的详细页面
-- [ ] T060 [US1] 修改 `website/src/components/FaqList.astro`：回答后链接到站内详细页面
+- [x] T060 [US1] 修改 `website/src/components/FaqList.astro`：回答后链接到站内详细页面
 - [ ] T061 [US1] 验证US1 场景 1：导航能进入五个栏目，各有列表页，按主题或时间排列，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T062 [US1] 验证US1 场景 2：使用文档每个主题一页，内容与 0.19.0 手册对应章节一致，有页内目录与上一篇、下一篇，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T063 [US1] 验证US1 场景 3：教程与文档的首段直接回答标题的问题；页面有署名、发布日期与最后更新日期，记入 `specs/010-content-publishing/acceptance.md`
@@ -96,7 +97,7 @@
 
 **目标**：9 页对比，每条关于对方的事实带来源与核对日期。**独立验收**：逐页检查来源与核对日期。
 
-- [ ] T067 [US2] 新建 `website/content/products.json`：其他产品的名称清单（约定第 9 节）
+- [x] T067 [US2] 新建 `website/content/products.json`：其他产品的名称清单（约定第 9 节）
 - [ ] T068 [P] [US2] 新建 `website/content/compare/synergy/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
 - [ ] T069 [P] [US2] 新建 `website/content/compare/deskflow/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
 - [ ] T070 [P] [US2] 新建 `website/content/compare/input-leap-and-barrier/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
@@ -106,7 +107,7 @@
 - [ ] T074 [P] [US2] 新建 `website/content/compare/apple-universal-control/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
 - [ ] T075 [P] [US2] 新建 `website/content/compare/sharemouse/en.md`：逐项对比表、各自适合谁、“什么情况下选对方更合适”，每条对方事实带来源脚注
 - [ ] T076 [US2] 新建 `website/content/compare/software-kvm-overview/en.md`：同类软件总览
-- [ ] T077 [US2] 新建 `website/scripts/review.mjs`：到期复核的对比页、待写选题数、最近的发布记录、自动发文状态（约定第 8 节）
+- [x] T077 [US2] 新建 `website/scripts/review.mjs`：到期复核的对比页、待写选题数、最近的发布记录、自动发文状态（约定第 8 节）
 - [ ] T078 [US2] 验证US2 场景 1：首批有 8 个对象各一页与一页总览，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T079 [US2] 验证US2 场景 2：每页有逐项对比表（价格与许可证、支持的系统、是否需要账号、剪贴板与文件、加密、配置方式、维护状况）与“何时选对方更合适”，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T080 [US2] 验证US2 场景 3、SC-003：关于其他产品的每条事实都带来源链接与核对日期，核实不了的写“未核实”，记入 `specs/010-content-publishing/acceptance.md`
@@ -117,17 +118,17 @@
 
 **目标**：发布检查、发布脚本、即时通知与发布记录。**独立验收**：新增一篇合格的测试文章并发布，再新增故意不合格的文章。
 
-- [ ] T083 [US3] 新建 `website/content/facts.json`：版本清单、受管的数字、否定清单（约定第 9 节；`research.md` R6）
-- [ ] T084 [US3] 新建 `website/scripts/content-check.mjs`：规则 K01–K12 与提示 W01、W02（约定第 7 节）
-- [ ] T085 [US3] 新建 `website/tests/content-check.test.mjs`：每条规则的合格与不合格样例（样例在测试里临时生成）
-- [ ] T086 [US3] 修改 `website/scripts/check.mjs`：先调用内容检查；检查内容页的标记、列表、站点地图、订阅源、跳转页、结构化数据
-- [ ] T087 [US3] 新建 `website/content/redirects.json`：旧地址到新地址的清单（起初为空）
-- [ ] T088 [US3] 新建 `website/content/published.json`：已发布状态（起初为空，由发布脚本维护）
-- [ ] T089 [US3] 新建 `website/content/publish-log.jsonl`：发布记录（由发布脚本追加）
-- [ ] T090 [US3] 新建 `website/public/indexnow-key.txt`：IndexNow 的公开密钥文件
-- [ ] T091 [US3] 新建 `website/scripts/notify.mjs`：向 IndexNow 提交地址、记录结果、失败的记入待补发（约定第 8 节；`research.md` R11）
-- [ ] T092 [US3] 新建 `website/scripts/publish.mjs`：检查、更新 `updated`、调用 `website/scripts/deploy.sh`、通知、写已发布状态与发布记录（约定第 8 节）
-- [ ] T093 [US3] 修改 `website/src/components/PageHome.astro`：“最新文章”（约定第 4 节的 `[data-latest]`）
+- [x] T083 [US3] 新建 `website/content/facts.json`：版本清单、受管的数字、否定清单（约定第 9 节；`research.md` R6）
+- [x] T084 [US3] 新建 `website/scripts/content-check.mjs`：规则 K01–K12 与提示 W01、W02（约定第 7 节）
+- [x] T085 [US3] 新建 `website/tests/content-check.test.mjs`：每条规则的合格与不合格样例（样例在测试里临时生成）
+- [x] T086 [US3] 修改 `website/scripts/check.mjs`：先调用内容检查；检查内容页的标记、列表、站点地图、订阅源、跳转页、结构化数据
+- [x] T087 [US3] 新建 `website/content/redirects.json`：旧地址到新地址的清单（起初为空）
+- [x] T088 [US3] 新建 `website/content/published.json`：已发布状态（起初为空，由发布脚本维护）
+- [x] T089 [US3] 新建 `website/content/publish-log.jsonl`：发布记录（由发布脚本追加）
+- [x] T090 [US3] 新建 `website/public/indexnow-key.txt`：IndexNow 的公开密钥文件
+- [x] T091 [US3] 新建 `website/scripts/notify.mjs`：向 IndexNow 提交地址、记录结果、失败的记入待补发（约定第 8 节；`research.md` R11）
+- [x] T092 [US3] 新建 `website/scripts/publish.mjs`：检查、更新 `updated`、调用 `website/scripts/deploy.sh`、通知、写已发布状态与发布记录（约定第 8 节）
+- [x] T093 [US3] 修改 `website/src/components/PageHome.astro`：“最新文章”（约定第 4 节的 `[data-latest]`）
 - [ ] T094 [US3] 验证US3 场景 1：新增一篇合格的英文文章并发布后，18 种语言版本出现在栏目列表、首页“最新文章”、站点地图与订阅源，没有手工改其他文件，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T095 [US3] 验证US3 场景 2：缺必填信息或语言版本不齐时发布中止并指出缺哪一项，线上不变，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T096 [US3] 验证US3 场景 3：含失效站内链接、无来源的对比性表述或无说明文字的图片时发布中止并指出位置，记入 `specs/010-content-publishing/acceptance.md`
@@ -140,8 +141,8 @@
 **目标**：选题清单、更新日志、自动发文。**独立验收**：查看选题清单与发布记录。
 
 - [ ] T100 [US4] 新建 `website/content/topics.json`：不少于 30 个待写选题，各有要回答的问题、栏目与依据；首批已写的标为已发布
-- [ ] T101 [US4] 新建 `website/content/schedule.json`：自动发文的开关与节奏（每周 2 篇，周二、周五；起初停用，启用见后）
-- [ ] T102 [US4] 新建 `website/content/README.md`：写作格式、发布步骤、自动发文的固定流程、暂停与调频（约定第 10 节）
+- [x] T101 [US4] 新建 `website/content/schedule.json`：自动发文的开关与节奏（每周 2 篇，周二、周五；起初停用，启用见后）
+- [x] T102 [US4] 新建 `website/content/README.md`：写作格式、发布步骤、自动发文的固定流程、暂停与调频（约定第 10 节）
 - [ ] T103 [US4] 新建 `website/content/changelog/0-19-0/en.md`：0.19.0 的更新日志页，与 `roamkey/CHANGELOG.md` 的 0.19.0 一节对应并链接到下载页
 - [ ] T104 [US4] 向用户说明自动发文在哪里运行、每次做什么、怎样暂停，然后在平台上建立每周二、周五的定时任务并把 `website/content/schedule.json` 置为启用；记下定时任务的名称与取消办法
 - [ ] T105 [US4] 验证US4 场景 1：选题清单不少于 30 个待写选题，各有问题、栏目与依据，记入 `specs/010-content-publishing/acceptance.md`
@@ -154,9 +155,9 @@
 
 **目标**：订阅源与每篇自己的分享预览。**独立验收**：解析订阅源，用无头浏览器读取分享信息。
 
-- [ ] T110 [US5] 新建 `website/src/pages/[...lang]/feed.xml.ts`：每种语言一份 Atom 订阅源（约定第 6 节）
-- [ ] T111 [US5] 新建 `website/scripts/og.mjs`：每篇每种语言一张 1200×630 的预览图，只画变化的（`research.md` R9）
-- [ ] T112 [US5] 修改 `website/scripts/sync-media.mjs`：调用 `website/scripts/og.mjs`
+- [x] T110 [US5] 新建 `website/src/pages/[...lang]/feed.xml.ts`：每种语言一份 Atom 订阅源（约定第 6 节）
+- [x] T111 [US5] 新建 `website/scripts/og.mjs`：每篇每种语言一张 1200×630 的预览图，只画变化的（`research.md` R9）
+- [x] T112 [US5] 修改 `website/scripts/sync-media.mjs`：调用 `website/scripts/og.mjs`
 - [ ] T113 [US5] 验证US5 场景 1：18 种语言各有独立的订阅地址，条目带标题、摘要、日期与链接，能被订阅源解析器解析，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T114 [US5] 验证US5 场景 2：文章的分享信息是它自己的标题、摘要与预览图（逐语言抽查图片存在、尺寸与文字），记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T115 [US5] 验证US5 场景 3：文章结尾有相关文章的链接与下载入口，记入 `specs/010-content-publishing/acceptance.md`
@@ -192,8 +193,19 @@
 
 ## Phase 9: 收尾
 
-- [ ] T139 修改 `website/README.md`：内容栏目的结构、写作与发布、预览图的条件、自动发文
+- [x] T139 修改 `website/README.md`：内容栏目的结构、写作与发布、预览图的条件、自动发文
 - [ ] T140 发布到 `https://roamkey.ai` 并做线上验证：各栏目与文章的状态码、订阅源、站点地图、预览图、跳转页、IndexNow 的应答、线上手机档测速，记入 `specs/010-content-publishing/acceptance.md`
 - [ ] T141 修改 `.specify/discovery/website-promo/discovery.md`：清单里本部分的状态与新增的托管推导
 - [ ] T142 修改 `docs/handoff/下面我们进入了推广环节，我已经申请了 roamkey.ai域名.md`：补充本部分的改动、配置项、定时任务、验证与退回办法（该文件不提交）
 - [ ] T143 只读证据复核：由未参与实施的子代理核对 `specs/010-content-publishing/acceptance.md`、检查输出与拟交付说明
+
+## Phase 10: 实施中新增的作者文件（2026-12-24）
+
+- [x] T144 新建 `website/src/data/content-dir.mjs`：构建与各脚本共用的内容目录定位与语言清单
+- [x] T145 新建 `website/src/components/PageRedirect.astro`：跳转页（独立文档）
+- [x] T146 修改 `website/src/i18n/locales.ts`：内容页的地址类型
+- [x] T147 修改 `website/src/components/LangSwitcher.astro`：语言菜单认内容页的地址
+- [x] T148 修改 `website/src/components/LangHint.astro`：语言提示认内容页的地址
+- [x] T149 修改 `website/src/styles/global.css`：“资源”菜单与页脚栏目的样式
+- [x] T150 修改 `website/.gitignore`：忽略 `website/public/og/`
+- [x] T151 修改 `website/pnpm-lock.yaml`：加入 YAML 解析依赖后的锁定文件

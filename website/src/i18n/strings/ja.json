@@ -38,6 +38,7 @@
     "facts": "製品情報",
     "faq": "FAQ",
     "guide": "ガイド",
+    "resources": "リソース",
     "source": "ソースコード",
     "menu": "メニュー",
     "language": "言語",
@@ -48,6 +49,8 @@
     "product": "製品",
     "project": "プロジェクト",
     "site": "このサイト",
+    "resources": "リソース",
+    "feed": "Atomフィード",
     "languages": "言語",
     "issues": "問題を報告",
     "releases": "すべてのリリース",
@@ -244,6 +247,10 @@
       "title": "よくある質問",
       "all": "すべての質問と回答"
     },
+    "latest": {
+      "title": "最新の記事",
+      "all": "すべてのブログ記事"
+    },
     "credits": {
       "title": "クレジットとライセンス",
       "text": "RoamKeyは、Ferdinand Schober氏と貢献者による<a href=\"{lanMouseUrl}\">lan-mouse</a>のフォークである、Jon Kinney氏と貢献者による<a href=\"{mousehopUrl}\">Mousehop</a>を<strong>改変したもの</strong>です。両プロジェクトの成果があってこそのRoamKeyであり、深く感謝しています。RoamKeyは2026年12月から改変されており、どちらのプロジェクトとも提携しておらず、公認も受けていません。また、これらに接続することもできません。<a href=\"{noticeUrl}\">NOTICE</a>に帰属表示の全文があり、コミット履歴には元のコミットと作者がすべて残されています。",
@@ -390,6 +397,7 @@
     "title": "よくある質問",
     "lead": "ガイドから抜き出した簡潔な回答です。回答の下のリンクから詳細に進めます。",
     "guideLink": "ガイドで詳しく見る",
+    "docLink": "詳しい説明を読む",
     "items": {
       "network": {
         "q": "Wi-Fiでも使えますか？ 遅延は気になりますか？",
@@ -492,5 +500,68 @@
     "home": "ホームへ戻る",
     "download": "RoamKeyをダウンロード",
     "faq": "FAQを読む"
+  },
+  "content": {
+    "team": "RoamKeyチーム",
+    "sections": {
+      "docs": {
+        "name": "ドキュメント",
+        "title": "RoamKeyのドキュメント",
+        "description": "RoamKeyの設定と使い方を解説します。PCの追加と配置、クリップボードとファイル、暗号化、各種設定、OSごとの対応状況を扱います。",
+        "lead": "RoamKeyの設定と使い方を、1ページ1トピックで解説します。"
+      },
+      "compare": {
+        "name": "比較",
+        "title": "RoamKeyと類似ソフトウェアの比較",
+        "description": "RoamKeyをほかのキーボード・マウス共有ソフトウェアと機能ごとに比較します。他製品に関する事実には、すべて出典を示しています。",
+        "lead": "機能ごとの比較です。他製品に関する事実には、すべて出典と確認日を示しています。"
+      },
+      "guides": {
+        "name": "チュートリアル",
+        "title": "RoamKeyのチュートリアル",
+        "description": "1組のキーボードとマウスを複数のPCで共有するための手順を解説します。初期設定、接続トラブルの解決、OS間のコピーなど。",
+        "lead": "1組のキーボードとマウスの共有についてのよくある疑問に、手順を追って答えます。"
+      },
+      "blog": {
+        "name": "ブログ",
+        "title": "RoamKeyのブログ",
+        "description": "RoamKeyチームからのお知らせと背景解説。新しくなった点、いまの仕組みになっている理由、プロジェクトの今後についてお伝えします。",
+        "lead": "RoamKeyチームからのお知らせと背景解説です。"
+      },
+      "changelog": {
+        "name": "更新履歴",
+        "title": "RoamKeyの更新履歴",
+        "description": "RoamKeyの公開バージョンごとの変更点を新しい順に掲載。各リリースにダウンロードへのリンクがあります。",
+        "lead": "公開バージョンごとの変更点を、新しい順に掲載しています。"
+      }
+    },
+    "list": {
+      "empty": "ここではまだ何も公開されていません。",
+      "subscribe": "フィードリーダーで購読"
+    },
+    "article": {
+      "published": "{day}公開",
+      "updated": "{day}更新",
+      "product": "対象：RoamKey {product}",
+      "toc": "このページの内容",
+      "checked": "他製品に関する事実は{day}に確認しました。",
+      "outdated": "このページの情報は一部古くなっている可能性があります。",
+      "sources": "出典",
+      "backToRef": "本文の参照箇所{n}に戻る",
+      "prev": "前へ",
+      "next": "次へ",
+      "pager": "前後のページ",
+      "related": "関連記事",
+      "feedback": "このページの誤りを見つけたら、お知らせください"
+    },
+    "redirect": {
+      "title": "このページは移動しました",
+      "text": "このページのアドレスが新しくなりました。",
+      "link": "新しいアドレスへ進む"
+    },
+    "feed": {
+      "title": "RoamKey：ブログと更新履歴",
+      "subtitle": "RoamKeyチームの新しい記事とリリースノートをお届けします。"
+    }
   }
 }

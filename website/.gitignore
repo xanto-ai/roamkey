@@ -12,3 +12,6 @@ public/media/
 .env*
 *.log
 .DS_Store
+
+# sharing pictures of the articles, drawn by scripts/og.mjs
+public/og/

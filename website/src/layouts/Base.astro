@@ -7,16 +7,21 @@ import Footer from '../components/Footer.astro';
 import Head from '../components/Head.astro';
 import Header from '../components/Header.astro';
 import LangHint from '../components/LangHint.astro';
-import { DEFAULT_LOCALE, useTranslations } from '../i18n';
-import type { PageId } from '../i18n/locales';
+import type { Article } from '../data/content';
+import { DEFAULT_LOCALE, useTranslations, type ContentRef } from '../i18n';
+import type { PageKind } from '../i18n/locales';
 
 interface Props {
   locale: string;
-  page: PageId;
+  page: PageKind;
+  /** On the pages of the content sections: which list or article this is. */
+  content?: ContentRef;
+  /** On an article's page: the article, for the page information. */
+  article?: Article;
 }
 
-const { locale: code, page } = Astro.props;
-const tr = useTranslations(code, page);
+const { locale: code, page, content, article } = Astro.props;
+const tr = useTranslations(code, page, content);
 // Only English pages offer "this page in your language", and only real pages.
 const offerLanguages = tr.locale.code === DEFAULT_LOCALE.code && page !== 'notfound';
 ---
@@ -24,8 +29,9 @@ const offerLanguages = tr.locale.code === DEFAULT_LOCALE.code && page !== 'notfo
 <!doctype html>
 <html lang={tr.locale.hreflang} dir={tr.locale.dir}>
   <head>
-    <Head tr={tr} />
-    {/* For what only one page needs in its head: the home page's demo styles. */}
+    <Head tr={tr} article={article} />
+    {/* For what only some pages need in their head: the demo styles of the
+        home page, the article styles of the content pages. */}
     <slot name="head" />
   </head>
   <body>
@@ -35,7 +41,7 @@ const offerLanguages = tr.locale.code === DEFAULT_LOCALE.code && page !== 'notfo
       <slot />
     </main>
     <Footer tr={tr} />
-    {offerLanguages && <LangHint page={page} />}
+    {offerLanguages && <LangHint page={page} content={content} />}
     <script>
       import '../scripts/enhance.ts';
     </script>

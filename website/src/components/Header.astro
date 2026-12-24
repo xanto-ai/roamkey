@@ -1,4 +1,5 @@
 ---
+import { SECTIONS } from '../data/content-dir.mjs';
 import { REPO_URL } from '../data/site';
 import type { Translator } from '../i18n';
 import type { PageId } from '../i18n/locales';
@@ -17,6 +18,13 @@ const links: { page: PageId; label: string }[] = [
   { page: 'faq', label: tr.plain('nav.faq') },
 ];
 const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
+// The five content sections, behind "Resources": a <details> element in the
+// bar, plain entries in the menu of narrow screens. Neither needs a script.
+const sections = SECTIONS.map((id) => ({
+  href: tr.section(id),
+  label: tr.plain(`content.sections.${id}.name`),
+  current: tr.content?.section === id ? (tr.content.slug ? 'true' : 'page') : undefined,
+}));
 ---
 
 <header class="site-header">
@@ -37,6 +45,16 @@ const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
             </li>
           ))
         }
+        <li>
+          <details class="res" name="header-menu">
+            <summary>{tr.plain('nav.resources')}</summary>
+            <div class="res-panel">
+              <ul>
+                {sections.map((s) => <li><a href={s.href} aria-current={s.current}>{s.label}</a></li>)}
+              </ul>
+            </div>
+          </details>
+        </li>
         <li><a href={REPO_URL}>GitHub</a></li>
       </ul>
     </nav>
@@ -62,6 +80,7 @@ const current = (page: PageId) => (tr.page === page ? 'page' : undefined);
               </li>
             ))
           }
+          {sections.map((s) => <li><a href={s.href} aria-current={s.current}>{s.label}</a></li>)}
           <li><a href={REPO_URL}>GitHub</a></li>
         </ul>
         <ThemeToggle tr={tr} menu />

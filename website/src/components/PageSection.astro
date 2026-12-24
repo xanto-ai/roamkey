@@ -1,0 +1,52 @@
+---
+// The list page of a content section (content-contract.md, section 4): the
+// documentation in its reading order, every other section newest first.
+import { FEED_SECTIONS, type Article, type Section } from '../data/content';
+import type { Translator } from '../i18n';
+import ArticleList from './ArticleList.astro';
+
+interface Props {
+  tr: Translator;
+  section: Section;
+  articles: Article[];
+}
+
+const { tr, section, articles } = Astro.props;
+const feed = FEED_SECTIONS.includes(section) ? `${tr.url('home')}feed.xml` : null;
+---
+
+<section class="page-head">
+  <div class="wrap">
+    <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+      <ol>
+        <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+        <li aria-current="page">{tr.plain(`content.sections.${section}.name`)}</li>
+      </ol>
+    </nav>
+    <h1>{tr.plain(`content.sections.${section}.title`)}</h1>
+    <p>{tr.plain(`content.sections.${section}.lead`)}</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="narrow" data-section-list={section}>
+      {
+        articles.length ? (
+          <ArticleList tr={tr} articles={articles} ordered={section === 'docs'} />
+        ) : (
+          <p class="muted">{tr.plain('content.list.empty')}</p>
+        )
+      }
+      {
+        feed && (
+          <p class="list-feed">
+            <a class="more" href={feed} type="application/atom+xml">
+              {tr.plain('content.list.subscribe')}
+            </a>
+          </p>
+        )
+      }
+    </div>
+  </div>
+</section>

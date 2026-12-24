@@ -1,0 +1,338 @@
+/*
+  The content sections: the list of a section and an article.
+
+  src/pages/[...slug].astro imports this sheet as text and puts it into the
+  <head> of the content pages only; the other pages never carry it. It builds
+  on global.css: the same colours, fonts and spacing, logical properties only
+  (the Arabic pages mirror by themselves), light and dark through the same
+  custom properties. No script belongs to it.
+*/
+
+/* ------------------------------------------------------------------- lists */
+
+.article-list {
+  padding: 0;
+  list-style: none;
+}
+.article-item {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 1.4rem;
+  border-block-end: 1px solid var(--border);
+}
+.article-list > li:first-child > .article-item {
+  padding-block-start: 0;
+}
+.article-item h2 {
+  font-size: clamp(1.2rem, 1.05rem + 0.7vw, 1.5rem);
+  line-height: 1.3;
+}
+.article-item h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.article-item h2 a:hover {
+  text-decoration: underline;
+}
+.article-item p {
+  color: var(--text-muted);
+}
+.article-item .muted {
+  font-size: 0.88rem;
+}
+.list-feed {
+  margin-block-start: 1.75rem;
+}
+
+/* ------------------------------------------------------- head of an article */
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin-block-start: 1rem;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 84%);
+  font-size: 0.92rem;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+/*
+  One column: the table of contents, then the text. From 64rem on the text
+  keeps its reading width (about 70 characters) and the table of contents
+  stands beside it and stays in view.
+*/
+.article-layout {
+  display: grid;
+  gap: 2rem;
+}
+.article-main {
+  min-inline-size: 0;
+  max-inline-size: 44rem;
+}
+
+.toc {
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  max-inline-size: 44rem;
+}
+.toc h2 {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+:lang(zh) .toc h2,
+:lang(ja) .toc h2,
+:lang(ko) .toc h2,
+:lang(ar) .toc h2,
+:lang(hi) .toc h2 {
+  letter-spacing: 0;
+}
+.toc ol {
+  display: grid;
+  gap: 0.4rem;
+  margin-block-start: 0.6rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.toc a {
+  color: var(--text);
+  text-decoration: none;
+}
+.toc a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 64rem) {
+  .article-layout {
+    grid-template-columns: minmax(0, 44rem) minmax(0, 17rem);
+    justify-content: space-between;
+    align-items: start;
+  }
+  .article-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .toc {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    inset-block-start: calc(var(--header-h) + 1.5rem);
+    max-block-size: calc(100vh - var(--header-h) - 3rem);
+    overflow-y: auto;
+  }
+}
+
+/* -------------------------------------------------------------------- text */
+
+.article-body > * + *,
+.footnotes > * + * {
+  margin-block-start: 1.1rem;
+}
+.article-body h2 {
+  margin-block-start: clamp(2rem, 5vw, 2.75rem);
+  font-size: clamp(1.4rem, 1.2rem + 0.9vw, 1.8rem);
+}
+.article-body h3 {
+  margin-block-start: 1.75rem;
+  font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.35rem);
+}
+.article-body :is(h4, h5, h6) {
+  margin: 0;
+  margin-block-start: 1.5rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.article-body :is(ul, ol),
+.footnotes ol {
+  padding-inline-start: 1.4rem;
+}
+.article-body li + li,
+.article-body li > :is(ul, ol),
+.article-body li > p + p,
+.footnotes li + li {
+  margin-block-start: 0.4rem;
+}
+.article-body blockquote {
+  margin: 0;
+  margin-block-start: 1.1rem;
+  padding: 0.8rem 1.1rem;
+  border-inline-start: 4px solid var(--amber);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+.article-body blockquote > * + * {
+  margin-block-start: 0.6rem;
+}
+.article-body hr {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+.article-body img {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+/* A long address or command breaks instead of widening the page. */
+.article-body :not(pre) > code,
+.article-body a,
+.footnotes a {
+  overflow-wrap: anywhere;
+}
+.article-body sup a {
+  padding-inline: 0.15em;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Tables scroll inside their frame (markdown/plugins.mjs wraps each one). */
+.article-body .table-scroll:focus-visible {
+  outline-offset: 0;
+}
+.article-body table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.article-body :is(th, td) {
+  min-inline-size: 7rem;
+  padding: 0.7rem 0.9rem;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border);
+}
+.article-body thead th {
+  background: var(--bg-soft);
+  font-size: 0.9rem;
+}
+.article-body tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+/*
+  Code blocks. The block is dark in both appearances, like every <pre> of the
+  site; the colours of the highlighter are set here, each at least 7:1 against
+  that background.
+*/
+.astro-code {
+  --astro-code-background: var(--navy-800);
+  --astro-code-foreground: #eaf1f7;
+  --astro-code-token-comment: #b3c5d4;
+  --astro-code-token-keyword: #ffc45a;
+  --astro-code-token-string: #a5e6bf;
+  --astro-code-token-string-expression: #a5e6bf;
+  --astro-code-token-function: #9ad4ff;
+  --astro-code-token-constant: #ffbcae;
+  --astro-code-token-parameter: #eaf1f7;
+  --astro-code-token-punctuation: #d3dee8;
+  --astro-code-token-link: #9ad4ff;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+/* ----------------------------------------------------- around the article */
+
+.article-checked {
+  margin-block-end: 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+.article-main > .callout {
+  margin-block-end: 1.25rem;
+}
+
+.footnotes {
+  margin-block-start: 2.5rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+.footnotes h2,
+.related h2 {
+  color: var(--text);
+  font-size: 1.2rem;
+}
+
+.pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block-start: 2.5rem;
+}
+.pager a {
+  display: grid;
+  gap: 0.15rem;
+  align-content: start;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.pager a:hover {
+  border-color: var(--link);
+}
+.pager span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.pager [data-next] {
+  grid-column: 2;
+  text-align: end;
+}
+
+.related {
+  margin-block-start: 2.5rem;
+}
+.related ul {
+  display: grid;
+  gap: 0.4rem;
+  margin-block-start: 0.7rem;
+  padding-inline-start: 1.3rem;
+}
+
+.article-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-block-start: 2.5rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--navy-800), var(--navy-900));
+  color: #fff;
+}
+.article-cta p {
+  display: grid;
+  gap: 0.2rem;
+}
+.article-cta span {
+  color: rgb(255 255 255 / 84%);
+  font-size: 0.95rem;
+}
+
+.article-feedback {
+  margin-block-start: 1.25rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 30rem) {
+  .pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pager [data-next] {
+    grid-column: 1;
+  }
+}

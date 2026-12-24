@@ -1,6 +1,8 @@
 ---
 // Page information: title, description, canonical address, language versions,
-// sharing tags and structured data (site-contract.md, section 3).
+// sharing tags and structured data (site-contract.md, section 3; for the
+// pages of the content sections also content-contract.md, section 5).
+import { ARTICLE_TYPE, coverUrl, type Article, type Section } from '../data/content';
 import release from '../data/release.json';
 import {
   CONTACT_EMAIL,
@@ -13,28 +15,35 @@ import {
   REPO_URL,
   SITE_URL,
 } from '../data/site';
-import {
-  absolute,
-  alternates,
-  lastModified,
-  pagePath,
-  publisherName,
-  type Translator,
-} from '../i18n';
+import { absolute, lastModified, pagePath, publisherName, type Translator } from '../i18n';
+import type { PageId } from '../i18n/locales';
 
 interface Props {
   tr: Translator;
+  /** On an article's page. */
+  article?: Article;
 }
 
-const { tr } = Astro.props;
-const { locale, page } = tr;
+const { tr, article } = Astro.props;
+const { locale, page, content } = tr;
 const indexable = page !== 'notfound';
+const version = article?.versions.get(locale.code);
+const section = content?.section as Section | undefined;
 
-const title = tr.plain(`meta.${page}.title`);
-const description = tr.plain(`meta.${page}.description`);
-const canonical = absolute(pagePath(locale, page));
+// An article's title is its own; the site's name follows it in <title> only.
+const heading = version?.title ?? (section ? tr.plain(`content.sections.${section}.title`) : tr.plain(`meta.${page}.title`));
+const title = version ? `${heading} | ${tr.plain('meta.siteName')}` : heading;
+const description =
+  version?.description ??
+  (section ? tr.plain(`content.sections.${section}.description`) : tr.plain(`meta.${page}.description`));
+const canonical = absolute(tr.here(locale));
 const homeUrl = absolute(pagePath(locale, 'home'));
-const versions = alternates(page);
+const versions = tr.versions();
+const modified = content ? content.updated : lastModified(locale, page as PageId);
+const feedUrl = `${homeUrl}feed.xml`;
+// Its own picture for an article (drawn by scripts/og.mjs), the site's for the rest.
+const image = article ? coverUrl(article, locale.code) : OG_IMAGE;
+const imageAlt = version?.coverAlt ?? tr.plain('a11y.logoAlt');
 
 const publisherId = `${SITE_URL}/#publisher`;
 const websiteId = `${SITE_URL}/#website`;
@@ -85,12 +94,32 @@ if (page === 'home' || page === 'download') {
 }
 
 if (indexable && page !== 'home') {
+  const crumbs = [{ name: tr.plain('nav.home'), item: homeUrl }];
+  if (section) {
+    crumbs.push({ name: tr.plain(`content.sections.${section}.name`), item: absolute(tr.section(section)) });
+    if (version) crumbs.push({ name: version.title, item: canonical });
+  } else {
+    crumbs.push({ name: tr.plain(`${page}.title`), item: canonical });
+  }
   graph.push({
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: tr.plain('nav.home'), item: homeUrl },
-      { '@type': 'ListItem', position: 2, name: tr.plain(`${page}.title`), item: canonical },
-    ],
+    itemListElement: crumbs.map((crumb, index) => ({ '@type': 'ListItem', position: index + 1, ...crumb })),
+  });
+}
+
+if (article && version) {
+  graph.push({
+    '@type': ARTICLE_TYPE[article.section],
+    '@id': `${canonical}#article`,
+    headline: version.title,
+    description: version.description,
+    inLanguage: locale.hreflang,
+    datePublished: article.published,
+    dateModified: article.updated,
+    author: { '@type': 'Organization', name: tr.plain('content.team'), url: `${SITE_URL}/` },
+    publisher: { '@id': publisherId },
+    mainEntityOfPage: { '@id': `${canonical}#page` },
+    image: [image],
   });
 }
 
@@ -109,13 +138,14 @@ if (page === 'faq') {
 
 if (indexable) {
   graph.push({
-    '@type': 'WebPage',
+    // The list of a section is a collection of pages.
+    '@type': section && !article ? 'CollectionPage' : 'WebPage',
     '@id': `${canonical}#page`,
     url: canonical,
-    name: title,
+    name: heading,
     description,
     inLanguage: locale.hreflang,
-    dateModified: lastModified(locale, page),
+    dateModified: modified,
     isPartOf: { '@id': websiteId },
     ...(page === 'home' || page === 'download' ? { about: { '@id': softwareId } } : {}),
   });
@@ -150,16 +180,25 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': grap
     <meta name="robots" content="noindex" />
   )
 }
-<meta property="og:type" content="website" />
+<link rel="alternate" type="application/atom+xml" title={tr.plain('content.feed.title')} href={feedUrl} />
+<meta property="og:type" content={article ? 'article' : 'website'} />
 <meta property="og:site_name" content={tr.plain('meta.siteName')} />
-<meta property="og:title" content={title} />
+<meta property="og:title" content={heading} />
 <meta property="og:description" content={description} />
 {indexable && <meta property="og:url" content={canonical} />}
-<meta property="og:image" content={OG_IMAGE} />
+<meta property="og:image" content={image} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content={tr.plain('a11y.logoAlt')} />
+<meta property="og:image:alt" content={imageAlt} />
 <meta property="og:locale" content={locale.og} />
+{
+  article && (
+    <>
+      <meta property="article:published_time" content={`${article.published}T00:00:00Z`} />
+      <meta property="article:modified_time" content={`${article.updated}T00:00:00Z`} />
+    </>
+  )
+}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="theme-color" content="#0b2a43" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

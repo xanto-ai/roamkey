@@ -1,7 +1,7 @@
 ---
 // The language menu. Every entry leads to the same page in that language, and
 // it is a <details> element, so it works without a script.
-import { LOCALES, pagePath, type Translator } from '../i18n';
+import { LOCALES, type Translator } from '../i18n';
 
 interface Props {
   tr: Translator;
@@ -25,7 +25,7 @@ const { tr } = Astro.props;
         LOCALES.map((l) => (
           <li>
             <a
-              href={pagePath(l, tr.page)}
+              href={tr.here(l)}
               lang={l.hreflang}
               hreflang={l.hreflang}
               dir={l.dir}

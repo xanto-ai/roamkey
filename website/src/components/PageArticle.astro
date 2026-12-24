@@ -1,0 +1,132 @@
+---
+// One article (content-contract.md, section 4). Everything here is in the
+// HTML as built; the page adds no script of its own. The attributes that
+// start with `data-` are what scripts/check.mjs and the acceptance tests
+// look for; class names are for styles/article.css only.
+import { neighbours, relatedArticles, renderArticle, type Article } from '../data/content';
+import { LINKS } from '../data/site';
+import { formatDate, type Translator } from '../i18n';
+
+interface Props {
+  tr: Translator;
+  article: Article;
+  /** Every article, for "previous", "next" and "related". */
+  articles: Article[];
+}
+
+const { tr, article, articles } = Astro.props;
+const { locale } = tr;
+const version = article.versions.get(locale.code)!;
+const { body, sources, toc } = renderArticle(article, tr);
+const { prev, next } = neighbours(articles, article, locale.code);
+const related = relatedArticles(articles, article, locale.code);
+const titleOf = (other: Article) => other.versions.get(locale.code)!.title;
+const linkTo = (other: Article) => tr.section(other.section, other.slug);
+
+// A date inside a sentence of the language: "Published <time>…</time>".
+const day = (iso: string, mark: string) =>
+  `<time ${mark}datetime="${iso}">${formatDate(iso, locale)}</time>`;
+---
+
+<article data-article data-section={article.section} data-slug={article.slug}>
+  <header class="page-head">
+    <div class="wrap">
+      <nav class="crumbs" aria-label={tr.plain('a11y.breadcrumb')}>
+        <ol>
+          <li><a href={tr.url('home')}>{tr.plain('nav.home')}</a></li>
+          <li><a href={tr.section(article.section)}>{tr.plain(`content.sections.${article.section}.name`)}</a></li>
+        </ol>
+      </nav>
+      <h1>{version.title}</h1>
+      <ul class="article-meta" data-article-meta>
+        <li data-author>{tr.plain('content.team')}</li>
+        <li set:html={tr.t('content.article.published', { day: day(article.published, 'data-published ') })} />
+        <li set:html={tr.t('content.article.updated', { day: day(article.updated, 'data-updated ') })} />
+        {article.product && <li>{tr.plain('content.article.product', { product: article.product })}</li>}
+      </ul>
+    </div>
+  </header>
+
+  <div class="section">
+    <div class="wrap article-layout">
+      {
+        toc.length >= 2 && (
+          <nav class="toc" data-toc aria-labelledby="toc-title">
+            <h2 id="toc-title">{tr.plain('content.article.toc')}</h2>
+            <ol>
+              {toc.map((entry) => (
+                <li>
+                  <a href={`#${entry.anchor}`}>{entry.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+
+      <div class="article-main">
+        {
+          article.outdated && (
+            <p class="callout" data-outdated>
+              {tr.plain('content.article.outdated')}
+            </p>
+          )
+        }
+        {
+          article.checked && (
+            <p class="article-checked" data-checked set:html={tr.t('content.article.checked', { day: day(article.checked, '') })} />
+          )
+        }
+
+        <div class="article-body" data-article-body set:html={body} />
+        {sources && <Fragment set:html={sources} />}
+
+        {
+          (prev || next) && (
+            <nav class="pager" aria-label={tr.plain('content.article.pager')}>
+              {prev && (
+                <a data-prev rel="prev" href={linkTo(prev)}>
+                  <span>{tr.plain('content.article.prev')}</span>
+                  <strong>{titleOf(prev)}</strong>
+                </a>
+              )}
+              {next && (
+                <a data-next rel="next" href={linkTo(next)}>
+                  <span>{tr.plain('content.article.next')}</span>
+                  <strong>{titleOf(next)}</strong>
+                </a>
+              )}
+            </nav>
+          )
+        }
+
+        {
+          related.length > 0 && (
+            <section class="related" data-related>
+              <h2>{tr.plain('content.article.related')}</h2>
+              <ul>
+                {related.map((other) => (
+                  <li>
+                    <a href={linkTo(other)}>{titleOf(other)}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
+
+        <aside class="article-cta">
+          <p>
+            <strong>{tr.plain('home.cta.title')}</strong>
+            <span>{tr.plain('home.cta.text')}</span>
+          </p>
+          <a class="btn" data-article-cta href={tr.url('download')}>{tr.plain('notfound.download')}</a>
+        </aside>
+
+        <p class="article-feedback">
+          <a data-feedback href={LINKS.issuesUrl}>{tr.plain('content.article.feedback')}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</article>

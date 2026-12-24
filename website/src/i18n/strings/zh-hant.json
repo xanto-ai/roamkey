@@ -34,6 +34,7 @@
     "facts": "產品資訊",
     "faq": "常見問題",
     "guide": "使用指南",
+    "resources": "資源",
     "source": "原始碼",
     "menu": "選單",
     "language": "語言",
@@ -44,6 +45,8 @@
     "product": "產品",
     "project": "專案",
     "site": "本網站",
+    "resources": "資源",
+    "feed": "Atom 訂閱",
     "languages": "語言",
     "issues": "回報問題",
     "releases": "所有版本",
@@ -240,6 +243,10 @@
       "title": "常見問題",
       "all": "所有問題與解答"
     },
+    "latest": {
+      "title": "最新文章",
+      "all": "所有部落格文章"
+    },
     "credits": {
       "title": "致謝與授權",
       "text": "漫鍵是 <a href=\"{mousehopUrl}\">Mousehop</a>（作者 Jon Kinney 與貢獻者）的<strong>修改版</strong>，Mousehop 又衍生自 <a href=\"{lanMouseUrl}\">lan-mouse</a>（作者 Ferdinand Schober 與貢獻者）。沒有他們的成果，就不會有漫鍵，由衷感謝。漫鍵自 2026 年 12 月起修改，與這兩個專案沒有隸屬關係，也未獲其背書，且無法與它們互相連線。完整的著作人姓名標示請見 <a href=\"{noticeUrl}\">NOTICE</a>，提交紀錄也保留了每一筆原始提交與作者。",
@@ -386,6 +393,7 @@
     "title": "常見問題",
     "lead": "簡短的解答，摘自使用指南。每則解答下方的連結可以看到詳細內容。",
     "guideLink": "使用指南中的詳細說明",
+    "docLink": "閱讀詳細說明",
     "items": {
       "network": {
         "q": "用 Wi-Fi 可以嗎？會有延遲感嗎？",
@@ -488,5 +496,68 @@
     "home": "回到首頁",
     "download": "下載漫鍵",
     "faq": "閱讀常見問題"
+  },
+  "content": {
+    "team": "漫鍵團隊",
+    "sections": {
+      "docs": {
+        "name": "說明文件",
+        "title": "漫鍵 RoamKey 說明文件",
+        "description": "漫鍵的設定與使用說明：新增與排列電腦、剪貼簿與檔案、加密、各項設定，以及每種系統支援哪些功能。",
+        "lead": "漫鍵的設定與使用方式，一頁說明一個主題。"
+      },
+      "compare": {
+        "name": "比較",
+        "title": "漫鍵 RoamKey 與同類軟體比較",
+        "description": "漫鍵與其他鍵盤滑鼠共享軟體的逐項功能比較，關於對方產品的每一項事實都附上出處。",
+        "lead": "逐項功能比較，關於對方產品的每一項事實都附上出處與查證日期。"
+      },
+      "guides": {
+        "name": "教學",
+        "title": "漫鍵 RoamKey 教學",
+        "description": "一步一步教你在多台電腦之間共用一套鍵盤滑鼠：完成設定、排除連線問題、跨系統複製貼上。",
+        "lead": "針對共用一套鍵盤滑鼠的常見問題，提供逐步解答。"
+      },
+      "blog": {
+        "name": "部落格",
+        "title": "漫鍵 RoamKey 部落格",
+        "description": "來自漫鍵團隊的消息與背景說明：有哪些新東西、為什麼這樣設計，以及專案接下來的方向。",
+        "lead": "來自漫鍵團隊的消息與背景說明。"
+      },
+      "changelog": {
+        "name": "更新紀錄",
+        "title": "漫鍵 RoamKey 更新紀錄",
+        "description": "漫鍵每個公開版本的變更內容，最新的排在最前面，每個版本都附上下載連結。",
+        "lead": "每個公開版本的變更內容，最新的排在最前面。"
+      }
+    },
+    "list": {
+      "empty": "這裡還沒有發布任何內容。",
+      "subscribe": "用 RSS 閱讀器訂閱"
+    },
+    "article": {
+      "published": "發布於 {day}",
+      "updated": "更新於 {day}",
+      "product": "適用於漫鍵 {product}",
+      "toc": "本頁內容",
+      "checked": "關於其他產品的事實已於 {day} 查證。",
+      "outdated": "本頁的部分資訊可能已經過時。",
+      "sources": "資料來源",
+      "backToRef": "回到第 {n} 處引用",
+      "prev": "上一篇",
+      "next": "下一篇",
+      "pager": "上一篇與下一篇",
+      "related": "相關文章",
+      "feedback": "發現本頁有誤？請告訴我們"
+    },
+    "redirect": {
+      "title": "這個頁面已經移走",
+      "text": "這個頁面有了新的網址。",
+      "link": "前往新網址"
+    },
+    "feed": {
+      "title": "漫鍵 RoamKey：部落格與更新紀錄",
+      "subtitle": "來自漫鍵團隊的新文章與版本說明。"
+    }
   }
 }

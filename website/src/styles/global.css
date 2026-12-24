@@ -418,6 +418,7 @@ pre code {
   list-style: none;
 }
 .nav-desktop a,
+.res > summary,
 .menu > summary,
 .lang > summary {
   display: inline-flex;
@@ -432,6 +433,7 @@ pre code {
   white-space: nowrap;
 }
 .nav-desktop a:hover,
+.res > summary:hover,
 .menu > summary:hover,
 .lang > summary:hover {
   background: rgb(255 255 255 / 10%);
@@ -518,20 +520,34 @@ pre code {
   display: none;
 }
 
-/* Menus are <details>, so they open without any script. */
+/* Menus are <details>, so they open without any script: the languages, the
+   content sections behind "Resources", and the whole menu on narrow screens. */
 .lang,
+.res,
 .menu {
   position: relative;
 }
 .lang > summary,
+.res > summary,
 .menu > summary {
   cursor: pointer;
   list-style: none;
   user-select: none;
 }
 .lang > summary::-webkit-details-marker,
+.res > summary::-webkit-details-marker,
 .menu > summary::-webkit-details-marker {
   display: none;
+}
+/* A small arrow says that "Resources" opens a list. */
+.res > summary::after {
+  content: '';
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  margin-block-end: 0.2em;
+  border: solid currentcolor;
+  border-width: 0 0.1em 0.1em 0;
+  transform: rotate(45deg);
 }
 .lang > summary svg,
 .menu > summary svg {
@@ -541,6 +557,7 @@ pre code {
 }
 
 .lang-panel,
+.res-panel,
 .menu-panel {
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);
@@ -554,6 +571,7 @@ pre code {
   padding: 0.5rem;
 }
 .lang-panel ul,
+.res-panel ul,
 .menu-panel ul {
   display: grid;
   gap: 0.1rem;
@@ -564,6 +582,7 @@ pre code {
   grid-template-columns: repeat(3, max-content);
 }
 .lang-panel a,
+.nav-desktop .res-panel a,
 .menu-panel a {
   display: block;
   padding: 0.4rem 0.75rem;
@@ -575,11 +594,14 @@ pre code {
   white-space: nowrap;
 }
 .lang-panel a:hover,
+.nav-desktop .res-panel a:hover,
 .menu-panel a:hover {
   background: var(--bg-soft);
+  color: var(--text);
 }
 .lang-panel a[aria-current='true'],
-.menu-panel a[aria-current='page'] {
+.nav-desktop .res-panel a[aria-current],
+.menu-panel a[aria-current] {
   font-weight: 700;
   background: var(--bg-soft);
 }
@@ -588,8 +610,15 @@ pre code {
    closed content with content-visibility still count the panel's width, and a
    narrow page can scroll sideways. */
 .lang:not([open]) > .lang-panel,
+.res:not([open]) > .res-panel,
 .menu:not([open]) > .menu-panel {
   display: none;
+}
+/* The menu of narrow screens lists the sections as well; on a low window it
+   scrolls instead of running off the screen. */
+.menu-panel {
+  max-block-size: calc(100vh - var(--header-h) - 1rem);
+  overflow-y: auto;
 }
 
 .menu {
@@ -1545,7 +1574,18 @@ html[data-os='mobile'] .dl-mobile {
 }
 @media (min-width: 48rem) {
   .footer-top {
-    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .footer-brand {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 68rem) {
+  .footer-top {
+    grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
+  }
+  .footer-brand {
+    grid-column: auto;
   }
 }
 .footer-brand p {

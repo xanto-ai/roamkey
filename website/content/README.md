@@ -1,0 +1,195 @@
+# Writing and publishing articles
+
+This directory holds the articles of roamkey.ai and the data files that go with them. An article is a set of Markdown files, one per language. Adding an article means adding its own files and nothing else: the list of its section, the "Latest articles" on the home page, the sitemap, the feed, `llms.txt` and the sharing pictures follow by themselves.
+
+The rules below are the ones `website/scripts/content-check.mjs` enforces. They are specified in `specs/010-content-publishing/contracts/content-contract.md`.
+
+## Layout
+
+```text
+website/content/
+├── docs/<name>/<language>.md        documentation, one topic per page
+├── compare/<name>/<language>.md     comparisons with other products
+├── guides/<name>/<language>.md      guides that answer one question
+├── blog/<name>/<language>.md        blog posts
+├── changelog/<name>/<language>.md   release notes; <name> is the version, as in 0-19-0
+├── products.json                    how other products are named
+├── facts.json                       product facts the check compares the text with
+├── topics.json                      topics to write about
+├── redirects.json                   old addresses and where they lead now
+├── schedule.json                    switch and rhythm of automatic publishing
+├── published.json                   what is online (written by the publishing script only)
+└── publish-log.jsonl                one line per publication (appended by the publishing script only)
+```
+
+- `<name>` is the address name: lower-case letters, digits and single hyphens (`arranging-computers`). It is the same in all languages and becomes the address `/docs/arranging-computers/`.
+- `<language>` is one of the 18 codes of the site: `en`, `zh-hans`, `zh-hant`, `ja`, `ko`, `de`, `fr`, `es`, `pt-br`, `it`, `nl`, `pl`, `ru`, `tr`, `ar`, `hi`, `id`, `vi`. `en.md` is the original; the other 17 are its translations.
+- A section directory that does not exist yet is simply an empty section.
+
+## The smallest article
+
+`website/content/guides/what-is-a-software-kvm/en.md`:
+
+```markdown
+---
+title: What is a software KVM?
+description: A software KVM lets one keyboard and mouse work on several computers over the local network, without a switch box or extra cables.
+author: team
+published: 2026-12-24
+updated: 2026-12-24
+coverAlt: Two computers side by side with one pointer crossing between them
+product: 0.19.0
+---
+
+A software KVM is a program that sends your keyboard and mouse to another computer over the network. Each computer keeps its own screen.
+
+## How it differs from a switch box
+
+Nothing is plugged in and nothing is switched: the pointer crosses the edge of one screen and continues on the next. See [arranging computers](/docs/arranging-computers/#on-the-canvas) for how the edges are set.
+
+## What it does not do
+
+It does not show the other computer's screen. Synergy and others work the same way in this respect[^synergy].
+
+[^synergy]: Synergy product page, <https://symless.com/synergy>.
+```
+
+## Front matter
+
+Every file starts with these fields. An unknown field is an error.
+
+| Field | Required | In a translation | Meaning |
+| --- | --- | --- | --- |
+| `title` | yes | translated | The heading of the page and the main part of its `<title>`. At most 70 columns |
+| `description` | yes | translated | 50 to 160 columns. Used as the description, in lists, in the feed and when the page is shared |
+| `author` | yes | same | Always `team` |
+| `published` | yes | same | `YYYY-MM-DD`. Never changed once the article is online |
+| `updated` | yes | same | `YYYY-MM-DD`, not before `published`. The publishing script sets it to today when the text changed and this line did not |
+| `coverAlt` | yes | translated | Describes the sharing picture |
+| `product` | docs, guides, changelog | same | The public version the text was checked against, such as `0.19.0` |
+| `order` | docs | same | Position in the documentation (a whole number, used once) |
+| `guide` | docs | same | The sections of `docs/GUIDE.md` the page corresponds to, such as `[arranging-computers]` |
+| `checked` | compare | same | `YYYY-MM-DD`: the day the facts about the other product were checked |
+| `outdated` | no | same | `true` shows "parts of this page may be out of date" |
+| `related` | no | same | Up to 3 articles to read next, as `[docs/clipboard-sync, guides/what-is-a-software-kvm]`. Without it the neighbours in the section are shown |
+| `languages` | no | same | For an article that exists in a few languages only: `[en, zh-hans, zh-hant]`. The first one is the original. Without it the article needs all 18 |
+| `topic` | no | same | The id of the topic in `topics.json` |
+
+A column is one character, or two for a character of a wide script (Chinese, Japanese, Korean). A translation may be somewhat longer than the original: its title up to 90 columns, its description 40 to 200.
+
+A value that contains `: ` or starts with a quote, `[`, `{`, `#`, `*`, `&` or `!` must be put in double quotes, as YAML requires: `title: "RoamKey 0.19.0: what is new"`.
+
+## The text
+
+- Markdown with tables and footnotes. No HTML. No first-level heading (`title` is the one); headings start at `##` and do not skip a level.
+- **Documentation and guides start with a paragraph that answers the title's question**: at most 60 words in English, at most 120 Chinese characters in `zh-hans` and `zh-hant`.
+- **Links inside the site** are written from the root, without a language prefix, ending in `/`: `/download/`, `/docs/arranging-computers/`, `/docs/clipboard-sync/#per-pair-gates`. The page adds the prefix of its own language.
+- **Anchors** come from the English headings: lower case, everything that is not a letter or digit becomes a hyphen (`## Per-pair gates` is `#per-pair-gates`). A translation's n-th heading gets the anchor of the n-th English heading, so the same link works in every language.
+- **Links that leave the site** start with `https://`.
+- **Pictures** are the demo pictures only: `![What the picture shows](/media/arrange-drag.en.webp)`. The files are the ones in `docs/assets/tour`; every picture needs a description. A translation keeps the address and translates the description.
+- **Numbers** are written with Western digits (0 to 9) in every language. Use the words of the product's interface as `roamkey-i18n/locales` has them for the language.
+- **Other products.** Every paragraph, list item or table row that names another product needs a footnote or a link to the outside. A footnote definition contains an `https://` link. In a comparison every data row of a table has a footnote, or says `Not verified`. The names the check recognises are in `products.json`.
+- **No performance figures that were not measured** (milliseconds, frames per second, "30% faster"), no disparaging words, nothing that reads as a partnership with or endorsement by another product.
+- **Nothing internal**: no addresses or host names of a private network, no internal names. In examples use `192.168.1.10`, `192.168.1.20`, `192.168.1.30`, `office-pc.local`, `studio-mac.local` (the list is `exampleAddresses` in `facts.json`) or a documentation address such as `192.0.2.10`.
+
+## Translations
+
+A translation has the same structure as `en.md`, block by block: the same headings at the same levels, paragraphs, lists with the same number of items, tables with the same rows and columns, code blocks, footnotes. Within each block the link addresses, picture addresses, inline code, footnote references and numbers of the original are all there. The fields marked "same" above are identical.
+
+What the check cannot see is the translator's job: natural wording, the interface terms of that language, and a description within the length limits.
+
+## Checking and previewing
+
+```sh
+node website/scripts/content-check.mjs          # the publishing check; --json for a machine-readable result
+node website/scripts/sync-media.mjs             # demo pictures, and the sharing pictures of new or changed articles
+pnpm --dir website build
+node website/scripts/check.mjs                  # runs the publishing check again, then checks the built pages
+pnpm --dir website preview --port 5180 --host 127.0.0.1   # then open http://127.0.0.1:5180/guides/
+```
+
+Each problem is one line, `content-check: <rule> <file>[:<line>] <what is wrong>`:
+
+| Rule | It fails when | Usual fix |
+| --- | --- | --- |
+| `K01-fields` | a required field is missing, has the wrong form or is unknown; `published` differs from the published state | compare with the table above |
+| `K02-languages` | a language file is missing, or a file is there that does not belong | add the translation, or declare `languages` |
+| `K03-structure` | a translation's blocks, code, links, pictures, footnotes, numbers or untranslated fields differ from the original; the original contains HTML, a first-level heading or a skipped level | the message names the language and the block |
+| `K04-links` | a link inside the site leads to no page or anchor, has a language prefix or does not end in `/` | the message lists the anchors the target has |
+| `K05-alt` | a picture has no description or is not under `/media/` | |
+| `K06-sources` | another product is named without a source; a comparison row has no footnote; a footnote has no link; a comparison has no `checked` | add the footnote in the same paragraph, item or row |
+| `K07-duplicate` | the title exists already, or 40% of the text is in another article | the message names the other article |
+| `K08-facts` | a version that is not public; a number that contradicts `facts.json`; a claim on its deny list | correct the text; if the product changed, change `facts.json` in the same commit |
+| `K09-lead` | documentation or a guide does not start with a paragraph, or it is too long | |
+| `K10-wording` | a performance figure, a disparaging word, a claim of partnership | say what the difference is instead |
+| `K11-private` | a private address, a `.local` name, or a private-data pattern of this clone (`git config --get-all publish.forbidden`) | use an example address |
+| `K12-slug` | a bad or repeated address name, a clash with `redirects.json`, a published article that is gone without a forwarding address | see "Renaming or removing" below |
+
+`W01-product` (documentation or a guide checked against an older version) and `W02-review` (a comparison checked 90 days ago or longer) are hints and stop nothing.
+
+`K06`, `K08` and `K10` read the English original. They catch slips, not everything: the independent fact check (below) is still needed.
+
+To try something without touching this directory, point the build and every script at another one: `ROAMKEY_CONTENT_DIR=/path/to/content node website/scripts/content-check.mjs`.
+
+## Data files
+
+- `products.json`: `[{ "id", "names": [..] }]`. `names` are the spellings by which the text is recognised as mentioning the product; they are matched as whole words, in the written case.
+- `facts.json`: `versions` (public versions besides the current one of `website/src/data/release.json`), `numbers` (`{ "id", "pattern", "value", "message" }`: when the pattern matches, the number it captured must equal `value`), `deny` (`{ "id", "pattern", "unless", "message" }`: a sentence that matches `pattern` and not `unless` is an error), `wording` (performance figures, disparaging words, phrases of affiliation) and `exampleAddresses`. Paragraphs that name another product and the tables of a comparison are not held against `numbers` and `deny`: they describe the other product and have their sources.
+- `topics.json`: `[{ "id", "question", "section", "evidence", "status", "article" }]`; `status` is `pending`, `published` or `dropped`. `evidence` says where the question comes from. A published topic names its `article` (`guides/what-is-a-software-kvm`).
+- `redirects.json`: `[{ "from", "to", "date" }]`, addresses without language prefix.
+- `schedule.json`: `{ "enabled", "perWeek", "days", "failures", "pausedReason" }`.
+- `published.json` and `publish-log.jsonl` are written by `website/scripts/publish.mjs`. Do not edit them by hand.
+
+## Renaming or removing
+
+An address that was published keeps working. To rename an article, move its directory and add a line to `redirects.json`:
+
+```json
+[{ "from": "/guides/software-kvm-explained/", "to": "/guides/what-is-a-software-kvm/", "date": "2026-12-24" }]
+```
+
+Every language then gets a small page at the old address that leads to the new one. To remove an article, point its old address at the list of its section (`"to": "/guides/"`). Keep `published` as it was when renaming.
+
+## Publishing
+
+```sh
+node website/scripts/publish.mjs --dry-run    # the check only, and what would be published
+node website/scripts/publish.mjs              # publish
+```
+
+`publish.mjs` needs the same environment variables as `website/scripts/deploy.sh` (`ROAMKEY_DEPLOY_HOST` and `ROAMKEY_DEPLOY_PATH`; see `website/README.md`). It:
+
+1. runs the publishing check and stops at the first error;
+2. sets `updated` to today in all language files of an article whose text changed since it was published, unless the line was changed already;
+3. runs `deploy.sh` (sharing pictures, build, check of the build, upload, switch), which stops by itself when a step fails;
+4. submits the new and changed addresses to IndexNow (`website/scripts/notify.mjs`). A failure does not undo the publication: the addresses wait in `published.json` and go out with the next one, or with `node website/scripts/notify.mjs`;
+5. writes `published.json` and appends a line to `publish-log.jsonl`; marks the topic of a new article as published and sets `failures` in `schedule.json` back to 0.
+
+When the check or the upload fails, the site is unchanged and nothing is recorded as published. Afterwards commit the changed files of this directory locally.
+
+For a rehearsal set `ROAMKEY_DEPLOY_LOCAL` to an existing empty directory instead of the host. A rehearsal with this directory records nothing and submits nothing; with a content directory of its own (`ROAMKEY_CONTENT_DIR`) it records there and submits only to the address in `ROAMKEY_INDEXNOW_ENDPOINT`.
+
+The sharing pictures need Google Chrome (or the Chromium-based browser named by `ROAMKEY_CHROME`), ImageMagick (`magick`) and fonts for all 18 languages on the machine that publishes.
+
+## Reviewing comparisons
+
+```sh
+node website/scripts/review.mjs          # comparisons due, topics waiting, last publications, automatic publishing
+node website/scripts/review.mjs --due    # only the comparisons due, one per line
+```
+
+A comparison is due 90 days after `checked`. Check every footnote again, correct the text, set `checked` to the day of the check and publish. If that cannot be done now, set `outdated: true`: the page then says that parts of it may be out of date.
+
+## Automatic publishing
+
+A scheduled task starts an agent that follows these steps in this order and changes nothing else in the repository.
+
+1. Read `schedule.json`. If `enabled` is `false`, or today is not one of `days`, stop. This is not a failure.
+2. Take the first topic in `topics.json` whose `status` is `pending`. If there is none, set `enabled` to `false` and `pausedReason` to `no topics left`, tell the maintainer, and stop.
+3. Write the English original (`en.md`) with `topic: <id>`. The only sources are the product documentation in this repository (`docs/GUIDE.md`, `roamkey/CHANGELOG.md`, `website/src/data`), what the website already says, and facts from outside that carry their source. Run `node website/scripts/content-check.mjs` with `languages: [en]` set for the moment and correct what it reports.
+4. Hand the text to an agent that took no part in writing it, to check every factual claim against its source. A claim that cannot be confirmed is corrected or removed. Save the result as a JSON list of `{ "id", "by", "date", "claims", "result" }`.
+5. Translate into the other 17 languages, remove the temporary `languages` line, and run the check again.
+6. `node website/scripts/publish.mjs --fact-check <the file of step 4>`. If it succeeds the article is online. If the article cannot be brought through the check or the fact check, remove its files and run `node website/scripts/publish.mjs --record-rejected "<why>"`: this writes a `rejected` line to `publish-log.jsonl` and adds 1 to `failures`. At 2 failures in a row the script sets `enabled` to `false`; tell the maintainer.
+7. Commit to the local repository only.
+
+To pause, set `"enabled": false` in `schedule.json` and say why in `pausedReason`; what is online stays as it is. To resume, set it to `true` and `failures` to `0`. To change the rhythm, change `days` (`mon` to `sun`) and `perWeek`, and the times of the scheduled task to match.

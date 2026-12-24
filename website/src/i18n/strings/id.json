@@ -5,7 +5,8 @@
     "nav.faq",
     "nav.menu",
     "home.hero.open",
-    "download.table.file"
+    "download.table.file",
+    "content.sections.blog.name"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -41,6 +42,7 @@
     "facts": "Fakta produk",
     "faq": "FAQ",
     "guide": "Panduan",
+    "resources": "Sumber daya",
     "source": "Kode sumber",
     "menu": "Menu",
     "language": "Bahasa",
@@ -51,6 +53,8 @@
     "product": "Produk",
     "project": "Proyek",
     "site": "Situs ini",
+    "resources": "Sumber daya",
+    "feed": "Feed Atom",
     "languages": "Bahasa",
     "issues": "Laporkan masalah",
     "releases": "Semua rilis",
@@ -247,6 +251,10 @@
       "title": "Pertanyaan umum",
       "all": "Semua pertanyaan dan jawaban"
     },
+    "latest": {
+      "title": "Artikel terbaru",
+      "all": "Semua artikel blog"
+    },
     "credits": {
       "title": "Kredit dan lisensi",
       "text": "RoamKey adalah <strong>versi modifikasi</strong> dari <a href=\"{mousehopUrl}\">Mousehop</a> oleh Jon Kinney dan para kontributor, yang merupakan fork dari <a href=\"{lanMouseUrl}\">lan-mouse</a> oleh Ferdinand Schober dan para kontributor. RoamKey ada berkat karya mereka: terima kasih. RoamKey dimodifikasi sejak Desember 2026 dan tidak berafiliasi atau didukung oleh kedua proyek tersebut, serta tidak dapat terhubung dengan keduanya. <a href=\"{noticeUrl}\">NOTICE</a> memuat atribusi lengkap, dan riwayat commit menyimpan setiap commit dan penulis aslinya.",
@@ -393,6 +401,7 @@
     "title": "Pertanyaan yang sering diajukan",
     "lead": "Jawaban singkat yang diambil dari panduan. Tautan di bawah setiap jawaban mengarah ke penjelasan lengkapnya.",
     "guideLink": "Detail di panduan",
+    "docLink": "Baca detailnya",
     "items": {
       "network": {
         "q": "Apakah berfungsi lewat Wi-Fi, dan apakah akan terasa ada jeda?",
@@ -495,5 +504,68 @@
     "home": "Ke beranda",
     "download": "Unduh RoamKey",
     "faq": "Baca FAQ"
+  },
+  "content": {
+    "team": "Tim RoamKey",
+    "sections": {
+      "docs": {
+        "name": "Dokumentasi",
+        "title": "Dokumentasi RoamKey",
+        "description": "Cara menyiapkan dan menggunakan RoamKey: menambahkan dan menyusun komputer, papan klip dan file, enkripsi, pengaturan, serta apa yang berfungsi di tiap sistem.",
+        "lead": "Cara menyiapkan dan menggunakan RoamKey, satu topik per halaman."
+      },
+      "compare": {
+        "name": "Perbandingan",
+        "title": "Perbandingan RoamKey dengan software serupa",
+        "description": "Perbandingan RoamKey dengan software berbagi keyboard dan mouse lainnya, fitur demi fitur, disertai sumber untuk setiap fakta tentang produk lain.",
+        "lead": "Fitur demi fitur, disertai sumber untuk setiap fakta tentang produk lain dan tanggal pemeriksaannya."
+      },
+      "guides": {
+        "name": "Tutorial",
+        "title": "Tutorial RoamKey",
+        "description": "Panduan langkah demi langkah untuk berbagi satu keyboard dan mouse antarkomputer: penyiapan, mengatasi masalah koneksi, menyalin antarsistem.",
+        "lead": "Jawaban langkah demi langkah atas pertanyaan umum tentang berbagi satu keyboard dan mouse."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "Blog RoamKey",
+        "description": "Kabar dan latar belakang dari tim RoamKey: apa yang baru, mengapa cara kerjanya seperti itu, dan ke mana arah proyek ini.",
+        "lead": "Kabar dan latar belakang dari tim RoamKey."
+      },
+      "changelog": {
+        "name": "Log perubahan",
+        "title": "Log perubahan RoamKey",
+        "description": "Apa saja yang berubah di setiap versi publik RoamKey, dari yang terbaru, disertai tautan unduhan untuk setiap rilis.",
+        "lead": "Apa saja yang berubah di setiap versi publik, dari yang terbaru."
+      }
+    },
+    "list": {
+      "empty": "Belum ada yang diterbitkan di sini.",
+      "subscribe": "Berlangganan dengan pembaca feed"
+    },
+    "article": {
+      "published": "Diterbitkan {day}",
+      "updated": "Diperbarui {day}",
+      "product": "Berlaku untuk RoamKey {product}",
+      "toc": "Di halaman ini",
+      "checked": "Fakta tentang produk lain diperiksa pada {day}.",
+      "outdated": "Sebagian informasi di halaman ini mungkin sudah tidak berlaku.",
+      "sources": "Sumber",
+      "backToRef": "Kembali ke rujukan {n}",
+      "prev": "Sebelumnya",
+      "next": "Berikutnya",
+      "pager": "Halaman sebelumnya dan berikutnya",
+      "related": "Artikel terkait",
+      "feedback": "Menemukan kesalahan di halaman ini? Beri tahu kami"
+    },
+    "redirect": {
+      "title": "Halaman ini sudah pindah",
+      "text": "Halaman ini memiliki alamat baru.",
+      "link": "Ke alamat baru"
+    },
+    "feed": {
+      "title": "RoamKey: blog dan log perubahan",
+      "subtitle": "Artikel baru dan catatan rilis dari tim RoamKey."
+    }
   }
 }

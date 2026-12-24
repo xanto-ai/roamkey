@@ -11,7 +11,8 @@
     "privacy.downloads.title",
     "footer.contact",
     "privacy.title",
-    "facts.publisher.text"
+    "facts.publisher.text",
+    "content.sections.blog.name"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -47,6 +48,7 @@
     "facts": "Productfeiten",
     "faq": "FAQ",
     "guide": "Handleiding",
+    "resources": "Hulpbronnen",
     "source": "Broncode",
     "menu": "Menu",
     "language": "Taal",
@@ -57,6 +59,8 @@
     "product": "Product",
     "project": "Project",
     "site": "Deze website",
+    "resources": "Hulpbronnen",
+    "feed": "Atom-feed",
     "languages": "Talen",
     "issues": "Een probleem melden",
     "releases": "Alle releases",
@@ -253,6 +257,10 @@
       "title": "Veelgestelde vragen",
       "all": "Alle vragen en antwoorden"
     },
+    "latest": {
+      "title": "Nieuwste artikelen",
+      "all": "Alle blogberichten"
+    },
     "credits": {
       "title": "Dank en licentie",
       "text": "RoamKey is een <strong>aangepaste versie</strong> van <a href=\"{mousehopUrl}\">Mousehop</a> van Jon Kinney en medewerkers, een fork van <a href=\"{lanMouseUrl}\">lan-mouse</a> van Ferdinand Schober en medewerkers. Zonder hun werk zou RoamKey niet bestaan: bedankt. RoamKey wordt sinds december 2026 aangepast, is niet gelieerd aan of goedgekeurd door een van beide projecten en kan er geen verbinding mee maken. <a href=\"{noticeUrl}\">NOTICE</a> bevat de volledige naamsvermelding en de commitgeschiedenis bewaart elke oorspronkelijke commit en auteur.",
@@ -399,6 +407,7 @@
     "title": "Veelgestelde vragen",
     "lead": "Korte antwoorden, overgenomen uit de handleiding. De link onder een antwoord leidt naar de details.",
     "guideLink": "Details in de handleiding",
+    "docLink": "De details lezen",
     "items": {
       "network": {
         "q": "Werkt het via wifi, en merk ik vertraging?",
@@ -501,5 +510,68 @@
     "home": "Naar de startpagina",
     "download": "RoamKey downloaden",
     "faq": "De veelgestelde vragen lezen"
+  },
+  "content": {
+    "team": "RoamKey-team",
+    "sections": {
+      "docs": {
+        "name": "Documentatie",
+        "title": "RoamKey-documentatie",
+        "description": "RoamKey instellen en gebruiken: computers toevoegen en schikken, klembord en bestanden, versleuteling, instellingen en wat op elk systeem werkt.",
+        "lead": "RoamKey instellen en gebruiken, één onderwerp per pagina."
+      },
+      "compare": {
+        "name": "Vergelijkingen",
+        "title": "RoamKey vergeleken met soortgelijke software",
+        "description": "RoamKey vergeleken met andere software voor het delen van toetsenbord en muis, functie voor functie, met een bron bij elk feit over het andere product.",
+        "lead": "Functie voor functie, met een bron bij elk feit over het andere product en de datum waarop het is gecontroleerd."
+      },
+      "guides": {
+        "name": "Tutorials",
+        "title": "RoamKey-tutorials",
+        "description": "Stapsgewijze uitleg over het delen van één toetsenbord en muis tussen computers: instellen, verbindingsproblemen oplossen, kopiëren tussen systemen.",
+        "lead": "Stap voor stap antwoord op veelgestelde vragen over het delen van één toetsenbord en muis."
+      },
+      "blog": {
+        "name": "Blog",
+        "title": "RoamKey-blog",
+        "description": "Nieuws en achtergronden van het RoamKey-team: wat er nieuw is, waarom dingen werken zoals ze werken en waar het project naartoe gaat.",
+        "lead": "Nieuws en achtergronden van het RoamKey-team."
+      },
+      "changelog": {
+        "name": "Versiegeschiedenis",
+        "title": "Versiegeschiedenis van RoamKey",
+        "description": "Wat er in elke openbare versie van RoamKey is veranderd, de nieuwste eerst, met bij elke release een link naar de download.",
+        "lead": "Wat er in elke openbare versie is veranderd, de nieuwste eerst."
+      }
+    },
+    "list": {
+      "empty": "Hier is nog niets gepubliceerd.",
+      "subscribe": "Abonneren met een feedreader"
+    },
+    "article": {
+      "published": "Gepubliceerd op {day}",
+      "updated": "Bijgewerkt op {day}",
+      "product": "Geldt voor RoamKey {product}",
+      "toc": "Op deze pagina",
+      "checked": "Feiten over andere producten zijn gecontroleerd op {day}.",
+      "outdated": "Sommige informatie op deze pagina is mogelijk verouderd.",
+      "sources": "Bronnen",
+      "backToRef": "Terug naar verwijzing {n}",
+      "prev": "Vorige",
+      "next": "Volgende",
+      "pager": "Vorige en volgende pagina",
+      "related": "Gerelateerde artikelen",
+      "feedback": "Een fout op deze pagina gevonden? Laat het ons weten"
+    },
+    "redirect": {
+      "title": "Deze pagina is verhuisd",
+      "text": "Deze pagina heeft een nieuw adres.",
+      "link": "Naar het nieuwe adres"
+    },
+    "feed": {
+      "title": "RoamKey: blog en versiegeschiedenis",
+      "subtitle": "Nieuwe berichten en releasenotes van het RoamKey-team."
+    }
   }
 }

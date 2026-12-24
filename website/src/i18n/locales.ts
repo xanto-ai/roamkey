@@ -79,6 +79,12 @@ export type PageId = (typeof PAGES)[number];
 
 export const INDEXABLE_PAGES: PageId[] = ['home', 'download', 'facts', 'faq', 'privacy'];
 
+/**
+ * What a page is: one of the fixed pages above, the list of a content section,
+ * or an article (see data/content.ts for the last two).
+ */
+export type PageKind = PageId | 'section' | 'article';
+
 /** Address segment of each page below the language prefix. */
 export const PAGE_SLUG: Record<PageId, string> = {
   home: '',
