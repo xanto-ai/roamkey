@@ -72,14 +72,6 @@
     "article": "blog/eighteen-languages"
   },
   {
-    "id": "t010",
-    "question": "Why did the text I copied not arrive on the other computer?",
-    "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 4 KiB limit, the switches on both computers, excluded apps, a copy made before Allow or while disconnected.",
-    "status": "pending",
-    "article": null
-  },
-  {
     "id": "t011",
     "question": "Which free software KVM works between a Mac and a Windows PC?",
     "section": "compare",
@@ -88,10 +80,10 @@
     "article": null
   },
   {
-    "id": "t012",
-    "question": "How do I get the keyboard and mouse back when the pointer is stuck on the other computer?",
+    "id": "t010",
+    "question": "Why did the text I copied not arrive on the other computer?",
     "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: stuck modifier keys and a pointer that does not come back. The manual describes the release shortcut, the Reenable button and what happens when the other computer goes offline.",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 4 KiB limit, the switches on both computers, excluded apps, a copy made before Allow or while disconnected.",
     "status": "pending",
     "article": null
   },
@@ -104,26 +96,10 @@
     "article": null
   },
   {
-    "id": "t014",
-    "question": "What happens when a computer sleeps, restarts or changes to another network?",
+    "id": "t012",
+    "question": "How do I get the keyboard and mouse back when the pointer is stuck on the other computer?",
     "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: computers do not reconnect after sleep. The manual and the published FAQ describe what reconnects by itself and the one known exception in 0.19.0.",
-    "status": "pending",
-    "article": null
-  },
-  {
-    "id": "t015",
-    "question": "Is encryption a paid extra? What is in RoamKey's one free edition?",
-    "section": "blog",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers, and paying extra for encryption. Google autocomplete on 2026-12-23 suggests \"synergy alternative free\".",
-    "status": "pending",
-    "article": null
-  },
-  {
-    "id": "t016",
-    "question": "How do I make Command+C and Command+V work when a Mac keyboard controls a Windows PC?",
-    "section": "guides",
-    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制mac和win\"; Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows\". Follows from the Mac and Windows guide: the manual has a setting for exactly this, Use Command as Control.",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: stuck modifier keys and a pointer that does not come back. The manual describes the release shortcut, the Reenable button and what happens when the other computer goes offline.",
     "status": "pending",
     "article": null
   },
@@ -136,6 +112,54 @@
     "article": null
   },
   {
+    "id": "t014",
+    "question": "What happens when a computer sleeps, restarts or changes to another network?",
+    "section": "guides",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: computers do not reconnect after sleep. The manual and the published FAQ describe what reconnects by itself and the one known exception in 0.19.0.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t022",
+    "question": "Which software KVMs encrypt the connection without a paid upgrade?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paying extra for encryption, and worries about unencrypted traffic.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t015",
+    "question": "Is encryption a paid extra? What is in RoamKey's one free edition?",
+    "section": "blog",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers, and paying extra for encryption. Google autocomplete on 2026-12-23 suggests \"synergy alternative free\".",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t027",
+    "question": "Which software KVMs copy text, pictures and files between computers?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: unreliable clipboard, pictures and files not copied.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t016",
+    "question": "How do I make Command+C and Command+V work when a Mac keyboard controls a Windows PC?",
+    "section": "guides",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制mac和win\"; Google autocomplete on 2026-12-23 suggests \"share mouse and keyboard between mac and windows\". Follows from the Mac and Windows guide: the manual has a setting for exactly this, Use Command as Control.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t032",
+    "question": "How many computers can each software KVM control?",
+    "section": "compare",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers. Several similar tools state a maximum number of computers on their own pages. Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制两台电脑\".",
+    "status": "pending",
+    "article": null
+  },
+  {
     "id": "t018",
     "question": "How do I share one keyboard and mouse between two Windows PCs?",
     "section": "guides",
@@ -144,10 +168,26 @@
     "article": null
   },
   {
+    "id": "t038",
+    "question": "Which software KVMs find the other computers by themselves, and which need an IP address?",
+    "section": "compare",
+    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"无界鼠标连不上\" (cannot connect): connection setup is a searched problem.",
+    "status": "pending",
+    "article": null
+  },
+  {
     "id": "t019",
     "question": "The pointer feels slow over Wi-Fi: what can I check?",
     "section": "guides",
     "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: latency on Wi-Fi. It can be answered without measurements: the manual describes the Connection Address setting, which shows the measured delay of each address and prefers the quickest one.",
+    "status": "pending",
+    "article": null
+  },
+  {
+    "id": "t043",
+    "question": "Which software KVMs need an account, a special mouse or an internet connection?",
+    "section": "compare",
+    "evidence": "Google autocomplete on 2026-12-23 suggests \"logitech flow open source alternative\" and \"apple universal control for windows\".",
     "status": "pending",
     "article": null
   },
@@ -164,14 +204,6 @@
     "question": "Why can I not paste a screenshot or a picture on the other computer?",
     "section": "guides",
     "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: pictures are not copied. Follows from the 0.19.0 known limits: the clipboard carries plain text, and files on macOS and Windows.",
-    "status": "pending",
-    "article": null
-  },
-  {
-    "id": "t022",
-    "question": "Which software KVMs encrypt the connection without a paid upgrade?",
-    "section": "compare",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paying extra for encryption, and worries about unencrypted traffic.",
     "status": "pending",
     "article": null
   },
@@ -208,14 +240,6 @@
     "article": null
   },
   {
-    "id": "t027",
-    "question": "Which software KVMs copy text, pictures and files between computers?",
-    "section": "compare",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: unreliable clipboard, pictures and files not copied.",
-    "status": "pending",
-    "article": null
-  },
-  {
     "id": "t028",
     "question": "How do I use RoamKey on a guest Wi-Fi or a network I do not fully trust?",
     "section": "guides",
@@ -244,14 +268,6 @@
     "question": "How do I keep my password manager out of the shared clipboard?",
     "section": "guides",
     "evidence": "Follows from the published FAQ, which answers it in one sentence, and from the manual: the Clipboard Privacy list and the automatic exclusion on macOS.",
-    "status": "pending",
-    "article": null
-  },
-  {
-    "id": "t032",
-    "question": "How many computers can each software KVM control?",
-    "section": "compare",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: paid tiers. Several similar tools state a maximum number of computers on their own pages. Chinese search autocomplete on 2026-12-23 suggests \"一套键鼠控制两台电脑\".",
     "status": "pending",
     "article": null
   },
@@ -296,14 +312,6 @@
     "article": null
   },
   {
-    "id": "t038",
-    "question": "Which software KVMs find the other computers by themselves, and which need an IP address?",
-    "section": "compare",
-    "evidence": "Chinese search autocomplete on 2026-12-23 suggests \"无界鼠标连不上\" (cannot connect): connection setup is a searched problem.",
-    "status": "pending",
-    "article": null
-  },
-  {
     "id": "t039",
     "question": "How do I remove a computer from RoamKey or take back its access?",
     "section": "guides",
@@ -332,14 +340,6 @@
     "question": "How do I move from Mousehop to RoamKey?",
     "section": "guides",
     "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: confusion about forks. The manual has a section on what RoamKey imports and why the two cannot connect to each other.",
-    "status": "pending",
-    "article": null
-  },
-  {
-    "id": "t043",
-    "question": "Which software KVMs need an account, a special mouse or an internet connection?",
-    "section": "compare",
-    "evidence": "Google autocomplete on 2026-12-23 suggests \"logitech flow open source alternative\" and \"apple universal control for windows\".",
     "status": "pending",
     "article": null
   },
