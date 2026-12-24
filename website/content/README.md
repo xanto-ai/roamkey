@@ -193,7 +193,7 @@ node website/scripts/review.mjs          # comparisons due, topics waiting, last
 node website/scripts/review.mjs --due    # only the comparisons due, one per line
 ```
 
-A comparison is due 90 days after `checked`. The 90 days count from that day, not from `published` or `updated`. Check every footnote again, correct the text, set `checked` to the day of the check and publish. If that cannot be done now, set `outdated: true`: the page then says that parts of it may be out of date.
+A comparison is due 90 days after `checked`. The 90 days count from that day, not from `published` or `updated`. Check every footnote again, correct the text, set `checked` to the day of the check and publish. If the other product was renamed, discontinued or changed what it costs, say so in the text with the date of the change and its source, in all languages; `updated` is set by the publishing script. If that cannot be done now, set `outdated: true`: the page then says that parts of it may be out of date.
 
 ## Automatic publishing
 
