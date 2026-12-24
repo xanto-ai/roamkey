@@ -625,7 +625,12 @@ pre code {
   display: none;
 }
 
-@media (max-width: 54rem) {
+/*
+  Below the full page width (--wrap) the bar is compact. The room for the full
+  row stops growing at that width, so no label length makes this breakpoint
+  too early: the row fits from there on, or it wraps (see the next rule).
+*/
+@media (max-width: 71.99rem) {
   /* The bar is full; the appearance switch is the last row of the menu. */
   .nav-desktop,
   .site-header .wrap > .theme-toggle {
@@ -646,6 +651,28 @@ pre code {
   .lang > summary,
   .menu > summary {
     padding-inline: 0.5rem;
+  }
+}
+
+/*
+  Should the full row not fit even at the full page width (longer labels, a
+  wider system font), its last items move to a second line, at the end, instead
+  of leaving the screen. The padding only shows then: one line is 2.5rem high.
+*/
+@media (min-width: 72rem) {
+  .site-header .wrap {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0.25rem;
+    padding-block: 0.5rem;
+  }
+  /* Keeps the brand at the start even on a line of its own. */
+  .site-header .brand {
+    margin-inline-end: auto;
+  }
+  /* Links wider than a whole line wrap as well. */
+  .nav-desktop > ul {
+    flex-wrap: wrap;
   }
 }
 
