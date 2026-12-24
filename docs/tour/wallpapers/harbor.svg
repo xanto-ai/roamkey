@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Harbor on a clear day: the wallpaper of "Lab PC". Drawn for this project. -->
+  <defs>
+    <linearGradient id="ha" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fbdf0"/><stop offset=".475" stop-color="#dff0fb"/><stop offset=".475" stop-color="#3d86d2"/><stop offset="1" stop-color="#153c8a"/></linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#ha)"/>
+  <path d="M0 190 V164 Q90 140 190 168 Q250 184 330 190Z" fill="#5d8fc0"/>
+  <path d="M640 190 V178 H470 L452 190Z" fill="#2f5c96"/>
+  <path d="M498 178 L502 120 H518 L522 178Z" fill="#fff"/>
+  <path d="M500.6 140 H519.4 L520.4 154 H499.6Z M500 109 L510 97 L520 109Z" fill="#e2483d"/>
+  <rect x="504" y="109" width="12" height="11" fill="#ffd45e"/>
+  <path d="M406 166 V207 H430Z M402 176 V207 H386Z" fill="#fff"/>
+  <path d="M384 210 H430 L424 220 H390Z" fill="#12356e"/>
+  <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35">
+    <path d="M60 232 h70 M330 306 h90 M476 252 h60 M96 340 h110 M500 352 h80"/>
+  </g>
+  <path d="M212 290 H288 L276 322 H224Z" fill="#e2483d" opacity=".3"/>
+  <path d="M252 148 V256 H308Z" fill="#fff"/>
+  <path d="M244 172 V256 H202Z" fill="#e9f2fa"/>
+  <path d="M194 262 H306 L288 288 H212Z" fill="#e2483d"/>
+</svg>

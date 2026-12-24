@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Meadow under a clear sky: the wallpaper of "Test Bench". Drawn for this project. -->
+  <defs><linearGradient id="ma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58b4f0"/><stop offset=".5" stop-color="#cdeaff"/></linearGradient></defs>
+  <rect width="640" height="400" fill="url(#ma)"/>
+  <g fill="#fff">
+    <ellipse cx="140" cy="88" rx="62" ry="20"/><ellipse cx="178" cy="72" rx="40" ry="20"/>
+    <ellipse cx="474" cy="120" rx="70" ry="18"/><ellipse cx="438" cy="106" rx="36" ry="17"/>
+  </g>
+  <path d="M0 214 Q160 150 330 204 T640 180 V400 H0Z" fill="#c8ea5a"/>
+  <path d="M0 262 Q180 216 360 262 T640 236 V400 H0Z" fill="#97d43f"/>
+  <path d="M0 322 Q140 280 300 318 T640 296 V400 H0Z" fill="#5cb030"/>
+  <g fill="#fff"><circle cx="70" cy="346" r="4"/><circle cx="214" cy="366" r="4.5"/><circle cx="372" cy="350" r="4"/><circle cx="520" cy="372" r="4.5"/><circle cx="604" cy="332" r="3.5"/></g>
+  <g fill="#ffd23c"><circle cx="132" cy="372" r="4.5"/><circle cx="290" cy="344" r="4"/><circle cx="452" cy="340" r="4"/><circle cx="574" cy="378" r="4.5"/></g>
+  <g fill="#f0584a"><circle cx="30" cy="380" r="4.5"/><circle cx="174" cy="338" r="4"/><circle cx="330" cy="380" r="4.5"/><circle cx="486" cy="362" r="4"/></g>
+</svg>

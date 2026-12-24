@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Sunrise over a valley: the wallpaper of "Front Desk". Drawn for this project. -->
+  <defs>
+    <linearGradient id="wa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b93b"/><stop offset=".45" stop-color="#ffe07a"/><stop offset=".66" stop-color="#fff2c0"/></linearGradient>
+    <radialGradient id="wb" cx=".5" cy=".56" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#wa)"/>
+  <rect width="640" height="400" fill="url(#wb)"/>
+  <circle cx="320" cy="222" r="50" fill="#fffdf2"/>
+  <path d="M0 250 Q110 206 230 246 T450 240 T640 222 V400 H0Z" fill="#f2c24c"/>
+  <path d="M0 296 Q170 244 330 292 T640 268 V400 H0Z" fill="#d9952a"/>
+  <path d="M0 340 Q150 300 300 338 T640 316 V400 H0Z" fill="#a8641c"/>
+  <path d="M0 376 Q200 346 400 376 T640 360 V400 H0Z" fill="#6b3d12"/>
+</svg>

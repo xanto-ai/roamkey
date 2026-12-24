@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Rose-colored dunes at noon: the wallpaper of "Render Mac". Drawn for this project. -->
+  <defs>
+    <linearGradient id="da" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3c2ee"/><stop offset=".6" stop-color="#fde3dc"/></linearGradient>
+    <linearGradient id="db" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7aec0"/><stop offset="1" stop-color="#e2709a"/></linearGradient>
+    <linearGradient id="dc" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#d9558c"/><stop offset="1" stop-color="#9c3a7c"/></linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#da)"/>
+  <circle cx="150" cy="96" r="30" fill="#fff" opacity=".9"/>
+  <path d="M0 214 Q110 170 240 206 T460 190 T640 176 V400 H0Z" fill="#f9c5d0"/>
+  <path d="M0 262 Q150 200 300 250 Q420 290 520 236 Q590 206 640 222 V400 H0Z" fill="url(#db)"/>
+  <path d="M300 250 Q420 290 520 236 Q590 206 640 222 V290 Q520 262 300 250Z" fill="#fde0e0" opacity=".6"/>
+  <path d="M0 322 Q120 276 260 316 Q420 364 640 292 V400 H0Z" fill="url(#dc)"/>
+  <path d="M0 372 Q200 330 380 372 T640 350 V400 H0Z" fill="#6a2562"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice">
+  <!-- Night sky over hills: the wallpaper of "Mix Desk". Drawn for this project. -->
+  <defs>
+    <linearGradient id="na" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#170f3d"/><stop offset=".55" stop-color="#4a2a8c"/><stop offset=".85" stop-color="#a04fb4"/></linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#na)"/>
+  <g fill="#fff">
+    <circle cx="52" cy="48" r="2.4"/><circle cx="128" cy="118" r="1.6"/><circle cx="196" cy="40" r="1.8"/><circle cx="262" cy="96" r="2.6"/>
+    <circle cx="330" cy="34" r="1.6"/><circle cx="388" cy="150" r="2"/><circle cx="420" cy="62" r="1.5"/><circle cx="588" cy="44" r="2.2"/>
+    <circle cx="604" cy="170" r="1.7"/><circle cx="84" cy="196" r="2"/><circle cx="224" cy="184" r="1.5"/><circle cx="556" cy="226" r="1.6"/>
+  </g>
+  <path d="M132 62 l58 20" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+  <path d="M481 56 A44 44 0 1 0 517.9 122.4 A38 38 0 1 1 481 56Z" fill="#f6ecff"/>
+  <path d="M0 310 Q120 262 250 300 T470 286 T640 300 V400 H0Z" fill="#2c1660"/>
+  <path d="M0 352 Q160 310 320 350 T640 330 V400 H0Z" fill="#120a2e"/>
+</svg>
