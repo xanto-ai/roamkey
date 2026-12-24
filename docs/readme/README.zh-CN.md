@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-17466B?style=flat" alt="支持 macOS、Windows 和 Linux" />
 </p>
 
-<p align="center"><sub><a href="../../README.md">English</a> · 简体中文</sub></p>
+<p align="center"><sub><a href="https://roamkey.ai/zh-hans/">roamkey.ai</a> · <a href="../../README.md">English</a> · 简体中文</sub></p>
 
 <h2 align="center">一套键鼠，漫游桌上每一台电脑</h2>
 
