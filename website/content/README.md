@@ -129,12 +129,12 @@ Each problem is one line, `content-check: <rule> <file>[:<line>] <what is wrong>
 
 `K06`, `K08` and `K10` read the English original. They catch slips, not everything: the independent fact check (below) is still needed.
 
-To try something without touching this directory, point the build and every script at another one: `ROAMKEY_CONTENT_DIR=/path/to/content node website/scripts/content-check.mjs`.
+To try something without touching this directory, point the build and every script at another one: `ROAMKEY_CONTENT_DIR=/path/to/content node website/scripts/content-check.mjs`. The publishing check works with any such directory. A build with it passes `check.mjs` only if the directory also holds the articles that the FAQ page links to: the `doc` entries of `FAQ_ITEMS` in `website/src/data/site.ts`. Without them the check of the built pages reports broken links.
 
 ## Data files
 
 - `products.json`: `[{ "id", "names": [..] }]`. `names` are the spellings by which the text is recognised as mentioning the product; they are matched as whole words, in the written case.
-- `facts.json`: `versions` (public versions besides the current one of `website/src/data/release.json`), `numbers` (`{ "id", "pattern", "value", "message" }`: when the pattern matches, the number it captured must equal `value`), `deny` (`{ "id", "pattern", "unless", "message" }`: a sentence that matches `pattern` and not `unless` is an error), `wording` (performance figures, disparaging words, phrases of affiliation) and `exampleAddresses`. Paragraphs that name another product and the tables of a comparison are not held against `numbers` and `deny`: they describe the other product and have their sources.
+- `facts.json`: `versions` (public versions besides the current one of `website/src/data/release.json`), `numbers` (`{ "id", "pattern", "value", "message" }`: when the pattern matches, the number it captured must equal `value`; the value `$release` stands for the current version), `deny` (`{ "id", "pattern", "unless", "message" }`: a sentence that matches `pattern` and not `unless` is an error), `wording` (performance figures, disparaging words, phrases of affiliation) and `exampleAddresses`. Paragraphs that name another product and the tables of a comparison are not held against `numbers` and `deny`: they describe the other product and have their sources.
 - `topics.json`: `[{ "id", "question", "section", "evidence", "status", "article" }]`; `status` is `pending`, `published` or `dropped`. `evidence` says where the question comes from. A published topic names its `article` (`guides/what-is-a-software-kvm`).
 - `redirects.json`: `[{ "from", "to", "date" }]`, addresses without language prefix.
 - `schedule.json`: `{ "enabled", "perWeek", "days", "failures", "pausedReason" }`.
@@ -148,7 +148,7 @@ An address that was published keeps working. To rename an article, move its dire
 [{ "from": "/guides/software-kvm-explained/", "to": "/guides/what-is-a-software-kvm/", "date": "2026-12-24" }]
 ```
 
-Every language then gets a small page at the old address that leads to the new one. To remove an article, point its old address at the list of its section (`"to": "/guides/"`). Keep `published` as it was when renaming.
+Every language then gets a small page at the old address that forwards to the new one. It is an ordinary page that sends the browser on and names the new address as the canonical one, not an HTTP 301 redirect. Publishing submits the new address to IndexNow, not the old one. To remove an article, point its old address at the list of its section (`"to": "/guides/"`). Keep `published` as it was when renaming.
 
 ## Publishing
 
@@ -159,7 +159,7 @@ node website/scripts/publish.mjs              # publish
 
 `publish.mjs` needs the same environment variables as `website/scripts/deploy.sh` (`ROAMKEY_DEPLOY_HOST` and `ROAMKEY_DEPLOY_PATH`; see `website/README.md`). It:
 
-1. runs the publishing check and stops at the first error;
+1. runs the publishing check. If it finds errors it lists all of them and stops there;
 2. sets `updated` to today in all language files of an article whose text changed since it was published, unless the line was changed already;
 3. runs `deploy.sh` (sharing pictures, build, check of the build, upload, switch), which stops by itself when a step fails;
 4. submits the new and changed addresses to IndexNow (`website/scripts/notify.mjs`). A failure does not undo the publication: the addresses wait in `published.json` and go out with the next one, or with `node website/scripts/notify.mjs`;
@@ -167,7 +167,7 @@ node website/scripts/publish.mjs              # publish
 
 When the check or the upload fails, the site is unchanged and nothing is recorded as published. Afterwards commit the changed files of this directory locally.
 
-For a rehearsal set `ROAMKEY_DEPLOY_LOCAL` to an existing empty directory instead of the host. A rehearsal with this directory records nothing and submits nothing; with a content directory of its own (`ROAMKEY_CONTENT_DIR`) it records there and submits only to the address in `ROAMKEY_INDEXNOW_ENDPOINT`.
+For a rehearsal set `ROAMKEY_DEPLOY_LOCAL` to an existing empty directory instead of the host. A rehearsal with this directory records nothing and submits nothing, also when `ROAMKEY_CONTENT_DIR` names this directory in another way (a slash at the end, a symlink); with a content directory of its own (`ROAMKEY_CONTENT_DIR`) it records there and submits only to the address in `ROAMKEY_INDEXNOW_ENDPOINT`.
 
 The sharing pictures need Google Chrome (or the Chromium-based browser named by `ROAMKEY_CHROME`), ImageMagick (`magick`) and fonts for all 18 languages on the machine that publishes.
 
@@ -178,18 +178,26 @@ node website/scripts/review.mjs          # comparisons due, topics waiting, last
 node website/scripts/review.mjs --due    # only the comparisons due, one per line
 ```
 
-A comparison is due 90 days after `checked`. Check every footnote again, correct the text, set `checked` to the day of the check and publish. If that cannot be done now, set `outdated: true`: the page then says that parts of it may be out of date.
+A comparison is due 90 days after `checked`. The 90 days count from that day, not from `published` or `updated`. Check every footnote again, correct the text, set `checked` to the day of the check and publish. If that cannot be done now, set `outdated: true`: the page then says that parts of it may be out of date.
 
 ## Automatic publishing
 
-A scheduled task starts an agent that follows these steps in this order and changes nothing else in the repository.
+A scheduled task starts an agent that follows these steps in this order and changes nothing else in the repository. `schedule.json` governs automatic publishing only: publishing by hand, without `--auto`, stays possible while it is off.
 
-1. Read `schedule.json`. If `enabled` is `false`, or today is not one of `days`, stop. This is not a failure.
-2. Take the first topic in `topics.json` whose `status` is `pending`. If there is none, set `enabled` to `false` and `pausedReason` to `no topics left`, tell the maintainer, and stop.
+1. `node website/scripts/publish.mjs --auto-next`. The script reads `schedule.json` and `topics.json` and ends with one of these:
+   - status 0 and one JSON object: the topic to write about. It is the first one in `topics.json` whose `status` is `pending`; the script does not change it.
+   - status 3: automatic publishing is paused, and the line it prints says why. Stop. This is not a failure. The script itself pauses it when no pending topic is left: it sets `enabled` to `false` and `pausedReason` to `no topics left`; tell the maintainer.
+   - any other status: something is wrong with the data files. Stop and tell the maintainer.
+2. If today is not one of `days` in `schedule.json`, stop. This is not a failure.
 3. Write the English original (`en.md`) with `topic: <id>`. The only sources are the product documentation in this repository (`docs/GUIDE.md`, `roamkey/CHANGELOG.md`, `website/src/data`), what the website already says, and facts from outside that carry their source. Run `node website/scripts/content-check.mjs` with `languages: [en]` set for the moment and correct what it reports.
 4. Hand the text to an agent that took no part in writing it, to check every factual claim against its source. A claim that cannot be confirmed is corrected or removed. Save the result as a JSON list of `{ "id", "by", "date", "claims", "result" }`.
 5. Translate into the other 17 languages, remove the temporary `languages` line, and run the check again.
-6. `node website/scripts/publish.mjs --fact-check <the file of step 4>`. If it succeeds the article is online. If the article cannot be brought through the check or the fact check, remove its files and run `node website/scripts/publish.mjs --record-rejected "<why>"`: this writes a `rejected` line to `publish-log.jsonl` and adds 1 to `failures`. At 2 failures in a row the script sets `enabled` to `false`; tell the maintainer.
-7. Commit to the local repository only.
+6. `node website/scripts/publish.mjs --auto --fact-check <the file of step 4>`. If it succeeds the article is online; the script marks the topic as published and sets `failures` back to 0. With status 3 the schedule was switched off in the meantime: nothing was published; stop, and leave the files for the maintainer.
+7. If the article cannot be brought through the check or the fact check, record that first and remove its files afterwards:
+   1. `node website/scripts/publish.mjs --record-rejected "<why>" --article <section>/<name>`, while the files are still there. This writes a `rejected` line to `publish-log.jsonl` with the title of the article and what the check finds in its files (the number of errors and hints, the rules that failed), and adds 1 to `failures`. At 2 failures in a row the script sets `enabled` to `false`; tell the maintainer.
+   2. Remove the files of the article. If they were removed before the record, the script says so and records only the reason and the name.
+8. Commit to the local repository only.
+
+What the scripts enforce: the switch and the supply of topics (step 1), the switch again before anything is published and the publishing check (step 6), the count of failures and the switching off after 2 (step 7). What is an instruction to the agent, and checked by no script: the days of the week (step 2), the sources and the independent fact check (steps 3 and 4), the order of recording and removing (step 7), and committing locally only (step 8).
 
 To pause, set `"enabled": false` in `schedule.json` and say why in `pausedReason`; what is online stays as it is. To resume, set it to `true` and `failures` to `0`. To change the rhythm, change `days` (`mon` to `sun`) and `perWeek`, and the times of the scheduled task to match.

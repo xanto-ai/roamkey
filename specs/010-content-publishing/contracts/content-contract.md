@@ -201,3 +201,6 @@ content-check: <规则> <文件路径>[:<行>] <说明>
 - 页头的紧凑布局用到窗口宽度小于 72rem（1152 像素）为止，原因与实测见 `specs/010-content-publishing/acceptance.md` 第八节第 3 条。
 - 站点检查比对标题与描述时只折叠普通空白（空格、制表、换行），不换行空格按原样比较。
 - 译文里的界面文字取自已公开版本（0.19.0）的界面文字，不取工作区里尚未公开的改动。
+- 发布脚本为自动发文增加了三个选项（演练后补，2026-12-24）：`--auto-next` 读 `schedule.json` 与 `topics.json`，停用时退出状态 3，选题用完时把 `enabled` 置为否（`pausedReason` 为 `no topics left`）并退出 3，否则输出下一个待写选题；`--auto` 用于自动发文的发布步骤，停用时什么都不做并退出 3，不带它的人工发布不受 `schedule.json` 影响；`--record-rejected "<原因>" --article <栏目>/<地址名>` 在记录里写入标题与该文章的检查结果（错误数、提示数、失败的规则编号，不记消息原文）。退出状态：0 完成，1 失败，2 用法错，3 已暂停。
+- 判断“是不是真实内容目录”按解析后的真实路径比较（带斜杠结尾、符号链接、大小写不同的写法都算同一个目录）。
+- `facts.json` 的 `numbers` 规则可以把 `value` 写成 `$release`，表示 `release.json` 的当前版本；新增规则 `current-version`、`clipboard-text-limit-bytes`、`windows-below-10`、`macos-below-15`、`clipboard-text-limit-unit`。它们仍只认得固定写法。

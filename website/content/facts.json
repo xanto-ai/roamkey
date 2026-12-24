@@ -15,6 +15,18 @@
       "message": "clipboard sync covers plain text up to 4 KiB per copy"
     },
     {
+      "id": "clipboard-text-limit-bytes",
+      "pattern": "\\b(?:text|clipboard)\\b[^.]{0,80}?\\b(?:up to|at most|limit\\w*|maximum|max|more than|longer than|larger than|over|exceed\\w*|under|below|within)\\b[^.\\d]{0,20}?(?<![\\d.,])(\\d+)\\s?bytes\\b|(?<![\\d.,])(\\d+)\\s?bytes\\b[^.]{0,40}\\b(?:of text|of plain text|per copy|clipboard)\\b",
+      "value": "4096",
+      "message": "clipboard sync covers plain text up to 4 KiB (4096 bytes) per copy"
+    },
+    {
+      "id": "current-version",
+      "pattern": "\\b(?:current|latest|newest|most recent)\\s+(?:public\\s+|stable\\s+|released\\s+)?(?:RoamKey\\s+)?(?:version|release)(?:\\s+of\\s+RoamKey)?(?:\\s*[,:(]\\s*|\\s+is\\s+(?:now\\s+)?|\\s+)(?:RoamKey\\s+|version\\s+|v)?(\\d+\\.\\d+\\.\\d+)(?!\\.?\\d)|(?<![\\d.])(\\d+\\.\\d+\\.\\d+)(?:\\s+is|,)\\s+(?:now\\s+|currently\\s+)?the\\s+(?:current|latest|newest|most recent)\\b|\\bcurrently\\s+(?:at|on)\\s+(?:version\\s+)?(\\d+\\.\\d+\\.\\d+)(?!\\.?\\d)",
+      "value": "$release",
+      "message": "the current version is the one in website/src/data/release.json; an older public version is not the current, latest or newest one"
+    },
+    {
       "id": "interface-languages",
       "pattern": "\\b(\\d+)\\s+(?:interface\\s+)?languages\\b",
       "value": "18",
@@ -52,6 +64,24 @@
     }
   ],
   "deny": [
+    {
+      "id": "windows-below-10",
+      "pattern": "\\bWindows\\s+(?:XP|Vista|[1-9](?:\\.\\d)?)(?!\\w|\\.\\d|\\s+or\\s+(?:later|newer))",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor|unsupported|older|earlier|before|below|too old)\\b|n't\\b",
+      "message": "the installer needs 64-bit Windows 10 or later; older versions of Windows are not supported"
+    },
+    {
+      "id": "macos-below-15",
+      "pattern": "\\b(?:Sonoma|Ventura|Monterey|Big Sur|Catalina|Mojave|High Sierra|El Capitan|Yosemite|Mavericks)\\b|\\b(?:Mac\\s+)?OS\\s+X\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor|unsupported|older|earlier|before|below|too old)\\b|n't\\b",
+      "message": "the installer needs macOS 15 or later on Apple silicon; older versions of macOS are not supported"
+    },
+    {
+      "id": "clipboard-text-limit-unit",
+      "pattern": "\\b(?:text|clipboard)\\b[^.]{0,80}?\\b\\d+(?:[.,]\\d+)*\\s?(?:MB|MiB|GB|GiB|megabytes?|gigabytes?)\\b|\\b\\d+(?:[.,]\\d+)*\\s?(?:MB|MiB|GB|GiB|megabytes?|gigabytes?)\\b[^.]{0,40}\\b(?:text|per copy|clipboard)\\b",
+      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor|files?|folders?|logs?)\\b|n't\\b",
+      "message": "clipboard sync covers plain text up to 4 KiB per copy, not megabytes"
+    },
     {
       "id": "linux-files",
       "pattern": "\\b(?:cop(?:y|ies|ying|ied)|drag(?:s|ging|ged)?|transfer(?:s|ring|red)?|send(?:s|ing)?|mov(?:e|es|ing))\\b[^.]*\\bfiles?\\b[^.]*\\bLinux\\b|\\bLinux\\b[^.]*\\b(?:cop(?:y|ies|ying|ied)|drag(?:s|ging|ged)?|transfer(?:s|ring|red)?|send(?:s|ing)?)\\b[^.]*\\bfiles?\\b",

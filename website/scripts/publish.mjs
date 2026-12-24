@@ -13,7 +13,9 @@
 //   node website/scripts/publish.mjs                        publish
 //   node website/scripts/publish.mjs --dry-run              step 1 only, and what the other steps would do
 //   node website/scripts/publish.mjs --fact-check <file>    put the record of the independent fact check into the log line
-//   node website/scripts/publish.mjs --record-rejected "<reason>"
+//   node website/scripts/publish.mjs --auto-next            the first step of an automatic run: print the next topic
+//   node website/scripts/publish.mjs --auto …               publish as an automatic run: only while the schedule is on
+//   node website/scripts/publish.mjs --record-rejected "<reason>" --article <section>/<address name>
 //                                                           publish nothing: write a "rejected" line for an automatic
 //                                                           article that did not make it, and count the failure
 //
@@ -21,6 +23,32 @@
 // recorded as published and the script ends with status 1. A failed
 // notification does not undo a publication: the addresses wait in
 // published.json and go out with the next one.
+//
+// Automatic publishing is governed by schedule.json of the content directory.
+// Publishing by hand (without --auto) does not ask it and stays possible
+// while it is off.
+//
+//   --auto-next  stands alone and publishes nothing. While "enabled" is not
+//                true it prints why automatic publishing is paused, writes
+//                nothing and ends with status 3. When topics.json has no topic
+//                with status "pending" it sets "enabled" to false and
+//                "pausedReason" to "no topics left", prints the line for the
+//                maintainer and ends with status 3. Otherwise it prints the
+//                first pending topic of topics.json as one JSON object and
+//                ends with status 0; the topic is not changed.
+//   --auto       with or without --dry-run: while "enabled" is not true the
+//                script ends with status 3 before the check; nothing is built,
+//                uploaded, submitted or written. It does not apply to
+//                --record-rejected.
+//   --record-rejected  must run while the files of the refused article are
+//                still there: with --article the line carries its title and
+//                what the check finds in its files at that moment (number of
+//                errors and hints, the rules that failed). When the files are
+//                gone already, the script says so and records the reason with
+//                the id alone. Two rejections in a row switch the schedule off.
+//
+// Status: 0 done; 1 the check, the upload or a data file failed; 2 wrong
+// usage; 3 automatic publishing is paused (nothing was done, nothing is wrong).
 //
 // Where it publishes to is said by the environment, as for deploy.sh:
 // ROAMKEY_DEPLOY_HOST with ROAMKEY_DEPLOY_PATH, or ROAMKEY_DEPLOY_LOCAL for a
@@ -35,10 +63,10 @@
 // { "id", "by", "date", "claims", "result" }.
 
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { contentDir } from '../src/data/content-dir.mjs';
+import { SECTIONS, contentDir } from '../src/data/content-dir.mjs';
 import { articleHash, checkContent, formatProblem, localDay, shown } from './content-check.mjs';
 import { SITE, endpointOf, notify, readState, writeState } from './notify.mjs';
 
@@ -48,18 +76,24 @@ const repo = resolve(website, '..');
 
 /** After this many rejected automatic articles in a row the schedule is switched off (contract, section 10). */
 const MAX_FAILURES = 2;
+/** The status of "automatic publishing is paused": nothing was done and nothing is wrong. */
+export const PAUSED = 3;
+/** "pausedReason" when the last pending topic is used up (contract, section 10). */
+export const NO_TOPICS = 'no topics left';
 
 const say = (line) => console.log(`publish: ${line}`);
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
 function usage(message) {
   console.error(`publish: ${message}`);
-  console.error('usage: node website/scripts/publish.mjs [--dry-run] [--fact-check <file>] [--record-rejected "<reason>"]');
+  console.error('usage: node website/scripts/publish.mjs [--auto] [--dry-run] [--fact-check <file>]');
+  console.error('       node website/scripts/publish.mjs --auto-next');
+  console.error('       node website/scripts/publish.mjs --record-rejected "<reason>" [--article <section>/<address name>] [--fact-check <file>]');
   process.exit(2);
 }
 
 function options(args) {
-  const out = { dryRun: false, factCheck: [], rejected: null };
+  const out = { dryRun: false, factCheck: [], rejected: null, article: null, auto: false, autoNext: false };
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     const value = () => {
@@ -69,7 +103,15 @@ function options(args) {
     };
     if (arg === '--') continue; // left in by some package runners: "pnpm run content:publish -- --dry-run"
     if (arg === '--dry-run') out.dryRun = true;
-    else if (arg === '--record-rejected') out.rejected = value().trim() || usage('--record-rejected needs a reason');
+    else if (arg === '--auto') out.auto = true;
+    else if (arg === '--auto-next') out.autoNext = true;
+    else if (arg === '--article') {
+      out.article = value();
+      const [section, slug, ...rest] = out.article.split('/');
+      if (rest.length || !SECTIONS.includes(section) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug ?? '')) {
+        usage(`--article needs <section>/<address name>, as in guides/what-is-a-software-kvm; got "${out.article}"`);
+      }
+    } else if (arg === '--record-rejected') out.rejected = value().trim() || usage('--record-rejected needs a reason');
     else if (arg === '--fact-check') {
       const file = resolve(value());
       try {
@@ -82,6 +124,8 @@ function options(args) {
       }
     } else usage(`unknown option ${arg}`);
   }
+  if (out.autoNext && args.some((arg) => arg !== '--auto-next' && arg !== '--')) usage('--auto-next stands alone');
+  if (out.article !== null && out.rejected === null) usage('--article belongs to --record-rejected');
   return out;
 }
 
@@ -144,6 +188,103 @@ function readJson(file, fallback) {
 }
 const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
+/** The real path of a directory; of one that does not exist, the real path of the part that does, with the rest. */
+function realPath(path) {
+  const full = resolve(path);
+  try {
+    // The native call also gives the letter case of the volume back.
+    return realpathSync.native(full);
+  } catch {
+    const parent = dirname(full);
+    return parent === full ? full : join(realPath(parent), basename(full));
+  }
+}
+
+/** Whether two paths are the same directory, however they are written: a slash at the end, a symlink on the way, other letter case. */
+export const sameDirectory = (a, b) => realPath(a) === realPath(b);
+
+/**
+ * What a publication does besides the upload. A rehearsal with the real
+ * content directory records nothing and submits nothing; with a content
+ * directory of its own it records there and submits only to a named endpoint.
+ */
+export function effectsOf(dir, env = process.env, real = join(website, 'content')) {
+  const rehearsal = Boolean(env.ROAMKEY_DEPLOY_LOCAL);
+  const ownContent = !sameDirectory(dir, real);
+  return {
+    rehearsal,
+    ownContent,
+    records: !rehearsal || ownContent,
+    submits: !rehearsal || (ownContent && Boolean(env.ROAMKEY_INDEXNOW_ENDPOINT)),
+  };
+}
+
+/**
+ * Whether an automatic run may go on, as schedule.json of the content
+ * directory says. Nothing is written.
+ * Returns { on: true, schedule }, or { on: false, status, line } with status
+ * PAUSED (switched off) or 1 (the file cannot be read).
+ */
+export function automaticGate(dir) {
+  const file = join(dir, 'schedule.json');
+  if (!existsSync(file)) return { on: false, status: PAUSED, line: `automatic publishing is paused: there is no ${shown(file)}` };
+  let schedule;
+  try {
+    schedule = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { on: false, status: 1, line: `${shown(file)} cannot be read (${error.message})` };
+  }
+  if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule)) return { on: false, status: 1, line: `${shown(file)} must be an object with "enabled"` };
+  if (schedule.enabled !== true) {
+    const reason = typeof schedule.pausedReason === 'string' && schedule.pausedReason.trim() ? schedule.pausedReason.trim() : 'no reason given';
+    return { on: false, status: PAUSED, line: `automatic publishing is paused: ${reason} (schedule.json, "enabled" is not true)` };
+  }
+  return { on: true, schedule };
+}
+
+/**
+ * The first step of an automatic run (--auto-next): the first pending topic
+ * of topics.json, in the order of the file.
+ * Returns { status: 0, topic }, or { status, line } when there is nothing to
+ * write about. schedule.json is written in one case only: the schedule is on
+ * and no pending topic is left, which switches it off.
+ */
+export function autoNext(dir) {
+  const gate = automaticGate(dir);
+  if (!gate.on) return { status: gate.status, line: gate.line };
+  const file = join(dir, 'topics.json');
+  let topics;
+  try {
+    topics = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { status: 1, line: `${shown(file)} cannot be read (${error.message}); nothing was changed` };
+  }
+  if (!Array.isArray(topics)) return { status: 1, line: `${shown(file)} must be a list; nothing was changed` };
+  const topic = topics.find((entry) => entry?.status === 'pending');
+  if (topic) return { status: 0, topic };
+  writeJson(join(dir, 'schedule.json'), { ...gate.schedule, enabled: false, pausedReason: NO_TOPICS });
+  return { status: PAUSED, line: `automatic publishing is switched off, ${NO_TOPICS}: tell the maintainer (schedule.json, "pausedReason")` };
+}
+
+/**
+ * What a "rejected" line says about the article named by --article: its
+ * title and what the check found in its files. `found` is false when the
+ * article has no files (any more): then only the id is known.
+ */
+export function rejectedArticle(ctx, state, id) {
+  const article = ctx.articles.find((entry) => entry.id === id);
+  if (!article || article.files.size === 0) return { found: false, articles: [{ id, title: null, action: null }], check: null };
+  const title = article.files.get(article.original)?.parsed.data?.title;
+  const inside = (problem) => problem.file.startsWith(`${article.dir}${sep}`);
+  const errors = ctx.errors.filter(inside);
+  return {
+    found: true,
+    articles: [{ id, title: typeof title === 'string' ? title : null, action: state.articles[id] ? 'updated' : 'new' }],
+    // The rules, not the messages: a message can quote the text that was refused.
+    check: { errors: errors.length, warnings: ctx.warnings.filter(inside).length, rules: [...new Set(errors.map((problem) => problem.rule))].sort() },
+  };
+}
+
 /** Runs deploy.sh, showing what it prints, and returns its status and the name of the release. */
 function deploy() {
   return new Promise((done) => {
@@ -159,14 +300,31 @@ function deploy() {
 }
 
 async function main() {
-  const { dryRun, factCheck, rejected } = options(process.argv.slice(2));
+  const { dryRun, factCheck, rejected, article: rejectedId, auto, autoNext: asksNext } = options(process.argv.slice(2));
   const dir = contentDir(website);
   if (!existsSync(dir)) {
     console.error(`publish: the content directory ${shown(dir)} does not exist`);
     process.exit(2);
   }
-  const rehearsal = Boolean(process.env.ROAMKEY_DEPLOY_LOCAL);
-  const ownContent = dir !== join(website, 'content');
+
+  // An automatic run asks the schedule first: for its topic, and again before it publishes.
+  if (asksNext) {
+    const next = autoNext(dir);
+    if (next.topic) console.log(JSON.stringify(next.topic));
+    else if (next.status === PAUSED) say(next.line);
+    else console.error(`publish: ${next.line}`);
+    process.exit(next.status);
+  }
+  if (auto && rejected === null) {
+    const gate = automaticGate(dir);
+    if (!gate.on) {
+      if (gate.status === PAUSED) say(`${gate.line}. Nothing was checked, built, uploaded, submitted or written`);
+      else console.error(`publish: ${gate.line}`);
+      process.exit(gate.status);
+    }
+  }
+
+  const { rehearsal, records, submits } = effectsOf(dir);
   const today = localDay();
   const logFile = join(dir, 'publish-log.jsonl');
   const scheduleFile = join(dir, 'schedule.json');
@@ -185,7 +343,17 @@ async function main() {
 
   if (rejected !== null) {
     // An automatic article that did not make it: one line, one failure more.
-    log({ time: new Date().toISOString(), release: null, articles: listed, check, factCheck, notify: null, result: 'rejected', reason: rejected });
+    // With --article the line is about that article alone, whatever else is
+    // new in the directory; without it, about everything new or changed.
+    const named = rejectedId === null ? null : rejectedArticle(ctx, state, rejectedId);
+    if (named && !named.found) say(`${rejectedId} has no files in ${shown(dir)} (removed already?): its title and check result cannot be recorded, only the id and the reason`);
+    if (!named && listed.length === 0) say('no article is named in this record: give --article <section>/<address name> while its files are still there, to put the title and the check result on record');
+    log({ time: new Date().toISOString(), release: null, articles: named ? named.articles : listed, check: named ? named.check : check, factCheck, notify: null, result: 'rejected', reason: rejected });
+    if (named?.found) {
+      const { title } = named.articles[0];
+      const failed = named.check.rules.length ? ` (${named.check.rules.join(', ')})` : '';
+      say(`  rejected ${rejectedId}  "${title ?? ''}": the check finds ${plural(named.check.errors, 'error')}${failed} and ${plural(named.check.warnings, 'hint')} in its files`);
+    }
     say(`recorded as rejected in ${shown(logFile)}: ${rejected}`);
     if (existsSync(scheduleFile)) {
       const schedule = readJson(scheduleFile, {});
@@ -208,8 +376,6 @@ async function main() {
   const stamps = touched.map((change) => ({ change, day: newUpdated(change, today) })).filter(({ day }) => day);
   const addresses = addressesOf(changes);
   const endpoint = endpointOf();
-  const records = !rehearsal || ownContent;
-  const submits = !rehearsal || (ownContent && Boolean(process.env.ROAMKEY_INDEXNOW_ENDPOINT));
 
   if (dryRun) {
     for (const { change, day } of stamps) say(`  "updated" of ${change.id} would become ${day} (it is ${change.data.updated})`);

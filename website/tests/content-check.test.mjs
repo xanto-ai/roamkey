@@ -501,6 +501,28 @@ test('K08: a claim the product does not support', () => {
   assert.deepEqual(run(fact('Copying files is not supported on Linux yet. Images are not synced. RoamKey does not update itself.')).errors, []);
 });
 
+test('K08: an older public version named as the current one', () => {
+  fails(run(fact('The current version of RoamKey is 0.18.1.')), 'K08-facts', /"current version of RoamKey is 0\.18\.1": .*\(current-version: found 0\.18\.1, expected 0\.19\.0\)/);
+  fails(run(fact('RoamKey 0.18.0 is the latest release.')), 'K08-facts', /current-version: found 0\.18\.0, expected 0\.19\.0/);
+  assert.deepEqual(run(fact('The current version of RoamKey is 0.19.0, and 0.18.1 is not the latest release.')).errors, []);
+  // The current version is the one of release.json, not a number written into facts.json.
+  fails(run(fact('The latest version is 0.19.0.'), { release: { version: '0.20.0' } }), 'K08-facts', /current-version: found 0\.19\.0, expected 0\.20\.0/);
+});
+
+test('K08: a version of Windows or macOS that is too old, named as one that works', () => {
+  fails(run(fact('RoamKey runs on Windows 7.')), 'K08-facts', /"RoamKey runs on Windows 7\.": the installer needs 64-bit Windows 10 or later.*\(windows-below-10\)/);
+  assert.deepEqual(run(fact('RoamKey runs on Windows 10 and Windows 11, and Windows 7 is not supported.')).errors, []);
+  fails(run(fact('RoamKey runs on macOS Sonoma.')), 'K08-facts', /\(macos-below-15\)/);
+  assert.deepEqual(run(fact('RoamKey runs on macOS Sequoia, and macOS Sonoma is too old for it.')).errors, []);
+});
+
+test('K08: the limit of clipboard text in another unit', () => {
+  fails(run(fact('The clipboard carries up to 1 MB of text.')), 'K08-facts', /\(clipboard-text-limit-unit\)/);
+  assert.deepEqual(run(fact('The clipboard does not carry 1 MB of text, and a file of 3 GB is copied as a file.')).errors, []);
+  fails(run(fact('The clipboard carries text up to 8192 bytes.')), 'K08-facts', /clipboard-text-limit-bytes: found 8192, expected 4096/);
+  assert.deepEqual(run(fact('The clipboard carries text up to 4096 bytes.')).errors, []);
+});
+
 // ---------------------------------------------------------------------- K09
 
 test('K09 passes on the samples', () => assert.deepEqual(run({}, { rule: 'K09-lead' }).errors, []));
@@ -615,7 +637,13 @@ test('W02: a comparison checked 90 days ago is due', () => {
   assert.deepEqual(run({}, { today: '2027-03-22' }).warnings, []); // 89 days
   const result = run({}, { today: '2027-03-23' });
   assert.deepEqual(result.errors, []);
-  assert.match(result.warnings.join('\n'), /^W02-review compare\/synergy\/en\.md:8 the facts were checked on 2026-12-23, 90 days ago/);
+  assert.match(result.warnings.join('\n'), /^W02-review compare\/synergy\/en\.md:8 the facts were checked on 2026-12-23, 90 days ago; check them again and update "checked", or set "outdated: true"$/);
+});
+
+test('W02: a comparison already marked as outdated is not told to mark itself', () => {
+  const result = run({ change: editAll('compare/synergy', 'checked: 2026-12-23', 'checked: 2026-12-23\noutdated: true') }, { today: '2027-03-23' });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.warnings, ['W02-review compare/synergy/en.md:8 the facts were checked on 2026-12-23, 90 days ago; check them again and update "checked"']);
 });
 
 // ------------------------------------------------------------------ helpers

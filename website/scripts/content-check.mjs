@@ -918,10 +918,13 @@ export function k08Facts(ctx) {
       }
       if (unit.kind === 'code') continue;
       for (const number of numbers) {
+        // "$release" stands for the current version (release.json), which is compared as text.
+        const expected = number.value === '$release' ? ctx.release.version : number.value;
+        const differs = (found) => (Number.isNaN(Number(expected)) ? found !== String(expected) : Number(found) !== Number(expected));
         for (const match of unit.text.matchAll(number.regex)) {
           const found = match.slice(1).find((group) => group !== undefined);
-          if (found !== undefined && Number(found) !== Number(number.value)) {
-            fail(ctx, rule, original.path, unit.line, `"${match[0].trim()}": ${number.message} (${number.id}: found ${found}, expected ${number.value})`);
+          if (found !== undefined && differs(found)) {
+            fail(ctx, rule, original.path, unit.line, `"${match[0].trim()}": ${number.message} (${number.id}: found ${found}, expected ${expected})`);
           }
         }
       }
@@ -1138,7 +1141,9 @@ export function dueForReview(ctx) {
 
 export function w02Review(ctx) {
   for (const { file, checked, days } of dueForReview(ctx)) {
-    hint(ctx, 'W02-review', file.path, file.parsed.fieldLine('checked'), `the facts were checked on ${checked}, ${days} days ago; check them again and update "checked", or set "outdated: true"`);
+    // A page that says already that it may be out of date has only one thing left to do.
+    const otherwise = file.parsed.data.outdated === true ? '' : ', or set "outdated: true"';
+    hint(ctx, 'W02-review', file.path, file.parsed.fieldLine('checked'), `the facts were checked on ${checked}, ${days} days ago; check them again and update "checked"${otherwise}`);
   }
 }
 
