@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-22 19:17
+- 更新时间：2026-12-22 20:23
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：13 项
 - 改动记录：完整
@@ -46,7 +46,9 @@
   - 动图：成品在 `docs/assets/tour/`，源文件在 `docs/tour/`，界面录制工具 `roamkey-gtk/examples/ui_tour.rs`。
   - 安装包：`scripts/package-macos.sh`、`scripts/packaging/windows_layout.py`、新文件 `scripts/packaging/licenses.py`（把许可证放进安装包）；版本号改为 0.19.0。
   - 发布：`NOTICE`、`RELEASING.md`、`.github/workflows/`、`scripts/publish-public.py`；测试样例配置移到 `roamkey/src/testdata/`。
-- GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `e235d97110a23bd0b28ea8197cda0ef87392cd07`，对应本地 `4ce847a`。标签 `v0.19.0` 指向 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`，对应本地 `e6d6eee`，安装包就是用它构建的；`main` 只比它多一项测试写法的修正。原有的 `xanto-ai/mousehop` 没有动。
+- GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `4acec334ecda266089c743917912697f99b377a6`，对应本地 `4ce847a`。标签 `v0.19.0` 指向 `01a2f8498cb8e71efcdf8f4ed433eb34109e330e`，对应本地 `e6d6eee`；`main` 只比它多一项测试写法的修正。
+  - 2026-12-23 经用户同意，强制覆盖过一次公开历史，把 45 个中文提交标题改成英文。覆盖前 `main` 为 `e235d97110a23bd0b28ea8197cda0ef87392cd07`，标签为 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`，安装包是用后者构建的。
+  - 原有的 `xanto-ai/mousehop` 没有动。
 - 三台 Mac（right、center、left）：
   - 清理旧日志时动了 `~/Library/Logs/Mousehop/` 与 `~/Library/Logs/RoamKey/`。
   - 升级时把 `/Applications/RoamKey.app` 换成 0.19.0，旧版移进废纸篓，名为 `RoamKey 0.18.1.app`。
@@ -117,6 +119,7 @@
   2. Mac：打开本仓库 `target/packages/RoamKey-0.18.1-macos-arm64.dmg`，把漫键拖进“应用程序”覆盖；也可以用废纸篓里的 `RoamKey 0.18.1.app`。Windows：运行 `target/packages/RoamKey-0.18.1-windows-x64-setup.exe`。这两个文件只在 right 这台 Mac 上，不在 git 里。
   3. 设置格式没有变化，一般不用还原。确实需要时，先退出漫键，再把备份目录里的两个文件复制回 `~/.config/roamkey/`（Windows 为 `%LOCALAPPDATA%\RoamKey\`）。备份之后改过的设置会丢，例如 18:28 调整过的电脑排列。
   4. 新旧版本能互相连接，可以逐台退回。
+- 公开历史改回中文标题（推送未验证，一般不需要）：在本仓库取出改动前的脚本 `git show 1f015bd:scripts/publish-public.py`，以 `4ce847a` 之后没有新代码提交为前提，运行它会原样生成旧的 `e235d97110a23bd0b28ea8197cda0ef87392cd07`（已验证能生成），再强制推回 `main`，并把标签推回 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`。
 - 旧日志：已删除，不可恢复。
 
 ## 关键决定
@@ -127,14 +130,12 @@
 - 新建独立仓库，没有沿用 GitHub 的 fork 关系；来源在介绍页和 `NOTICE` 里写明。
 - 动图用 WebP 格式，与 orca 相同，比 GIF 清晰且小。漫键窗口全部由真实界面生成，桌面和其他应用是示意画面，页面上已注明。
 - 介绍页如实写明：不会自动更新、Windows 传文件有待更多实测、Linux 的排列功能没有测过。
+- 公开版的提交标题一律用英文，本地分支保留中文说明。英文标题写在 `scripts/publish-public.py` 和提交说明的 `Public-Subject:` 行里。趁仓库还没有星标、复刻和 issue 时覆盖历史，影响最小。
 
 ## 风险与未完成
 
-- 公开仓库的提交标题改成英文：已准备好，**还没有推送**，等用户同意覆盖公开历史。
-  - 现状：本项目自己的 46 个公开提交里有 45 个是中文标题。英文标题写在 `scripts/publish-public.py` 里，本地生成的英文版 `main` 为 `4acec334ecda266089c743917912697f99b377a6`，其中 0.19.0 对应 `01a2f8498cb8e71efcdf8f4ed433eb34109e330e`。
-  - 已核对：每个提交的代码、作者、日期、署名都与现在的公开版相同，只有标题和提交号不同；上游的提交不变。
-  - 推送要强制覆盖 `main`，并把标签 `v0.19.0` 移到新提交。在此之前 `scripts/publish-public.py --push` 会被 GitHub 拒绝，因为两边历史不同。
-  - 影响：已发布的 0.19.0 安装包里写的是旧提交号 `c866b3ac`，覆盖后与标签上的提交号对不上，代码仍完全一致。
+- 0.19.0 安装包里写的提交号是 `c866b3ac`，与标签 `v0.19.0` 现在的提交号不同。原因是公开历史的标题后来改成了英文，代码完全一致；下一版起恢复一致。
+- 改标题之前的旧提交已不在公开仓库的任何分支或标签上，但知道旧提交号的人可能仍能在 GitHub 上打开，直到 GitHub 自行清理。
 - 自动测试的结果见“证据”。
 - 已知问题，没有修：在 Windows 上，`roamkey cli` 这类“发一条命令就退出”的用法，命令可能丢失。
   - 原因：Windows 上命令行与后台程序用本机网络连接通信；命令行退出后，后台程序若还在往这个连接写状态，Windows 会丢掉对方已发来但还没读的内容。Mac 和 Linux 用另一种连接方式，不受影响；上游的写法有同样的隐患。
@@ -155,11 +156,11 @@
 - 标志：16 像素到 512 像素、深浅背景都渲染查看过；按介绍页步骤构建 macOS 应用成功，系统取到的应用图标是新标志。
 - 公开版代码：导出干净副本，在 macOS 上格式、静态检查通过，测试 1286 项通过、0 失败、1 项忽略。
 - 隐私：对全部待公开提交与文件扫描，没有密钥、真实地址、设备名、姓名、工作邮箱。另取本机配置里的 4 个真实证书指纹反查公开仓库全部历史，重合 0 个。
-- 自动测试：公开仓库 `main` 当前提交 `e235d97110a23bd0b28ea8197cda0ef87392cd07` 全部通过（[运行记录](https://github.com/xanto-ai/roamkey/actions/runs/51169861705)）。
+- 自动测试：公开仓库 `main` 当前提交 `4acec334ecda266089c743917912697f99b377a6` 全部通过（[运行记录](https://github.com/xanto-ai/roamkey/actions/runs/51474952357)）。
   - Linux：1161 项通过、0 失败、1 项跳过。
   - Windows：1194 项通过、0 失败、3 项跳过；其中一项是“风险与未完成”里写的已知问题，另两项会弹出窗口，默认不跑。
   - Apple 芯片 Mac：1286 项通过、0 失败、1 项跳过。
-  - 标签 `v0.19.0` 那一轮，Linux 和 Mac 通过，Windows 有 1 项失败：`fastest_switch_blocked_while_pointer_on_client` 的写法在刚开机的机器上会算错时间。正式代码没有同类写法，安装包不受影响；测试已在 `4ce847a` 修正。
+  - 标签 `v0.19.0` 改标题之前的提交 `c866b3acdab2a862f7fc5ae60cd08d52265f5985` 那一轮，Linux 和 Mac 通过，Windows 有 1 项失败：`fastest_switch_blocked_while_pointer_on_client` 的写法在刚开机的机器上会算错时间。正式代码没有同类写法，安装包不受影响；测试已在 `4ce847a` 修正。
 - 四台电脑升级（2026-12-22，美东时间）：
   - 安装包重新从 GitHub Releases 下载，与 `SHA256SUMS.txt` 一致；换上之前逐台再验一次校验值和签名。
   - 顺序与时间：left 17:08、right 17:10、center 17:31、Windows 19:12。Windows 等到 Jenkins 两个任务之间的空档才装，用时 16 秒，装前装后都没有 Jenkins 任务在跑。
@@ -169,6 +170,10 @@
   - 设置，全部做完后再次比对：四台与备份都有同一处差异，right 这台电脑的方块从主控端的上方移到了右边（center 上对应的连接方向也从 `top` 变为 `right`，搜索次数从 5 变为 6）。其他设置和配对没有变化。
   - 这处差异不是升级造成的，是升级后有人在 center 上操作的结果，所以没有改回去。依据是 center 的系统日志与漫键日志：18:20 屏幕被解锁，18:28:04 漫键窗口切到前台，18:28:23 记录 `update pos 0 top -> right`，18:28:38 重新搜索了一次电脑。此时 center 已升级近一小时，升级过程没有打开过窗口；日志里也没有自动修正排列的记录。没有向操作的人确认过。
   - 新版日志里按键记录为 0 行，错误为 0 条，三台 Mac 没有崩溃记录。
+- 公开历史改成英文标题：
+  - 覆盖前后逐个比对 46 个提交，代码、作者、日期、署名都相同，只有标题和提交号不同；上游提交不变。
+  - 覆盖后从 GitHub 读取最近 100 个提交，标题里没有非英文字符。
+  - 发布页仍是公开的最新版本，三个文件和 GitHub 记录的校验值都没变；没有触发任何打包或发布流程。
 - 0.19.0 安装包：
   - 从公开提交 `c866b3acdab2a862f7fc5ae60cd08d52265f5985` 的干净副本构建，打包前测试 1286 项通过、0 失败；程序自报的提交号与标签一致。
   - Mac：通过苹果公证；用独立设置目录实际启动过，窗口正常打开，系统取到的是新图标。
