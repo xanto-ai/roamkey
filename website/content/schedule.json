@@ -1,7 +1,7 @@
 {
-  "enabled": false,
+  "enabled": true,
   "perWeek": 2,
   "days": ["tue", "fri"],
   "failures": 0,
-  "pausedReason": "not started yet"
+  "pausedReason": null
 }

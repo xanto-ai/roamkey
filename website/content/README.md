@@ -87,16 +87,31 @@ A value that contains `: ` or starts with a quote, `[`, `{`, `#`, `*`, `&` or `!
 - **Anchors** come from the English headings: lower case, everything that is not a letter or digit becomes a hyphen (`## Per-pair gates` is `#per-pair-gates`). A translation's n-th heading gets the anchor of the n-th English heading, so the same link works in every language.
 - **Links that leave the site** start with `https://`.
 - **Pictures** are the demo pictures only: `![What the picture shows](/media/arrange-drag.en.webp)`. The files are the ones in `docs/assets/tour`; every picture needs a description. A translation keeps the address and translates the description.
-- **Numbers** are written with Western digits (0 to 9) in every language. Use the words of the product's interface as `roamkey-i18n/locales` has them for the language.
+- **Numbers** are written with Western digits (0 to 9) in every language. Use the words of the product's interface as `roamkey-i18n/locales` has them for the language **in the public version** (see "Which version the text describes").
 - **Other products.** Every paragraph, list item or table row that names another product needs a footnote or a link to the outside. A footnote definition contains an `https://` link. In a comparison every data row of a table has a footnote, or says `Not verified`. The names the check recognises are in `products.json`.
 - **No performance figures that were not measured** (milliseconds, frames per second, "30% faster"), no disparaging words, nothing that reads as a partnership with or endorsement by another product.
 - **Nothing internal**: no addresses or host names of a private network, no internal names. In examples use `192.168.1.10`, `192.168.1.20`, `192.168.1.30`, `office-pc.local`, `studio-mac.local` (the list is `exampleAddresses` in `facts.json`) or a documentation address such as `192.0.2.10`.
+
+## Which version the text describes
+
+The website describes the public version, the one in `website/src/data/release.json`. The files in this working copy (`docs/GUIDE.md`, `README.md`, `roamkey-i18n/locales`, the source code) can already contain changes that nobody can download yet. Read the manual, the changelog and the interface texts at the tag of the public version instead:
+
+```text
+https://raw.githubusercontent.com/xanto-ai/roamkey/v<version>/docs/GUIDE.md
+https://raw.githubusercontent.com/xanto-ai/roamkey/v<version>/roamkey/CHANGELOG.md
+https://raw.githubusercontent.com/xanto-ai/roamkey/v<version>/roamkey-i18n/locales/<Locale>/<file>.ftl
+```
 
 ## Translations
 
 A translation has the same structure as `en.md`, block by block: the same headings at the same levels, paragraphs, lists with the same number of items, tables with the same rows and columns, code blocks, footnotes. Within each block the link addresses, picture addresses, inline code, footnote references and numbers of the original are all there. The fields marked "same" above are identical.
 
-What the check cannot see is the translator's job: natural wording, the interface terms of that language, and a description within the length limits.
+What the check cannot see is the translator's job:
+
+- natural wording, and a description that reads well in a search result;
+- the interface terms of that language, in the public version. The same label reads the same in all articles;
+- names, interface labels and quoted sentences of other products stay as they are in the English text. No statement about another product becomes stronger or weaker;
+- "Not verified" and other recurring phrases read as in the articles that are already there in that language.
 
 ## Checking and previewing
 
@@ -182,14 +197,14 @@ A comparison is due 90 days after `checked`. The 90 days count from that day, no
 
 ## Automatic publishing
 
-A scheduled task starts an agent that follows these steps in this order and changes nothing else in the repository. `schedule.json` governs automatic publishing only: publishing by hand, without `--auto`, stays possible while it is off.
+A scheduled task starts an agent that follows these steps in this order and changes nothing else in the repository. Before the first step, `git status --short website` must print nothing: publishing builds the site from this working copy, so unfinished work there would go online with the article. If it prints something, stop and tell the maintainer. Work on the branch that is checked out; do not switch it. `schedule.json` governs automatic publishing only: publishing by hand, without `--auto`, stays possible while it is off.
 
 1. `node website/scripts/publish.mjs --auto-next`. The script reads `schedule.json` and `topics.json` and ends with one of these:
    - status 0 and one JSON object: the topic to write about. It is the first one in `topics.json` whose `status` is `pending`; the script does not change it.
    - status 3: automatic publishing is paused, and the line it prints says why. Stop. This is not a failure. The script itself pauses it when no pending topic is left: it sets `enabled` to `false` and `pausedReason` to `no topics left`; tell the maintainer.
    - any other status: something is wrong with the data files. Stop and tell the maintainer.
 2. If today is not one of `days` in `schedule.json`, stop. This is not a failure.
-3. Write the English original (`en.md`) with `topic: <id>`. The only sources are the product documentation in this repository (`docs/GUIDE.md`, `roamkey/CHANGELOG.md`, `website/src/data`), what the website already says, and facts from outside that carry their source. Run `node website/scripts/content-check.mjs` with `languages: [en]` set for the moment and correct what it reports.
+3. Write the English original (`en.md`) with `topic: <id>`. The only sources are the product documentation of the public version (`docs/GUIDE.md` and `roamkey/CHANGELOG.md` at its tag, see "Which version the text describes"; `website/src/data`), what the website already says, and facts from outside that carry their source. Run `node website/scripts/content-check.mjs` with `languages: [en]` set for the moment and correct what it reports.
 4. Hand the text to an agent that took no part in writing it, to check every factual claim against its source. A claim that cannot be confirmed is corrected or removed. Save the result as a JSON list of `{ "id", "by", "date", "claims", "result" }`.
 5. Translate into the other 17 languages, remove the temporary `languages` line, and run the check again.
 6. `node website/scripts/publish.mjs --auto --fact-check <the file of step 4>`. If it succeeds the article is online; the script marks the topic as published and sets `failures` back to 0. With status 3 the schedule was switched off in the meantime: nothing was published; stop, and leave the files for the maintainer.
@@ -198,6 +213,6 @@ A scheduled task starts an agent that follows these steps in this order and chan
    2. Remove the files of the article. If they were removed before the record, the script says so and records only the reason and the name.
 8. Commit to the local repository only.
 
-What the scripts enforce: the switch and the supply of topics (step 1), the switch again before anything is published and the publishing check (step 6), the count of failures and the switching off after 2 (step 7). What is an instruction to the agent, and checked by no script: the days of the week (step 2), the sources and the independent fact check (steps 3 and 4), the order of recording and removing (step 7), and committing locally only (step 8).
+What the scripts enforce: the switch and the supply of topics (step 1), the switch again before anything is published and the publishing check (step 6), the count of failures and the switching off after 2 (step 7). What is an instruction to the agent, and checked by no script: a clean `website/` before the start, the days of the week (step 2), the sources and the independent fact check (steps 3 and 4), the order of recording and removing (step 7), and committing locally only (step 8).
 
 To pause, set `"enabled": false` in `schedule.json` and say why in `pausedReason`; what is online stays as it is. To resume, set it to `true` and `failures` to `0`. To change the rhythm, change `days` (`mon` to `sun`) and `perWeek`, and the times of the scheduled task to match.
