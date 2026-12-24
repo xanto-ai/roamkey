@@ -518,20 +518,25 @@ impl Emulation for WlrootsEmulation {
                          * will overwhelm the output buffer and leave the
                          * wayland connection in a broken state
                          */
-                        log::warn!("can't keep up, discarding event: ({handle}) - {event:?}");
-                        return Ok(());
+                        log::warn!("can't keep up, discarding an event of {handle}");
+                        // The next motion makes up for a lost one; anything
+                        // else has to be tried again.
+                        return match event {
+                            Event::Pointer(PointerEvent::Motion { .. }) => Ok(()),
+                            _ => Err(EmulationError::Refused),
+                        };
                     }
                     _ => {}
                 }
             }
-            let event_debug = format!("{event:?}");
             virtual_input
                 .consume_event(event)
-                .unwrap_or_else(|_| panic!("failed to convert event: {event_debug}"));
+                .unwrap_or_else(|_| panic!("failed to convert an event"));
             match self.queue.flush() {
                 Err(WaylandError::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => {
+                    // Already in the output buffer; sent with the next flush.
                     self.last_flush_failed = true;
-                    log::warn!("can't keep up, discarding event: ({handle}) - {event_debug}");
+                    log::warn!("can't keep up, events of {handle} are delayed");
                 }
                 Err(WaylandError::Protocol(e)) => panic!("wayland protocol violation: {e}"),
                 Ok(()) => self.last_flush_failed = false,
@@ -648,7 +653,6 @@ impl VirtualInput {
                     self.keyboard.key(time, key, state as u32);
                     if let Ok(mut mods) = self.modifiers.lock() {
                         if mods.update_by_key_event(key, state) {
-                            log::trace!("Key triggers modifier change: {mods:?}");
                             self.keyboard.modifiers(
                                 mods.mask_pressed().bits(),
                                 0,
@@ -877,13 +881,11 @@ impl ModifierState {
 
     fn update_by_key_event(&mut self, key: u32, state: u8) -> bool {
         if let Ok(key) = scancode::Linux::try_from(key) {
-            log::trace!("Attempting to process modifier from: {key:#?}");
             let pressed_mask = Self::pressed_mask_for_key(key);
             let locked_mask = Self::locked_mask_for_key(key);
 
             // unchanged
             if pressed_mask.is_empty() && locked_mask.is_empty() {
-                log::trace!("{key:#?} is not a modifier key");
                 return false;
             }
 

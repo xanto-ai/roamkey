@@ -25,7 +25,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetCursorPos, SystemParametersInfoW, XBUTTON1, XBUTTON2,
 };
 
-use super::{Emulation, EmulationHandle};
+use super::key_repeat::{RepeatGate, run_repeat};
+use super::{Emulation, EmulationHandle, RepeatMode};
 
 /// Fallback initial key-repeat delay used only when the keyboard delay
 /// can't be read from the OS (see [`read_key_repeat_settings`]).
@@ -77,6 +78,13 @@ fn read_spi_u32(action: SYSTEM_PARAMETERS_INFO_ACTION) -> Option<u32> {
 
 pub(crate) struct WindowsEmulation {
     repeat_task: Option<AbortHandle>,
+    /// Evdev code owned by `repeat_task`.
+    repeat_key: Option<u32>,
+    /// Peer whose press started `repeat_task`; set and cleared with
+    /// `repeat_key`, so one peer's lease never limits another peer's repeat.
+    repeat_handle: Option<EmulationHandle>,
+    /// Key-lease limit for `repeat_task`; fresh (unrestricted) per task.
+    repeat_gate: RepeatGate,
     /// Cached virtual-screen origin, refreshed on each
     /// `display_bounds()` call — which the emulation proxy invokes
     /// at backend creation and then every 2s. `warp_cursor` reads
@@ -91,6 +99,9 @@ impl WindowsEmulation {
     pub(crate) fn new() -> Result<Self, WindowsEmulationCreationError> {
         Ok(Self {
             repeat_task: None,
+            repeat_key: None,
+            repeat_handle: None,
+            repeat_gate: RepeatGate::new(),
             virtual_screen_origin: Cell::new(None),
         })
     }
@@ -98,19 +109,25 @@ impl WindowsEmulation {
 
 #[async_trait]
 impl Emulation for WindowsEmulation {
-    async fn consume(&mut self, event: Event, _: EmulationHandle) -> Result<(), EmulationError> {
+    async fn consume(
+        &mut self,
+        event: Event,
+        handle: EmulationHandle,
+    ) -> Result<(), EmulationError> {
         match event {
             Event::Pointer(pointer_event) => match pointer_event {
                 PointerEvent::Motion { time: _, dx, dy } => {
-                    rel_mouse(dx as i32, dy as i32);
+                    // Not worth holding back the keys behind it: the next
+                    // motion makes up for a refused one.
+                    let _ = rel_mouse(dx as i32, dy as i32);
                 }
                 PointerEvent::Button {
                     time: _,
                     button,
                     state,
-                } => mouse_button(button, state),
-                PointerEvent::Axis { axis, value, .. } => scroll(axis, value as i32),
-                PointerEvent::AxisDiscrete120 { axis, value } => scroll(axis, value),
+                } => mouse_button(button, state)?,
+                PointerEvent::Axis { axis, value, .. } => scroll(axis, value as i32)?,
+                PointerEvent::AxisDiscrete120 { axis, value } => scroll(axis, value)?,
             },
             Event::Keyboard(keyboard_event) => match keyboard_event {
                 KeyboardEvent::Key {
@@ -118,13 +135,14 @@ impl Emulation for WindowsEmulation {
                     key,
                     state,
                 } => {
-                    match state {
-                        // pressed
-                        0 => self.kill_repeat_task(),
-                        1 => self.spawn_repeat_task(key).await,
-                        _ => {}
+                    if state <= 1 {
+                        self.kill_repeat_task();
                     }
-                    key_event(key, state)
+                    key_event(key, state)?;
+                    // Only a key that is down may repeat.
+                    if state == 1 {
+                        self.spawn_repeat_task(key, handle).await;
+                    }
                 }
                 KeyboardEvent::Modifiers { .. } => {}
             },
@@ -133,7 +151,6 @@ impl Emulation for WindowsEmulation {
                 // platform `ClipboardEmulation` sink.
             }
         }
-        // FIXME
         Ok(())
     }
 
@@ -165,6 +182,21 @@ impl Emulation for WindowsEmulation {
 
     fn supports_edge_warp(&self) -> bool {
         true
+    }
+
+    fn repeat_mode(&self) -> RepeatMode {
+        RepeatMode::Synthesized
+    }
+
+    fn set_repeat_confirmed(
+        &mut self,
+        handle: EmulationHandle,
+        key: u32,
+        confirmed_at: Option<tokio::time::Instant>,
+    ) {
+        if self.repeat_handle == Some(handle) && self.repeat_key == Some(key) {
+            self.repeat_gate.set(confirmed_at);
+        }
     }
 
     async fn warp_cursor(&mut self, x: i32, y: i32) -> Result<(), EmulationError> {
@@ -211,54 +243,66 @@ fn union_to_screen(origin: (i32, i32), x: i32, y: i32) -> (i32, i32) {
 }
 
 impl WindowsEmulation {
-    async fn spawn_repeat_task(&mut self, key: u32) {
+    async fn spawn_repeat_task(&mut self, key: u32, handle: EmulationHandle) {
         // there can only be one repeating key and it's
         // always the last to be pressed
         self.kill_repeat_task();
         // Use the host's own keyboard repeat settings so forwarded keys
         // feel identical to typing directly on this machine.
         let (repeat_delay, repeat_interval) = read_key_repeat_settings();
+        self.repeat_gate = RepeatGate::new();
+        let gate = self.repeat_gate.clone();
         let repeat_task = tokio::task::spawn_local(async move {
-            tokio::time::sleep(repeat_delay).await;
-            loop {
-                key_event(key, 1);
-                tokio::time::sleep(repeat_interval).await;
-            }
+            run_repeat(repeat_delay, repeat_interval, gate, || {
+                // A repeat that fails is made up for by the next one.
+                let _ = key_event(key, 1);
+            })
+            .await;
         });
         self.repeat_task = Some(repeat_task.abort_handle());
+        self.repeat_key = Some(key);
+        self.repeat_handle = Some(handle);
     }
     fn kill_repeat_task(&mut self) {
         if let Some(task) = self.repeat_task.take() {
             task.abort();
         }
+        self.repeat_key = None;
+        self.repeat_handle = None;
     }
 }
 
-fn send_input_safe(input: INPUT) {
-    unsafe {
-        loop {
-            /* retval = number of successfully submitted events */
-            if SendInput(&[input], std::mem::size_of::<INPUT>() as i32) > 0 {
-                break;
-            }
+/// `SendInput` fails for as long as something else blocks input: the secure
+/// desktop (elevation prompt, lock screen) or a program that called
+/// `BlockInput`. That can last for minutes, so waiting for it here would stall
+/// the whole emulation; the caller decides whether to try again later.
+const SEND_INPUT_ATTEMPTS: usize = 3;
+
+fn send_input(input: INPUT) -> Result<(), EmulationError> {
+    for _ in 0..SEND_INPUT_ATTEMPTS {
+        /* retval = number of successfully submitted events */
+        if unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) } > 0 {
+            return Ok(());
         }
     }
+    Err(EmulationError::Refused)
 }
 
-fn send_mouse_input(mi: MOUSEINPUT) {
-    send_input_safe(INPUT {
+fn send_mouse_input(mi: MOUSEINPUT) -> Result<(), EmulationError> {
+    send_input(INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: INPUT_0 { mi },
-    });
+    })
 }
 
-fn send_keyboard_input(ki: KEYBDINPUT) {
-    send_input_safe(INPUT {
+fn send_keyboard_input(ki: KEYBDINPUT) -> Result<(), EmulationError> {
+    send_input(INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 { ki },
-    });
+    })
 }
-fn rel_mouse(dx: i32, dy: i32) {
+
+fn rel_mouse(dx: i32, dy: i32) -> Result<(), EmulationError> {
     let mi = MOUSEINPUT {
         dx,
         dy,
@@ -267,10 +311,11 @@ fn rel_mouse(dx: i32, dy: i32) {
         time: 0,
         dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
-    send_mouse_input(mi);
+    send_mouse_input(mi)
 }
 
-fn mouse_button(button: u32, state: u32) {
+/// An unknown button counts as done: trying again would not help.
+fn mouse_button(button: u32, state: u32) -> Result<(), EmulationError> {
     let dw_flags = match state {
         0 => match button {
             BTN_LEFT => MOUSEEVENTF_LEFTUP,
@@ -278,7 +323,7 @@ fn mouse_button(button: u32, state: u32) {
             BTN_MIDDLE => MOUSEEVENTF_MIDDLEUP,
             BTN_BACK => MOUSEEVENTF_XUP,
             BTN_FORWARD => MOUSEEVENTF_XUP,
-            _ => return,
+            _ => return Ok(()),
         },
         1 => match button {
             BTN_LEFT => MOUSEEVENTF_LEFTDOWN,
@@ -286,9 +331,9 @@ fn mouse_button(button: u32, state: u32) {
             BTN_MIDDLE => MOUSEEVENTF_MIDDLEDOWN,
             BTN_BACK => MOUSEEVENTF_XDOWN,
             BTN_FORWARD => MOUSEEVENTF_XDOWN,
-            _ => return,
+            _ => return Ok(()),
         },
-        _ => return,
+        _ => return Ok(()),
     };
     let mouse_data = match button {
         BTN_BACK => XBUTTON1 as u32,
@@ -303,14 +348,14 @@ fn mouse_button(button: u32, state: u32) {
         time: 0,
         dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
-    send_mouse_input(mi);
+    send_mouse_input(mi)
 }
 
-fn scroll(axis: u8, value: i32) {
+fn scroll(axis: u8, value: i32) -> Result<(), EmulationError> {
     let event_type = match axis {
         0 => MOUSEEVENTF_WHEEL,
         1 => MOUSEEVENTF_HWHEEL,
-        _ => return,
+        _ => return Ok(()),
     };
     let mi = MOUSEINPUT {
         dx: 0,
@@ -320,13 +365,14 @@ fn scroll(axis: u8, value: i32) {
         time: 0,
         dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
-    send_mouse_input(mi);
+    send_mouse_input(mi)
 }
 
-fn key_event(key: u32, state: u8) {
+/// A key Windows does not know counts as done: trying again would not help.
+fn key_event(key: u32, state: u8) -> Result<(), EmulationError> {
     let scancode = match linux_keycode_to_windows_scancode(key) {
         Some(code) => code,
-        None => return,
+        None => return Ok(()),
     };
     let extended = scancode > 0xff;
     let scancode = scancode & 0xff;
@@ -344,26 +390,24 @@ fn key_event(key: u32, state: u8) {
         time: 0,
         dwExtraInfo: WINDOWS_EMULATION_TAG,
     };
-    send_keyboard_input(ki);
+    send_keyboard_input(ki)
 }
 
 fn linux_keycode_to_windows_scancode(linux_keycode: u32) -> Option<u16> {
     let linux_scancode = match scancode::Linux::try_from(linux_keycode) {
         Ok(s) => s,
         Err(_) => {
-            log::warn!("unknown keycode: {linux_keycode}");
+            log::warn!("ignoring a key with an unknown code");
             return None;
         }
     };
-    log::trace!("linux code: {linux_scancode:?}");
     let windows_scancode = match scancode::Windows::try_from(linux_scancode) {
         Ok(s) => s,
         Err(_) => {
-            log::warn!("failed to translate linux code into windows scancode: {linux_scancode:?}");
+            log::warn!("ignoring a key that Windows has no scancode for");
             return None;
         }
     };
-    log::trace!("windows code: {windows_scancode:?}");
     Some(windows_scancode as u16)
 }
 
