@@ -661,3 +661,25 @@ center（Mac，当主控端）、本机、Windows 电脑三台，在真实局域
 修改后全部测试 1221 项通过、0 失败、1 项忽略，没有新增代码告警。
 
 装上 0.18.1 后只读复查：三台 Mac 的新日志里记录按键的行数都是 0（期间有真实的鼠标移入），Windows 的日志里剪贴板只剩字节数。没有核对：换边移入时不再弹提示（提示不写日志，要由人确认）；在真机上复制长中文；正式签名的 Mac 版上的剪贴板隐私名单（首次使用时系统可能询问是否允许控制 System Events，要由人点允许）。
+
+## 16. 换网络之后连不上（2026-12-23，T111–T115）
+
+缺陷与修法见 `research.md` 的 R21。0.19.1 已包含修复并装到四台电脑。
+
+| 回归条件（`spec.md` 修订记录 2026-12-23） | 测试 | 去掉修复后 |
+| --- | --- | --- |
+| 地址晚于登记才被认出，广播仍会发出（D01） | `address_found_after_registering_is_still_announced`，用真实广播库，只走回环 | 失败：`the service was never announced` |
+| 同一证书，名字和地址都变了，已有连接用上新地址（D02） | `same_certificate_under_a_new_name_updates_the_address` | 失败：没有连接被更新 |
+| 同名但证书不同，不改地址 | `same_name_with_another_certificate_does_not_touch_the_connection` | 失败 |
+| 有争议时不凭证书改地址 | `disputed_certificate_counts_only_together_with_the_name`、`a_dispute_between_present_computers_stays_one` | 失败 |
+| 没有证书的旧连接仍按名字对应 | `without_a_certificate_on_both_sides_the_name_decides` | 不适用（原有行为） |
+| 旧广播没有撤回时，核实后解除争议并用上新地址 | `renamed_computer_without_a_goodbye_is_undisputed_soon`、`connection_follows_a_renamed_computer_without_a_goodbye` | 失败：连接停在旧地址 |
+
+- 质量门（在不含其他未提交改动的干净副本上）：格式、静态检查 0 告警；测试 1303 项通过、0 失败、1 项忽略；Windows 目标检查通过，仅有一条早已存在的告警（`start_service` 未使用）。
+- 安装包：Mac 包签名有效并通过公证；Windows 包签名有效、带时间戳。
+- 现场恢复：在 left 与 Windows 上关开一次"自动发现"，主控端随即连上，证实 D01 的原因。
+- 四台电脑更新：都在运行 0.19.1，签名有效；身份证书不变；设置与更新前的备份内容相同（主控端只是条目顺序变了）；主控端上三台都显示已连接，日志有更新后的 `connected @`，报错 0 条。
+- **没有测的**：
+  - 装上 0.19.1 之后，没有真的让电脑换一次网络。换网会断开远程连接，电脑有可能停在另一个网络上回不来，所以没有做。"最坏约 22 秒"是按代码估算。
+  - 新增的广播测试只在 macOS 上运行过；Windows 上只编译通过，没有运行，Linux 上没有编译也没有运行。
+  - 真实鼠标跨屏、窗口画面。

@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-23 20:19
+- 更新时间：2026-12-23 20:37
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：1 项
 - 改动记录：完整
@@ -25,14 +25,19 @@
 - 公开仓库：[xanto-ai/roamkey](https://github.com/xanto-ai/roamkey)，许可证 GPL-3.0-or-later，与上游相同。
 - 第一个公开版本：[RoamKey 0.19.0](https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0)，含 Mac 与 Windows 安装包，用公司证书签名。用户 2026-12-22 确认公司同意在签名里公开公司名称。
 - 四台电脑已升级：用户随后要求“全车升级”，三台 Mac（left、right、center）和 Windows 打包机都已从 0.18.1 升到 0.19.0，设置和配对保留，互相已连上。
+- 换网络后连不上，已修复并更新到 0.19.1（2026-12-23）：路由器重启后四台电脑断联，查出漫键的两个缺陷，修好后打了 0.19.1，四台都已更新，互相已连上。**0.19.1 没有公开发布**，GitHub 上最新的仍是 0.19.0。
+  - 缺陷一：电脑换网络后，有时不再向局域网广播自己，之后也不补发，主控端发现不了它。
+  - 缺陷二：从旧版沿用的连接只按电脑名认对方；电脑名随网络变化时，主控端收到新地址也不用。
 
 ## 改动范围
 
-- 本地仓库 `/Volumes/Data/workspace/tool/mousehop`，分支 `fix/macos-stale-modifiers-double-click`，提交 `e733936`、`0570657`、`8596862`、`7690eab`、`67127ee`、`1689d47`、`8874d40`、`f20038b`、`9d0a0aa`、`0032de8`、`5b025b2`、`3824478`、`e6d6eee`、`4ce847a`，以及只改交接说明的提交。这个分支本身没有推送，公开仓库里是整理过的版本。
+- 本地仓库 `/Volumes/Data/workspace/tool/mousehop`，分支 `fix/macos-stale-modifiers-double-click`，提交 `e733936`、`0570657`、`8596862`、`7690eab`、`67127ee`、`1689d47`、`8874d40`、`f20038b`、`9d0a0aa`、`0032de8`、`5b025b2`、`3824478`、`e6d6eee`、`4ce847a`、`f967e38`（修复换网络后连不上）、`80bb055`（版本号 0.19.1），以及只改交接说明和内部文档的提交。这个分支本身没有推送，公开仓库里是整理过的版本。
   - 标志：`roamkey-gtk/resources/com.roamkey.RoamKey.svg`、`roamkey/assets/com.roamkey.RoamKey.svg`（两份相同）、`roamkey-gtk/resources/icons/roamkey-tray.svg`、`assets/icons/png/roamkey-512.png`。
   - 介绍页：`README.md`、`docs/readme/README.zh-CN.md`、`docs/GUIDE.md`、`screenshots/roamkey-prefs.png`。
   - 动图：成品在 `docs/assets/tour/`，源文件在 `docs/tour/`，界面录制工具 `roamkey-gtk/examples/ui_tour.rs`。
   - 安装包：`scripts/package-macos.sh`、`scripts/packaging/windows_layout.py`、新文件 `scripts/packaging/licenses.py`（把许可证放进安装包）；版本号改为 0.19.0。
+  - 换网络后连不上：`roamkey/src/discovery.rs`、`roamkey/src/service.rs`、`DOC.md`、`specs/002-host-home-discovery/`。
+  - 0.19.1 的版本号：`Cargo.toml`、`Cargo.lock`、`roamkey/CHANGELOG.md`、`build-aux/com.roamkey.RoamKey.metainfo.xml`。介绍页的下载链接仍指向 0.19.0。
   - 发布：`NOTICE`、`RELEASING.md`、`.github/workflows/`、`scripts/publish-public.py`；测试样例配置移到 `roamkey/src/testdata/`。
 - GitHub：新建公开仓库 `xanto-ai/roamkey`，只有 `main` 分支，当前提交 `4acec334ecda266089c743917912697f99b377a6`，对应本地 `4ce847a`。标签 `v0.19.0` 指向 `01a2f8498cb8e71efcdf8f4ed433eb34109e330e`，对应本地 `e6d6eee`；`main` 只比它多一项测试写法的修正。
   - 2026-12-23 经用户同意，强制覆盖过一次公开历史，把 45 个中文提交标题改成英文。覆盖前 `main` 为 `e235d97110a23bd0b28ea8197cda0ef87392cd07`，标签为 `c866b3acdab2a862f7fc5ae60cd08d52265f5985`，安装包是用后者构建的。
@@ -41,15 +46,19 @@
   - 清理旧日志时动了 `~/Library/Logs/Mousehop/` 与 `~/Library/Logs/RoamKey/`。
   - 升级时把 `/Applications/RoamKey.app` 换成 0.19.0，旧版移进废纸篓，名为 `RoamKey 0.18.1.app`。
   - 新增设置备份 `~/.config/roamkey.backup-0.18.1/`，含 `config.toml` 与 `roamkey.pem`（本机身份证书，属于密钥，目录只有本人可读）。
+  - 2026-12-23 再换成 0.19.1，旧版移进废纸篓，名为 `RoamKey 0.19.0.app`；新增设置备份 `~/.config/roamkey.backup-0.19.0/`，内容同上。
+  - 2026-12-23 恢复连接时：在 left 上把“自动发现”关掉再打开，设置里因此多了一行 `mdns_discovery = true`，与默认值相同；在 right 上重新加入 center，并在 center 上允许了 right，right 回到 center 右边。
 - Windows 打包机：
   - `%LOCALAPPDATA%\Programs\RoamKey` 升级为 0.19.0，由安装程序完成。
   - 新增设置备份 `%LOCALAPPDATA%\RoamKey.backup-0.18.1\`，内容同上。
-  - 临时上传目录 `E:\roamkey-test` 和一次性计划任务都已删除。Jenkins 没有改动。
+  - 2026-12-23 再升级为 0.19.1；新增设置备份 `%LOCALAPPDATA%\RoamKey.backup-0.19.0\`；“自动发现”同样关开过一次，设置里多了一行 `mdns_discovery = true`。
+  - 临时上传目录 `E:\roamkey-test`、`E:\roamkey-up`、`E:\roamkey-sign` 和一次性计划任务都已删除。Jenkins 没有改动。
 - 以上四台的改动由 AI 说明，平台未核对；与远程实际状态已核对。仓库里没有对应文件。
 
 ## 需要你动手的事项
 
 - 确认新版用着正常后，可以删掉四台电脑上的设置备份（位置见“改动范围”）和三台 Mac 废纸篓里的旧版。不删也不影响使用；备份里有身份证书，不要发给别人。
+- 决定是否把 0.19.1 公开发布到 GitHub。不发布的话，从 GitHub 下载 0.19.0 的人仍会遇到换网络后连不上。安装包已备好，步骤见“上线步骤”。
 - 决定是否开发“检查新版”功能。现在漫键不会提示有新版，用户只能自己去 GitHub 看。
 - `.github/workflows/release.yml`、`release-flatpak.yml`、`aur-publish.yml`、`release-update-metainfo.yml`、`release-update-site.yml`：新增运行条件，读 GitHub 仓库变量 `RELEASE_BUILD_ENABLED`。
   - 在哪填：`xanto-ai/roamkey` 的 Settings → Secrets and variables → Actions → Variables；只有这一处，不分环境；不是密钥。
@@ -65,6 +74,7 @@
   - 启用前先配置密钥 `CACHIX_AUTH_TOKEN`（从 Cachix 账号取得）；不配置就启用会运行失败。
 - 本机 git 配置 `publish.forbidden`（多条，只在这台电脑的本仓库里）：发布脚本用来拦截公司名、姓名、内网地址等。换电脑发布要重新设置；缺失时脚本只做通用密钥检查并提示。查看方法：`git config --get-all publish.forbidden`。
 - 无需动作：
+  - `Cargo.toml`：只把版本号从 0.19.0 改为 0.19.1，没有新增配置项。
   - `.github/workflows/ci.yml` 与 `.github/workflows/release.yml`：在 Windows 编译界面库那一步新增环境变量 `RUSTUP_TOOLCHAIN`，值固定为 `stable`，不是密钥，已写在文件里。原因：编译界面库的工具要求比项目固定版本更新的 Rust。只影响这一步，漫键本身仍用项目固定的版本。
   - `.github/workflows/ci.yml`：新增 `workflow_dispatch`，可以在 GitHub 页面上手动启动自动测试，没有参数。
   - `.github/workflows/ci.yml`：自动测试不再包含 Intel Mac（`macos-15-intel`）；测试命令新增参数 `--no-fail-fast`，有一项失败也会把其余的跑完；新增 `timeout-minutes`，值为 90，测试挂住时最多占用 90 分钟；Windows 的界面库编好后立刻存入缓存（新增步骤 `Windows - save gtk cache`），后面的测试失败也不用重新编译。
@@ -80,6 +90,12 @@
 1. 在本仓库把改动提交到当前分支，提交说明末尾加一行 `Public-Subject: <英文标题>`，公开版只显示这个英文标题；只改内部文档的提交不用加。缺少时发布脚本会停止并指出是哪个提交。应看到：`git status` 里没有要发布的未提交改动（未提交的内容不会带上）。
 2. 运行 `scripts/publish-public.py`。应看到：“检查通过”和提交号；命中敏感内容会列出并停止。
 3. 运行 `scripts/publish-public.py --push`。应看到：`main -> main`，且不需要强制推送。
+
+公开发布 0.19.1（安装包已经打好，由用户决定是否做；未验证）：
+
+1. 把 `README.md`、`docs/readme/README.zh-CN.md` 里的下载链接改为 0.19.1 并提交。这两个文件里现在有另一个任务没提交的改动，注意分开。
+2. 在 GitHub 上建 `v0.19.1` 标签，指向公开版提交 `429469163cef42230fd1b03c8002d52603346a80`（对应本地 `80bb055`，安装包从它构建）。它还没有推送，运行 `scripts/publish-public.py --push` 时会一起推上去。
+3. 建草稿版本，上传 `target/packages/` 里的两个 0.19.1 安装包和 `SHA256SUMS.txt`，核对校验值后公开。应看到：下载页最新版本是 0.19.1。
 
 发布新版安装包（步骤也写在 `RELEASING.md`）：
 
@@ -102,6 +118,7 @@
 - 标志与介绍页：还原上面列出的本地提交，再运行发布脚本。
 - 公开仓库：可在 GitHub 上改为私有或删除；但已经公开过的内容可能已被别人复制，收不回来。
 - 0.19.0 安装包：可在 GitHub 上删除这个版本，并还原介绍页的下载链接；已被别人下载的收不回来。
+- 四台电脑从 0.19.1 退回 0.19.0（未验证）：做法与下面退回 0.18.1 相同，安装包换成 `target/packages/RoamKey-0.19.0-macos-arm64.dmg` 和 `target/packages/RoamKey-0.19.0-windows-x64-setup.exe`，备份目录换成 `roamkey.backup-0.19.0`（Windows 为 `RoamKey.backup-0.19.0`）。设置格式没有变化。退回后换网络连不上的问题会重新出现。
 - 四台电脑退回 0.18.1（未验证）：
   1. 退出漫键。
   2. Mac：打开本仓库 `target/packages/RoamKey-0.18.1-macos-arm64.dmg`，把漫键拖进“应用程序”覆盖；也可以用废纸篓里的 `RoamKey 0.18.1.app`。Windows：运行 `target/packages/RoamKey-0.18.1-windows-x64-setup.exe`。这两个文件只在 right 这台 Mac 上，不在 git 里。
@@ -122,11 +139,13 @@
 
 ## 风险与未完成
 
-- 已知问题，没有修：电脑换到另一个网络后，主控端可能一直拨旧地址，连不上已经发现的电脑（0.19.0，2026-12-23 路由器重启后在 center 上出现）。
-  - 现象：center 和 right 一起换到另一个路由器的网络，center 收到了 right 的新地址，之后约 7 分钟仍只拨旧地址，共 17 次；同一时间 Windows 正常连上。
-  - 原因：从旧版沿用的连接（设置里没有 `managed = true`）靠电脑名对应新地址，见 `roamkey/src/service.rs` 的 `handle_discovery_event`。right 在原网络里的名字是它的 IP 地址，换网后名字变了，对不上。按身份证书更新地址的逻辑在 `roamkey/src/group.rs` 的 `reconcile_host`，只处理 `managed` 的连接。
-  - 改法建议：发现的地址改为按证书指纹对应，名字只作后备。没有实施。
-- 0.19.0 安装包里写的提交号是 `c866b3ac`，与标签 `v0.19.0` 现在的提交号不同。原因是公开历史的标题后来改成了英文，代码完全一致；下一版起恢复一致。
+- 换网络后连不上，0.19.1 已修复，但装上之后没有真的让电脑换一次网络来验证。
+  - 没做的原因：换网会断开远程连接，电脑可能停在另一个网络上回不来。
+  - 预期：两台电脑回到同一个网络后，最坏约 22 秒自动连上，是按代码估算的。10 秒内连换两次网约 32 秒。
+  - 再遇到时的办法：在连不上的那台电脑上，把设置里的“自动发现”关掉再打开。
+  - 依据：两个缺陷都有自动测试复现，去掉修复就失败。新增的广播测试只在 Mac 上运行过；Windows 上只编译通过，Linux 上没有编译也没有运行。
+  - 原因与修法见 `specs/002-host-home-discovery/research.md` 的 R21。
+- 0.19.0 安装包里写的提交号是 `c866b3ac`，与标签 `v0.19.0` 现在的提交号不同。原因是公开历史的标题后来改成了英文，代码完全一致；0.19.1 安装包里写的是 `42946916`，与它的公开版提交一致。
 - 改标题之前的旧提交已不在公开仓库的任何分支或标签上，但知道旧提交号的人可能仍能在 GitHub 上打开，直到 GitHub 自行清理。
 - 自动测试的结果见“证据”。
 - 已知问题，没有修：在 Windows 上，`roamkey cli` 这类“发一条命令就退出”的用法，命令可能丢失。
@@ -137,7 +156,7 @@
 - 新版 macOS 会给小尺寸的传统图标垫一层灰底，旧标志也一样；要去掉需改用苹果新的图标格式，本次没有做。
 - 菜单栏与托盘图标用程序实际的渲染方式出图检查过，没有在 Windows 和 Linux 的真实托盘里看过。
 - 本机 `~/Library/Logs/Mousehop/` 里留下 `ping-monitor.sh`、`ping-pro.log`，是 12 月上旬的网络测速记录，没有按键内容，没有删。
-- 长文字剪贴板功能已由另一个任务做完，但没有提交，也没有在两台真实电脑之间测过，所以 0.19.0 不含。见 `docs/handoff/在主设备中的剪贴版，复制了大段字符串，到当前机器，却复制不过来查明原因.md`。
+- 长文字剪贴板功能已由另一个任务做完，但没有提交，也没有在两台真实电脑之间测过，所以 0.19.0 和 0.19.1 都不含。见 `docs/handoff/在主设备中的剪贴版，复制了大段字符串，到当前机器，却复制不过来查明原因.md`。
 - 升级之后没有验证到的：没有用真实鼠标跨屏操作过，也没有看过四台电脑上的窗口画面，只核对了进程、版本、签名、设置和连接日志；没有试过退回 0.18.1。
 - 屏幕休眠时，漫键每 2 秒往日志写一条“没有可用显示器”（`update_bounds: no usable active displays`），0.18.1 就有，只会让日志变多，没有改。
 - 少数 Rust 依赖库的源码包本身没带许可证全文，安装包里只列出了名称、许可证类型和源码地址。
@@ -162,6 +181,14 @@
   - 设置，全部做完后再次比对：四台与备份都有同一处差异，right 这台电脑的方块从主控端的上方移到了右边（center 上对应的连接方向也从 `top` 变为 `right`，搜索次数从 5 变为 6）。其他设置和配对没有变化。
   - 这处差异不是升级造成的，是升级后有人在 center 上操作的结果，所以没有改回去。依据是 center 的系统日志与漫键日志：18:20 屏幕被解锁，18:28:04 漫键窗口切到前台，18:28:23 记录 `update pos 0 top -> right`，18:28:38 重新搜索了一次电脑。此时 center 已升级近一小时，升级过程没有打开过窗口；日志里也没有自动修正排列的记录。没有向操作的人确认过。
   - 新版日志里按键记录为 0 行，错误为 0 条，三台 Mac 没有崩溃记录。
+- 0.19.1（2026-12-23，美东时间）：
+  - 检查：在不含其他任务改动的干净副本上，测试 1303 项通过、0 失败、1 项忽略；格式和静态检查没有问题；Windows 目标检查通过。
+  - 安装包：Mac 包通过苹果公证，Windows 包签名有效。SHA-256：Mac `f2338334ff7a888169fc405ee539478d71e8b0cc9c1a2b8d65db3878b9612a5c`，Windows `ad2640f985ee5d24940772af42d19afb63df2a8b741d37feb7e39cbf5848d728`。
+  - 更新时间：left 22:17、right 22:18、center 22:19、Windows 22:20。Windows 用时 15 秒，装前装后都没有 Jenkins 任务在跑，Jenkins 的进程没有变。
+  - 四台都在运行 0.19.1，身份证书没变；设置与更新前的备份内容相同，center 只是条目顺序变了。
+  - center 上三台都显示已连接，日志有更新后的 `connected @`，报错 0 条。
+- 恢复连接（2026-12-23 20:47 至 20:49）：left 重新广播后 center 随即连上，说明缺陷一的原因找对了；随后 Windows 和 right 也连上。
+  - 排查时误向 center 的漫键后台发了一段空数据，内存一度升到约 1.2 GB，并留下一行 `invalid json` 日志；内存之后自行降回约 48 MB，没有其他影响。
 - 公开历史改成英文标题：
   - 覆盖前后逐个比对 46 个提交，代码、作者、日期、署名都相同，只有标题和提交号不同；上游提交不变。
   - 覆盖后从 GitHub 读取最近 100 个提交，标题里没有非英文字符。
