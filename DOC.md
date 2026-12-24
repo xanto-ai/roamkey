@@ -429,10 +429,16 @@ on the desktop, and follows a switch at the next look at the source.
 
 The instance name is the host name plus the first 8 characters of the
 fingerprint, so two computers with the same host name, or two instances on one
-computer, do not overwrite each other. The port is in the SRV record, and the
-host name RoamKey matches old manual connections against is the SRV target
-(without the trailing `.local.`). The registration is only renewed when its
-content changed, so peers do not see a withdraw and re-announce every 30 seconds.
+computer, do not overwrite each other. The port is in the SRV record.
+A manual connection takes the announced addresses of the computer with the same
+`fp`, whatever its host name is now; the user's own addresses are kept. Only when
+the connection or the announcement has no fingerprint is the SRV target (without
+the trailing `.local.`) compared with the host name of the connection. The
+registration is only renewed when its content changed, so peers do not see a
+withdraw and re-announce every 30 seconds. The one exception: the mDNS library
+looks for new local addresses every few seconds and does not announce a service on
+an address it does not know yet, so the same content is registered again once the
+library reports one of its addresses (`spawn_address_watch`).
 
 An announcement without `v` (an older version) or with an unknown `v` is only
 used to add addresses to a manual connection; it takes no part in discovery or
@@ -638,6 +644,11 @@ What follows describes a computer that has been allowed:
   update the address and does not switch the connection off. An existing
   connection stays as it is. `Group` logs the start and the end of a dispute once
   (`disputed_warned`).
+- A computer that changed its network and host name can leave its old announcement
+  behind, which disputes the new one. So when a dispute starts, the instances
+  claiming the fingerprint are asked to confirm themselves (`DisputeChecks`);
+  one that does not answer within 10 seconds is dropped, which ends the dispute.
+  The checks are limited in number and rate, because announcements can be forged.
 
 A computer that already belongs to the host but is not connected yet has no new
 state. Its title changes from "Connecting to the host…" to "Waiting for the host
