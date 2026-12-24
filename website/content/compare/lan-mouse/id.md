@@ -25,13 +25,13 @@ Keduanya adalah perangkat lunak bebas di bawah GPL, versi 3[^lmlicense]. Keduany
 | Papan klip dan file | Teks biasa, hingga 4 KiB per salinan. File dan folder di macOS dan Windows (baru di Windows, perlu diuji lebih lanjut; belum di Linux). Gambar dan teks berformat tidak disinkronkan. | Papan klip belum didukung: "Clipboard support" adalah butir terbuka di peta jalan pada README[^lmreadme]. Transfer file: Belum diverifikasi; README tidak menyebutnya. |
 | Enkripsi | Selalu aktif: DTLS untuk input keyboard dan mouse, TLS untuk file. | Semua lalu lintas jaringan dienkripsi, dengan implementasi DTLS dari WebRTC.rs[^lmreadme]. |
 | Penyiapan | Klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Yang lain ditemukan sendiri; klik **Izinkan** pada masing-masing. Seret ubin ke sisi mana pun, berapa pun jumlahnya. Menambahkan komputer lewat alamat IP adalah cadangan. | Di antarmuka, klik **Add** dan masukkan nama host komputer lain; komputer penerima mengotorisasi sidik jarinya. File konfigurasi, `$XDG_CONFIG_HOME/lan-mouse/config.toml`, memiliki posisi left, right, top, dan bottom. Ada antarmuka command line dan mode latar belakang, `lan-mouse daemon`. Port UDP 4242, atau port yang Anda pilih, harus terbuka di firewall[^lmreadme]. Penemuan otomatis: Belum diverifikasi. |
-| Pemeliharaan | Versi 0.19.0, dirilis pada 2026-12-22, adalah rilis publik pertama. | Pada 2026-12-24 pukul 15:23 UTC, rilis terbaru di GitHub adalah v0.11.0, dipublikasikan pada 2026-06-12[^lmlatest]; yang sebelumnya, v0.10.0, berasal dari 2024-11-07[^lmreleases]. Repositori juga memiliki tag v0.12.0[^lmtags], pada commit dari 2026-12-24, 12:48 UTC, dengan pesan "chore: Release"[^lmcommits], dan crates.io menampilkan 0.12.0 sebagai versi stabil terbaru[^lmcrates]. Pada saat itu daftar rilis di GitHub tidak memuat v0.12.0[^lmreleases]. Repositori tidak diarsipkan, dan push terakhirnya berasal dari 2026-12-24[^lmrepo]. |
+| Pemeliharaan | Versi 0.19.0, dirilis pada 2026-12-22, adalah rilis publik pertama. | Rilis terbaru adalah v0.12.0, dipublikasikan pada 2026-12-24[^lmlatest]; rilis stabil sebelumnya, v0.11.0, berasal dari 2026-06-12[^lmreleases]. Repositori tidak diarsipkan, dan push terakhirnya berasal dari 2026-12-24[^lmrepo]. |
 
 ## Kapan Lan Mouse adalah pilihan yang lebih baik
 
-- **Anda menginginkan paket untuk Linux.** Lan Mouse ada di repositori resmi Arch, di nixpkgs, dan di repositori Terra untuk Fedora, dan di Windows dapat diinstal dengan winget[^lmreadme]. RoamKey belum memiliki paket Linux dan dibuild dari kode sumber.
+- **Anda menginginkan paket untuk Linux.** Lan Mouse ada di repositori resmi Arch, di nixpkgs, dan di repositori Terra untuk Fedora, dan di Windows dapat diinstal dengan winget[^lmreadme]. Berkas v0.12.0 mencakup paket `.deb` dan AppImage[^lmlatest]. RoamKey belum memiliki paket Linux dan dibuild dari kode sumber.
 - **Linux adalah sistem utama Anda.** Lan Mouse mencakup banyak desktop Linux, khususnya compositor berbasis wlroots seperti Sway dan Hyprland, dan README-nya menjelaskan layanan systemd[^lmreadme]. RoamKey mencantumkan desktop yang sama, tetapi bagian-bagiannya yang lebih baru memiliki batasan di sana: menyalin file belum didukung di Linux, dan penyusunan beberapa komputer belum diuji di Linux.
-- **Anda menginginkan proyek aslinya.** Lan Mouse adalah tempat kode ini bermula, dan repositorinya memiliki tag baru, v0.12.0, pada commit dari hari kami memeriksa[^lmtags][^lmcommits]. RoamKey ada berkat karya itu.
+- **Anda menginginkan proyek aslinya.** Lan Mouse adalah tempat kode ini bermula, dan rilis terbarunya, v0.12.0, dipublikasikan pada hari kami memeriksa[^lmlatest]. RoamKey ada berkat karya itu.
 - **Anda tidak memerlukan papan klip bersama.** Jika menggerakkan kursor dan mengetik adalah semua yang Anda inginkan, Lan Mouse melakukannya dengan enkripsi untuk semua lalu lintas[^lmreadme].
 
 ## Kapan RoamKey adalah pilihan yang lebih baik
@@ -57,7 +57,4 @@ RoamKey memakai port sendiri, 4252 secara default: UDP untuk input, dan nomor ya
 [^lmcargo]: Repositori Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.
 [^lmlatest]: Antarmuka GitHub, rilis terbaru Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases/latest>.
 [^lmreleases]: Antarmuka GitHub, rilis Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases>.
-[^lmtags]: Antarmuka GitHub, tag Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/tags>.
-[^lmcommits]: Antarmuka GitHub, commit Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/commits>.
-[^lmcrates]: Antarmuka crates.io, crate lan-mouse, <https://crates.io/api/v1/crates/lan-mouse>.
 [^lmrepo]: Antarmuka GitHub, repositori Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse>.

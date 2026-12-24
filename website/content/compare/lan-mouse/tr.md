@@ -25,13 +25,13 @@ RoamKey ve Lan Mouse kökleri paylaşır: RoamKey, kendisi de lan-mouse çatalı
 | Pano ve dosyalar | Kopya başına 4 KiB’a kadar düz metin. macOS ve Windows’ta dosya ve klasörler (Windows’ta yeni, daha fazla sınanması gerekiyor; Linux’ta henüz yok). Görseller ve biçimli metin eşitlenmez. | Pano henüz desteklenmiyor: “Clipboard support”, README’deki yol haritasında açık bir maddedir[^lmreadme]. Dosya aktarımı: Doğrulanmadı; README ondan söz etmiyor. |
 | Şifreleme | Her zaman açık: klavye ve fare girdisi için DTLS, dosyalar için TLS. | Tüm ağ trafiği, WebRTC.rs’in DTLS uygulamasıyla şifrelenir[^lmreadme]. |
 | Kurulum | Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğerleri kendiliğinden bulunur; her birinde **İzin ver** düğmesine tıklayın. Kutucukları istediğiniz yana, istediğiniz sayıda sürükleyin. IP adresiyle bilgisayar eklemek yedek yoldur. | Arayüzde **Add** düğmesine tıklayın ve diğer bilgisayarın bilgisayar adını girin; alan bilgisayar parmak izini yetkilendirir. `$XDG_CONFIG_HOME/lan-mouse/config.toml` yapılandırma dosyasında sol, sağ, üst ve alt konumları vardır. Bir komut satırı arayüzü ve bir arka plan modu, `lan-mouse daemon`, vardır. UDP 4242 numaralı bağlantı noktası ya da seçtiğiniz bağlantı noktası güvenlik duvarında açık olmalıdır[^lmreadme]. Otomatik bulma: Doğrulanmadı. |
-| Bakım | 0.19.0 sürümü, 2026-12-22 tarihinde yayımlandı ve ilk herkese açık sürümdür. | 2026-12-24 tarihinde saat 15:23 UTC’de GitHub’daki son sürüm, 2026-06-12 tarihinde yayımlanan v0.11.0 idi[^lmlatest]; bir öncekisi olan v0.10.0, 2024-11-07 tarihlidir[^lmreleases]. Depoda ayrıca, 2026-12-24 tarihli, 12:48 UTC’deki ve “chore: Release” iletili bir işlemde v0.12.0 etiketi[^lmtags][^lmcommits] vardır ve crates.io en yeni kararlı sürüm olarak 0.12.0’ı gösteriyordu[^lmcrates]. O sırada GitHub’daki sürüm listesi v0.12.0’ı içermiyordu[^lmreleases]. Depo arşivlenmemiştir ve son gönderimi 2026-12-24 tarihindendir[^lmrepo]. |
+| Bakım | 0.19.0 sürümü, 2026-12-22 tarihinde yayımlandı ve ilk herkese açık sürümdür. | Son sürüm, 2026-12-24 tarihinde yayımlanan v0.12.0’dır[^lmlatest]; ondan önceki kararlı sürüm olan v0.11.0, 2026-06-12 tarihlidir[^lmreleases]. Depo arşivlenmemiştir ve son gönderimi 2026-12-24 tarihindendir[^lmrepo]. |
 
 ## Lan Mouse’un daha iyi seçim olduğu durumlar
 
-- **Linux için bir paket istiyorsunuz.** Lan Mouse resmi Arch deposunda, nixpkgs’te ve Fedora için Terra deposunda bulunur ve Windows’ta winget ile kurulabilir[^lmreadme]. RoamKey’in henüz Linux paketi yoktur ve kaynaktan derlenir.
+- **Linux için bir paket istiyorsunuz.** Lan Mouse resmi Arch deposunda, nixpkgs’te ve Fedora için Terra deposunda bulunur ve Windows’ta winget ile kurulabilir[^lmreadme]. v0.12.0’ın dosyaları arasında `.deb` paketleri ve AppImage dosyaları vardır[^lmlatest]. RoamKey’in henüz Linux paketi yoktur ve kaynaktan derlenir.
 - **Ana sisteminiz Linux.** Lan Mouse birçok Linux masaüstünü, özellikle Sway ve Hyprland gibi wlroots tabanlı birleştiricileri kapsar ve README’si bir systemd hizmetini anlatır[^lmreadme]. RoamKey aynı masaüstlerini listeler, ama yeni parçalarının orada sınırları vardır: dosya kopyalama Linux’ta henüz desteklenmiyor ve birden çok bilgisayarı yerleştirme Linux’ta sınanmadı.
-- **Özgün projeyi istiyorsunuz.** Lan Mouse, bu kodun başladığı yerdir ve deposunda, denetlediğimiz günden bir işlemde yeni bir etiket, v0.12.0, vardır[^lmtags][^lmcommits]. RoamKey bu emek sayesinde var.
+- **Özgün projeyi istiyorsunuz.** Lan Mouse, bu kodun başladığı yerdir ve son sürümü v0.12.0, denetlediğimiz gün yayımlandı[^lmlatest]. RoamKey bu emek sayesinde var.
 - **Ortak bir panoya ihtiyacınız yok.** İstediğiniz yalnızca imleci taşımak ve yazmaksa Lan Mouse bunu tüm trafik için şifrelemeyle yapar[^lmreadme].
 
 ## RoamKey’in daha iyi seçim olduğu durumlar
@@ -57,7 +57,4 @@ RoamKey kendi bağlantı noktasını kullanır, varsayılan olarak 4252: girdi i
 [^lmcargo]: Lan Mouse repository, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.
 [^lmlatest]: GitHub interface, latest release of Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases/latest>.
 [^lmreleases]: GitHub interface, releases of Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases>.
-[^lmtags]: GitHub interface, tags of Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/tags>.
-[^lmcommits]: GitHub interface, commits of Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/commits>.
-[^lmcrates]: crates.io interface, the crate lan-mouse, <https://crates.io/api/v1/crates/lan-mouse>.
 [^lmrepo]: GitHub interface, Lan Mouse repository, <https://api.github.com/repos/feschber/lan-mouse>.

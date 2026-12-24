@@ -148,7 +148,7 @@ content-check: <规则> <文件路径>[:<行>] <说明>
 - `redirects.json`：`[{ "from", "to", "date" }]`，都是不带语言前缀的路径；每种语言各生成一张跳转页。
 - `schedule.json`：`{ "enabled", "perWeek", "days", "failures", "pausedReason" }`。
 - `published.json`：`{ "articles": { "<栏目>/<地址名>": { "published", "updated", "hash" } }, "pendingNotify": [..] }`。
-- `publish-log.jsonl`：每行一次发布：`{ "time", "release", "articles": [{ "id", "title", "action" }], "check": { "errors", "warnings" }, "factCheck": [{ "id", "by", "date", "claims", "result" }], "notify": { "endpoint", "status", "submitted", "pending" }, "result", "reason" }`。未通过检查的自动发文也记一行（`result` 为 `rejected`）。
+- `publish-log.jsonl`：每行一次发布：`{ "time", "release", "commit", "articles": [{ "id", "title", "action" }], "check": { "errors", "warnings" }, "factCheck": [{ "id", "by", "date", "claims", "result" }], "notify": { "endpoint", "status", "submitted", "pending" }, "result", "reason" }`。未通过检查的自动发文也记一行（`result` 为 `rejected`）。
 
 ## 10 自动发文
 
@@ -202,5 +202,6 @@ content-check: <规则> <文件路径>[:<行>] <说明>
 - 站点检查比对标题与描述时只折叠普通空白（空格、制表、换行），不换行空格按原样比较。
 - 译文里的界面文字取自已公开版本（0.19.0）的界面文字，不取工作区里尚未公开的改动。
 - 发布脚本为自动发文增加了三个选项（演练后补，2026-12-24）：`--auto-next` 读 `schedule.json` 与 `topics.json`，停用时退出状态 3，选题用完时把 `enabled` 置为否（`pausedReason` 为 `no topics left`）并退出 3，否则输出下一个待写选题；`--auto` 用于自动发文的发布步骤，停用时什么都不做并退出 3，不带它的人工发布不受 `schedule.json` 影响；`--record-rejected "<原因>" --article <栏目>/<地址名>` 在记录里写入标题与该文章的检查结果（错误数、提示数、失败的规则编号，不记消息原文）。退出状态：0 完成，1 失败，2 用法错，3 已暂停。
+- 只读复核后加固（2026-12-24）：`--auto` 发布前还要求恰好一篇带 `topic` 的新文章、有它的完整核对记录、`website` 与演示图和壁纸目录没有别的未提交改动、上次发布之后没有提交过 `website/content` 以外的网站文件；内容目录不是本仓库的那一个时只许演练。任何一条不满足都以状态 4 结束，不上线、不记失败。为此发布记录每行多一个 `commit`。
 - 判断“是不是真实内容目录”按解析后的真实路径比较（带斜杠结尾、符号链接、大小写不同的写法都算同一个目录）。
 - `facts.json` 的 `numbers` 规则可以把 `value` 写成 `$release`，表示 `release.json` 的当前版本；新增规则 `current-version`、`clipboard-text-limit-bytes`、`windows-below-10`、`macos-below-15`、`clipboard-text-limit-unit`。它们仍只认得固定写法。

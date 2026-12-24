@@ -25,13 +25,13 @@ RoamKey와 Lan Mouse는 뿌리가 같습니다. RoamKey는 Mousehop을 수정한
 | 클립보드와 파일 | 한 번에 4 KiB까지의 일반 텍스트. macOS와 Windows의 파일과 폴더(Windows에서는 새 기능이라 더 많은 테스트가 필요하며 Linux에서는 아직 안 됨). 이미지와 서식 있는 텍스트는 동기화되지 않음. | 클립보드는 아직 지원하지 않습니다. "Clipboard support"는 README 로드맵에서 열려 있는 항목입니다[^lmreadme]. 파일 전송: 확인하지 않음. README는 이를 언급하지 않습니다. |
 | 암호화 | 항상 켜짐: 키보드와 마우스 입력은 DTLS, 파일은 TLS. | 모든 네트워크 트래픽이 WebRTC.rs의 DTLS 구현으로 암호화됩니다[^lmreadme]. |
 | 설정 | 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 클릭합니다. 나머지는 저절로 찾아지며 각각 **허용**을 클릭합니다. 타일을 어느 쪽으로든, 몇 개든 드래그합니다. IP 주소로 PC를 추가하는 것은 대체 수단입니다. | 인터페이스에서 **Add**를 클릭해 다른 PC의 호스트 이름을 입력하고, 받는 PC가 지문을 승인합니다. 설정 파일 `$XDG_CONFIG_HOME/lan-mouse/config.toml`에는 왼쪽, 오른쪽, 위, 아래 위치가 있습니다. 명령줄 인터페이스와 백그라운드 모드 `lan-mouse daemon`이 있습니다. UDP 포트 4242, 또는 선택한 포트가 방화벽에서 열려 있어야 합니다[^lmreadme]. 자동 탐색: 확인하지 않음. |
-| 유지 관리 | 버전 0.19.0이 2026-12-22에 릴리스되었으며 첫 공개 릴리스입니다. | 2026-12-24 15:23 UTC에 GitHub의 최신 릴리스는 v0.11.0이며 2026-06-12에 게시되었습니다[^lmlatest]. 그 앞의 v0.10.0은 2024-11-07입니다[^lmreleases]. 저장소에는 태그 v0.12.0도 있으며[^lmtags], 2026-12-24 12:48 UTC의 커밋에 붙어 있고 커밋 메시지는 "chore: Release"입니다[^lmcommits]. crates.io는 0.12.0을 가장 새로운 안정 버전으로 표시했습니다[^lmcrates]. 그 시점에 GitHub의 릴리스 목록에는 v0.12.0이 없었습니다[^lmreleases]. 저장소는 보관되어 있지 않으며 마지막 푸시는 2026-12-24입니다[^lmrepo]. |
+| 유지 관리 | 버전 0.19.0이 2026-12-22에 릴리스되었으며 첫 공개 릴리스입니다. | 최신 릴리스는 v0.12.0이며 2026-12-24에 게시되었습니다[^lmlatest]. 그 앞의 안정 릴리스 v0.11.0은 2026-06-12입니다[^lmreleases]. 저장소는 보관되어 있지 않으며 마지막 푸시는 2026-12-24입니다[^lmrepo]. |
 
 ## Lan Mouse가 더 나은 경우
 
-- **Linux용 패키지를 원할 때.** Lan Mouse는 Arch 공식 저장소, nixpkgs, Fedora용 Terra 저장소에 있고, Windows에서는 winget으로 설치할 수 있습니다[^lmreadme]. RoamKey에는 아직 Linux 패키지가 없으며 소스에서 빌드합니다.
+- **Linux용 패키지를 원할 때.** Lan Mouse는 Arch 공식 저장소, nixpkgs, Fedora용 Terra 저장소에 있고, Windows에서는 winget으로 설치할 수 있습니다[^lmreadme]. v0.12.0의 파일에는 `.deb` 패키지와 AppImage가 포함되어 있습니다[^lmlatest]. RoamKey에는 아직 Linux 패키지가 없으며 소스에서 빌드합니다.
 - **Linux가 주력 시스템일 때.** Lan Mouse는 많은 Linux 데스크톱, 특히 Sway와 Hyprland 같은 wlroots 기반 컴포지터를 다루며 README에 systemd 서비스가 설명되어 있습니다[^lmreadme]. RoamKey도 같은 데스크톱을 나열하지만 더 새로운 부분에는 그곳에서 제한이 있습니다. Linux에서는 파일 복사를 아직 지원하지 않고 여러 PC 배치는 테스트되지 않았습니다.
-- **원래 프로젝트를 원할 때.** Lan Mouse는 이 코드가 시작된 곳이며, 저장소에는 우리가 확인한 날짜의 커밋에 붙은 새 태그 v0.12.0이 있습니다[^lmtags][^lmcommits]. RoamKey는 그 작업 덕분에 존재합니다.
+- **원래 프로젝트를 원할 때.** Lan Mouse는 이 코드가 시작된 곳이며, 최신 릴리스 v0.12.0은 우리가 확인한 날에 게시되었습니다[^lmlatest]. RoamKey는 그 작업 덕분에 존재합니다.
 - **공유 클립보드가 필요 없을 때.** 포인터 이동과 입력만 원한다면 Lan Mouse가 모든 트래픽을 암호화해 그것을 해 줍니다[^lmreadme].
 
 ## RoamKey가 더 나은 경우
@@ -57,7 +57,4 @@ RoamKey는 자체 포트를 사용하며 기본값은 4252입니다. 입력에�
 [^lmcargo]: Lan Mouse 저장소, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.
 [^lmlatest]: GitHub 인터페이스, Lan Mouse의 최신 릴리스, <https://api.github.com/repos/feschber/lan-mouse/releases/latest>.
 [^lmreleases]: GitHub 인터페이스, Lan Mouse의 릴리스, <https://api.github.com/repos/feschber/lan-mouse/releases>.
-[^lmtags]: GitHub 인터페이스, Lan Mouse의 태그, <https://api.github.com/repos/feschber/lan-mouse/tags>.
-[^lmcommits]: GitHub 인터페이스, Lan Mouse의 커밋, <https://api.github.com/repos/feschber/lan-mouse/commits>.
-[^lmcrates]: crates.io 인터페이스, lan-mouse 크레이트, <https://crates.io/api/v1/crates/lan-mouse>.
 [^lmrepo]: GitHub 인터페이스, Lan Mouse 저장소, <https://api.github.com/repos/feschber/lan-mouse>.

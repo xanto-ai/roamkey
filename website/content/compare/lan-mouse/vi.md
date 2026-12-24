@@ -25,13 +25,13 @@ Cả hai đều là phần mềm tự do theo GPL, phiên bản 3[^lmlicense]. C
 | Bảng nhớ tạm và tệp | Văn bản thuần, tối đa 4 KiB mỗi lần sao chép. Tệp và thư mục trên macOS và Windows (mới trên Windows, cần thử nghiệm thêm; chưa có trên Linux). Hình ảnh và văn bản có định dạng không được đồng bộ. | Bảng nhớ tạm chưa được hỗ trợ: "Clipboard support" là một mục còn mở trong lộ trình ở README[^lmreadme]. Truyền tệp: Chưa xác minh; README không nhắc đến. |
 | Mã hóa | Luôn bật: DTLS cho thao tác bàn phím và chuột, TLS cho tệp. | Mọi lưu lượng mạng đều được mã hóa, bằng bản cài đặt DTLS của WebRTC.rs[^lmreadme]. |
 | Thiết lập | Bấm **Đặt làm máy tính chính** trên máy tính có bàn phím và chuột. Các máy còn lại tự được tìm thấy; bấm **Cho phép** với từng máy. Kéo các ô sang phía nào cũng được, với số lượng tùy ý. Thêm máy tính bằng địa chỉ IP là cách dự phòng. | Trong giao diện, bấm **Add** và nhập tên máy của máy tính kia; máy tính nhận cấp quyền cho dấu vân tay. Một tệp cấu hình, `$XDG_CONFIG_HOME/lan-mouse/config.toml`, có các vị trí trái, phải, trên và dưới. Có giao diện dòng lệnh và chế độ nền, `lan-mouse daemon`. Cổng UDP 4242, hoặc cổng bạn chọn, phải được mở trong tường lửa[^lmreadme]. Tự tìm: Chưa xác minh. |
-| Bảo trì | Phiên bản 0.19.0, phát hành ngày 2026-12-22, là bản phát hành công khai đầu tiên. | Vào 2026-12-24 lúc 15:23 UTC, bản phát hành mới nhất trên GitHub là v0.11.0, đăng ngày 2026-06-12[^lmlatest]; bản trước đó, v0.10.0, là từ 2024-11-07[^lmreleases]. Kho mã cũng có một tag v0.12.0[^lmtags], trên một commit từ 2026-12-24, 12:48 UTC, với thông điệp "chore: Release"[^lmcommits], và crates.io hiển thị 0.12.0 là phiên bản ổn định mới nhất[^lmcrates]. Vào lúc đó danh sách bản phát hành trên GitHub chưa có v0.12.0[^lmreleases]. Kho mã không bị lưu trữ (archive), và lần đẩy mã cuối cùng là từ 2026-12-24[^lmrepo]. |
+| Bảo trì | Phiên bản 0.19.0, phát hành ngày 2026-12-22, là bản phát hành công khai đầu tiên. | Bản phát hành mới nhất là v0.12.0, đăng ngày 2026-12-24[^lmlatest]; bản ổn định trước đó, v0.11.0, là từ 2026-06-12[^lmreleases]. Kho mã không bị lưu trữ (archive), và lần đẩy mã cuối cùng là từ 2026-12-24[^lmrepo]. |
 
 ## Khi nào Lan Mouse là lựa chọn tốt hơn
 
-- **Bạn muốn một gói cho Linux.** Lan Mouse có trong kho chính thức của Arch, trong nixpkgs và trong kho Terra cho Fedora, và trên Windows có thể cài bằng winget[^lmreadme]. RoamKey chưa có gói cho Linux và được dựng từ mã nguồn.
+- **Bạn muốn một gói cho Linux.** Lan Mouse có trong kho chính thức của Arch, trong nixpkgs và trong kho Terra cho Fedora, và trên Windows có thể cài bằng winget[^lmreadme]. Các tệp của v0.12.0 gồm gói `.deb` và AppImage[^lmlatest]. RoamKey chưa có gói cho Linux và được dựng từ mã nguồn.
 - **Linux là hệ điều hành chính của bạn.** Lan Mouse bao gồm nhiều desktop Linux, đặc biệt là các compositor dựa trên wlroots như Sway và Hyprland, và README của nó mô tả một dịch vụ systemd[^lmreadme]. RoamKey liệt kê cùng các desktop, nhưng các phần mới hơn của nó có giới hạn ở đó: sao chép tệp chưa được hỗ trợ trên Linux, và việc sắp xếp nhiều máy tính chưa được kiểm tra trên Linux.
-- **Bạn muốn dự án gốc.** Lan Mouse là nơi mã này bắt đầu, và kho mã của nó có một tag mới, v0.12.0, trên một commit từ ngày chúng tôi kiểm tra[^lmtags][^lmcommits]. RoamKey tồn tại nhờ công việc đó.
+- **Bạn muốn dự án gốc.** Lan Mouse là nơi mã này bắt đầu, và bản phát hành mới nhất của nó, v0.12.0, được đăng vào ngày chúng tôi kiểm tra[^lmlatest]. RoamKey tồn tại nhờ công việc đó.
 - **Bạn không cần bảng nhớ tạm dùng chung.** Nếu bạn chỉ muốn di chuyển con trỏ và gõ phím, Lan Mouse làm được điều đó với mã hóa cho mọi lưu lượng[^lmreadme].
 
 ## Khi nào RoamKey là lựa chọn tốt hơn
@@ -57,7 +57,4 @@ RoamKey dùng cổng riêng, mặc định 4252: UDP cho thao tác nhập, và c
 [^lmcargo]: Kho mã Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.
 [^lmlatest]: Giao diện GitHub, bản phát hành mới nhất của Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases/latest>.
 [^lmreleases]: Giao diện GitHub, các bản phát hành của Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases>.
-[^lmtags]: Giao diện GitHub, các tag của Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/tags>.
-[^lmcommits]: Giao diện GitHub, các commit của Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/commits>.
-[^lmcrates]: Giao diện crates.io, crate lan-mouse, <https://crates.io/api/v1/crates/lan-mouse>.
 [^lmrepo]: Giao diện GitHub, kho mã Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse>.

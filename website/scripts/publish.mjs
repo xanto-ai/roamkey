@@ -39,7 +39,19 @@
 //   --auto       with or without --dry-run: while "enabled" is not true the
 //                script ends with status 3 before the check; nothing is built,
 //                uploaded, submitted or written. It does not apply to
-//                --record-rejected.
+//                --record-rejected. After the check it goes on only when all of
+//                this is so, and otherwise names everything that is not and ends
+//                with status 4:
+//                  - exactly one article is new, it has a "topic", and no other
+//                    article is new or changed
+//                  - --fact-check has a complete entry for that article
+//                  - nothing else is uncommitted in website, docs/assets/tour
+//                    and docs/tour/wallpapers, besides the data files that the
+//                    scripts write
+//                  - no site file outside website/content was committed since the
+//                    last publication ("commit" in publish-log.jsonl)
+//                The last two are about this repository: with a content directory
+//                of its own (a rehearsal) they are skipped.
 //   --record-rejected  must run while the files of the refused article are
 //                still there: with --article the line carries its title and
 //                what the check finds in its files at that moment (number of
@@ -48,7 +60,10 @@
 //                the id alone. Two rejections in a row switch the schedule off.
 //
 // Status: 0 done; 1 the check, the upload or a data file failed; 2 wrong
-// usage; 3 automatic publishing is paused (nothing was done, nothing is wrong).
+// usage; 3 automatic publishing is paused (nothing was done, nothing is wrong);
+// 4 --auto only: not ready, something else has to be settled first. That is no
+// rejection: nothing was built, uploaded, submitted, written or counted. Keep
+// the article's files, do not run --record-rejected, and tell the maintainer.
 //
 // Where it publishes to is said by the environment, as for deploy.sh:
 // ROAMKEY_DEPLOY_HOST with ROAMKEY_DEPLOY_PATH, or ROAMKEY_DEPLOY_LOCAL for a
@@ -62,7 +77,7 @@
 // No secret is read. The file given to --fact-check is a JSON list of
 // { "id", "by", "date", "claims", "result" }.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,8 +93,17 @@ const repo = resolve(website, '..');
 const MAX_FAILURES = 2;
 /** The status of "automatic publishing is paused": nothing was done and nothing is wrong. */
 export const PAUSED = 3;
+/** The status of "not ready": the article may be fine, but something else has to be settled first. */
+export const NOT_READY = 4;
 /** "pausedReason" when the last pending topic is used up (contract, section 10). */
 export const NO_TOPICS = 'no topics left';
+/** What the site is built from. A change in there goes online with the next publication. */
+const SITE_PATHS = ['website', 'docs/assets/tour', 'docs/tour/wallpapers'];
+const CONTENT = 'website/content';
+/** The data files of the content directory that may differ from the last commit when an automatic run publishes. */
+const DATA_FILES = ['topics.json', 'published.json', 'publish-log.jsonl', 'schedule.json'].map((name) => `${CONTENT}/${name}`);
+/** At most this many paths are listed for one finding. */
+const MAX_LISTED = 10;
 
 const say = (line) => console.log(`publish: ${line}`);
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
@@ -285,6 +309,113 @@ export function rejectedArticle(ctx, state, id) {
   };
 }
 
+/** What git prints for these arguments in this repository, or null when it fails. It takes no lock: others may be working here. */
+function git(...args) {
+  const { status, stdout } = spawnSync('git', ['--no-optional-locks', ...args], { cwd: repo, encoding: 'utf8' });
+  return status === 0 ? stdout : null;
+}
+
+/** The paths, one per line, and how many more there are. */
+function listing(paths) {
+  const out = paths.slice(0, MAX_LISTED).map((path) => `  ${path}`);
+  if (paths.length > MAX_LISTED) out.push(`  and ${paths.length - MAX_LISTED} more`);
+  return out;
+}
+
+const hasTopic = ({ data }) => typeof data.topic === 'string' && data.topic.trim() !== '';
+
+/** The new articles an automatic run can mean: those with a topic, or without any such, all new ones. It may publish only if this is one. */
+export function automaticArticles(touched) {
+  const fresh = touched.filter((change) => change.action === 'new');
+  const written = fresh.filter(hasTopic);
+  return written.length ? written : fresh;
+}
+
+/** Whether the record of the fact check has a complete entry for this article. */
+const factChecked = (factCheck, id) =>
+  factCheck.some(
+    (entry) =>
+      entry.id === id &&
+      [entry.by, entry.result].every((text) => typeof text === 'string' && text.trim() !== '') &&
+      /^\d{4}-\d{2}-\d{2}$/.test(entry.date) &&
+      Number.isInteger(entry.claims) &&
+      entry.claims > 0,
+  );
+
+/** What keeps an automatic run from publishing these new and changed articles with this fact check, as lines to print; none when nothing does. */
+export function articleFindings(touched, factCheck) {
+  const candidates = automaticArticles(touched);
+  const one = candidates.length === 1 ? candidates[0] : null;
+  const others = touched.filter((change) => change !== one);
+  const out = [];
+  if (candidates.length === 0) out.push('there is no new article');
+  if (others.length) {
+    out.push(`an automatic run publishes exactly one new article${one ? `, here ${one.id}` : ''}; the others have to be published by hand first:`);
+    out.push(...others.map((change) => `  ${change.action === 'new' ? 'new    ' : 'changed'} ${change.id}`));
+  }
+  if (one && !hasTopic(one)) out.push(`${one.id} has no "topic": it is not an article of an automatic run`);
+  for (const { id } of candidates) {
+    if (!factChecked(factCheck, id)) out.push(`${id} has no complete fact check: --fact-check needs an entry with this "id", "by", "date" (YYYY-MM-DD), "claims" (more than 0) and "result"`);
+  }
+  return out;
+}
+
+/** The paths in the output of "git status --porcelain -z"; of a renamed file both names. */
+export function changedPaths(output) {
+  const out = [];
+  const fields = output.split('\0');
+  for (let at = 0; at < fields.length; at += 1) {
+    if (!fields[at]) continue;
+    const state = fields[at].slice(0, 2);
+    out.push(fields[at].slice(3));
+    // The next field is the name before; after a copy that file is still as it was.
+    if (/[RC]/.test(state)) {
+      at += 1;
+      if (state.includes('R')) out.push(fields[at]);
+    }
+  }
+  return out;
+}
+
+/** What is uncommitted besides these articles and the data files, as lines to print. `output` is null when git failed. */
+export function workingCopyFindings(output, ids) {
+  if (output === null) return ['git cannot tell what is uncommitted in the working copy'];
+  const others = changedPaths(output).filter((path) => !DATA_FILES.includes(path) && !ids.some((id) => path.startsWith(`${CONTENT}/${id}/`)));
+  return others.length ? ['the working copy has other uncommitted changes, which would go online with the article:', ...listing(others)] : [];
+}
+
+/** The commit of the last publication in the text of publish-log.jsonl, or null when that line has none. */
+export function publishedCommit(text) {
+  let commit = null;
+  for (const line of text.split('\n')) {
+    try {
+      const entry = JSON.parse(line);
+      if (entry?.result === 'published') commit = entry.commit;
+    } catch {
+      // An empty line, or one that is not JSON: not a publication.
+    }
+  }
+  return typeof commit === 'string' && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(commit) ? commit : null;
+}
+
+/** What was committed to the site since the last publication, as lines to print. `output` is that of "git diff --name-only -z", null when git failed. */
+export function siteFindings(commit, output) {
+  if (commit === null) return ['the last publication in publish-log.jsonl has no commit, so what changed in the site since then is unknown: publish by hand first'];
+  if (output === null) return [`git cannot compare the last publication (commit ${commit}) with HEAD: publish by hand first`];
+  const paths = output.split('\0').filter(Boolean);
+  return paths.length ? [`site files changed since the last publication (commit ${commit.slice(0, 12)}); they have to be published by hand first:`, ...listing(paths)] : [];
+}
+
+/** The findings about this repository: the working copy, and the site files since the last publication. */
+function repositoryFindings(logFile, ids) {
+  const commit = publishedCommit(existsSync(logFile) ? readFileSync(logFile, 'utf8') : '');
+  return [
+    ...workingCopyFindings(git('status', '--porcelain', '-z', '--untracked-files=all', '--', ...SITE_PATHS), ids),
+    // Without renames both the old and the new name are listed.
+    ...siteFindings(commit, commit && git('diff', '--name-only', '-z', '--no-renames', commit, 'HEAD', '--', ...SITE_PATHS, `:(exclude)${CONTENT}`)),
+  ];
+}
+
 /** Runs deploy.sh, showing what it prints, and returns its status and the name of the release. */
 function deploy() {
   return new Promise((done) => {
@@ -324,7 +455,7 @@ async function main() {
     }
   }
 
-  const { rehearsal, records, submits } = effectsOf(dir);
+  const { rehearsal, ownContent, records, submits } = effectsOf(dir);
   const today = localDay();
   const logFile = join(dir, 'publish-log.jsonl');
   const scheduleFile = join(dir, 'schedule.json');
@@ -373,6 +504,20 @@ async function main() {
     process.exit(1);
   }
 
+  // An automatic run publishes its one article and nothing else.
+  if (auto) {
+    const findings = articleFindings(touched, factCheck);
+    if (ownContent && !rehearsal && !dryRun) findings.push('the content directory is not the one of this repository: an automatic run may only rehearse with it (ROAMKEY_DEPLOY_LOCAL)');
+    else if (ownContent) say('the working copy and the site files since the last publication are not looked at: the content directory is not the one of this repository');
+    else findings.push(...repositoryFindings(logFile, automaticArticles(touched).map(({ id }) => id)));
+    if (findings.length) {
+      say('not ready, something else has to be settled first:');
+      for (const line of findings) say(`  ${line}`);
+      say("nothing was built, uploaded, submitted, written or counted. This is not a rejection: keep the article's files and tell the maintainer");
+      process.exit(NOT_READY);
+    }
+  }
+
   const stamps = touched.map((change) => ({ change, day: newUpdated(change, today) })).filter(({ day }) => day);
   const addresses = addressesOf(changes);
   const endpoint = endpointOf();
@@ -401,7 +546,8 @@ async function main() {
     }
   }
 
-  // 3. Build, check, upload.
+  // 3. Build, check, upload. The commit is asked before: one made during the build may not be in it.
+  const commit = git('rev-parse', '--verify', 'HEAD')?.trim() || null;
   const deployed = await deploy();
   if (deployed.status !== 0 && deployed.status !== 3) {
     say(`the upload did not happen (deploy.sh ended with status ${deployed.status}${deployed.error ? `: ${deployed.error}` : ''}); the site is unchanged and nothing was recorded as published`);
@@ -438,7 +584,7 @@ async function main() {
       };
     }
     writeState(dir, after);
-    log({ time: new Date().toISOString(), release: deployed.release, articles: listed, check, factCheck, notify: notified, result: 'published', reason: null });
+    log({ time: new Date().toISOString(), release: deployed.release, commit, articles: listed, check, factCheck, notify: notified, result: 'published', reason: null });
 
     // An automatic article that made it: the count starts again, its topic is done.
     if (existsSync(scheduleFile)) {

@@ -1,7 +1,9 @@
 // Tests for the parts of scripts/publish.mjs that decide without publishing:
 // which directory counts as the real content directory, whether an automatic
 // run may go on (schedule.json), which topic it writes about (topics.json),
-// and what a "rejected" line records. Run with: pnpm --dir website test
+// what it needs before it publishes (one article, its fact check, nothing else
+// unpublished), and what a "rejected" line records.
+// Run with: pnpm --dir website test
 //
 // Everything happens in temporary directories. The command is only started
 // with --auto-next, --dry-run, --record-rejected, or with a schedule that is
@@ -16,7 +18,22 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { checkContent } from '../scripts/content-check.mjs';
-import { NO_TOPICS, PAUSED, autoNext, automaticGate, effectsOf, rejectedArticle, sameDirectory } from '../scripts/publish.mjs';
+import {
+  NO_TOPICS,
+  NOT_READY,
+  PAUSED,
+  articleFindings,
+  autoNext,
+  automaticArticles,
+  automaticGate,
+  changedPaths,
+  effectsOf,
+  publishedCommit,
+  rejectedArticle,
+  sameDirectory,
+  siteFindings,
+  workingCopyFindings,
+} from '../scripts/publish.mjs';
 
 const website = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(website, 'scripts', 'publish.mjs');
@@ -69,6 +86,15 @@ function content({ schedule = ON, topics = TOPICS, articles = { 'blog/hello': ar
 const read = (dir, name) => readFileSync(join(dir, name), 'utf8');
 const json = (dir, name) => JSON.parse(read(dir, name));
 const lines = (dir) => (existsSync(join(dir, 'publish-log.jsonl')) ? read(dir, 'publish-log.jsonl').trim().split('\n').map((line) => JSON.parse(line)) : []);
+
+/** An article written by an automatic run, a complete entry of its fact check, and a file with such entries. */
+const written = article('Hello', 'RoamKey 0.19.0 is the first public version.').replace('languages:', 'topic: t3\nlanguages:');
+const fact = (id, more = {}) => ({ id, by: 'independent agent', date: '2026-12-24', claims: 3, result: 'confirmed', ...more });
+function factFile(entries) {
+  const file = join(temp(), 'fact-check.json');
+  writeFileSync(file, JSON.stringify(entries));
+  return file;
+}
 
 /** The text and the time of the last change of every file directly in the directory's data set. */
 const snapshot = (dir) =>
@@ -236,14 +262,124 @@ test('the command: --auto refuses to publish while the schedule is off', () => {
 });
 
 test('the command: --auto goes on while the schedule is on, and without it the schedule is not asked', () => {
-  const on = command(content(), '--auto', '--dry-run');
+  const dir = content({ articles: { 'blog/hello': written } });
+  const on = command(dir, '--auto', '--dry-run', '--fact-check', factFile([fact('blog/hello')]));
   assert.equal(on.status, 0, on.stdout + on.stderr);
+  assert.match(on.stdout, /publish: the working copy and the site files since the last publication are not looked at: the content directory is not the one of this repository/);
   assert.match(on.stdout, /publish: dry run: the check passed/);
 
   // By hand: a schedule that is off stops nothing.
   const byHand = command(content({ schedule: OFF }), '--dry-run');
   assert.equal(byHand.status, 0, byHand.stdout + byHand.stderr);
   assert.match(byHand.stdout, /publish: dry run: the check passed/);
+});
+
+// ------------------------------------------- what an automatic run needs
+
+const change = (id, action, topicId) => ({ id, action, data: topicId ? { topic: topicId } : {} });
+
+test('an automatic run publishes exactly one new article with a topic', () => {
+  const one = change('guides/one', 'new', 't3');
+  assert.deepEqual(articleFindings([one], [fact('guides/one')]), []);
+  assert.deepEqual(articleFindings([], []), ['there is no new article']);
+
+  // Whatever else is new or changed is named; the article with the topic is the one that is meant.
+  const others = articleFindings([change('docs/by-hand', 'new'), one, change('compare/old', 'updated', 't1')], [fact('guides/one')]);
+  assert.deepEqual(others, ['an automatic run publishes exactly one new article, here guides/one; the others have to be published by hand first:', '  new     docs/by-hand', '  changed compare/old']);
+
+  const two = [one, change('guides/two', 'new', 't4')];
+  assert.deepEqual(automaticArticles(two).map(({ id }) => id), ['guides/one', 'guides/two']);
+  assert.deepEqual(articleFindings(two, two.map(({ id }) => fact(id))), ['an automatic run publishes exactly one new article; the others have to be published by hand first:', '  new     guides/one', '  new     guides/two']);
+
+  assert.deepEqual(articleFindings([change('guides/one', 'new')], [fact('guides/one')]), ['guides/one has no "topic": it is not an article of an automatic run']);
+  assert.deepEqual(articleFindings([change('guides/one', 'updated', 't3')], [fact('guides/one')]), ['there is no new article', 'an automatic run publishes exactly one new article; the others have to be published by hand first:', '  changed guides/one']);
+});
+
+test('an automatic run needs a complete fact check of its article', () => {
+  const touched = [change('guides/one', 'new', 't3')];
+  const incomplete = [
+    [],
+    [fact('guides/one-more')],
+    ...[{ by: ' ' }, { by: undefined }, { result: '' }, { date: undefined }, { date: '24.12.2026' }, { claims: 0 }, { claims: 1.5 }, { claims: '3' }, { claims: undefined }].map((more) => [fact('guides/one', more)]),
+  ];
+  for (const factCheck of incomplete) {
+    const findings = articleFindings(touched, factCheck);
+    assert.equal(findings.length, 1, JSON.stringify(factCheck));
+    assert.match(findings[0], /^guides\/one has no complete fact check: --fact-check needs an entry/);
+  }
+  assert.deepEqual(articleFindings(touched, [fact('guides/other', { claims: 0 }), fact('guides/one')]), []);
+});
+
+/** The output of "git status --porcelain -z". */
+const status = (...fields) => fields.map((field) => `${field}\0`).join('');
+
+test('the paths of git status: non-ASCII names, spaces, and both names of a renamed file', () => {
+  assert.deepEqual(changedPaths(''), []);
+  assert.deepEqual(changedPaths(status(' M website/src/a.astro', '?? website/content/guides/你好 世界.md', 'D  website/b')), ['website/src/a.astro', 'website/content/guides/你好 世界.md', 'website/b']);
+  assert.deepEqual(changedPaths(status('R  website/new é.md', 'website/old "é".md', ' M website/c')), ['website/new é.md', 'website/old "é".md', 'website/c']);
+  // The origin of a copy did not change.
+  assert.deepEqual(changedPaths(status('C  website/copy.md', 'website/origin.md', ' M website/c')), ['website/copy.md', 'website/c']);
+});
+
+test('the working copy may differ by the files of the article and the data files, and by nothing else', () => {
+  const ids = ['guides/one'];
+  const own = ['?? website/content/guides/one/en.md', '?? website/content/guides/one/zh-hans.md'];
+  const data = ['topics.json', 'published.json', 'publish-log.jsonl', 'schedule.json'].map((name) => ` M website/content/${name}`);
+  assert.deepEqual(workingCopyFindings('', ids), []);
+  assert.deepEqual(workingCopyFindings(status(...own, ...data), ids), []);
+
+  const others = [
+    'website/content/guides/one-more/en.md', // begins like the article
+    'website/content/guides/one.md',
+    'website/content/facts.json',
+    'website/content/guides/topics.json',
+    'website/src/pages/index.astro',
+    'docs/tour/wallpapers/壁纸.svg',
+  ];
+  for (const path of others) {
+    assert.deepEqual(workingCopyFindings(status(...own, ` M ${path}`), ids), ['the working copy has other uncommitted changes, which would go online with the article:', `  ${path}`]);
+  }
+  // A file moved into the article is missing where it was.
+  assert.deepEqual(workingCopyFindings(status('R  website/content/guides/one/en.md', 'website/content/blog/old/en.md'), ids).slice(1), ['  website/content/blog/old/en.md']);
+
+  // Ten paths are listed, and git that fails is a finding too.
+  const many = workingCopyFindings(status(...Array.from({ length: 12 }, (_, at) => `?? website/src/${at}`)), ids);
+  assert.equal(many.length, 12);
+  assert.equal(many.at(-1), '  and 2 more');
+  assert.equal(workingCopyFindings(null, ids).length, 1);
+});
+
+test('the site files since the last publication: its commit, and what changed', () => {
+  const [a, b] = ['a'.repeat(40), 'b'.repeat(40)];
+  const logged = (...entries) => entries.map((entry) => `${JSON.stringify(entry)}\n`).join('');
+  assert.equal(publishedCommit(logged({ result: 'published', commit: a }, { result: 'published', commit: b }, { result: 'rejected' })), b);
+  // The last publication counts, also when only an earlier one has a commit.
+  assert.equal(publishedCommit(logged({ result: 'published', commit: a }, { result: 'published' })), null);
+  for (const commit of [null, '', 'HEAD', '--output=x', a.slice(0, 12)]) assert.equal(publishedCommit(logged({ result: 'published', commit })), null, String(commit));
+  assert.equal(publishedCommit(''), null);
+  assert.equal(publishedCommit(`${logged({ result: 'published', commit: a })}not JSON\n`), a);
+
+  assert.deepEqual(siteFindings(a, ''), []);
+  assert.deepEqual(siteFindings(a, 'website/src/é.astro\0docs/assets/tour/x.webp\0'), ['site files changed since the last publication (commit aaaaaaaaaaaa); they have to be published by hand first:', '  website/src/é.astro', '  docs/assets/tour/x.webp']);
+  assert.match(siteFindings(null, null)[0], /has no commit.*publish by hand first$/);
+  assert.match(siteFindings(a, null)[0], /^git cannot compare .*publish by hand first$/);
+});
+
+test('the command: --auto that is not ready names everything, ends with status 4 and writes and counts nothing', () => {
+  for (const args of [['--auto'], ['--auto', '--dry-run']]) {
+    const dir = content({ articles: { 'blog/hello': written, 'blog/by-hand': article('By hand', 'Somebody else is writing this one.') } });
+    const before = snapshot(dir);
+    const result = command(dir, ...args);
+    assert.equal(result.status, NOT_READY, result.stdout + result.stderr);
+    assert.match(result.stdout, /not ready, something else has to be settled first:\n.*here blog\/hello; the others.*\n.*new {5}blog\/by-hand\n.*blog\/hello has no complete fact check/);
+    assert.match(result.stdout, /nothing was built, uploaded, submitted, written or counted\. This is not a rejection: keep the article's files and tell the maintainer\n$/);
+    assert.deepEqual(snapshot(dir), before);
+  }
+  assert.equal(NOT_READY, 4);
+
+  // The schedule and the check come first.
+  assert.equal(command(content({ schedule: OFF, articles: REFUSED }), '--auto', '--dry-run').status, PAUSED);
+  assert.equal(command(content({ articles: REFUSED }), '--auto', '--dry-run').status, 1);
 });
 
 // ------------------------------------------------------ a rejected article

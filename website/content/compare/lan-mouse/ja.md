@@ -25,13 +25,13 @@ RoamKeyとLan Mouseは、根を同じくしています。RoamKeyはMousehopを�
 | クリップボードとファイル | プレーンテキスト（1回のコピーにつき4 KiBまで）。macOSとWindowsでのファイルとフォルダ（Windowsでは新機能でさらなる検証が必要、Linuxはまだ非対応）。画像とリッチテキストは同期されません。 | クリップボードにはまだ対応していません。READMEのロードマップでは、「Clipboard support」が未完了の項目です[^lmreadme]。ファイル転送：未確認。READMEには記載がありません。 |
 | 暗号化 | 常にオン：キーボードとマウスの入力はDTLS、ファイルはTLS。 | すべてのネットワーク通信が、WebRTC.rsのDTLS実装で暗号化されています[^lmreadme]。 |
 | セットアップ | キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックします。ほかのPCは自動的に見つかるので、それぞれで**許可**をクリックします。タイルはどの側へも、何台でもドラッグできます。IPアドレスでPCを追加するのは、代替手段です。 | 画面で**Add**をクリックし、相手のPCのホスト名を入力します。受ける側のPCがフィンガープリントを承認します。設定ファイル`$XDG_CONFIG_HOME/lan-mouse/config.toml`には、左、右、上、下の位置があります。コマンドラインインターフェースと、バックグラウンドモード`lan-mouse daemon`があります。UDPポート4242（または選んだポート）を、ファイアウォールで開く必要があります[^lmreadme]。自動検出：未確認。 |
-| メンテナンス | バージョン0.19.0は2026-12-22にリリースされた、最初の公開リリースです。 | 2026-12-24 15:23 UTCの時点で、GitHubの最新のリリースはv0.11.0で、2026-06-12に公開されました[^lmlatest]。その前のv0.10.0は2024-11-07です[^lmreleases]。リポジトリにはタグv0.12.0もあり[^lmtags]、2026-12-24 12:48 UTCのコミット（メッセージは「chore: Release」）に付いています[^lmcommits]。crates.ioでは、0.12.0が最新の安定版として表示されていました[^lmcrates]。その時点で、GitHubのリリースの一覧には、v0.12.0は含まれていませんでした[^lmreleases]。リポジトリはアーカイブされておらず、最後のプッシュは2026-12-24です[^lmrepo]。 |
+| メンテナンス | バージョン0.19.0は2026-12-22にリリースされた、最初の公開リリースです。 | 最新のリリースはv0.12.0で、2026-12-24に公開されました[^lmlatest]。その前の安定版v0.11.0は2026-06-12です[^lmreleases]。リポジトリはアーカイブされておらず、最後のプッシュは2026-12-24です[^lmrepo]。 |
 
 ## Lan Mouseのほうが向いている場合
 
-- **Linux用のパッケージがほしい。** Lan Mouseは、Archの公式リポジトリ、nixpkgs、Fedora用のTerraリポジトリにあり、Windowsではwingetでインストールできます[^lmreadme]。RoamKeyには、Linux用のパッケージがまだなく、ソースからビルドします。
+- **Linux用のパッケージがほしい。** Lan Mouseは、Archの公式リポジトリ、nixpkgs、Fedora用のTerraリポジトリにあり、Windowsではwingetでインストールできます[^lmreadme]。v0.12.0のファイルには、`.deb`パッケージとAppImageが含まれています[^lmlatest]。RoamKeyには、Linux用のパッケージがまだなく、ソースからビルドします。
 - **Linuxが主なOSである。** Lan Mouseは、多くのLinuxのデスクトップ、とくにSwayやHyprlandのようなwlrootsベースのコンポジターに対応しており、READMEにはsystemdサービスが説明されています[^lmreadme]。RoamKeyも同じデスクトップを挙げていますが、新しい部分には制限があります。Linuxではファイルのコピーにまだ対応しておらず、複数のPCの配置もLinuxでは検証していません。
-- **元のプロジェクトを使いたい。** Lan Mouseは、このコードの出発点で、リポジトリには、確認した日のコミットに、新しいタグv0.12.0があります[^lmtags][^lmcommits]。RoamKeyは、その仕事のおかげで存在しています。
+- **元のプロジェクトを使いたい。** Lan Mouseは、このコードの出発点で、最新のリリースv0.12.0は、確認した日に公開されました[^lmlatest]。RoamKeyは、その仕事のおかげで存在しています。
 - **共有のクリップボードが不要。** ポインタの移動と入力だけがほしいなら、Lan Mouseは、すべての通信を暗号化したうえで、それを実現します[^lmreadme]。
 
 ## RoamKeyのほうが向いている場合
@@ -57,7 +57,4 @@ RoamKeyは独自のポートを使い、既定は4252です。入力にはUDP、
 [^lmcargo]: Lan Mouseのリポジトリ、`Cargo.toml`、<https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>。
 [^lmlatest]: GitHubのインターフェース、Lan Mouseの最新のリリース、<https://api.github.com/repos/feschber/lan-mouse/releases/latest>。
 [^lmreleases]: GitHubのインターフェース、Lan Mouseのリリース、<https://api.github.com/repos/feschber/lan-mouse/releases>。
-[^lmtags]: GitHubのインターフェース、Lan Mouseのタグ、<https://api.github.com/repos/feschber/lan-mouse/tags>。
-[^lmcommits]: GitHubのインターフェース、Lan Mouseのコミット、<https://api.github.com/repos/feschber/lan-mouse/commits>。
-[^lmcrates]: crates.ioのインターフェース、クレートlan-mouse、<https://crates.io/api/v1/crates/lan-mouse>。
 [^lmrepo]: GitHubのインターフェース、Lan Mouseのリポジトリ、<https://api.github.com/repos/feschber/lan-mouse>。

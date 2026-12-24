@@ -25,13 +25,13 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 | 剪貼簿與檔案 | 單次最多 4 KiB 的純文字。macOS 和 Windows 上的檔案和資料夾（Windows 上是新功能，還需要更多測試；Linux 尚未支援）。圖片和格式化文字不會同步。 | 尚不支援剪貼簿："Clipboard support" 是 README 路線圖上尚未完成的項目[^lmreadme]。檔案傳輸：尚未查證；README 沒有提到。 |
 | 加密 | 一律開啟：鍵盤和滑鼠操作使用 DTLS，檔案使用 TLS。 | 所有網路流量都經過加密，使用 WebRTC.rs 的 DTLS 實作[^lmreadme]。 |
 | 設定 | 在接著鍵盤和滑鼠的電腦上點選**設為主控端**。其他電腦會自己被找到；對每一台點選**允許**。把圖塊拖到任何一側，數量不限。以 IP 位址新增電腦是備用方式。 | 在介面中點選 **Add**，輸入另一台電腦的主機名稱；接收的電腦授權指紋。設定檔 `$XDG_CONFIG_HOME/lan-mouse/config.toml` 有左、右、上、下四個位置。有命令列介面和背景模式 `lan-mouse daemon`。防火牆必須開放 UDP 連接埠 4242，或你選擇的連接埠[^lmreadme]。自動探索：尚未查證。 |
-| 維護 | 0.19.0 版於 2026-12-22 發布，是第一個公開版本。 | 在 2026-12-24 的 15:23 UTC，GitHub 上的最新版本是 v0.11.0，發布於 2026-06-12[^lmlatest]；再之前的 v0.10.0 則是 2024-11-07 的版本[^lmreleases]。儲存庫還有一個標籤 v0.12.0[^lmtags]，它位於一個 2026-12-24、12:48 UTC 的提交上，提交訊息是 "chore: Release"[^lmcommits]，而 crates.io 顯示 0.12.0 是最新的穩定版本[^lmcrates]。當時 GitHub 上的版本清單中沒有 v0.12.0[^lmreleases]。儲存庫沒有封存，最後一次推送是 2026-12-24[^lmrepo]。 |
+| 維護 | 0.19.0 版於 2026-12-22 發布，是第一個公開版本。 | 最新版本是 v0.12.0，發布於 2026-12-24[^lmlatest]；它之前的穩定版本 v0.11.0 是 2026-06-12 的版本[^lmreleases]。儲存庫沒有封存，最後一次推送是 2026-12-24[^lmrepo]。 |
 
 ## 什麼時候 Lan Mouse 是更好的選擇
 
-- **你想要 Linux 的套件。** Lan Mouse 在 Arch 的官方儲存庫、nixpkgs 和 Fedora 的 Terra 儲存庫中都有，在 Windows 上也可以用 winget 安裝[^lmreadme]。漫鍵目前還沒有 Linux 套件，需從原始碼建置。
+- **你想要 Linux 的套件。** Lan Mouse 在 Arch 的官方儲存庫、nixpkgs 和 Fedora 的 Terra 儲存庫中都有，在 Windows 上也可以用 winget 安裝[^lmreadme]。v0.12.0 的檔案包含 `.deb` 套件和 AppImage[^lmlatest]。漫鍵目前還沒有 Linux 套件，需從原始碼建置。
 - **Linux 是你的主要系統。** Lan Mouse 涵蓋許多 Linux 桌面環境，特別是 Sway 和 Hyprland 這類以 wlroots 為基礎的合成器，它的 README 也說明了 systemd 服務[^lmreadme]。漫鍵列出相同的桌面環境，但它較新的部分在那裡有限制：Linux 尚未支援複製檔案，排列多台電腦也尚未在 Linux 上測試。
-- **你想要原始專案。** Lan Mouse 是這份程式碼的起點，而且它的儲存庫在我們查證的當天，有一個新標籤 v0.12.0，位於當天的一個提交上[^lmtags][^lmcommits]。漫鍵的存在，要歸功於那些成果。
+- **你想要原始專案。** Lan Mouse 是這份程式碼的起點，而且它的最新版本 v0.12.0 就發布於我們查證的當天[^lmlatest]。漫鍵的存在，要歸功於那些成果。
 - **你不需要共用剪貼簿。** 如果你只想移動游標和打字，Lan Mouse 做得到，而且所有流量都經過加密[^lmreadme]。
 
 ## 什麼時候漫鍵是更好的選擇
@@ -57,7 +57,4 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 [^lmcargo]: Lan Mouse 儲存庫，`Cargo.toml`，<https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>。
 [^lmlatest]: GitHub 介面，Lan Mouse 的最新版本，<https://api.github.com/repos/feschber/lan-mouse/releases/latest>。
 [^lmreleases]: GitHub 介面，Lan Mouse 的版本，<https://api.github.com/repos/feschber/lan-mouse/releases>。
-[^lmtags]: GitHub 介面，Lan Mouse 的標籤，<https://api.github.com/repos/feschber/lan-mouse/tags>。
-[^lmcommits]: GitHub 介面，Lan Mouse 的提交，<https://api.github.com/repos/feschber/lan-mouse/commits>。
-[^lmcrates]: crates.io 介面，crate lan-mouse，<https://crates.io/api/v1/crates/lan-mouse>。
 [^lmrepo]: GitHub 介面，Lan Mouse 儲存庫，<https://api.github.com/repos/feschber/lan-mouse>。

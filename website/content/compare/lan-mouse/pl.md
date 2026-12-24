@@ -25,13 +25,13 @@ Oba są wolnym oprogramowaniem na licencji GPL w wersji 3[^lmlicense]. Oba szyfr
 | Schowek i pliki | Zwykły tekst do 4 KiB na jedno skopiowanie. Pliki i foldery na macOS i Windows (w Windows nowe, wymaga dalszych testów; na Linuksie jeszcze nie). Obrazy i tekst sformatowany nie są synchronizowane. | Schowek nie jest jeszcze obsługiwany: „Clipboard support” to otwarta pozycja planu rozwoju w README[^lmreadme]. Przesyłanie plików: Niezweryfikowane; README o tym nie wspomina. |
 | Szyfrowanie | Zawsze włączone: DTLS dla danych z klawiatury i myszy, TLS dla plików. | Cały ruch sieciowy jest szyfrowany, za pomocą implementacji DTLS z WebRTC.rs[^lmreadme]. |
 | Konfiguracja | Kliknij **Ustaw jako komputer główny** na komputerze z klawiaturą i myszą. Pozostałe są znajdowane same; kliknij **Zezwól** na każdym. Przeciągaj kafelki na dowolną stronę, w dowolnej liczbie. Dodanie komputera po adresie IP to rozwiązanie awaryjne. | W interfejsie kliknij **Add** i wpisz nazwę w sieci drugiego komputera; komputer odbierający autoryzuje odcisk. Plik konfiguracji, `$XDG_CONFIG_HOME/lan-mouse/config.toml`, ma położenia: lewo, prawo, góra i dół. Jest interfejs wiersza poleceń i tryb w tle, `lan-mouse daemon`. Port UDP 4242 lub wybrany przez Ciebie musi być otwarty w zaporze[^lmreadme]. Automatyczne wykrywanie: Niezweryfikowane. |
-| Utrzymanie | Wersja 0.19.0, wydana 2026-12-22, jest pierwszym publicznym wydaniem. | 2026-12-24 o 15:23 UTC najnowszym wydaniem na GitHubie było v0.11.0, opublikowane 2026-06-12[^lmlatest]; poprzednie, v0.10.0, pochodzi z 2024-11-07[^lmreleases]. Repozytorium ma też tag v0.12.0[^lmtags], na commicie z 2026-12-24, 12:48 UTC, z komunikatem „chore: Release”[^lmcommits], a crates.io pokazywało 0.12.0 jako najnowszą stabilną wersję[^lmcrates]. W tym czasie lista wydań na GitHubie nie zawierała v0.12.0[^lmreleases]. Repozytorium nie jest zarchiwizowane, a ostatnia zmiana w nim pochodzi z 2026-12-24[^lmrepo]. |
+| Utrzymanie | Wersja 0.19.0, wydana 2026-12-22, jest pierwszym publicznym wydaniem. | Najnowszym wydaniem jest v0.12.0, opublikowane 2026-12-24[^lmlatest]; poprzednie wydanie stabilne, v0.11.0, pochodzi z 2026-06-12[^lmreleases]. Repozytorium nie jest zarchiwizowane, a ostatnia zmiana w nim pochodzi z 2026-12-24[^lmrepo]. |
 
 ## Kiedy lepszy jest Lan Mouse
 
-- **Chcesz pakiet dla Linuksa.** Lan Mouse jest w oficjalnym repozytorium Arch, w nixpkgs i w repozytorium Terra dla Fedory, a w Windows można go zainstalować przez winget[^lmreadme]. RoamKey nie ma jeszcze pakietu dla Linuksa i buduje się go ze źródeł.
+- **Chcesz pakiet dla Linuksa.** Lan Mouse jest w oficjalnym repozytorium Arch, w nixpkgs i w repozytorium Terra dla Fedory, a w Windows można go zainstalować przez winget[^lmreadme]. Pliki v0.12.0 zawierają pakiety `.deb` i AppImage[^lmlatest]. RoamKey nie ma jeszcze pakietu dla Linuksa i buduje się go ze źródeł.
 - **Linux to Twój główny system.** Lan Mouse obejmuje wiele środowisk graficznych Linuksa, w szczególności kompozytory oparte na wlroots, takie jak Sway i Hyprland, a jego README opisuje usługę systemd[^lmreadme]. RoamKey wymienia te same środowiska, ale jego nowsze elementy mają tam ograniczenia: kopiowanie plików nie jest jeszcze obsługiwane na Linuksie, a układanie kilku komputerów nie zostało na nim przetestowane.
-- **Chcesz oryginalnego projektu.** Lan Mouse to miejsce, w którym ten kod się zaczął, a jego repozytorium ma nowy tag, v0.12.0, na commicie z dnia naszego sprawdzenia[^lmtags][^lmcommits]. RoamKey istnieje dzięki tej pracy.
+- **Chcesz oryginalnego projektu.** Lan Mouse to miejsce, w którym ten kod się zaczął, a jego najnowsze wydanie, v0.12.0, zostało opublikowane w dniu naszego sprawdzenia[^lmlatest]. RoamKey istnieje dzięki tej pracy.
 - **Nie potrzebujesz wspólnego schowka.** Jeśli chcesz tylko przesuwać wskaźnik i pisać, Lan Mouse to robi, szyfrując cały ruch[^lmreadme].
 
 ## Kiedy lepszy jest RoamKey
@@ -57,7 +57,4 @@ RoamKey używa własnego portu, domyślnie 4252: UDP dla danych wejściowych i t
 [^lmcargo]: Repozytorium Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.
 [^lmlatest]: Interfejs GitHub, najnowsze wydanie Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases/latest>.
 [^lmreleases]: Interfejs GitHub, wydania Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/releases>.
-[^lmtags]: Interfejs GitHub, tagi Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/tags>.
-[^lmcommits]: Interfejs GitHub, commity Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse/commits>.
-[^lmcrates]: Interfejs crates.io, crate lan-mouse, <https://crates.io/api/v1/crates/lan-mouse>.
 [^lmrepo]: Interfejs GitHub, repozytorium Lan Mouse, <https://api.github.com/repos/feschber/lan-mouse>.
