@@ -3,7 +3,7 @@ title: RoamKey settings and how to change the language
 description: Where each setting is in the Settings window, how to switch the interface between its 18 languages, and what the translations do not cover.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The title of this page about settings and language, next to the RoamKey logo on a dark background
 product: 0.19.2
 order: 8

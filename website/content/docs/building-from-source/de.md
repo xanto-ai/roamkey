@@ -3,7 +3,7 @@ title: RoamKey unter Linux, macOS und Windows aus dem Quellcode bauen
 description: Welche Pakete RoamKey auf jedem System braucht, mit welchen Befehlen Sie es mit cargo oder nix kompilieren und installieren und wie Sie mit weniger Backends bauen.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Der Titel dieser Seite über das Bauen aus dem Quellcode neben dem RoamKey-Logo auf dunklem Hintergrund
 product: 0.19.2
 order: 14

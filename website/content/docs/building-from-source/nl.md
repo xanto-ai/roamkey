@@ -3,7 +3,7 @@ title: RoamKey bouwen vanuit de broncode op Linux, macOS en Windows
 description: De pakketten die RoamKey op elk systeem nodig heeft, de opdrachten waarmee je het met cargo of nix compileert en installeert, en hoe je met minder backends bouwt.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van deze pagina over bouwen vanuit de broncode, naast het RoamKey-logo op een donkere achtergrond
 product: 0.19.2
 order: 14

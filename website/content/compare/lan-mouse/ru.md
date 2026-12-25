@@ -3,7 +3,7 @@ title: Сравнение RoamKey и Lan Mouse
 description: RoamKey — изменённая версия Mousehop, ответвления Lan Mouse. Что у этих программ общего, чем они отличаются и какая подходит для какого стола.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Заголовок этого сравнения рядом с логотипом RoamKey
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

@@ -3,7 +3,7 @@ title: 漫鍵的設定，以及如何更改語言
 description: 設定視窗中每項設定的位置、如何在 18 種介面語言之間切換，以及翻譯沒有涵蓋的部分。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這一頁關於設定與語言的標題，旁邊是深色背景上的漫鍵標誌
 product: 0.19.2
 order: 8

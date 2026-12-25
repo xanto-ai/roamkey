@@ -3,7 +3,7 @@ title: RoamKey ayarları ve dil nasıl değiştirilir
 description: Ayarlar penceresinde her ayarın nerede olduğu, arayüzün 18 dil arasında nasıl değiştirileceği ve çevirilerin neleri kapsamadığı.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Ayarlar ve dille ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
 product: 0.19.2
 order: 8

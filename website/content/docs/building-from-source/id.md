@@ -3,7 +3,7 @@ title: Build RoamKey dari kode sumber di Linux, macOS, dan Windows
 description: Paket yang dibutuhkan RoamKey di setiap sistem, perintah untuk mengompilasi dan menginstalnya dengan cargo atau nix, serta cara build dengan lebih sedikit backend.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul halaman tentang build dari kode sumber ini, di samping logo RoamKey dengan latar gelap
 product: 0.19.2
 order: 14

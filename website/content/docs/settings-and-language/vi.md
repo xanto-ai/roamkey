@@ -3,7 +3,7 @@ title: "Cài đặt RoamKey và cách đổi ngôn ngữ"
 description: "Mỗi thiết lập nằm ở đâu trong cửa sổ Cài đặt, cách chuyển giao diện giữa 18 ngôn ngữ, và những gì bản dịch chưa bao phủ."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về cài đặt và ngôn ngữ, cạnh logo RoamKey trên nền tối"
 product: 0.19.2
 order: 8

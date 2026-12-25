@@ -3,7 +3,7 @@ title: RoamKeyとLan Mouseの比較
 description: RoamKeyはLan Mouseのフォークであるmousehopを改変したものです。2つのプログラムの共通点と違い、どんな机にどちらが向いているかを説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: この比較のタイトルと、RoamKeyのロゴ
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

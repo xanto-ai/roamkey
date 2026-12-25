@@ -3,7 +3,7 @@ title: "Dựng RoamKey từ mã nguồn trên Linux, macOS và Windows"
 description: "Các gói RoamKey cần trên từng hệ điều hành, các lệnh biên dịch và cài đặt bằng cargo hoặc nix, và cách dựng với ít backend hơn."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về việc dựng từ mã nguồn, cạnh logo RoamKey trên nền tối"
 product: 0.19.2
 order: 14

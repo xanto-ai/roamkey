@@ -3,7 +3,7 @@ title: RoamKey’i Linux, macOS ve Windows’ta kaynaktan derleme
 description: RoamKey’in her sistemde ihtiyaç duyduğu paketler, onu cargo veya nix ile derleyip kuran komutlar ve daha az arka uçla nasıl derlenir.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Kaynaktan derlemeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
 product: 0.19.2
 order: 14

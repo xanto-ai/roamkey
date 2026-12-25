@@ -3,7 +3,7 @@ title: Compilare RoamKey dal codice sorgente su Linux, macOS e Windows
 description: I pacchetti di cui RoamKey ha bisogno su ogni sistema, i comandi che lo compilano e lo installano con cargo o nix e come compilare con meno backend.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Il titolo di questa pagina sulla compilazione dal codice sorgente, accanto al logo di RoamKey su sfondo scuro
 product: 0.19.2
 order: 14

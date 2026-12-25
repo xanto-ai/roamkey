@@ -3,7 +3,7 @@ title: 在 Linux、macOS 和 Windows 上從原始碼建置漫鍵
 description: 漫鍵在各系統上需要的套件、用 cargo 或 nix 編譯與安裝的指令，以及如何只建置需要的後端。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這一頁關於從原始碼建置的標題，旁邊是深色背景上的漫鍵標誌
 product: 0.19.2
 order: 14

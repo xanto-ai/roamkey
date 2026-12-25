@@ -3,7 +3,7 @@ title: Configuración de RoamKey y cómo cambiar el idioma
 description: Dónde está cada ajuste en la ventana Configuración, cómo cambiar la interfaz entre sus 18 idiomas y qué no cubren las traducciones.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: El título de esta página sobre la configuración y el idioma, junto al logotipo de RoamKey sobre fondo oscuro
 product: 0.19.2
 order: 8

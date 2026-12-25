@@ -3,7 +3,7 @@ title: Linux・macOS・Windowsでソースからビルドする
 description: 各OSでRoamKeyのビルドに必要なパッケージ、cargoやnixでコンパイルしてインストールするコマンド、バックエンドを絞ってビルドする方法を説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: ソースからのビルドについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
 product: 0.19.2
 order: 14

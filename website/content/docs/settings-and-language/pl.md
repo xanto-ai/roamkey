@@ -3,7 +3,7 @@ title: Ustawienia RoamKey i zmiana języka
 description: Gdzie w oknie Ustawienia znajduje się każde ustawienie, jak przełączyć interfejs między 18 językami i czego tłumaczenia nie obejmują.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tej strony o ustawieniach i języku obok logo RoamKey na ciemnym tle
 product: 0.19.2
 order: 8

@@ -3,7 +3,7 @@ title: Compilar o RoamKey a partir do código-fonte no Linux, no macOS e no Wind
 description: Os pacotes de que o RoamKey precisa em cada sistema, os comandos que o compilam e instalam com cargo ou nix e como compilar com menos backends.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: O título desta página sobre compilar a partir do código-fonte, ao lado do logotipo do RoamKey sobre um fundo escuro
 product: 0.19.2
 order: 14

@@ -3,7 +3,7 @@ title: Les réglages de RoamKey et comment changer la langue
 description: Où se trouve chaque réglage dans la fenêtre Réglages, comment faire passer l’interface d’une de ses 18 langues à une autre, et ce que les traductions ne couvrent pas.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de cette page sur les réglages et la langue, à côté du logo RoamKey sur fond sombre
 product: 0.19.2
 order: 8

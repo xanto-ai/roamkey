@@ -3,7 +3,7 @@ title: Linux, macOS, Windows에서 소스로 RoamKey 빌드하기
 description: 시스템별로 RoamKey에 필요한 패키지, cargo나 nix로 컴파일하고 설치하는 명령, 백엔드를 줄여서 빌드하는 방법을 설명합니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 소스에서 빌드하는 방법을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
 product: 0.19.2
 order: 14

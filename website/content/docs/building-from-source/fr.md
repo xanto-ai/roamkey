@@ -3,7 +3,7 @@ title: Compiler RoamKey depuis les sources sous Linux, macOS et Windows
 description: Les paquets dont RoamKey a besoin sur chaque système, les commandes qui le compilent et l’installent avec cargo ou nix, et comment compiler avec moins de backends.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de cette page sur la compilation depuis les sources, à côté du logo RoamKey sur fond sombre
 product: 0.19.2
 order: 14

@@ -3,7 +3,7 @@ title: 在 Linux、macOS 和 Windows 上从源码构建漫键
 description: 各个系统上构建漫键所需的软件包，用 cargo 或 nix 编译和安装的命令，以及如何只构建需要的后端。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇从源码构建说明的标题，旁边是深色背景上的漫键图标
 product: 0.19.2
 order: 14

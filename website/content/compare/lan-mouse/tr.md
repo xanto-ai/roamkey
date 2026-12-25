@@ -3,7 +3,7 @@ title: RoamKey ile Lan Mouse karşılaştırması
 description: RoamKey, bir Lan Mouse çatalı olan Mousehop’un değiştirilmiş bir sürümüdür. İki programın neyi paylaştığı, nerede ayrıştığı ve hangisinin hangi masaya uyduğu.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Bu karşılaştırmanın başlığı, RoamKey logosunun yanında
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

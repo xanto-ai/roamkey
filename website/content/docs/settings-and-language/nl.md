@@ -3,7 +3,7 @@ title: RoamKey-instellingen en hoe je de taal wijzigt
 description: Waar elke instelling in het venster Instellingen staat, hoe je de interface tussen 18 talen wisselt en wat de vertalingen niet dekken.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van deze pagina over instellingen en taal, naast het RoamKey-logo op een donkere achtergrond
 product: 0.19.2
 order: 8

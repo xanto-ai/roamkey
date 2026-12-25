@@ -3,7 +3,7 @@ title: Die Einstellungen von RoamKey und wie Sie die Sprache ändern
 description: Wo sich jede Einstellung im Fenster Einstellungen befindet, wie Sie die Oberfläche zwischen ihren 18 Sprachen umschalten und was die Übersetzungen nicht abdecken.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Der Titel dieser Seite über Einstellungen und Sprache neben dem RoamKey-Logo auf dunklem Hintergrund
 product: 0.19.2
 order: 8

@@ -3,7 +3,7 @@ title: RoamKey 설정과 언어 변경 방법
 description: 설정 창에서 각 설정이 있는 위치, 인터페이스를 18개 언어로 전환하는 방법, 번역이 다루지 않는 부분을 설명합니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 설정과 언어를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
 product: 0.19.2
 order: 8

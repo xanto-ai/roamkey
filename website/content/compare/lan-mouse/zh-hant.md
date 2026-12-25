@@ -3,7 +3,7 @@ title: 漫鍵與 Lan Mouse 比較
 description: 漫鍵是 Mousehop 的修改版，而 Mousehop 是 Lan Mouse 的衍生版本。兩個程式有哪些共通點、哪裡不同，以及哪一個適合哪種桌面。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這份比較的標題，旁邊是漫鍵標誌
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

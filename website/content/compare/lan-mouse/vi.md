@@ -3,7 +3,7 @@ title: "So sánh RoamKey và Lan Mouse"
 description: "RoamKey là bản chỉnh sửa của Mousehop, một nhánh của Lan Mouse. Hai chương trình có gì chung, khác nhau ở đâu, và chương trình nào hợp với bàn làm việc nào."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của bản so sánh này cạnh logo RoamKey"
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

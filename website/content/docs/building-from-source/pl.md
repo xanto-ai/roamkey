@@ -3,7 +3,7 @@ title: Zbuduj RoamKey ze źródeł na Linuksie, macOS i Windows
 description: Pakiety, których RoamKey potrzebuje w każdym systemie, polecenia kompilujące i instalujące go przez cargo lub nix oraz sposób budowania z mniejszą liczbą backendów.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tej strony o budowaniu ze źródeł obok logo RoamKey na ciemnym tle
 product: 0.19.2
 order: 14

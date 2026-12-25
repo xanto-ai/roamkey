@@ -3,7 +3,7 @@ title: RoamKey와 Lan Mouse 비교
 description: RoamKey는 Lan Mouse의 포크인 Mousehop을 수정한 버전입니다. 두 프로그램의 공통점과 차이, 어떤 책상에 어느 쪽이 맞는지 설명합니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 이 비교 글의 제목과 RoamKey 로고
 checked: 2026-12-24
 related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-support]

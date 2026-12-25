@@ -3,7 +3,7 @@ title: Linux, macOS और Windows पर सोर्स से RoamKey बन�
 description: हर सिस्टम पर RoamKey को कौन-से पैकेज चाहिए, cargo या nix से इसे कंपाइल और इंस्टॉल करने के कमांड, और कम बैकएंड के साथ इसे कैसे बनाएँ।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: सोर्स से बनाने वाले इस पन्ने का शीर्षक, गहरी पृष्ठभूमि पर RoamKey के लोगो के बगल में
 product: 0.19.2
 order: 14

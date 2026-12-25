@@ -3,7 +3,7 @@ title: ابنِ RoamKey من الشفرة المصدرية على Linux وmacOS 
 description: الحزم التي يحتاجها RoamKey على كل نظام، والأوامر التي تبنيه وتثبّته بـ cargo أو nix، وكيف تبنيه بعدد أقل من الواجهات الخلفية.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عنوان هذه الصفحة عن البناء من الشفرة المصدرية، بجانب شعار RoamKey على خلفية داكنة
 product: 0.19.2
 order: 14

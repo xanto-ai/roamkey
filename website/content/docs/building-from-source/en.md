@@ -3,7 +3,7 @@ title: Build RoamKey from source on Linux, macOS and Windows
 description: The packages RoamKey needs on each system, the commands that compile and install it with cargo or nix, and how to build with fewer backends.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The title of this page about building from source, next to the RoamKey logo on a dark background
 product: 0.19.2
 order: 14

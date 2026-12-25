@@ -3,7 +3,7 @@ title: 漫键的设置，以及如何更改语言
 description: 设置窗口里每项设置的位置，如何在 18 种界面语言之间切换，以及译文没有覆盖的地方。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇设置与语言说明的标题，旁边是深色背景上的漫键图标
 product: 0.19.2
 order: 8

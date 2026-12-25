@@ -3,7 +3,7 @@ title: Pengaturan RoamKey dan cara mengubah bahasa
 description: Letak setiap pengaturan di jendela Pengaturan, cara mengganti bahasa antarmuka di antara 18 bahasanya, dan hal yang tidak dicakup terjemahan.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul halaman tentang pengaturan dan bahasa ini, di samping logo RoamKey dengan latar gelap
 product: 0.19.2
 order: 8

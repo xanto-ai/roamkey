@@ -3,7 +3,7 @@ title: RoamKeyの設定と表示言語の変え方
 description: 設定ウインドウにある各設定の場所、18の言語から表示言語を切り替える方法、翻訳が対象としていない範囲を説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 設定と言語についてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
 product: 0.19.2
 order: 8
