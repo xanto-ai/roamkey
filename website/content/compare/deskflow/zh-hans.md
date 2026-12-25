@@ -39,7 +39,7 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 - **你想要不用额外步骤就能打开的安装包。** 漫键的 macOS 应用用 Developer ID 签名并经过 Apple 公证，Windows 安装包有签名，不需要管理员权限。关于 Deskflow，请看它的 README 里关于公证和 Visual C++ Redistributable 的说明[^dreadme]。
 - **你的 Linux 桌面运行 Wayland。** 在 GNOME 45 或更高版本、KDE Plasma 6.1 或更高版本和大多数基于 wlroots 的合成器上，漫键在 Wayland 下既能控制也能被控制，剪贴板文字也能用。Deskflow 的 README 说它支持 Wayland，并且有些功能在 Wayland 上可能不可用或有问题[^dreadme]。漫键在 Linux 上也有自己的限制：还不能复制文件，排列多台电脑也还没有在那里测试过。
 
-![漫键：主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
+![漫键主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
 
 ## 如何切换
 

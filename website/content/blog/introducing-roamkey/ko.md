@@ -17,7 +17,7 @@ RoamKey는 소프트웨어 KVM입니다. 책상 위의 PC들이 로컬 네트워
 
 한 책상에서 Mac과 Windows PC처럼 두 대 이상의 PC로 일하는 사람을 위한 것입니다. 용어가 낯설다면 [소프트웨어 KVM이란 무엇인가요?](/guides/what-is-a-software-kvm/)를 읽어 보세요.
 
-![포인터가 가운데 Mac을 떠나 오른쪽의 Windows PC로 들어가 텍스트를 입력하고, 이어서 왼쪽의 MacBook까지 이동하는 모습. 모두 키보드와 마우스 하나로 합니다](/media/hero.en.webp)
+![포인터가 가운데 Mac을 떠나 오른쪽의 Windows PC로 들어가고 그곳에서 텍스트가 입력된 뒤, 이어서 왼쪽의 MacBook까지 이동하는 모습. 모두 키보드와 마우스 하나로 합니다](/media/hero.en.webp)
 
 ## 무료이며 전부 포함
 

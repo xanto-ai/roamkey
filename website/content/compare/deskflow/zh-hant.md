@@ -39,7 +39,7 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 - **你想要不用額外步驟就能開啟的安裝程式。** 漫鍵的 macOS App 以 Developer ID 簽署並經 Apple 公證，Windows 安裝程式已簽署，也不需要系統管理員權限。Deskflow 的部分，請見它的 README 中關於公證和 Visual C++ Redistributable 的說明[^dreadme]。
 - **你的 Linux 桌面執行 Wayland。** 在 GNOME 45 或更新版本、KDE Plasma 6.1 或更新版本和多數以 wlroots 為基礎的合成器上，漫鍵在 Wayland 下可以控制其他電腦，也可以被控制，剪貼簿文字也可以使用。Deskflow 的 README 指出支援 Wayland，並指出有些功能在 Wayland 上可能無法使用或有問題[^dreadme]。漫鍵在 Linux 上也有它自己的限制：還不能複製檔案，排列多台電腦也尚未在那裡測試。
 
-![漫鍵：主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
+![漫鍵主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
 
 ## 如何換用
 

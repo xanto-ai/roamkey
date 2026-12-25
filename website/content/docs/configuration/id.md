@@ -89,7 +89,7 @@ file_receive = true
 
 `position` dapat berupa `left`, `right`, `top`, atau `bottom`.
 
-![Di config.toml, position menentukan di sisi mana dari komputer utama sebuah komputer berada: dengan "left" alih-alih "right", ubinnya ada di sisi lain](/media/config-file.webp)
+![Di config.toml, position menentukan di sisi mana dari komputer utama sebuah komputer berada: dengan left alih-alih right, ubinnya ada di sisi lain](/media/config-file.webp)
 
 Simbol tombol di `release_bind` dinamai seperti di [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Nama-nama ini dapat berubah.
 

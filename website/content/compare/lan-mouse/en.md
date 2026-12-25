@@ -53,7 +53,7 @@ RoamKey cannot connect to lan-mouse, so every computer changes at the same time[
 1. Install RoamKey on all computers: the [download page](/download/) has the installers, and [Building from source](/docs/building-from-source/) covers Linux.
 2. Click **Make This the Host** on the computer with the keyboard and mouse, then **Allow** on each of the others; see [Getting started](/docs/getting-started/).
 
-![RoamKey: The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
+![The RoamKey host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 RoamKey uses its own port, 4252 by default: UDP for input, and the same number over TCP for files. Check the firewall rule if you made one by hand. [RoamKey on Linux](/guides/roamkey-on-linux/) covers Linux in more detail, and the [overview](/compare/software-kvm-overview/) has the other programs.
 

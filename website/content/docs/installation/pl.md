@@ -20,7 +20,7 @@ Pobierz instalator dla macOS lub Windows ze [strony pobierania](/download/) i ur
 3. Uruchom aplikację. Wersje wydaniowe są podpisane certyfikatem Developer ID i notaryzowane przez Apple, więc macOS otwiera aplikację bez ostrzeżenia, które pokazuje dla aplikacji od niezidentyfikowanych deweloperów.
 4. Przyznaj uprawnienia systemowe, których potrzebuje RoamKey. Gdy „Dostępność” nie jest jeszcze dozwolona, otwiera się okno **Konfiguracja RoamKey**. Wymienia ono „Dostępność” i „Monitorowanie wprowadzania” z ich aktualnym stanem oraz przyciskiem **Otwórz ustawienia** przy każdej pozycji, który przenosi do odpowiedniego panelu Ustawień systemowych. Okno odświeża się samo, a gdy wszystko jest dozwolone, RoamKey sam się uruchamia ponownie.
 
-![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
+![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami, o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
 
 O uprawnieniach:
 
@@ -120,17 +120,17 @@ Komputer główny aktywnie utrzymuje teraz połączenie z każdym włączonym po
 
 Powrót do starszej wersji jest możliwy. Starsza wersja ignoruje nowe klucze konfiguracji i czyta plik jak zwykle, ale gdy tylko zapisze konfigurację, je usuwa. Jeśli potem zaktualizujesz ponownie, rola jest ustalana na nowo z zawartości, a zapisane odciski przy połączeniach są poznawane od nowa. Klucze opisano w [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
 
-### Z wersji bez płótna układu
+### Z wersji bez planszy układu
 
 Nic nie trzeba ustawiać od nowa. Gdy komputer główny uruchamia się po raz pierwszy, RoamKey buduje układ z tego, co jest: komputer główny stoi pośrodku, a każde połączenie trafia do komórki po stronie, którą miało (`position`). Jeśli dwa połączenia miały tę samą stronę, drugie jest umieszczane automatycznie. Układ jest zapisywany od razu.
 
 Istniejące połączenia liczą się jako dozwolone, więc łączą się bez **Zezwól**. O komputery, które zignorowano, ale nie zezwolono im, pytamy ponownie raz, ponieważ ten wybór był wcześniej pamiętany tylko podczas działania RoamKey.
 
-RoamKey nadal zapisuje `position` jako stronę obok komputera głównego i zostawia ją bez zmian dla komputera, który nie sąsiaduje z komputerem głównym. Wersja bez płótna nadal więc znajduje komputery, które dotykają komputera głównego, po stronach, na których były. Powrót do takiej wersji ma następujące skutki:
+RoamKey nadal zapisuje `position` jako stronę obok komputera głównego i zostawia ją bez zmian dla komputera, który nie sąsiaduje z komputerem głównym. Wersja bez planszy nadal więc znajduje komputery, które dotykają komputera głównego, po stronach, na których były. Powrót do takiej wersji ma następujące skutki:
 
 - Komputerów, które nie dotykają komputera głównego, nie można tam ustawić. Każdy pokazuje się po stronie, po której ostatnio dotykał komputera głównego, być może na wierzchu innego komputera, a tylko jeden z dwóch komputerów po tej samej stronie jest włączony.
 - Tabela `[arrangement]` i pozostałe nowe klucze są ignorowane i giną, gdy tylko starsza wersja zapisze konfigurację. Gdy zaktualizujesz ponownie, układ jest budowany od nowa z `position`, jak wyżej, więc komputery, które były dalej, trzeba przesunąć ponownie.
-- Jeśli wrócisz do wersji, która miała już **Zezwól** i **Ignoruj**, ale nie miała płótna, komputery zignorowane są po restarcie pytane ponownie. Komputery, które przyszły wraz ze zmianą komputera głównego i jeszcze się nie połączyły, pokazują „Czeka na Twoje zezwolenie”.
+- Jeśli wrócisz do wersji, która miała już **Zezwól** i **Ignoruj**, ale nie miała planszy, komputery zignorowane są po restarcie pytane ponownie. Komputery, które przyszły wraz ze zmianą komputera głównego i jeszcze się nie połączyły, pokazują „Czeka na Twoje zezwolenie”.
 
 ## Aktualizacja z Mousehop
 

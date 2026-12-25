@@ -65,8 +65,6 @@ Program berakhir di `~/.cargo/bin`. Nama paket untuk Debian dan Ubuntu, Arch, Fe
 - **Tanpa jendela.** `roamkey daemon` menjalankan RoamKey di latar belakang, misalnya sebagai layanan pengguna systemd. Lihat [Command line](/docs/command-line/).
 - **Pengaturan dan log.** File konfigurasi adalah `~/.config/roamkey/config.toml`, dan log ada di `~/.local/state/roamkey/`. Lihat [Konfigurasi](/docs/configuration/).
 
-![Jendela komputer utama dengan sebuah Mac di tengah dan empat komputer terhubung di sekelilingnya: dua dengan Windows, satu dengan Linux, dan satu Mac lagi](/media/window-cross.en.webp)
-
 ## Yang belum berfungsi
 
 - **File.** Komputer Linux tidak ikut dalam penyalinan atau penyeretan file. Keyboard, mouse, dan teks papan klip berfungsi seperti biasa. Di pengaturan komputer lain, **Kirim file** dan **Terima file** tidak dapat dipakai untuk komputer Linux: keduanya tampak abu-abu.

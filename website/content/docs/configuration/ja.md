@@ -89,7 +89,7 @@ file_receive = true
 
 `position`には`left`、`right`、`top`、`bottom`を指定できます。
 
-![config.tomlのpositionは、PCがメインPCのどちら側にあるかを示します。"right"を"left"にすると、タイルは反対側になります](/media/config-file.webp)
+![config.tomlのpositionは、PCがメインPCのどちら側にあるかを示します。rightをleftにすると、タイルは反対側になります](/media/config-file.webp)
 
 `release_bind`のキーの記号は、[input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs)の名前に従います。これらの名前は変更される可能性があります。
 

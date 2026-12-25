@@ -65,8 +65,6 @@ Het programma komt in `~/.cargo/bin` terecht. De pakketnamen voor Debian en Ubun
 - **Zonder venster.** `roamkey daemon` laat RoamKey op de achtergrond draaien, bijvoorbeeld als systemd-gebruikersservice. Zie [Opdrachtregel](/docs/command-line/).
 - **Instellingen en logboeken.** Het configuratiebestand is `~/.config/roamkey/config.toml` en het logboek staat in `~/.local/state/roamkey/`. Zie [Configuratie](/docs/configuration/).
 
-![Het venster van de hoofdcomputer met een Mac in het midden en vier verbonden computers eromheen: twee met Windows, één met Linux en nog een Mac](/media/window-cross.en.webp)
-
 ## Wat nog niet werkt
 
 - **Bestanden.** Een Linux-computer doet niet mee met het kopiëren of slepen van bestanden. Toetsenbord, muis en klembordtekst werken zoals gewoonlijk. In de instellingen van de andere computers kunnen **Bestanden verzenden** en **Bestanden ontvangen** niet worden gebruikt voor een Linux-computer: ze zijn grijs.

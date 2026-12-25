@@ -65,8 +65,6 @@ Le programme se retrouve dans `~/.cargo/bin`. Les noms de paquets pour Debian et
 - **Sans fenêtre.** `roamkey daemon` fait tourner RoamKey en arrière-plan, par exemple comme service utilisateur systemd. Voir [Ligne de commande](/docs/command-line/).
 - **Réglages et journaux.** Le fichier de configuration est `~/.config/roamkey/config.toml`, et le journal est dans `~/.local/state/roamkey/`. Voir [Configuration](/docs/configuration/).
 
-![La fenêtre de l’ordinateur principal avec un Mac au milieu et quatre ordinateurs connectés autour : deux sous Windows, un sous Linux et un autre Mac](/media/window-cross.en.webp)
-
 ## Ce qui ne fonctionne pas encore
 
 - **Fichiers.** Un ordinateur Linux ne participe pas à la copie ni au glissement de fichiers. Le clavier, la souris et le texte du presse-papiers fonctionnent comme d’habitude. Dans les réglages des autres ordinateurs, **Envoyer des fichiers** et **Recevoir des fichiers** ne sont pas utilisables pour un ordinateur Linux : ils sont grisés.

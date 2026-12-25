@@ -29,7 +29,7 @@ Zainstaluj RoamKey na obu komputerach i otwórz go na obu. Na tym, do którego p
 3. Uruchom RoamKey. Aplikacja jest podpisana certyfikatem Developer ID i notaryzowana przez Apple.
 4. Okno **Konfiguracja RoamKey** wymienia dwa uprawnienia, Dostępność i Monitorowanie wprowadzania, każde z przyciskiem **Otwórz ustawienia**. Zezwól na nie w Ustawieniach systemowych. RoamKey uruchamia się ponownie sam, gdy zostaną przyznane. Samo uprawnienie Dostępność wystarcza, aby RoamKey działał.
 
-![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
+![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami, o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
 
 RoamKey działa na pasku menu i nie ma ikony w Docku. Użyj pozycji na pasku menu, aby otworzyć jego okno.
 
@@ -49,7 +49,7 @@ Komputer główny to komputer z klawiaturą i myszą. Może nim być zarówno Ma
 
 ## Krok 4: Zezwól drugiemu komputerowi
 
-Drugi komputer pojawia się w oknie komputera głównego w sekcji **Znaleziono nowe komputery**. Nie wpisujesz żadnego adresu. Kliknij **Zezwól**. Komputer główny łączy się z nim i umieszcza jego kafelek na płótnie obok kafelka komputera głównego. Od tej pory łączy się sam i nie jesteś już pytany.
+Drugi komputer pojawia się w oknie komputera głównego w sekcji **Znaleziono nowe komputery**. Nie wpisujesz żadnego adresu. Kliknij **Zezwól**. Komputer główny łączy się z nim i umieszcza jego kafelek na planszy obok kafelka komputera głównego. Od tej pory łączy się sam i nie jesteś już pytany.
 
 ![Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
 

@@ -13,7 +13,7 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 لبناء RoamKey تحتاج إلى Rust وGTK 4 وlibadwaita. ثبّت المتطلبات لنظامك، ثم شغّل `cargo build --release` في مجلد الشفرة المصدرية، وانسخ `target/release/roamkey` إلى مجلد ضمن مسار التنفيذ (path). لا توجد حزمة لنظام Linux ولا مثبّت لأجهزة Mac ذات معالجات Intel بعد، ولذلك يُبنى كلاهما بهذه الطريقة.
 
-![نافذة RoamKey التي تُفتح بعد البناء: اسم الكمبيوتر وعنوانه وزر «جعل هذا الكمبيوتر رئيسيًا»](/media/window-home.en.webp)
+![النافذة التي تُفتح عند تشغيل RoamKey بعد بنائه: اسم الكمبيوتر وعنوانه وزر «جعل هذا الكمبيوتر رئيسيًا»](/media/window-home.en.webp)
 
 ## تثبيت المتطلبات
 

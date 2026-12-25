@@ -44,7 +44,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 - **已經安裝了 Input Leap 或 Barrier，而且符合你的需求：** 你可以繼續使用，但請先閱讀 Input Leap 的封存公告[^ilreadme]和 Barrier 的維護說明[^b240]。
 - **Mac、Windows PC 和 Wayland Linux 桌面混用，免費、加密一律開啟、也不用輸入位址：** 漫鍵。
 
-![漫鍵：主控端視窗：中間是一台 Mac，周圍連著四台電腦，其中兩台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
+![漫鍵主控端視窗：中間是一台 Mac，周圍連著四台電腦，其中兩台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 ## 漫鍵不適合的情況
 

@@ -65,8 +65,6 @@ Program trafia do `~/.cargo/bin`. Nazwy pakietów dla Debiana i Ubuntu, Arch, Fe
 - **Bez okna.** `roamkey daemon` uruchamia RoamKey w tle, na przykład jako usługę użytkownika systemd. Zobacz [Wiersz poleceń](/docs/command-line/).
 - **Ustawienia i dzienniki.** Plik konfiguracji to `~/.config/roamkey/config.toml`, a dziennik jest w `~/.local/state/roamkey/`. Zobacz [Konfiguracja](/docs/configuration/).
 
-![Okno komputera głównego z komputerem Mac pośrodku i czterema połączonymi komputerami wokół: dwoma z systemem Windows, jednym z systemem Linux i jeszcze jednym komputerem Mac](/media/window-cross.en.webp)
-
 ## Co jeszcze nie działa
 
 - **Pliki.** Komputer z Linuksem nie bierze udziału w kopiowaniu ani przeciąganiu plików. Klawiatura, mysz i tekst ze schowka działają jak zwykle. W ustawieniach pozostałych komputerów **Wysyłaj pliki** i **Odbieraj pliki** nie mogą być używane dla komputera z Linuksem: są wyszarzone.

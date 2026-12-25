@@ -53,7 +53,7 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 1. 在所有电脑上安装漫键：[下载页](/download/)有安装包，Linux 见[从源码构建](/docs/building-from-source/)。
 2. 在接着键盘和鼠标的电脑上点**设为主控端**，再对其他每台点**允许**，见[开始使用](/docs/getting-started/)。
 
-![漫键：主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
+![漫键主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
 
 漫键使用自己的端口，默认是 4252：键鼠操作用 UDP，文件用同一端口号的 TCP。如果你手动建过防火墙规则，请检查它。[在 Linux 上使用漫键](/guides/roamkey-on-linux/)更详细地介绍了 Linux，[总览](/compare/software-kvm-overview/)里有其他程序。
 

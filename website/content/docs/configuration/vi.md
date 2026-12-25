@@ -89,7 +89,7 @@ file_receive = true
 
 `position` có thể là `left`, `right`, `top` hoặc `bottom`.
 
-![Trong config.toml, position cho biết một máy tính nằm ở phía nào của máy tính chính: khi ghi "left" thay cho "right", ô của nó nằm ở phía bên kia](/media/config-file.webp)
+![Trong config.toml, position cho biết một máy tính nằm ở phía nào của máy tính chính: khi ghi left thay cho right, ô của nó nằm ở phía bên kia](/media/config-file.webp)
 
 Các ký hiệu phím trong `release_bind` được đặt tên như trong [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Các tên này có thể thay đổi.
 

@@ -13,7 +13,7 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 RoamKey’i derlemek için Rust, GTK 4 ve libadwaita gerekir. Sisteminiz için bağımlılıkları kurun, kaynak dizininde `cargo build --release` komutunu çalıştırın ve `target/release/roamkey` dosyasını yolunuzdaki bir dizine kopyalayın. Henüz Linux paketi ve Intel işlemcili Mac’ler için yükleyici yoktur; bu yüzden ikisi de bu şekilde derlenir.
 
-![Derleme tamamlandığında açılan RoamKey penceresi: bilgisayarın adı ve adresi ile “Bunu ana bilgisayar yap” düğmesi](/media/window-home.en.webp)
+![Derlenen RoamKey çalıştırıldığında açılan pencere: bilgisayarın adı ve adresi ile “Bunu ana bilgisayar yap” düğmesi](/media/window-home.en.webp)
 
 ## Bağımlılıkları kurun
 

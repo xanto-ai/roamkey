@@ -44,7 +44,7 @@ Prices were read from a network in the United States and can differ in other reg
 - **Input Leap or Barrier is already installed and does what you need:** you can stay with it, but read the archive notice of Input Leap[^ilreadme] and the maintenance note of Barrier[^b240] first.
 - **Macs, Windows PCs and Wayland Linux desktops together, free, with encryption that is always on and no addresses to type:** RoamKey.
 
-![RoamKey: The host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
+![The RoamKey host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
 
 ## Where RoamKey is not the right choice
 

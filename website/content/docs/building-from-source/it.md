@@ -13,7 +13,7 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 Per compilare RoamKey servono Rust, GTK 4 e libadwaita. Installa le dipendenze per il tuo sistema, esegui `cargo build --release` nella cartella del codice sorgente e copia `target/release/roamkey` in una cartella del tuo percorso di ricerca. Per ora non esistono un pacchetto Linux né un installer per i Mac Intel, quindi entrambi si compilano così.
 
-![La finestra di RoamKey che si apre a compilazione finita: il nome e l’indirizzo del computer e il pulsante “Usa come computer principale”](/media/window-home.en.webp)
+![La finestra che si apre avviando RoamKey una volta compilato: il nome e l’indirizzo del computer e il pulsante “Usa come computer principale”](/media/window-home.en.webp)
 
 ## Installare le dipendenze
 

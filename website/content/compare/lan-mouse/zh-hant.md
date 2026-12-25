@@ -53,7 +53,7 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 1. 在所有電腦上安裝漫鍵：[下載頁面](/download/)有安裝程式，Linux 見[從原始碼建置](/docs/building-from-source/)。
 2. 在接著鍵盤和滑鼠的電腦上點選**設為主控端**，再對其他每一台點選**允許**；見[開始使用](/docs/getting-started/)。
 
-![漫鍵：主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
+![漫鍵主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
 
 漫鍵使用它自己的連接埠，預設為 4252：UDP 用於輸入，相同編號的 TCP 用於檔案。如果你手動建立過防火牆規則，請檢查那條規則。[在 Linux 上使用漫鍵](/guides/roamkey-on-linux/)更詳細地說明 Linux，[總覽](/compare/software-kvm-overview/)則有其他程式。
 

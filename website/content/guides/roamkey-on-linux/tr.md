@@ -65,8 +65,6 @@ Program `~/.cargo/bin` dizinine yerleşir. Debian ve Ubuntu, Arch, Fedora ve Nix
 - **Pencere olmadan.** `roamkey daemon`, RoamKey’i arka planda, örneğin bir systemd kullanıcı hizmeti olarak çalıştırır. Bkz. [Komut satırı](/docs/command-line/).
 - **Ayarlar ve günlükler.** Yapılandırma dosyası `~/.config/roamkey/config.toml`, günlük ise `~/.local/state/roamkey/` içindedir. Bkz. [Yapılandırma](/docs/configuration/).
 
-![Ortasında bir Mac bulunan ana bilgisayar penceresi ve çevresinde dört bağlı bilgisayar: ikisi Windows, biri Linux ve biri de başka bir Mac](/media/window-cross.en.webp)
-
 ## Henüz çalışmayanlar
 
 - **Dosyalar.** Bir Linux bilgisayar dosya kopyalama veya sürüklemeye katılmaz. Klavye, fare ve pano metni her zamanki gibi çalışır. Diğer bilgisayarların ayarlarında **Dosya gönder** ve **Dosya al** bir Linux bilgisayar için kullanılamaz: grileşirler.

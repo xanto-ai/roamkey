@@ -65,8 +65,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **不带窗口。** `roamkey daemon` 让漫键在后台运行，例如作为 systemd 用户服务。见[命令行](/docs/command-line/)。
 - **设置和日志。** 配置文件是 `~/.config/roamkey/config.toml`，日志在 `~/.local/state/roamkey/`。见[配置](/docs/configuration/)。
 
-![主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
-
 ## 还不能用的
 
 - **文件。** Linux 电脑不参与复制或拖拽文件。键盘、鼠标和剪贴板文字照常工作。在其他电脑的设置里，对 Linux 电脑无法使用**发送文件**和**接收文件**：它们是置灰的。

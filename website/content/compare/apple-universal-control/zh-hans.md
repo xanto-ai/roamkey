@@ -42,7 +42,7 @@ Universal Control 是 macOS 和 iPadOS 内置的一项设置。有了它，一�
 - **你不想依赖蓝牙。** Universal Control 需要打开蓝牙、Wi-Fi 和接力，并且设备彼此相距 10 米以内[^uc]。漫键在任何局域网里都能工作，有线或 Wi-Fi 都行。
 - **你在 Windows 上使用 Mac 键盘。** 对 Windows 或 Linux 电脑打开**把 Command 当作 Control 使用**后，Command+C、V、A、Z 到了那边就是 Ctrl+C、V、A、Z。
 
-![漫键：主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
+![漫键主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 漫键也有自己的限制：剪贴板文字每次最多 4 KiB，图片不同步，并且每台电脑上都要安装这个应用。
 

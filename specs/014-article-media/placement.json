@@ -27,7 +27,7 @@
     "docs/who-may-control": [["A computer joins a host by itself", "window-member"], ["| Situation | What happens", "window-stranger-host"], ["The switch **Ask before joining", "window-ask-before"], ["A computer that is itself a host", "window-choose-host"]],
     "guides/computers-cannot-connect": [["Check these things in order", "check-connection"], ["1. Open RoamKey on every computer", "window-home"], ["The host does not connect to a new", "window-allow"], ["- Make sure all computers are on", "window-not-found"]],
     "guides/copy-and-paste-between-computers": [["Copying only announces the list", "files"], ["1. In the host window, open the menu", "window-sharing"], ["- In **Settings**, under Clipboard", "window-clipboard-privacy"]],
-    "guides/roamkey-on-linux": [["The same table for all three", "three-systems"], ["- **Start it.** Run `roamkey`", "window-cross"]],
+    "guides/roamkey-on-linux": [["The same table for all three", "three-systems"]],
     "guides/share-keyboard-and-mouse-between-mac-and-windows": [["Install RoamKey on both computers and", "mac-windows"], ["1. Get the `.dmg` file", "window-permissions"], ["The first computer you allow lands", "arrange"]],
     "guides/three-or-more-computers": [["Each computer you allow gets the free", "grid-nine"], ["Computers can also be above and below", "window-nine"], ["When a computer in the middle is", "window-unreachable"]],
     "guides/what-is-a-software-kvm": [["KVM stands for keyboard, video", "switch-box"]],

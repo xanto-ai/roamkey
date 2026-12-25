@@ -55,7 +55,7 @@ ShareMouse 是適用於 Windows 和 macOS 的商業軟體，分為 Free、Standa
 
 之後如果要改用另一個鍵盤操作，請在那台電腦上點選**改由這台電腦當主控端**；排列會保持不變。見[更換主控端](/docs/changing-the-host/)和[剪貼簿同步](/docs/clipboard-sync/)。其他程式見[總覽](/compare/software-kvm-overview/)。
 
-![漫鍵：被控制電腦的視窗：已連線到主控端，有「中斷連線」和「改由這台電腦當主控端」按鈕](/media/window-member.en.webp)
+![漫鍵被控制電腦的視窗：已連線到主控端，有「中斷連線」和「改由這台電腦當主控端」按鈕](/media/window-member.en.webp)
 
 [^home]: ShareMouse 網站，首頁，<https://www.sharemouse.com/>。
 [^shop]: ShareMouse 網站，附有版本比較表的商店頁面，<https://www.sharemouse.com/shop/>。

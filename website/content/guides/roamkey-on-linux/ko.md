@@ -65,8 +65,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **창 없이.** `roamkey daemon`은 RoamKey를 백그라운드에서 실행합니다. 예를 들어 systemd 사용자 서비스로 쓸 수 있습니다. [명령줄](/docs/command-line/)을 참고하세요.
 - **설정과 로그.** 설정 파일은 `~/.config/roamkey/config.toml`이고 로그는 `~/.local/state/roamkey/`에 있습니다. [설정](/docs/configuration/)을 참고하세요.
 
-![메인 PC 창. 가운데에 Mac이 있고, 그 주위에 연결된 PC 네 대가 있습니다. Windows가 두 대, Linux가 한 대, 또 다른 Mac이 한 대입니다](/media/window-cross.en.webp)
-
 ## 아직 되지 않는 것
 
 - **파일.** Linux PC는 파일 복사나 드래그에 참여하지 않습니다. 키보드, 마우스, 클립보드 텍스트는 평소처럼 동작합니다. 다른 PC의 설정에서 Linux PC에 대해서는 **파일 보내기**와 **파일 받기**를 쓸 수 없으며 회색으로 표시됩니다.

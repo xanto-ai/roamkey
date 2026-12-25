@@ -89,7 +89,7 @@ file_receive = true
 
 `position` değeri `left`, `right`, `top` veya `bottom` olabilir.
 
-![config.toml içinde position, bir bilgisayarın ana bilgisayarın hangi yanında olduğunu belirtir: "right" yerine "left" yazıldığında kutucuğu diğer yanda olur](/media/config-file.webp)
+![config.toml içinde position, bir bilgisayarın ana bilgisayarın hangi yanında olduğunu belirtir: right yerine left yazıldığında kutucuğu diğer yanda olur](/media/config-file.webp)
 
 `release_bind` içindeki tuş simgeleri [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) dosyasındaki gibi adlandırılır. Bu adların değişmesi muhtemeldir.
 

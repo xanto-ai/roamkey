@@ -89,7 +89,7 @@ file_receive = true
 
 `position` может быть `left`, `right`, `top` или `bottom`.
 
-![В config.toml параметр position указывает, с какой стороны от основного компьютера стоит компьютер: с "left" вместо "right" его плитка находится с другой стороны](/media/config-file.webp)
+![В config.toml параметр position указывает, с какой стороны от основного компьютера стоит компьютер: с left вместо right его плитка находится с другой стороны](/media/config-file.webp)
 
 Обозначения клавиш в `release_bind` названы так же, как в [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Эти названия могут измениться.
 

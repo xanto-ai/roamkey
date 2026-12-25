@@ -89,7 +89,7 @@ file_receive = true
 
 `position` का मान `left`, `right`, `top` या `bottom` हो सकता है।
 
-![config.toml में position बताता है कि कंप्यूटर मुख्य कंप्यूटर के किस तरफ़ है: "right" की जगह "left" होने पर उसकी टाइल दूसरी तरफ़ होती है](/media/config-file.webp)
+![config.toml में position बताता है कि कंप्यूटर मुख्य कंप्यूटर के किस तरफ़ है: right की जगह left होने पर उसकी टाइल दूसरी तरफ़ होती है](/media/config-file.webp)
 
 `release_bind` में कुंजियों के नाम वैसे ही हैं जैसे [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) में दिए गए हैं। ये नाम बदल सकते हैं।
 

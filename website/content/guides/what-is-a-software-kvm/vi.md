@@ -29,7 +29,7 @@ RoamKey là một KVM phần mềm, nên nó là ví dụ ở đây.
 3. Máy tính chính đọc những gì bạn gõ và cách bạn di chuyển chuột. Khi con trỏ đang ở máy tính khác, máy tính chính gửi thao tác nhập này tới máy đó qua mạng cục bộ, và RoamKey ở đó phát lại nó.
 4. Bạn cho máy tính chính biết các máy tính đứng ở đâu trên bàn bằng cách sắp xếp các ô trong cửa sổ của nó. Ở nơi hai ô có chung một cạnh, con trỏ chuyển từ màn hình này sang màn hình kia.
 
-![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi đi tiếp sang chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
+![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải, nơi văn bản được gõ, rồi đi tiếp sang chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
 
 Không có gì bị chuyển mạch. Mọi màn hình vẫn bật, và bàn phím đi theo con trỏ. Các bước nằm trong [Bắt đầu](/docs/getting-started/).
 

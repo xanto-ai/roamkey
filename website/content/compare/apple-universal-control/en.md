@@ -42,7 +42,7 @@ Universal Control is a setting that is built into macOS and iPadOS. With it, the
 - **You do not want to depend on Bluetooth.** Universal Control needs Bluetooth, Wi-Fi and Handoff turned on, with the devices within 10 meters of each other[^uc]. RoamKey works on any local network, wired or Wi-Fi.
 - **You use a Mac keyboard with Windows.** With **Use Command as Control** turned on for a Windows or Linux computer, Command+C, V, A and Z arrive there as Ctrl+C, V, A and Z.
 
-![RoamKey: The host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
+![The RoamKey host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
 
 RoamKey has limits of its own: clipboard text stops at 4 KiB per copy, pictures are not synced, and the app has to be installed on every computer.
 

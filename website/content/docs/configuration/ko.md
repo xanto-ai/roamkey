@@ -89,7 +89,7 @@ file_receive = true
 
 `position`은 `left`, `right`, `top`, `bottom` 중 하나일 수 있습니다.
 
-![config.toml의 position은 PC가 메인 PC의 어느 쪽에 있는지를 나타냅니다. "right" 대신 "left"로 쓰면 타일이 반대쪽에 놓입니다](/media/config-file.webp)
+![config.toml의 position은 PC가 메인 PC의 어느 쪽에 있는지를 나타냅니다. right 대신 left로 쓰면 타일이 반대쪽에 놓입니다](/media/config-file.webp)
 
 `release_bind`의 키 기호는 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs)에 있는 이름을 따릅니다. 이 이름은 바뀔 수 있습니다.
 

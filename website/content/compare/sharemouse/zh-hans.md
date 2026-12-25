@@ -55,7 +55,7 @@ ShareMouse 是面向 Windows 和 macOS 的商业软件，分 Free、Standard 和
 
 以后想改用另一个键盘操作，就在那台电脑上点**改由这台电脑做主控端**；排列保持不变。见[更换主控端](/docs/changing-the-host/)和[剪贴板同步](/docs/clipboard-sync/)。其他程序见[总览](/compare/software-kvm-overview/)。
 
-![漫键：被控电脑的窗口：已连接到主控端，带有“断开”和“改由这台电脑做主控端”按钮](/media/window-member.en.webp)
+![漫键被控电脑的窗口：已连接到主控端，带有“断开”和“改由这台电脑做主控端”按钮](/media/window-member.en.webp)
 
 [^home]: ShareMouse 网站，首页，<https://www.sharemouse.com/>。
 [^shop]: ShareMouse 网站，带版本对照表的购买页面，<https://www.sharemouse.com/shop/>。

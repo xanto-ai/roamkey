@@ -65,8 +65,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **ウインドウなしで。** `roamkey daemon`は、RoamKeyをバックグラウンドで動かします。たとえばsystemdのユーザーサービスとして使います。[コマンドライン](/docs/command-line/)を参照してください。
 - **設定とログ。** 設定ファイルは`~/.config/roamkey/config.toml`で、ログは`~/.local/state/roamkey/`にあります。[設定](/docs/configuration/)を参照してください。
 
-![メインPCのウインドウ。真ん中にMacがあり、その周りに接続済みの四台のPC（Windowsが二台、Linuxが一台、もう一台のMac）があります](/media/window-cross.en.webp)
-
 ## まだ動作しないもの
 
 - **ファイル。** LinuxのPCは、ファイルのコピーやドラッグに参加しません。キーボード、マウス、クリップボードのテキストは通常どおり使えます。ほかのPCの設定では、LinuxのPCに対して**ファイルを送信**と**ファイルを受信**は使えず、グレーになります。

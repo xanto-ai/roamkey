@@ -65,8 +65,6 @@ O programa vai parar em `~/.cargo/bin`. Os nomes dos pacotes para Debian e Ubunt
 - **Sem janela.** `roamkey daemon` executa o RoamKey em segundo plano, por exemplo como um serviço de usuário do systemd. Veja [Linha de comando](/docs/command-line/).
 - **Configurações e logs.** O arquivo de configuração é `~/.config/roamkey/config.toml`, e o log fica em `~/.local/state/roamkey/`. Veja [Configuração](/docs/configuration/).
 
-![A janela do computador principal com um Mac no meio e quatro computadores conectados ao redor: dois com Windows, um com Linux e mais um Mac](/media/window-cross.en.webp)
-
 ## O que ainda não funciona
 
 - **Arquivos.** Um computador Linux não participa de copiar nem arrastar arquivos. Teclado, mouse e texto da área de transferência funcionam como de costume. Nas configurações dos outros computadores, **Enviar arquivos** e **Receber arquivos** não podem ser usados para um computador Linux: ficam em cinza.

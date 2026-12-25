@@ -65,8 +65,6 @@ El programa queda en `~/.cargo/bin`. Los nombres de los paquetes para Debian y U
 - **Sin ventana.** `roamkey daemon` ejecuta RoamKey en segundo plano, por ejemplo como servicio de usuario de systemd. Consulta [Línea de comandos](/docs/command-line/).
 - **Configuración y registros.** El archivo de configuración es `~/.config/roamkey/config.toml` y el registro está en `~/.local/state/roamkey/`. Consulta [Configuración](/docs/configuration/).
 
-![La ventana del equipo principal con un Mac en el centro y cuatro equipos conectados alrededor: dos con Windows, uno con Linux y otro Mac](/media/window-cross.en.webp)
-
 ## Qué todavía no funciona
 
 - **Archivos.** Un equipo con Linux no participa en la copia ni en el arrastre de archivos. El teclado, el ratón y el texto del portapapeles funcionan como de costumbre. En la configuración de los otros equipos, **Enviar archivos** y **Recibir archivos** no se pueden usar con un equipo con Linux: aparecen atenuados.

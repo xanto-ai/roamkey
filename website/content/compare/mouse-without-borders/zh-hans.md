@@ -50,7 +50,7 @@ Mouse Without Borders 是 Microsoft PowerToys 里的一个工具，PowerToys 是
 1. 从[下载页](/download/)下载安装包。Windows 安装包不需要管理员权限。首次启动时，如果 Windows 防火墙里还没有漫键的规则，漫键会请求一次管理员确认并添加规则。
 2. 在接着键盘和鼠标的电脑上点**设为主控端**，再对其他每台点**允许**。在 Mac 上，macOS 会先请你允许“辅助功能”和“输入监控”。
 
-![漫键：主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
+![漫键主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
 
 每一步见[开始使用](/docs/getting-started/)，其他程序见[总览](/compare/software-kvm-overview/)。
 

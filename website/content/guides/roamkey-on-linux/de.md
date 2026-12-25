@@ -65,8 +65,6 @@ Das Programm landet in `~/.cargo/bin`. Die Paketnamen für Debian und Ubuntu, Ar
 - **Ohne Fenster.** `roamkey daemon` führt RoamKey im Hintergrund aus, zum Beispiel als systemd-Benutzerdienst. Siehe [Befehlszeile](/docs/command-line/).
 - **Einstellungen und Protokolle.** Die Konfigurationsdatei ist `~/.config/roamkey/config.toml`, und das Protokoll liegt in `~/.local/state/roamkey/`. Siehe [Konfiguration](/docs/configuration/).
 
-![Das Fenster des Hauptcomputers mit einem Mac in der Mitte und vier verbundenen Computern darum herum: zwei mit Windows, einer mit Linux und ein weiterer Mac](/media/window-cross.en.webp)
-
 ## Was noch nicht funktioniert
 
 - **Dateien.** Ein Linux-Computer nimmt nicht am Kopieren oder Ziehen von Dateien teil. Tastatur, Maus und Text aus der Zwischenablage funktionieren wie gewohnt. In den Einstellungen der anderen Computer lassen sich **Dateien senden** und **Dateien empfangen** für einen Linux-Computer nicht verwenden: Sie sind ausgegraut.

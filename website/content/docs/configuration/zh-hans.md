@@ -89,7 +89,7 @@ file_receive = true
 
 `position` 可以是 `left`、`right`、`top` 或 `bottom`。
 
-![config.toml 里的 position 说明一台电脑在主控端的哪一侧：把 "right" 写成 "left"，它的方块就在另一侧](/media/config-file.webp)
+![config.toml 里的 position 说明一台电脑在主控端的哪一侧：把 right 写成 left，它的方块就在另一侧](/media/config-file.webp)
 
 `release_bind` 里的按键符号，命名方式与 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) 里相同。这些名称随时可能改变。
 

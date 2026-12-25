@@ -39,7 +39,7 @@ RoamKey and Deskflow are both free, open-source programs that share one keyboard
 - **You want installers that open without extra steps.** The RoamKey app for macOS is signed with a Developer ID and notarized by Apple, and the Windows installer is signed and needs no administrator rights. For Deskflow, see the notes on notarization and on the Visual C++ Redistributable in its README[^dreadme].
 - **Your Linux desktops run Wayland.** RoamKey can control and be controlled under Wayland on GNOME 45 or later, KDE Plasma 6.1 or later and most wlroots-based compositors, and clipboard text works there. The Deskflow README says that Wayland is supported and that some features may be unavailable or broken on Wayland[^dreadme]. RoamKey has its own limits on Linux: no file copying yet, and arranging several computers has not been tested there.
 
-![RoamKey: The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
+![The RoamKey host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 ## How to switch
 

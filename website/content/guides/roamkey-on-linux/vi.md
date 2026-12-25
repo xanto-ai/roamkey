@@ -65,8 +65,6 @@ Chương trình nằm trong `~/.cargo/bin`. Tên các gói cho Debian và Ubuntu
 - **Không có cửa sổ.** `roamkey daemon` chạy RoamKey ở chế độ nền, chẳng hạn như một dịch vụ người dùng systemd. Xem [Dòng lệnh](/docs/command-line/).
 - **Cài đặt và nhật ký.** Tệp cấu hình là `~/.config/roamkey/config.toml`, và nhật ký nằm trong `~/.local/state/roamkey/`. Xem [Cấu hình](/docs/configuration/).
 
-![Cửa sổ của máy tính chính với một chiếc Mac ở giữa và bốn máy tính đã kết nối xung quanh: hai máy chạy Windows, một máy chạy Linux và một chiếc Mac nữa](/media/window-cross.en.webp)
-
 ## Cái gì chưa hoạt động
 
 - **Tệp.** Một máy tính Linux không tham gia việc sao chép hay kéo tệp. Bàn phím, chuột và văn bản bảng nhớ tạm hoạt động như thường. Trong cài đặt của các máy tính khác, **Gửi tệp** và **Nhận tệp** không dùng được cho một máy tính Linux: chúng bị làm xám.

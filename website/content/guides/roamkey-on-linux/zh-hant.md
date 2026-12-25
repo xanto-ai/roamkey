@@ -65,8 +65,6 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **不開視窗。** `roamkey daemon` 會讓漫鍵在背景執行，例如當作 systemd 使用者服務。見[命令列](/docs/command-line/)。
 - **設定與記錄檔。** 設定檔是 `~/.config/roamkey/config.toml`，記錄檔在 `~/.local/state/roamkey/`。見[設定](/docs/configuration/)。
 
-![主控端視窗：中間是一台 Mac，周圍連著四台電腦，其中兩台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
-
 ## 還不能用的部分
 
 - **檔案。** Linux 電腦不參與複製或拖曳檔案。鍵盤、滑鼠和剪貼簿文字照常運作。在其他電腦的設定中，**傳送檔案**和**接收檔案**無法用於 Linux 電腦：它們是灰色的。
