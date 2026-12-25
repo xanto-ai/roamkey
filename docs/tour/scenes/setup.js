@@ -1,10 +1,11 @@
-// Make This the Host, then Allow two computers. The window is a recording
-// of the real one (scene `setup` of the ui_tour example).
+// Make This the Host, then two computers are dragged in: their cards go from
+// under the arrangement to a free place beside the host. The window is a
+// recording of the real one (scene `setup` of the ui_tour example).
 import { captions, pointer, recording, track } from "../lib.js";
 
 const TEXT = {
-  en: ["Make this computer the host", "Allow each computer it finds", "Connected. Now move across."],
-  zh: ["把这台电脑设为主控端", "逐台点“允许”", "已连接，鼠标移过去就能用"],
+  en: ["Make this computer the host", "Drag each new computer into the arrangement", "Connected. Now move across."],
+  zh: ["把这台电脑设为主控端", "把新电脑的卡片拖进排列", "已连接，鼠标移过去就能用"],
 };
 
 export default async function ({ stage, lang }) {
@@ -22,7 +23,7 @@ export default async function ({ stage, lang }) {
   ]);
   return {
     duration: app.duration,
-    poster: found + 1.6,
+    poster: app.time("drop") - 0.75,
     async render(t) {
       const at = await app.draw(t, camera);
       arrow.draw(t, at, { clicks: app.clicks, pressed: app.pressed(t) });

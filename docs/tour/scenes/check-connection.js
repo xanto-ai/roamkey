@@ -1,6 +1,6 @@
 // The line between two computers is broken. Four things are checked in the
-// order of the guide "computers cannot connect": RoamKey is open, the computer
-// is allowed on the host, both are on one network, and the firewall lets it
+// order of the guide "computers cannot connect": RoamKey is open, the card
+// of the computer is in the arrangement on the host, both are on one network, and the firewall lets it
 // through. Then the line joins and the pointer goes across. An illustration.
 import { clamp, easeOut, el, glide, mix, path, pointer, pulse, ramp, svg } from "../lib.js";
 import { computer, crossings, icon, pane, pop, room, words } from "../marks.js";
@@ -30,14 +30,24 @@ const PICTURES = [
     return (p) => (logo.style.transform = `scale(${1 + 0.18 * Math.sin(Math.PI * p)})`);
   },
   (box) => {
-    svg(box, 132, 112, `<rect x="4" y="3" width="124" height="106" rx="13" fill="#fff" stroke="#17466b" stroke-width="3"/>${screenGlyph(39, 13, 54)}`);
-    const no = el(box, "", { left: 14, top: 70, width: 48, height: 29, borderRadius: 15, background: "#dbe3e8" });
-    icon(no, "cross", 21, "#6b7c88", { left: "13.5px", top: "4px" });
-    const yes = el(box, "", { left: 70, top: 70, width: 48, height: 29, borderRadius: 15 });
-    icon(yes, "check", 23, "#0b2a43", { left: "12.5px", top: "3px" });
+    // The arrangement with the host and a free place, and a card under it.
+    const [w, h] = [50, 38];
+    const [free, waiting] = [[68, 15], [41, 67]];
+    svg(box, 132, 112, `<rect x="4" y="3" width="124" height="106" rx="13" fill="#fff" stroke="#17466b" stroke-width="3"/>
+      <rect x="9" y="9" width="114" height="50" rx="8" fill="#d9e6ef"/><rect x="${waiting[0]}" y="${waiting[1]}" width="${w}" height="${h}" rx="6" fill="#e6ecf0"/>
+      <rect x="${free[0]}" y="${free[1]}" width="${w}" height="${h}" rx="6" fill="none" stroke="#17466b" stroke-width="2.4" stroke-dasharray="5 4"/>`);
+    const tile = (image, [left, top]) => el(box, "", { left, top, width: w, height: h, borderRadius: 6, backgroundImage: `url(/wallpapers/${image}.svg)`, backgroundSize: "cover",
+      backgroundPosition: "50% 50%", boxShadow: "0 2px 5px rgb(4 16 28 / .4)" });
+    tile("studio", [13, free[1]]);
+    const joint = el(box, "", { left: 63.75, top: free[1] + 6, width: 3.5, height: h - 12, borderRadius: 2, background: "#ffb020" });
+    const card = tile("office", [0, 0]);
+    const hand = svg(card, 26, 28, `<path d="M3 2 L23 10.5 L14.2 14.8 L10 24Z" fill="#fff" stroke="#0b2a43" stroke-width="3" stroke-linejoin="round"/>`);
+    Object.assign(hand.style, { position: "absolute", left: "26px", top: "17px", overflow: "visible" });
     return (p) => {
-      yes.style.background = p > 0.35 ? "#ffb020" : "#ffd483";
-      yes.style.transform = `scale(${1 - 0.16 * Math.sin(Math.PI * clamp(p * 1.5))})`;
+      const s = glide(clamp(p * 1.25));
+      const up = Math.sin(Math.PI * s);
+      card.style.transform = `translate(${mix(waiting[0], free[0], s)}px, ${mix(waiting[1], free[1], s)}px) scale(${1 + 0.1 * up})`;
+      joint.style.opacity = clamp(p * 5 - 4);
     };
   },
   (box) => {

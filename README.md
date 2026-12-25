@@ -44,7 +44,7 @@ No IP addresses, no config files, no account.
 
 </td>
 <td width="60%">
-  <a href="docs/GUIDE.md#getting-started"><img src="docs/assets/tour/setup.en.webp" alt="Clicking Make This the Host, then Allow on two computers that were found, which then appear as connected tiles" width="100%" /></a>
+  <a href="docs/GUIDE.md#getting-started"><img src="docs/assets/tour/setup.en.webp" alt="Clicking Make This the Host, then dragging the cards of two computers into the arrangement, where they become connected tiles" width="100%" /></a>
 </td>
 </tr>
 </table>
