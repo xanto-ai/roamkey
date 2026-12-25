@@ -3,172 +3,172 @@
     "blog/eighteen-languages": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "5250d3fbfb323a49d22cae312df4816464b09356e4810ddec55eafacf7834012"
+      "hash": "0412c4b0fcb7e0127c68d72e19a15e19d92611e34b12dd168a26d1d995ad7f51"
     },
     "blog/encryption-by-default": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "aedd53efb2adb4f171b00fff36aa9d5334d65db8c93ec8d7d45b012baeb1a080"
+      "hash": "b396596501f1a2f0143ad18510769b1c845e519ee10543f8abebe6b165e6e99d"
     },
     "blog/introducing-roamkey": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "14ccaaab09ca361634859bc2f6236834218a9da3787a19e4d3e0bcd9b34a87c9"
+      "hash": "2ca2148c84231bce1c5fae5f40c1a61207df1105174af6f4152c929c909ed823"
     },
     "changelog/0-19-0": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "b636396824ab5267668dfac8ad3d4777f177585b342d4b236af01dc3766a717b"
+      "hash": "54026baafa12b845d377322b44dc185f47de0189443a1113bb306d3c0078ae03"
     },
     "compare/apple-universal-control": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "6c2ed47c1f96c2a913e4cc4cf3a925a2c8118347fd31bec626f4037ff01e31db"
+      "hash": "7565cbd9b4d89491d168ff70a90ca3c670d07da2a0159624cd8c2afaf1b8f703"
     },
     "compare/deskflow": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "cd820dbacafae7c252b700e91d241834da7a1ee264b3515b431d49e85e55db67"
+      "hash": "b9fef9c63824853379b7f7f66faa6d8424c41c2c086a3e8f489ae06efa6e2b11"
     },
     "compare/free-software-kvm-for-mac-and-windows": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "aaaad4b4ac01238b0ddf320c2bff1b0fbd926ce40b2e28ef73562fc976e74ca1"
+      "hash": "6b9cbd77ed7086e76d6a3a54e0f762a5d64ec2304ea136e30a3086bc7c36753e"
     },
     "compare/input-leap-and-barrier": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "21f524a0093cd90cc0ee3b14bd17ec4d450b8372d801684f9e575a2f93416bea"
+      "hash": "f68201a6a1d4e695a1915810076c0a917cbfbb21e366c24312151dae2987946f"
     },
     "compare/lan-mouse": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "074c6403646ad6a10f908fb5d3363a07fbc472f83f981eaee4c1b5be3bd408b3"
+      "hash": "c426e3bee702d24cc90cfce2c8f48bb4fc75803d2e8c4a637f357f1bb73b2baa"
     },
     "compare/logitech-flow": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "31aefa5dbcd1cc3db948bf609c0b9d2b4b51c9a404096e1d397e0ce5b594384c"
+      "hash": "992d57caf4fc03bd9474cca5453bf874aeab79ba05d2ce7dbb88ad206920eef8"
     },
     "compare/mouse-without-borders": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "ccf14359f0e6bf1b7f18a19e661ca61868c7b030158831f34d605beed9d6b8b3"
+      "hash": "637d54abf80071cd22e6bea6a57e0b6424e0242a542627fa89a8ce5459a5f53c"
     },
     "compare/sharemouse": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "d8d8249aa626567bdf8f94ba43670ed02f8dbb51831625e0250b5f1187514add"
+      "hash": "a63a0a7257e0ad160787daf12c76834d913d4dae1a0d8fee106aea091b06b981"
     },
     "compare/software-kvm-overview": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "7affb55ff2b90be4a9e2ece19f8e9ff610ac707a65a587c800a2fae6de8a6e5f"
+      "hash": "a4370ce2843d17ea9a70a921dd2d6e58eb483286a15fe844458703956e1f3509"
     },
     "compare/synergy": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "9a8bf9029ff95a3a1f65d755beebe3e3082af3804c4cebcea893589416c6dab7"
+      "hash": "5a8732476d4af91f926deea21eab1f26f32a799bcbbc30cf84c9db923f7a0d22"
     },
     "docs/adding-a-computer": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "8ff2680df59a92117daa330a0bf3909473b61545822199e6d5f77352c83448f1"
+      "hash": "53a860bbd3423379b9293d1fcc698f5d13bc9900be232c752392ad048402b22a"
     },
     "docs/arranging-computers": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "7fcd60d47d7f17f8f26e2a001d97fd61ea5985221754d5303010f66026f9d67b"
+      "hash": "141c010703d81bb5dff4f74b46596fc0cfd58697be13294781b5e3eeb02798c5"
     },
     "docs/building-from-source": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "bb3b25cc926a6af397167f174e994b21010cf56da5b7e7c46e3dd2e5896a7364"
+      "hash": "86c7054d1fccb821a1104cc413357b56cce2ef067a30ed88b7a624d47b57b8a5"
     },
     "docs/changing-the-host": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "b4ba25b7fabb8cff44ee066cc70dd22c58ab25e1423c0270f6f254797d36f09b"
+      "hash": "840f6960e547817e456e1d6e1cfd688a43d94d16faa58913614caad8e40b0ffe"
     },
     "docs/clipboard-sync": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "93e19190f4ce0167a529916ac744c4914f5e1b40f01f1e8e97a7fee38b183fbd"
+      "hash": "f5a932d1fef0f1fdd28eed642640f5e3bc8039e9f3227258877e5f5bdc76aa84"
     },
     "docs/command-line": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "415c79de24ff24614edc92d0bdcec52d6f9ee455152e8903bec47a11796eb01d"
+      "hash": "5200d0cd2cb88818dc1811bbad96b6fc4ed6ae949d524f9a6b803fbdaf0f4ab6"
     },
     "docs/configuration": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "8f9608cdabaf01c0d1e8a02fb5c87ca285951c6b9ed7da147921b6c27138febf"
+      "hash": "11d68a63f15984de6f41e1c0ca3ad417f404d28708f47b544fb4caa1b49aebae"
     },
     "docs/copying-files": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "ace05edde5122914702b36f6098f69633be6d3ef948f2fe70f40b9359cb9d856"
+      "hash": "5e6a1f5656822d6086b347c18ebbac76f3f1972b6e7b7668d75010e816640c57"
     },
     "docs/encryption": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "f0835fb4970a7ec0a221ca1bfcd490910fccb7713e0fbf1eaa68251624d4b782"
+      "hash": "1ca7bc7ff5904334c12a86fe33655419af8d8baa770baecce2fd9e9ed2ff8740"
     },
     "docs/getting-started": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "e6515b176d9a3376b492f688c6f2bb85a13bcdb5373c63e70141600369c2eb29"
+      "hash": "95322a55c9d6c0e79d9f1161c1f8e43220ef92c880cf5c0320da71806d0f901a"
     },
     "docs/installation": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "e859f7aa6383251130b969cc6aff768181983ffc6559e9065848f3dfa848d2bb"
+      "hash": "c9ac219c731c5856eecdbd6c52dfc36cbd721f24b112994d4ac78dbfc8b26f68"
     },
     "docs/os-support": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "766af3a0b9026160a65f310ecf2599795977d3517815291533a06c1cca99490c"
+      "hash": "e00deb4374814d53e997cc61f481c23d92a78bcc1561c976bc758728da44d8c5"
     },
     "docs/settings-and-language": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "38a67195bd81b07cf87d4d4be794b5e80f204962eec20a88e9b88ddd8a6a5606"
+      "hash": "6363f80b9a2336b3d19699e4305b747fbdc0c0bb7c7494c29426aeea4546a46a"
     },
     "docs/who-may-control": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "23f1782177517c4313e588705885c276fa39a339d1b25ed63b2426825c2e82c9"
+      "hash": "90c20fc48825b5739daf0a17288edd01df7824b8d081789a3a8c149e99b7ac9b"
     },
     "guides/computers-cannot-connect": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "d8b5617c776d39932226df74ec3acecfc065e5009171d4f0015fb6dbd9206d09"
+      "hash": "ab3bdffd593064b5435aa293eb99322bcc8a997b609885ea7f6c5b6f1eaadcbe"
     },
     "guides/copy-and-paste-between-computers": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "6e5175c5534ec4ee66b716dd4d936ffd6fde71496da8ed1d5971f95360f25226"
+      "hash": "c2d5aa3ad110b76bd49526498c8af7da32cbdfa28acddaf4213d893483f98114"
     },
     "guides/roamkey-on-linux": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "e793f0d68a401bd9615f6cfa443546a40d1a36499bf37635e23466889cb25cf9"
+      "hash": "21dd97f497fafaec8648d20eefc39764a7e3cc709334d82c1df35bc48bab24ae"
     },
     "guides/share-keyboard-and-mouse-between-mac-and-windows": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "5830fc967fc5451d22b0c9b9924415ce1e8c6dfcd28111c8da1c819da237af60"
+      "hash": "86527b420bd6f83aff7a705bc74913a30589754bb15a0167eb793275eba7a8ad"
     },
     "guides/three-or-more-computers": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "d5290d2b5e9f53a8b4ccfb29c8ab501e5d07ca8c3e62a3e638b6d584af7853ec"
+      "hash": "dfa6bffc20c0e2b38f42cfdc2335ac544dc1475f87570c387510fa60b4df8621"
     },
     "guides/what-is-a-software-kvm": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
-      "hash": "29c039a73493855ac6e40887cbd0b1b49eebc5a364927d7cbf4ed9831d4636e8"
+      "hash": "84e9afff005c03fb2168f64bd45111615bb834aa6d2a59324731230d734e0a5e"
     }
   },
   "pendingNotify": []
