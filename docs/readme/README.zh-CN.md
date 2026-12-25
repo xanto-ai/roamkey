@@ -151,8 +151,8 @@
 
 | | 下载 | 系统要求 |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.0-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
-| **Windows** | [RoamKey-0.19.0-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
+| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
+| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
 | **Linux** | [从源码构建](#从源码构建) | GTK 4 和 libadwaita |
 
 Mac 上打开 `.dmg`，把漫键拖进“应用程序”。Windows 上直接运行安装程序，不需要管理员权限。两个安装包都有数字签名，Mac 版经过苹果公证。校验值和历史版本见[下载页](https://github.com/xanto-ai/roamkey/releases)。

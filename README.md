@@ -151,8 +151,8 @@ Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and r
 
 | | Download | Needs |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.0-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
-| **Windows** | [RoamKey-0.19.0-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.0/RoamKey-0.19.0-windows-x64-setup.exe) | 64-bit Windows 10 or later |
+| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
+| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64-bit Windows 10 or later |
 | **Linux** | [Build from source](#build-from-source) | GTK 4 and libadwaita |
 
 On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).

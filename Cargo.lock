@@ -3221,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "cc",
  "clap 4.6.0",
@@ -3276,7 +3276,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-cli"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "clap 4.6.0",
  "futures",
@@ -3287,7 +3287,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-gtk"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-channel",
  "glib-build-tools",
@@ -3310,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-i18n"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
@@ -3324,7 +3324,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-input-capture"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "arboard",
  "ashpd",
@@ -3362,7 +3362,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-input-emulation"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "arboard",
  "ashpd",
@@ -3389,7 +3389,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-input-event"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "futures-core",
  "log",
@@ -3401,7 +3401,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-ipc"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "futures",
  "log",
@@ -3415,7 +3415,7 @@ dependencies = [
 
 [[package]]
 name = "roamkey-proto"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "num_enum",
  "paste",
