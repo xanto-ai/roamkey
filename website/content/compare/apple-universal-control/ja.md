@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Controlは、macOSとiPadOSに組み込まれた設定です。これを使うと、Macのキーボード、マウス、トラックパッドで、同じApple Accountでサインインしている、近くにある最大2台のほかのMacやiPadを操作できます[^uc]。RoamKeyは、MacとWindowsやLinuxのPCをつなぐ別のプログラムで、アカウントは不要です。Universal Controlは、MacとiPadだけを使う人向けです。RoamKeyは、MacがWindows PCやLinuxのPCの隣にある机や、Macのアカウントがそれぞれ別の場合向けです。
 
+![RoamKey：ポインタがMacからWindowsのPCへ移動し、同じキーボードでそこにテキストを入力して、ポインタが戻ってきます](/media/mac-windows.webp)
+
 ## 比較表
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Controlは、macOSとiPadOSに組み込まれた設定です。これ�
 - **PCが3台を超える。** RoamKeyには、PCの台数の上限がありません。キャンバスの上で、どの側にも置け、ポインタは複数のPCを続けてまたげます。
 - **Bluetoothに頼りたくない。** Universal Controlでは、Bluetooth、Wi-Fi、Handoffをオンにして、デバイスを10メートル以内に置く必要があります[^uc]。RoamKeyは、有線でもWi-Fiでも、どのローカルネットワークでも動作します。
 - **WindowsでMacのキーボードを使う。** WindowsまたはLinuxのPCに対して**CommandをControlとして使う**をオンにすると、Command+C、V、A、Zが、そちらではCtrl+C、V、A、Zとして届きます。
+
+![RoamKey：メインPCのウインドウ。真ん中にMacがあり、その周りに接続済みの四台のPC（Windowsが二台、Linuxが一台、もう一台のMac）があります](/media/window-cross.en.webp)
 
 RoamKeyにも制限があります。クリップボードのテキストは1回のコピーにつき4 KiBまでで、画像は同期されず、アプリをすべてのPCにインストールする必要があります。
 

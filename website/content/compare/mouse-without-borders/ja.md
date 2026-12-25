@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 Mouse Without Bordersは、Microsoftが提供する無料のオープンソースのユーティリティ集、Microsoft PowerToysの中にあるツールです[^pt]。1組のキーボードとマウスで、最大4台のPCを操作でき[^mwb]、PowerToysのシステム要件に載っているのはWindowsだけです[^ptinstall]。RoamKeyは、macOS、Windows、Linuxで動作します。机のすべてのPCがWindowsで、4台以下なら、Mouse Without Bordersは適した選択です[^mwb]。RoamKeyは、MacやLinuxのPCもある机や、4台を超えるPCがある場合向けです。
 
+![RoamKey：ポインタがMacからWindowsのPCへ移動し、同じキーボードでそこにテキストを入力して、ポインタが戻ってきます](/media/mac-windows.webp)
+
 ## 比較表
 
 | | RoamKey | Mouse Without Borders |
@@ -47,6 +49,8 @@ RoamKeyにも制限があります。クリップボードのテキストは1回
 
 1. [ダウンロードページ](/download/)からインストーラーを入手します。Windowsのインストーラーに、管理者権限は不要です。初回の起動時に、Windowsファイアウォールにまだ規則がなければ、RoamKeyは管理者の確認を一度だけ求め、規則を追加します。
 2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCそれぞれで**許可**をクリックします。Macでは、先にmacOSが「アクセシビリティ」と「入力監視」の許可を求めます。
+
+![RoamKey：接続済みのPCが一台あるメインPCのウインドウ。下のリストに新しいPCが二台あり、それぞれに「無視」と「許可」のボタンが付いています](/media/window-allow.en.webp)
 
 すべての手順は[はじめに](/docs/getting-started/)にあり、ほかのプログラムは[概要](/compare/software-kvm-overview/)にあります。
 

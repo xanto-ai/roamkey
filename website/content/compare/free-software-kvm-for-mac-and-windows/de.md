@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] und Lan Mouse[^lmreadme] sind kostenlos, quelloffen und laufen sowohl unter macOS als auch unter Windows. ShareMouse hat für dieses Paar ebenfalls eine kostenlose Edition für den privaten Gebrauch, ohne gemeinsame Zwischenablage[^smshop]. RoamKey kopiert Text und Dateien zwischen den beiden Computern; der Installer für den Mac braucht Apple Silicon und macOS 15 oder neuer. Deskflow teilt die Zwischenablage ebenfalls und unterstützt auch Intel-Macs[^dreadme]. Lan Mouse teilt die Zwischenablage noch nicht[^lmreadme].
 
+![RoamKey: Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
+
 ## Die kostenlosen Programme für dieses Paar
 
 Die Tabelle betrachtet nur, was bei einem Mac und einem Windows-PC auf demselben Schreibtisch zählt. „Nicht überprüft“ heißt, dass die Seiten, die wir am 2026-12-24 gelesen haben, die Frage nicht beantwortet haben.
@@ -47,6 +49,8 @@ Diese vier Namen begegnen Ihnen vielleicht in derselben Suche. Jeder erfüllt se
 RoamKey ist unser eigenes Programm. Es ist eine veränderte Version von Mousehop, das selbst ein Fork von lan-mouse ist[^rk]. Das sind seine Grenzen für dieses Paar. Bilder und formatierter Text werden nicht synchronisiert. Es aktualisiert sich nicht selbst: Sie laden jede neue Version herunter. Version 0.19.0 vom 2026-12-22 ist die erste öffentliche Version, daher hat es eine viel kürzere Geschichte als Deskflow, das bis 2001 zurückreicht[^dreadme].
 
 Dafür ist wenig einzurichten. Sie öffnen es auf beiden Computern, wählen den mit der Tastatur und Maus als Host und klicken für den anderen auf **Erlauben**. Normalerweise müssen keine Adressen eingetippt werden, und es gibt kein Konto und keine kostenpflichtige Stufe.
+
+![RoamKey: Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
 
 [Eine Tastatur und Maus zwischen einem Mac und einem Windows-PC teilen](/guides/share-keyboard-and-mouse-between-mac-and-windows/) führt durch die Schritte, einschließlich der Berechtigungen, die macOS verlangt. Die Installer finden Sie auf der [Download-Seite](/download/).
 

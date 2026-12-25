@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 was released on 2026-12-22. It is the first public release of RoamKey: one keyboard and mouse for every computer on your desk. The list below says what changed since 0.18.1.
 
+![The host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
+
 ## New
 
 - **Real wallpapers on the tiles.** A tile now shows the real wallpaper of its computer, sharp by default. While the pointer is on a tile, the wallpaper turns into frosted glass. The first screen and the window of a controlled computer do the same. Until the wallpaper has arrived, or when it cannot be had, the tile keeps the colour blocks or the gradient.

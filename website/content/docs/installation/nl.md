@@ -20,6 +20,8 @@ Haal het installatieprogramma voor macOS of Windows op via de [downloadpagina](/
 3. Start de app. Releasebuilds zijn ondertekend met een Developer ID en door Apple genotariseerd, dus macOS opent de app zonder de waarschuwing die het toont voor apps van niet-geïdentificeerde ontwikkelaars.
 4. Geef de systeemtoestemmingen die RoamKey nodig heeft. Als Toegankelijkheid nog niet is toegestaan, opent een venster **RoamKey instellen**. Het toont Toegankelijkheid en Invoer vastleggen met hun huidige status en bij elk een knop **Instellingen openen**, die naar het bijbehorende onderdeel van Systeeminstellingen springt. Het venster ververst zichzelf, en zodra alles is toegestaan, start RoamKey vanzelf opnieuw.
 
+![Het installatievenster op een Mac met de twee rechten waar RoamKey om vraagt, “Toegankelijkheid” en “Invoer vastleggen”, allebei nog niet toegestaan](/media/window-permissions.en.webp)
+
 Over de toestemmingen:
 
 - Staat Toegankelijkheid aan maar zegt Invoer vastleggen na ongeveer tien seconden nog steeds “Niet toegestaan”, dan biedt het venster een knop **RoamKey opnieuw starten**. Toegankelijkheid alleen is genoeg om RoamKey te laten werken.
@@ -83,6 +85,8 @@ RoamKey start op de achtergrond als je inlogt, zodat een machine die alleen word
 
 Het staat standaard aan. Zet het uit met **Openen bij inloggen** in het gedeelte Algemeen van het instellingenvenster, of met `launch_at_login = false` in `config.toml`. Bij elke start vergelijkt de achtergrondservice het inlogonderdeel met de instelling en het huidige programmapad, en corrigeert het onderdeel als de app is verplaatst.
 
+![De groep “Algemeen” van het venster “Instellingen”: taal, hostnaam en poort, vingerafdruk van het certificaat en “Openen bij inloggen”](/media/window-general.en.webp)
+
 | Systeem | Waar het inlogonderdeel staat |
 | --- | --- |
 | macOS | LaunchAgent `~/Library/LaunchAgents/com.roamkey.RoamKey.plist`, die de `.app`-bundel opent met `/usr/bin/open -g -a <bundle> --args --hidden` |
@@ -116,16 +120,16 @@ Een hoofdcomputer houdt nu actief een verbinding met elke ingeschakelde verbindi
 
 Terug naar een oudere versie is mogelijk. De oudere versie negeert de nieuwe configuratiesleutels en leest het bestand zoals gewoonlijk, maar zodra hij de configuratie bewaart, laat hij ze vallen. Als je daarna opnieuw bijwerkt, wordt de rol opnieuw uit de inhoud bepaald en worden de vastgelegde vingerafdrukken bij verbindingen opnieuw geleerd. De sleutels worden beschreven in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
 
-### Vanaf een versie zonder het schikkingscanvas
+### Vanaf een versie zonder het opstellingscanvas
 
-Er hoeft niets opnieuw te worden ingesteld. De eerste keer dat een hoofdcomputer start, bouwt RoamKey de schikking op uit wat er is: de hoofdcomputer staat in het midden en elke verbinding gaat naar de cel aan de kant die ze had (`position`). Hadden twee verbindingen dezelfde kant, dan wordt de tweede automatisch geplaatst. De schikking wordt meteen bewaard.
+Er hoeft niets opnieuw te worden ingesteld. De eerste keer dat een hoofdcomputer start, bouwt RoamKey de opstelling op uit wat er is: de hoofdcomputer staat in het midden en elke verbinding gaat naar de cel aan de kant die ze had (`position`). Hadden twee verbindingen dezelfde kant, dan wordt de tweede automatisch geplaatst. De opstelling wordt meteen bewaard.
 
 Verbindingen die al bestaan, gelden als toegestaan, dus ze verbinden zonder **Toestaan**. Computers die je had genegeerd maar niet toegestaan, worden eenmalig opnieuw gevraagd, omdat die keuze vroeger alleen werd bewaard zolang RoamKey draaide.
 
 RoamKey blijft `position` schrijven als de kant naast de hoofdcomputer en laat het ongewijzigd voor een computer die niet naast de hoofdcomputer staat. Een versie zonder het canvas vindt de computers die de hoofdcomputer raken dus nog steeds aan de kant waar ze stonden. Teruggaan naar zo’n versie heeft deze gevolgen:
 
 - Computers die de hoofdcomputer niet raken, kunnen daar niet worden geplaatst. Elk verschijnt aan de kant waar het de hoofdcomputer het laatst raakte, mogelijk bovenop een andere computer, en van twee computers aan dezelfde kant wordt er maar één ingeschakeld.
-- De tabel `[arrangement]` en de andere nieuwe sleutels worden genegeerd en gaan verloren zodra de oudere versie de configuratie bewaart. Als je daarna opnieuw bijwerkt, wordt de schikking opnieuw opgebouwd uit `position`, zoals hierboven, dus computers die verder weg stonden, moeten opnieuw worden verplaatst.
+- De tabel `[arrangement]` en de andere nieuwe sleutels worden genegeerd en gaan verloren zodra de oudere versie de configuratie bewaart. Als je daarna opnieuw bijwerkt, wordt de opstelling opnieuw opgebouwd uit `position`, zoals hierboven, dus computers die verder weg stonden, moeten opnieuw worden verplaatst.
 - Ga je terug naar een versie die al **Toestaan** en **Negeren** had maar nog niet het canvas, dan worden computers die je negeerde na een herstart opnieuw gevraagd. Computers die bij een wissel van hoofdcomputer waren meegekomen en nog niet verbonden waren, tonen “Wacht op je toestemming”.
 
 ## Bijwerken vanaf Mousehop

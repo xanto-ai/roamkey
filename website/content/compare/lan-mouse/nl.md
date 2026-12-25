@@ -15,6 +15,8 @@ RoamKey en Lan Mouse hebben dezelfde wortels: RoamKey is een aangepaste versie v
 
 Beide zijn vrije software onder de GPL, versie 3[^lmlicense]. Beide versleutelen toetsenbord- en muisinvoer met DTLS, en de README van Lan Mouse bevat dezelfde opmerking als de handleiding van RoamKey: er zijn momenteel geen maatregelen tegen timing-zijkanaalaanvallen[^lmreadme]. Beide noemen dezelfde Linux-bureaubladen, en in beide kan een Linux-computer onder X11 alleen aan de ontvangende kant staan[^lmreadme]. Beide hebben een opdrachtregelinterface en een achtergrondmodus[^lmreadme].
 
+![RoamKey: De aanwijzer gaat van een Mac naar een Windows-computer, daar wordt met hetzelfde toetsenbord tekst getypt, en de aanwijzer gaat terug](/media/mac-windows.webp)
+
 ## Naast elkaar
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Beide zijn vrije software onder de GPL, versie 3[^lmlicense]. Beide versleutelen
 - **Je gebruikt een Mac.** De RoamKey-app voor macOS is ondertekend met een Developer ID en door Apple genotariseerd. De README van Lan Mouse zegt dat zijn macOS-app niet is genotariseerd[^lmreadme].
 - **Je wilt de interface in jouw taal.** RoamKey is er in 18 talen en wisselt er zonder herstart tussen.
 
+![RoamKey: Op een Mac gekopieerde tekst wordt geplakt in een venster op een Windows-computer](/media/clipboard.en.webp)
+
 ## Overstappen
 
 RoamKey kan geen verbinding maken met lan-mouse, dus elke computer verandert tegelijk[^roamkey].
 
 1. Installeer RoamKey op alle computers: de [downloadpagina](/download/) heeft de installatieprogramma’s en [Bouwen vanuit de broncode](/docs/building-from-source/) behandelt Linux.
 2. Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**, en dan op **Toestaan** bij elk van de andere; zie [Aan de slag](/docs/getting-started/).
+
+![RoamKey: Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
 
 RoamKey gebruikt een eigen poort, standaard 4252: UDP voor invoer en hetzelfde nummer via TCP voor bestanden. Controleer de firewallregel als je er met de hand een hebt gemaakt. [RoamKey op Linux](/guides/roamkey-on-linux/) behandelt Linux uitgebreider, en het [overzicht](/compare/software-kvm-overview/) heeft de andere programma’s.
 

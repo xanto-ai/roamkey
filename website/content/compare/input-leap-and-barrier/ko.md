@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/deskflow, compare/synergy]
 
 Barrier와 Input Leap은 같은 계열의 무료 오픈 소스 프로그램입니다. Barrier는 Synergy 1.9 코드베이스에서 포크되었고[^breadme], Input Leap은 Barrier를 유지 관리하던 사람들이 만든 Barrier의 포크입니다[^ilreadme]. 지금 RoamKey와의 가장 큰 차이는 유지 관리입니다. Input Leap 저장소는 2026년 7월 26일에 보관되어 읽기 전용이며[^ilreadme], Barrier v2.4.0의 노트는 Barrier가 더 이상 유지 관리되지 않는다고 말합니다[^b240]. 이미 쓰고 있거나 새 프로그램이 다루지 않는 시스템을 쓰는 사람에게는 둘 다 여전히 선택지입니다. RoamKey는 최신 Mac, Windows PC, Wayland Linux 데스크톱에서 새로 설정하는 사람을 위한 것입니다.
 
+![RoamKey: PC 세 대에 키보드 세 개와 마우스 세 개. 그중 두 세트가 책상에서 사라지고, 한 세트만으로 세 대 모두를 쓸 수 있습니다](/media/one-desk.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Input Leap | Barrier |
@@ -49,6 +51,8 @@ RoamKey를 쓰면 모든 PC에서 RoamKey를 실행해야 하므로 모든 PC가
 2. 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 클릭한 다음 나머지에서 **허용**을 클릭합니다. 자세한 내용은 [시작하기](/docs/getting-started/)에 있습니다.
 
 화면 이름은 필요 없습니다. 각 PC는 자기 이름으로 나타납니다. 모든 프로그램은 [개요](/compare/software-kvm-overview/)에 있습니다.
+
+![RoamKey: 캔버스 위에 나란히 놓인 PC 세 대. 각각 자기 이름이 붙어 있고 메인 PC가 가운데에 있습니다](/media/window-three.en.webp)
 
 [^ilreadme]: Input Leap 저장소, README와 보관 안내, <https://github.com/input-leap/input-leap>.
 [^illicense]: Input Leap 저장소, 라이선스 파일, <https://github.com/input-leap/input-leap/blob/master/LICENSE>.

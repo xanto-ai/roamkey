@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] i Lan Mouse[^lmreadme] są darmowe, mają otwarty kod i działają zarówno w macOS, jak i w Windows. ShareMouse ma dla tej pary również darmową edycję do użytku osobistego, bez wspólnego schowka[^smshop]. RoamKey kopiuje zwykły tekst i pliki między dwoma komputerami; jego instalator dla Maca wymaga Apple silicon i macOS 15 lub nowszego. Deskflow też udostępnia schowek i obsługuje także Maki z procesorem Intel[^dreadme]. Lan Mouse nie udostępnia jeszcze schowka[^lmreadme].
 
+![RoamKey: Wskaźnik przechodzi z komputera Mac na komputer z Windows, tam wpisywany jest tekst na tej samej klawiaturze, a potem wskaźnik wraca](/media/mac-windows.webp)
+
 ## Darmowe programy dla tej pary
 
 Tabela uwzględnia tylko to, co ma znaczenie przy jednym Macu i jednym komputerze z Windows na tym samym biurku. „Niezweryfikowane” oznacza, że strony, które przeczytaliśmy 2026-12-24, nie odpowiedziały na pytanie.
@@ -47,6 +49,8 @@ Te cztery nazwy możesz spotkać w tym samym wyszukiwaniu. Każda służy do wł
 RoamKey to nasz własny program. Jest zmodyfikowaną wersją Mousehop, który sam jest forkiem lan-mouse[^rk]. Oto jego ograniczenia dla tej pary. Obrazy i tekst sformatowany nie są synchronizowane. Nie aktualizuje się sam: każdą nową wersję pobierasz samodzielnie. Wersja 0.19.0 z 2026-12-22 jest jego pierwszym publicznym wydaniem, więc ma znacznie krótszą historię niż Deskflow, który sięga 2001[^dreadme].
 
 W zamian jest mało do ustawiania. Otwierasz go na obu komputerach, wybierasz jako host ten z klawiaturą i myszą, a dla drugiego klikasz **Zezwól**. Zwykle nie trzeba wpisywać żadnych adresów, nie ma konta ani płatnej wersji.
+
+![RoamKey: Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
 
 [Współdzielenie klawiatury i myszy między Makiem a komputerem z Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) przechodzi przez kolejne kroki, w tym uprawnienia, o które prosi macOS. Instalatory są na [stronie pobierania](/download/).
 

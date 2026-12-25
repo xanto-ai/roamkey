@@ -15,12 +15,14 @@ related: [docs/configuration, docs/clipboard-sync, docs/installation]
 
 ## Ayarlar’daki gruplar
 
+![Ayarlar penceresinin “Genel” grubu: dil, bilgisayar adı ve bağlantı noktası, sertifika parmak izi ve “Oturum açılışında başlat”](/media/window-general.en.webp)
+
 Önceki sürümlerdeki uzun ayarlar sayfası artık **Ayarlar** penceresidir. Her şey hâlâ oradadır, şu gruplarda:
 
 | Grup | İçerik |
 | --- | --- |
 | Girdiyi okuma ve uygulama durumu | Girdiyi okumanın ve uygulamanın açık olup olmadığı, **Yeniden etkinleştir** ile birlikte |
-| Genel | **Dil**, etkinleştirme anahtarı, bilgisayar adı ve bağlantı noktası, sertifika parmak izi, **Oturum açılışında başlat** |
+| Genel | **Dil**, bilgisayar adı ve bağlantı noktası, sertifika parmak izi, **Oturum açılışında başlat** |
 | Denetlerken otomatik bırakma | Bırakma eşiği |
 | Giden bağlantılar | **Ekle** (IP adresiyle) ve her bağlantı için kendi seçenekleriyle bir satır: pano ve dosya paylaşımı, Komut tuşunu Kontrol olarak kullanma, gerekli geçiş değiştirici tuşu, bağlantı adresi |
 | Gelen bağlantılar | **Yetkilendir**, yetkili bilgisayarların listesi, **Bir ana bilgisayara katılmadan önce sor** |

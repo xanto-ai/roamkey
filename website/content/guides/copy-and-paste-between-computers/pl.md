@@ -32,6 +32,8 @@ Udostępnianie zaczyna się, gdy komputer się połączy. Nie trzeba wcześniej 
 
 Kopiowanie tylko ogłasza listę plików. Same pliki są wysyłane, w postaci zaszyfrowanej, przy wklejaniu. Oznacza to, że komputer, z którego skopiowano, musi w tym momencie nadal być połączony i nadal mieć te pliki.
 
+![Dwa pliki skopiowane na jednym Macu pojawiają się po wklejeniu w folderze na innym Macu](/media/files.en.webp)
+
 - Jeśli pobieranie na macOS trwa dłużej niż 15 sekund, RoamKey nie wkleja sam. Pokazuje powiadomienie, a Ty ponownie naciskasz Command+V.
 - Pobieranie powyżej 50 MB pokazuje powiadomienie na początku.
 - W ten sposób obsługiwany jest tylko zwykły skrót wklejania. Wklejanie z menu działa jak zwykle.
@@ -61,6 +63,8 @@ Aby zmienić je na komputerze głównym:
 1. W oknie komputera głównego otwórz menu na kafelku komputera i wybierz **Szczegóły…**. Otworzą się Ustawienia z rozwiniętym wierszem tego komputera.
 2. Wyłącz przełączniki, których nie chcesz.
 
+![Cztery przełączniki udostępniania połączenia w oknie Ustawień: dwa dla schowka i dwa dla plików, wszystkie włączone](/media/window-sharing.en.webp)
+
 Zmiana działa od razu i jest zachowywana po restarcie. Dla każdego kierunku sprawdzane są oba komputery, więc kierunek jest zamknięty, gdy tylko jeden z nich ma go wyłączony. Na sterowanym komputerze przełączniki dla komputera głównego są w **Ustawieniach**, w sekcji Połączenia przychodzące.
 
 Wyłączenie przełączników tekstu zostawia kopiowanie plików włączone, i odwrotnie. Dla komputera, który nie może przyjmować plików, na przykład komputera z Linuksem, **Wysyłaj pliki** i **Odbieraj pliki** są wyszarzone.
@@ -71,6 +75,8 @@ Niektóre skopiowane dane nie powinny nigdy opuszczać komputera.
 
 - W **Ustawieniach**, w sekcji Prywatność schowka, wybierz **Zarządzaj** i wskaż aplikacje, których kopiowane dane nigdy nie są udostępniane, na przykład menedżer haseł. RoamKey sprawdza, która aplikacja jest na pierwszym planie w chwili kopiowania.
 - Na macOS dane skopiowane z aplikacji, która oznacza je jako ukryte, są pomijane automatycznie. Większość menedżerów haseł tak oznacza swoje kopie.
+
+![Okno „Prywatność schowka” z dwiema wykluczonymi aplikacjami i listą wyboru do dodania kolejnej](/media/window-clipboard-privacy.en.webp)
 
 Lista jest zapisywana osobno dla każdego komputera, więc ustaw ją na każdym komputerze, na którym kopiujesz hasła.
 

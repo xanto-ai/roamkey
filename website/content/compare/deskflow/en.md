@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey and Deskflow are both free, open-source programs that share one keyboard and mouse, and Deskflow, like RoamKey, encrypts the connection by default[^dreadme]. The main difference is reach against setup. Deskflow lists more systems, including FreeBSD and Intel Macs, and states network compatibility with Input Leap, Barrier and Synergy 1[^dreadme]. RoamKey finds the other computers by itself and has signed installers for macOS and Windows. Deskflow is for people who need those systems or that compatibility. RoamKey is for people with Macs, Windows PCs and Wayland Linux desktops who do not want to type addresses.
 
+![RoamKey: The pointer moves from a Mac to a Windows computer, text is typed there on the same keyboard, and the pointer goes back](/media/mac-windows.webp)
+
 ## Side by side
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey and Deskflow are both free, open-source programs that share one keyboard
 - **You do not want to type addresses.** In RoamKey the host finds the other computers on the local network by itself, and a new computer gets nothing until you click **Allow**. According to its wiki, Deskflow has no automatic discovery[^forks].
 - **You want installers that open without extra steps.** The RoamKey app for macOS is signed with a Developer ID and notarized by Apple, and the Windows installer is signed and needs no administrator rights. For Deskflow, see the notes on notarization and on the Visual C++ Redistributable in its README[^dreadme].
 - **Your Linux desktops run Wayland.** RoamKey can control and be controlled under Wayland on GNOME 45 or later, KDE Plasma 6.1 or later and most wlroots-based compositors, and clipboard text works there. The Deskflow README says that Wayland is supported and that some features may be unavailable or broken on Wayland[^dreadme]. RoamKey has its own limits on Linux: no file copying yet, and arranging several computers has not been tested there.
+
+![RoamKey: The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 ## How to switch
 

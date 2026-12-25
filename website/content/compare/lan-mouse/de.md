@@ -15,6 +15,8 @@ RoamKey und Lan Mouse haben dieselben Wurzeln: RoamKey ist eine veränderte Vers
 
 Beide sind freie Software unter der GPL, Version 3[^lmlicense]. Beide verschlüsseln Tastatur- und Mauseingaben mit DTLS, und die Lan-Mouse-README enthält denselben Hinweis wie die RoamKey-Anleitung: Gegen Timing-Seitenkanalangriffe gibt es derzeit keine Gegenmaßnahmen[^lmreadme]. Beide nennen dieselben Linux-Desktops, und bei beiden kann ein Linux-Computer unter X11 nur auf der empfangenden Seite stehen[^lmreadme]. Beide haben eine Befehlszeilenschnittstelle und einen Hintergrundmodus[^lmreadme].
 
+![RoamKey: Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
+
 ## Im direkten Vergleich
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Beide sind freie Software unter der GPL, Version 3[^lmlicense]. Beide verschlüs
 - **Sie verwenden einen Mac.** Die RoamKey-App für macOS ist mit einer Developer ID signiert und von Apple notarisiert. Die Lan-Mouse-README sagt, dass ihre macOS-App nicht notarisiert ist[^lmreadme].
 - **Sie wollen die Oberfläche in Ihrer Sprache.** RoamKey gibt es in 18 Sprachen, und es wechselt ohne Neustart zwischen ihnen.
 
+![RoamKey: Auf einem Mac kopierter Text wird in ein Fenster auf einem Windows-Computer eingefügt](/media/clipboard.en.webp)
+
 ## So wechseln Sie
 
 RoamKey kann sich nicht mit lan-mouse verbinden, daher wechseln alle Computer gleichzeitig[^roamkey].
 
 1. Installieren Sie RoamKey auf allen Computern: Die [Download-Seite](/download/) hat die Installer, und [Aus dem Quellcode bauen](/docs/building-from-source/) behandelt Linux.
 2. Klicken Sie auf dem Computer mit Tastatur und Maus auf **Als Hauptcomputer festlegen**, dann bei jedem der anderen auf **Erlauben**; siehe [Erste Schritte](/docs/getting-started/).
+
+![RoamKey: Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
 
 RoamKey verwendet einen eigenen Port, standardmäßig 4252: UDP für Eingaben und dieselbe Nummer über TCP für Dateien. Prüfen Sie die Firewall-Regel, falls Sie eine von Hand angelegt haben. [RoamKey unter Linux](/guides/roamkey-on-linux/) behandelt Linux ausführlicher, und die [Übersicht](/compare/software-kvm-overview/) hat die anderen Programme.
 

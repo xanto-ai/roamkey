@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 dirilis pada 2026-12-22. Ini adalah rilis publik pertama RoamKey: satu keyboard dan mouse untuk setiap komputer di meja Anda. Daftar di bawah menyebutkan apa yang berubah sejak 0.18.1.
 
+![Jendela komputer utama dengan sebuah Mac di tengah dan empat komputer terhubung di sekelilingnya: dua dengan Windows, satu dengan Linux, dan satu Mac lagi](/media/window-cross.en.webp)
+
 ## Baru
 
 - **Wallpaper asli pada ubin.** Ubin kini menampilkan wallpaper asli komputernya, tajam secara default. Saat kursor berada di atas ubin, wallpaper berubah menjadi kaca buram. Layar pertama dan jendela komputer yang dikendalikan melakukan hal yang sama. Sampai wallpaper tiba, atau jika tidak dapat diperoleh, ubin tetap memakai blok warna atau gradien.

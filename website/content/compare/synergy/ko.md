@@ -13,6 +13,8 @@ Synergy는 키보드와 마우스 하나를 PC 사이에서 공유하는 상용 
 
 이름에 관한 참고 사항이 있습니다. 이 회사는 몇 년 동안 Symless라고 불렸으며 2026년 7월에 이름을 다시 Synergy로 바꾸었습니다[^about]. 웹사이트는 여전히 symless.com에 있고 바닥글에는 Synergy App Ltd가 나옵니다[^shome]. 다운로드 페이지는 세 번째 제품을 "Synergy 4 Dragon Beta"라고 표기합니다[^sdownload].
 
+![RoamKey: PC 세 대에 키보드 세 개와 마우스 세 개. 그중 두 세트가 책상에서 사라지고, 한 세트만으로 세 대 모두를 쓸 수 있습니다](/media/one-desk.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey에도 여기서 중요한 제한이 있습니다. 버전 0.19.0은 첫 �
 1. 키보드와 마우스를 공유하는 모든 PC에 RoamKey를 설치합니다. 설치 파일은 [다운로드 페이지](/download/)에 있으며 자세한 내용은 [설치](/docs/installation/)에 있습니다.
 2. 모든 PC에서 RoamKey를 열고 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 클릭합니다. 아는 PC마다 **허용**을 클릭합니다. 각 단계는 [시작하기](/docs/getting-started/)에 있습니다.
 3. 책상과 같아질 때까지 타일을 드래그합니다.
+
+![RoamKey: ‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
 
 RoamKey에는 라이선스 키도 계정도 필요 없으므로 따로 설정할 것이 없습니다. 다른 프로그램과 비교하려면 [소프트웨어 KVM 프로그램 개요](/compare/software-kvm-overview/)를 참고하세요.
 

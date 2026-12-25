@@ -25,6 +25,8 @@ Kafelki leżą na siatce jednakowych komórek, po jednej na komputer. Nie ma lim
 
 Komputer, któremu zezwolisz, zajmuje wolną komórkę najbliższą komputerowi głównemu, która przylega do komputera już obecnego na planszy. Komputery dopuszczane jedno po drugim lądują więc w kolejności, w jakiej naciskasz **Zezwól**. Pierwsze cztery lądują po prawej, potem po lewej, poniżej, a następnie powyżej komputera głównego. Kolejne wypełniają narożniki i następny pierścień na zewnątrz.
 
+![Układ rośnie od trzech komputerów w rzędzie do pięciu, a potem do dziewięciu wokół komputera głównego, a wskaźnik odwiedza je, przechodząc przez wspólne krawędzie](/media/grid-nine.webp)
+
 ## Przesuń kafelek
 
 - Przeciągnij kafelek (także kafelek samego komputera głównego) i puść. Przerywany obrys pokazuje, gdzie wyląduje. Upuść go na innym kafelku, a oba zamienią się miejscami. Upuść go na pustym miejscu, a wyląduje w najbliższym miejscu przylegającym do innego komputera.
@@ -42,11 +44,15 @@ Tekst ze schowka jest udostępniany także komputerom, które nie sąsiadują z 
 
 Jeśli komputer na drodze jest offline, wskaźnik przeskakuje go po linii prostej na następny komputer online. Komputera, do którego można dojść tylko okrężną drogą przez komputer offline, na razie nie da się osiągnąć. Jego kafelek pokazuje napis „Teraz nieosiągalny: komputer na drodze do niego jest offline”.
 
+![Jeden komputer jest offline, a kafelek za nim informuje, że teraz jest nieosiągalny](/media/window-unreachable.en.webp)
+
 ## Menu na kafelku
 
 - **Identyfikuj** sprawia, że komputer przez kilka sekund pokazuje swoją nazwę na własnym ekranie. Opcja jest dostępna tylko dla komputerów z wersją, która ma tę funkcję.
 - **Szczegóły…** otwiera **Ustawienia** z rozwiniętym wierszem tego komputera.
 - **Usuń** prosi o potwierdzenie, a potem zdejmuje komputer z planszy i cofa Twoje **Zezwól**. Komputer wraca na swój ekran początkowy, a pozostałe zamykają lukę. Nie wraca sam: po następnym użyciu **Wyszukaj** pojawia się znów w sekcji **Znaleziono nowe komputery** i trzeba ponownie nacisnąć **Zezwól**. Jest wtedy ułożony od nowa, a nie w dawnej komórce. Komputera głównego nie można usunąć, podobnie jak komputera dodanego po adresie IP (ten usuń w **Ustawieniach**).
+
+![Otwarte menu kafelka z czterema przesunięciami oraz pozycjami „Identyfikuj”, „Szczegóły” i „Usuń”](/media/window-menu.en.webp)
 
 **Dopasuj do okna**, przycisk na planszy, skaluje planszę od nowa. Przy wielu kafelkach możesz powiększać i przewijać.
 

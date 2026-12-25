@@ -16,6 +16,8 @@ KVM phần mềm là một chương trình cho phép một bàn phím và chuộ
 
 KVM là viết tắt của bàn phím, hình ảnh và chuột (keyboard, video, mouse). Một bộ chuyển KVM phần cứng thường là một chiếc hộp trên bàn. Một bàn phím, một chuột và một màn hình được cắm vào nó, và dây cáp dẫn từ hộp tới từng máy tính. Một nút trên hộp, hoặc một tổ hợp phím, chọn máy tính mà cả ba thứ được nối tới vào lúc đó. Các máy tính không biết nhau, và thường không cần cài chương trình nào trên chúng.
 
+![Với bộ chuyển KVM, bấm một nút sẽ đưa máy tính còn lại lên màn hình dùng chung; với KVM phần mềm, cả hai máy giữ màn hình riêng và con trỏ băng qua cạnh giữa chúng](/media/switch-box.webp)
+
 KVM phần mềm mượn cái tên nhưng chỉ xử lý hai trong ba chữ cái. Nó chia sẻ bàn phím và chuột. Nó không mang tín hiệu hình ảnh.
 
 ## KVM phần mềm hoạt động thế nào
@@ -27,7 +29,7 @@ RoamKey là một KVM phần mềm, nên nó là ví dụ ở đây.
 3. Máy tính chính đọc những gì bạn gõ và cách bạn di chuyển chuột. Khi con trỏ đang ở máy tính khác, máy tính chính gửi thao tác nhập này tới máy đó qua mạng cục bộ, và RoamKey ở đó phát lại nó.
 4. Bạn cho máy tính chính biết các máy tính đứng ở đâu trên bàn bằng cách sắp xếp các ô trong cửa sổ của nó. Ở nơi hai ô có chung một cạnh, con trỏ chuyển từ màn hình này sang màn hình kia.
 
-![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi quay lại chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
+![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi đi tiếp sang chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
 
 Không có gì bị chuyển mạch. Mọi màn hình vẫn bật, và bàn phím đi theo con trỏ. Các bước nằm trong [Bắt đầu](/docs/getting-started/).
 

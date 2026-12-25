@@ -25,6 +25,8 @@ O RoamKey roda no macOS, no Windows e no Linux. O macOS e o Windows têm instala
 
 A sincronização da área de transferência cobre texto simples de até 4 KiB por cópia, e arquivos. Imagens e texto formatado não são sincronizados.
 
+![Um único teclado e mouse, ligados ao computador Windows no meio, controlam também um Mac portátil e um computador Linux; uma disposição de vários computadores com Linux ainda não foi testada](/media/three-systems.webp)
+
 ## Sistemas e desktops suportados
 
 - **macOS**: o instalador exige Apple silicon e macOS 15 ou posterior. Em um Mac Intel, compile o RoamKey a partir do código-fonte.

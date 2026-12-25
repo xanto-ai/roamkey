@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/deskflow, compare/synergy]
 
 O Barrier e o Input Leap são programas grátis e de código aberto da mesma família: o Barrier nasceu como fork do código do Synergy 1.9[^breadme], e o Input Leap é um fork do Barrier feito pelas pessoas que mantinham o Barrier[^ilreadme]. A principal diferença em relação ao RoamKey hoje é a manutenção. O repositório do Input Leap foi arquivado em 26 de julho de 2026 e é somente leitura[^ilreadme], e as notas do Barrier v2.4.0 dizem que o Barrier não é mais mantido[^b240]. Os dois continuam sendo uma opção para quem já os usa ou tem sistemas que os programas mais novos não cobrem. O RoamKey é para quem monta algo novo em Macs, PCs com Windows e desktops Linux com Wayland atuais.
 
+![RoamKey: Três computadores com três teclados e três mouses; dois dos conjuntos saem da mesa, e um basta para os três computadores](/media/one-desk.webp)
+
 ## Lado a lado
 
 | | RoamKey | Input Leap | Barrier |
@@ -49,6 +51,8 @@ Com o RoamKey, todos os computadores precisam executar o RoamKey, então todos m
 2. Clique em **Usar como computador principal** no computador com o teclado e o mouse e depois em **Permitir** em cada um dos outros. [Primeiros passos](/docs/getting-started/) tem os detalhes.
 
 Nomes de tela não são necessários: cada computador aparece com o próprio nome. Todos os programas estão na [visão geral](/compare/software-kvm-overview/).
+
+![RoamKey: Três computadores lado a lado na área de disposição, cada um sob o próprio nome, com o computador principal no meio](/media/window-three.en.webp)
 
 [^ilreadme]: Repositório do Input Leap, README e aviso de arquivamento, <https://github.com/input-leap/input-leap>.
 [^illicense]: Repositório do Input Leap, arquivo de licença, <https://github.com/input-leap/input-leap/blob/master/LICENSE>.

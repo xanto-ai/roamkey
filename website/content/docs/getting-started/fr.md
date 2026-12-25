@@ -17,6 +17,8 @@ Ouvrez RoamKey sur chaque ordinateur. Sur celui qui a le clavier et la souris, c
 
 Installez RoamKey sur chaque ordinateur ; voir [Installer RoamKey](/docs/installation/). Les ordinateurs doivent être sur le même réseau local. N’utilisez RoamKey que sur un réseau de confiance ; les raisons sont dans [Comment RoamKey chiffre la connexion](/docs/encryption/).
 
+![La fenêtre de RoamKey avant toute connexion : le nom et l’adresse de l’ordinateur et le bouton « Devenir l’ordinateur principal »](/media/window-home.en.webp)
+
 ## Configurer l’ordinateur principal et connecter les autres
 
 1. Ouvrez RoamKey sur chaque ordinateur. Chacun affiche la même petite fenêtre : le nom de l’ordinateur, son adresse sur le réseau local, un bouton **Devenir l’ordinateur principal** et l’indication « L’ordinateur principal est celui qui a le clavier et la souris ». La ligne d’état indique « En attente d’un ordinateur principal… ».
@@ -26,7 +28,7 @@ Installez RoamKey sur chaque ordinateur ; voir [Installer RoamKey](/docs/insta
 5. Faites glisser les vignettes pour qu’elles correspondent à la place des ordinateurs sur votre bureau.
 6. Déplacez le pointeur au-delà du bord d’écran où la vignette d’un ordinateur touche celle de cet ordinateur. Le clavier et la souris contrôlent alors cet ordinateur. Vous pouvez continuer : pour atteindre une vignette située plus loin, on franchit à son tour le bord de cet ordinateur.
 
-![Clic sur Devenir l’ordinateur principal, puis sur Autoriser pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
+![Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
 
 Les étapes 3 et 4 sont décrites en détail dans [Ajouter un ordinateur](/docs/adding-a-computer/), l’étape 5 dans [Disposer vos ordinateurs](/docs/arranging-computers/). Un ordinateur qui appartient déjà à un autre ordinateur principal, ou qui demande d’abord votre accord, se comporte différemment ; voir [Qui peut contrôler un ordinateur](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Chaque ordinateur est dans exactement un de ces trois états.
 | En attente | L’écran d’accueil avec **Devenir l’ordinateur principal** | Rien n’est partagé. L’ordinateur peut être trouvé par un ordinateur principal. |
 | Ordinateur principal | Une fenêtre plus grande avec la zone de disposition (une vignette par ordinateur), dessous une section **Nouveaux ordinateurs trouvés** pour les ordinateurs qui attendent votre **Autoriser**, **Rechercher** et **Ne plus être l’ordinateur principal** | Le clavier et la souris sont branchés ici. Seuls le clavier et la souris de l’ordinateur principal peuvent passer sur d’autres ordinateurs. L’ordinateur principal garde une connexion ouverte avec chaque ordinateur activé, si bien que chaque vignette indique s’il est connecté. Un ordinateur qui n’a pas encore été autorisé n’est pas connecté. |
 | Contrôlé | « Connecté à l’ordinateur principal », le nom de l’ordinateur principal, **Prendre le rôle d’ordinateur principal** et **Déconnecter** | Un ordinateur principal contrôle cet ordinateur ; le clavier, la souris, le presse-papiers et les fichiers sont partagés. Le clavier et la souris de cet ordinateur ne servent qu’à lui-même. |
+
+![La fenêtre d’un ordinateur contrôlé : connecté à son ordinateur principal, avec les boutons « Déconnecter » et « Prendre le rôle d’ordinateur principal »](/media/window-member.en.webp)
 
 Pour transférer le rôle d’ordinateur principal à un ordinateur contrôlé, voir [Faire d’un autre ordinateur l’ordinateur principal](/docs/changing-the-host/).
 

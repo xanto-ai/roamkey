@@ -25,6 +25,8 @@ RoamKey는 macOS, Windows, Linux에서 실행됩니다. macOS와 Windows에는 �
 
 클립보드 동기화는 한 번에 4 KiB까지의 일반 텍스트와 파일을 지원합니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다.
 
+![가운데 Windows PC에 연결된 키보드와 마우스 하나로 Mac 노트북과 Linux PC까지 제어하는 모습. Linux가 포함된 여러 PC의 배치는 아직 테스트되지 않았습니다](/media/three-systems.webp)
+
 ## 지원하는 시스템과 데스크톱
 
 - **macOS**: 설치 파일에는 Apple 실리콘과 macOS 15 이상이 필요합니다. Intel Mac에서는 RoamKey를 소스에서 빌드하세요.

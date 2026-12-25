@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![Три команды, набранные в терминале: roamkey cli help, roamkey firewall и roamkey daemon](/media/terminal-commands.webp)
+
 Сведения об использовании конкретной команды:
 
 ```sh

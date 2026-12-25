@@ -25,6 +25,8 @@ RoamKey działa na macOS, Windows i Linuksie. macOS i Windows mają instalatory;
 
 Synchronizacja schowka obejmuje zwykły tekst do 4 KiB na jedno skopiowanie oraz pliki. Obrazy i tekst sformatowany nie są synchronizowane.
 
+![Jedna klawiatura i mysz, podłączone do komputera z Windows pośrodku, sterują też laptopem Mac i komputerem z Linuksem; układ kilku komputerów, w tym z Linuksem, nie był jeszcze testowany](/media/three-systems.webp)
+
 ## Obsługiwane systemy i pulpity
 
 - **macOS**: instalator wymaga Apple silicon i macOS 15 lub nowszego. Na Macu z procesorem Intel zbuduj RoamKey ze źródeł.

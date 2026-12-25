@@ -20,6 +20,8 @@ Pobierz instalator dla macOS lub Windows ze [strony pobierania](/download/) i ur
 3. Uruchom aplikację. Wersje wydaniowe są podpisane certyfikatem Developer ID i notaryzowane przez Apple, więc macOS otwiera aplikację bez ostrzeżenia, które pokazuje dla aplikacji od niezidentyfikowanych deweloperów.
 4. Przyznaj uprawnienia systemowe, których potrzebuje RoamKey. Gdy „Dostępność” nie jest jeszcze dozwolona, otwiera się okno **Konfiguracja RoamKey**. Wymienia ono „Dostępność” i „Monitorowanie wprowadzania” z ich aktualnym stanem oraz przyciskiem **Otwórz ustawienia** przy każdej pozycji, który przenosi do odpowiedniego panelu Ustawień systemowych. Okno odświeża się samo, a gdy wszystko jest dozwolone, RoamKey sam się uruchamia ponownie.
 
+![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
+
 O uprawnieniach:
 
 - Jeśli „Dostępność” jest włączona, ale „Monitorowanie wprowadzania” po około dziesięciu sekundach nadal pokazuje „Niedozwolone”, okno oferuje przycisk **Uruchom ponownie RoamKey**. Samo „Dostępność” wystarcza, aby RoamKey działał.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey uruchamia się w tle po zalogowaniu, więc komputer, który jest tylko sterowany, jest gotowy po restarcie bez otwierania aplikacji. Startuje z `--hidden`: bez głównego okna, tylko z ikoną na pasku menu lub w zasobniku. Na macOS okno **Konfiguracja RoamKey** nadal się pojawia, jeśli brakuje uprawnienia systemowego.
 
 Jest to włączone domyślnie. Wyłączysz to opcją **Uruchamiaj przy logowaniu** w sekcji Ogólne okna ustawień albo przez `launch_at_login = false` w `config.toml`. Przy każdym uruchomieniu usługa w tle porównuje element logowania z ustawieniem i bieżącą ścieżką programu i poprawia element, jeśli aplikację przeniesiono.
+
+![Grupa „Ogólne” w oknie Ustawień: język, nazwa w sieci i port, odcisk certyfikatu oraz „Uruchamiaj przy logowaniu”](/media/window-general.en.webp)
 
 | System | Gdzie jest element logowania |
 | --- | --- |

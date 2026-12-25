@@ -17,7 +17,7 @@ RoamKey is een software-KVM. Het deelt één toetsenbord en muis tussen de compu
 
 Het is voor mensen die aan één bureau met twee of meer computers werken, bijvoorbeeld een Mac en een Windows-pc. Is de term nieuw voor je, lees dan [Wat is een software-KVM?](/guides/what-is-a-software-kvm/).
 
-![Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en steekt dan terug naar de MacBook links, allemaal met één toetsenbord en muis](/media/hero.en.webp)
+![Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en gaat dan door naar de MacBook links, alles met één toetsenbord en muis](/media/hero.en.webp)
 
 ## Gratis, en alles erbij
 
@@ -32,13 +32,15 @@ Als je eerder Mousehop gebruikte, kopieert RoamKey bij de eerste start de instel
 ## Wat 0.19.0 bevat
 
 - **Een installatie zonder adressen.** Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**. Hij vindt de andere op het lokale netwerk en je klikt bij elke computer die je herkent op **Toestaan**. Zie [Aan de slag](/docs/getting-started/).
-- **Een schikking zoals je bureau.** Elke computer is een tegel op een canvas. Sleep de tegels naar elke zijde; de aanwijzer kan meerdere computers achter elkaar oversteken. Elke tegel toont de echte achtergrond van zijn computer.
-- **Een hoofdcomputer die je kunt wisselen.** Klik op een andere computer op **Zelf hoofdcomputer worden** en hij neemt het over met dezelfde schikking.
+- **Een opstelling zoals je bureau.** Elke computer is een tegel op een canvas. Sleep de tegels naar elke zijde; de aanwijzer kan meerdere computers achter elkaar oversteken. Elke tegel toont de echte achtergrond van zijn computer.
+- **Een hoofdcomputer die je kunt wisselen.** Klik op een andere computer op **Zelf hoofdcomputer worden** en hij neemt het over met dezelfde opstelling.
 - **Klembordtekst.** Kopieer op de ene computer en plak op een andere, als platte tekst tot 4 KiB per keer kopiëren.
 - **Bestanden op macOS en Windows.** Kopieer bestanden of mappen, ga naar de andere computer en plak. Ze worden verstuurd als je plakt.
 - **Versleuteling.** Toetsenbord- en muisinvoer gaat via DTLS en bestanden via TLS. Zie [Standaard versleuteld](/blog/encryption-by-default/).
 - **18 talen.** De hele interface. Zie [RoamKey in 18 talen](/blog/eighteen-languages/).
 - **Ondertekende installatieprogramma’s.** Voor macOS op Apple silicon, macOS 15 of hoger, en voor 64-bits Windows 10 of hoger. De macOS-app is door Apple genotariseerd. Op Linux bouw je RoamKey vanuit de broncode.
+
+![Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
 
 De volledige lijst voor deze versie staat op de [pagina met de versiegeschiedenis](/changelog/0-19-0/).
 

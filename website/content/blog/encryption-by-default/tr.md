@@ -21,6 +21,8 @@ Her bilgisayarın kendi sertifikası vardır ve sertifikanın parmak izi, bilgis
 
 Bir ana bilgisayara kendiliğinden katılmış bir bilgisayar, elle kurduğunuz bir bilgisayarla tamamen aynı şekilde korunur. Katılma yalnızca hangi parmak izinin yetkili bilgisayarlar listesine yazılacağını belirler. Şifreleme aynıdır.
 
+![Tuş vuruşları ve pano içeriği, ana bilgisayarla diğer bilgisayarlar arasında yerel ağ içinde şifreli bağlantılarla taşınır; dışarıdaki buluta giden bir hat yoktur](/media/local-only.webp)
+
 ## Ağınızda neler herkese açıktır
 
 İki bilgisayar bağlanmadan önce birbirini bulmak zorundadır. Her bilgisayar kendini yerel ağda duyurur ve bu duyurular herkese açıktır ve kimlikleri doğrulanmaz. Aynı ağdaki her cihaz onları görebilir ve her cihaz bir tane gönderebilir.
@@ -32,6 +34,8 @@ Bir duyuru, bilgisayarın adını ve adreslerini, sistemini ve rolünü, sertifi
 RoamKey, adres yazmadan kendini kurar. İki kural bunun nelere izin verdiğini sınırlar.
 
 **Ana bilgisayar yeni bir bilgisayara kendiliğinden bağlanmaz.** Ana bilgisayarınıza ait olduğunu duyuran bir bilgisayar yalnızca **Yeni bilgisayarlar bulundu** altında listelenir. Siz **İzin ver** düğmesine tıklayana kadar ana bilgisayar ona bağlanmaz, ona klavye veya fare girdisi, pano metni ya da dosya bildirimi göndermez ve onun ana bilgisayarın panosunu değiştirmesine izin vermez.
+
+![Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 **Denetlenen bir bilgisayar yalnızca tek bir durumda kendiliğinden katılır.** Hiç ana bilgisayara katılmamıştır ve RoamKey başladığından beri tam olarak bir ana bilgisayar görmüştür. Diğer her durumda size sorar veya hiçbir şey yapmaz. Zaten bir ana bilgisayara ait olan bir bilgisayar, o bilgisayarda siz yanıt vermeden başka bir ana bilgisayarın kendisini denetlemesine asla izin vermez. Ana bilgisayar değişikliği ayrıca ele alınır: eski ana bilgisayar bunu şifreli bağlantısı üzerinden, yalnızca kendisine ait bilgisayarlara duyurur ve denetlenen bir bilgisayar yalnızca kaydettiği yerleşimde bulunan yeni bir ana bilgisayarı izler.
 

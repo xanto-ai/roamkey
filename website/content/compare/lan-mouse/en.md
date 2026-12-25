@@ -15,6 +15,8 @@ RoamKey and Lan Mouse share their roots: RoamKey is a modified version of Mouseh
 
 Both are free software under the GPL, version 3[^lmlicense]. Both encrypt keyboard and mouse input with DTLS, and the Lan Mouse README carries the same note as the RoamKey guide: there are currently no mitigations against timing side-channel attacks[^lmreadme]. Both list the same Linux desktops, and in both a Linux computer under X11 can only be on the receiving end[^lmreadme]. Both have a command line interface and a background mode[^lmreadme].
 
+![RoamKey: The pointer moves from a Mac to a Windows computer, text is typed there on the same keyboard, and the pointer goes back](/media/mac-windows.webp)
+
 ## Side by side
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Both are free software under the GPL, version 3[^lmlicense]. Both encrypt keyboa
 - **You use a Mac.** The RoamKey app for macOS is signed with a Developer ID and notarized by Apple. The Lan Mouse README says its macOS app is not notarized[^lmreadme].
 - **You want the interface in your language.** RoamKey comes in 18 languages and switches between them without a restart.
 
+![RoamKey: Text copied on a Mac is pasted into a window on a Windows computer](/media/clipboard.en.webp)
+
 ## How to switch
 
 RoamKey cannot connect to lan-mouse, so every computer changes at the same time[^roamkey].
 
 1. Install RoamKey on all computers: the [download page](/download/) has the installers, and [Building from source](/docs/building-from-source/) covers Linux.
 2. Click **Make This the Host** on the computer with the keyboard and mouse, then **Allow** on each of the others; see [Getting started](/docs/getting-started/).
+
+![RoamKey: The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 RoamKey uses its own port, 4252 by default: UDP for input, and the same number over TCP for files. Check the firewall rule if you made one by hand. [RoamKey on Linux](/guides/roamkey-on-linux/) covers Linux in more detail, and the [overview](/compare/software-kvm-overview/) has the other programs.
 

@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Installa RoamKey su entrambi i computer e aprilo su entrambi. Su quello con la tastiera e il mouse, fai clic su **Usa come computer principale**. Quando compare l’altro computer, fai clic su **Consenti**. Poi spingi il puntatore oltre il bordo dello schermo: continua sull’altro computer, e la tastiera lo segue. RoamKey è gratuito.
 
+![Il puntatore passa da un Mac a un computer Windows, lì si digita del testo con la stessa tastiera e il puntatore torna indietro](/media/mac-windows.webp)
+
 ## Cosa serve
 
 - Un Mac con Apple silicon e macOS 15 o successivo. Su un Mac Intel, RoamKey va compilato dal codice sorgente; vedi [Compilare dal codice sorgente](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Installa RoamKey su entrambi i computer e aprilo su entrambi. Su quello con la t
 2. Aprilo e trascina RoamKey in Applicazioni.
 3. Avvia RoamKey. L’app è firmata con un Developer ID e notarizzata da Apple.
 4. Una finestra **Configura RoamKey** elenca due permessi, Accessibilità e Monitoraggio input, ciascuno con un pulsante **Apri Impostazioni**. Consentili nelle Impostazioni di Sistema. RoamKey si riavvia da solo quando sono consentiti. La sola Accessibilità basta a RoamKey per funzionare.
+
+![La finestra di configurazione su un Mac con i due permessi che RoamKey richiede, “Accessibilità” e “Monitoraggio input”, entrambi ancora non consentiti](/media/window-permissions.en.webp)
 
 RoamKey funziona nella barra dei menu e non ha un’icona nel Dock. Usa la voce nella barra dei menu per aprire la sua finestra.
 
@@ -47,13 +51,15 @@ Il computer principale è quello con la tastiera e il mouse. Può esserlo sia il
 
 L’altro computer compare nella finestra del computer principale sotto **Nuovi computer trovati**. Non digiti nessun indirizzo. Fai clic su **Consenti**. Il computer principale si connette e mette il suo riquadro sull’area di disposizione accanto al riquadro del computer principale. Da quel momento si connette da solo e non ti viene più chiesto nulla.
 
-![Clic su Usa come computer principale, poi su Consenti per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
 
 Consenti solo i computer che riconosci. Un computer che consenti riceve i tuoi input di tastiera e mouse e condivide gli appunti e i file con il computer principale.
 
 ## Passo 5: Metti il riquadro dal lato giusto
 
 Il primo computer che consenti finisce a destra del computer principale. Se l’altro computer sta a sinistra sulla tua scrivania, trascina il suo riquadro a sinistra del riquadro del computer principale e rilascia. Un contorno tratteggiato mostra dove andrà a finire. La modifica ha effetto subito e viene salvata.
+
+![Trascinamento del riquadro di un computer su un altro lato dell’area di disposizione; un contorno tratteggiato mostra dove andrà a finire](/media/arrange.en.webp)
 
 ## Passo 6: Passa all’altro computer
 

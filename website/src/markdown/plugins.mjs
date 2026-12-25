@@ -7,16 +7,22 @@
 //   1. hastPlugins()   runs once per file, inside the Markdown renderer. What
 //                      it writes depends on that file alone: `rel` on links
 //                      that leave the site, a scrolling frame around tables
-//                      (and a plain cell for an empty header cell), sizes on
-//                      pictures, and markers where step 2 fills in
-//                      what depends on the language of the page.
+//                      (and a plain cell for an empty header cell), and
+//                      markers where step 2 fills in what depends on
+//                      anything else.
 //   2. localizeHtml()  runs once per page, in PageArticle.astro. It replaces
 //                      the markers: the language prefix of links inside the
 //                      site, the anchors of the headings (taken from the
-//                      original, so all languages share them), the language
-//                      set of the demo pictures (".en." or ".zh."), the
-//                      heading of the footnote list and the labels of its
-//                      back links.
+//                      original, so all languages share them), the pictures
+//                      with their captions (media-contract.md, section 3),
+//                      the heading of the footnote list and the labels of
+//                      its back links.
+//
+// Everything about a picture except its address and description (the file of
+// the page's language, its size, still or moving, window or drawing) comes
+// from the registry content/media.json and from the picture files, so all of
+// it is step 2's: the kept HTML has nothing in it that could go out of date
+// when the registry or a picture changes.
 //
 // The markers are private-use characters, which no article contains
 // (scripts/content-check.mjs refuses them), so replacing them is plain text
@@ -27,7 +33,6 @@
 // which must compute the same anchors as the build.
 
 import { closeSync, openSync, readSync } from 'node:fs';
-import { join } from 'node:path';
 
 const OPEN = '';
 const CLOSE = '';
@@ -36,13 +41,10 @@ const CLOSE = '';
 export const PREFIX_MARK = `${OPEN}p${CLOSE}`;
 /** The heading of the footnote list. */
 export const SOURCES_MARK = `${OPEN}s${CLOSE}`;
-/**
- * In the address of a demo picture, in place of the "en" of "/media/name.en.webp":
- * replaced by the picture set of the page's language.
- */
+/** In front of the address of a picture: step 2 replaces the whole <img>. */
 export const PICTURE_MARK = `${OPEN}m${CLOSE}`;
-const PICTURE_ADDRESS = /^(\/media\/[A-Za-z0-9-]+)\.en\.([A-Za-z0-9]+)$/;
-const PICTURE_MARKED = new RegExp(`/media/([A-Za-z0-9-]+)\\.${PICTURE_MARK}\\.`, 'g');
+// An <img> as the renderer writes it, with the paragraph when it is alone in one.
+const PICTURE = /(<p>)?<img((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>(<\/p>)?/g;
 const headingMark = (index) => `${OPEN}h${index}${CLOSE}`;
 const HEADING_MARK = new RegExp(`${OPEN}h(\\d+)${CLOSE}`, 'g');
 const BACK_MARK = new RegExp(`${OPEN}b(\\d+(?:-\\d+)?)${CLOSE}`, 'g');
@@ -166,17 +168,8 @@ export function pictureSize(file) {
 
 // ------------------------------------------------------- step 1: per file
 
-/**
- * The plugins for the Markdown renderer.
- * `publicDir` is website/public: pictures are measured there.
- */
-export function hastPlugins({ publicDir }) {
-  const sizes = new Map();
-  const sizeOf = (src) => {
-    if (!sizes.has(src)) sizes.set(src, pictureSize(join(publicDir, decodeURIComponent(src))));
-    return sizes.get(src);
-  };
-
+/** The plugins for the Markdown renderer. */
+export function hastPlugins() {
   // A function, so that every file starts counting its headings at 0.
   return [
     () => {
@@ -238,22 +231,7 @@ export function hastPlugins({ publicDir }) {
             filter: ['img'],
             visit(node, ctx) {
               const src = node.properties?.src;
-              if (typeof src !== 'string' || !src.startsWith('/')) return;
-              // The size keeps the text from jumping when the picture arrives.
-              // It is measured on the file the article names; the same picture
-              // in another language has the same size.
-              const size = sizeOf(src);
-              if (size) {
-                ctx.setProperty(node, 'width', size.width);
-                ctx.setProperty(node, 'height', size.height);
-              }
-              ctx.setProperty(node, 'loading', 'lazy');
-              ctx.setProperty(node, 'decoding', 'async');
-              // An article names the English demo picture in every language
-              // (translations keep the addresses); which language's picture a
-              // page shows is decided for the page, in step 2.
-              const demo = src.match(PICTURE_ADDRESS);
-              if (demo) ctx.setProperty(node, 'src', `${demo[1]}.${PICTURE_MARK}.${demo[2]}`);
+              if (typeof src === 'string' && src.startsWith('/')) ctx.setProperty(node, 'src', PICTURE_MARK + src);
             },
           },
           {
@@ -274,17 +252,52 @@ const escapeHtml = (text) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * Fills in the markers of step 1 for one page.
- *   prefix     "" for English, "/zh-hans" and so on for the others
- *   anchors    anchorsFor() of the original's headings
- *   sources    the heading of the footnote list, in the page's language
- *   backLabel  (reference) => the label of a footnote's back link
- *   pictureSet (name) => "en" or the set of the page's language ("zh"), for
- *              the demo picture /media/<name>.en.<type>; English when left out
+ * A picture as the page shows it: a figure with its caption when it stands in
+ * a paragraph of its own, the bare picture inside a line of text.
+ * `alt` is the description, escaped for an attribute and for text.
  */
-export function localizeHtml(html, { prefix, anchors, sources, backLabel, pictureSet = () => 'en' }) {
+function pictureHtml(address, alt, alone, found, illustration) {
+  // An address that is not in the registry: content-check.mjs refuses the article.
+  if (!found) return `<img src="${address}" alt="${alt}" loading="lazy" decoding="async">`;
+  const { name, kind, src, still, width, height } = found;
+  // The size keeps the text from jumping when the picture arrives.
+  const size = width && height ? ` width="${width}" height="${height}"` : '';
+  const image =
+    '<picture>' +
+    (still ? `<source media="(prefers-reduced-motion: reduce)" srcset="${still}">` : '') +
+    `<img src="${src}"${size} alt="${alt}" loading="lazy" decoding="async"></picture>`;
+  if (!alone) return image;
+  const note = kind === 'drawing' ? ` <small>${escapeHtml(illustration)}</small>` : '';
+  // The caption says what `alt` says; it is hidden from screen readers so
+  // that they do not read it twice.
+  return `<figure data-picture="${name}" data-kind="${kind}"><a href="${src}">${image}</a><figcaption aria-hidden="true"><span>${alt}</span>${note}</figcaption></figure>`;
+}
+
+/**
+ * Fills in the markers of step 1 for one page.
+ *   prefix        "" for English, "/zh-hans" and so on for the others
+ *   anchors       anchorsFor() of the original's headings
+ *   sources       the heading of the footnote list, in the page's language
+ *   backLabel     (reference) => the label of a footnote's back link
+ *   picture       (address) => what the page shows for a picture address of
+ *                 an article: { name, kind, src, still, width, height }, or
+ *                 null when the address is not in the registry
+ *   illustration  the note under a drawing, in the page's language
+ */
+export function localizeHtml(html, { prefix, anchors, sources, backLabel, picture = () => null, illustration = '' }) {
   return html
-    .replace(PICTURE_MARKED, (_, name) => `/media/${name}.${pictureSet(name)}.`)
+    .replace(PICTURE, (whole, before = '', attributes, after = '') => {
+      const read = (name) => attributes.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1] ?? '';
+      const src = read('src');
+      if (!src.startsWith(PICTURE_MARK)) return whole;
+      const address = src.slice(PICTURE_MARK.length);
+      const alone = Boolean(before && after);
+      const shown = picture(address);
+      // The renderer leaves "<" and ">" in an attribute as they are; a caption cannot.
+      const alt = read('alt').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const out = pictureHtml(address, alt, alone, shown, illustration);
+      return alone && shown ? out : before + out + after;
+    })
     .replaceAll(PREFIX_MARK, prefix)
     .replace(HEADING_MARK, (_, index) => anchors[Number(index)] ?? `section-${Number(index) + 1}`)
     .replaceAll(SOURCES_MARK, escapeHtml(sources))

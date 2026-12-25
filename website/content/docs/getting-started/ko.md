@@ -17,6 +17,8 @@ related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control
 
 모든 PC에 RoamKey를 설치하세요. [RoamKey 설치](/docs/installation/)를 참고하세요. PC들은 같은 로컬 네트워크에 있어야 합니다. RoamKey는 신뢰할 수 있는 네트워크에서만 사용하세요. 이유는 [RoamKey가 연결을 암호화하는 방법](/docs/encryption/)에 있습니다.
 
+![아무것도 연결되지 않은 상태의 RoamKey 창. PC의 이름과 주소, 그리고 ‘이 PC를 메인 PC로 설정’ 버튼이 보입니다](/media/window-home.en.webp)
+
 ## 메인 PC를 설정하고 다른 PC 연결하기
 
 1. 모든 PC에서 RoamKey를 엽니다. 각 PC에는 같은 작은 창이 표시됩니다. PC의 이름, 로컬 네트워크에서의 주소, **이 PC를 메인 PC로 설정** 버튼, 그리고 "메인 PC는 키보드와 마우스가 있는 PC입니다"라는 안내가 보입니다. 상태 표시줄에는 "메인 PC를 기다리는 중…"이라고 나옵니다.
@@ -26,7 +28,7 @@ related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control
 5. 책상 위에 놓인 모습과 같아지도록 타일을 드래그합니다.
 6. 어떤 PC의 타일이 이 PC의 타일과 맞닿은 화면 가장자리 너머로 포인터를 움직입니다. 이제 키보드와 마우스가 그 PC를 제어합니다. 계속 이어서 갈 수도 있습니다. 그 타일 너머의 타일은 그 PC의 가장자리를 차례로 넘어서 도달합니다.
 
-![메인 PC 설정을 클릭한 다음 찾은 PC 두 대에서 허용을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
+![‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
 
 3단계와 4단계는 [PC 추가하기](/docs/adding-a-computer/)에, 5단계는 [PC 배치하기](/docs/arranging-computers/)에 자세히 설명되어 있습니다. 이미 다른 메인 PC에 속해 있거나 먼저 묻는 PC는 다르게 동작합니다. [PC를 제어할 수 있는 사람](/docs/who-may-control/)을 참고하세요.
 
@@ -47,6 +49,8 @@ related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control
 | 대기 | **이 PC를 메인 PC로 설정**이 있는 홈 화면 | 아무것도 공유하지 않습니다. 메인 PC가 이 PC를 찾을 수 있습니다. |
 | 메인 PC | 배치 캔버스(PC마다 타일 하나)가 있는 더 큰 창. 그 아래에 **허용**을 기다리는 PC를 위한 **새 PC를 찾았습니다** 영역, **찾기**, **메인 PC 그만두기**가 있습니다 | 키보드와 마우스가 연결된 PC입니다. 메인 PC의 키보드와 마우스만 다른 PC로 넘어갈 수 있습니다. 메인 PC는 사용하도록 설정된 모든 PC와 연결을 열어 두므로 각 타일에 연결 여부가 표시됩니다. 아직 허용하지 않은 PC는 연결되지 않습니다. |
 | 제어받는 PC | "메인 PC에 연결됨", 메인 PC의 이름, **대신 이 PC를 메인 PC로 설정**, **연결 해제** | 메인 PC가 이 PC를 제어하며 키보드, 마우스, 클립보드, 파일이 공유됩니다. 이 PC의 키보드와 마우스는 이 PC만 조작합니다. |
+
+![제어받는 PC의 창. 메인 PC에 연결되어 있고 ‘연결 해제’와 ‘대신 이 PC를 메인 PC로 설정’ 버튼이 있습니다](/media/window-member.en.webp)
 
 메인 PC 역할을 제어받는 PC로 옮기려면 [다른 PC를 메인 PC로 만들기](/docs/changing-the-host/)를 참고하세요.
 

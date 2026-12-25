@@ -20,6 +20,8 @@ Torne um computador o principal e clique em **Permitir** para cada um dos outros
 
 Cada computador que você permite recebe a célula livre mais próxima do computador principal. O primeiro fica à direita do computador principal, o segundo à esquerda, o terceiro abaixo e o quarto acima. Os seguintes preenchem os cantos e depois o anel seguinte. Assim, a ordem em que você clica em **Permitir** decide a primeira disposição, e você pode mudá-la depois.
 
+![Uma disposição cresce de três computadores em fila para cinco e depois para nove ao redor do computador principal, e o cursor os visita cruzando as bordas que eles compartilham](/media/grid-nine.webp)
+
 ## Como a grade funciona
 
 - A área de disposição é uma grade de células iguais, e cada computador ocupa uma célula.
@@ -40,6 +42,8 @@ O computador principal não precisa estar no meio. Com o computador principal à
 
 Os computadores também podem ficar acima e abaixo. Um notebook que fica sob um monitor recebe a célula abaixo do bloco desse computador.
 
+![Nove computadores em uma grade na área de disposição: o computador principal no meio e oito computadores conectados ao redor](/media/window-nine.en.webp)
+
 ## Mover um bloco
 
 - Arraste um bloco e solte. Um contorno tracejado mostra onde ele vai ficar. Isso vale também para o bloco do computador principal.
@@ -56,6 +60,8 @@ Cada bloco mostra o papel de parede do respectivo computador. Se você ainda nã
 Uma borda sem nenhum bloco ao lado se comporta como a borda de uma tela comum: o cursor para ali.
 
 Quando um computador no meio está off-line, o cursor passa por cima dele em linha reta até o próximo computador que está on-line. Um computador que só pode ser alcançado contornando o que está off-line não pode ser alcançado por enquanto. O bloco dele diz isso.
+
+![Um computador está off-line, e o bloco atrás dele diz que não dá para alcançá-lo agora](/media/window-unreachable.en.webp)
 
 ## Área de transferência e arquivos com vários computadores
 

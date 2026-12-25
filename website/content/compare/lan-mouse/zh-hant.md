@@ -15,6 +15,8 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 
 兩者都是依 GPL 第 3 版授權的自由軟體[^lmlicense]。兩者都以 DTLS 加密鍵盤和滑鼠操作，Lan Mouse 的 README 也附有和漫鍵使用指南相同的說明：目前還沒有針對時間旁路攻擊的防護措施[^lmreadme]。兩者列出相同的 Linux 桌面環境，而且在兩者中，X11 下的 Linux 電腦都只能當接收端[^lmreadme]。兩者都有命令列介面和背景模式[^lmreadme]。
 
+![漫鍵：游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
+
 ## 並排比較
 
 | | 漫鍵 | Lan Mouse |
@@ -42,12 +44,16 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 - **你使用 Mac。** 漫鍵的 macOS App 以 Developer ID 簽署並經 Apple 公證。Lan Mouse 的 README 指出它的 macOS App 沒有公證[^lmreadme]。
 - **你想要你的語言的介面。** 漫鍵有 18 種語言，切換時不需要重新啟動。
 
+![漫鍵：在 Mac 上複製的文字，被貼到 Windows 電腦的視窗裡](/media/clipboard.en.webp)
+
 ## 如何換用
 
 漫鍵無法與 lan-mouse 連線，所以每台電腦要同時更換[^roamkey]。
 
 1. 在所有電腦上安裝漫鍵：[下載頁面](/download/)有安裝程式，Linux 見[從原始碼建置](/docs/building-from-source/)。
 2. 在接著鍵盤和滑鼠的電腦上點選**設為主控端**，再對其他每一台點選**允許**；見[開始使用](/docs/getting-started/)。
+
+![漫鍵：主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
 
 漫鍵使用它自己的連接埠，預設為 4252：UDP 用於輸入，相同編號的 TCP 用於檔案。如果你手動建立過防火牆規則，請檢查那條規則。[在 Linux 上使用漫鍵](/guides/roamkey-on-linux/)更詳細地說明 Linux，[總覽](/compare/software-kvm-overview/)則有其他程式。
 

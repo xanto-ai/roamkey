@@ -17,6 +17,8 @@ RoamKey’i her bilgisayarda açın. Klavye ve farenin bağlı olduğu bilgisaya
 
 RoamKey’i her bilgisayara kurun; bkz. [RoamKey’i kurun](/docs/installation/). Bilgisayarlar aynı yerel ağda olmalıdır. RoamKey’i yalnızca güvendiğiniz bir ağda kullanın; nedenleri [RoamKey bağlantıyı nasıl şifreler](/docs/encryption/) sayfasında.
 
+![Henüz hiçbir şey bağlanmadan önce RoamKey penceresi: bilgisayarın adı ve adresi ile “Bunu ana bilgisayar yap” düğmesi](/media/window-home.en.webp)
+
 ## Ana bilgisayarı kurun ve diğer bilgisayarları bağlayın
 
 1. RoamKey’i her bilgisayarda açın. Her biri aynı küçük pencereyi gösterir: bilgisayarın adı, yerel ağdaki adresi, bir **Bunu ana bilgisayar yap** düğmesi ve “Ana bilgisayar, klavye ve farenin bağlı olduğu bilgisayardır” ipucu. Durum satırında “Ana bilgisayar bekleniyor…” yazar.
@@ -26,7 +28,7 @@ RoamKey’i her bilgisayara kurun; bkz. [RoamKey’i kurun](/docs/installation/)
 5. Kutucukları, bilgisayarların masanızdaki yerleşimine uyacak şekilde sürükleyin.
 6. İmleci, bir bilgisayarın kutucuğunun bu bilgisayarın kutucuğuna değdiği ekran kenarından geçirin. Klavye ve fare artık o bilgisayarı denetler. Böyle sürdürebilirsiniz: onun ötesindeki bir kutucuğa, o bilgisayarın kenarından da geçerek ulaşılır.
 
-![Bunu ana bilgisayar yap düğmesine tıklama, ardından bulunan iki bilgisayarda İzin ver düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
+![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
 
 3 ve 4 numaralı adımlar [Bilgisayar ekleyin](/docs/adding-a-computer/) sayfasında, 5 numaralı adım [Bilgisayarlarınızı yerleştirin](/docs/arranging-computers/) sayfasında ayrıntılı anlatılır. Başka bir ana bilgisayara ait olan veya önce soran bir bilgisayar farklı davranır; bkz. [Bir bilgisayarı kim denetleyebilir](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Her bilgisayar tam olarak üç durumdan birindedir.
 | Bekleme | **Bunu ana bilgisayar yap** düğmeli ana ekran | Hiçbir şey paylaşılmaz. Bilgisayar bir ana bilgisayar tarafından bulunabilir. |
 | Ana bilgisayar | Yerleşim tuvaliyle (her bilgisayar için bir kutucuk) daha büyük bir pencere, altında **İzin ver** düğmenizi bekleyen bilgisayarlar için bir **Yeni bilgisayarlar bulundu** bölümü, **Bul** ve **Ana bilgisayar olmayı bırak** | Klavye ve fare buraya bağlıdır. Yalnızca ana bilgisayarın klavyesi ve faresi diğer bilgisayarlara geçebilir. Ana bilgisayar, etkin her bilgisayara açık bir bağlantı tutar; bu yüzden her kutucuk bağlı olup olmadığını gösterir. Henüz izin verilmemiş bir bilgisayar bağlı değildir. |
 | Denetlenen | “Ana bilgisayara bağlı”, ana bilgisayarın adı, **Bu bilgisayarı ana bilgisayar yap** ve **Bağlantıyı kes** | Bir ana bilgisayar bu bilgisayarı denetler; klavye, fare, pano ve dosyalar paylaşılır. Bu bilgisayarın kendi klavyesi ve faresi yalnızca bu bilgisayarı yönetir. |
+
+![Denetlenen bir bilgisayarın penceresi: ana bilgisayarına bağlı, “Bağlantıyı kes” ve “Bu bilgisayarı ana bilgisayar yap” düğmeleriyle](/media/window-member.en.webp)
 
 Ana bilgisayar rolünü denetlenen bir bilgisayara taşımak için bkz. [Ana bilgisayarı başka bir bilgisayara devredin](/docs/changing-the-host/).
 

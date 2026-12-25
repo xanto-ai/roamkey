@@ -37,9 +37,9 @@
 //                of the page, its headings and anchors, sources, neighbours,
 //                page information and structured data, the sharing picture
 //                (1200 × 630, 60 kB at most; nothing but PNG pictures in
-//                dist/og), the demo pictures in the set of the page's
-//                language and with their sizes, no script of its own; the
-//                newest articles on the home page; the menu of the sections
+//                dist/og), the pictures in the page's language with their
+//                sizes, captions and stills (media-contract.md, section 3),
+//                no script of its own; the newest articles on the home page; the menu of the sections
 //                in the header and the footer; the pages at old addresses
 //   site files   sitemap.xml, robots.txt, llms.txt, the feeds, favicon.svg,
 //                og.png
@@ -49,6 +49,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SECTIONS, contentDir } from '../src/data/content-dir.mjs';
+import { hasMarker, pictureSize } from '../src/markdown/plugins.mjs';
 import { checkContent, formatProblem, localDay } from './content-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -114,9 +115,9 @@ const FEED_SIZE = 20;
 const LATEST_SIZE = 3;
 const RELATED_SIZE = 3;
 const COVER = { width: 1200, height: 630, bytes: 60 * 1024 };
-// The languages whose pages show the Chinese set of the demo pictures
-// ("media" in src/i18n/locales.ts); every other language shows the English
-// one. The Chinese pictures are in simplified Chinese, so the pages in
+// The languages whose pages show the Chinese set of the pictures that exist in
+// English and Chinese only ("media" in src/i18n/locales.ts); every other
+// language shows the English one. The Chinese pictures are in simplified Chinese, so the pages in
 // traditional Chinese show the English set, as the home page does.
 const CHINESE_PICTURES = ['zh-hans'];
 // A rule of src/styles/article.css: where it is, the sheet is.
@@ -328,18 +329,30 @@ function checkSources() {
   if (Array.isArray(ctx.facts?.exampleAddresses)) exampleAddresses = ctx.facts.exampleAddresses;
   if (contentErrors) return;
 
+  // The publishing check passed, so every address is in the registry.
+  const registry = new Map(ctx.media.data.pictures.map((entry) => [entry.address, entry]));
+  const visit = (node, see) => {
+    see(node);
+    for (const child of node.children ?? []) visit(child, see);
+  };
+  /** The pictures of a language file in order: the entry of the registry and the description. */
+  const picturesOf = ({ parsed }) => {
+    const out = [];
+    visit(parsed.tree, (node) => {
+      if (node.type !== 'image' && node.type !== 'imageReference') return;
+      const address = node.type === 'image' ? node.url : parsed.definitions.get(node.identifier);
+      out.push({ ...registry.get(address), alt: node.alt ?? '' });
+    });
+    return out;
+  };
+
   const articles = ctx.articles.map((article) => {
     const original = article.files.get(article.original);
     const { data, tree, footnotes } = original.parsed;
     const depths = [];
-    const pictures = [];
-    const visit = (node) => {
+    visit(tree, (node) => {
       if (node.type === 'heading') depths.push(node.depth);
-      if (node.type === 'image') pictures.push(node.url);
-      if (node.type === 'imageReference') pictures.push(original.parsed.definitions.get(node.identifier) ?? '');
-      for (const child of node.children ?? []) visit(child);
-    };
-    visit(tree);
+    });
     return {
       section: article.section,
       slug: article.slug,
@@ -354,7 +367,7 @@ function checkSources() {
       outdated: data.outdated === true,
       related: data.related ?? [],
       headings: depths.map((depth, index) => ({ depth, anchor: article.anchors[index] })),
-      pictures,
+      pictures: new Map([...article.files].map(([code, file]) => [code, picturesOf(file)])),
       sources: footnotes.size > 0,
       text: new Map([...article.files].map(([code, file]) => [code, file.parsed.data])),
     };
@@ -392,16 +405,10 @@ const versionsOf = (page) => LOCALES.filter((l) => !page.languages || page.langu
 const defaultOf = (page) => LOCALES.find((l) => l.code === (page.defaultLanguage ?? 'en')) ?? LOCALES[0];
 const coverOf = (article, code) => `/og/${article.section}/${article.slug}.${code}.png`;
 
-/**
- * The address a demo picture of an article has on a page: the article names
- * the English file ("/media/arrange.en.webp") in every language, and a
- * language that has a set of its own shows that file where there is one.
- */
-function pictureOn(locale, address) {
-  const named = address.match(/^(\/media\/[A-Za-z0-9-]+)\.en\.([A-Za-z0-9]+)$/);
-  if (!named || !CHINESE_PICTURES.includes(locale.code)) return address;
-  const own = `${named[1]}.zh.${named[2]}`;
-  return existsSync(fileFor(own)) ? own : address;
+/** The files a picture of the registry has on a page: that of the page's language where there is one. */
+function pictureOn(locale, { name, languages, animated }) {
+  const own = { all: `.${locale.code}`, 'en-zh': CHINESE_PICTURES.includes(locale.code) ? '.zh' : '.en', none: '' }[languages];
+  return { src: `/media/${name}${own}.webp`, still: animated ? `/media/${name}${own}.jpg` : null };
 }
 
 /** Where an old address leads in a language, or null when the article does not exist in it. */
@@ -857,6 +864,8 @@ function checkPage(locale, page, seen) {
     if (img.alt === undefined) fail(where, `picture ${name} has no alt text`);
   }
 
+  if (hasMarker(html)) fail(where, 'contains a marker of src/markdown/plugins.mjs that was not filled in');
+
   // Nothing from inside a private network belongs on a public page.
   const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
   // (An article may show one of the example addresses of facts.json.)
@@ -964,6 +973,54 @@ function checkLatest(where, html, locale) {
   }
   const end = html.indexOf('</section>', at);
   checkItems(where, 'the list of the latest articles', html.slice(at, end === -1 ? undefined : end), locale, latest);
+}
+
+/** The pictures of an article (media-contract.md, section 3). `html` is its text, `pictures` what its file in this language names. */
+function checkPictures(where, html, locale, pictures, illustration) {
+  const figures = [...html.matchAll(/<figure\b([^>]*)>([\s\S]*?)<\/figure>/g)].map((match) => ({ attrs: attributes(match[1]), inner: match[2] }));
+  const images = elements(html, 'img').length;
+  if (figures.length !== pictures.length || images !== pictures.length) {
+    fail(where, `the text has ${figures.length} <figure> and ${images} <img>, expected ${pictures.length} of each`);
+    return;
+  }
+  figures.forEach(({ attrs, inner }, index) => {
+    const wanted = pictures[index];
+    const { src, still } = pictureOn(locale, wanted);
+    const bad = (message) => fail(where, `picture ${index + 1} (${wanted.name}): ${message}`);
+    const there = (path) => {
+      if (!existsSync(fileFor(path))) bad(`${path} is not in the build`);
+    };
+    if (attrs['data-picture'] !== wanted.name || attrs['data-kind'] !== wanted.kind) {
+      bad(`<figure> says data-picture="${attrs['data-picture']}" data-kind="${attrs['data-kind']}", expected "${wanted.name}" and "${wanted.kind}"`);
+    }
+    const [img = {}] = elements(inner, 'img');
+    if (img.src !== src) bad(`shows ${img.src}, expected ${src} (the file of this language)`);
+    there(src);
+    const size = pictureSize(fileFor(src));
+    if (size) {
+      const [width, height] = [size.width, size.height].map((pixels) => String(Math.round(pixels / wanted.scale)));
+      if (img.width !== width || img.height !== height) bad(`has the size ${img.width} × ${img.height}, expected ${width} × ${height} (the file is ${size.width} × ${size.height}, its scale ${wanted.scale}); the text would jump when it arrives`);
+    }
+    if (img.loading !== 'lazy' || img.decoding !== 'async') bad('is not marked loading="lazy" decoding="async"');
+
+    const links = elements(inner, 'a');
+    if (links.length !== 1 || links[0].href !== src) bad(`is not inside one link to ${src}`);
+    const sources = elements(inner, 'source');
+    if (still) {
+      if (sources.length !== 1 || sources[0].srcset !== still || sources[0].media !== '(prefers-reduced-motion: reduce)') {
+        bad(`has no single <source media="(prefers-reduced-motion: reduce)" srcset="${still}">: the animation would play for readers who asked for less motion`);
+      }
+      there(still);
+    } else if (sources.length) bad('has a <source>, but it is not an animation');
+
+    const [, caption = '', note = null] = inner.match(/<figcaption aria-hidden="true"><span>([\s\S]*?)<\/span>\s*(?:<small>([\s\S]*?)<\/small>)?<\/figcaption>/) ?? [];
+    const plain = (text) => collapse(text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"'));
+    if (!img.alt) bad('has no description');
+    else if (visible(caption) !== collapse(img.alt)) bad(`the caption is "${visible(caption)}", expected the description "${img.alt}"`);
+    else if (plain(img.alt) !== plain(wanted.alt)) bad(`the description is "${img.alt}", the article has "${wanted.alt}"`);
+    if (wanted.kind === 'drawing' && (note === null || visible(note) !== illustration)) bad(`is a drawing, but its caption does not say so (<small>${illustration}</small>)`);
+    if (wanted.kind !== 'drawing' && note !== null) bad('is marked as a drawing, but it shows the real window');
+  });
 }
 
 function checkContentPage(where, loaded, locale, page, { title, description, meta }) {
@@ -1112,20 +1169,7 @@ function checkContentPage(where, loaded, locale, page, { title, description, met
     if (relation.includes('nofollow')) fail(where, `the link to ${link.attrs.href} is marked nofollow; a source is a reference`);
   }
 
-  // The pictures: in the set of the page's language, there, and with the
-  // room they need kept free before they arrive.
-  const shown = between(content2.at, textEnd).filter((el) => el.tag === 'img');
-  const wantedPictures = article.pictures.map((address) => pictureOn(locale, address));
-  if ([...shown.map((img) => img.attrs.src ?? '')].sort().join(' ') !== [...wantedPictures].sort().join(' ')) {
-    fail(where, `the pictures of the article are "${shown.map((img) => img.attrs.src).join(', ')}", expected "${wantedPictures.join(', ')}" (the set of this language where a picture has one)`);
-  }
-  for (const img of shown) {
-    const name = img.attrs.src ?? '(no src)';
-    if (img.attrs.src && !existsSync(fileFor(img.attrs.src))) fail(where, `picture ${name} is not in the build`);
-    if (!/^[1-9]\d*$/.test(img.attrs.width ?? '') || !/^[1-9]\d*$/.test(img.attrs.height ?? '')) fail(where, `picture ${name} has no width and height; the text would jump when it arrives`);
-    if (img.attrs.loading !== 'lazy' || img.attrs.decoding !== 'async') fail(where, `picture ${name} is not marked loading="lazy" decoding="async"`);
-    if (!img.attrs.alt) fail(where, `picture ${name} has no description`);
-  }
+  checkPictures(where, body.slice(content2.at, textEnd), locale, article.pictures.get(locale.code) ?? [], wording('content.article.illustration'));
 
   // Neighbours in the documentation.
   const list = content.list(article.section, locale.code);
@@ -1758,6 +1802,10 @@ if (!existsSync(dist)) {
   checkFeeds();
   checkCovers();
   checkAssets();
+  for (const name of ['sitemap.xml', 'llms.txt', ...selected.map((l) => join(l.prefix, 'feed.xml'))]) {
+    const file = join(dist, name);
+    if (existsSync(file) && hasMarker(readFileSync(file, 'utf8'))) fail(rel(file), 'contains a marker of src/markdown/plugins.mjs that was not filled in');
+  }
 }
 checkStyles();
 

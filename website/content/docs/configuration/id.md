@@ -89,6 +89,8 @@ file_receive = true
 
 `position` dapat berupa `left`, `right`, `top`, atau `bottom`.
 
+![Di config.toml, position menentukan di sisi mana dari komputer utama sebuah komputer berada: dengan "left" alih-alih "right", ubinnya ada di sisi lain](/media/config-file.webp)
+
 Simbol tombol di `release_bind` dinamai seperti di [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Nama-nama ini dapat berubah.
 
 ## Kunci yang ditulis RoamKey sendiri
@@ -120,6 +122,8 @@ Empat kunci yang sama ada pada setiap entri `[authorized_fingerprints."<fingerpr
 - **File yang ditulis manual.** Kunci papan klip yang tidak ada dianggap mati. Kunci file yang tidak ada mengikuti kunci papan klip pada entri yang sama: `file_send` mengikuti `clipboard_send`, dan `file_receive` mengikuti `clipboard_receive`. Saat pertama kali RoamKey menyimpan file, kedua kunci file ditulis secara eksplisit, true atau false, sehingga kunci file independen sejak saat itu. Bentuk singkat `"<fingerprint>" = "name"` pada `authorized_fingerprints` membuat semua sakelar mati.
 
 Mematikan sebuah sakelar langsung berlaku dan tetap tersimpan setelah dimulai ulang.
+
+![Empat sakelar berbagi dari satu koneksi di jendela Pengaturan: dua untuk papan klip dan dua untuk file, semuanya aktif](/media/window-sharing.en.webp)
 
 ## Command sebagai Control di Mac
 

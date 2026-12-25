@@ -33,6 +33,8 @@ Een download van meer dan 50 MB toont bij het begin een melding. Fouten tonen oo
 
 Het kopiëren van bestanden en het slepen over de schermrand worden per paar computers geregeld door twee schakelaars: **Bestanden verzenden** (`file_send`) en **Bestanden ontvangen** (`file_receive`). Ze staan los van de schakelaars voor klembordtekst; zie [Eén schakelaar per richting](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![De vier deelschakelaars van een verbinding in het venster “Instellingen”: twee voor het klembord en twee voor bestanden, allemaal ingeschakeld](/media/window-sharing.en.webp)
+
 Bestanden nemen dezelfde route als tekst. Dat geldt ook voor een hoofdcomputer die tussen twee bestuurde computers doorgeeft.
 
 ## Hoe de overdracht werkt
@@ -57,6 +59,8 @@ Als je bestanden sleept naar een andere computer die ze niet kan ontvangen, krij
 Het kopiëren en slepen van bestanden op Windows is nieuw en moet nog beter getest worden. Reken op ruwe kantjes en [meld wat je tegenkomt](https://github.com/xanto-ai/roamkey/issues).
 
 Selecteer op Windows bestanden of mappen in Verkenner of op het bureaublad, houd de linkermuisknop ingedrukt en steek de ingestelde schermrand over. Een klein pictogram met de naam en het aantal volgt de aanwijzer op de andere computer. Laat los boven een Verkenner-venster of het bureaublad en de bestanden worden daar gekopieerd. Druk op Esc voordat je loslaat om te annuleren. De bronbestanden blijven waar ze zijn en het klembord wordt niet aangeraakt.
+
+![Tussen twee Macs: een bestand wordt vanuit een map over de rand van het scherm gesleept en in een map op de andere computer neergezet; het origineel blijft waar het is](/media/drag-file.webp)
 
 Slepen werkt in beide richtingen, tussen Windows en macOS en tussen twee Windows-computers.
 

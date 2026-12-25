@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 A new computer appears on the host under **New computers found**. Click **Allow** to connect it, or **Ignore** to leave it out. If a computer is missing, press **Discover** to search again. If discovery cannot find it, add it by its IP address in **Settings**.
 
+![Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
+
 ## Allow or ignore a new computer
 
 A computer that has never been allowed on this host and announces "I belong to you" is not connected. It is listed in the **New computers found** section of the host window. The section explains: "Once allowed, it receives your keyboard and mouse input and shares the clipboard and files with this computer. Only allow computers you recognize." Each row shows the computer's name and address, and two buttons.
@@ -22,6 +24,8 @@ A computer that has never been allowed on this host and announces "I belong to y
 
 Several computers can wait at the same time, and each is allowed or ignored on its own. There is no command-line equivalent of **Allow** and **Ignore**.
 
+![The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
+
 ## Before you click Allow
 
 Until you press **Allow**, the host does not connect to that computer and gives it no place on the canvas. It sends it no keyboard or mouse input, no clipboard text and no file notices, and it ignores any clipboard change that computer tries to make.
@@ -29,6 +33,8 @@ Until you press **Allow**, the host does not connect to that computer and gives 
 The prompt stays until you act; it does not time out. It goes away when the computer leaves the network (about ten seconds after its announcements stop) and returns if the computer is still waiting. A host window that is not showing does not pop up and sends no notification; the prompt is there when you open the window. Stopping being the host clears all prompts. Computers you ignored stay ignored until the next **Discover**.
 
 On the computer being allowed, which has already joined this host, the window reads "Waiting for the host to connect". Under it is a line with the host's name between the quotation marks: "If “…” shows a prompt, click Allow there". The same text also shows when the host has not dialed yet, so it does not always mean that a prompt is waiting.
+
+![The window of a computer that has joined a host and waits until Allow is clicked there](/media/window-member-waiting.en.webp)
 
 ## Computers that are not asked about
 
@@ -58,6 +64,8 @@ RoamKey shows "No other computers found" with three things to check:
 - Make sure they are on the same network as this computer.
 - Make sure RoamKey is open on them.
 - You can also add one by IP address.
+
+![The host window when the search found no other computer, with things to check and a link for adding one by IP address](/media/window-not-found.en.webp)
 
 Also check that **mDNS Discovery** is on in **Settings** (Network Discovery) on every computer, and that nothing blocks multicast on the local network. The firewall of each computer has to let RoamKey through as well; see [Firewall and ports](/docs/command-line/#firewall-and-ports).
 

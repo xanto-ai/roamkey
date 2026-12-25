@@ -19,6 +19,8 @@ RoamKey dùng bản cài đặt DTLS của [WebRTC.rs](https://github.com/webrtc
 
 Một máy tính tự tham gia vào một máy tính chính được bảo vệ y hệt một máy bạn đã cấp quyền bằng tay: cùng mã hóa DTLS cho bàn phím và chuột và cùng TLS cho tệp. Việc tham gia chỉ quyết định dấu vân tay nào được ghi vào danh sách đã cấp quyền. Các thiết lập mã hóa là như nhau.
 
+![Thao tác gõ phím và nội dung bảng nhớ tạm đi giữa máy tính chính và các máy khác qua kết nối được mã hóa trong mạng cục bộ; không có đường nào dẫn ra đám mây bên ngoài](/media/local-only.webp)
+
 Khi máy tính chính kết nối với một máy tính đã tham gia, nó kiểm tra xem dấu vân tay chứng chỉ của máy đó có đúng là dấu vân tay mà máy đó đã thông báo không. Nếu không khớp, kết nối bị đóng, ô hiện Ngoại tuyến, và một cảnh báo được ghi vào nhật ký. Các kết nối không có dấu vân tay đã ghi, tức những kết nối được thêm bằng địa chỉ IP, không được kiểm tra.
 
 ## Cho phép bảo vệ điều gì
@@ -28,6 +30,8 @@ Máy tính chính không tự kết nối với một máy tính mới. Một m�
 **Cho phép** nghĩa là đồng ý chia sẻ. Một máy tính bạn bấm **Cho phép** được kết nối ngay và chia sẻ văn bản bảng nhớ tạm và tệp theo các công tắc thông thường ngay từ đầu; máy tính chính không chờ con trỏ vào máy đó. Điều này được ghi nhớ trong cấu hình của máy tính chính (`entered = true`). Việc chuyển tiếp bàn phím và chuột, và việc kéo tệp giữa các máy Mac, không bị ảnh hưởng.
 
 **Bỏ qua**, cũng như **Xóa**, được lưu trong cấu hình, nên lời nhắc cũng không quay lại sau khi khởi động lại. **Tìm** hoặc việc trở thành máy tính chính lần nữa sẽ đưa nó trở lại. Cửa sổ máy tính chính không gửi thông báo khi nó không hiển thị, nên một lời nhắc đang chờ có thể không được để ý. Các bước nằm trong [Thêm một máy tính](/docs/adding-a-computer/).
+
+![Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 ## Một máy tính quyết định tham gia thế nào
 

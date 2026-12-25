@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Cette page couvre dix façons de faire fonctionner un clavier et une souris sur plusieurs ordinateurs. Elles diffèrent par les systèmes sur lesquels elles fonctionnent, leur prix et leur configuration. Le tableau les place côte à côte, et la section qui suit dit lequel convient à quel bureau. Chaque affirmation sur un programme autre que RoamKey a une source dans les notes, lue le 2026-12-24. Quand la page d’un éditeur ne répondait pas à une question, le tableau indique « Non vérifié ».
 
+![RoamKey : Trois ordinateurs avec trois claviers et trois souris ; deux des ensembles quittent le bureau, et un seul suffit pour les trois ordinateurs](/media/one-desk.webp)
+
 ## Tous les programmes dans un tableau
 
 Chaque nom mène à une page avec la comparaison complète.
@@ -41,6 +43,8 @@ Les prix ont été lus depuis un réseau aux États-Unis et peuvent différer da
 - **Windows et macOS avec du texte mis en forme et des images dans le presse-papiers, et une édition payante acceptable :** ShareMouse[^smfeatures].
 - **Input Leap ou Barrier est déjà installé et fait ce dont vous avez besoin :** vous pouvez le garder, mais lisez d’abord l’avis d’archivage d’Input Leap[^ilreadme] et la note de maintenance de Barrier[^b240].
 - **Des Mac, des PC Windows et des bureaux Linux Wayland ensemble, gratuit, avec un chiffrement toujours activé et sans adresses à saisir :** RoamKey.
+
+![RoamKey : La fenêtre de l’ordinateur principal avec un Mac au milieu et quatre ordinateurs connectés autour : deux sous Windows, un sous Linux et un autre Mac](/media/window-cross.en.webp)
 
 ## Là où RoamKey n’est pas le bon choix
 

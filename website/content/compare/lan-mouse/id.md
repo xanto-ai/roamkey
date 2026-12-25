@@ -15,6 +15,8 @@ RoamKey dan Lan Mouse memiliki akar yang sama: RoamKey adalah versi modifikasi d
 
 Keduanya adalah perangkat lunak bebas di bawah GPL, versi 3[^lmlicense]. Keduanya mengenkripsi input keyboard dan mouse dengan DTLS, dan README Lan Mouse memuat catatan yang sama seperti panduan RoamKey: saat ini belum ada mitigasi terhadap serangan side-channel berbasis waktu[^lmreadme]. Keduanya mencantumkan desktop Linux yang sama, dan di keduanya komputer Linux di X11 hanya dapat berada di sisi penerima[^lmreadme]. Keduanya memiliki antarmuka command line dan mode latar belakang[^lmreadme].
 
+![RoamKey: Kursor berpindah dari Mac ke komputer Windows, teks diketik di sana dengan keyboard yang sama, lalu kursor kembali](/media/mac-windows.webp)
+
 ## Berdampingan
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Keduanya adalah perangkat lunak bebas di bawah GPL, versi 3[^lmlicense]. Keduany
 - **Anda memakai Mac.** Aplikasi RoamKey untuk macOS ditandatangani dengan Developer ID dan dinotarisasi oleh Apple. README Lan Mouse menyatakan aplikasi macOS-nya tidak dinotarisasi[^lmreadme].
 - **Anda menginginkan antarmuka dalam bahasa Anda.** RoamKey tersedia dalam 18 bahasa dan berganti di antaranya tanpa dimulai ulang.
 
+![RoamKey: Teks yang disalin di Mac ditempel ke jendela di komputer Windows](/media/clipboard.en.webp)
+
 ## Cara beralih
 
 RoamKey tidak dapat terhubung ke lan-mouse, jadi semua komputer berganti pada saat yang sama[^roamkey].
 
 1. Instal RoamKey di semua komputer: [halaman unduhan](/download/) memiliki penginstal, dan [Build dari kode sumber](/docs/building-from-source/) mencakup Linux.
 2. Klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse, lalu **Izinkan** pada setiap komputer lainnya; lihat [Memulai](/docs/getting-started/).
+
+![RoamKey: Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
 
 RoamKey memakai port sendiri, 4252 secara default: UDP untuk input, dan nomor yang sama lewat TCP untuk file. Periksa aturan firewall jika Anda membuatnya secara manual. [RoamKey di Linux](/guides/roamkey-on-linux/) membahas Linux lebih rinci, dan [ringkasan](/compare/software-kvm-overview/) memuat program lain.
 

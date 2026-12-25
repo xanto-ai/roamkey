@@ -15,12 +15,14 @@ Abra as **Configurações** com o botão Configurações na barra de título da 
 
 ## Os grupos nas Configurações
 
+![O grupo “Geral” da janela “Configurações”: idioma, nome do host e porta, impressão digital do certificado e “Abrir ao fazer login”](/media/window-general.en.webp)
+
 A longa página de configurações das versões anteriores agora é a janela **Configurações**. Tudo continua lá, nestes grupos:
 
 | Grupo | Conteúdo |
 | --- | --- |
 | Estado da leitura e execução de entrada | Se a captura e a emulação de entrada estão ativadas, com **Reativar** |
-| Geral | **Idioma**, a chave de ativação, nome do host e porta, impressão digital do certificado, **Abrir ao fazer login** |
+| Geral | **Idioma**, nome do host e porta, impressão digital do certificado, **Abrir ao fazer login** |
 | Liberação automática ao controlar outro computador | Limite de liberação |
 | Conexões de saída | **Adicionar** (pelo endereço IP) e uma linha por conexão com as próprias opções: compartilhamento da área de transferência e de arquivos, Command como Control, tecla modificadora exigida para cruzar, endereço de conexão |
 | Conexões de entrada | **Autorizar**, a lista de computadores autorizados, **Perguntar antes de se conectar a um computador principal** |

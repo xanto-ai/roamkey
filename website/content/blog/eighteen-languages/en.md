@@ -29,6 +29,8 @@ Each language has one translation, so regional variants share it:
 
 To choose yourself, open **Settings**, go to General and change **Language**. The interface switches at once, without a restart, and the choice is remembered. Notifications from RoamKey use the same language. The output of the command line and the log stay in English.
 
+![The General group of the Settings window: language, host name and port, certificate fingerprint and Launch at login](/media/window-general.en.webp)
+
 Arabic is shown from right to left. The arrangement canvas is not mirrored: a computer on the right of your desk is still drawn on the right.
 
 ## How the website chooses

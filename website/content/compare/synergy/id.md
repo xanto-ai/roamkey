@@ -13,6 +13,8 @@ Synergy adalah program komersial yang membagikan satu keyboard dan mouse antarko
 
 Catatan tentang nama: perusahaan ini selama beberapa tahun bernama Symless dan mengganti namanya kembali menjadi Synergy pada Juli 2026[^about]. Situs webnya masih di symless.com, dan footer-nya menyebut Synergy App Ltd[^shome]. Halaman unduhan memberi label produk ketiga "Synergy 4 Dragon Beta"[^sdownload].
 
+![RoamKey: Tiga komputer dengan tiga keyboard dan tiga mouse; dua set meninggalkan meja, dan satu set sudah cukup untuk ketiga komputer](/media/one-desk.webp)
+
 ## Berdampingan
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey juga memiliki batasan yang relevan di sini. Versi 0.19.0 adalah rilis pu
 1. Instal RoamKey di setiap komputer yang berbagi keyboard dan mouse. Penginstal ada di [halaman unduhan](/download/); [Instalasi](/docs/installation/) memiliki detailnya.
 2. Buka RoamKey di setiap komputer dan klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Klik **Izinkan** pada setiap komputer yang Anda kenali. [Memulai](/docs/getting-started/) menunjukkan setiap langkah.
 3. Seret ubin hingga sesuai dengan meja Anda.
+
+![RoamKey: Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
 
 RoamKey tidak memerlukan kunci lisensi dan akun, jadi tidak ada lagi yang perlu disiapkan. Untuk membandingkan dengan program lain, lihat [ringkasan program software KVM](/compare/software-kvm-overview/).
 

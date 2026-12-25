@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Un nuovo computer compare sul computer principale sotto **Nuovi computer trovati**. Fai clic su **Consenti** per connetterlo, oppure su **Ignora** per lasciarlo fuori. Se manca un computer, premi **Cerca** per cercare di nuovo. Se il rilevamento non lo trova, aggiungilo tramite il suo indirizzo IP nelle **Impostazioni**.
 
+![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+
 ## Consentire o ignorare un nuovo computer
 
 Un computer che non è mai stato consentito su questo computer principale e che annuncia “Appartengo a te” non viene connesso. Compare nella sezione **Nuovi computer trovati** della finestra del computer principale. La sezione spiega: “Una volta consentito, il nuovo computer riceve ciò che fai con la tua tastiera e il tuo mouse e condivide gli appunti e i file con questo computer. Consenti solo i computer che riconosci.” Ogni riga mostra il nome e l’indirizzo del computer, e due pulsanti.
@@ -22,6 +24,8 @@ Un computer che non è mai stato consentito su questo computer principale e che 
 
 Più computer possono aspettare nello stesso momento, e ognuno viene consentito o ignorato per conto suo. Non esiste un equivalente da riga di comando di **Consenti** e **Ignora**.
 
+![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
+
 ## Prima di fare clic su Consenti
 
 Finché non premi **Consenti**, il computer principale non si connette a quel computer e non gli dà un posto sull’area di disposizione. Non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e ignora qualsiasi modifica agli appunti che quel computer tenti di fare.
@@ -29,6 +33,8 @@ Finché non premi **Consenti**, il computer principale non si connette a quel co
 La richiesta resta finché non agisci; non scade. Scompare quando il computer lascia la rete (circa dieci secondi dopo che i suoi annunci si interrompono) e ricompare se il computer sta ancora aspettando. Una finestra del computer principale non visibile non si apre da sola e non invia nessuna notifica; la richiesta c’è quando apri la finestra. Smettere di essere il computer principale cancella tutte le richieste. I computer che hai ignorato restano ignorati fino al prossimo **Cerca**.
 
 Sul computer che viene consentito, che si è già unito a questo computer principale, la finestra dice “In attesa che il computer principale si connetta”. Sotto c’è una riga con il nome del computer principale tra virgolette: “Se “…” mostra una richiesta, fai clic su “Consenti” lì”. Lo stesso testo compare anche quando il computer principale non ha ancora avviato la connessione, quindi non significa sempre che una richiesta sia in attesa.
+
+![La finestra di un computer che si è unito a un computer principale e attende che lì si faccia clic su “Consenti”](/media/window-member-waiting.en.webp)
 
 ## Computer su cui non viene chiesto nulla
 
@@ -58,6 +64,8 @@ RoamKey mostra “Nessun altro computer trovato” con tre cose da controllare:
 - Assicurati che siano sulla stessa rete di questo computer.
 - Assicurati che RoamKey sia aperto su di essi.
 - Puoi anche aggiungerne uno tramite indirizzo IP.
+
+![La finestra del computer principale quando la ricerca non ha trovato altri computer, con le cose da controllare e un link per aggiungerne uno tramite indirizzo IP](/media/window-not-found.en.webp)
 
 Controlla anche che **Rilevamento mDNS** sia attivo nelle **Impostazioni** (Rilevamento di rete) su ogni computer, e che nulla blocchi il multicast sulla rete locale. Anche il firewall di ogni computer deve lasciar passare RoamKey; vedi [Firewall e porte](/docs/command-line/#firewall-and-ports).
 

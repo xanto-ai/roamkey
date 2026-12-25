@@ -20,6 +20,8 @@ Hãy đặt một máy tính làm máy tính chính và bấm **Cho phép** vớ
 
 Mỗi máy tính bạn cho phép nhận ô trống gần máy tính chính nhất. Máy đầu tiên được đặt ở bên phải máy tính chính, máy thứ hai ở bên trái, máy thứ ba ở bên dưới và máy thứ tư ở bên trên. Các máy sau lấp các góc, rồi vòng ngoài kế tiếp. Vì vậy thứ tự bạn bấm **Cho phép** quyết định bố cục đầu tiên, và bạn có thể đổi nó sau đó.
 
+![Cách sắp xếp mở rộng từ ba máy tính trên một hàng lên năm máy rồi lên chín máy quanh máy tính chính, và con trỏ lần lượt đi tới từng máy qua các cạnh chung](/media/grid-nine.webp)
+
 ## Lưới hoạt động thế nào
 
 - Khung sắp xếp là một lưới các ô bằng nhau, và mỗi máy tính chiếm một ô.
@@ -40,6 +42,8 @@ Máy tính chính không nhất thiết phải ở giữa. Với máy tính chí
 
 Các máy tính cũng có thể ở phía trên và phía dưới. Một laptop đặt dưới một màn hình nhận ô nằm dưới ô của máy tính đó.
 
+![Chín máy tính xếp thành lưới trên khung sắp xếp: máy tính chính ở giữa và tám máy tính đã kết nối xung quanh](/media/window-nine.en.webp)
+
 ## Di chuyển một ô
 
 - Kéo một ô rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Điều này cũng đúng với ô của máy tính chính.
@@ -56,6 +60,8 @@ Mỗi ô hiện hình nền của máy tính của nó. Nếu bạn vẫn chưa 
 Một cạnh không có ô nào bên cạnh hoạt động như cạnh của một màn hình bình thường: con trỏ dừng ở đó.
 
 Khi một máy tính ở giữa đang ngoại tuyến, con trỏ đi thẳng qua nó tới máy tính trực tuyến kế tiếp. Một máy tính chỉ tới được bằng cách đi vòng qua máy ngoại tuyến thì tạm thời không tới được. Ô của nó cho biết điều đó.
+
+![Một máy tính đang ngoại tuyến, và ô phía sau nó báo rằng hiện chưa thể tới được](/media/window-unreachable.en.webp)
 
 ## Bảng nhớ tạm và tệp với nhiều máy tính
 

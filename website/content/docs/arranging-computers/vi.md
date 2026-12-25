@@ -25,6 +25,8 @@ Các ô nằm trên một lưới gồm các ô vuông bằng nhau, mỗi máy t
 
 Một máy tính bạn cho phép sẽ lấy ô trống gần máy tính chính nhất mà chạm vào một máy tính đã có trên khung sắp xếp. Vì vậy các máy được cho phép lần lượt sẽ được đặt theo thứ tự bạn bấm **Cho phép**. Bốn máy đầu tiên được đặt ở bên phải, rồi bên trái, rồi bên dưới, rồi bên trên máy tính chính. Các máy sau lấp các góc và vòng ngoài kế tiếp.
 
+![Cách sắp xếp mở rộng từ ba máy tính trên một hàng lên năm máy rồi lên chín máy quanh máy tính chính, và con trỏ lần lượt đi tới từng máy qua các cạnh chung](/media/grid-nine.webp)
+
 ## Di chuyển một ô
 
 - Kéo một ô (kể cả ô của chính máy tính chính) rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Thả lên một ô khác thì hai ô đổi chỗ cho nhau. Thả vào chỗ trống thì nó nằm ở vị trí gần nhất mà chạm vào một máy tính khác.
@@ -42,11 +44,15 @@ Văn bản trong bảng nhớ tạm cũng được chia sẻ với các máy tí
 
 Nếu một máy tính ở giữa đường đang ngoại tuyến, con trỏ đi thẳng qua nó tới máy tính trực tuyến kế tiếp. Một máy tính chỉ tới được bằng cách đi vòng qua máy ngoại tuyến thì tạm thời không tới được. Ô của nó ghi “Có máy tính ở giữa đang ngoại tuyến nên con trỏ chưa thể tới được”.
 
+![Một máy tính đang ngoại tuyến, và ô phía sau nó báo rằng hiện chưa thể tới được](/media/window-unreachable.en.webp)
+
 ## Menu trên một ô
 
 - **Nhận dạng** làm máy tính đó hiện tên của nó trên màn hình của chính nó trong vài giây. Chức năng này chỉ có với các máy tính chạy phiên bản có chức năng này.
 - **Chi tiết…** mở **Cài đặt** với dòng của máy tính đó được mở rộng.
 - **Xóa** yêu cầu bạn xác nhận rồi gỡ máy tính khỏi khung sắp xếp và rút lại **Cho phép** của bạn. Máy tính quay về màn hình chính của nó, và các máy khác khép lại chỗ trống. Nó không tự quay lại: sau lần **Tìm** tiếp theo, nó hiện lại ở mục **Tìm thấy máy tính mới**, và bạn phải bấm **Cho phép** lần nữa. Khi đó nó được đặt lại từ đầu, không phải ở ô cũ. Máy tính chính không xóa được, và máy tính bạn thêm bằng địa chỉ IP cũng vậy (hãy xóa máy đó trong **Cài đặt**).
+
+![Menu đang mở của một ô, có bốn mục di chuyển, cùng “Nhận dạng”, “Chi tiết” và “Xóa”](/media/window-menu.en.webp)
 
 **Vừa với cửa sổ**, một nút trên khung sắp xếp, đổi lại tỷ lệ của khung. Khi có nhiều ô, bạn có thể phóng to và cuộn.
 

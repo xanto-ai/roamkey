@@ -19,6 +19,8 @@ RoamKey utilise l’implémentation DTLS de [WebRTC.rs](https://github.com/webrt
 
 Un ordinateur qui a rejoint un ordinateur principal automatiquement est protégé exactement comme un ordinateur que vous avez autorisé à la main : le même chiffrement DTLS pour le clavier et la souris et le même TLS pour les fichiers. Rejoindre ne décide que de l’empreinte écrite dans la liste des ordinateurs autorisés. Les réglages de chiffrement sont les mêmes.
 
+![Les frappes et le contenu du presse-papiers circulent entre l’ordinateur principal et les autres ordinateurs par des connexions chiffrées à l’intérieur du réseau local ; aucune ligne ne mène au cloud à l’extérieur](/media/local-only.webp)
+
 Quand l’ordinateur principal se connecte à un ordinateur qui l’a rejoint, il vérifie que l’empreinte du certificat de cet ordinateur est bien celle qu’il a annoncée. Une différence ferme la connexion, la vignette affiche Hors ligne et un avertissement est écrit dans le journal. Les connexions sans empreinte enregistrée, c’est-à-dire celles ajoutées par adresse IP, ne sont pas vérifiées.
 
 ## Ce que protège Autoriser
@@ -28,6 +30,8 @@ L’ordinateur principal ne se connecte pas de lui-même à un nouvel ordinateur
 **Autoriser** vaut consentement au partage. Un ordinateur sur lequel vous cliquez sur **Autoriser** est connecté aussitôt et partage le texte du presse-papiers et les fichiers selon les interrupteurs habituels dès le premier instant ; l’ordinateur principal n’attend pas que le pointeur y entre. Cela est mémorisé dans la configuration de l’ordinateur principal (`entered = true`). Le transfert du clavier et de la souris, et le glissement de fichiers entre Mac, ne sont pas concernés.
 
 **Ignorer**, comme **Supprimer**, est enregistré dans la configuration : la demande reste donc absente aussi après un redémarrage. **Rechercher**, ou redevenir l’ordinateur principal, la fait revenir. La fenêtre de l’ordinateur principal n’émet aucune notification quand elle n’est pas affichée : une demande en attente peut donc passer inaperçue. Les étapes sont dans [Ajouter un ordinateur](/docs/adding-a-computer/).
+
+![La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
 
 ## Comment un ordinateur décide de se rattacher
 

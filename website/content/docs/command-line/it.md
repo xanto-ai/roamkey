@@ -29,6 +29,8 @@ Passa `cli` come argomento per raggiungere l’interfaccia a riga di comando. Pe
 roamkey cli help
 ```
 
+![Tre comandi digitati in un terminale: roamkey cli help, roamkey firewall e roamkey daemon](/media/terminal-commands.webp)
+
 Per informazioni su come usare un comando specifico:
 
 ```sh

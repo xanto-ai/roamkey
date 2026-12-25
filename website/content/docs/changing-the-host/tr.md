@@ -22,6 +22,8 @@ Eski ana bilgisayar bunu diğer bilgisayarlara şifreli bağlantıları üzerind
 - **Bir ana bilgisayara katılmadan önce sor** seçeneği açık olan bir bilgisayar bunun yerine sorar: “Ana bilgisayar, rolünü “…” adlı bilgisayara devretti. Ona katılmak ister misiniz?”; tırnak işaretleri arasında yeni ana bilgisayarın adı bulunur.
 - O sırada çevrimdışı olan bir bilgisayar geri döndüğünde izler.
 
+![Ana bilgisayarı rolünü başka bir bilgisayara devrettikten sonra denetlenen bilgisayardaki soru: “Katılma” ve “Katıl” düğmeleri](/media/window-handed-over.en.webp)
+
 ## Hangi bilgisayarlar izinli sayılır
 
 Yerleşimde zaten bulunan bilgisayarlar, yeni ana bilgisayarda izinli sayılır. “İzninizi bekliyor” yazmazlar, hemen bağlanırlar ve eski hücrelerini alırlar.
@@ -34,6 +36,8 @@ Eski ana bilgisayar çevrimdışıyken düğme devre dışıdır ve “Ana bilgi
 
 1. **Bağlantıyı kes** düğmesine basın.
 2. **Bunu ana bilgisayar yap** düğmesine basın.
+
+![Ana bilgisayarı çevrimdışı olan denetlenen bir bilgisayarın penceresi](/media/window-host-offline.en.webp)
 
 Bu bir devir değildir; bu yüzden diğer bilgisayarlara yeni ana bilgisayarda yeniden izin verilmesi gerekir.
 

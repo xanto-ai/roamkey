@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flowは、Logi Options+アプリの機能です。Flow対応のLogitechのマウスと、それに付いていくFlow対応のLogitechのキーボードを、WindowsまたはmacOSが動作するPCの間で移します[^flow]。RoamKeyは、1台のPC（メインPC）につないだキーボードとマウスを共有する無料のプログラムで、Linuxでも動作します。Logitech Flowは、対応するLogitechのデバイスをすでに持っていて、PCが2台か3台の人向けです[^lplus]。RoamKeyは、Flow対応のデバイスを持っていない人、LinuxのPCがある人、PCの台数がもっと多い人向けです。
 
+![RoamKey：普通のマウス、縦型マウス、タッチパッドを順に使っても、どれでもポインタがもう一台のPCへ移ります](/media/any-mouse.webp)
+
 ## 比較表
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ RoamKeyでは、キーボードとマウスは1台のPC（メインPC）につ�
 1. [ダウンロードページ](/download/)から、すべてのPCにRoamKeyをインストールします。
 2. キーボードとマウスは、いちばんよく座るPCにつないだままにします。そこで**このPCをメインPCにする**をクリックします。
 3. ほかのPCそれぞれで**許可**をクリックし、机に合わせてタイルをドラッグします。
+
+![何も接続していない状態のRoamKeyのウインドウ。PCの名前とアドレス、そして「このPCをメインPCにする」ボタンが表示されています](/media/window-home.en.webp)
 
 各手順は[はじめに](/docs/getting-started/)で説明しており、別のPCがその役割を引き継ぐ方法は[メインPCの変更](/docs/changing-the-host/)にあります。ほかのプログラムは、[概要](/compare/software-kvm-overview/)にあります。
 

@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 RoamKey’i iki bilgisayara da kurun ve ikisinde de açın. Klavye ve farenin bağlı olduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğer bilgisayar göründüğünde **İzin ver** düğmesine tıklayın. Ardından imleci ekran kenarından geçirin: diğer bilgisayarda devam eder ve klavye onu izler. RoamKey ücretsizdir.
 
+![İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Neye ihtiyacınız var
 
 - Apple silicon ve macOS 15 veya üzeri olan bir Mac. Intel işlemcili bir Mac’te RoamKey’in kaynaktan derlenmesi gerekir; bkz. [Kaynaktan derleme](/docs/building-from-source/).
@@ -26,6 +28,8 @@ RoamKey’i iki bilgisayara da kurun ve ikisinde de açın. Klavye ve farenin ba
 2. Açın ve RoamKey’i Applications klasörüne sürükleyin.
 3. RoamKey’i başlatın. Uygulama bir Developer ID ile imzalıdır ve Apple tarafından noter onayından geçirilmiştir (notarized).
 4. **RoamKey’i ayarla** penceresi, her biri bir **Ayarları aç** düğmesiyle iki izni listeler: Erişilebilirlik ve Giriş İzleme. Bunlara Sistem Ayarları’nda izin verin. İzin verildiğinde RoamKey kendiliğinden yeniden başlar. RoamKey’in çalışması için tek başına Erişilebilirlik yeterlidir.
+
+![Bir Mac’te RoamKey’in istediği iki izni gösteren kurulum penceresi, “Erişilebilirlik” ve “Giriş İzleme”, ikisine de henüz izin verilmedi](/media/window-permissions.en.webp)
 
 RoamKey menü çubuğunda çalışır ve Dock simgesi yoktur. Penceresini açmak için menü çubuğu öğesini kullanın.
 
@@ -47,13 +51,15 @@ Ana bilgisayar, klavye ve farenin bağlı olduğu bilgisayardır. Mac de Windows
 
 Diğer bilgisayar ana bilgisayar penceresinde **Yeni bilgisayarlar bulundu** altında görünür. Adres yazmazsınız. **İzin ver** düğmesine tıklayın. Ana bilgisayar ona bağlanır ve kutucuğunu yerleşim tuvaline ana bilgisayarın kutucuğunun yanına koyar. Bundan sonra kendiliğinden bağlanır ve bir daha sorulmaz.
 
-![Bunu ana bilgisayar yap düğmesine tıklama, ardından bulunan iki bilgisayarda İzin ver düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
+![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
 
 Yalnızca tanıdığınız bilgisayarlara izin verin. İzin verdiğiniz bir bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları ana bilgisayarla paylaşır.
 
 ## 5. adım: Kutucuğu doğru yana koyun
 
 İzin verdiğiniz ilk bilgisayar ana bilgisayarın sağına yerleşir. Diğer bilgisayar masanızın solundaysa kutucuğunu ana bilgisayarın kutucuğunun soluna sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Değişiklik hemen çalışır ve kaydedilir.
+
+![Bir bilgisayarın kutucuğunu tuvalde başka bir yana sürükleme; kesikli bir çerçeve kutucuğun nereye yerleşeceğini gösterir](/media/arrange.en.webp)
 
 ## 6. adım: Geçin
 

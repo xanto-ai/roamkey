@@ -20,6 +20,8 @@ Make one computer the host and click **Allow** for each of the others. Every com
 
 Each computer you allow gets the free cell nearest to the host. The first lands on the right of the host, the second on the left, the third below and the fourth above. Later ones fill the corners, then the next ring. So the order in which you click **Allow** decides the first layout, and you can change it afterwards.
 
+![An arrangement grows from three computers in a row to five and then to nine around the host, and the pointer visits them across the edges they share](/media/grid-nine.webp)
+
 ## How the grid works
 
 - The canvas is a grid of equal cells, and each computer takes one cell.
@@ -40,6 +42,8 @@ The host does not have to be in the middle. With the host on the left, then comp
 
 Computers can also be above and below. A laptop that sits under a monitor gets the cell below that computer's tile.
 
+![Nine computers in a grid on the canvas: the host in the middle and eight connected computers around it](/media/window-nine.en.webp)
+
 ## Move a tile
 
 - Drag a tile and let go. A dashed outline shows where it will land. This works for the tile of the host too.
@@ -56,6 +60,8 @@ Each tile shows the wallpaper of its computer. If you are still not sure which i
 An edge with no tile next to it behaves like the edge of an ordinary screen: the pointer stops there.
 
 When a computer in the middle is offline, the pointer passes over it in a straight line to the next computer that is online. A computer that can only be reached by going around the offline one cannot be reached for the moment. Its tile says so.
+
+![One computer is offline, and the tile behind it says that it cannot be reached right now](/media/window-unreachable.en.webp)
 
 ## Clipboard and files with several computers
 

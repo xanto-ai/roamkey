@@ -19,6 +19,8 @@ RoamKey uses the DTLS implementation of [WebRTC.rs](https://github.com/webrtc-rs
 
 A computer that joined a host automatically is protected exactly like one you authorized manually: the same DTLS encryption for keyboard and mouse and the same TLS for files. Joining only decides which fingerprint is written to the authorized list. The encryption settings are the same.
 
+![Keystrokes and clipboard contents travel between the host and the other computers over encrypted connections inside the local network; no line leads to the cloud outside](/media/local-only.webp)
+
 When the host connects to a computer that joined it, it checks that the computer's certificate fingerprint is the one that computer announced. A mismatch closes the connection, the tile shows Offline, and a warning is logged. Connections without a recorded fingerprint, which are those added by IP address, are not checked.
 
 ## What Allow protects
@@ -28,6 +30,8 @@ The host does not connect to a new computer by itself. A computer that announces
 **Allow** means consent to sharing. A computer you press **Allow** on is connected at once and shares clipboard text and files according to the usual switches from the first moment; the host does not wait for the pointer to enter it. This is remembered in the host's configuration (`entered = true`). Keyboard and mouse forwarding, and dragging files between Macs, are not affected.
 
 **Ignore**, like **Remove**, is saved in the configuration, so the prompt stays away after a restart as well. **Discover** or becoming the host again brings it back. The host window gives no notification when it is not showing, so a waiting prompt can go unnoticed. The steps are in [Add a computer](/docs/adding-a-computer/).
+
+![The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 ## How a computer decides to join
 

@@ -20,6 +20,8 @@ Rendi un computer il computer principale e fai clic su **Consenti** per ciascuno
 
 Ogni computer che consenti prende la cella libera più vicina al computer principale. Il primo finisce a destra del computer principale, il secondo a sinistra, il terzo sotto e il quarto sopra. I successivi riempiono gli angoli, poi l’anello seguente. Quindi l’ordine in cui fai clic su **Consenti** decide la prima disposizione, e puoi cambiarla in seguito.
 
+![Una disposizione cresce da tre computer in fila a cinque e poi a nove intorno al computer principale, e il puntatore li visita attraversando i bordi che condividono](/media/grid-nine.webp)
+
 ## Come funziona la griglia
 
 - L’area di disposizione è una griglia di celle uguali, e ogni computer occupa una cella.
@@ -40,6 +42,8 @@ Il computer principale non deve per forza stare al centro. Con il computer princ
 
 I computer possono stare anche sopra e sotto. Un portatile che sta sotto un monitor prende la cella sotto il riquadro di quel computer.
 
+![Nove computer in una griglia nell’area di disposizione: il computer principale al centro e otto computer connessi intorno](/media/window-nine.en.webp)
+
 ## Spostare un riquadro
 
 - Trascina un riquadro e rilascia. Un contorno tratteggiato mostra dove andrà a finire. Vale anche per il riquadro del computer principale.
@@ -56,6 +60,8 @@ Ogni riquadro mostra lo sfondo del suo computer. Se non sei ancora sicuro di qua
 Un bordo senza nessun riquadro accanto si comporta come il bordo di un normale schermo: il puntatore si ferma lì.
 
 Quando un computer nel mezzo è offline, il puntatore lo supera in linea retta fino al computer online successivo. Un computer raggiungibile solo aggirando quello offline per il momento non è raggiungibile. Il suo riquadro lo dice.
+
+![Un computer è offline, e il riquadro dietro di esso indica che al momento non è raggiungibile](/media/window-unreachable.en.webp)
 
 ## Appunti e file con più computer
 

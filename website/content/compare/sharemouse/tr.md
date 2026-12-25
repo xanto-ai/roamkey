@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse, Free, Standard ve Professional sürümleriyle gelen, Windows ve macOS için ticari bir yazılımdır[^shop][^dl]. RoamKey, tek bir sürümü olan, macOS, Windows ve Linux için ücretsiz, açık kaynaklı bir yazılımdır. ShareMouse, daha zengin bir pano, monitör özellikleri ve ana bilgisayarsız bir kurulum isteyen ve bunlar için ücretli bir sürümü kabul eden Windows ve macOS kullanıcıları içindir. RoamKey, işte ve Linux’ta da şifrelemesi her zaman açık tek bir ücretsiz program isteyenler içindir.
 
+![RoamKey: Üç klavyeli ve üç fareli üç bilgisayar; setlerden ikisi masadan kalkar ve üç bilgisayar için biri yeter](/media/one-desk.webp)
+
 ## Yan yana
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ RoamKey’in bir ana bilgisayarı vardır; bu yüzden önce klavye ve farenin ha
 4. Kutucukları masanıza uyana kadar sürükleyin.
 
 Sonradan başka bir klavyeden çalışmak için orada **Bu bilgisayarı ana bilgisayar yap** düğmesine tıklayın; yerleşim aynı kalır. Bkz. [Ana bilgisayarı değiştirme](/docs/changing-the-host/) ve [Pano eşitleme](/docs/clipboard-sync/). Diğer programlar [genel bakıştadır](/compare/software-kvm-overview/).
+
+![RoamKey: Denetlenen bir bilgisayarın penceresi: ana bilgisayarına bağlı, “Bağlantıyı kes” ve “Bu bilgisayarı ana bilgisayar yap” düğmeleriyle](/media/window-member.en.webp)
 
 [^home]: ShareMouse website, home page, <https://www.sharemouse.com/>.
 [^shop]: ShareMouse website, shop page with the edition table, <https://www.sharemouse.com/shop/>.

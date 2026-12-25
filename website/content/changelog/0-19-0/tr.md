@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0, 2026-12-22 tarihinde yayımlandı. RoamKey’in ilk herkese açık sürümüdür: masanızdaki her bilgisayar için tek klavye ve fare. Aşağıdaki liste, 0.18.1 sürümünden bu yana nelerin değiştiğini söyler.
 
+![Ortasında bir Mac bulunan ana bilgisayar penceresi ve çevresinde dört bağlı bilgisayar: ikisi Windows, biri Linux ve biri de başka bir Mac](/media/window-cross.en.webp)
+
 ## Yeni
 
 - **Kutucuklarda gerçek duvar kâğıtları.** Bir kutucuk artık bilgisayarının gerçek duvar kâğıdını, varsayılan olarak net biçimde gösterir. İmleç bir kutucuğun üzerindeyken duvar kâğıdı buzlu cama dönüşür. İlk ekran ve denetlenen bir bilgisayarın penceresi de aynısını yapar. Duvar kâğıdı gelene kadar veya alınamadığında kutucuk renk bloklarını ya da renk geçişini korur.

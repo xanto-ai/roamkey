@@ -20,7 +20,7 @@ Kopieer tekst op de ene computer en plak hem op een andere: RoamKey synchronisee
 - **Tekst** op macOS, Windows en Linux.
 - **Bestanden en mappen** op macOS en Windows. Ze worden alleen verstuurd als je plakt; zie [Bestanden kopiëren en slepen](/docs/copying-files/).
 
-Klembordtekst bereikt ook computers die in de schikking niet naast de hoofdcomputer staan. Een computer die op je **Toestaan** wacht, krijgt niets; zie [Een computer toevoegen](/docs/adding-a-computer/).
+Klembordtekst bereikt ook computers die in de opstelling niet naast de hoofdcomputer staan. Een computer die op je **Toestaan** wacht, krijgt niets; zie [Een computer toevoegen](/docs/adding-a-computer/).
 
 ## Eén schakelaar per richting
 
@@ -32,6 +32,8 @@ Elke richting wordt apart bewaakt, en beide kanten moeten het toestaan om klembo
 | Inkomend | `clipboard_receive` | elke vermelding `[authorized_fingerprints]` | **Klembord van de andere computer accepteren** |
 
 Met `clipboard_send` aan gaat wat je op deze computer kopieert naar die andere computer. Met `clipboard_receive` aan wordt klembordtekst van die andere computer op het klembord van deze computer gezet.
+
+![Elke richting van het klembord heeft een eigen schakelaar: als een ervan uit staat, stoppen kopieën in die richting en komen ze in de andere richting nog steeds aan](/media/clipboard-direction.webp)
 
 Bestanden hebben hun eigen paar schakelaars, `file_send` en `file_receive`, op dezelfde twee plekken. Tekst wordt beoordeeld op de sleutels `clipboard_*` en bestanden op de sleutels `file_*`, dus als je bestanden uitzet, blijft de synchronisatie van tekst doorlopen, en omgekeerd. In elke richting worden beide kanten gecontroleerd.
 
@@ -70,6 +72,8 @@ De besturende computer past de tekst toe en stuurt hem door naar zijn andere kle
 Een uitsluitingslijst markeert programma’s waarvan de klembordinhoud nooit mag worden doorgestuurd, zoals wachtwoordbeheerders, gevoelige editors of Apple Berichten. RoamKey controleert de app die op het moment van kopiëren vooraan staat.
 
 Open in het instellingenvenster **Privacy van het klembord → Beheren**. Daar staat een doorzoekbare kiezer met de apps die nu op deze computer draaien, met naam en pictogram, en een lijst met de apps die nu zijn uitgesloten, elk met één klik te verwijderen.
+
+![Het venster “Privacy van het klembord” met twee uitgesloten apps en een keuzelijst om er nog een toe te voegen](/media/window-clipboard-privacy.en.webp)
 
 In `config.toml` heet de lijst `clipboard_suppress_apps`, met één vak per systeem:
 

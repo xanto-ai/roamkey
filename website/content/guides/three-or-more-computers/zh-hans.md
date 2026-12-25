@@ -20,6 +20,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 
 你允许的每台电脑，都会得到离主控端最近的空格。第一台落在主控端的右侧，第二台在左侧，第三台在下方，第四台在上方。后面的会填满四个角，再填下一圈。所以你点**允许**的先后顺序决定了最初的布局，之后你可以再改。
 
+![电脑从一排三台增加到五台，再到围着主控端的九台；指针越过相邻屏幕共用的边，逐台走过](/media/grid-nine.webp)
+
 ## 网格如何工作
 
 - 画布是由相同大小的格子组成的网格，每台电脑占一格。
@@ -40,6 +42,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 
 电脑也可以放在上方和下方。放在显示器下面的笔记本电脑，会得到那台电脑方块下面的格子。
 
+![画布上以网格排列的九台电脑：主控端在中间，周围是八台已连接的电脑](/media/window-nine.en.webp)
+
 ## 移动方块
 
 - 拖动方块再松手。虚线框会显示它将落在哪里。主控端的方块也可以这样拖。
@@ -56,6 +60,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 旁边没有方块的边缘，表现得像普通屏幕的边缘：指针停在那里。
 
 当中间的某台电脑离线时，指针会沿直线越过它，到达下一台在线的电脑。只能绕过离线电脑才到得了的电脑，暂时无法到达。它的方块会这样提示。
+
+![一台电脑离线了，排在它后面的那台显示暂时到不了](/media/window-unreachable.en.webp)
 
 ## 多台电脑的剪贴板和文件
 

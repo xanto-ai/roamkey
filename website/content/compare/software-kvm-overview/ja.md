@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 このページでは、1組のキーボードとマウスを複数のPCで使えるようにする10の方法を取り上げます。動作するOS、価格、セットアップの方法が異なります。表で並べて比較し、その次のセクションで、どの机にどれが向いているかを説明します。RoamKey以外のプログラムに関するすべての記述には、2026-12-24に読んだ出典が脚注に付いています。提供元のページから質問への答えが得られなかった場合、表には「未確認」と書いています。
 
+![RoamKey：三台のPCに三組のキーボードとマウス。そのうち二組が机から外れ、一組だけで三台すべてを操作できます](/media/one-desk.webp)
+
 ## すべてのプログラムを1つの表で
 
 名前からは、完全な比較のページに進めます。
@@ -41,6 +43,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 - **WindowsとmacOSで、書式付きテキストと画像をクリップボードで扱いたく、有料のエディションでもかまわない：** ShareMouse[^smfeatures]。
 - **Input LeapまたはBarrierがすでにインストールされていて、必要なことができている：** そのまま使い続けられますが、先に、Input Leapのアーカイブの通知[^ilreadme]とBarrierのメンテナンスに関する注記[^b240]を読んでください。
 - **Mac、Windows PC、WaylandのLinuxデスクトップが混在し、無料で、常にオンの暗号化があり、アドレスを入力したくない：** RoamKey。
+
+![RoamKey：メインPCのウインドウ。真ん中にMacがあり、その周りに接続済みの四台のPC（Windowsが二台、Linuxが一台、もう一台のMac）があります](/media/window-cross.en.webp)
 
 ## RoamKeyが向いていない場合
 

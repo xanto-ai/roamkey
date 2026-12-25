@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Prüfen Sie der Reihe nach: RoamKey ist auf jedem Computer geöffnet, und genau einer davon ist der Hauptcomputer; Sie haben auf dem Hauptcomputer auf **Erlauben** geklickt; alle Computer sind im selben lokalen Netzwerk; die Firewall lässt RoamKey auf Port 4252 durch. Wenn das Netzwerk Geräte voneinander abschirmt, fügen Sie den Computer per IP-Adresse hinzu.
 
+![Vier Dinge, die nacheinander zu prüfen sind: RoamKey ist geöffnet, der Computer ist erlaubt, beide sind im selben Netzwerk, und die Firewall lässt RoamKey durch](/media/check-connection.webp)
+
 ## Lesen Sie, was das Fenster sagt
 
 Der Text im RoamKey-Fenster verrät meist, welcher Schritt fehlt.
@@ -33,9 +35,13 @@ Der Text im RoamKey-Fenster verrät meist, welcher Schritt fehlt.
 4. Klicken Sie auf dem Hauptcomputer auf **Suchen**. Die Suche endet spätestens nach 15 Sekunden und meldet dann, was sie gefunden hat.
 5. Verwenden Sie auf allen Computern dieselbe Version von RoamKey.
 
+![Das RoamKey-Fenster, bevor etwas verbunden ist: der Name und die Adresse des Computers und die Schaltfläche „Als Hauptcomputer festlegen“](/media/window-home.en.webp)
+
 ## Schritt 2: Auf dem Hauptcomputer auf Erlauben klicken
 
 Der Hauptcomputer verbindet sich nicht von selbst mit einem neuen Computer. Der Computer steht unter **Neue Computer gefunden**, mit einer Schaltfläche **Erlauben** und einer Schaltfläche **Ignorieren**. Bis Sie auf **Erlauben** klicken, ist er nicht verbunden.
+
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
 
 - Die Abfrage löst keine Benachrichtigung aus. Ist das Fenster des Hauptcomputers geschlossen, öffnen Sie es und sehen Sie nach.
 - Haben Sie auf **Ignorieren** geklickt oder auf einer Kachel **Entfernen** gewählt, kommt der Computer nicht von selbst zurück. Klicken Sie auf **Suchen**; die Abfrage kehrt zurück, und Sie können ihn erlauben.
@@ -49,6 +55,8 @@ Die automatische Erkennung funktioniert innerhalb eines lokalen Netzwerks.
 - Stellen Sie sicher, dass alle Computer im selben Netzwerk sind.
 - Manche Netzwerke schirmen Geräte voneinander ab, zum Beispiel manche Gast-WLANs. Dort kann die Erkennung nicht funktionieren. Gehen Sie zu Schritt 5.
 - Die Erkennung nutzt mDNS, eine Form von Multicast. In den **Einstellungen** muss unter Netzwerkerkennung **mDNS-Erkennung** auf jedem Computer aktiviert sein. Blockiert etwas im Netzwerk Multicast, gehen Sie zu Schritt 5.
+
+![Das Fenster des Hauptcomputers, wenn die Suche keinen weiteren Computer gefunden hat, mit Punkten zum Überprüfen und einem Link zum Hinzufügen per IP-Adresse](/media/window-not-found.en.webp)
 
 ## Schritt 4: Die Firewall lässt RoamKey durch
 

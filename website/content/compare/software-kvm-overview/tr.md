@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Bu sayfa, tek klavye ve fareyi birkaç bilgisayarda çalıştırmanın on yolunu kapsar. Hangi sistemlerde çalıştıkları, ne kadar tuttukları ve nasıl kurulduklarıyla ayrışırlar. Tablo onları yan yana koyar, ardından gelen bölüm hangisinin hangi masaya uyduğunu söyler. RoamKey dışındaki bir program hakkındaki her ifadenin dipnotlarda, 2026-12-24 tarihinde okunmuş bir kaynağı vardır. Bir satıcı sayfası bir soruyu yanıtlamadığında tablo “Doğrulanmadı” der.
 
+![RoamKey: Üç klavyeli ve üç fareli üç bilgisayar; setlerden ikisi masadan kalkar ve üç bilgisayar için biri yeter](/media/one-desk.webp)
+
 ## Tüm programlar tek tabloda
 
 Her ad, tam karşılaştırmanın bulunduğu bir sayfaya götürür.
@@ -41,6 +43,8 @@ Fiyatlar Amerika Birleşik Devletleri’ndeki bir ağdan okundu ve diğer bölge
 - **Panoda biçimli metin ve resimli Windows ve macOS, ücretli bir sürüm kabul edilebilir:** ShareMouse[^smfeatures].
 - **Input Leap veya Barrier zaten kurulu ve ihtiyacınızı karşılıyor:** onda kalabilirsiniz, ama önce Input Leap’in arşiv bildirimini[^ilreadme] ve Barrier’ın bakım notunu[^b240] okuyun.
 - **Mac’ler, Windows PC’ler ve Wayland Linux masaüstleri bir arada, ücretsiz, her zaman açık şifreleme ve yazılacak adres olmadan:** RoamKey.
+
+![RoamKey: Ortasında bir Mac bulunan ana bilgisayar penceresi ve çevresinde dört bağlı bilgisayar: ikisi Windows, biri Linux ve biri de başka bir Mac](/media/window-cross.en.webp)
 
 ## RoamKey’in doğru seçim olmadığı durumlar
 

@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] và Lan Mouse[^lmreadme] đều miễn phí, mã nguồn mở và chạy được trên cả macOS lẫn Windows. ShareMouse cũng có một phiên bản miễn phí cho cặp này, dùng cá nhân, không có bảng nhớ tạm dùng chung[^smshop]. RoamKey sao chép văn bản thuần và tệp giữa hai máy tính; bộ cài cho Mac cần chip Apple và macOS 15 trở lên. Deskflow cũng chia sẻ bảng nhớ tạm và hỗ trợ cả Mac dùng chip Intel[^dreadme]. Lan Mouse chưa chia sẻ bảng nhớ tạm[^lmreadme].
 
+![RoamKey: Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## Các chương trình miễn phí cho cặp này
 
 Bảng chỉ xét những điều quan trọng khi có một Mac và một PC Windows trên cùng một bàn. “Chưa xác minh” nghĩa là các trang chúng tôi đọc ngày 2026-12-24 không trả lời câu hỏi đó.
@@ -47,6 +49,8 @@ Bạn có thể gặp bốn cái tên này trong cùng một lần tìm kiếm. 
 RoamKey là chương trình của chính chúng tôi. Nó là bản chỉnh sửa của Mousehop, bản thân Mousehop là một fork của lan-mouse[^rk]. Đây là các giới hạn của nó với cặp này. Hình ảnh và văn bản có định dạng không được đồng bộ. Nó không tự cập nhật: bạn tải từng phiên bản mới. Phiên bản 0.19.0 ngày 2026-12-22 là bản phát hành công khai đầu tiên của nó, nên lịch sử của nó ngắn hơn nhiều so với Deskflow, vốn có từ năm 2001[^dreadme].
 
 Đổi lại, có rất ít thứ phải thiết lập. Bạn mở nó trên cả hai máy tính, chọn máy có bàn phím và chuột làm máy chủ (host), rồi bấm **Cho phép** cho máy còn lại. Thông thường không phải gõ địa chỉ nào, không có tài khoản và không có gói trả phí.
+
+![RoamKey: Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
 
 [Dùng chung bàn phím và chuột giữa Mac và PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) hướng dẫn từng bước, gồm cả các quyền mà macOS yêu cầu. Các bộ cài nằm ở [trang tải xuống](/download/).
 

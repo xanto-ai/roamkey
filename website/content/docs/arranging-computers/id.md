@@ -25,6 +25,8 @@ Ubin berada pada kisi dengan sel-sel yang sama besar, satu sel untuk setiap komp
 
 Komputer yang Anda izinkan menempati sel kosong terdekat dari komputer utama yang bersentuhan dengan komputer yang sudah ada di kanvas. Komputer yang diizinkan satu per satu karena itu mendarat sesuai urutan Anda menekan **Izinkan**. Empat yang pertama mendarat di kanan, lalu kiri, lalu bawah, lalu atas komputer utama. Yang berikutnya mengisi sudut dan lingkaran berikutnya ke arah luar.
 
+![Susunan berkembang dari tiga komputer dalam satu baris menjadi lima, lalu sembilan di sekitar komputer utama, dan kursor mengunjungi semuanya lewat sisi yang mereka bagi bersama](/media/grid-nine.webp)
+
 ## Memindahkan ubin
 
 - Seret sebuah ubin (termasuk ubin komputer utama sendiri) lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Jatuhkan di atas ubin lain dan keduanya bertukar tempat. Jatuhkan di ruang kosong dan ubin mendarat di tempat terdekat yang bersentuhan dengan komputer lain.
@@ -42,11 +44,15 @@ Teks papan klip juga dibagikan dengan komputer yang tidak bersebelahan dengan ko
 
 Jika sebuah komputer di jalurnya offline, kursor melewatinya dalam garis lurus ke komputer online berikutnya. Komputer yang hanya dapat dicapai dengan memutari komputer offline itu untuk sementara tidak dapat dicapai. Ubinnya menampilkan "Komputer di jalurnya offline, jadi kursor belum bisa sampai ke tujuan".
 
+![Satu komputer offline, dan ubin di belakangnya menyatakan bahwa kursor belum bisa sampai ke sana](/media/window-unreachable.en.webp)
+
 ## Menu pada ubin
 
 - **Identifikasi** membuat komputer itu menampilkan namanya di layarnya sendiri selama beberapa detik. Fungsi ini hanya tersedia untuk komputer yang menjalankan versi dengan fungsi ini.
 - **Detail…** membuka **Pengaturan** dengan baris komputer itu terbuka.
 - **Hapus** meminta konfirmasi lalu mengeluarkan komputer dari kanvas dan menarik kembali **Izinkan** Anda. Komputer itu kembali ke layar utamanya, dan yang lain merapat menutup celah. Komputer itu tidak kembali dengan sendirinya: setelah **Temukan** berikutnya, ia muncul lagi di bawah **Komputer baru ditemukan**, dan Anda harus menekan **Izinkan** lagi. Setelah itu ia ditempatkan dari awal, bukan di sel lamanya. Komputer utama tidak dapat dihapus, begitu pula komputer yang Anda tambahkan lewat alamat IP (hapus yang itu di **Pengaturan**).
+
+![Menu yang terbuka pada sebuah ubin dengan empat perintah pindah, serta “Identifikasi”, “Detail”, dan “Hapus”](/media/window-menu.en.webp)
 
 **Sesuaikan ke jendela**, tombol di kanvas, mengubah skala kanvas. Dengan banyak ubin, Anda dapat memperbesar dan menggulir.
 

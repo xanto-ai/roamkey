@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme], dan Lan Mouse[^lmreadme] gratis, open source, dan berjalan di macOS maupun Windows. ShareMouse juga punya edisi gratis untuk pasangan ini, untuk penggunaan pribadi, tanpa papan klip bersama[^smshop]. RoamKey menyalin teks biasa dan file di antara kedua komputer; penginstal Mac-nya memerlukan Apple silicon dan macOS 15 atau lebih baru. Deskflow juga berbagi papan klip dan mendukung Mac Intel[^dreadme]. Lan Mouse belum berbagi papan klip[^lmreadme].
 
+![RoamKey: Kursor berpindah dari Mac ke komputer Windows, teks diketik di sana dengan keyboard yang sama, lalu kursor kembali](/media/mac-windows.webp)
+
 ## Program gratis untuk pasangan ini
 
 Tabel hanya melihat hal yang penting untuk satu Mac dan satu PC Windows di meja yang sama. “Belum diverifikasi” berarti halaman yang kami baca pada 2026-12-24 tidak menjawab pertanyaan tersebut.
@@ -47,6 +49,8 @@ Anda mungkin menemukan keempat nama ini dalam pencarian yang sama. Masing-masing
 RoamKey adalah program kami sendiri. Ia adalah versi modifikasi dari Mousehop, yang sendiri adalah fork dari lan-mouse[^rk]. Berikut batasannya untuk pasangan ini. Gambar dan teks berformat tidak disinkronkan. Ia tidak memperbarui dirinya sendiri: Anda mengunduh setiap versi baru. Versi 0.19.0 dari 2026-12-22 adalah rilis publik pertamanya, sehingga riwayatnya jauh lebih pendek daripada Deskflow, yang sudah ada sejak 2001[^dreadme].
 
 Sebagai gantinya, hampir tidak ada yang perlu diatur. Anda membukanya di kedua komputer, memilih komputer yang memegang keyboard dan mouse sebagai host, lalu mengeklik **Izinkan** untuk komputer yang lain. Biasanya tidak ada alamat yang perlu diketik, tidak ada akun, dan tidak ada tingkat berbayar.
+
+![RoamKey: Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
 
 [Membagi keyboard dan mouse antara Mac dan PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) membahas langkah-langkahnya, termasuk izin yang diminta macOS. Penginstal ada di [halaman unduhan](/download/).
 

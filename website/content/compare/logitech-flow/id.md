@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow adalah fitur aplikasi Logi Options+. Fitur ini memindahkan mouse Logitech yang didukung Flow, beserta keyboard Logitech yang didukung Flow, antarkomputer yang menjalankan Windows atau macOS[^flow]. RoamKey adalah program gratis yang membagikan keyboard dan mouse yang terpasang di satu komputer, yaitu komputer utama, dan juga berjalan di Linux. Logitech Flow cocok bagi orang yang sudah memiliki perangkat Logitech yang kompatibel dan memiliki dua atau tiga komputer[^lplus]. RoamKey cocok bagi orang tanpa perangkat yang didukung Flow, dengan komputer Linux, atau dengan lebih banyak komputer.
 
+![RoamKey: Mouse biasa, mouse vertikal, dan touchpad dipakai bergantian, dan dengan masing-masingnya kursor melintas ke komputer lain](/media/any-mouse.webp)
+
 ## Berdampingan
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ Dengan RoamKey, keyboard dan mouse tetap tersambung ke satu komputer, yaitu komp
 1. Instal RoamKey di setiap komputer dari [halaman unduhan](/download/).
 2. Biarkan keyboard dan mouse tersambung ke komputer yang paling sering Anda duduki. Klik **Jadikan ini komputer utama** di sana.
 3. Klik **Izinkan** di setiap komputer lainnya, lalu seret ubin agar sesuai dengan meja Anda.
+
+![Jendela RoamKey sebelum ada yang terhubung: nama dan alamat komputer, serta tombol “Jadikan ini komputer utama”](/media/window-home.en.webp)
 
 [Memulai](/docs/getting-started/) menjelaskan setiap langkah, dan [Mengganti komputer utama](/docs/changing-the-host/) menunjukkan cara komputer lain mengambil alih peran itu. Program lain ada di [ringkasan](/compare/software-kvm-overview/).
 

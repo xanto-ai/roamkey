@@ -33,6 +33,8 @@ Jede Richtung wird für sich freigegeben, und beide Enden müssen sie erlauben, 
 
 Ist `clipboard_send` aktiviert, geht das, was Sie auf diesem Computer kopieren, an die Gegenstelle. Ist `clipboard_receive` aktiviert, wird Text aus der Zwischenablage der Gegenstelle in die Zwischenablage dieses Computers übernommen.
 
+![Jede Richtung der Zwischenablage hat einen eigenen Schalter: Ist einer davon aus, werden Kopien in dieser Richtung nicht mehr übertragen und kommen in der anderen weiterhin an](/media/clipboard-direction.webp)
+
 Dateien haben ein eigenes Schalterpaar, `file_send` und `file_receive`, an denselben zwei Stellen. Text richtet sich nach den Schlüsseln `clipboard_*` und Dateien nach den Schlüsseln `file_*`; wenn Sie Dateien abschalten, läuft die Textsynchronisierung also weiter, und umgekehrt. In jeder Richtung werden beide Enden geprüft.
 
 In einer von Hand geschriebenen `config.toml` gilt ein fehlender Zwischenablage-Schlüssel als ausgeschaltet, und ein fehlender Datei-Schlüssel folgt dem Zwischenablage-Schlüssel. Die Voreinstellungen neuer Verbindungen stehen unter [Voreinstellungen zum Teilen](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Der steuernde Computer übernimmt den Text und leitet ihn an seine anderen Zwisc
 Eine Ausschlussliste kennzeichnet Anwendungen, deren Zwischenablage-Inhalt nie weitergegeben werden darf, etwa Passwortmanager, sensible Editoren oder Apple Nachrichten. RoamKey prüft die App, die im Moment des Kopierens im Vordergrund ist.
 
 Öffnen Sie im Einstellungsfenster **Datenschutz der Zwischenablage → Verwalten**. Dort gibt es eine durchsuchbare Auswahl der Apps, die gerade auf diesem Computer laufen, mit Name und Symbol, und eine Liste der aktuell ausgeschlossenen Apps, die sich jeweils mit einem Klick entfernen lassen.
+
+![Das Fenster „Datenschutz der Zwischenablage“ mit zwei ausgeschlossenen Apps und einer Auswahl zum Hinzufügen einer weiteren](/media/window-clipboard-privacy.en.webp)
 
 In `config.toml` heißt die Liste `clipboard_suppress_apps`, mit einem Fach pro System:
 

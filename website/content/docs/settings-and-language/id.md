@@ -15,12 +15,14 @@ Buka **Pengaturan** dengan tombol Pengaturan di bilah header jendela RoamKey. Pe
 
 ## Grup di Pengaturan
 
+![Grup “Umum” di jendela Pengaturan: bahasa, nama host dan port, sidik jari sertifikat, serta “Buka saat login”](/media/window-general.en.webp)
+
 Halaman pengaturan yang panjang di versi sebelumnya kini menjadi jendela **Pengaturan**. Semuanya masih ada, dalam grup berikut:
 
 | Grup | Isi |
 | --- | --- |
 | Status pembacaan dan pelaksanaan input | Apakah penangkapan dan emulasi input aktif, dengan **Aktifkan lagi** |
-| Umum | **Bahasa**, sakelar pengaktifan, nama host dan port, sidik jari sertifikat, **Buka saat login** |
+| Umum | **Bahasa**, nama host dan port, sidik jari sertifikat, **Buka saat login** |
 | Lepas otomatis saat mengendalikan | Ambang pelepasan |
 | Koneksi keluar | **Tambah** (lewat alamat IP), dan satu baris untuk setiap koneksi dengan opsinya sendiri: berbagi papan klip dan file, Command sebagai Control, tombol pengubah penyeberangan yang diwajibkan, alamat koneksi |
 | Koneksi masuk | **Otorisasi**, daftar komputer yang diotorisasi, **Tanya sebelum bergabung dengan komputer utama** |

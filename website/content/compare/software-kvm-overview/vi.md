@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Trang này nói về mười cách để một bàn phím và chuột dùng được trên nhiều máy tính. Chúng khác nhau ở hệ điều hành chúng chạy, giá, và cách thiết lập. Bảng đặt chúng cạnh nhau, và phần sau đó cho biết cái nào hợp với bàn làm việc nào. Mọi nhận định về một chương trình không phải RoamKey đều có nguồn trong chú thích, được đọc ngày 2026-12-24. Khi một trang của nhà cung cấp không trả lời một câu hỏi, bảng ghi "Chưa xác minh".
 
+![RoamKey: Ba máy tính với ba bàn phím và ba chuột; hai trong số các bộ rời khỏi bàn, và một bộ là đủ cho cả ba máy](/media/one-desk.webp)
+
 ## Tất cả chương trình trong một bảng
 
 Mỗi tên dẫn tới một trang có bản so sánh đầy đủ.
@@ -41,6 +43,8 @@ Giá được đọc từ một mạng ở Hoa Kỳ và có thể khác ở các
 - **Windows và macOS với văn bản có định dạng và hình ảnh trong bảng nhớ tạm, và chấp nhận một phiên bản trả phí:** ShareMouse[^smfeatures].
 - **Input Leap hoặc Barrier đã được cài và làm đúng điều bạn cần:** bạn có thể ở lại với nó, nhưng hãy đọc thông báo lưu trữ của Input Leap[^ilreadme] và ghi chú bảo trì của Barrier[^b240] trước.
 - **Máy Mac, PC Windows và desktop Linux dùng Wayland cùng nhau, miễn phí, với mã hóa luôn bật và không phải nhập địa chỉ:** RoamKey.
+
+![RoamKey: Cửa sổ của máy tính chính với một chiếc Mac ở giữa và bốn máy tính đã kết nối xung quanh: hai máy chạy Windows, một máy chạy Linux và một chiếc Mac nữa](/media/window-cross.en.webp)
 
 ## Khi nào RoamKey không phải lựa chọn đúng
 

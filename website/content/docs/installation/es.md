@@ -20,6 +20,8 @@ Descarga el instalador para macOS o Windows desde la [página de descarga](/down
 3. Inicia la aplicación. Las versiones publicadas están firmadas con un Developer ID y notarizadas por Apple, así que macOS abre la aplicación sin el aviso que muestra para las aplicaciones de desarrolladores no identificados.
 4. Concede los permisos del sistema que necesita RoamKey. Cuando Accesibilidad todavía no está permitida, se abre una ventana **Configurar RoamKey**. Enumera Accesibilidad y Monitorización de los dispositivos de entrada con su estado actual y un botón **Abrir Ajustes** para cada uno, que lleva al panel correspondiente de Ajustes del Sistema. La ventana se actualiza sola y, cuando todo está permitido, RoamKey se reinicia por sí mismo.
 
+![La ventana de configuración en un Mac con los dos permisos que pide RoamKey, “Accesibilidad” y “Monitorización de los dispositivos de entrada”, ambos todavía sin permitir](/media/window-permissions.en.webp)
+
 Sobre los permisos:
 
 - Si Accesibilidad está activada pero la Monitorización de los dispositivos de entrada sigue indicando “No permitido” pasados unos diez segundos, la ventana ofrece un botón **Reiniciar RoamKey**. Solo con Accesibilidad basta para que RoamKey funcione.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey se inicia en segundo plano cuando inicias sesión, así que un equipo que solo se controla está listo tras reiniciar sin que nadie abra la aplicación. Se inicia con `--hidden`: sin ventana principal, solo el icono de la barra de menús o de la bandeja. En macOS, la ventana **Configurar RoamKey** sigue apareciendo si falta un permiso del sistema.
 
 Está activado de forma predeterminada. Desactívalo con **Abrir al iniciar sesión** en la sección General de la ventana de configuración, o con `launch_at_login = false` en `config.toml`. En cada inicio, el servicio en segundo plano compara el elemento de inicio de sesión con el ajuste y con la ruta actual del programa, y corrige el elemento si la aplicación se movió.
+
+![El grupo “General” de la ventana “Configuración”: idioma, nombre de host y puerto, huella digital del certificado y “Abrir al iniciar sesión”](/media/window-general.en.webp)
 
 | Sistema | Dónde está el elemento de inicio de sesión |
 | --- | --- |

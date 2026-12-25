@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control, macOS ve iPadOS’a yerleşik bir ayardır. Onunla bir Mac’in klavyesi, faresi veya izleme dörtgeni, aynı Apple Hesabıyla oturum açmış yakındaki en fazla iki Mac’i veya iPad’i denetler[^uc]. RoamKey, Mac’leri Windows ve Linux bilgisayarlara bağlayan ayrı bir programdır ve hesap gerektirmez. Universal Control yalnızca Mac’leri ve iPad’leri olanlar içindir. RoamKey, bir Mac’in yanında bir Windows PC veya bir Linux bilgisayarın durduğu ya da Mac’lerin farklı hesaplara ait olduğu masalar içindir.
 
+![RoamKey: İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Yan yana
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control, macOS ve iPadOS’a yerleşik bir ayardır. Onunla bir Mac’
 - **Üçten fazla bilgisayarınız var.** RoamKey’de bilgisayar sayısında sınır yoktur. Onları bir tuvalde, istediğiniz yana yerleştirirsiniz ve imleç art arda birkaç bilgisayardan geçebilir.
 - **Bluetooth’a bağlı kalmak istemiyorsunuz.** Universal Control, cihazlar birbirinin 10 metre yakınındayken Bluetooth, Wi-Fi ve Handoff’un açık olmasını gerektirir[^uc]. RoamKey, kablolu veya Wi-Fi, her yerel ağda çalışır.
 - **Windows ile bir Mac klavyesi kullanıyorsunuz.** Bir Windows veya Linux bilgisayar için **Komut tuşunu Kontrol olarak kullan** açıkken Komut+C, V, A ve Z oraya Ctrl+C, V, A ve Z olarak ulaşır.
+
+![RoamKey: Ortasında bir Mac bulunan ana bilgisayar penceresi ve çevresinde dört bağlı bilgisayar: ikisi Windows, biri Linux ve biri de başka bir Mac](/media/window-cross.en.webp)
 
 RoamKey’in kendi sınırları da vardır: pano metni kopya başına 4 KiB’ta durur, resimler eşitlenmez ve uygulamanın her bilgisayara kurulması gerekir.
 

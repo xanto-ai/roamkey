@@ -8,7 +8,8 @@
     "download.table.version",
     "content.sections.docs.name",
     "content.sections.blog.name",
-    "content.article.sources"
+    "content.article.sources",
+    "content.article.illustration"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -566,6 +567,7 @@
       "outdated": "Certaines informations de cette page peuvent être obsolètes.",
       "sources": "Sources",
       "backToRef": "Retour à la référence {n}",
+      "illustration": "Illustration",
       "prev": "Précédent",
       "next": "Suivant",
       "pager": "Page précédente et page suivante",

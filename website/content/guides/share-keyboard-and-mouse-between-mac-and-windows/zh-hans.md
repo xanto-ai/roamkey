@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 在两台电脑上都装好漫键并打开。在接着键盘和鼠标的那台上，点**设为主控端**。另一台出现后，点**允许**。然后把指针推过屏幕边缘：它会在另一台电脑上继续，键盘也跟着过去。漫键是免费的。
 
+![指针从 Mac 移到 Windows 电脑，用同一把键盘在那边打字，然后指针再移回来](/media/mac-windows.webp)
+
 ## 你需要什么
 
 - 一台 Apple 芯片、macOS 15 或更高版本的 Mac。Intel Mac 上的漫键需要从源码构建，见[从源码构建](/docs/building-from-source/)。
@@ -26,6 +28,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 2. 打开它，把漫键拖进“应用程序”。
 3. 启动漫键。这个应用经过 Developer ID 签名，并经过 Apple 公证。
 4. **设置漫键**窗口列出两项权限：“辅助功能”和“输入监控”，每一项旁边都有一个**打开设置**按钮。请在系统设置里允许它们。允许之后，漫键会自己重启。只有“辅助功能”漫键就能工作。
+
+![Mac 上第一次打开漫键时的引导窗口，漫键请求的两项权限“辅助功能”和“输入监控”都还没有允许](/media/window-permissions.en.webp)
 
 漫键在菜单栏里运行，没有 Dock 图标。用菜单栏图标可以打开它的窗口。
 
@@ -47,13 +51,15 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 另一台电脑会出现在主控端窗口的**发现了新电脑**下面。不用输入地址。点**允许**。主控端会连接它，并把它的方块放在画布上、主控端方块的旁边。从此它会自己连接，不会再问你。
 
-![点击“设为主控端”，再允许找到的两台电脑，它们就变成已连接的方块](/media/setup.en.webp)
+![点击“设为主控端”，再对找到的两台电脑点击“允许”，它们就变成已连接的方块](/media/setup.en.webp)
 
 只允许你认识的电脑。你允许的电脑会收到你的键盘和鼠标操作，并与主控端共享剪贴板和文件。
 
 ## 第 5 步：把方块放到正确的一侧
 
 你允许的第一台电脑会落在主控端的右侧。如果另一台电脑在你桌子的左边，就把它的方块拖到主控端方块的左边再松手。虚线框会显示它将落在哪里。更改立即生效并自动保存。
+
+![把一台电脑的方块拖到画布的另一侧，虚线框提示它将落在哪里](/media/arrange.en.webp)
 
 ## 第 6 步：穿越过去
 

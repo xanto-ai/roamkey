@@ -15,12 +15,14 @@ Otwórz **Ustawienia** przyciskiem Ustawienia na pasku nagłówka okna RoamKey. 
 
 ## Grupy w Ustawieniach
 
+![Grupa „Ogólne” w oknie Ustawień: język, nazwa w sieci i port, odcisk certyfikatu oraz „Uruchamiaj przy logowaniu”](/media/window-general.en.webp)
+
 Długa strona ustawień z wcześniejszych wersji jest teraz oknem **Ustawienia**. Wszystko nadal tam jest, w tych grupach:
 
 | Grupa | Zawartość |
 | --- | --- |
 | Stan odczytu i odtwarzania działań klawiatury i myszy | Czy przechwytywanie i emulacja wprowadzania są włączone, z przyciskiem **Włącz ponownie** |
-| Ogólne | **Język**, przełącznik włączenia, nazwa w sieci i port, odcisk certyfikatu, **Uruchamiaj przy logowaniu** |
+| Ogólne | **Język**, nazwa w sieci i port, odcisk certyfikatu, **Uruchamiaj przy logowaniu** |
 | Automatyczne zwalnianie wskaźnika | Próg zwolnienia |
 | Połączenia wychodzące | **Dodaj** (przez adres IP) i jeden wiersz na połączenie z jego własnymi opcjami: udostępnianie schowka i plików, Command jako Control, wymagany klawisz modyfikujący przy przejściu, adres połączenia |
 | Połączenia przychodzące | **Autoryzuj**, lista autoryzowanych komputerów, **Pytaj przed dołączeniem do komputera głównego** |

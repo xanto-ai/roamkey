@@ -25,6 +25,8 @@ Kutucuklar, her bilgisayar için bir hücre olacak şekilde eşit hücrelerden o
 
 İzin verdiğiniz bir bilgisayar, tuvalde zaten bulunan bir bilgisayara değen ve ana bilgisayara en yakın boş hücreyi alır. Bu yüzden art arda izin verilen bilgisayarlar, **İzin ver** düğmesine bastığınız sırayla yerleşir. İlk dördü ana bilgisayarın sağına, sonra soluna, sonra altına, sonra üstüne yerleşir. Sonrakiler köşeleri ve dışa doğru sonraki halkayı doldurur.
 
+![Bir düzen, sıralı üç bilgisayardan beşe, sonra ana bilgisayarın çevresinde dokuza büyür ve imleç ortak kenarlardan geçerek hepsini dolaşır](/media/grid-nine.webp)
+
 ## Bir kutucuğu taşıma
 
 - Bir kutucuğu (ana bilgisayarın kendi kutucuğu dahil) sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Başka bir kutucuğun üzerine bırakırsanız ikisi yer değiştirir. Boş bir yere bırakırsanız başka bir bilgisayara değen en yakın yere yerleşir.
@@ -42,11 +44,15 @@ Pano metni, olağan anahtarlara göre ana bilgisayarın yanında olmayan bilgisa
 
 Yoldaki bir bilgisayar çevrimdışıysa imleç onun üzerinden düz bir çizgide geçip çevrimiçi olan sonraki bilgisayara ulaşır. Yalnızca çevrimdışı bilgisayarın etrafından dolaşarak ulaşılabilen bir bilgisayara şimdilik ulaşılamaz. Kutucuğunda “Aradaki bir bilgisayar çevrimdışı olduğundan buna şu an ulaşılamıyor” yazar.
 
+![Bir bilgisayar çevrimdışı ve arkasındaki kutucuk ona şu an ulaşılamadığını söylüyor](/media/window-unreachable.en.webp)
+
 ## Kutucuktaki menü
 
 - **Belirle**, o bilgisayarın kendi ekranında adını birkaç saniye göstermesini sağlar. Yalnızca bu işleve sahip bir sürümü çalıştıran bilgisayarlar için sunulur.
 - **Ayrıntılar…**, **Ayarlar**’ı o bilgisayarın satırı genişletilmiş olarak açar.
 - **Sil**, onay ister; ardından bilgisayarı tuvalden kaldırır ve **İzin ver** kararınızı geri çeker. Bilgisayar başlangıç ekranına döner ve diğerleri boşluğu kapatır. Kendiliğinden geri gelmez: bir sonraki **Bul** düğmesinden sonra **Yeni bilgisayarlar bulundu** altında yeniden görünür ve **İzin ver** düğmesine yeniden basmanız gerekir. Bu durumda eski hücresine değil, yeniden yerleştirilir. Ana bilgisayar kaldırılamaz; IP adresiyle eklediğiniz bir bilgisayar da kaldırılamaz (onu **Ayarlar**’da silin).
+
+![Bir kutucuğun dört taşıma komutu ile “Belirle”, “Ayrıntılar” ve “Sil” öğelerini içeren açık menüsü](/media/window-menu.en.webp)
 
 Tuvaldeki bir düğme olan **Pencereye sığdır**, tuvali yeniden ölçeklendirir. Çok sayıda kutucuk varsa yakınlaştırabilir ve kaydırabilirsiniz.
 

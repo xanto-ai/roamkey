@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] ve Lan Mouse[^lmreadme] ücretsizdir, açık kaynaklıdır ve hem macOS’ta hem Windows’ta çalışır. ShareMouse’un da bu çift için kişisel kullanıma yönelik, paylaşılan panosuz ücretsiz bir sürümü vardır[^smshop]. RoamKey iki bilgisayar arasında düz metni ve dosyaları kopyalar; Mac yükleyicisi Apple silicon ve macOS 15 veya üzerini gerektirir. Deskflow panoyu da paylaşır ve Intel işlemcili Mac’leri de destekler[^dreadme]. Lan Mouse panoyu henüz paylaşmaz[^lmreadme].
 
+![RoamKey: İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Bu çift için ücretsiz programlar
 
 Tablo, aynı masada bir Mac ve bir Windows PC olduğunda önemli olan şeylere bakar. “Doğrulanmadı”, 2026-12-24 tarihinde okuduğumuz sayfaların soruyu yanıtlamadığı anlamına gelir.
@@ -47,6 +49,8 @@ Aynı aramada bu dört adla karşılaşabilirsiniz. Her biri kendi işini yapar,
 RoamKey bizim kendi programımızdır. Mousehop’un değiştirilmiş bir sürümüdür; Mousehop ise lan-mouse’un bir çatalıdır (fork)[^rk]. Bu çift için sınırları şunlardır. Görseller ve biçimli metin eşitlenmez. Kendini güncellemez: her yeni sürümü siz indirirsiniz. 2026-12-22 tarihli 0.19.0 sürümü onun ilk herkese açık sürümüdür; bu yüzden geçmişi, 2001’e uzanan Deskflow’a göre[^dreadme] çok daha kısadır.
 
 Karşılığında kurulacak şey azdır. İki bilgisayarda da açarsınız, klavye ve fare bulunan bilgisayarı ana bilgisayar olarak seçersiniz ve diğeri için **İzin ver** düğmesine tıklarsınız. Normalde yazılacak adres yoktur; hesap da ücretli bir kademe de yoktur.
+
+![RoamKey: “Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
 
 [Mac ile Windows PC arasında klavye ve fare paylaşma](/guides/share-keyboard-and-mouse-between-mac-and-windows/) yazısı, macOS’un istediği izinler dahil adımları baştan sona anlatır. Yükleyiciler [indirme sayfasındadır](/download/).
 

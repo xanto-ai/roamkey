@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 Mouse Without Borders là một công cụ nằm trong Microsoft PowerToys, một bộ tiện ích miễn phí, mã nguồn mở của Microsoft[^pt]. Nó điều khiển tối đa bốn máy tính từ một bàn phím và chuột[^mwb], và yêu cầu hệ thống của PowerToys chỉ liệt kê Windows[^ptinstall]. RoamKey chạy trên macOS, Windows và Linux. Nếu mọi máy tính trên bàn đều chạy Windows và có không quá bốn máy, Mouse Without Borders là lựa chọn phù hợp[^mwb]. RoamKey dành cho những bàn làm việc có thêm một máy Mac hoặc một máy tính Linux, hoặc có hơn bốn máy tính.
 
+![RoamKey: Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Mouse Without Borders |
@@ -47,6 +49,8 @@ Nếu mọi máy tính đều chạy Windows và thiết lập hiện tại làm
 
 1. Tải các bộ cài từ [trang tải xuống](/download/). Bộ cài Windows không cần quyền quản trị. Ở lần khởi động đầu, nếu Tường lửa Windows chưa có quy tắc cho RoamKey, RoamKey xin xác nhận quyền quản trị một lần và thêm một quy tắc.
 2. Bấm **Đặt làm máy tính chính** trên máy tính có bàn phím và chuột, rồi **Cho phép** trên từng máy còn lại. Trên máy Mac, macOS trước hết yêu cầu bạn cho phép Trợ năng và Giám sát đầu vào.
+
+![RoamKey: Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 [Bắt đầu](/docs/getting-started/) có mọi bước, và [tổng quan](/compare/software-kvm-overview/) liệt kê các chương trình khác.
 

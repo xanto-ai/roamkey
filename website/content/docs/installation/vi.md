@@ -20,6 +20,8 @@ Hãy lấy bộ cài cho macOS hoặc Windows từ [trang tải xuống](/downlo
 3. Khởi chạy ứng dụng. Các bản phát hành được ký bằng Developer ID và được Apple công chứng (notarize), nên macOS mở ứng dụng mà không hiện cảnh báo dành cho ứng dụng của nhà phát triển chưa xác định.
 4. Cấp các quyền hệ thống mà RoamKey cần. Khi quyền Trợ năng chưa được cho phép, cửa sổ **Thiết lập RoamKey** sẽ mở ra. Cửa sổ liệt kê Trợ năng và Giám sát đầu vào cùng trạng thái hiện tại, mỗi mục có một nút **Mở Cài đặt hệ thống** dẫn thẳng tới đúng phần trong Cài đặt hệ thống. Cửa sổ tự làm mới, và khi mọi quyền đã được cho phép, RoamKey tự khởi động lại.
 
+![Cửa sổ thiết lập trên Mac với hai quyền RoamKey yêu cầu là “Trợ năng” và “Giám sát đầu vào”, cả hai đều chưa được cho phép](/media/window-permissions.en.webp)
+
 Về các quyền:
 
 - Nếu Trợ năng đã bật nhưng Giám sát đầu vào vẫn báo “không được phép” sau khoảng mười giây, cửa sổ sẽ hiện nút **Khởi động lại RoamKey**. Chỉ cần Trợ năng là RoamKey đã hoạt động được.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey khởi động ở chế độ nền khi bạn đăng nhập, nên một máy chỉ được điều khiển vẫn sẵn sàng sau khi khởi động lại mà không cần ai mở ứng dụng. Nó khởi động với `--hidden`: không có cửa sổ chính, chỉ có biểu tượng trên thanh menu hoặc khay. Trên macOS, cửa sổ **Thiết lập RoamKey** vẫn hiện ra nếu thiếu một quyền hệ thống.
 
 Tính năng này bật theo mặc định. Hãy tắt bằng **Mở khi đăng nhập** trong mục Cài đặt chung của cửa sổ cài đặt, hoặc bằng `launch_at_login = false` trong `config.toml`. Mỗi lần khởi động, dịch vụ nền so sánh mục đăng nhập với cài đặt và đường dẫn chương trình hiện tại, rồi sửa mục đó nếu ứng dụng đã bị di chuyển.
+
+![Nhóm “Cài đặt chung” trong cửa sổ Cài đặt: ngôn ngữ, tên máy và cổng, dấu vân tay chứng chỉ và “Mở khi đăng nhập”](/media/window-general.en.webp)
 
 | Hệ điều hành | Mục đăng nhập nằm ở đâu |
 | --- | --- |

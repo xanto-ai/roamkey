@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 Để dựng RoamKey, bạn cần Rust, GTK 4 và libadwaita. Hãy cài các thành phần phụ thuộc cho hệ điều hành của bạn, chạy `cargo build --release` trong thư mục mã nguồn, rồi chép `target/release/roamkey` vào một thư mục nằm trong đường dẫn tìm kiếm (path) của bạn. Hiện chưa có gói cho Linux và chưa có bộ cài cho Mac dùng chip Intel, nên cả hai được dựng theo cách này.
 
+![Cửa sổ RoamKey mở ra từ bản đã biên dịch: tên và địa chỉ của máy tính này, cùng nút “Đặt làm máy tính chính”](/media/window-home.en.webp)
+
 ## Cài các thành phần phụ thuộc
 
 Trước hết hãy cài [Rust](https://www.rust-lang.org/tools/install). Mã nguồn nằm trên [GitHub](https://github.com/xanto-ai/roamkey). Bộ cài cho macOS và Windows đã gồm các thành phần phụ thuộc; khi dựng từ mã nguồn, bạn phải cài chúng trước.

@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Zainstaluj RoamKey na obu komputerach i otwórz go na obu. Na tym, do którego podłączono klawiaturę i mysz, kliknij **Ustaw jako komputer główny**. Gdy drugi komputer się pojawi, kliknij **Zezwól**. Potem przesuń wskaźnik za krawędź ekranu: kontynuuje on na drugim komputerze, a klawiatura idzie za nim. RoamKey jest darmowy.
 
+![Wskaźnik przechodzi z komputera Mac na komputer z Windows, tam wpisywany jest tekst na tej samej klawiaturze, a potem wskaźnik wraca](/media/mac-windows.webp)
+
 ## Czego potrzebujesz
 
 - Maca z Apple silicon i macOS 15 lub nowszym. Na Macu z procesorem Intel RoamKey trzeba zbudować ze źródeł; zobacz [Budowanie ze źródeł](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Zainstaluj RoamKey na obu komputerach i otwórz go na obu. Na tym, do którego p
 2. Otwórz go i przeciągnij RoamKey do Programów.
 3. Uruchom RoamKey. Aplikacja jest podpisana certyfikatem Developer ID i notaryzowana przez Apple.
 4. Okno **Konfiguracja RoamKey** wymienia dwa uprawnienia, Dostępność i Monitorowanie wprowadzania, każde z przyciskiem **Otwórz ustawienia**. Zezwól na nie w Ustawieniach systemowych. RoamKey uruchamia się ponownie sam, gdy zostaną przyznane. Samo uprawnienie Dostępność wystarcza, aby RoamKey działał.
+
+![Okno konfiguracji na komputerze Mac z dwoma uprawnieniami o które prosi RoamKey, „Dostępność” i „Monitorowanie wprowadzania”, oba jeszcze niedozwolone](/media/window-permissions.en.webp)
 
 RoamKey działa na pasku menu i nie ma ikony w Docku. Użyj pozycji na pasku menu, aby otworzyć jego okno.
 
@@ -47,13 +51,15 @@ Komputer główny to komputer z klawiaturą i myszą. Może nim być zarówno Ma
 
 Drugi komputer pojawia się w oknie komputera głównego w sekcji **Znaleziono nowe komputery**. Nie wpisujesz żadnego adresu. Kliknij **Zezwól**. Komputer główny łączy się z nim i umieszcza jego kafelek na płótnie obok kafelka komputera głównego. Od tej pory łączy się sam i nie jesteś już pytany.
 
-![Kliknięcie Ustaw jako komputer główny, a potem Zezwól przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
+![Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
 
 Zezwalaj tylko komputerom, które rozpoznajesz. Komputer, któremu zezwolisz, dostaje dane z Twojej klawiatury i myszy oraz współdzieli z komputerem głównym schowek i pliki.
 
 ## Krok 5: Ustaw kafelek po właściwej stronie
 
 Pierwszy komputer, któremu zezwolisz, ląduje po prawej stronie komputera głównego. Jeśli drugi komputer stoi na Twoim biurku po lewej, przeciągnij jego kafelek na lewo od kafelka komputera głównego i puść. Linia przerywana pokazuje, gdzie wyląduje. Zmiana działa od razu i jest zapisywana.
+
+![Przeciąganie kafelka komputera na inną stronę planszy; przerywany obrys pokazuje, gdzie wyląduje](/media/arrange.en.webp)
 
 ## Krok 6: Przejdź na drugi komputer
 

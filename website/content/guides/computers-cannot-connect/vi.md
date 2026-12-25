@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Hãy kiểm tra theo thứ tự: RoamKey đang mở trên mọi máy tính và có đúng một máy là máy tính chính; bạn đã bấm **Cho phép** trên máy tính chính; mọi máy tính ở cùng một mạng cục bộ; tường lửa cho RoamKey đi qua ở cổng 4252. Nếu mạng không cho các thiết bị nhìn thấy nhau, hãy thêm máy tính bằng địa chỉ IP của nó.
 
+![Bốn điều cần kiểm tra lần lượt: RoamKey đang mở, máy tính đã được cho phép, cả hai ở cùng một mạng, và tường lửa cho RoamKey đi qua](/media/check-connection.webp)
+
 ## Đọc những gì cửa sổ ghi
 
 Dòng chữ trong cửa sổ RoamKey thường cho bạn biết đang thiếu bước nào.
@@ -33,9 +35,13 @@ Dòng chữ trong cửa sổ RoamKey thường cho bạn biết đang thiếu b�
 4. Trên máy tính chính, bấm **Tìm**. Việc tìm kết thúc sau tối đa 15 giây rồi cho biết đã tìm thấy gì.
 5. Dùng cùng một phiên bản RoamKey trên mọi máy tính.
 
+![Cửa sổ RoamKey khi chưa kết nối gì: tên và địa chỉ của máy tính này, cùng nút “Đặt làm máy tính chính”](/media/window-home.en.webp)
+
 ## Bước 2: Bấm Cho phép trên máy tính chính
 
 Máy tính chính không tự kết nối với một máy tính mới. Máy tính đó được liệt kê trong mục **Tìm thấy máy tính mới**, với nút **Cho phép** và nút **Bỏ qua**. Cho đến khi bạn bấm **Cho phép**, nó chưa được kết nối.
+
+![Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 - Lời nhắc không gửi thông báo. Nếu cửa sổ máy tính chính đang đóng, hãy mở nó ra xem.
 - Nếu bạn đã bấm **Bỏ qua**, hoặc chọn **Xóa** trên một ô, máy tính đó không tự quay lại. Hãy bấm **Tìm**; lời nhắc trở lại, và bạn có thể cho phép nó.
@@ -49,6 +55,8 @@ Việc tự tìm hoạt động trong một mạng cục bộ.
 - Hãy chắc rằng mọi máy tính ở cùng một mạng.
 - Một số mạng không cho các thiết bị nhìn thấy nhau, chẳng hạn một số Wi-Fi khách. Việc tự tìm không hoạt động ở đó. Hãy sang bước 5.
 - Việc tự tìm dùng mDNS, một dạng multicast. Trong **Cài đặt**, ở mục Khám phá mạng, **Khám phá mDNS** phải bật, trên mọi máy tính. Nếu có thứ gì trong mạng chặn multicast, hãy sang bước 5.
+
+![Cửa sổ của máy tính chính khi tìm không thấy máy tính nào khác, kèm những điều cần kiểm tra và một liên kết để thêm máy bằng địa chỉ IP](/media/window-not-found.en.webp)
 
 ## Bước 4: Tường lửa cho RoamKey đi qua
 

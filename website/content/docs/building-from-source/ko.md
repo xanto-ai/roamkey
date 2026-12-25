@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 RoamKey를 빌드하려면 Rust, GTK 4, libadwaita가 필요합니다. 사용하는 시스템에 맞게 의존성을 설치하고, 소스 디렉터리에서 `cargo build --release`를 실행한 다음, `target/release/roamkey`를 PATH에 있는 디렉터리로 복사하세요. Linux용 패키지와 Intel Mac용 설치 파일은 아직 없으므로 둘 다 이 방법으로 빌드합니다.
 
+![빌드한 RoamKey를 실행하면 열리는 창. PC의 이름과 주소, 그리고 ‘이 PC를 메인 PC로 설정’ 버튼이 보입니다](/media/window-home.en.webp)
+
 ## 의존성 설치
 
 먼저 [Rust](https://www.rust-lang.org/tools/install)를 설치하세요. 소스 코드는 [GitHub](https://github.com/xanto-ai/roamkey)에 있습니다. macOS와 Windows용 설치 파일에는 의존성이 포함되어 있지만, 소스에서 빌드하려면 먼저 의존성을 설치해야 합니다.

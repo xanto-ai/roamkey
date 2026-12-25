@@ -19,6 +19,8 @@ RoamKey usa l’implementazione DTLS di [WebRTC.rs](https://github.com/webrtc-rs
 
 Un computer che si è unito automaticamente a un computer principale è protetto esattamente come uno che hai autorizzato a mano: la stessa cifratura DTLS per tastiera e mouse e lo stesso TLS per i file. L’unione decide solo quale impronta digitale viene scritta nell’elenco degli autorizzati. Le impostazioni di cifratura sono le stesse.
 
+![Le sequenze di tasti e il contenuto degli appunti viaggiano tra il computer principale e gli altri computer su connessioni cifrate all’interno della rete locale; nessuna linea porta al cloud all’esterno](/media/local-only.webp)
+
 Quando il computer principale si connette a un computer che si è unito a lui, verifica che l’impronta del certificato del computer sia quella annunciata da quel computer. Se non corrisponde, la connessione viene chiusa, il riquadro mostra Offline e viene registrato un avviso. Le connessioni senza un’impronta registrata, cioè quelle aggiunte tramite indirizzo IP, non vengono controllate.
 
 ## Cosa protegge Consenti
@@ -28,6 +30,8 @@ Il computer principale non si connette da solo a un nuovo computer. Un computer 
 **Consenti** significa consenso alla condivisione. Un computer su cui premi **Consenti** viene connesso subito e condivide testo degli appunti e file secondo i consueti interruttori fin dal primo momento; il computer principale non aspetta che il puntatore vi entri. Questo viene ricordato nella configurazione del computer principale (`entered = true`). L’inoltro di tastiera e mouse e il trascinamento dei file tra Mac non ne sono toccati.
 
 **Ignora**, come **Rimuovi**, viene salvato nella configurazione, quindi la richiesta resta assente anche dopo un riavvio. **Cerca** o il diventare di nuovo il computer principale la riporta. La finestra del computer principale non dà nessuna notifica quando non è visibile, quindi una richiesta in attesa può passare inosservata. I passi sono in [Aggiungere un computer](/docs/adding-a-computer/).
+
+![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
 
 ## Come un computer decide di unirsi
 

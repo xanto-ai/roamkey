@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey y Deskflow son programas gratuitos y de código abierto que comparten un teclado y un ratón, y Deskflow, como RoamKey, cifra la conexión de forma predeterminada[^dreadme]. La diferencia principal es alcance frente a puesta en marcha. Deskflow enumera más sistemas, incluidos FreeBSD y los Mac con Intel, e indica compatibilidad de red con Input Leap, Barrier y Synergy 1[^dreadme]. RoamKey encuentra solo los demás equipos y tiene instaladores firmados para macOS y Windows. Deskflow es para quien necesita esos sistemas o esa compatibilidad. RoamKey es para quien tiene Mac, PC con Windows y escritorios Linux con Wayland y no quiere escribir direcciones.
 
+![RoamKey: El puntero pasa de un Mac a un equipo con Windows, allí se escribe texto con el mismo teclado y el puntero vuelve](/media/mac-windows.webp)
+
 ## Lado a lado
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey y Deskflow son programas gratuitos y de código abierto que comparten un
 - **No quieres escribir direcciones.** En RoamKey el equipo principal encuentra solo los demás equipos de la red local, y un equipo nuevo no recibe nada hasta que haces clic en **Permitir**. Según su wiki, Deskflow no tiene detección automática[^forks].
 - **Quieres instaladores que se abren sin pasos adicionales.** La aplicación de RoamKey para macOS está firmada con un Developer ID y notarizada por Apple, y el instalador de Windows está firmado y no necesita permisos de administrador. Para Deskflow, consulta las notas sobre la notarización y sobre el Visual C++ Redistributable en su README[^dreadme].
 - **Tus escritorios Linux usan Wayland.** RoamKey puede controlar y ser controlado con Wayland en GNOME 45 o posterior, KDE Plasma 6.1 o posterior y la mayoría de los compositores basados en wlroots, y el texto del portapapeles funciona allí. El README de Deskflow dice que Wayland es compatible y que algunas funciones pueden no estar disponibles o fallar en Wayland[^dreadme]. RoamKey tiene sus propios límites en Linux: todavía no copia archivos, y no se ha probado organizar varios equipos allí.
+
+![RoamKey: La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
 
 ## Cómo cambiar
 

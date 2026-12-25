@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] e Lan Mouse[^lmreadme] sono gratuiti, open source e funzionano sia su macOS sia su Windows. Anche ShareMouse ha un’edizione gratuita per questa coppia, per uso personale e senza appunti condivisi[^smshop]. RoamKey copia testo semplice e file tra i due computer; il suo installer per Mac richiede Apple silicon e macOS 15 o successivo. Deskflow condivide anche gli appunti e supporta pure i Mac Intel[^dreadme]. Lan Mouse non condivide ancora gli appunti[^lmreadme].
 
+![RoamKey: Il puntatore passa da un Mac a un computer Windows, lì si digita del testo con la stessa tastiera e il puntatore torna indietro](/media/mac-windows.webp)
+
 ## I programmi gratuiti per questa coppia
 
 La tabella guarda solo ciò che conta con un Mac e un PC Windows sulla stessa scrivania. “Non verificato” significa che le pagine lette il 2026-12-24 non rispondevano alla domanda.
@@ -47,6 +49,8 @@ Puoi incontrare questi quattro nomi nella stessa ricerca. Ognuno ha il suo compi
 RoamKey è un programma nostro. È una versione modificata di Mousehop, che a sua volta è un fork di lan-mouse[^rk]. Questi sono i suoi limiti per questa coppia. Immagini e testo formattato non vengono sincronizzati. Non si aggiorna da solo: scarichi ogni nuova versione. La versione 0.19.0 del 2026-12-22 è la sua prima versione pubblica, quindi ha una storia molto più breve di Deskflow, che risale al 2001[^dreadme].
 
 In cambio, c’è poco da configurare. Lo apri su entrambi i computer, scegli come host quello con tastiera e mouse e fai clic su **Consenti** per l’altro. Normalmente non ci sono indirizzi da digitare, né account, né livello a pagamento.
+
+![RoamKey: Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
 
 [Condividere tastiera e mouse tra un Mac e un PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) illustra i passaggi, comprese le autorizzazioni che chiede macOS. Gli installer sono nella [pagina di download](/download/).
 

@@ -19,6 +19,8 @@ RoamKey, [WebRTC.rs](https://github.com/webrtc-rs/webrtc) projesinin DTLS uygula
 
 Bir ana bilgisayara kendiliğinden katılmış bir bilgisayar, elle yetkilendirdiğiniz bir bilgisayarla tamamen aynı şekilde korunur: klavye ve fare için aynı DTLS şifrelemesi, dosyalar için aynı TLS. Katılma yalnızca hangi parmak izinin yetkili listeye yazılacağını belirler. Şifreleme ayarları aynıdır.
 
+![Tuş vuruşları ve pano içeriği, ana bilgisayarla diğer bilgisayarlar arasında yerel ağ içinde şifreli bağlantılarla taşınır; dışarıdaki buluta giden bir hat yoktur](/media/local-only.webp)
+
 Ana bilgisayar kendisine katılmış bir bilgisayara bağlanırken, o bilgisayarın sertifika parmak izinin, bilgisayarın duyurduğu parmak izi olup olmadığını denetler. Uyuşmazlık bağlantıyı kapatır, kutucukta Çevrimdışı görünür ve günlüğe bir uyarı yazılır. Kayıtlı parmak izi olmayan bağlantılar, yani IP adresiyle eklenenler, denetlenmez.
 
 ## İzin ver neyi korur
@@ -28,6 +30,8 @@ Ana bilgisayar yeni bir bilgisayara kendiliğinden bağlanmaz. “Ben size aitim
 **İzin ver**, paylaşıma rıza anlamına gelir. **İzin ver** düğmesine bastığınız bir bilgisayar hemen bağlanır ve pano metnini ile dosyaları ilk andan itibaren olağan anahtarlara göre paylaşır; ana bilgisayar imlecin ona girmesini beklemez. Bu, ana bilgisayarın yapılandırmasında hatırlanır (`entered = true`). Klavye ve fare aktarımı ile dosyaların Mac’ler arasında sürüklenmesi bundan etkilenmez.
 
 **Yoksay**, **Sil** gibi yapılandırmaya kaydedilir; bu yüzden istem yeniden başlatmadan sonra da gelmez. **Bul** düğmesi veya yeniden ana bilgisayar olmak onu geri getirir. Ana bilgisayar penceresi görünmüyorsa bildirim vermez; bu yüzden bekleyen bir istem fark edilmeyebilir. Adımlar [Bilgisayar ekleyin](/docs/adding-a-computer/) sayfasındadır.
+
+![Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 ## Bir bilgisayar katılmaya nasıl karar verir
 

@@ -13,6 +13,8 @@ Synergy is a commercial program that shares one keyboard and mouse between compu
 
 A note on names: the company was called Symless for some years and changed its name back to Synergy in July 2026[^about]. The website is still at symless.com, and its footer names Synergy App Ltd[^shome]. The download page labels the third product "Synergy 4 Dragon Beta"[^sdownload].
 
+![RoamKey: Three computers with three keyboards and three mice; two of the sets leave the desk, and one is enough for all three computers](/media/one-desk.webp)
+
 ## Side by side
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey also has limits that matter here. Version 0.19.0 is its first public rel
 1. Install RoamKey on every computer that shares the keyboard and mouse. The installers are on the [download page](/download/); [Installation](/docs/installation/) has the details.
 2. Open RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. Click **Allow** on each computer you recognize. [Getting started](/docs/getting-started/) shows each step.
 3. Drag the tiles until they match your desk.
+
+![RoamKey: Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
 
 RoamKey needs no license key and no account, so there is nothing else to set up. To compare with other programs, see the [overview of software KVM programs](/compare/software-kvm-overview/).
 

@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 이 페이지는 키보드와 마우스 하나를 여러 PC에서 쓰게 하는 열 가지 방법을 다룹니다. 이들은 실행되는 시스템, 가격, 설정 방법이 서로 다릅니다. 표가 나란히 비교하고, 그다음 섹션이 어느 책상에 어느 것이 맞는지 알려 줍니다. RoamKey가 아닌 프로그램에 관한 모든 설명에는 각주에 출처가 있으며 2026-12-24에 읽은 것입니다. 업체 페이지가 질문에 답하지 않은 곳은 표에 "확인하지 않음"이라고 적었습니다.
 
+![RoamKey: PC 세 대에 키보드 세 개와 마우스 세 개. 그중 두 세트가 책상에서 사라지고, 한 세트만으로 세 대 모두를 쓸 수 있습니다](/media/one-desk.webp)
+
 ## 모든 프로그램을 한 표로
 
 각 이름은 전체 비교가 있는 페이지로 이어집니다.
@@ -41,6 +43,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 - **Windows와 macOS에서 클립보드에 서식 있는 텍스트와 사진을 담고 싶고 유료 에디션도 괜찮을 때:** ShareMouse[^smfeatures].
 - **Input Leap이나 Barrier가 이미 설치되어 있고 필요한 것을 해 줄 때:** 계속 써도 되지만 먼저 Input Leap의 보관 안내[^ilreadme]와 Barrier의 유지 관리 안내[^b240]를 읽어 보세요.
 - **Mac, Windows PC, Wayland Linux 데스크톱을 함께 쓰며, 무료이고, 항상 켜진 암호화가 있고, 주소를 입력하고 싶지 않을 때:** RoamKey.
+
+![RoamKey: 메인 PC 창. 가운데에 Mac이 있고, 그 주위에 연결된 PC 네 대가 있습니다. Windows가 두 대, Linux가 한 대, 또 다른 Mac이 한 대입니다](/media/window-cross.en.webp)
 
 ## RoamKey가 맞지 않는 경우
 

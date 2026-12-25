@@ -32,6 +32,8 @@ Sharing starts when a computer connects. You do not have to move the pointer ont
 
 Copying only announces the list of files. The files themselves are sent, encrypted, when you paste. This means the computer you copied from must still be connected, and must still have the files, at that moment.
 
+![Two files copied on one Mac appear in a folder on another Mac after pasting](/media/files.en.webp)
+
 - If a download takes longer than 15 seconds on macOS, RoamKey does not paste by itself. It shows a notification, and you press Command+V again.
 - A download over 50 MB shows a notification when it starts.
 - Only the plain paste shortcut is handled this way. Paste from a menu behaves as usual.
@@ -61,6 +63,8 @@ To change them on the host:
 1. In the host window, open the menu on the tile of the computer and choose **Details…**. Settings opens with the row of that computer expanded.
 2. Turn off the switches you do not want.
 
+![The four sharing switches of a connection in the Settings window: two for the clipboard and two for files, all turned on](/media/window-sharing.en.webp)
+
 The change works at once and is kept after a restart. Both computers are checked for each direction, so a direction is closed as soon as one of the two has it turned off. On a controlled computer, the switches for the host are in **Settings**, under Incoming Connections.
 
 Turning off the text switches leaves file copying on, and the other way round. For a computer that cannot take files, such as a Linux computer, **Send files** and **Receive files** are greyed out.
@@ -71,6 +75,8 @@ Some copies should never leave the computer.
 
 - In **Settings**, under Clipboard Privacy, choose **Manage** and pick the apps whose copies are never shared, for example a password manager. RoamKey looks at which app is in front at the moment of the copy.
 - On macOS, copies that an app marks as concealed are left out automatically. Most password managers mark their copies this way.
+
+![The Clipboard Privacy window with two suppressed apps and a picker for adding another](/media/window-clipboard-privacy.en.webp)
 
 The list is kept for each computer, so set it on every computer where you copy passwords.
 

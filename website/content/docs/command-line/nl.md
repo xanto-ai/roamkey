@@ -29,6 +29,8 @@ Geef `cli` als argument mee om de opdrachtregelinterface te gebruiken. Zo toon j
 roamkey cli help
 ```
 
+![Drie opdrachten die in een terminal zijn getypt: roamkey cli help, roamkey firewall en roamkey daemon](/media/terminal-commands.webp)
+
 Zo vraag je hoe je een bepaalde opdracht gebruikt:
 
 ```sh

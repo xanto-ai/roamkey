@@ -29,6 +29,8 @@ Komut satırı arayüzüne ulaşmak için `cli` bağımsız değişkenini verin.
 roamkey cli help
 ```
 
+![Bir terminale yazılan üç komut: roamkey cli help, roamkey firewall ve roamkey daemon](/media/terminal-commands.webp)
+
 Belirli bir komutun nasıl kullanılacağı hakkında bilgi için:
 
 ```sh

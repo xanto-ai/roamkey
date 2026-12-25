@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse là phần mềm thương mại cho Windows và macOS, có các phiên bản Free, Standard và Professional[^shop][^dl]. RoamKey là phần mềm miễn phí, mã nguồn mở cho macOS, Windows và Linux, chỉ có một phiên bản. ShareMouse dành cho những người dùng Windows và macOS muốn bảng nhớ tạm phong phú hơn, các tính năng về màn hình và một cách thiết lập không có máy tính chính, và chấp nhận một phiên bản trả phí cho những thứ đó. RoamKey dành cho những người muốn một chương trình miễn phí với mã hóa luôn bật, cả ở nơi làm việc và trên Linux.
 
+![RoamKey: Ba máy tính với ba bàn phím và ba chuột; hai trong số các bộ rời khỏi bàn, và một bộ là đủ cho cả ba máy](/media/one-desk.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ RoamKey có một máy tính chính, nên hãy quyết định trước máy tí
 4. Kéo các ô cho đến khi chúng khớp với bàn của bạn.
 
 Để làm việc từ một bàn phím khác về sau, hãy bấm **Tiếp quản làm máy tính chính** ở đó; phần sắp xếp được giữ nguyên. Xem [Đổi máy tính chính](/docs/changing-the-host/) và [Đồng bộ bảng nhớ tạm](/docs/clipboard-sync/). Các chương trình khác nằm trong [tổng quan](/compare/software-kvm-overview/).
+
+![RoamKey: Cửa sổ của một máy tính được điều khiển: đã kết nối với máy tính chính, có các nút “Ngắt kết nối” và “Tiếp quản làm máy tính chính”](/media/window-member.en.webp)
 
 [^home]: Trang web ShareMouse, trang chủ, <https://www.sharemouse.com/>.
 [^shop]: Trang web ShareMouse, trang mua hàng với bảng các phiên bản, <https://www.sharemouse.com/shop/>.

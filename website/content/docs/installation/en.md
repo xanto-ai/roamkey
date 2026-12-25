@@ -20,6 +20,8 @@ Get the installer for macOS or Windows from the [download page](/download/) and 
 3. Launch the app. Release builds are signed with a Developer ID and notarized by Apple, so macOS opens the app without the warning it shows for apps from unidentified developers.
 4. Grant the system permissions RoamKey needs. When Accessibility is not allowed yet, a **Set Up RoamKey** window opens. It lists Accessibility and Input Monitoring with their current status and an **Open Settings** button for each, which jumps to the matching pane of System Settings. The window refreshes by itself, and once everything is allowed RoamKey restarts on its own.
 
+![The setup window on a Mac with the two permissions RoamKey asks for, Accessibility and Input Monitoring, both not allowed yet](/media/window-permissions.en.webp)
+
 About the permissions:
 
 - If Accessibility is on but Input Monitoring still reads "not allowed" after about ten seconds, the window offers a **Restart RoamKey** button. Accessibility alone is enough for RoamKey to work.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey starts in the background when you sign in, so a machine that is only controlled is ready after a reboot without anyone opening the app. It starts with `--hidden`: no main window, only the menu bar or tray icon. On macOS the **Set Up RoamKey** window still appears if a system permission is missing.
 
 It is on by default. Turn it off with **Launch at login** in the General section of the settings window, or with `launch_at_login = false` in `config.toml`. On every start the background service compares the login item with the setting and the current program path, and corrects the item if the app was moved.
+
+![The General group of the Settings window: language, host name and port, certificate fingerprint and Launch at login](/media/window-general.en.webp)
 
 | System | Where the login item lives |
 | --- | --- |

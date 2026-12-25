@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Comprueba estas cosas por orden: RoamKey está abierto en todos los equipos y exactamente uno de ellos es el equipo principal; has hecho clic en **Permitir** en el equipo principal; todos los equipos están en la misma red local; el firewall deja pasar a RoamKey por el puerto 4252. Si la red impide que los dispositivos se vean entre sí, añade el equipo por su dirección IP.
 
+![Cuatro cosas que revisar por turno: RoamKey está abierto, el equipo está permitido, ambos están en la misma red y el cortafuegos deja pasar a RoamKey](/media/check-connection.webp)
+
 ## Lee lo que dice la ventana
 
 El texto de la ventana de RoamKey suele indicar qué paso falta.
@@ -33,9 +35,13 @@ El texto de la ventana de RoamKey suele indicar qué paso falta.
 4. En el equipo principal, haz clic en **Buscar**. La búsqueda termina como máximo a los 15 segundos y después indica qué encontró.
 5. Usa la misma versión de RoamKey en todos los equipos.
 
+![La ventana de RoamKey antes de conectar nada: el nombre y la dirección del equipo y el botón “Usar como equipo principal”](/media/window-home.en.webp)
+
 ## Paso 2: Haz clic en Permitir en el equipo principal
 
 El equipo principal no se conecta por sí solo a un equipo nuevo. El equipo aparece en **Equipos nuevos encontrados**, con un botón **Permitir** y otro **Ignorar**. Mientras no hagas clic en **Permitir**, no está conectado.
+
+![La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
 
 - El aviso no genera ninguna notificación. Si la ventana del equipo principal está cerrada, ábrela y mira.
 - Si hiciste clic en **Ignorar**, o elegiste **Eliminar** en una ficha, el equipo no vuelve por sí solo. Haz clic en **Buscar**; el aviso reaparece y puedes permitirlo.
@@ -49,6 +55,8 @@ La detección automática funciona dentro de una misma red local.
 - Comprueba que todos los equipos estén en la misma red.
 - Algunas redes impiden que los dispositivos se vean entre sí, por ejemplo algunas redes Wi-Fi de invitados. La detección no puede funcionar ahí. Pasa al paso 5.
 - La detección usa mDNS, que es una forma de multicast. En **Configuración**, en Detección en la red, **Detección mDNS** debe estar activada en todos los equipos. Si algo de la red bloquea el multicast, pasa al paso 5.
+
+![La ventana del equipo principal cuando la búsqueda no encontró ningún otro equipo, con cosas que revisar y un enlace para añadir uno por dirección IP](/media/window-not-found.en.webp)
 
 ## Paso 4: El firewall deja pasar a RoamKey
 

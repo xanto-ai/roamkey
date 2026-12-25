@@ -20,6 +20,8 @@ Récupérez l’installateur pour macOS ou Windows sur la [page de téléchargem
 3. Lancez l’application. Les versions publiées sont signées avec un Developer ID et notarisées par Apple : macOS ouvre donc l’application sans l’avertissement qu’il affiche pour les applications de développeurs non identifiés.
 4. Accordez les autorisations système dont RoamKey a besoin. Tant que « Accessibilité » n’est pas autorisée, une fenêtre **Configurer RoamKey** s’ouvre. Elle liste Accessibilité et Surveillance de l’entrée avec leur état actuel et un bouton **Ouvrir Réglages Système** pour chacune, qui mène au volet correspondant des Réglages Système. La fenêtre s’actualise d’elle-même, et une fois que tout est autorisé, RoamKey redémarre de lui-même.
 
+![La fenêtre de configuration sur un Mac avec les deux autorisations que RoamKey demande, « Accessibilité » et « Surveillance de l’entrée », toutes deux encore non autorisées](/media/window-permissions.en.webp)
+
 À propos des autorisations :
 
 - Si Accessibilité est activée mais que Surveillance de l’entrée indique encore « Non autorisée » au bout d’une dizaine de secondes, la fenêtre propose un bouton **Redémarrer RoamKey**. Accessibilité seule suffit au fonctionnement de RoamKey.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey démarre en arrière-plan à l’ouverture de session : une machine qui est seulement contrôlée est donc prête après un redémarrage sans que personne n’ouvre l’application. Il démarre avec `--hidden` : pas de fenêtre principale, seulement l’icône de la barre des menus ou de la zone de notification. Sous macOS, la fenêtre **Configurer RoamKey** apparaît quand même si une autorisation système manque.
 
 C’est activé par défaut. Désactivez-le avec **Lancer à l’ouverture de session** dans la section Général de la fenêtre des réglages, ou avec `launch_at_login = false` dans `config.toml`. À chaque démarrage, le service en arrière-plan compare l’élément d’ouverture de session avec le réglage et le chemin actuel du programme, et corrige l’élément si l’application a été déplacée.
+
+![Le groupe « Général » de la fenêtre « Réglages » : langue, nom d’hôte et port, empreinte du certificat et « Lancer à l’ouverture de session »](/media/window-general.en.webp)
 
 | Système | Où se trouve l’élément d’ouverture de session |
 | --- | --- |

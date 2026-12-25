@@ -15,6 +15,8 @@ RoamKey y Lan Mouse comparten raíces: RoamKey es una versión modificada de Mou
 
 Ambos son software libre bajo la GPL, versión 3[^lmlicense]. Ambos cifran la entrada del teclado y del ratón con DTLS, y el README de Lan Mouse lleva la misma nota que el tutorial de RoamKey: actualmente no hay mitigaciones contra ataques de canal lateral por temporización[^lmreadme]. Ambos enumeran los mismos escritorios Linux, y en ambos un equipo Linux con X11 solo puede estar en el lado receptor[^lmreadme]. Ambos tienen una interfaz de línea de comandos y un modo en segundo plano[^lmreadme].
 
+![RoamKey: El puntero pasa de un Mac a un equipo con Windows, allí se escribe texto con el mismo teclado y el puntero vuelve](/media/mac-windows.webp)
+
 ## Lado a lado
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Ambos son software libre bajo la GPL, versión 3[^lmlicense]. Ambos cifran la en
 - **Usas un Mac.** La aplicación de RoamKey para macOS está firmada con un Developer ID y notarizada por Apple. El README de Lan Mouse dice que su aplicación de macOS no está notarizada[^lmreadme].
 - **Quieres la interfaz en tu idioma.** RoamKey está disponible en 18 idiomas y cambia entre ellos sin reiniciar.
 
+![RoamKey: El texto copiado en un Mac se pega en una ventana de un equipo con Windows](/media/clipboard.en.webp)
+
 ## Cómo cambiar
 
 RoamKey no puede conectarse a lan-mouse, así que todos los equipos cambian a la vez[^roamkey].
 
 1. Instala RoamKey en todos los equipos: la [página de descarga](/download/) tiene los instaladores, y [Compilar desde el código fuente](/docs/building-from-source/) cubre Linux.
 2. Haz clic en **Usar como equipo principal** en el equipo que tiene el teclado y el ratón, y después en **Permitir** en cada uno de los demás; consulta [Primeros pasos](/docs/getting-started/).
+
+![RoamKey: La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
 
 RoamKey usa su propio puerto, el 4252 de forma predeterminada: UDP para la entrada y el mismo número por TCP para los archivos. Revisa la regla del firewall si la creaste a mano. [RoamKey en Linux](/guides/roamkey-on-linux/) cubre Linux con más detalle, y la [vista general](/compare/software-kvm-overview/) tiene los demás programas.
 

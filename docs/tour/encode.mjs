@@ -36,18 +36,23 @@ export async function parallel(items, work) {
  * which is never seen, becomes one even colour that takes no room.
  */
 async function changes(before, after, target, [width, height]) {
-  const large = ["-scale", `${width}x${height}!`];
-  const { stdout } = await run("magick", [after, "-alpha", "off", "-write", "mpr:after",
-    before, "-alpha", "off", "-compose", "difference", "-composite", "-separate", "-evaluate-sequence", "max",
+  // A side that is no multiple of 8, such as 540, is filled up to whole
+  // blocks; otherwise the blocks and the even coordinates come out wrong.
+  const [columns, rows] = [Math.ceil(width / 8), Math.ceil(height / 8)];
+  const large = ["-scale", `${columns * 8}x${rows * 8}!`];
+  const filled = ["-alpha", "off", "-background", "black", "-gravity", "NorthWest", "-extent", `${columns * 8}x${rows * 8}`];
+  const { stdout } = await run("magick", [after, ...filled, "-write", "mpr:after",
+    before, ...filled, "-compose", "difference", "-composite", "-separate", "-evaluate-sequence", "max",
     // Averaging a block keeps even a single changed value above zero.
-    "-scale", `${width / 8}x${height / 8}!`, "-threshold", "0", "-write", "mpr:small", ...large, "-write", "mpr:changed",
+    "-scale", `${columns}x${rows}!`, "-threshold", "0", "-write", "mpr:small", ...large, "-write", "mpr:changed",
     // The black border makes sure that "nothing changed" is what gets trimmed.
     "-bordercolor", "black", "-border", "8", "-print", "%@", "+delete",
     "mpr:small", "-morphology", "Dilate", "Square", ...large, "-write", "mpr:kept", "+delete",
     "(", "mpr:after", "-scale", "1x1!", ...large, ")", "mpr:after", "mpr:kept", "-compose", "over", "-composite",
     "mpr:changed", "-compose", "copy-opacity", "-composite", "-define", "png:color-type=6", target]);
   const [w, h, x, y] = stdout.match(/\d+/g).map(Number);
-  return [x - 8, y - 8, w, h];
+  // The filling is cut off again.
+  return [x - 8, y - 8, Math.min(w, width - (x - 8)), Math.min(h, height - (y - 8))];
 }
 
 /** A frame that stays this long is stored whole and in better quality. */

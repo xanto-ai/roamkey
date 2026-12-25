@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 Do zbudowania RoamKey potrzebujesz Rusta, GTK 4 i libadwaita. Zainstaluj zależności dla swojego systemu, uruchom `cargo build --release` w katalogu ze źródłami i skopiuj `target/release/roamkey` do katalogu z Twojej ścieżki wyszukiwania. Nie ma jeszcze pakietu dla Linuksa ani instalatora dla Maców z procesorem Intel, więc oba buduje się w ten sposób.
 
+![Okno RoamKey, które otwiera gotowa kompilacja: nazwa i adres komputera oraz przycisk „Ustaw jako komputer główny”](/media/window-home.en.webp)
+
 ## Zainstaluj zależności
 
 Najpierw zainstaluj [Rusta](https://www.rust-lang.org/tools/install). Kod źródłowy jest na [GitHubie](https://github.com/xanto-ai/roamkey). Instalatory dla macOS i Windows zawierają zależności; przy budowaniu ze źródeł trzeba je najpierw zainstalować.

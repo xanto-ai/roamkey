@@ -15,6 +15,8 @@ RoamKey와 Lan Mouse는 뿌리가 같습니다. RoamKey는 Mousehop을 수정한
 
 둘 다 GPL 버전 3의 무료 소프트웨어입니다[^lmlicense]. 둘 다 키보드와 마우스 입력을 DTLS로 암호화하며, Lan Mouse README에는 RoamKey 가이드와 같은 주석이 있습니다. 현재 타이밍 부채널 공격에 대한 방어책은 없다는 것입니다[^lmreadme]. 둘 다 같은 Linux 데스크톱을 나열하며, 둘 다 X11의 Linux PC는 받는 쪽으로만 쓸 수 있습니다[^lmreadme]. 둘 다 명령줄 인터페이스와 백그라운드 모드가 있습니다[^lmreadme].
 
+![RoamKey: 포인터가 Mac에서 Windows PC로 넘어가고, 같은 키보드로 그곳에 텍스트를 입력한 다음 포인터가 다시 돌아옵니다](/media/mac-windows.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ RoamKey와 Lan Mouse는 뿌리가 같습니다. RoamKey는 Mousehop을 수정한
 - **Mac을 쓸 때.** macOS용 RoamKey 앱은 Developer ID로 서명되어 있고 Apple의 공증을 받았습니다. Lan Mouse README는 macOS 앱이 공증을 받지 않았다고 말합니다[^lmreadme].
 - **인터페이스를 내 언어로 쓰고 싶을 때.** RoamKey는 18개 언어로 제공되며 재시작 없이 전환됩니다.
 
+![RoamKey: Mac에서 복사한 텍스트를 Windows PC의 창에 붙여넣는 모습](/media/clipboard.en.webp)
+
 ## 전환하는 방법
 
 RoamKey는 lan-mouse에 연결할 수 없으므로 모든 PC가 동시에 바뀝니다[^roamkey].
 
 1. 모든 PC에 RoamKey를 설치합니다. 설치 파일은 [다운로드 페이지](/download/)에 있고 Linux는 [소스에서 빌드하기](/docs/building-from-source/)에 있습니다.
 2. 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 클릭한 다음 나머지에서 **허용**을 클릭합니다. [시작하기](/docs/getting-started/)를 참고하세요.
+
+![RoamKey: 연결된 PC가 한 대 있는 메인 PC 창. 아래 목록에 새 PC가 두 대 더 나타났고, 각각 ‘무시’와 ‘허용’ 버튼이 있습니다](/media/window-allow.en.webp)
 
 RoamKey는 자체 포트를 사용하며 기본값은 4252입니다. 입력에는 UDP, 파일에는 같은 번호의 TCP를 씁니다. 방화벽 규칙을 직접 만들었다면 확인하세요. Linux에 대한 자세한 내용은 [Linux에서 RoamKey 사용하기](/guides/roamkey-on-linux/)에, 다른 프로그램은 [개요](/compare/software-kvm-overview/)에 있습니다.
 

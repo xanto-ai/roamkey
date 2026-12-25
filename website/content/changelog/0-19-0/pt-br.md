@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 O RoamKey 0.19.0 foi lançado em 22/12/2026. É a primeira versão pública do RoamKey: um teclado e um mouse para todos os computadores da sua mesa. A lista abaixo diz o que mudou desde a 0.18.1.
 
+![A janela do computador principal com um Mac no meio e quatro computadores conectados ao redor: dois com Windows, um com Linux e mais um Mac](/media/window-cross.en.webp)
+
 ## Novidades
 
 - **Papéis de parede reais nos blocos.** Um bloco agora mostra o papel de parede real do computador dele, nítido por padrão. Enquanto o cursor está sobre um bloco, o papel de parede vira vidro fosco. A primeira tela e a janela de um computador controlado fazem o mesmo. Até que o papel de parede chegue, ou quando não for possível obtê-lo, o bloco mantém os blocos de cor ou o degradê.

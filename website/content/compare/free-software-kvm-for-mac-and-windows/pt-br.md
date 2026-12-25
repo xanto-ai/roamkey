@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] e Lan Mouse[^lmreadme] são gratuitos, de código aberto e funcionam tanto no macOS quanto no Windows. O ShareMouse também tem uma edição gratuita para essa dupla, para uso pessoal e sem área de transferência compartilhada[^smshop]. O RoamKey copia texto simples e arquivos entre os dois computadores; o instalador para Mac exige Apple silicon e macOS 15 ou posterior. O Deskflow também compartilha a área de transferência e ainda é compatível com Macs Intel[^dreadme]. O Lan Mouse ainda não compartilha a área de transferência[^lmreadme].
 
+![RoamKey: O cursor vai de um Mac para um computador Windows, o texto é digitado lá com o mesmo teclado, e o cursor volta](/media/mac-windows.webp)
+
 ## Os programas gratuitos para essa dupla
 
 A tabela olha só o que importa com um Mac e um PC com Windows na mesma mesa. "Não verificado" significa que as páginas que lemos em 2026-12-24 não responderam à pergunta.
@@ -47,6 +49,8 @@ Você pode encontrar estes quatro nomes na mesma busca. Cada um faz o seu trabal
 O RoamKey é um programa nosso. É uma versão modificada do Mousehop, que por sua vez é um fork do lan-mouse[^rk]. Estes são os limites dele para essa dupla. Imagens e texto formatado não são sincronizados. Ele não se atualiza sozinho: você baixa cada versão nova. A versão 0.19.0, de 2026-12-22, é a primeira versão pública, então o histórico dele é bem mais curto que o do Deskflow, que remonta a 2001[^dreadme].
 
 Em troca, há pouco para configurar. Você abre nos dois computadores, escolhe como host o que tem o teclado e o mouse e clica em **Permitir** para o outro. Normalmente não há endereços para digitar, nem conta, nem nível pago.
+
+![RoamKey: Clicar em “Usar como computador principal” e depois em “Permitir” em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
 
 [Compartilhar teclado e mouse entre um Mac e um PC com Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) percorre os passos, incluindo as permissões que o macOS pede. Os instaladores estão na [página de download](/download/).
 

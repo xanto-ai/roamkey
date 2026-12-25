@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Un equipo se une solo a un equipo principal en una única situación: nunca se ha unido a uno, ve exactamente uno y no ha visto ningún otro equipo principal desde que se inició RoamKey. En cualquier otra situación te pregunta o no hace nada. Un equipo que ya se ha unido a un equipo principal solo acepta a ese.
 
+![La ventana de un equipo controlado: conectado a su equipo principal, con los botones “Desconectar” y “Convertir este equipo en el principal”](/media/window-member.en.webp)
+
 ## Qué ocurre en cada situación
 
 La tabla describe el equipo que sería controlado. En los mensajes, NAME representa el nombre del equipo principal.
@@ -27,9 +29,13 @@ La tabla describe el equipo que sería controlado. En los mensajes, NAME represe
 | **Preguntar antes de unirse a un equipo principal** está activado | Se pregunta primero por cada equipo principal nuevo. Los equipos principales a los que ya pertenece se reconectan sin preguntar. |
 | Presionaste **Desconectar** | El equipo principal pierde el acceso de inmediato y el equipo vuelve a la pantalla de inicio. Nunca se reconecta solo: cuando ese equipo principal está en la red, la pantalla de inicio ofrece “Volver a conectar con NAME”, y solo hacer clic ahí restablece la conexión. Hacer clic en **Usar como equipo principal** en este equipo también pone fin al estado desconectado. |
 
+![La pregunta que hace un equipo antes de unirse a un equipo principal al que no pertenece, con los botones “No unirse” y “Unirse”](/media/window-stranger-host.en.webp)
+
 ## Preguntar antes de unirse a un equipo principal
 
 El interruptor **Preguntar antes de unirse a un equipo principal** está en **Configuración**, en el grupo Conexiones entrantes. Actívalo si un equipo nunca debe unirse a un equipo principal nuevo sin tu respuesta.
+
+![El interruptor “Preguntar antes de unirse a un equipo principal” en la ventana “Configuración”, activado](/media/window-ask-before.en.webp)
 
 El registro de los equipos principales que un equipo ha visto se conserva solo mientras RoamKey está en ejecución. El motivo se explica en [Cómo cifra RoamKey la conexión](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Si el equipo principal deja de serlo, el equipo vuelve a la pantalla de inicio p
 ## Dos equipos principales a la vez
 
 Un equipo que es a su vez un equipo principal nunca se une a otro. Si dos equipos se convierten en equipo principal casi al mismo tiempo, ambos siguen siéndolo y los demás te piden que elijas.
+
+![La ventana de un equipo que ve dos equipos principales cerca y pregunta a cuál unirse](/media/window-choose-host.en.webp)
 
 Para pasar el papel de equipo principal de un equipo a otro a propósito, consulta [Convertir otro equipo en el equipo principal](/docs/changing-the-host/). Cómo trata el equipo principal a un equipo que se anuncia está descrito en [Añadir un equipo](/docs/adding-a-computer/).

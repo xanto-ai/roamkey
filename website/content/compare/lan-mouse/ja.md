@@ -15,6 +15,8 @@ RoamKeyとLan Mouseは、根を同じくしています。RoamKeyはMousehopを�
 
 どちらも、バージョン3のGPLのフリーソフトウェアです[^lmlicense]。どちらも、キーボードとマウスの入力をDTLSで暗号化しており、Lan MouseのREADMEにも、RoamKeyのガイドと同じ注記があります。現時点では、タイミングのサイドチャネル攻撃への対策は入っていません[^lmreadme]。どちらも同じLinuxのデスクトップを挙げており、どちらでも、X11のLinuxのPCは、受ける側にしかなれません[^lmreadme]。どちらにも、コマンドラインインターフェースとバックグラウンドモードがあります[^lmreadme]。
 
+![RoamKey：ポインタがMacからWindowsのPCへ移動し、同じキーボードでそこにテキストを入力して、ポインタが戻ってきます](/media/mac-windows.webp)
+
 ## 比較表
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ RoamKeyとLan Mouseは、根を同じくしています。RoamKeyはMousehopを�
 - **Macを使っている。** macOS用のRoamKeyのアプリは、Developer IDで署名され、Appleによる公証を受けています。Lan MouseのREADMEには、そのmacOSのアプリは公証を受けていないと書かれています[^lmreadme]。
 - **自分の言語で画面を使いたい。** RoamKeyは18の言語に対応し、再起動なしで切り替えられます。
 
+![RoamKey：Macでコピーしたテキストを、WindowsのPCのウインドウにペーストしている様子](/media/clipboard.en.webp)
+
 ## 乗り換えるには
 
 RoamKeyはlan-mouseに接続できないため、すべてのPCを同時に切り替えます[^roamkey]。
 
 1. すべてのPCにRoamKeyをインストールします。インストーラーは[ダウンロードページ](/download/)にあり、Linuxについては[ソースからのビルド](/docs/building-from-source/)で説明しています。
 2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCそれぞれで**許可**をクリックします。[はじめに](/docs/getting-started/)を参照してください。
+
+![RoamKey：接続済みのPCが一台あるメインPCのウインドウ。下のリストに新しいPCが二台あり、それぞれに「無視」と「許可」のボタンが付いています](/media/window-allow.en.webp)
 
 RoamKeyは独自のポートを使い、既定は4252です。入力にはUDP、ファイルには同じ番号のTCPを使います。ファイアウォールの規則を手動で作った場合は、確認してください。Linuxについては[LinuxでのRoamKey](/guides/roamkey-on-linux/)で詳しく説明しており、ほかのプログラムは[概要](/compare/software-kvm-overview/)にあります。
 

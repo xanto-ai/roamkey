@@ -22,6 +22,8 @@ Máy tính chính cũ báo cho các máy còn lại qua các kết nối đượ
 - Một máy tính đã bật **Hỏi trước khi kết nối với máy tính chính** thì hỏi thay vào đó: “Máy tính chính đã bàn giao cho “…”. Kết nối với máy đó?”, với tên máy tính chính mới nằm giữa dấu ngoặc kép.
 - Một máy tính đang ngoại tuyến vào lúc đó sẽ đi theo khi nó trở lại.
 
+![Câu hỏi hiện trên một máy tính được điều khiển sau khi máy tính chính đã bàn giao cho máy khác, có các nút “Không kết nối” và “Kết nối”](/media/window-handed-over.en.webp)
+
 ## Những máy tính nào được tính là đã cho phép
 
 Các máy tính đã có trong phần sắp xếp được coi là đã cho phép trên máy tính chính mới. Chúng không hiện “Đang chờ bạn cho phép”, kết nối ngay, và giữ các ô cũ.
@@ -34,6 +36,8 @@ Khi máy tính chính cũ ngoại tuyến, nút bị vô hiệu hóa và ghi “
 
 1. Bấm **Ngắt kết nối**.
 2. Bấm **Đặt làm máy tính chính**.
+
+![Cửa sổ của một máy tính được điều khiển có máy tính chính đang ngoại tuyến](/media/window-host-offline.en.webp)
 
 Đây không phải là bàn giao, nên các máy tính còn lại phải được cho phép lại trên máy tính chính mới.
 

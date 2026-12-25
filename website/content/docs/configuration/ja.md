@@ -89,6 +89,8 @@ file_receive = true
 
 `position`には`left`、`right`、`top`、`bottom`を指定できます。
 
+![config.tomlのpositionは、PCがメインPCのどちら側にあるかを示します。"right"を"left"にすると、タイルは反対側になります](/media/config-file.webp)
+
 `release_bind`のキーの記号は、[input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs)の名前に従います。これらの名前は変更される可能性があります。
 
 ## RoamKeyが自分で書き込むキー
@@ -120,6 +122,8 @@ file_receive = true
 - **手書きしたファイル。** クリップボードのキーがなければ、オフとして扱われます。ファイルのキーがなければ、同じエントリのクリップボードのキーに従います。`file_send`は`clipboard_send`に、`file_receive`は`clipboard_receive`に従います。RoamKeyが初めてファイルを保存するときに、2つのファイルのキーが、trueかfalseかを明示して書き出され、以降は、ファイルのキーは独立します。`authorized_fingerprints`の短い書式`"<fingerprint>" = "name"`では、すべてのスイッチがオフです。
 
 スイッチをオフにすると、すぐに反映され、再起動しても保たれます。
+
+![設定ウインドウにある一つの接続の四つの共有スイッチ。クリップボード用が二つ、ファイル用が二つで、すべてオンです](/media/window-sharing.en.webp)
 
 ## MacでCommandをControlとして使う
 

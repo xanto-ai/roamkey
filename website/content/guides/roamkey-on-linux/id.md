@@ -25,6 +25,8 @@ RoamKey berjalan di Linux, tetapi belum ada paket, jadi Anda membuildnya dari ko
 
 Tabel yang sama untuk ketiga sistem ada di [Dukungan sistem operasi](/docs/os-support/).
 
+![Satu keyboard dan mouse yang terpasang pada komputer Windows di tengah juga mengendalikan laptop Mac dan komputer Linux; susunan beberapa komputer yang menyertakan Linux belum diuji](/media/three-systems.webp)
+
 ## Di Wayland
 
 Desktop berikut didukung:
@@ -62,6 +64,8 @@ Program berakhir di `~/.cargo/bin`. Nama paket untuk Debian dan Ubuntu, Arch, Fe
 - **Mulai saat login.** RoamKey mendaftarkan dirinya untuk dimulai saat Anda login, dengan sebuah file di `~/.config/autostart/`. Salinan yang berjalan dari direktori `target` pada checkout kode sumber tidak pernah didaftarkan.
 - **Tanpa jendela.** `roamkey daemon` menjalankan RoamKey di latar belakang, misalnya sebagai layanan pengguna systemd. Lihat [Command line](/docs/command-line/).
 - **Pengaturan dan log.** File konfigurasi adalah `~/.config/roamkey/config.toml`, dan log ada di `~/.local/state/roamkey/`. Lihat [Konfigurasi](/docs/configuration/).
+
+![Jendela komputer utama dengan sebuah Mac di tengah dan empat komputer terhubung di sekelilingnya: dua dengan Windows, satu dengan Linux, dan satu Mac lagi](/media/window-cross.en.webp)
 
 ## Yang belum berfungsi
 

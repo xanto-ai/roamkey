@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Een nieuwe computer verschijnt op de hoofdcomputer onder **Nieuwe computers gevonden**. Klik op **Toestaan** om hem te verbinden, of op **Negeren** om hem buiten beschouwing te laten. Ontbreekt een computer, klik dan op **Zoeken** om opnieuw te zoeken. Kan het zoeken hem niet vinden, voeg hem dan toe via zijn IP-adres in **Instellingen**.
 
+![Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
+
 ## Een nieuwe computer toestaan of negeren
 
 Een computer die op deze hoofdcomputer nog nooit is toegestaan en aankondigt “ik hoor bij jou”, wordt niet verbonden. Hij staat in het venster van de hoofdcomputer in het gedeelte **Nieuwe computers gevonden**. Dat gedeelte legt uit: “Zodra je een computer toestaat, ontvangt die je toetsenbord- en muisinvoer en deelt hij het klembord en bestanden met deze computer. Sta alleen computers toe die je herkent.” Elke rij toont de naam en het adres van de computer, en twee knoppen.
@@ -22,6 +24,8 @@ Een computer die op deze hoofdcomputer nog nooit is toegestaan en aankondigt “
 
 Er kunnen meerdere computers tegelijk wachten, en elke computer wordt apart toegestaan of genegeerd. Voor **Toestaan** en **Negeren** is er geen equivalent op de opdrachtregel.
 
+![Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
+
 ## Voordat je op Toestaan klikt
 
 Totdat je op **Toestaan** klikt, maakt de hoofdcomputer geen verbinding met die computer en krijgt hij geen plek op het canvas. De hoofdcomputer stuurt hem geen toetsenbord- of muisinvoer, geen klembordtekst en geen meldingen over bestanden, en negeert elke klembordwijziging die die computer probeert door te voeren.
@@ -29,6 +33,8 @@ Totdat je op **Toestaan** klikt, maakt de hoofdcomputer geen verbinding met die 
 De melding blijft staan totdat je iets doet; er is geen time-out. Ze verdwijnt als de computer het netwerk verlaat (ongeveer tien seconden nadat zijn aankondigingen ophouden) en komt terug als de computer nog steeds wacht. Een venster van de hoofdcomputer dat niet zichtbaar is, springt niet naar voren en stuurt geen melding; de melding staat er als je het venster opent. Als je geen hoofdcomputer meer bent, verdwijnen alle meldingen. Computers die je hebt genegeerd, blijven genegeerd tot de volgende keer **Zoeken**.
 
 Op de computer die wordt toegestaan en zich al bij deze hoofdcomputer heeft aangemeld, staat in het venster “Wachten tot de hoofdcomputer verbinding maakt”. Eronder staat een regel met de naam van de hoofdcomputer tussen aanhalingstekens: ‘Als “…” een melding toont, klik daar dan op “Toestaan”’. Dezelfde tekst verschijnt ook als de hoofdcomputer nog niet heeft verbonden, dus hij betekent niet altijd dat er een melding wacht.
+
+![Het venster van een computer die een hoofdcomputer heeft gekozen en wacht tot daar op “Toestaan” is geklikt](/media/window-member-waiting.en.webp)
 
 ## Computers waarover niets wordt gevraagd
 
@@ -58,6 +64,8 @@ RoamKey toont “Geen andere computers gevonden” met drie dingen om te control
 - Controleer of ze op hetzelfde netwerk zitten als deze computer.
 - Controleer of RoamKey op die computers is geopend.
 - Je kunt er ook een toevoegen via het IP-adres.
+
+![Het venster van de hoofdcomputer als de zoekopdracht geen andere computer heeft gevonden, met dingen om te controleren en een link om er een toe te voegen via het IP-adres](/media/window-not-found.en.webp)
 
 Controleer ook of **mDNS-detectie** op elke computer aan staat in **Instellingen** (Netwerkdetectie) en of niets multicast op het lokale netwerk blokkeert. Ook de firewall van elke computer moet RoamKey doorlaten; zie [Firewall en poorten](/docs/command-line/#firewall-and-ports).
 

@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 在兩台電腦上都安裝並開啟漫鍵。在接著鍵盤和滑鼠的那台，點選**設為主控端**。另一台出現時，點選**允許**。接著把游標推過螢幕邊緣：它會在另一台電腦上繼續，鍵盤也跟著過去。漫鍵是免費的。
 
+![游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
+
 ## 你需要什麼
 
 - 一台 Apple 晶片、macOS 15 或更新版本的 Mac。Intel 版 Mac 必須從原始碼建置漫鍵；見[從原始碼建置](/docs/building-from-source/)。
@@ -26,6 +28,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 2. 開啟它，把漫鍵拖曳到 Applications。
 3. 啟動漫鍵。這個 App 已使用 Developer ID 簽署並經 Apple 公證。
 4. 一個**設定漫鍵**視窗會列出兩項權限，「輔助使用」和「輸入監控」，每一項都有一個**打開設定**按鈕。請在「系統設定」中允許它們。允許後，漫鍵會自行重新啟動。只有「輔助使用」，漫鍵就能運作。
+
+![Mac 上第一次開啟漫鍵時的引導視窗，漫鍵請求的兩項權限「輔助使用」和「輸入監控」都還沒有允許](/media/window-permissions.en.webp)
 
 漫鍵在選單列中執行，沒有 Dock 圖示。請從選單列的項目開啟它的視窗。
 
@@ -54,6 +58,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 ## 步驟 5：把圖塊放在正確的一側
 
 你允許的第一台電腦會落在主控端的右側。如果另一台電腦在你桌子的左邊，請把它的圖塊拖到主控端圖塊的左邊再放開。虛線框會顯示它將落在哪裡。變更會立即生效並儲存。
+
+![在畫布上把一台電腦的圖塊拖到另一側，虛線框顯示它將落在哪裡](/media/arrange.en.webp)
 
 ## 步驟 6：越過去
 

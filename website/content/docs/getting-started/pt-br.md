@@ -17,6 +17,8 @@ Abra o RoamKey em todos os computadores. No computador que tem o teclado e o mou
 
 Instale o RoamKey em todos os computadores; veja [Instalar o RoamKey](/docs/installation/). Os computadores precisam estar na mesma rede local. Use o RoamKey apenas em uma rede em que você confia; os motivos estão em [Como o RoamKey criptografa a conexão](/docs/encryption/).
 
+![A janela do RoamKey antes de conectar qualquer coisa: o nome e o endereço do computador e o botão “Usar como computador principal”](/media/window-home.en.webp)
+
 ## Configurar o computador principal e conectar os outros
 
 1. Abra o RoamKey em todos os computadores. Cada um mostra a mesma janela pequena: o nome do computador, o endereço dele na rede local, um botão **Usar como computador principal** e a dica “O computador principal é o que tem o teclado e o mouse”. A linha de estado diz “Aguardando o computador principal…”.
@@ -26,7 +28,7 @@ Instale o RoamKey em todos os computadores; veja [Instalar o RoamKey](/docs/inst
 5. Arraste os blocos para que correspondam à posição dos computadores na sua mesa.
 6. Mova o cursor sobre a borda da tela em que o bloco de um computador encosta no bloco deste computador. O teclado e o mouse passam a controlar aquele computador. Você pode continuar: um bloco além desse é alcançado atravessando, por sua vez, a borda daquele computador.
 
-![Clicar em Usar como computador principal e depois em Permitir em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
+![Clicar em “Usar como computador principal” e depois em “Permitir” em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
 
 Os passos 3 e 4 são descritos em detalhe em [Adicionar um computador](/docs/adding-a-computer/), e o passo 5 em [Organizar os computadores](/docs/arranging-computers/). Um computador que já pertence a outro computador principal, ou que pergunta antes, se comporta de outro modo; veja [Quem pode controlar um computador](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Cada computador está em exatamente um de três estados.
 | Em espera | A tela inicial com **Usar como computador principal** | Nada é compartilhado. O computador pode ser encontrado por um computador principal. |
 | Computador principal | Uma janela maior com a área de disposição (um bloco por computador), abaixo dela uma seção **Novos computadores encontrados** para os computadores que aguardam o seu **Permitir**, além de **Procurar** e **Deixar de ser o computador principal** | O teclado e o mouse estão ligados aqui. Somente o teclado e o mouse do computador principal podem passar para outros computadores. O computador principal mantém uma conexão aberta com cada computador ativado, por isso cada bloco mostra se está conectado. Um computador que ainda não foi permitido não está conectado. |
 | Controlado | “Conectado ao computador principal”, o nome do computador principal, **Tornar este computador o principal** e **Desconectar** | Um computador principal controla este computador; teclado, mouse, área de transferência e arquivos são compartilhados. O teclado e o mouse deste computador só operam este próprio computador. |
+
+![A janela de um computador controlado: conectado ao computador principal, com os botões “Desconectar” e “Tornar este computador o principal”](/media/window-member.en.webp)
 
 Para passar o papel de computador principal a um computador controlado, veja [Tornar outro computador o principal](/docs/changing-the-host/).
 

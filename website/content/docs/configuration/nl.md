@@ -89,11 +89,13 @@ file_receive = true
 
 `position` kan `left`, `right`, `top` of `bottom` zijn.
 
+![In config.toml geeft position aan welke kant van de hoofdcomputer een computer staat: met "left" in plaats van "right" staat zijn tegel aan de andere kant](/media/config-file.webp)
+
 De toetssymbolen in `release_bind` heten zoals in [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Deze namen kunnen nog veranderen.
 
 ## Sleutels die RoamKey zelf schrijft
 
-De schikking die op het canvas is gemaakt, wordt bewaard in een tabel `[arrangement]` met één `[[arrangement.cell]]` per computer (`fp`, `x`, `y`, `name`, `os`). De hoofdcomputer staat op `x = 0, y = 0`. RoamKey schrijft de tabel opnieuw telkens als de schikking verandert, en elke computer bewaart zijn eigen versie ervan, die de hoofdcomputer ververst. Bewerk de tabel niet terwijl RoamKey draait: zo’n wijziging wordt niet doorgevoerd en wordt overschreven.
+De opstelling die op het canvas is gemaakt, wordt bewaard in een tabel `[arrangement]` met één `[[arrangement.cell]]` per computer (`fp`, `x`, `y`, `name`, `os`). De hoofdcomputer staat op `x = 0, y = 0`. RoamKey schrijft de tabel opnieuw telkens als de opstelling verandert, en elke computer bewaart zijn eigen versie ervan, die de hoofdcomputer ververst. Bewerk de tabel niet terwijl RoamKey draait: zo’n wijziging wordt niet doorgevoerd en wordt overschreven.
 
 RoamKey schrijft ook een paar sleutels zelf zodra je de functies voor hoofdcomputer en aanmelden gebruikt:
 
@@ -120,6 +122,8 @@ Dezelfde vier sleutels bestaan bij elke vermelding `[authorized_fingerprints."<f
 - **Met de hand geschreven bestanden.** Een ontbrekende klembordsleutel telt als uit. Een ontbrekende bestandssleutel volgt de klembordsleutel van dezelfde vermelding: `file_send` volgt `clipboard_send` en `file_receive` volgt `clipboard_receive`. De eerste keer dat RoamKey het bestand bewaart, schrijft het beide bestandssleutels expliciet uit, true of false, zodat de bestandssleutels vanaf dan onafhankelijk zijn. De korte vorm `"<fingerprint>" = "name"` van `authorized_fingerprints` heeft elke schakelaar uit.
 
 Een schakelaar uitzetten werkt meteen en blijft na een herstart behouden.
+
+![De vier deelschakelaars van een verbinding in het venster “Instellingen”: twee voor het klembord en twee voor bestanden, allemaal ingeschakeld](/media/window-sharing.en.webp)
 
 ## Command als Control op een Mac
 

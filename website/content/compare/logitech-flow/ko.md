@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow는 Logi Options+ 앱의 기능입니다. Flow를 지원하는 Logitech 마우스와, 함께 쓰는 Flow 지원 Logitech 키보드를 Windows나 macOS를 실행하는 PC 사이에서 옮깁니다[^flow]. RoamKey는 한 PC, 즉 메인 PC에 연결된 키보드와 마우스를 공유하는 무료 프로그램이며 Linux에서도 실행됩니다. Logitech Flow는 호환되는 Logitech 기기를 이미 가지고 있고 PC가 두세 대인 사람을 위한 것입니다[^lplus]. RoamKey는 Flow 지원 기기가 없거나, Linux PC가 있거나, PC가 더 많은 사람을 위한 것입니다.
 
+![RoamKey: 일반 마우스, 버티컬 마우스, 터치패드를 번갈아 사용해도 어느 것으로든 포인터가 다른 PC로 넘어갑니다](/media/any-mouse.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ RoamKey에서는 키보드와 마우스가 한 PC, 즉 메인 PC에 연결된 �
 1. [다운로드 페이지](/download/)에서 모든 PC에 RoamKey를 설치합니다.
 2. 키보드와 마우스는 가장 자주 앉는 PC에 연결해 둡니다. 그곳에서 **이 PC를 메인 PC로 설정**을 클릭합니다.
 3. 나머지 PC마다 **허용**을 클릭한 다음 책상과 같아지도록 타일을 드래그합니다.
+
+![아무것도 연결되지 않은 상태의 RoamKey 창. PC의 이름과 주소, 그리고 ‘이 PC를 메인 PC로 설정’ 버튼이 보입니다](/media/window-home.en.webp)
 
 각 단계는 [시작하기](/docs/getting-started/)에, 다른 PC가 메인 PC 역할을 넘겨받는 방법은 [메인 PC 변경](/docs/changing-the-host/)에 있습니다. 다른 프로그램은 [개요](/compare/software-kvm-overview/)에 있습니다.
 

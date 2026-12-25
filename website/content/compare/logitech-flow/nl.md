@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow is een functie van de app Logi Options+. Het verplaatst een door Flow ondersteunde Logitech-muis, en een door Flow ondersteund Logitech-toetsenbord erbij, tussen computers met Windows of macOS[^flow]. RoamKey is een gratis programma dat het toetsenbord en de muis deelt die op één computer, de hoofdcomputer, zijn aangesloten, en ook op Linux draait. Logitech Flow is voor mensen die al compatibele Logitech-apparaten hebben en twee of drie computers[^lplus]. RoamKey is voor mensen zonder door Flow ondersteunde apparaten, met een Linux-computer of met meer computers.
 
+![RoamKey: Een gewone muis, een verticale muis en een touchpad wisselen elkaar af, en met elk ervan steekt de aanwijzer over naar de andere computer](/media/any-mouse.webp)
+
 ## Naast elkaar
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ Met RoamKey blijven het toetsenbord en de muis met één computer, de hoofdcompu
 1. Installeer RoamKey op elke computer via de [downloadpagina](/download/).
 2. Laat het toetsenbord en de muis aangesloten op de computer waaraan je het meest zit. Klik daar op **Instellen als hoofdcomputer**.
 3. Klik op **Toestaan** bij elk van de andere computers en sleep dan de tegels zodat ze overeenkomen met je bureau.
+
+![Het RoamKey-venster voordat er iets is verbonden: de naam en het adres van de computer en de knop “Instellen als hoofdcomputer”](/media/window-home.en.webp)
 
 [Aan de slag](/docs/getting-started/) beschrijft elke stap, en [De hoofdcomputer wisselen](/docs/changing-the-host/) laat zien hoe een andere computer de rol overneemt. De andere programma’s staan in het [overzicht](/compare/software-kvm-overview/).
 

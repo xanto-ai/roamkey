@@ -89,6 +89,8 @@ file_receive = true
 
 `position` का मान `left`, `right`, `top` या `bottom` हो सकता है।
 
+![config.toml में position बताता है कि कंप्यूटर मुख्य कंप्यूटर के किस तरफ़ है: "right" की जगह "left" होने पर उसकी टाइल दूसरी तरफ़ होती है](/media/config-file.webp)
+
 `release_bind` में कुंजियों के नाम वैसे ही हैं जैसे [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) में दिए गए हैं। ये नाम बदल सकते हैं।
 
 ## वे कुंजियाँ जो RoamKey खुद लिखता है
@@ -120,6 +122,8 @@ file_receive = true
 - **हाथ से लिखी फ़ाइलें।** क्लिपबोर्ड की कोई कुंजी न हो तो उसे बंद माना जाता है। फ़ाइल की कोई कुंजी न हो तो वह उसी एंट्री की क्लिपबोर्ड कुंजी का अनुसरण करती है: `file_send` का `clipboard_send` और `file_receive` का `clipboard_receive`। RoamKey जब पहली बार फ़ाइल सहेजता है तो दोनों फ़ाइल कुंजियाँ साफ़-साफ़ लिख देता है, true या false, इसलिए उसके बाद फ़ाइल की कुंजियाँ स्वतंत्र हो जाती हैं। `authorized_fingerprints` के छोटे रूप `"<fingerprint>" = "name"` में हर स्विच बंद होता है।
 
 स्विच बंद करना तुरंत लागू होता है और रीस्टार्ट के बाद भी बना रहता है।
+
+![सेटिंग्स विंडो में किसी कनेक्शन के चार शेयरिंग स्विच: दो क्लिपबोर्ड के लिए और दो फ़ाइलों के लिए, सभी चालू](/media/window-sharing.en.webp)
 
 ## Mac पर Command को Control बनाना
 

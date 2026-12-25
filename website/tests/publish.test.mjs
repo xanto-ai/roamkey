@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { checkContent } from '../scripts/content-check.mjs';
 import {
+  NO_PICTURES,
   NO_TOPICS,
   NOT_READY,
   PAUSED,
@@ -31,6 +32,7 @@ import {
   publishedCommit,
   rejectedArticle,
   sameDirectory,
+  siteDiff,
   siteFindings,
   workingCopyFindings,
 } from '../scripts/publish.mjs';
@@ -65,14 +67,26 @@ coverAlt: The logo of RoamKey
 languages: [en]
 ---
 
+![Three computers side by side](/media/hero.en.webp)
+
 ${sentence}
 `;
+
+/** The registry of the pictures, with the one the sample articles show. */
+const MEDIA = {
+  pictures: [
+    {
+      name: 'hero', address: '/media/hero.en.webp', kind: 'drawing', animated: true, languages: 'en-zh', scale: 1,
+      shows: 'Three computers side by side', topics: ['a subject'], product: '0.19.0', made: '2026-12-22', source: 'docs/tour/build.mjs', license: 'own work',
+    },
+  ],
+};
 
 /** A content directory: the real fact and product lists, the given data files and articles (id → text of en.md). */
 function content({ schedule = ON, topics = TOPICS, articles = { 'blog/hello': article('Hello', 'RoamKey 0.19.0 is the first public version.') } } = {}) {
   const dir = temp();
   for (const name of ['facts.json', 'products.json']) cpSync(join(website, 'content', name), join(dir, name));
-  const data = { 'schedule.json': schedule, 'topics.json': topics };
+  const data = { 'schedule.json': schedule, 'topics.json': topics, 'media.json': MEDIA };
   for (const [name, value] of Object.entries(data)) {
     if (value !== null) writeFileSync(join(dir, name), typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`);
   }
@@ -218,6 +232,22 @@ test('--auto-next: the first pending topic in the order of the file, unchanged',
   assert.deepEqual(snapshot(dir), before);
 });
 
+test('--auto-next: a topic that needs a picture is passed over', () => {
+  const waiting = { ...topic('t3', 'pending'), needsPicture: 'the settings window with the shortcut' };
+  const dir = content({ topics: [TOPICS[0], waiting, TOPICS[3]] });
+  const before = snapshot(dir);
+  assert.deepEqual(autoNext(dir), { status: 0, topic: TOPICS[3] });
+  assert.deepEqual(snapshot(dir), before);
+
+  // Only such topics are left: the schedule is switched off and says why.
+  const last = content({ topics: [TOPICS[0], waiting] });
+  const result = autoNext(last);
+  assert.equal(result.status, PAUSED);
+  assert.equal(result.line, 'automatic publishing is switched off, the topics left need pictures: tell the maintainer (schedule.json, "pausedReason")');
+  assert.deepEqual(json(last, 'schedule.json'), { ...ON, enabled: false, pausedReason: NO_PICTURES });
+  assert.deepEqual(json(last, 'topics.json'), [TOPICS[0], waiting]);
+});
+
 test('--auto-next: topics that cannot be read are an error and switch nothing off', () => {
   for (const topics of [null, '[ { "id": ', { id: 't1' }]) {
     const dir = content({ topics });
@@ -332,6 +362,8 @@ test('the working copy may differ by the files of the article and the data files
     'website/content/guides/one-more/en.md', // begins like the article
     'website/content/guides/one.md',
     'website/content/facts.json',
+    'website/content/media.json',
+    'website/media/windows/window-allow.en.webp',
     'website/content/guides/topics.json',
     'website/src/pages/index.astro',
     'docs/tour/wallpapers/壁纸.svg',
@@ -363,6 +395,31 @@ test('the site files since the last publication: its commit, and what changed', 
   assert.deepEqual(siteFindings(a, 'website/src/é.astro\0docs/assets/tour/x.webp\0'), ['site files changed since the last publication (commit aaaaaaaaaaaa); they have to be published by hand first:', '  website/src/é.astro', '  docs/assets/tour/x.webp']);
   assert.match(siteFindings(null, null)[0], /has no commit.*publish by hand first$/);
   assert.match(siteFindings(a, null)[0], /^git cannot compare .*publish by hand first$/);
+});
+
+test('the site files since the last publication: pictures and their registry count, articles do not', () => {
+  const dir = temp();
+  const run = (...args) => {
+    const { status, stdout, stderr } = spawnSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+    return stdout.trim();
+  };
+  const commit = (...paths) => {
+    for (const path of paths) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), `${Math.random()}\n`);
+    }
+    run('add', '-A');
+    run('commit', '-q', '-m', 'sample');
+    return run('rev-parse', 'HEAD');
+  };
+  run('init', '-q');
+  const first = commit('website/src/a.astro', 'website/content/media.json');
+  const second = commit('website/content/guides/one/en.md', 'website/content/topics.json', 'docs/GUIDE.md');
+  assert.equal(siteDiff(first, dir), '');
+  commit('website/content/media.json', 'website/media/windows/window-allow.en.webp', 'docs/assets/tour/grid-nine.webp');
+  assert.deepEqual(siteDiff(second, dir).split('\0').filter(Boolean).sort(), ['docs/assets/tour/grid-nine.webp', 'website/content/media.json', 'website/media/windows/window-allow.en.webp']);
+  assert.equal(siteDiff('0'.repeat(40), dir), null);
 });
 
 test('the command: --auto that is not ready names everything, ends with status 4 and writes and counts nothing', () => {

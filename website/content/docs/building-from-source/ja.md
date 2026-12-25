@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 RoamKeyのビルドには、Rust、GTK 4、libadwaitaが必要です。お使いのOSの依存パッケージをインストールし、ソースのディレクトリで`cargo build --release`を実行して、`target/release/roamkey`をパスの通ったディレクトリへコピーします。Linux用のパッケージも、Intel Mac用のインストーラーもまだないため、どちらもこの方法でビルドします。
 
+![ビルドしたRoamKeyを起動すると開くウインドウ。PCの名前とアドレス、そして「このPCをメインPCにする」ボタンが表示されています](/media/window-home.en.webp)
+
 ## 依存パッケージをインストールする
 
 最初に[Rust](https://www.rust-lang.org/tools/install)をインストールします。ソースコードは[GitHub](https://github.com/xanto-ai/roamkey)にあります。macOSとWindows用のインストーラーには依存パッケージが含まれていますが、ソースからビルドする場合は、先にそれらをインストールする必要があります。

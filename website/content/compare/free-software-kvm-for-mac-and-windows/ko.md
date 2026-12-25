@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme], Lan Mouse[^lmreadme]는 무료 오픈 소스이며 macOS와 Windows 모두에서 동작합니다. ShareMouse에도 이 조합에 쓸 수 있는 개인용 무료 에디션이 있지만, 클립보드 공유는 없습니다[^smshop]. RoamKey는 두 PC 사이에서 일반 텍스트와 파일을 복사합니다. Mac용 설치 파일에는 Apple 실리콘과 macOS 15 이상이 필요합니다. Deskflow도 클립보드를 공유하며 Intel Mac도 지원합니다[^dreadme]. Lan Mouse는 아직 클립보드를 공유하지 않습니다[^lmreadme].
 
+![RoamKey: 포인터가 Mac에서 Windows PC로 넘어가고, 같은 키보드로 그곳에 텍스트를 입력한 다음 포인터가 다시 돌아옵니다](/media/mac-windows.webp)
+
 ## 이 조합에서 쓸 수 있는 무료 프로그램
 
 표는 같은 책상에 Mac 한 대와 Windows PC 한 대가 있을 때 중요한 점만 봅니다. "확인하지 않음"은 2026-12-24에 읽은 페이지가 그 질문에 답하지 않았다는 뜻입니다.
@@ -47,6 +49,8 @@ Input Leap과 Barrier는 무료이고[^illicense][^blicense] 두 시스템을 �
 RoamKey는 우리가 만든 프로그램입니다. Mousehop을 수정한 버전이며, Mousehop 자체가 lan-mouse의 포크입니다[^rk]. 이 조합에서의 제한은 다음과 같습니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다. 자동으로 업데이트되지 않으므로 새 버전은 직접 내려받아야 합니다. 2026-12-22의 버전 0.19.0이 첫 공개 릴리스이므로, 2001년까지 거슬러 올라가는 Deskflow보다 이력이 훨씬 짧습니다[^dreadme].
 
 대신 설정할 것이 거의 없습니다. 두 PC에서 모두 열고, 키보드와 마우스가 있는 PC를 메인 PC로 고른 다음, 다른 PC에서 **허용**을 클릭합니다. 보통은 주소를 입력할 필요가 없고, 계정도 유료 요금제도 없습니다.
+
+![RoamKey: ‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
 
 [Mac과 Windows PC 사이에서 키보드와 마우스 공유하기](/guides/share-keyboard-and-mouse-between-mac-and-windows/)에서 macOS가 요청하는 권한을 포함해 단계를 차례로 설명합니다. 설치 파일은 [다운로드 페이지](/download/)에 있습니다.
 

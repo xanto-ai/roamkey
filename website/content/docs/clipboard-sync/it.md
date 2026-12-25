@@ -33,6 +33,8 @@ Ogni direzione è controllata a parte, ed entrambe le estremità devono consenti
 
 Con `clipboard_send` attivo, ciò che copi su questo computer va a quell’altro computer. Con `clipboard_receive` attivo, il testo degli appunti proveniente da quell’altro computer viene applicato agli appunti di questo computer.
 
+![Ogni direzione degli appunti ha il proprio interruttore: con uno dei due disattivato, le copie si fermano in quella direzione e continuano ad arrivare nell’altra](/media/clipboard-direction.webp)
+
 I file hanno la loro coppia di interruttori, `file_send` e `file_receive`, negli stessi due posti. Il testo è regolato dalle chiavi `clipboard_*` e i file dalle chiavi `file_*`, quindi disattivare i file lascia in funzione la sincronizzazione del testo, e viceversa. In ogni direzione vengono controllate entrambe le estremità.
 
 In un `config.toml` scritto a mano, una chiave degli appunti mancante conta come disattivata, e una chiave dei file mancante segue la chiave degli appunti. I valori predefiniti delle nuove connessioni sono in [Impostazioni di condivisione predefinite](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Il controllore applica il testo e lo inoltra agli altri computer con cui condivi
 Un elenco di esclusione indica le applicazioni i cui appunti non devono mai essere inviati, come i gestori di password, gli editor sensibili o Apple Messaggi. RoamKey controlla l’app in primo piano nel momento della copia.
 
 Nella finestra delle impostazioni, apri **Privacy degli appunti → Gestisci**. Contiene un selettore con ricerca delle app in esecuzione in questo momento su questo computer, con nome e icona, e un elenco delle app attualmente escluse, ciascuna rimovibile con un clic.
+
+![La finestra “Privacy degli appunti” con due app escluse e un selettore per aggiungerne un’altra](/media/window-clipboard-privacy.en.webp)
 
 In `config.toml` l’elenco è `clipboard_suppress_apps`, con una voce per ogni sistema:
 

@@ -32,6 +32,8 @@ Le partage commence à la connexion d’un ordinateur. Vous n’avez pas besoin 
 
 Copier ne fait qu’annoncer la liste des fichiers. Les fichiers eux-mêmes sont envoyés, chiffrés, au moment du collage. Cela signifie que l’ordinateur d’où vous avez copié doit encore être connecté, et avoir encore les fichiers, à ce moment-là.
 
+![Deux fichiers copiés sur un Mac apparaissent dans un dossier d’un autre Mac après le collage](/media/files.en.webp)
+
 - Si un téléchargement dure plus de 15 secondes sous macOS, RoamKey ne colle pas de lui-même. Il affiche une notification, et vous appuyez de nouveau sur Commande+V.
 - Un téléchargement de plus de 50 Mo affiche une notification quand il commence.
 - Seul le raccourci de collage simple est traité ainsi. Coller depuis un menu se comporte comme d’habitude.
@@ -61,6 +63,8 @@ Pour les modifier sur l’ordinateur principal :
 1. Dans la fenêtre de l’ordinateur principal, ouvrez le menu de la vignette de l’ordinateur et choisissez **Détails…**. Les Réglages s’ouvrent avec la ligne de cet ordinateur développée.
 2. Désactivez les interrupteurs dont vous ne voulez pas.
 
+![Les quatre interrupteurs de partage d’une connexion dans la fenêtre « Réglages » : deux pour le presse-papiers et deux pour les fichiers, tous activés](/media/window-sharing.en.webp)
+
 Le changement agit aussitôt et est conservé après un redémarrage. Les deux ordinateurs sont vérifiés pour chaque sens : un sens est donc fermé dès que l’un des deux l’a désactivé. Sur un ordinateur contrôlé, les interrupteurs pour l’ordinateur principal sont dans les **Réglages**, sous Connexions entrantes.
 
 Désactiver les interrupteurs du texte laisse la copie de fichiers activée, et inversement. Pour un ordinateur qui ne peut pas recevoir de fichiers, comme un ordinateur Linux, **Envoyer des fichiers** et **Recevoir des fichiers** sont grisés.
@@ -71,6 +75,8 @@ Certaines copies ne doivent jamais quitter l’ordinateur.
 
 - Dans les **Réglages**, sous Confidentialité du presse-papiers, choisissez **Gérer** et sélectionnez les applications dont les copies ne sont jamais partagées, par exemple un gestionnaire de mots de passe. RoamKey regarde quelle application est au premier plan au moment de la copie.
 - Sous macOS, les copies qu’une application marque comme masquées sont écartées automatiquement. La plupart des gestionnaires de mots de passe marquent ainsi leurs copies.
+
+![La fenêtre « Confidentialité du presse-papiers » avec deux applications exclues et un sélecteur pour en ajouter une autre](/media/window-clipboard-privacy.en.webp)
 
 La liste est conservée pour chaque ordinateur : définissez-la donc sur chaque ordinateur où vous copiez des mots de passe.
 

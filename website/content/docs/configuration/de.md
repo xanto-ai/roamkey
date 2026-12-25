@@ -89,6 +89,8 @@ file_receive = true
 
 `position` kann `left`, `right`, `top` oder `bottom` sein.
 
+![In config.toml legt position fest, auf welcher Seite des Hauptcomputers ein Computer steht: mit "left" statt "right" ist seine Kachel auf der anderen Seite](/media/config-file.webp)
+
 Die Tastensymbole in `release_bind` heißen wie in [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Diese Namen können sich noch ändern.
 
 ## Schlüssel, die RoamKey selbst schreibt
@@ -120,6 +122,8 @@ Dieselben vier Schlüssel gibt es in jedem Eintrag `[authorized_fingerprints."<f
 - **Von Hand geschriebene Dateien.** Ein fehlender Zwischenablage-Schlüssel gilt als ausgeschaltet. Ein fehlender Datei-Schlüssel folgt dem Zwischenablage-Schlüssel desselben Eintrags: `file_send` folgt `clipboard_send`, und `file_receive` folgt `clipboard_receive`. Beim ersten Speichern der Datei schreibt RoamKey beide Datei-Schlüssel ausdrücklich aus, true oder false, sodass die Datei-Schlüssel ab dann unabhängig sind. Die Kurzform `"<fingerprint>" = "name"` von `authorized_fingerprints` hat jeden Schalter ausgeschaltet.
 
 Das Ausschalten eines Schalters wirkt sofort und bleibt über Neustarts erhalten.
+
+![Die vier Freigabe-Schalter einer Verbindung im Fenster „Einstellungen“: zwei für die Zwischenablage und zwei für Dateien, alle eingeschaltet](/media/window-sharing.en.webp)
 
 ## Command als Control auf einem Mac
 

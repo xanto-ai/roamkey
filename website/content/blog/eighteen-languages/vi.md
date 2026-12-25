@@ -29,6 +29,8 @@ Mỗi ngôn ngữ có một bản dịch, nên các biến thể vùng dùng chu
 
 Để tự chọn, hãy mở **Cài đặt**, vào Cài đặt chung và đổi **Ngôn ngữ**. Giao diện chuyển ngay, không cần khởi động lại, và lựa chọn được ghi nhớ. Các thông báo từ RoamKey dùng cùng ngôn ngữ đó. Kết quả in ra của dòng lệnh và nhật ký vẫn bằng tiếng Anh.
 
+![Nhóm “Cài đặt chung” trong cửa sổ Cài đặt: ngôn ngữ, tên máy và cổng, dấu vân tay chứng chỉ và “Mở khi đăng nhập”](/media/window-general.en.webp)
+
 Tiếng Ả Rập được hiển thị từ phải sang trái. Khung sắp xếp không bị lật gương: một máy tính ở bên phải bàn của bạn vẫn được vẽ ở bên phải.
 
 ## Trang web chọn thế nào

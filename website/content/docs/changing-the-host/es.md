@@ -22,6 +22,8 @@ El equipo principal anterior avisa a los demás equipos por sus conexiones cifra
 - Un equipo con **Preguntar antes de unirse a un equipo principal** activado pregunta: "El equipo principal ha cedido el control a “…”. ¿Quieres unirte?", con el nombre del nuevo equipo principal entre comillas.
 - Un equipo que estaba sin conexión en ese momento lo sigue cuando vuelve.
 
+![La pregunta en un equipo controlado después de que su equipo principal haya cedido el control a otro, con los botones “No unirse” y “Unirse”](/media/window-handed-over.en.webp)
+
 ## Qué equipos se consideran permitidos
 
 Los equipos que ya estaban en la disposición se tratan como permitidos en el nuevo equipo principal. No muestran "Esperando tu permiso", se conectan de inmediato y ocupan sus celdas anteriores.
@@ -34,6 +36,8 @@ Cuando el equipo principal anterior está sin conexión, el botón está desacti
 
 1. Pulsa **Desconectar**.
 2. Pulsa **Usar como equipo principal**.
+
+![La ventana de un equipo controlado cuyo equipo principal está sin conexión](/media/window-host-offline.en.webp)
 
 Esto no es un cambio de equipo principal, así que hay que volver a permitir los demás equipos en el nuevo equipo principal.
 

@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 se publicó el 22/12/2026. Es la primera versión pública de RoamKey: un teclado y un ratón para todos los equipos de tu mesa. La lista de abajo indica qué ha cambiado desde la 0.18.1.
 
+![La ventana del equipo principal con un Mac en el centro y cuatro equipos conectados alrededor: dos con Windows, uno con Linux y otro Mac](/media/window-cross.en.webp)
+
 ## Novedades
 
 - **Fondos de pantalla reales en las fichas.** Ahora una ficha muestra el fondo de pantalla real de su equipo, nítido de forma predeterminada. Mientras el puntero está sobre una ficha, el fondo se vuelve de cristal esmerilado. La primera pantalla y la ventana de un equipo controlado hacen lo mismo. Hasta que llega el fondo de pantalla, o si no se puede obtener, la ficha conserva los bloques de color o el degradado.

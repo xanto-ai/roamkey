@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Un nouvel ordinateur apparaît sur l’ordinateur principal sous **Nouveaux ordinateurs trouvés**. Cliquez sur **Autoriser** pour le connecter, ou sur **Ignorer** pour l’écarter. Si un ordinateur manque, cliquez sur **Rechercher** pour relancer la recherche. Si la détection ne le trouve pas, ajoutez-le par son adresse IP dans les **Réglages**.
 
+![Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
+
 ## Autoriser ou ignorer un nouvel ordinateur
 
 Un ordinateur qui n’a jamais été autorisé sur cet ordinateur principal et qui annonce « Je vous appartiens » n’est pas connecté. Il figure dans la section **Nouveaux ordinateurs trouvés** de la fenêtre de l’ordinateur principal. La section précise : « Une fois autorisé, le nouvel ordinateur reçoit vos saisies au clavier et à la souris, et partage le presse-papiers et les fichiers avec cet ordinateur. N’autorisez que les ordinateurs que vous reconnaissez. » Chaque ligne indique le nom et l’adresse de l’ordinateur, avec deux boutons.
@@ -22,6 +24,8 @@ Un ordinateur qui n’a jamais été autorisé sur cet ordinateur principal et q
 
 Plusieurs ordinateurs peuvent attendre en même temps, et chacun est autorisé ou ignoré séparément. Il n’existe pas d’équivalent en ligne de commande de **Autoriser** et **Ignorer**.
 
+![La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
+
 ## Avant de cliquer sur Autoriser
 
 Tant que vous n’avez pas cliqué sur **Autoriser**, l’ordinateur principal ne se connecte pas à cet ordinateur et ne lui donne aucune place dans la zone de disposition. Il ne lui envoie ni saisie du clavier ou de la souris, ni texte du presse-papiers, ni avis de fichiers, et il ignore toute modification du presse-papiers que cet ordinateur tenterait de faire.
@@ -29,6 +33,8 @@ Tant que vous n’avez pas cliqué sur **Autoriser**, l’ordinateur principal n
 La demande reste jusqu’à ce que vous agissiez ; elle n’expire pas. Elle disparaît quand l’ordinateur quitte le réseau (environ dix secondes après l’arrêt de ses annonces) et revient si l’ordinateur attend toujours. Une fenêtre d’ordinateur principal qui n’est pas affichée ne surgit pas et n’envoie aucune notification ; la demande est là quand vous ouvrez la fenêtre. Cesser d’être l’ordinateur principal efface toutes les demandes. Les ordinateurs que vous avez ignorés le restent jusqu’au prochain **Rechercher**.
 
 Sur l’ordinateur en cours d’autorisation, qui a déjà rejoint cet ordinateur principal, la fenêtre indique « En attente de la connexion de l’ordinateur principal ». En dessous figure une ligne avec le nom de l’ordinateur principal entre guillemets : « Si « … » affiche une invite, cliquez sur « Autoriser » sur cet ordinateur-là ». Ce même texte s’affiche aussi quand l’ordinateur principal n’a pas encore appelé : il ne signifie donc pas toujours qu’une demande est en attente.
+
+![La fenêtre d’un ordinateur qui a rejoint un ordinateur principal et attend qu’on clique sur « Autoriser » là-bas](/media/window-member-waiting.en.webp)
 
 ## Les ordinateurs pour lesquels rien n’est demandé
 
@@ -58,6 +64,8 @@ RoamKey affiche « Aucun autre ordinateur trouvé » avec trois points à v�
 - Vérifiez qu’ils sont sur le même réseau que cet ordinateur.
 - Vérifiez que RoamKey est ouvert sur ces ordinateurs.
 - Vous pouvez aussi en ajouter un par adresse IP.
+
+![La fenêtre de l’ordinateur principal quand la recherche n’a trouvé aucun autre ordinateur, avec des points à vérifier et un lien pour en ajouter un par adresse IP](/media/window-not-found.en.webp)
 
 Vérifiez aussi que **Découverte mDNS** est activée dans les **Réglages** (Découverte du réseau) sur chaque ordinateur, et que rien ne bloque le multicast sur le réseau local. Le pare-feu de chaque ordinateur doit également laisser passer RoamKey ; voir [Pare-feu et ports](/docs/command-line/#firewall-and-ports).
 

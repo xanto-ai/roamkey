@@ -15,12 +15,14 @@ Hãy mở **Cài đặt** bằng nút Cài đặt trên thanh tiêu đề của 
 
 ## Các nhóm trong Cài đặt
 
+![Nhóm “Cài đặt chung” trong cửa sổ Cài đặt: ngôn ngữ, tên máy và cổng, dấu vân tay chứng chỉ và “Mở khi đăng nhập”](/media/window-general.en.webp)
+
 Trang cài đặt dài của các phiên bản trước giờ là cửa sổ **Cài đặt**. Mọi thứ vẫn còn đó, trong các nhóm sau:
 
 | Nhóm | Nội dung |
 | --- | --- |
 | Trạng thái đọc và thực hiện thao tác nhập | Việc đọc và thực hiện thao tác nhập có đang bật hay không, kèm **Bật lại** |
-| Cài đặt chung | **Ngôn ngữ**, công tắc bật, tên máy và cổng, dấu vân tay chứng chỉ, **Mở khi đăng nhập** |
+| Cài đặt chung | **Ngôn ngữ**, tên máy và cổng, dấu vân tay chứng chỉ, **Mở khi đăng nhập** |
 | Tự động nhả khi điều khiển máy khác | Ngưỡng nhả |
 | Kết nối đi | **Thêm** (bằng địa chỉ IP), và mỗi kết nối một dòng với các tùy chọn riêng: chia sẻ bảng nhớ tạm và tệp, Command làm Control, phím bổ trợ bắt buộc để chuyển sang, địa chỉ kết nối |
 | Kết nối đến | **Cấp quyền**, danh sách các máy tính đã cấp quyền, **Hỏi trước khi kết nối với máy tính chính** |

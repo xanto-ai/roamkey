@@ -22,6 +22,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 - **メインPCへの接続前に確認する**をオンにしているPCは、代わりに確認します。「メインPCが「…」に替わりました。接続しますか？」と表示され、引用符の間に新しいメインPCの名前が入ります。
 - そのときオフラインだったPCは、戻ったときについてきます。
 
+![メインPCが別のPCに替わったあと、操作される側のPCに表示される確認。「接続しない」と「接続」のボタンがあります](/media/window-handed-over.en.webp)
+
 ## 許可済みとして扱われるPC
 
 すでに並びにあったPCは、新しいメインPCでも許可済みとして扱われます。「許可待ち」とは表示されず、すぐに接続し、元のマスに入ります。
@@ -34,6 +36,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 1. **切断**を押します。
 2. **このPCをメインPCにする**を押します。
+
+![メインPCがオフラインになっている、操作される側のPCのウインドウ](/media/window-host-offline.en.webp)
 
 これは引き継ぎではないため、ほかのPCは新しいメインPCで改めて許可する必要があります。
 

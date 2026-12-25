@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 두 PC에 RoamKey를 설치하고 둘 다에서 엽니다. 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 클릭하세요. 다른 PC가 나타나면 **허용**을 클릭합니다. 그런 다음 포인터를 화면 가장자리 너머로 밀면 다른 PC에서 이어지고 키보드도 따라갑니다. RoamKey는 무료입니다.
 
+![포인터가 Mac에서 Windows PC로 넘어가고, 같은 키보드로 그곳에 텍스트를 입력한 다음 포인터가 다시 돌아옵니다](/media/mac-windows.webp)
+
 ## 준비물
 
 - Apple 실리콘과 macOS 15 이상이 설치된 Mac. Intel Mac에서는 RoamKey를 소스에서 빌드해야 합니다. [소스에서 빌드하기](/docs/building-from-source/)를 참고하세요.
@@ -26,6 +28,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 2. 파일을 열고 RoamKey를 Applications로 드래그합니다.
 3. RoamKey를 시작합니다. 앱은 Developer ID로 서명되어 있고 Apple의 공증을 받았습니다.
 4. **RoamKey 준비하기** 창에 손쉬운 사용과 입력 모니터링 두 가지 권한이 나열되고, 각각 **설정 열기** 버튼이 있습니다. 시스템 설정에서 허용하세요. 허용되면 RoamKey가 스스로 재시작합니다. RoamKey가 작동하려면 손쉬운 사용만으로 충분합니다.
+
+![Mac의 ‘RoamKey 준비하기’ 창. RoamKey가 요청하는 두 가지 권한인 ‘손쉬운 사용’과 ‘입력 모니터링’이 모두 아직 허용되지 않았습니다](/media/window-permissions.en.webp)
 
 RoamKey는 메뉴 막대에서 실행되며 Dock 아이콘이 없습니다. 메뉴 막대 항목으로 창을 여세요.
 
@@ -47,13 +51,15 @@ RoamKey는 메뉴 막대에서 실행되며 Dock 아이콘이 없습니다. 메�
 
 다른 PC는 메인 PC 창의 **새 PC를 찾았습니다** 아래에 나타납니다. 주소를 입력할 필요는 없습니다. **허용**을 클릭하세요. 메인 PC가 그 PC에 연결하고 메인 PC의 타일 옆 캔버스에 그 PC의 타일을 놓습니다. 이후에는 스스로 연결되며 다시 묻지 않습니다.
 
-![메인 PC 설정을 클릭한 다음 찾은 PC 두 대에서 허용을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
+![‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
 
 아는 PC만 허용하세요. 허용한 PC는 사용자의 키보드와 마우스 입력을 받으며 메인 PC와 클립보드와 파일을 공유합니다.
 
 ## 5단계: 타일을 올바른 쪽에 놓기
 
 처음 허용한 PC는 메인 PC의 오른쪽에 놓입니다. 다른 PC가 책상의 왼쪽에 있다면 그 PC의 타일을 메인 PC 타일의 왼쪽으로 드래그했다가 놓으세요. 점선 테두리가 놓일 위치를 보여 줍니다. 변경은 바로 적용되고 저장됩니다.
+
+![캔버스에서 PC의 타일을 다른 쪽으로 드래그하는 모습. 점선 테두리가 놓일 위치를 보여 줍니다](/media/arrange.en.webp)
 
 ## 6단계: 넘어가기
 

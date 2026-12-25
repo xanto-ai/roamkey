@@ -25,6 +25,8 @@ RoamKey Linux’ta çalışır, ama henüz paket yoktur; bu yüzden onu kaynakta
 
 Üç sistemin tamamı için aynı tablo [Sistem desteği](/docs/os-support/) sayfasındadır.
 
+![Ortadaki Windows bilgisayara bağlı tek klavye ve fare, bir Mac dizüstünü ve bir Linux bilgisayarı da denetler; Linux içeren birden çok bilgisayarlık bir düzen henüz test edilmedi](/media/three-systems.webp)
+
 ## Wayland altında
 
 Şu masaüstleri desteklenir:
@@ -62,6 +64,8 @@ Program `~/.cargo/bin` dizinine yerleşir. Debian ve Ubuntu, Arch, Fedora ve Nix
 - **Oturum açılışında başlatma.** RoamKey, oturum açtığınızda başlamak üzere `~/.config/autostart/` içinde bir dosyayla kendini kaydeder. Bir kaynak çıkışının `target` dizininden çalışan kopya asla kaydedilmez.
 - **Pencere olmadan.** `roamkey daemon`, RoamKey’i arka planda, örneğin bir systemd kullanıcı hizmeti olarak çalıştırır. Bkz. [Komut satırı](/docs/command-line/).
 - **Ayarlar ve günlükler.** Yapılandırma dosyası `~/.config/roamkey/config.toml`, günlük ise `~/.local/state/roamkey/` içindedir. Bkz. [Yapılandırma](/docs/configuration/).
+
+![Ortasında bir Mac bulunan ana bilgisayar penceresi ve çevresinde dört bağlı bilgisayar: ikisi Windows, biri Linux ve biri de başka bir Mac](/media/window-cross.en.webp)
 
 ## Henüz çalışmayanlar
 

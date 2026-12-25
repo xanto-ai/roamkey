@@ -15,6 +15,8 @@ RoamKey i Lan Mouse mają wspólne korzenie: RoamKey to zmodyfikowana wersja Mou
 
 Oba są wolnym oprogramowaniem na licencji GPL w wersji 3[^lmlicense]. Oba szyfrują dane z klawiatury i myszy przez DTLS, a README Lan Mouse zawiera tę samą uwagę co przewodnik RoamKey: obecnie nie ma zabezpieczeń przed atakami z kanałów bocznych opartymi na pomiarze czasu[^lmreadme]. Oba wymieniają te same środowiska graficzne Linuksa, a w obu komputer z Linuksem w X11 może być tylko po stronie odbierającej[^lmreadme]. Oba mają interfejs wiersza poleceń i tryb działania w tle[^lmreadme].
 
+![RoamKey: Wskaźnik przechodzi z komputera Mac na komputer z Windows, tam wpisywany jest tekst na tej samej klawiaturze, a potem wskaźnik wraca](/media/mac-windows.webp)
+
 ## Obok siebie
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Oba są wolnym oprogramowaniem na licencji GPL w wersji 3[^lmlicense]. Oba szyfr
 - **Używasz Maca.** Aplikacja RoamKey dla macOS jest podpisana certyfikatem Developer ID i poświadczona (notarized) przez Apple. README Lan Mouse mówi, że jego aplikacja na macOS nie jest poświadczona[^lmreadme].
 - **Chcesz interfejs w swoim języku.** RoamKey jest dostępny w 18 językach i przełącza je bez ponownego uruchamiania.
 
+![RoamKey: Tekst skopiowany na Macu zostaje wklejony do okna na komputerze z Windows](/media/clipboard.en.webp)
+
 ## Jak przejść na RoamKey
 
 RoamKey nie może się łączyć z lan-mouse, więc wszystkie komputery zmieniają się jednocześnie[^roamkey].
 
 1. Zainstaluj RoamKey na wszystkich komputerach: [strona pobierania](/download/) ma instalatory, a [Budowanie ze źródeł](/docs/building-from-source/) opisuje Linuksa.
 2. Kliknij **Ustaw jako komputer główny** na komputerze z klawiaturą i myszą, a potem **Zezwól** na każdym z pozostałych; zobacz [Pierwsze kroki](/docs/getting-started/).
+
+![RoamKey: Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
 
 RoamKey używa własnego portu, domyślnie 4252: UDP dla danych wejściowych i ten sam numer przez TCP dla plików. Sprawdź regułę zapory, jeśli utworzyłeś ją ręcznie. [RoamKey na Linuksie](/guides/roamkey-on-linux/) opisuje Linuksa dokładniej, a [przegląd](/compare/software-kvm-overview/) zawiera pozostałe programy.
 

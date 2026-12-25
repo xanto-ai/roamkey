@@ -17,7 +17,7 @@ RoamKey는 소프트웨어 KVM입니다. 책상 위의 PC들이 로컬 네트워
 
 한 책상에서 Mac과 Windows PC처럼 두 대 이상의 PC로 일하는 사람을 위한 것입니다. 용어가 낯설다면 [소프트웨어 KVM이란 무엇인가요?](/guides/what-is-a-software-kvm/)를 읽어 보세요.
 
-![포인터가 가운데 Mac을 떠나 오른쪽의 Windows PC로 들어가 텍스트를 입력하고, 다시 왼쪽의 MacBook으로 넘어가는 모습. 모두 키보드와 마우스 하나로 합니다](/media/hero.en.webp)
+![포인터가 가운데 Mac을 떠나 오른쪽의 Windows PC로 들어가 텍스트를 입력하고, 이어서 왼쪽의 MacBook까지 이동하는 모습. 모두 키보드와 마우스 하나로 합니다](/media/hero.en.webp)
 
 ## 무료이며 전부 포함
 
@@ -39,6 +39,8 @@ RoamKey는 Jon Kinney와 기여자들의 [Mousehop](https://github.com/jondkinne
 - **암호화.** 키보드와 마우스 입력은 DTLS로, 파일은 TLS로 전송됩니다. [기본으로 켜진 암호화](/blog/encryption-by-default/)를 참고하세요.
 - **18개 언어.** 인터페이스 전체가 해당됩니다. [18개 언어로 만나는 RoamKey](/blog/eighteen-languages/)를 참고하세요.
 - **서명된 설치 파일.** Apple 실리콘의 macOS 15 이상과 64비트 Windows 10 이상용입니다. macOS 앱은 Apple의 공증을 받았습니다. Linux에서는 RoamKey를 소스에서 빌드합니다.
+
+![‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
 
 이 버전의 전체 목록은 [변경 내역 페이지](/changelog/0-19-0/)에 있습니다.
 

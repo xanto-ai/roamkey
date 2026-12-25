@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 được phát hành ngày 22 tháng 12 năm 2026. Đây là bản phát hành công khai đầu tiên của RoamKey: một bàn phím và chuột cho mọi máy tính trên bàn của bạn. Danh sách dưới đây nói điều gì đã thay đổi kể từ 0.18.1.
 
+![Cửa sổ của máy tính chính với một chiếc Mac ở giữa và bốn máy tính đã kết nối xung quanh: hai máy chạy Windows, một máy chạy Linux và một chiếc Mac nữa](/media/window-cross.en.webp)
+
 ## Mới
 
 - **Hình nền thật trên các ô.** Một ô giờ hiện hình nền thật của máy tính của nó, mặc định là nét sắc. Khi con trỏ nằm trên một ô, hình nền chuyển thành kính mờ. Màn hình đầu tiên và cửa sổ của một máy tính được điều khiển cũng làm như vậy. Cho đến khi hình nền đến nơi, hoặc khi không lấy được, ô giữ các khối màu hoặc dải chuyển màu.

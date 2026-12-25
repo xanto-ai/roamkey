@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![ثلاثة أوامر مكتوبة في الطرفية: roamkey cli help، وroamkey firewall، وroamkey daemon](/media/terminal-commands.webp)
+
 لمعرفة كيفية استخدام أمر محدد:
 
 ```sh

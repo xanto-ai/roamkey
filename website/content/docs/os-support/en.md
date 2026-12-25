@@ -25,6 +25,8 @@ RoamKey runs on macOS, Windows and Linux. macOS and Windows have installers; Lin
 
 Clipboard sync covers plain text up to 4 KiB per copy, and files. Images and rich text are not synced.
 
+![One keyboard and mouse, attached to the Windows computer in the middle, also control a Mac laptop and a Linux computer; an arrangement of several computers with Linux among them has not been tested yet](/media/three-systems.webp)
+
 ## Supported systems and desktops
 
 - **macOS**: the installer needs Apple silicon and macOS 15 or later. On an Intel Mac, build RoamKey from source.

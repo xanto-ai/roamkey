@@ -17,7 +17,7 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 
 它适合在同一张桌子上用两台或更多电脑工作的人，例如一台 Mac 和一台 Windows 电脑。如果你对这个词不熟悉，请读[什么是软件 KVM？](/guides/what-is-a-software-kvm/)。
 
-![指针离开中间的 Mac，进入右边的 Windows 电脑并在那里打字，再穿回左边的 MacBook，全程只用一套键盘和鼠标](/media/hero.en.webp)
+![指针离开中间的 Mac，进入右边的 Windows 电脑并在那里打字，再一路移到左边的 MacBook，全程只用一套键盘和鼠标](/media/hero.en.webp)
 
 ## 免费，而且是全部功能
 
@@ -39,6 +39,8 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 - **加密。** 键盘和鼠标操作走 DTLS，文件走 TLS。见[默认加密](/blog/encryption-by-default/)。
 - **18 种语言。** 整个界面。见[漫键的 18 种语言](/blog/eighteen-languages/)。
 - **带签名的安装包。** 面向 Apple 芯片、macOS 15 或更高版本的 macOS，以及 64 位 Windows 10 或更高版本。macOS 应用经过 Apple 公证。在 Linux 上，漫键需要从源码构建。
+
+![点击“设为主控端”，再对找到的两台电脑点击“允许”，它们就变成已连接的方块](/media/setup.en.webp)
 
 这个版本的完整列表在[更新日志页面](/changelog/0-19-0/)。
 

@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Instala RoamKey en los dos equipos y ábrelo en ambos. En el que tiene el teclado y el ratón, haz clic en **Usar como equipo principal**. Cuando aparezca el otro equipo, haz clic en **Permitir**. Después lleva el puntero más allá del borde de la pantalla: continúa en el otro equipo y el teclado lo sigue. RoamKey es gratuito.
 
+![El puntero pasa de un Mac a un equipo con Windows, allí se escribe texto con el mismo teclado y el puntero vuelve](/media/mac-windows.webp)
+
 ## Qué necesitas
 
 - Un Mac con Apple silicon y macOS 15 o posterior. En un Mac con Intel, RoamKey debe compilarse desde el código fuente; consulta [Compilar desde el código fuente](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Instala RoamKey en los dos equipos y ábrelo en ambos. En el que tiene el teclad
 2. Ábrelo y arrastra RoamKey a Aplicaciones.
 3. Inicia RoamKey. La aplicación está firmada con un ID de desarrollador y notarizada por Apple.
 4. Una ventana **Configurar RoamKey** muestra dos permisos, Accesibilidad y Monitorización de los dispositivos de entrada, cada uno con un botón **Abrir Ajustes**. Permítelos en Ajustes del Sistema. RoamKey se reinicia solo cuando están permitidos. Basta con Accesibilidad para que RoamKey funcione.
+
+![La ventana de configuración en un Mac con los dos permisos que pide RoamKey, “Accesibilidad” y “Monitorización de los dispositivos de entrada”, ambos todavía sin permitir](/media/window-permissions.en.webp)
 
 RoamKey se ejecuta en la barra de menús y no tiene icono en el Dock. Usa el elemento de la barra de menús para abrir su ventana.
 
@@ -47,13 +51,15 @@ El equipo principal es el que tiene el teclado y el ratón. Puede serlo el Mac o
 
 El otro equipo aparece en la ventana del equipo principal en **Equipos nuevos encontrados**. No tienes que escribir ninguna dirección. Haz clic en **Permitir**. El equipo principal se conecta a él y coloca su ficha en el lienzo junto a la ficha del equipo principal. A partir de entonces se conecta solo y no se te vuelve a preguntar.
 
-![Clic en Usar como equipo principal y luego en Permitir en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
+![Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
 
 Permite solo equipos que reconozcas. Un equipo que permites recibe tu entrada de teclado y ratón y comparte el portapapeles y los archivos con el equipo principal.
 
 ## Paso 5: Coloca la ficha en el lado correcto
 
 El primer equipo que permites queda a la derecha del equipo principal. Si el otro equipo está a la izquierda en tu mesa, arrastra su ficha a la izquierda de la ficha del equipo principal y suéltala. Un contorno discontinuo muestra dónde quedará. El cambio surte efecto al instante y se guarda.
+
+![Se arrastra la ficha de un equipo a otro lado de la disposición; un contorno discontinuo marca dónde quedará](/media/arrange.en.webp)
 
 ## Paso 6: Cruza
 

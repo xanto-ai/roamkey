@@ -33,6 +33,8 @@ Um download com mais de 50 MB mostra uma notificação quando começa. As falhas
 
 Copiar arquivos e arrastá-los pela borda da tela são controlados por duas chaves para cada par de computadores: **Enviar arquivos** (`file_send`) e **Receber arquivos** (`file_receive`). Elas são independentes das chaves do texto da área de transferência; veja [Uma chave para cada sentido](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![As quatro chaves de compartilhamento de uma conexão na janela “Configurações”: duas para a área de transferência e duas para arquivos, todas ativadas](/media/window-sharing.en.webp)
+
 Os arquivos seguem o mesmo caminho que o texto. Isso inclui um computador principal que faz a ponte entre dois computadores controlados.
 
 ## Como a transferência funciona
@@ -57,6 +59,8 @@ Se você arrastar arquivos para um computador que não pode recebê-los, você r
 Copiar e arrastar arquivos no Windows é novo e precisa de mais testes. Espere arestas por aparar e [conte o que encontrar](https://github.com/xanto-ai/roamkey/issues).
 
 No Windows, selecione arquivos ou pastas no Explorador de Arquivos ou na área de trabalho, mantenha o botão esquerdo pressionado e atravesse a borda de tela configurada. Um pequeno ícone com o nome e a quantidade acompanha o cursor no outro computador. Solte sobre uma janela do Explorador de Arquivos ou sobre a área de trabalho e os arquivos são copiados ali. Pressione Esc antes de soltar para cancelar. Os arquivos de origem continuam onde estão, e a área de transferência não é tocada.
+
+![Entre dois Macs: um arquivo é arrastado de uma pasta, atravessa a borda da tela e é solto em uma pasta do outro computador; o original continua onde está](/media/drag-file.webp)
 
 O arrastar funciona nos dois sentidos, entre Windows e macOS e entre dois computadores Windows.
 

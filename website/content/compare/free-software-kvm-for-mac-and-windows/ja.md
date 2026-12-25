@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey、Deskflow[^dreadme]、Lan Mouse[^lmreadme]は、無料のオープンソースで、macOSとWindowsの両方で動きます。ShareMouseにも、この組み合わせで使える個人向けの無料エディションがありますが、クリップボードの共有はありません[^smshop]。RoamKeyは、2台のPCの間でプレーンテキストとファイルをコピーできます。MacのインストーラーにはApple siliconとmacOS 15以降が必要です。Deskflowもクリップボードを共有し、IntelのMacにも対応しています[^dreadme]。Lan Mouseは、クリップボードの共有にまだ対応していません[^lmreadme]。
 
+![RoamKey：ポインタがMacからWindowsのPCへ移動し、同じキーボードでそこにテキストを入力して、ポインタが戻ってきます](/media/mac-windows.webp)
+
 ## この組み合わせで使える無料のプログラム
 
 表では、同じ机の上にMac 1台とWindows PC 1台を置く場合に大事な点だけを見ています。「未確認」は、2026-12-24に読んだページがその質問に答えていないことを表します。
@@ -47,6 +49,8 @@ Input LeapとBarrierは無料で[^illicense][^blicense]、どちらも両方のO
 RoamKeyは、私たち自身のプログラムです。Mousehopを改変したもので、Mousehop自身がlan-mouseのフォークです[^rk]。この組み合わせでの制限は次のとおりです。画像とリッチテキストは同期されません。自動では更新されないので、新しいバージョンは自分でダウンロードします。2026-12-22のバージョン0.19.0が最初の公開リリースなので、2001年にさかのぼるDeskflowよりも、実績ははるかに短くなっています[^dreadme]。
 
 その代わり、設定はほとんどありません。両方のPCで開き、キーボードとマウスがあるほうをメインPCに選び、もう一方で**許可**をクリックします。ふつうはアドレスを入力する必要がなく、アカウントも有料のプランもありません。
+
+![RoamKey：「このPCをメインPCにする」をクリックし、見つかった2台のPCで「許可」をクリックすると、接続済みのタイルとして表示されます](/media/setup.en.webp)
 
 [MacとWindows PCの間でキーボードとマウスを共有する](/guides/share-keyboard-and-mouse-between-mac-and-windows/)では、macOSが求める権限を含め、手順を順に説明しています。インストーラーは[ダウンロードのページ](/download/)にあります。
 

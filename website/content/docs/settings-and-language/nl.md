@@ -15,12 +15,14 @@ Open **Instellingen** met de knop Instellingen in de koptekstbalk van het RoamKe
 
 ## De groepen in Instellingen
 
+![De groep “Algemeen” van het venster “Instellingen”: taal, hostnaam en poort, vingerafdruk van het certificaat en “Openen bij inloggen”](/media/window-general.en.webp)
+
 De lange instellingenpagina van eerdere versies is nu het venster **Instellingen**. Alles is er nog, in deze groepen:
 
 | Groep | Inhoud |
 | --- | --- |
 | Status: invoer lezen / uitvoeren | Of het lezen en uitvoeren van invoer aan staat, met **Opnieuw inschakelen** |
-| Algemeen | **Taal**, de schakelaar om in te schakelen, hostnaam en poort, vingerafdruk van het certificaat, **Openen bij inloggen** |
+| Algemeen | **Taal**, hostnaam en poort, vingerafdruk van het certificaat, **Openen bij inloggen** |
 | Automatisch vrijgeven bij besturen | Drempel voor vrijgeven |
 | Verbindingen naar andere computers | **Toevoegen** (via het IP-adres), en één rij per verbinding met eigen opties: delen van klembord en bestanden, Command als Control, vereiste extra toets voor overgang, verbindingsadres |
 | Verbindingen van andere computers | **Autoriseren**, de lijst met geautoriseerde computers, **Vragen voordat je verbindt** |
@@ -45,7 +47,7 @@ De eerste keuze van de kiezer, **Zoals het systeem**, is de standaard.
 
 De keuze wordt opgeslagen als `ui_language` in `config.toml`, en meldingen die RoamKey verstuurt, gebruiken dezelfde taal. De uitvoer op de opdrachtregel en het logboek blijven in het Engels.
 
-Arabisch wordt van rechts naar links getoond. Het schikkingscanvas wordt niet gespiegeld: een computer aan de rechterkant wordt nog steeds rechts getekend, zodat de echte richtingen kloppen.
+Arabisch wordt van rechts naar links getoond. Het opstellingscanvas wordt niet gespiegeld: een computer aan de rechterkant wordt nog steeds rechts getekend, zodat de echte richtingen kloppen.
 
 ## Hoe Zoals het systeem kiest
 

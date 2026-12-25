@@ -17,6 +17,8 @@ Buka RoamKey di setiap komputer. Di komputer yang memiliki keyboard dan mouse, k
 
 Instal RoamKey di setiap komputer; lihat [Instal RoamKey](/docs/installation/). Komputer harus berada di jaringan lokal yang sama. Gunakan RoamKey hanya di jaringan yang Anda percayai; alasannya ada di [Cara RoamKey mengenkripsi koneksi](/docs/encryption/).
 
+![Jendela RoamKey sebelum ada yang terhubung: nama dan alamat komputer, serta tombol “Jadikan ini komputer utama”](/media/window-home.en.webp)
+
 ## Menyiapkan komputer utama dan menghubungkan komputer lain
 
 1. Buka RoamKey di setiap komputer. Masing-masing menampilkan jendela kecil yang sama: nama komputer, alamatnya di jaringan lokal, tombol **Jadikan ini komputer utama**, dan petunjuk "Komputer utama adalah komputer dengan keyboard dan mouse". Baris statusnya berbunyi "Menunggu komputer utama…".
@@ -26,7 +28,7 @@ Instal RoamKey di setiap komputer; lihat [Instal RoamKey](/docs/installation/). 
 5. Seret ubin agar sesuai dengan letak komputer di meja Anda.
 6. Gerakkan kursor melewati tepi layar tempat ubin sebuah komputer bersentuhan dengan ubin komputer ini. Keyboard dan mouse kini mengendalikan komputer itu. Anda dapat melanjutkan: ubin di balik komputer itu dijangkau dengan menyeberangi tepi komputer itu pula.
 
-![Mengklik Jadikan ini komputer utama, lalu Izinkan pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
 
 Langkah 3 dan 4 dijelaskan secara rinci di [Menambahkan komputer](/docs/adding-a-computer/), langkah 5 di [Menyusun komputer Anda](/docs/arranging-computers/). Komputer yang sudah menjadi milik komputer utama lain, atau yang bertanya lebih dulu, berperilaku berbeda; lihat [Siapa yang boleh mengendalikan komputer](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Setiap komputer berada tepat di salah satu dari tiga keadaan.
 | Siaga | Layar utama dengan **Jadikan ini komputer utama** | Tidak ada yang dibagikan. Komputer dapat ditemukan oleh komputer utama. |
 | Komputer utama | Jendela yang lebih besar dengan kanvas susunan (satu ubin untuk setiap komputer), bagian **Komputer baru ditemukan** di bawahnya untuk komputer yang menunggu **Izinkan** Anda, **Temukan**, dan **Berhenti jadi komputer utama** | Keyboard dan mouse terpasang di sini. Hanya keyboard dan mouse komputer utama yang dapat berpindah ke komputer lain. Komputer utama menjaga koneksi terbuka ke setiap komputer yang diaktifkan, jadi setiap ubin menampilkan apakah komputer itu terhubung. Komputer yang belum diizinkan tidak terhubung. |
 | Dikendalikan | "Terhubung ke komputer utama", nama komputer utama, **Ambil alih sebagai komputer utama**, dan **Putuskan** | Sebuah komputer utama mengendalikan komputer ini; keyboard, mouse, papan klip, dan file dibagikan. Keyboard dan mouse komputer ini sendiri hanya mengoperasikan komputer ini. |
+
+![Jendela komputer yang dikendalikan: terhubung ke komputer utamanya, dengan tombol “Putuskan” dan “Ambil alih sebagai komputer utama”](/media/window-member.en.webp)
 
 Untuk memindahkan peran komputer utama ke komputer yang dikendalikan, lihat [Jadikan komputer lain sebagai komputer utama](/docs/changing-the-host/).
 

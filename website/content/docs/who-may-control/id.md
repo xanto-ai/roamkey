@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Komputer bergabung dengan komputer utama sendiri hanya dalam satu situasi: ia belum pernah bergabung dengan komputer utama, ia melihat tepat satu, dan ia tidak melihat komputer utama lain sejak RoamKey dimulai. Dalam situasi lain, ia bertanya kepada Anda, atau tidak melakukan apa pun. Komputer yang pernah bergabung dengan komputer utama hanya menerima komputer utama itu.
 
+![Jendela komputer yang dikendalikan: terhubung ke komputer utamanya, dengan tombol “Putuskan” dan “Ambil alih sebagai komputer utama”](/media/window-member.en.webp)
+
 ## Yang terjadi dalam setiap situasi
 
 Tabel menjelaskan komputer yang akan dikendalikan. Dalam pesan, NAME adalah nama komputer utama.
@@ -27,9 +29,13 @@ Tabel menjelaskan komputer yang akan dikendalikan. Dalam pesan, NAME adalah nama
 | **Tanya sebelum bergabung dengan komputer utama** aktif | Setiap komputer utama baru ditanyakan lebih dulu. Komputer utama yang sudah menjadi tempat komputer ini bergabung tersambung kembali tanpa bertanya. |
 | Anda menekan **Putuskan** | Komputer utama langsung kehilangan akses dan komputer kembali ke layar utama. Komputer tidak pernah tersambung kembali sendiri: saat komputer utama itu ada di jaringan, layar utama menawarkan "Hubungkan ulang ke NAME", dan hanya mengeklik tombol itu yang memulihkan koneksi. Mengklik **Jadikan ini komputer utama** di komputer ini juga mengakhiri keadaan terputus. |
 
+![Pertanyaan yang diajukan komputer sebelum bergabung dengan komputer utama yang bukan miliknya, dengan tombol “Jangan gabung” dan “Gabung”](/media/window-stranger-host.en.webp)
+
 ## Tanya sebelum bergabung dengan komputer utama
 
 Sakelar **Tanya sebelum bergabung dengan komputer utama** ada di **Pengaturan**, di grup Koneksi masuk. Aktifkan jika sebuah komputer tidak boleh bergabung dengan komputer utama baru tanpa jawaban Anda.
+
+![Sakelar “Tanya sebelum bergabung dengan komputer utama” di jendela Pengaturan, dalam keadaan aktif](/media/window-ask-before.en.webp)
 
 Catatan komputer utama yang pernah dilihat sebuah komputer disimpan hanya selama RoamKey berjalan. Alasannya dijelaskan di [Cara RoamKey mengenkripsi koneksi](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Jika komputer utama berhenti menjadi komputer utama, komputer kembali ke layar u
 ## Dua komputer utama sekaligus
 
 Komputer yang sendiri adalah komputer utama tidak pernah bergabung dengan komputer utama lain. Jika dua komputer dijadikan komputer utama pada waktu hampir bersamaan, keduanya tetap menjadi komputer utama dan komputer lain meminta Anda memilih.
+
+![Jendela komputer yang melihat dua komputer utama di sekitar dan bertanya mana yang akan diikuti](/media/window-choose-host.en.webp)
 
 Untuk memindahkan peran komputer utama dari satu komputer ke komputer lain dengan sengaja, lihat [Jadikan komputer lain sebagai komputer utama](/docs/changing-the-host/). Cara komputer utama memperlakukan komputer yang mengumumkan dirinya dijelaskan di [Menambahkan komputer](/docs/adding-a-computer/).

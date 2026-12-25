@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 漫鍵、Deskflow[^dreadme] 和 Lan Mouse[^lmreadme] 都是免費的開放原始碼軟體，同時支援 macOS 和 Windows。ShareMouse 也有適用於這個組合的免費版，僅限個人使用，不能共用剪貼簿[^smshop]。漫鍵可以在兩台電腦之間複製純文字和檔案；它的 Mac 安裝程式需要 Apple 晶片和 macOS 15 或更新版本。Deskflow 同樣能共用剪貼簿，也支援 Intel Mac[^dreadme]。Lan Mouse 目前還不能共用剪貼簿[^lmreadme]。
 
+![漫鍵：游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
+
 ## 適用於這個組合的免費程式
 
 表格只看一台 Mac 和一台 Windows 電腦放在同一張桌子上時重要的幾點。「尚未查證」表示我們在 2026-12-24 讀到的頁面沒有回答這個問題。
@@ -47,6 +49,8 @@ Input Leap 和 Barrier 是免費的[^illicense][^blicense]，也都寫明支援�
 漫鍵是我們自己的程式。它是 Mousehop 的修改版，而 Mousehop 本身是 lan-mouse 的衍生版本[^rk]。用在這個組合上時，它有以下限制。圖片和格式化文字不會同步。它不會自動更新：每個新版本都要自己下載。2026-12-22 發布的 0.19.0 版是它的第一個公開版本，所以它的歷史比 Deskflow 短得多，後者可以追溯到 2001 年[^dreadme]。
 
 好處是幾乎不用設定。在兩台電腦上都開啟它，把接著鍵盤和滑鼠的那台選為主控端，再對另一台點選**允許**。通常不用輸入位址，沒有帳號，也沒有付費方案。
+
+![漫鍵：點選「設為主控端」，再對找到的兩台電腦點選「允許」，它們隨即以已連線的圖塊顯示](/media/setup.en.webp)
 
 [在 Mac 和 Windows 電腦之間共用鍵盤和滑鼠](/guides/share-keyboard-and-mouse-between-mac-and-windows/)介紹了具體步驟，包括 macOS 會詢問的權限。安裝程式在[下載頁面](/download/)。
 

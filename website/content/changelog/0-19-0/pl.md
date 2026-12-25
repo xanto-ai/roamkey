@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 został wydany 2026-12-22. To pierwsze publiczne wydanie RoamKey: jedna klawiatura i mysz dla każdego komputera na Twoim biurku. Poniższa lista mówi, co zmieniło się od wersji 0.18.1.
 
+![Okno komputera głównego z komputerem Mac pośrodku i czterema połączonymi komputerami wokół: dwoma z systemem Windows, jednym z systemem Linux i jeszcze jednym komputerem Mac](/media/window-cross.en.webp)
+
 ## Nowości
 
 - **Prawdziwe tapety na kafelkach.** Kafelek pokazuje teraz prawdziwą tapetę swojego komputera, domyślnie ostrą. Gdy wskaźnik jest na kafelku, tapeta zmienia się w matowe szkło. To samo robią pierwszy ekran i okno sterowanego komputera. Dopóki tapeta nie dotrze albo gdy nie da się jej uzyskać, kafelek zachowuje bloki koloru lub gradient.

@@ -89,6 +89,8 @@ file_receive = true
 
 `position`은 `left`, `right`, `top`, `bottom` 중 하나일 수 있습니다.
 
+![config.toml의 position은 PC가 메인 PC의 어느 쪽에 있는지를 나타냅니다. "right" 대신 "left"로 쓰면 타일이 반대쪽에 놓입니다](/media/config-file.webp)
+
 `release_bind`의 키 기호는 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs)에 있는 이름을 따릅니다. 이 이름은 바뀔 수 있습니다.
 
 ## RoamKey가 직접 기록하는 키
@@ -120,6 +122,8 @@ RoamKey는 메인 PC와 참여 기능을 사용하면 몇 가지 키도 스스�
 - **직접 작성한 파일.** 클립보드 키가 없으면 꺼진 것으로 간주합니다. 파일 키가 없으면 같은 항목의 클립보드 키를 따릅니다. `file_send`는 `clipboard_send`를, `file_receive`는 `clipboard_receive`를 따릅니다. RoamKey가 파일을 처음 저장할 때 두 파일 키를 true나 false로 명시해 쓰므로, 그 뒤로는 파일 키가 독립적입니다. `authorized_fingerprints`의 짧은 형식 `"<fingerprint>" = "name"`에서는 모든 스위치가 꺼져 있습니다.
 
 스위치를 끄면 즉시 적용되며 재시작해도 유지됩니다.
+
+![설정 창에서 한 연결의 공유 스위치 네 개. 클립보드용 두 개와 파일용 두 개이고, 모두 켜져 있습니다](/media/window-sharing.en.webp)
 
 ## Mac에서 Command를 Control로 사용
 

@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse is commerciële software voor Windows en macOS die komt in de uitgaven Free, Standard en Professional[^shop][^dl]. RoamKey is gratis open-sourcesoftware voor macOS, Windows en Linux met één enkele uitgave. ShareMouse is voor mensen op Windows en macOS die een rijker klembord, monitorfuncties en een installatie zonder hoofdcomputer willen, en daarvoor een betaalde uitgave accepteren. RoamKey is voor mensen die één gratis programma willen met altijd aanstaande versleuteling, ook op het werk en op Linux.
 
+![RoamKey: Drie computers met drie toetsenborden en drie muizen; twee van de sets verdwijnen van het bureau, en één is genoeg voor alle drie de computers](/media/one-desk.webp)
+
 ## Naast elkaar
 
 | | RoamKey | ShareMouse |
@@ -51,7 +53,9 @@ RoamKey heeft een hoofdcomputer, dus bepaal eerst welke computer het toetsenbord
 3. Klik op **Toestaan** bij elke computer die je herkent. Een nieuwe computer krijgt vóór deze klik niets.
 4. Sleep de tegels tot ze overeenkomen met je bureau.
 
-Om later vanaf een ander toetsenbord te werken, klik je daar op **Zelf hoofdcomputer worden**; de schikking blijft gelijk. Zie [De hoofdcomputer wisselen](/docs/changing-the-host/) en [Klembordsynchronisatie](/docs/clipboard-sync/). De andere programma’s staan in het [overzicht](/compare/software-kvm-overview/).
+Om later vanaf een ander toetsenbord te werken, klik je daar op **Zelf hoofdcomputer worden**; de opstelling blijft gelijk. Zie [De hoofdcomputer wisselen](/docs/changing-the-host/) en [Klembordsynchronisatie](/docs/clipboard-sync/). De andere programma’s staan in het [overzicht](/compare/software-kvm-overview/).
+
+![RoamKey: Het venster van een bestuurde computer: verbonden met zijn hoofdcomputer, met de knoppen “Verbreken” en “Zelf hoofdcomputer worden”](/media/window-member.en.webp)
 
 [^home]: Website van ShareMouse, startpagina, <https://www.sharemouse.com/>.
 [^shop]: Website van ShareMouse, winkelpagina met de uitgavetabel, <https://www.sharemouse.com/shop/>.

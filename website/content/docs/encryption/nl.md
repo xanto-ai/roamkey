@@ -19,6 +19,8 @@ RoamKey gebruikt de DTLS-implementatie van [WebRTC.rs](https://github.com/webrtc
 
 Een computer die zich automatisch bij een hoofdcomputer heeft aangemeld, is precies zo beschermd als een computer die je handmatig hebt geautoriseerd: dezelfde DTLS-versleuteling voor toetsenbord en muis en dezelfde TLS voor bestanden. Het aanmelden bepaalt alleen welke vingerafdruk in de lijst met geautoriseerde computers wordt geschreven. De versleutelingsinstellingen zijn hetzelfde.
 
+![Toetsaanslagen en klembordinhoud gaan tussen de hoofdcomputer en de andere computers over versleutelde verbindingen binnen het lokale netwerk; geen enkele lijn leidt naar de cloud daarbuiten](/media/local-only.webp)
+
 Als de hoofdcomputer verbinding maakt met een computer die zich bij hem heeft aangemeld, controleert hij of de vingerafdruk van het certificaat van die computer die is die de computer heeft aangekondigd. Bij een verschil wordt de verbinding verbroken, toont de tegel Offline en wordt een waarschuwing vastgelegd in het logboek. Verbindingen zonder vastgelegde vingerafdruk, dat zijn de verbindingen die via het IP-adres zijn toegevoegd, worden niet gecontroleerd.
 
 ## Waartegen Toestaan beschermt
@@ -28,6 +30,8 @@ De hoofdcomputer maakt niet uit zichzelf verbinding met een nieuwe computer. Een
 **Toestaan** betekent toestemming om te delen. Een computer waarbij je op **Toestaan** klikt, wordt meteen verbonden en deelt vanaf het eerste moment klembordtekst en bestanden volgens de gebruikelijke schakelaars; de hoofdcomputer wacht er niet op dat de aanwijzer erheen gaat. Dit wordt onthouden in de configuratie van de hoofdcomputer (`entered = true`). Het doorsturen van toetsenbord en muis, en het slepen van bestanden tussen Macs, worden hierdoor niet beïnvloed.
 
 **Negeren** wordt, net als **Verwijderen**, in de configuratie bewaard, dus de melding blijft ook na een herstart weg. **Zoeken** of opnieuw hoofdcomputer worden brengt haar terug. Het venster van de hoofdcomputer geeft geen melding als het niet zichtbaar is, dus een wachtende melding kan onopgemerkt blijven. De stappen staan in [Een computer toevoegen](/docs/adding-a-computer/).
+
+![Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
 
 ## Hoe een computer besluit zich aan te melden
 
@@ -51,7 +55,7 @@ Computers die je via het IP-adres hebt toegevoegd, en oudere verbindingen die de
 
 ## De hoofdcomputer wisselen
 
-Het overdragen van de rol van hoofdcomputer wordt door de oude hoofdcomputer aangekondigd via zijn versleutelde verbinding, en alleen aan computers die bij hem horen. Een bestuurde computer volgt alleen een nieuwe hoofdcomputer die in de door hem bewaarde schikking staat, en niet nadat je op **Verbreken** hebt geklikt. Computers die in de schikking stonden die wordt overgedragen, gelden als toegestaan op de nieuwe hoofdcomputer. Computers die later verschijnen, hebben nog steeds **Toestaan** nodig, en elke computer na een **Verbreken** gevolgd door **Instellen als hoofdcomputer** ook. Zie [Een andere computer de hoofdcomputer maken](/docs/changing-the-host/).
+Het overdragen van de rol van hoofdcomputer wordt door de oude hoofdcomputer aangekondigd via zijn versleutelde verbinding, en alleen aan computers die bij hem horen. Een bestuurde computer volgt alleen een nieuwe hoofdcomputer die in de door hem bewaarde opstelling staat, en niet nadat je op **Verbreken** hebt geklikt. Computers die in de opstelling stonden die wordt overgedragen, gelden als toegestaan op de nieuwe hoofdcomputer. Computers die later verschijnen, hebben nog steeds **Toestaan** nodig, en elke computer na een **Verbreken** gevolgd door **Instellen als hoofdcomputer** ook. Zie [Een andere computer de hoofdcomputer maken](/docs/changing-the-host/).
 
 ## Achtergrond en de lijst met geautoriseerde computers
 

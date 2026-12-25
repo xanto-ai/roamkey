@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Một máy tính mới hiện trên máy tính chính ở mục **Tìm thấy máy tính mới**. Bấm **Cho phép** để kết nối nó, hoặc **Bỏ qua** để loại nó ra. Nếu thiếu một máy, hãy bấm **Tìm** để tìm lại. Nếu vẫn không tìm thấy, hãy thêm máy bằng địa chỉ IP trong **Cài đặt**.
 
+![Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
+
 ## Cho phép hoặc bỏ qua một máy tính mới
 
 Một máy tính chưa từng được cho phép trên máy tính chính này và thông báo “tôi thuộc về bạn” thì không được kết nối. Nó được liệt kê trong mục **Tìm thấy máy tính mới** của cửa sổ máy tính chính. Mục này giải thích: “Sau khi được cho phép, máy tính đó sẽ nhận thao tác bàn phím và chuột của bạn, đồng thời chia sẻ bảng nhớ tạm và tệp với máy tính này. Chỉ cho phép những máy tính bạn nhận ra.” Mỗi dòng hiện tên và địa chỉ của máy, cùng hai nút.
@@ -22,6 +24,8 @@ Một máy tính chưa từng được cho phép trên máy tính chính này v�
 
 Nhiều máy tính có thể cùng chờ một lúc, và mỗi máy được cho phép hoặc bỏ qua riêng. Không có lệnh dòng lệnh nào tương đương **Cho phép** và **Bỏ qua**.
 
+![Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
+
 ## Trước khi bấm Cho phép
 
 Cho đến khi bạn bấm **Cho phép**, máy tính chính không kết nối với máy đó và không cho nó chỗ nào trên khung sắp xếp. Máy tính chính không gửi cho nó thao tác bàn phím hay chuột, văn bản bảng nhớ tạm hay thông báo tệp nào, và bỏ qua mọi thay đổi bảng nhớ tạm mà máy đó cố thực hiện.
@@ -29,6 +33,8 @@ Cho đến khi bạn bấm **Cho phép**, máy tính chính không kết nối v
 Lời nhắc ở đó cho đến khi bạn xử lý; nó không hết hạn. Nó biến mất khi máy tính rời khỏi mạng (khoảng mười giây sau khi các thông báo của máy ngừng) và quay lại nếu máy vẫn đang chờ. Cửa sổ máy tính chính không hiển thị thì không bật lên và không gửi thông báo; lời nhắc có sẵn khi bạn mở cửa sổ. Thôi làm máy tính chính sẽ xóa mọi lời nhắc. Các máy tính bạn đã bỏ qua vẫn bị bỏ qua cho đến lần **Tìm** tiếp theo.
 
 Trên máy tính sắp được cho phép, vốn đã kết nối với máy tính chính này, cửa sổ ghi “Đang chờ máy tính chính kết nối”. Bên dưới là một dòng có tên máy tính chính nằm giữa dấu ngoặc kép: “Nếu “…” hiện lời nhắc, hãy bấm “Cho phép” ở máy đó”. Cùng dòng này cũng hiện khi máy tính chính chưa gọi tới, nên không phải lúc nào nó cũng có nghĩa là đang có lời nhắc chờ.
+
+![Cửa sổ của một máy tính đã tham gia máy tính chính và đang chờ cho tới khi bấm “Cho phép” ở máy tính chính](/media/window-member-waiting.en.webp)
 
 ## Các máy tính không bị hỏi
 
@@ -58,6 +64,8 @@ RoamKey hiện “Không tìm thấy máy tính nào khác” kèm ba điều c�
 - Hãy đảm bảo các máy đó ở cùng mạng với máy tính này.
 - Hãy đảm bảo RoamKey đang mở trên các máy đó.
 - Bạn cũng có thể thêm máy bằng địa chỉ IP.
+
+![Cửa sổ của máy tính chính khi tìm không thấy máy tính nào khác, kèm những điều cần kiểm tra và một liên kết để thêm máy bằng địa chỉ IP](/media/window-not-found.en.webp)
 
 Hãy kiểm tra thêm rằng **Khám phá mDNS** đã bật trong **Cài đặt** (Khám phá mạng) trên mọi máy tính, và không có gì chặn multicast trên mạng cục bộ. Tường lửa của mỗi máy tính cũng phải cho RoamKey đi qua; xem [Tường lửa và cổng](/docs/command-line/#firewall-and-ports).
 

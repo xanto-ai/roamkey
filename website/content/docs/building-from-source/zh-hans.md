@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 构建漫键需要 Rust、GTK 4 和 libadwaita。安装你所用系统的依赖，在源码目录运行 `cargo build --release`，再把 `target/release/roamkey` 复制到路径中的某个目录。目前没有 Linux 软件包，也没有面向 Intel Mac 的安装包，所以这两者都要这样构建。
 
+![编译完成后打开的漫键窗口：这台电脑的名称和地址，以及“设为主控端”按钮](/media/window-home.en.webp)
+
 ## 安装依赖
 
 先安装 [Rust](https://www.rust-lang.org/tools/install)。源代码在 [GitHub](https://github.com/xanto-ai/roamkey) 上。macOS 和 Windows 的安装包已包含依赖；从源码构建则要先装好它们。

@@ -25,6 +25,8 @@ RoamKey chạy trên Linux, nhưng chưa có gói cài sẵn, nên bạn dựng 
 
 Bảng tương tự cho cả ba hệ điều hành nằm trong [Hỗ trợ hệ điều hành](/docs/os-support/).
 
+![Một bộ bàn phím và chuột gắn vào máy tính Windows ở giữa điều khiển cả một chiếc Mac xách tay và một máy tính Linux; cách sắp xếp nhiều máy tính có Linux chưa được thử nghiệm](/media/three-systems.webp)
+
 ## Dưới Wayland
 
 Các desktop này được hỗ trợ:
@@ -62,6 +64,8 @@ Chương trình nằm trong `~/.cargo/bin`. Tên các gói cho Debian và Ubuntu
 - **Khởi động khi đăng nhập.** RoamKey tự đăng ký để khởi động khi bạn đăng nhập, bằng một tệp trong `~/.config/autostart/`. Bản chạy từ thư mục `target` của một bản mã nguồn đã tải về không bao giờ được đăng ký.
 - **Không có cửa sổ.** `roamkey daemon` chạy RoamKey ở chế độ nền, chẳng hạn như một dịch vụ người dùng systemd. Xem [Dòng lệnh](/docs/command-line/).
 - **Cài đặt và nhật ký.** Tệp cấu hình là `~/.config/roamkey/config.toml`, và nhật ký nằm trong `~/.local/state/roamkey/`. Xem [Cấu hình](/docs/configuration/).
+
+![Cửa sổ của máy tính chính với một chiếc Mac ở giữa và bốn máy tính đã kết nối xung quanh: hai máy chạy Windows, một máy chạy Linux và một chiếc Mac nữa](/media/window-cross.en.webp)
 
 ## Cái gì chưa hoạt động
 

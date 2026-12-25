@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 Para compilar RoamKey necesitas Rust, GTK 4 y libadwaita. Instala las dependencias de tu sistema, ejecuta `cargo build --release` en el directorio del código fuente y copia `target/release/roamkey` a un directorio de tu ruta de búsqueda. Todavía no hay paquete para Linux ni instalador para Mac con Intel, así que ambos se compilan de esta manera.
 
+![La ventana de RoamKey que abre el programa ya compilado: el nombre y la dirección del equipo y el botón “Usar como equipo principal”](/media/window-home.en.webp)
+
 ## Instalar las dependencias
 
 Primero instala [Rust](https://www.rust-lang.org/tools/install). El código fuente está en [GitHub](https://github.com/xanto-ai/roamkey). Los instaladores para macOS y Windows incluyen las dependencias; una compilación desde el código fuente necesita que estén instaladas antes.

@@ -33,6 +33,8 @@ Bei einem Download über 50 MB erscheint beim Start eine Mitteilung. Auch Fehler
 
 Das Kopieren von Dateien und das Ziehen über den Bildschirmrand werden für jedes Paar von Computern durch zwei Schalter gesteuert: **Dateien senden** (`file_send`) und **Dateien empfangen** (`file_receive`). Sie sind unabhängig von den Schaltern für Text aus der Zwischenablage; siehe [Ein Schalter für jede Richtung](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Die vier Freigabe-Schalter einer Verbindung im Fenster „Einstellungen“: zwei für die Zwischenablage und zwei für Dateien, alle eingeschaltet](/media/window-sharing.en.webp)
+
 Dateien nehmen denselben Weg wie Text. Das gilt auch für einen Hauptcomputer, der zwischen zwei gesteuerten Computern vermittelt.
 
 ## Wie die Übertragung funktioniert
@@ -57,6 +59,8 @@ Ziehen Sie Dateien zu einer Gegenstelle, die sie nicht annehmen kann, erhalten S
 Das Kopieren und Ziehen von Dateien unter Windows ist neu und braucht mehr Tests. Rechnen Sie mit Ecken und Kanten und [melden Sie bitte, was Ihnen auffällt](https://github.com/xanto-ai/roamkey/issues).
 
 Wählen Sie unter Windows Dateien oder Ordner im Datei-Explorer oder auf dem Desktop aus, halten Sie die linke Taste gedrückt und überqueren Sie den eingestellten Bildschirmrand. Ein kleines Symbol mit Name und Anzahl folgt dem Zeiger auf dem anderen Computer. Lassen Sie über einem Datei-Explorer-Fenster oder dem Desktop los, und die Dateien werden dorthin kopiert. Drücken Sie vor dem Loslassen Esc, um abzubrechen. Die Quelldateien bleiben, wo sie sind, und die Zwischenablage wird nicht angetastet.
+
+![Zwischen zwei Macs: Eine Datei wird aus einem Ordner über die Bildschirmkante gezogen und in einem Ordner auf dem anderen Computer abgelegt; das Original bleibt, wo es ist](/media/drag-file.webp)
 
 Das Ziehen funktioniert in beide Richtungen, zwischen Windows und macOS und zwischen zwei Windows-Computern.
 

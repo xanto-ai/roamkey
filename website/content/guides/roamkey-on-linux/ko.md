@@ -25,6 +25,8 @@ RoamKey는 Linux에서 실행되지만 아직 패키지가 없으므로 소스�
 
 세 시스템 모두의 같은 표는 [OS 지원](/docs/os-support/)에 있습니다.
 
+![가운데 Windows PC에 연결된 키보드와 마우스 하나로 Mac 노트북과 Linux PC까지 제어하는 모습. Linux가 포함된 여러 PC의 배치는 아직 테스트되지 않았습니다](/media/three-systems.webp)
+
 ## Wayland에서
 
 다음 데스크톱을 지원합니다.
@@ -62,6 +64,8 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **로그인 시 시작.** RoamKey는 `~/.config/autostart/`의 파일로 로그인할 때 시작되도록 스스로 등록합니다. 소스 체크아웃의 `target` 디렉터리에서 실행하는 복사본은 등록되지 않습니다.
 - **창 없이.** `roamkey daemon`은 RoamKey를 백그라운드에서 실행합니다. 예를 들어 systemd 사용자 서비스로 쓸 수 있습니다. [명령줄](/docs/command-line/)을 참고하세요.
 - **설정과 로그.** 설정 파일은 `~/.config/roamkey/config.toml`이고 로그는 `~/.local/state/roamkey/`에 있습니다. [설정](/docs/configuration/)을 참고하세요.
+
+![메인 PC 창. 가운데에 Mac이 있고, 그 주위에 연결된 PC 네 대가 있습니다. Windows가 두 대, Linux가 한 대, 또 다른 Mac이 한 대입니다](/media/window-cross.en.webp)
 
 ## 아직 되지 않는 것
 

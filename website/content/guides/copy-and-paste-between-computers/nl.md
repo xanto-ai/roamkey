@@ -32,6 +32,8 @@ Het delen begint zodra een computer verbinding maakt. Je hoeft de aanwijzer er n
 
 Bij het kopiëren wordt alleen de lijst met bestanden aangekondigd. De bestanden zelf worden, versleuteld, verstuurd als je plakt. Dit betekent dat de computer waarvan je hebt gekopieerd op dat moment nog verbonden moet zijn en de bestanden nog moet hebben.
 
+![Twee bestanden die op een Mac zijn gekopieerd, verschijnen na het plakken in een map op een andere Mac](/media/files.en.webp)
+
 - Duurt een download op macOS langer dan 15 seconden, dan plakt RoamKey niet zelf. Het toont een melding en je drukt nogmaals op Command+V.
 - Een download van meer dan 50 MB toont bij het begin een melding.
 - Alleen de gewone plaksneltoets wordt zo afgehandeld. Plakken via een menu werkt zoals gewoonlijk.
@@ -61,6 +63,8 @@ Om ze op de hoofdcomputer te wijzigen:
 1. Open in het venster van de hoofdcomputer het menu op de tegel van de computer en kies **Details…**. Instellingen opent met de rij van die computer uitgeklapt.
 2. Zet de schakelaars uit die je niet wilt.
 
+![De vier deelschakelaars van een verbinding in het venster “Instellingen”: twee voor het klembord en twee voor bestanden, allemaal ingeschakeld](/media/window-sharing.en.webp)
+
 De wijziging werkt meteen en blijft na een herstart behouden. Voor elke richting worden beide computers gecontroleerd, dus een richting is gesloten zodra een van de twee hem heeft uitgezet. Op een bestuurde computer staan de schakelaars voor de hoofdcomputer in **Instellingen**, onder Verbindingen van andere computers.
 
 Als je de tekstschakelaars uitzet, blijft het kopiëren van bestanden aan staan, en omgekeerd. Voor een computer die geen bestanden kan ontvangen, zoals een Linux-computer, zijn **Bestanden verzenden** en **Bestanden ontvangen** grijs.
@@ -71,6 +75,8 @@ Sommige kopieën mogen de computer nooit verlaten.
 
 - Kies in **Instellingen**, onder Privacy van het klembord, **Beheren** en kies de apps waarvan gekopieerde inhoud nooit wordt gedeeld, bijvoorbeeld een wachtwoordbeheerder. RoamKey kijkt welke app op het moment van kopiëren vooraan staat.
 - Op macOS blijven kopieën die een app als verborgen markeert, automatisch buiten beschouwing. De meeste wachtwoordbeheerders markeren hun kopieën zo.
+
+![Het venster “Privacy van het klembord” met twee uitgesloten apps en een keuzelijst om er nog een toe te voegen](/media/window-clipboard-privacy.en.webp)
 
 De lijst wordt per computer bewaard, dus stel haar in op elke computer waarop je wachtwoorden kopieert.
 

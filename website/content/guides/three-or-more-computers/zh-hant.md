@@ -20,6 +20,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 
 你允許的每台電腦，會佔用離主控端最近的空格。第一台落在主控端的右側，第二台在左側，第三台在下方，第四台在上方。之後的會填滿角落，再往外一圈。所以你點選**允許**的順序，決定了最初的排列，而之後你可以更改。
 
+![電腦從一排三台增加到五台，再到圍著主控端的九台；游標越過相鄰螢幕共用的邊，逐台走過](/media/grid-nine.webp)
+
 ## 網格如何運作
 
 - 畫布是由相同大小的格子組成的網格，每台電腦佔一格。
@@ -40,6 +42,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 
 電腦也可以放在上方和下方。放在顯示器底下的筆電，會佔用那台電腦圖塊下方的格子。
 
+![畫布上以格狀排列的九台電腦：主控端在中間，周圍是八台已連線的電腦](/media/window-nine.en.webp)
+
 ## 移動圖塊
 
 - 拖曳一個圖塊並放開。虛線框會顯示它將落在哪裡。主控端的圖塊也可以這樣做。
@@ -56,6 +60,8 @@ related: [docs/arranging-computers, docs/changing-the-host, guides/computers-can
 旁邊沒有圖塊的邊，行為就像一般螢幕的邊緣：游標會停在那裡。
 
 當中間有一台電腦離線時，游標會沿直線越過它，到達下一台在線上的電腦。必須繞過那台離線電腦才能到達的電腦，暫時無法到達。它的圖塊會這樣告訴你。
+
+![一台電腦離線了，排在它後面的那台顯示目前無法到達](/media/window-unreachable.en.webp)
 
 ## 多台電腦的剪貼簿與檔案
 

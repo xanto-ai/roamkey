@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control إعداد مدمج في macOS وiPadOS. وبه تتحكم لوحة مفاتيح جهاز Mac أو ماوسه أو لوحة التتبع فيه في ما يصل إلى جهازي Mac أو iPad قريبين مسجَّل فيهما بحساب Apple نفسه[^uc]. أما RoamKey فبرنامج مستقل يربط أجهزة Mac بأجهزة Windows وLinux ولا يحتاج إلى حساب. Universal Control لمن لديهم أجهزة Mac وiPad فقط. وRoamKey للمكاتب التي يجاور فيها جهاز Mac جهاز Windows أو كمبيوتر Linux، أو التي تتبع فيها أجهزة Mac حسابات مختلفة.
 
+![RoamKey: ينتقل المؤشر من جهاز Mac إلى كمبيوتر Windows، ويُكتب نص هناك بلوحة المفاتيح نفسها، ثم يعود المؤشر](/media/mac-windows.webp)
+
 ## جنبًا إلى جنب
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control إعداد مدمج في macOS وiPadOS. وبه تتحكم ل�
 - **لديك أكثر من ثلاثة أجهزة كمبيوتر.** لا حد في RoamKey لعدد أجهزة الكمبيوتر. تضعها على لوحة ترتيب، في أي جهة، ويمكن للمؤشر أن يعبر عدة منها على التوالي.
 - **لا تريد الاعتماد على Bluetooth.** يحتاج Universal Control إلى تشغيل Bluetooth وWi-Fi وHandoff، مع بقاء الأجهزة ضمن 10 أمتار من بعضها[^uc]. أما RoamKey فيعمل على أي شبكة محلية، سلكية أو Wi-Fi.
 - **تستخدم لوحة مفاتيح Mac مع Windows.** عند تفعيل **استخدام Command كمفتاح Control** لكمبيوتر Windows أو Linux، تصل Command+C وV وA وZ إلى هناك على أنها Ctrl+C وV وA وZ.
+
+![RoamKey: نافذة الكمبيوتر الرئيسي وفي وسطها جهاز Mac وحوله أربعة أجهزة كمبيوتر متصلة: اثنان بنظام Windows وواحد بنظام Linux وجهاز Mac آخر](/media/window-cross.en.webp)
 
 لدى RoamKey حدوده الخاصة: نص الحافظة يتوقف عند 4 KiB في كل نسخة، والصور لا تُزامَن، ويجب تثبيت التطبيق على كل كمبيوتر.
 

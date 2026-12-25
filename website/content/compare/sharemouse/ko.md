@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse는 Free, Standard, Professional 에디션이 있는 Windows와 macOS용 상용 소프트웨어입니다[^shop][^dl]. RoamKey는 에디션이 하나뿐인 macOS, Windows, Linux용 무료 오픈 소스 소프트웨어입니다. ShareMouse는 Windows와 macOS를 쓰면서 더 풍부한 클립보드, 모니터 기능, 메인 PC가 없는 설정을 원하고 그 대가로 유료 에디션을 받아들이는 사람을 위한 것입니다. RoamKey는 업무용과 Linux에서도 항상 켜진 암호화가 있는 무료 프로그램 하나를 원하는 사람을 위한 것입니다.
 
+![RoamKey: PC 세 대에 키보드 세 개와 마우스 세 개. 그중 두 세트가 책상에서 사라지고, 한 세트만으로 세 대 모두를 쓸 수 있습니다](/media/one-desk.webp)
+
 ## 나란히 보기
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ RoamKey에는 메인 PC가 있으므로 먼저 어느 PC에 키보드와 마우�
 4. 책상과 같아질 때까지 타일을 드래그합니다.
 
 나중에 다른 키보드로 작업하려면 그 PC에서 **대신 이 PC를 메인 PC로 설정**을 클릭하세요. 배치는 그대로입니다. [메인 PC 변경](/docs/changing-the-host/)과 [클립보드 동기화](/docs/clipboard-sync/)를 참고하세요. 다른 프로그램은 [개요](/compare/software-kvm-overview/)에 있습니다.
+
+![RoamKey: 제어받는 PC의 창. 메인 PC에 연결되어 있고 ‘연결 해제’와 ‘대신 이 PC를 메인 PC로 설정’ 버튼이 있습니다](/media/window-member.en.webp)
 
 [^home]: ShareMouse 웹사이트, 홈 페이지, <https://www.sharemouse.com/>.
 [^shop]: ShareMouse 웹사이트, 에디션 표가 있는 상점 페이지, <https://www.sharemouse.com/shop/>.

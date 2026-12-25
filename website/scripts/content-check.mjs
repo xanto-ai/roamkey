@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The publishing check: reads the articles and data files in website/content
 // (or the directory named by ROAMKEY_CONTENT_DIR) and applies the rules of
-// specs/010-content-publishing/contracts/content-contract.md, section 7.
+// specs/010-content-publishing/contracts/content-contract.md, section 7, and
+// of specs/014-article-media/contracts/media-contract.md, section 4 (K13).
 //
 //   node website/scripts/content-check.mjs          print every problem
 //   node website/scripts/content-check.mjs --json   the same as JSON
@@ -10,7 +11,7 @@
 //
 //   content-check: <rule> <file>[:<line>] <what is wrong>
 //
-// Rules K01 to K12 are errors: with one of them the script ends with status 1
+// Rules K01 to K13 are errors: with one of them the script ends with status 1
 // and nothing may be published. W01 and W02 are hints and do not stop
 // anything. scripts/check.mjs runs this check before it looks at the build, so
 // scripts/deploy.sh cannot get past it.
@@ -31,7 +32,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
-import { LANGUAGE_CODES, SECTIONS, contentDir } from '../src/data/content-dir.mjs';
+import { LANGUAGE_CODES, SECTIONS, contentDir, mediaRegistry } from '../src/data/content-dir.mjs';
 import { FOOTNOTE_HEADING_ID, MARKDOWN_FEATURES, anchorsFor, hasMarker, linkKind } from '../src/markdown/plugins.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -87,6 +88,15 @@ const SHINGLE_MIN = 20;
 
 const REVIEW_DAYS = 90;
 const NOT_VERIFIED = /\bNot verified\b/;
+
+/** An article with more words than this needs two pictures, in different sections (media-contract.md, section 4). */
+const PICTURE_WORDS = 1000;
+/** The first picture comes within this share of the text. */
+const FIRST_PICTURE = 1 / 3;
+/** Bytes a file may have: a still window, and an animation. */
+const PICTURE_BYTES = { still: 120 * 1024, animated: 1_400_000 };
+/** Which files a picture has, by its "languages" in media.json: the part of the file name after the picture's. */
+const PICTURE_SETS = { all: LANGUAGE_CODES.map((code) => `.${code}`), 'en-zh': ['.en', '.zh'], none: [''] };
 
 // ----------------------------------------------------------------- Markdown
 
@@ -269,11 +279,18 @@ export function forbiddenPatterns(cwd = repo) {
   }
 }
 
+/** The original of a picture file of the articles, which sync-media copies to public/media; null when there is none. */
+export function mediaSource(name) {
+  const places = [join(website, 'media', 'windows', name), join(repo, 'docs', 'assets', 'tour', name)];
+  return places.find((place) => existsSync(place) && statSync(place).isFile()) ?? null;
+}
+
 /** True when a `/media/…` address names a picture the site has (or will have after sync-media). */
 export function mediaExists(url) {
   const name = decodeURIComponent(url.slice('/media/'.length));
   if (!name || name.includes('..')) return false;
-  const places = [join(website, 'public', 'media', name), join(repo, 'docs', 'assets', 'tour', name)];
+  if (mediaSource(name)) return true;
+  const places = [join(website, 'public', 'media', name)];
   if (name === 'roamkey-512.png') places.push(join(repo, 'assets', 'icons', 'png', name));
   if (name.startsWith('wallpapers/')) places.push(join(repo, 'docs', 'tour', name));
   return places.some((place) => existsSync(place) && statSync(place).isFile());
@@ -306,6 +323,7 @@ export function articleHash(article) {
  *   today       YYYY-MM-DD, default the current day on this machine
  *   forbidden   regular expressions (as text) for private data
  *   mediaExists (url) => boolean
+ *   mediaSource (file name) => the path of the original of a picture, or null
  */
 export function loadContent(dir, options = {}) {
   const broken = [];
@@ -345,6 +363,8 @@ export function loadContent(dir, options = {}) {
   }
 
   const facts = readJson(join(dir, 'facts.json'), null, broken);
+  const media = { file: mediaRegistry(dir, website), broken: [] };
+  media.data = readJson(media.file, null, media.broken);
   return {
     dir,
     articles,
@@ -355,10 +375,12 @@ export function loadContent(dir, options = {}) {
     redirects: readJson(join(dir, 'redirects.json'), [], broken),
     published: readJson(join(dir, 'published.json'), { articles: {}, pendingNotify: [] }, broken),
     topics: readJson(join(dir, 'topics.json'), [], broken),
+    media,
     release: options.release ?? JSON.parse(readFileSync(join(website, 'src', 'data', 'release.json'), 'utf8')),
     today: options.today ?? localDay(),
     forbidden: options.forbidden ?? forbiddenPatterns(),
     mediaExists: options.mediaExists ?? mediaExists,
+    mediaSource: options.mediaSource ?? mediaSource,
     errors: [],
     warnings: [],
   };
@@ -511,6 +533,9 @@ export function k01Fields(ctx) {
       seen.add(topic?.id);
       if (!['pending', 'published', 'dropped'].includes(topic?.status)) fail(ctx, rule, topicsFile, null, `${name}: status must be pending, published or dropped`);
       if (topic?.section !== undefined && !SECTIONS.includes(topic.section)) fail(ctx, rule, topicsFile, null, `${name}: "${topic.section}" is not a section`);
+      if (topic?.needsPicture !== undefined && (typeof topic.needsPicture !== 'string' || !topic.needsPicture.trim())) {
+        fail(ctx, rule, topicsFile, null, `${name}: needsPicture must say which picture is missing; remove the field when it is there`);
+      }
       if (topic?.status === 'published' && !ctx.articles.some((article) => article.id === topic.article)) {
         fail(ctx, rule, topicsFile, null, `${name} is marked published, but its article "${topic.article ?? ''}" does not exist`);
       }
@@ -756,8 +781,8 @@ export function k05Alt(ctx) {
         for (const image of inlines(block, file.parsed).images) {
           if (!image.alt.trim()) fail(ctx, rule, file.path, image.line, `picture "${image.url}" has no description (write it between the square brackets)`);
           if (file !== originalOf(article)) continue;
-          if (!image.url.startsWith('/media/')) fail(ctx, rule, file.path, image.line, `picture "${image.url}" is not one of the demo pictures under /media/`);
-          else if (!ctx.mediaExists(image.url)) fail(ctx, rule, file.path, image.line, `picture "${image.url}" does not exist (see docs/assets/tour)`);
+          if (!image.url.startsWith('/media/')) fail(ctx, rule, file.path, image.line, `picture "${image.url}" is not one of the site's pictures under /media/`);
+          else if (!ctx.mediaExists(image.url)) fail(ctx, rule, file.path, image.line, `picture "${image.url}" does not exist (website/content/media.json lists the pictures there are)`);
         }
       }
     }
@@ -1113,6 +1138,138 @@ export function k12Slug(ctx) {
   }
 }
 
+// -------------------------------------------------------------- K13 pictures
+
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const isImage = (node) => node.type === 'image' || node.type === 'imageReference';
+const INLINE = new Set(['paragraph', 'heading', 'emphasis', 'strong', 'delete', 'link', 'linkReference']);
+
+/** The text a picture is measured against: headings, paragraphs, lists and tables; no code blocks, footnotes or descriptions of pictures. */
+function readingText(node) {
+  if (node.type === 'text' || node.type === 'inlineCode') return node.value;
+  if (node.type === 'break') return ' ';
+  if (['code', 'html', 'yaml', 'footnoteDefinition'].includes(node.type)) return '';
+  return (node.children ?? []).map(readingText).join(INLINE.has(node.type) ? '' : '\n');
+}
+export const wordsIn = (node) => readingText(node).split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+/** The fields of an entry of media.json (media-contract.md, section 2), each with the test it must pass and what to say when it does not. */
+const PICTURE_FIELDS = {
+  name: [(v) => typeof v === 'string' && SLUG.test(v), 'must be lower-case letters, digits and single hyphens'],
+  address: [isText, 'must be the address the articles write'],
+  kind: [(v) => v === 'window' || v === 'drawing', 'must be "window" (the real window) or "drawing"'],
+  animated: [(v) => typeof v === 'boolean', 'must be true or false'],
+  languages: [(v) => typeof v === 'string' && Object.hasOwn(PICTURE_SETS, v), `must be ${Object.keys(PICTURE_SETS).map((set) => `"${set}"`).join(', ')}`],
+  scale: [(v) => typeof v === 'number' && v > 0, 'must be a number: pixels of the file per pixel on the page'],
+  shows: [isText, 'must say what the picture shows'],
+  topics: [(v) => Array.isArray(v) && v.length > 0 && v.every(isText), 'must be a list of the subjects the picture fits'],
+  product: [(v) => typeof v === 'string' && VERSION.test(v), 'must be a version such as 0.19.0'],
+  made: [(v) => typeof v === 'string' && DAY.test(v), 'must be a day written as YYYY-MM-DD'],
+  source: [isText, 'must say how the picture was made'],
+  license: [isText, 'must name the license'],
+};
+
+/** Checks the registry itself and returns its entries by address, or null when it cannot be read. */
+function pictureRegistry(ctx, rule) {
+  const { file, data, broken } = ctx.media;
+  for (const { message } of broken) fail(ctx, rule, file, null, message);
+  if (broken.length) return null;
+  if (!Array.isArray(data?.pictures)) {
+    fail(ctx, rule, file, null, data === null ? 'is missing: the pictures of the articles cannot be recognised' : 'must be { "pictures": [..] }');
+    return null;
+  }
+  const versions = new Set([ctx.release.version, ...(Array.isArray(ctx.facts?.versions) ? ctx.facts.versions : [])]);
+  const names = new Set();
+  const byAddress = new Map();
+  data.pictures.forEach((entry, index) => {
+    const bad = (message) => fail(ctx, rule, file, null, `${isText(entry?.name) ? `picture "${entry.name}"` : `entry ${index + 1}`}: ${message}`);
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return bad('must be an object');
+    if (isText(entry.address)) byAddress.set(entry.address, entry);
+    const wrong = new Set();
+    for (const [name, [good, message]] of Object.entries(PICTURE_FIELDS)) {
+      if (entry[name] !== undefined && good(entry[name])) continue;
+      wrong.add(name);
+      bad(entry[name] === undefined ? `field "${name}" is missing` : `${name}: ${message}`);
+    }
+    for (const name of Object.keys(entry)) if (!PICTURE_FIELDS[name]) bad(`unknown field "${name}"`);
+    if (!wrong.has('product') && !versions.has(entry.product)) bad(`product: ${entry.product} is not a public version (public: ${[...versions].join(', ')})`);
+    if (names.has(entry.name)) bad('is listed twice');
+    names.add(entry.name);
+    if (['name', 'languages', 'animated'].some((name) => wrong.has(name))) return;
+
+    const sets = PICTURE_SETS[entry.languages];
+    const address = `/media/${entry.name}${sets[0]}.webp`;
+    if (entry.address !== address) bad(`address: must be "${address}"`);
+    // Every language has a file of its own for the stills of the window only.
+    if (entry.languages === 'all' && (entry.kind !== 'window' || entry.animated || !entry.name.startsWith('window-'))) {
+      bad('languages "all" is for stills of the window, with a name that starts with "window-"');
+    }
+    const files = sets.flatMap((set) => [`${entry.name}${set}.webp`, ...(entry.animated ? [`${entry.name}${set}.jpg`] : [])]);
+    const missing = files.filter((name) => !ctx.mediaSource(name));
+    if (missing.length) {
+      bad(`${missing.length} of its ${files.length} files ${missing.length === 1 ? 'is' : 'are'} missing in ${entry.languages === 'all' ? 'website/media/windows' : 'docs/assets/tour'}: ${missing.join(', ')}`);
+    }
+    const most = PICTURE_BYTES[entry.animated ? 'animated' : 'still'];
+    for (const name of files.filter((other) => other.endsWith('.webp') && !missing.includes(other))) {
+      const { size } = statSync(ctx.mediaSource(name));
+      if (size > most) bad(`${name} is ${size} bytes; ${entry.animated ? 'an animation' : 'a still picture'} may have ${most} at most`);
+    }
+  });
+  return byAddress;
+}
+
+export function k13Pictures(ctx) {
+  const rule = 'K13-pictures';
+  const registry = pictureRegistry(ctx, rule);
+  if (!registry) return;
+  for (const article of ctx.articles) {
+    // A translation has the same pictures in the same places (K03).
+    const original = originalOf(article);
+    if (!original) continue;
+    const bad = (line, message) => fail(ctx, rule, original.path, line, message);
+
+    let words = 0;
+    let section = 0;
+    const pictures = [];
+    for (const block of original.parsed.blocks) {
+      if (block.type === 'heading') section += 1;
+      const alone = block.type === 'paragraph' && block.children.length === 1 && isImage(block.children[0]);
+      for (const { url, line } of inlines(block, original.parsed).images) {
+        const entry = registry.get(url);
+        if (!entry) bad(line, `picture "${url}" is not in media.json; choose one of the addresses listed there`);
+        if (!alone) bad(line, `picture "${url}" must stand in a paragraph of its own, outside lists and tables: only there it gets its caption`);
+        if (pictures.some((other) => other.url === url)) bad(line, `picture "${url}" is shown a second time; use a picture once in an article`);
+        pictures.push({ url, line, entry, section, before: words });
+      }
+      words += wordsIn(block);
+    }
+
+    if (pictures.length === 0) {
+      bad(null, `has no picture; ${article.section === 'compare' ? 'a comparison shows at least 1 picture of the real window and 1 animation' : 'every article shows at least 1'} (choose from media.json by "shows" and "topics")`);
+      continue;
+    }
+    // Words are counted in English originals only: other scripts do not all put spaces between them.
+    if (englishOriginal(article)) {
+      const [first] = pictures;
+      if (words > PICTURE_WORDS && new Set(pictures.map((picture) => picture.section)).size < 2) {
+        bad(null, `has ${words} words and ${pictures.length === 1 ? 'only 1 picture' : `its ${pictures.length} pictures in one section`}; more than ${PICTURE_WORDS} words need at least 2 pictures, in different sections`);
+      }
+      if (first.before > words * FIRST_PICTURE) {
+        bad(first.line, `the first picture comes after ${first.before} of ${words} words; it must come within the first third (after ${Math.floor(words * FIRST_PICTURE)} at most)`);
+      }
+    }
+    if (article.section === 'compare') {
+      const windows = pictures.filter(({ entry }) => entry?.kind === 'window');
+      const moving = pictures.filter(({ entry }) => entry?.animated);
+      if (windows.length === 0) bad(null, 'a comparison needs at least 1 picture of the real window (kind "window" in media.json)');
+      if (moving.length === 0) bad(null, 'a comparison needs at least 1 animation (animated true in media.json)');
+      if (windows.length && moving.length && new Set([...windows, ...moving].map(({ url }) => url)).size < 2) {
+        bad(windows[0].line, `a comparison needs a picture of the real window and an animation; "${windows[0].url}" cannot count as both`);
+      }
+    }
+  }
+}
+
 // --------------------------------------------------------------------- hints
 
 export function w01Product(ctx) {
@@ -1162,6 +1319,7 @@ export const rules = {
   'K10-wording': k10Wording,
   'K11-private': k11Private,
   'K12-slug': k12Slug,
+  'K13-pictures': k13Pictures,
   'W01-product': w01Product,
   'W02-review': w02Review,
 };

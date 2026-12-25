@@ -20,6 +20,8 @@ macOS veya Windows yükleyicisini [indirme sayfasından](/download/) edinin ve �
 3. Uygulamayı başlatın. Sürüm derlemeleri bir Developer ID ile imzalanır ve Apple tarafından noter onayından geçirilir (notarized); bu yüzden macOS uygulamayı, kimliği belirsiz geliştiricilerin uygulamaları için gösterdiği uyarı olmadan açar.
 4. RoamKey’in ihtiyaç duyduğu sistem izinlerini verin. Erişilebilirlik izni henüz verilmemişse bir **RoamKey’i ayarla** penceresi açılır. Pencere Erişilebilirlik ve Giriş İzleme izinlerini geçerli durumlarıyla ve her biri için bir **Ayarları aç** düğmesiyle listeler; düğme Sistem Ayarları’nın ilgili bölmesine götürür. Pencere kendiliğinden yenilenir ve her şeye izin verildiğinde RoamKey kendiliğinden yeniden başlar.
 
+![Bir Mac’te RoamKey’in istediği iki izni gösteren kurulum penceresi, “Erişilebilirlik” ve “Giriş İzleme”, ikisine de henüz izin verilmedi](/media/window-permissions.en.webp)
+
 İzinler hakkında:
 
 - Erişilebilirlik açıksa ama Giriş İzleme yaklaşık on saniye sonra hâlâ “İzin verilmedi” yazıyorsa pencere bir **RoamKey’i yeniden başlat** düğmesi sunar. RoamKey’in çalışması için tek başına Erişilebilirlik yeterlidir.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey oturum açtığınızda arka planda başlar; bu yüzden yalnızca denetlenen bir bilgisayar, yeniden başlatmadan sonra kimse uygulamayı açmadan hazırdır. `--hidden` ile başlar: ana pencere yoktur, yalnızca menü çubuğu veya tepsi simgesi vardır. macOS’ta bir sistem izni eksikse **RoamKey’i ayarla** penceresi yine görünür.
 
 Varsayılan olarak açıktır. Ayarlar penceresinin Genel bölümündeki **Oturum açılışında başlat** ile ya da `config.toml` içindeki `launch_at_login = false` ile kapatın. Arka plan hizmeti her başlangıçta oturum açma öğesini ayar ve geçerli program yoluyla karşılaştırır ve uygulama taşındıysa öğeyi düzeltir.
+
+![Ayarlar penceresinin “Genel” grubu: dil, bilgisayar adı ve bağlantı noktası, sertifika parmak izi ve “Oturum açılışında başlat”](/media/window-general.en.webp)
 
 | Sistem | Oturum açma öğesi nerede |
 | --- | --- |

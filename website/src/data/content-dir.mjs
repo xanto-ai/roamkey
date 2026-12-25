@@ -8,6 +8,7 @@
 // (content.config.ts, data/content.ts) and every script under scripts/ ask
 // this one function.
 
+import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 
 /** The five sections, in the order menus and lists show them. */
@@ -27,4 +28,15 @@ export function contentDir(website, env = process.env) {
   const chosen = env.ROAMKEY_CONTENT_DIR;
   if (!chosen) return join(website, 'content');
   return isAbsolute(chosen) ? chosen : resolve(website, '..', chosen);
+}
+
+/**
+ * The registry of the pictures articles may show, media.json: that of the
+ * content directory, or the repository's own when the directory has none.
+ * @param {string} dir      the content directory
+ * @param {string} website  absolute path of the website/ directory
+ */
+export function mediaRegistry(dir, website) {
+  const own = join(dir, 'media.json');
+  return existsSync(own) ? own : join(website, 'content', 'media.json');
 }

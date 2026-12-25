@@ -33,6 +33,8 @@ Pobieranie powyżej 50 MB pokazuje powiadomienie na początku. Błędy też poka
 
 Kopiowaniem plików i przeciąganiem ich przez krawędź ekranu rządzą dwa przełączniki dla każdej pary komputerów: **Wysyłaj pliki** (`file_send`) i **Odbieraj pliki** (`file_receive`). Są niezależne od przełączników dla tekstu ze schowka; zobacz [Jeden przełącznik na każdy kierunek](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Cztery przełączniki udostępniania połączenia w oknie Ustawień: dwa dla schowka i dwa dla plików, wszystkie włączone](/media/window-sharing.en.webp)
+
 Pliki idą tą samą drogą co tekst. Dotyczy to też komputera głównego, który przekazuje dane między dwoma sterowanymi komputerami.
 
 ## Jak działa przesyłanie
@@ -57,6 +59,8 @@ Jeśli przeciągniesz pliki w stronę komputera, który nie może ich przyjąć,
 Kopiowanie i przeciąganie plików w Windows to nowa funkcja i wymaga dalszych testów. Spodziewaj się niedoróbek i [zgłoś, co znajdziesz](https://github.com/xanto-ai/roamkey/issues).
 
 W Windows zaznacz pliki lub foldery w Eksploratorze plików albo na pulpicie, przytrzymaj lewy przycisk i przejdź przez skonfigurowaną krawędź ekranu. Mała ikona z nazwą i liczbą plików podąża za wskaźnikiem na drugim komputerze. Puść nad oknem Eksploratora plików lub nad pulpitem, a pliki zostaną tam skopiowane. Naciśnij Esc przed puszczeniem, aby anulować. Pliki źródłowe zostają tam, gdzie były, a schowek nie jest ruszany.
+
+![Między dwoma komputerami Mac: plik jest przeciągany z folderu przez krawędź ekranu i upuszczany w folderze na drugim komputerze; oryginał zostaje tam, gdzie był](/media/drag-file.webp)
 
 Przeciąganie działa w obu kierunkach, między Windows a macOS i między dwoma komputerami z Windows.
 

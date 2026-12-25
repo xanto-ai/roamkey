@@ -33,6 +33,8 @@ A download over 50 MB shows a notification when it starts. Failures also show a 
 
 Copying files and dragging them across the screen edge are governed by two switches for each pair of computers: **Send files** (`file_send`) and **Receive files** (`file_receive`). They are independent of the switches for clipboard text; see [One switch for each direction](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![The four sharing switches of a connection in the Settings window: two for the clipboard and two for files, all turned on](/media/window-sharing.en.webp)
+
 Files take the same route as text. This includes a host that relays between two controlled computers.
 
 ## How the transfer works
@@ -57,6 +59,8 @@ If you drag files towards a peer that cannot take them, you get a notification (
 Copying and dragging files on Windows is new and needs more testing. Expect rough edges, and please [report what you find](https://github.com/xanto-ai/roamkey/issues).
 
 On Windows, select files or folders in File Explorer or on the desktop, hold the left button and cross the configured screen edge. A small icon with the name and count follows the pointer on the other computer. Let go over a File Explorer window or the desktop and the files are copied there. Press Esc before letting go to cancel. The source files stay where they are, and the clipboard is not touched.
+
+![Between two Macs: a file is dragged from a folder across the edge of the screen and dropped into a folder on the other computer; the original stays where it is](/media/drag-file.webp)
 
 Dragging works in both directions, between Windows and macOS and between two Windows computers.
 

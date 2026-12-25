@@ -25,6 +25,8 @@ RoamKey fonctionne sous macOS, Windows et Linux. macOS et Windows ont des instal
 
 La synchronisation du presse-papiers couvre le texte brut jusqu’à 4 Kio par copie, et les fichiers. Les images et le texte enrichi ne sont pas synchronisés.
 
+![Un seul clavier et une seule souris, branchés sur l’ordinateur Windows au milieu, contrôlent aussi un Mac portable et un ordinateur Linux ; une disposition de plusieurs ordinateurs avec Linux n’a pas encore été testée](/media/three-systems.webp)
+
 ## Systèmes et bureaux pris en charge
 
 - **macOS** : l’installateur exige Apple silicon et macOS 15 ou ultérieur. Sur un Mac Intel, compilez RoamKey depuis les sources.

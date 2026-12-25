@@ -89,6 +89,8 @@ file_receive = true
 
 `position` puede ser `left`, `right`, `top` o `bottom`.
 
+![En config.toml, position indica a qué lado del equipo principal está un equipo: con "left" en lugar de "right", su ficha está al otro lado](/media/config-file.webp)
+
 Los símbolos de tecla de `release_bind` se llaman como en [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Es probable que estos nombres cambien.
 
 ## Claves que escribe RoamKey por sí mismo
@@ -120,6 +122,8 @@ Las mismas cuatro claves existen en cada entrada `[authorized_fingerprints."<fin
 - **Archivos escritos a mano.** Una clave de portapapeles ausente cuenta como desactivada. Una clave de archivos ausente sigue a la clave de portapapeles de la misma entrada: `file_send` sigue a `clipboard_send`, y `file_receive` sigue a `clipboard_receive`. La primera vez que RoamKey guarda el archivo escribe explícitamente las dos claves de archivos, con true o false, así que desde entonces las claves de archivos son independientes. La forma corta `"<fingerprint>" = "name"` de `authorized_fingerprints` tiene todos los interruptores desactivados.
 
 Desactivar un interruptor surte efecto al instante y se conserva tras los reinicios.
+
+![Los cuatro interruptores de uso compartido de una conexión en la ventana “Configuración”: dos para el portapapeles y dos para los archivos, todos activados](/media/window-sharing.en.webp)
 
 ## Comando como Control en un Mac
 

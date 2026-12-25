@@ -16,6 +16,8 @@ Um KVM por software é um programa que faz um teclado e um mouse funcionarem em 
 
 KVM vem de keyboard, video and mouse (teclado, vídeo e mouse). Um comutador KVM de hardware costuma ser uma caixa sobre a mesa. Um teclado, um mouse e um monitor são ligados a ela, e cabos vão da caixa a cada computador. Um botão na caixa, ou uma combinação de teclas, escolhe o computador ao qual os três estão ligados naquele momento. Os computadores não sabem uns dos outros, e normalmente nenhum programa precisa ser instalado neles.
 
+![Com um switch KVM, o toque em um botão traz o outro computador para a tela compartilhada; com um KVM de software, os dois computadores mantêm as próprias telas e o cursor cruza a borda entre elas](/media/switch-box.webp)
+
 Um KVM por software empresta o nome, mas trata apenas duas das três letras. Ele compartilha o teclado e o mouse. Ele não leva o sinal de vídeo.
 
 ## Como um KVM por software funciona
@@ -27,7 +29,7 @@ O RoamKey é um KVM por software, então serve de exemplo aqui.
 3. O computador principal lê o que você digita e como você move o mouse. Enquanto o cursor está em outro computador, o computador principal envia essa entrada a esse computador pela rede local, e o RoamKey ali a reproduz.
 4. Você informa ao computador principal onde os computadores ficam na sua mesa organizando blocos na janela dele. Onde dois blocos compartilham uma borda, o cursor passa de uma tela para a outra.
 
-![Um cursor sai do Mac do meio, entra no computador Windows à direita, onde um texto é digitado, e depois volta ao MacBook à esquerda, tudo com um só teclado e um só mouse](/media/hero.en.webp)
+![Um cursor sai do Mac do meio, entra no computador Windows à direita, onde um texto é digitado, e depois segue até o MacBook à esquerda, tudo com um só teclado e um só mouse](/media/hero.en.webp)
 
 Nada é comutado. Todas as telas continuam ligadas, e o teclado acompanha o cursor. Os passos estão em [Primeiros passos](/docs/getting-started/).
 

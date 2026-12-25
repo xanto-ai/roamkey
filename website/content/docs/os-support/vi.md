@@ -25,6 +25,8 @@ RoamKey chạy trên macOS, Windows và Linux. macOS và Windows có bộ cài; 
 
 Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 4 KiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.
 
+![Một bộ bàn phím và chuột gắn vào máy tính Windows ở giữa điều khiển cả một chiếc Mac xách tay và một máy tính Linux; cách sắp xếp nhiều máy tính có Linux chưa được thử nghiệm](/media/three-systems.webp)
+
 ## Hệ điều hành và desktop được hỗ trợ
 
 - **macOS**: bộ cài cần chip Apple và macOS 15 trở lên. Trên Mac dùng chip Intel, hãy dựng RoamKey từ mã nguồn.

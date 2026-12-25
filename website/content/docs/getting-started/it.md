@@ -17,6 +17,8 @@ Apri RoamKey su ogni computer. Sul computer con la tastiera e il mouse, fai clic
 
 Installa RoamKey su ogni computer; vedi [Installare RoamKey](/docs/installation/). I computer devono trovarsi nella stessa rete locale. Usa RoamKey solo su una rete di cui ti fidi; i motivi sono in [Come RoamKey cifra la connessione](/docs/encryption/).
 
+![La finestra di RoamKey prima che sia connesso qualcosa: il nome e l’indirizzo del computer e il pulsante “Usa come computer principale”](/media/window-home.en.webp)
+
 ## Configurare il computer principale e connettere gli altri computer
 
 1. Apri RoamKey su ogni computer. Ognuno mostra la stessa piccola finestra: il nome del computer, il suo indirizzo sulla rete locale, un pulsante **Usa come computer principale** e il suggerimento “Il computer principale è quello con la tastiera e il mouse”. La riga di stato dice “In attesa di un computer principale…”.
@@ -26,7 +28,7 @@ Installa RoamKey su ogni computer; vedi [Installare RoamKey](/docs/installation/
 5. Trascina i riquadri in modo che corrispondano a come i computer sono disposti sulla tua scrivania.
 6. Sposta il puntatore oltre il bordo dello schermo in cui il riquadro di un computer tocca il riquadro di questo computer. Ora la tastiera e il mouse controllano quel computer. Puoi continuare: un riquadro oltre quello si raggiunge superando a sua volta il bordo di quel computer.
 
-![Clic su Usa come computer principale, poi su Consenti per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
 
 I passi 3 e 4 sono descritti nel dettaglio in [Aggiungere un computer](/docs/adding-a-computer/), il passo 5 in [Disporre i computer](/docs/arranging-computers/). Un computer che appartiene già a un altro computer principale, o che chiede prima, si comporta in modo diverso; vedi [Chi può controllare un computer](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Ogni computer si trova in uno solo di tre stati.
 | In attesa | La schermata iniziale con **Usa come computer principale** | Non viene condiviso nulla. Il computer può essere trovato da un computer principale. |
 | Computer principale | Una finestra più grande con l’area di disposizione (un riquadro per computer), sotto una sezione **Nuovi computer trovati** per i computer che aspettano il tuo **Consenti**, **Cerca** e **Lascia il ruolo di computer principale** | La tastiera e il mouse sono collegati qui. Solo la tastiera e il mouse del computer principale possono passare agli altri computer. Il computer principale tiene aperta una connessione con ogni computer abilitato, quindi ogni riquadro mostra se è connesso. Un computer che non è ancora stato consentito non è connesso. |
 | Controllato | “Connesso al computer principale”, il nome del computer principale, **Rendi questo il computer principale** e **Disconnetti** | Un computer principale controlla questo computer; tastiera, mouse, appunti e file sono condivisi. La tastiera e il mouse di questo computer comandano solo questo computer. |
+
+![La finestra di un computer controllato: connesso al suo computer principale, con i pulsanti “Disconnetti” e “Rendi questo il computer principale”](/media/window-member.en.webp)
 
 Per passare il ruolo di computer principale a un computer controllato, vedi [Rendere un altro computer il computer principale](/docs/changing-the-host/).
 

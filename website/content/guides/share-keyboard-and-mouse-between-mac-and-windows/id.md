@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Instal RoamKey di kedua komputer dan buka di keduanya. Di komputer yang memiliki keyboard dan mouse, klik **Jadikan ini komputer utama**. Saat komputer lain muncul, klik **Izinkan**. Lalu dorong kursor melewati tepi layar: kursor berlanjut di komputer lain, dan keyboard mengikuti. RoamKey gratis.
 
+![Kursor berpindah dari Mac ke komputer Windows, teks diketik di sana dengan keyboard yang sama, lalu kursor kembali](/media/mac-windows.webp)
+
 ## Yang Anda perlukan
 
 - Mac dengan Apple silicon dan macOS 15 atau lebih baru. Di Mac Intel, RoamKey harus dibuild dari kode sumber; lihat [Build dari kode sumber](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Instal RoamKey di kedua komputer dan buka di keduanya. Di komputer yang memiliki
 2. Buka file itu dan seret RoamKey ke Applications.
 3. Mulai RoamKey. Aplikasi ini ditandatangani dengan Developer ID dan dinotarisasi oleh Apple.
 4. Jendela **Siapkan RoamKey** mencantumkan dua izin, Aksesibilitas dan Pengawasan Input, masing-masing dengan tombol **Buka Pengaturan Sistem**. Izinkan keduanya di Pengaturan Sistem. RoamKey memulai ulang sendiri setelah izin diberikan. Aksesibilitas saja sudah cukup agar RoamKey berfungsi.
+
+![Jendela penyiapan di Mac dengan dua izin yang diminta RoamKey, “Aksesibilitas” dan “Pengawasan Input”, keduanya belum diizinkan](/media/window-permissions.en.webp)
 
 RoamKey berjalan di bilah menu dan tidak memiliki ikon di Dock. Gunakan item bilah menu untuk membuka jendelanya.
 
@@ -47,13 +51,15 @@ Komputer utama adalah komputer dengan keyboard dan mouse. Mac maupun PC Windows 
 
 Komputer lain muncul di jendela komputer utama di bawah **Komputer baru ditemukan**. Anda tidak mengetik alamat. Klik **Izinkan**. Komputer utama terhubung ke komputer itu dan menaruh ubinnya di kanvas di sebelah ubin komputer utama. Mulai sekarang komputer itu tersambung sendiri, dan Anda tidak ditanya lagi.
 
-![Mengklik Jadikan ini komputer utama, lalu Izinkan pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
 
 Izinkan hanya komputer yang Anda kenali. Komputer yang Anda izinkan menerima input keyboard dan mouse Anda serta berbagi papan klip dan file dengan komputer utama.
 
 ## Langkah 5: Taruh ubin di sisi yang benar
 
 Komputer pertama yang Anda izinkan mendarat di sebelah kanan komputer utama. Jika komputer lain berada di sebelah kiri meja Anda, seret ubinnya ke kiri ubin komputer utama lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Perubahan langsung berlaku dan disimpan.
+
+![Menyeret ubin sebuah komputer ke sisi lain di kanvas; garis putus-putus menunjukkan tempat ubin akan mendarat](/media/arrange.en.webp)
 
 ## Langkah 6: Menyeberang
 

@@ -33,6 +33,8 @@ Cada sentido se controla por separado, y los dos extremos deben permitirlo para 
 
 Con `clipboard_send` activado, lo que copias en este equipo va a ese otro equipo. Con `clipboard_receive` activado, el texto del portapapeles de ese otro equipo se aplica al portapapeles de este equipo.
 
+![Cada dirección del portapapeles tiene su propio interruptor: con uno de ellos desactivado, las copias dejan de ir en esa dirección y siguen llegando en la otra](/media/clipboard-direction.webp)
+
 Los archivos tienen su propio par de interruptores, `file_send` y `file_receive`, en los mismos dos lugares. El texto se rige por las claves `clipboard_*` y los archivos por las claves `file_*`, así que desactivar los archivos deja funcionando la sincronización del texto, y al revés. Se comprueban los dos extremos en cada sentido.
 
 En un `config.toml` escrito a mano, una clave de portapapeles ausente cuenta como desactivada, y una clave de archivos ausente sigue a la clave del portapapeles. Los valores predeterminados de las conexiones nuevas están en [Valores predeterminados de uso compartido](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ El controlador aplica el texto y lo reenvía a sus demás equipos de portapapele
 Una lista de exclusión marca las aplicaciones cuyo contenido del portapapeles nunca debe reenviarse, como los gestores de contraseñas, los editores sensibles o Mensajes de Apple. RoamKey comprueba qué aplicación está en primer plano en el momento de la copia.
 
 En la ventana de configuración, abre **Privacidad del portapapeles → Administrar**. Tiene un selector con búsqueda de las aplicaciones que se están ejecutando en este equipo, con nombre e icono, y una lista de las aplicaciones excluidas ahora, cada una de las cuales se puede quitar con un clic.
+
+![La ventana “Privacidad del portapapeles” con dos aplicaciones excluidas y un selector para añadir otra](/media/window-clipboard-privacy.en.webp)
 
 En `config.toml` la lista es `clipboard_suppress_apps`, con una ranura por sistema:
 

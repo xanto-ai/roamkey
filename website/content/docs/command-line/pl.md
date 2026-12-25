@@ -29,6 +29,8 @@ Podaj `cli` jako argument, aby przejść do interfejsu wiersza poleceń. Aby wy�
 roamkey cli help
 ```
 
+![Trzy polecenia wpisane w terminalu: roamkey cli help, roamkey firewall i roamkey daemon](/media/terminal-commands.webp)
+
 Aby dowiedzieć się, jak użyć konkretnego polecenia:
 
 ```sh

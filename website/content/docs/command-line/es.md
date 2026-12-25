@@ -29,6 +29,8 @@ Pasa `cli` como argumento para acceder a la interfaz de línea de comandos. Para
 roamkey cli help
 ```
 
+![Tres comandos escritos en una terminal: roamkey cli help, roamkey firewall y roamkey daemon](/media/terminal-commands.webp)
+
 Para ver cómo se usa un comando concreto:
 
 ```sh

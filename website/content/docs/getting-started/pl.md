@@ -17,6 +17,8 @@ Otwórz RoamKey na każdym komputerze. Na komputerze, który ma klawiaturę i my
 
 Zainstaluj RoamKey na każdym komputerze; zobacz [Instalacja RoamKey](/docs/installation/). Komputery muszą być w tej samej sieci lokalnej. Używaj RoamKey tylko w sieci, której ufasz; powody opisano w [Jak RoamKey szyfruje połączenie](/docs/encryption/).
 
+![Okno RoamKey, zanim cokolwiek zostanie połączone: nazwa i adres komputera oraz przycisk „Ustaw jako komputer główny”](/media/window-home.en.webp)
+
 ## Ustaw komputer główny i połącz pozostałe komputery
 
 1. Otwórz RoamKey na każdym komputerze. Każdy pokazuje to samo małe okno: nazwę komputera, jego adres w sieci lokalnej, przycisk **Ustaw jako komputer główny** i podpowiedź „Komputer główny to ten, do którego podłączono klawiaturę i mysz”. Wiersz stanu mówi „Oczekiwanie na komputer główny…”.
@@ -26,7 +28,7 @@ Zainstaluj RoamKey na każdym komputerze; zobacz [Instalacja RoamKey](/docs/inst
 5. Przeciągnij kafelki tak, aby odpowiadały temu, jak komputery stoją na Twoim biurku.
 6. Przesuń wskaźnik za krawędź ekranu, przy której kafelek komputera dotyka kafelka tego komputera. Klawiatura i mysz sterują teraz tamtym komputerem. Możesz iść dalej: kafelek za nim osiągniesz, przechodząc z kolei przez krawędź tamtego komputera.
 
-![Kliknięcie Ustaw jako komputer główny, a potem Zezwól przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
+![Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
 
 Kroki 3 i 4 opisano szczegółowo w [Dodaj komputer](/docs/adding-a-computer/), krok 5 w [Ułóż swoje komputery](/docs/arranging-computers/). Komputer, który już należy do innego komputera głównego albo który najpierw pyta, zachowuje się inaczej; zobacz [Kto może sterować komputerem](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Każdy komputer jest w dokładnie jednym z trzech stanów.
 | Gotowość | Ekran początkowy z przyciskiem **Ustaw jako komputer główny** | Nic nie jest udostępniane. Komputer może zostać znaleziony przez komputer główny. |
 | Komputer główny | Większe okno z płótnem układu (jeden kafelek na komputer), pod nim sekcja **Znaleziono nowe komputery** dla komputerów czekających na Twoje **Zezwól**, a także **Wyszukaj** i **Przestań używać jako komputera głównego** | Klawiatura i mysz są podłączone tutaj. Tylko klawiatura i mysz komputera głównego mogą przejść na inne komputery. Komputer główny utrzymuje otwarte połączenie z każdym włączonym komputerem, więc każdy kafelek pokazuje, czy jest połączony. Komputer, któremu jeszcze nie zezwolono, nie jest połączony. |
 | Sterowany | „Połączono z komputerem głównym”, nazwa komputera głównego, **Ustaw ten komputer jako główny** i **Rozłącz** | Komputer główny steruje tym komputerem; klawiatura, mysz, schowek i pliki są współdzielone. Klawiatura i mysz tego komputera sterują tylko nim. |
+
+![Okno sterowanego komputera: połączonego ze swoim komputerem głównym, z przyciskami „Rozłącz” i „Ustaw ten komputer jako główny”](/media/window-member.en.webp)
 
 Aby przenieść rolę komputera głównego na sterowany komputer, zobacz [Ustaw inny komputer jako główny](/docs/changing-the-host/).
 

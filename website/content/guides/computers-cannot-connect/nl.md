@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Controleer deze dingen in volgorde: RoamKey is op elke computer geopend en precies één ervan is de hoofdcomputer; je hebt op de hoofdcomputer op **Toestaan** geklikt; alle computers zitten op hetzelfde lokale netwerk; de firewall laat RoamKey door op poort 4252. Schermt het netwerk apparaten van elkaar af, voeg de computer dan toe via zijn IP-adres.
 
+![Vier dingen om na elkaar te controleren: RoamKey is geopend, de computer is toegestaan, beide staan op hetzelfde netwerk en de firewall laat RoamKey door](/media/check-connection.webp)
+
 ## Lees wat het venster zegt
 
 De tekst in het RoamKey-venster vertelt meestal welke stap ontbreekt.
@@ -33,9 +35,13 @@ De tekst in het RoamKey-venster vertelt meestal welke stap ontbreekt.
 4. Klik op de hoofdcomputer op **Zoeken**. Het zoeken eindigt uiterlijk na 15 seconden en meldt dan wat het heeft gevonden.
 5. Gebruik op alle computers dezelfde versie van RoamKey.
 
+![Het RoamKey-venster voordat er iets is verbonden: de naam en het adres van de computer en de knop “Instellen als hoofdcomputer”](/media/window-home.en.webp)
+
 ## Stap 2: Klik op de hoofdcomputer op Toestaan
 
 De hoofdcomputer maakt niet uit zichzelf verbinding met een nieuwe computer. De computer staat onder **Nieuwe computers gevonden**, met een knop **Toestaan** en een knop **Negeren**. Totdat je op **Toestaan** klikt, is hij niet verbonden.
+
+![Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
 
 - De melding geeft geen notificatie. Is het venster van de hoofdcomputer gesloten, open het dan en kijk.
 - Als je op **Negeren** hebt geklikt, of op een tegel **Verwijderen** hebt gekozen, komt de computer niet vanzelf terug. Klik op **Zoeken**; de melding komt terug en je kunt hem toestaan.
@@ -49,6 +55,8 @@ Automatisch zoeken werkt binnen één lokaal netwerk.
 - Zorg ervoor dat alle computers op hetzelfde netwerk zitten.
 - Sommige netwerken schermen apparaten van elkaar af, bijvoorbeeld sommige gastenwifi. Zoeken kan daar niet werken. Ga naar stap 5.
 - Zoeken gebruikt mDNS, een vorm van multicast. In **Instellingen** moet onder Netwerkdetectie **mDNS-detectie** aan staan, op elke computer. Blokkeert iets op het netwerk multicast, ga dan naar stap 5.
+
+![Het venster van de hoofdcomputer als de zoekopdracht geen andere computer heeft gevonden, met dingen om te controleren en een link om er een toe te voegen via het IP-adres](/media/window-not-found.en.webp)
 
 ## Stap 4: De firewall laat RoamKey door
 

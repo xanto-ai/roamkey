@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey và Deskflow đều là chương trình miễn phí, mã nguồn mở dùng chung một bàn phím và chuột, và Deskflow, giống RoamKey, mã hóa kết nối theo mặc định[^dreadme]. Khác biệt chính là phạm vi so với cách thiết lập. Deskflow liệt kê nhiều hệ điều hành hơn, gồm FreeBSD và Mac dùng chip Intel, và nêu khả năng tương thích mạng với Input Leap, Barrier và Synergy 1[^dreadme]. RoamKey tự tìm các máy tính khác và có bộ cài có chữ ký cho macOS và Windows. Deskflow dành cho những người cần các hệ điều hành hoặc khả năng tương thích đó. RoamKey dành cho những người dùng máy Mac, PC Windows và desktop Linux dùng Wayland mà không muốn nhập địa chỉ.
 
+![RoamKey: Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey và Deskflow đều là chương trình miễn phí, mã nguồn mở d�
 - **Bạn không muốn nhập địa chỉ.** Trong RoamKey, máy tính chính tự tìm các máy tính khác trong mạng cục bộ, và một máy tính mới không nhận được gì cho đến khi bạn bấm **Cho phép**. Theo wiki của nó, Deskflow không có tự tìm[^forks].
 - **Bạn muốn bộ cài mở ra mà không cần thêm bước nào.** Ứng dụng RoamKey cho macOS được ký bằng Developer ID và được Apple công chứng (notarize), và bộ cài Windows được ký và không cần quyền quản trị. Với Deskflow, hãy xem các ghi chú về công chứng và về Visual C++ Redistributable trong README của nó[^dreadme].
 - **Các desktop Linux của bạn chạy Wayland.** RoamKey có thể điều khiển và được điều khiển dưới Wayland trên GNOME 45 trở lên, KDE Plasma 6.1 trở lên và hầu hết các compositor dựa trên wlroots, và văn bản bảng nhớ tạm hoạt động ở đó. README của Deskflow nói rằng Wayland được hỗ trợ và một số tính năng có thể không có hoặc bị hỏng trên Wayland[^dreadme]. RoamKey có giới hạn riêng trên Linux: chưa có sao chép tệp, và việc sắp xếp nhiều máy tính chưa được kiểm tra ở đó.
+
+![RoamKey: Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 ## Cách chuyển sang
 

@@ -89,6 +89,8 @@ file_receive = true
 
 يمكن أن تكون قيمة `position` هي `left` أو `right` أو `top` أو `bottom`.
 
+![يحدّد position في config.toml جهة الكمبيوتر بالنسبة إلى الكمبيوتر الرئيسي: مع "left" بدلًا من "right" تكون بطاقته على الجانب الآخر](/media/config-file.webp)
+
 تُسمّى رموز المفاتيح في `release_bind` كما في [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). وهذه الأسماء عرضة للتغيير.
 
 ## المفاتيح التي يكتبها RoamKey بنفسه
@@ -120,6 +122,8 @@ file_receive = true
 - **الملفات المكتوبة يدويًا.** يُعدّ مفتاح الحافظة المفقود متوقفًا. ويتبع مفتاح الملفات المفقود مفتاح الحافظة في الإدخال نفسه: `file_send` يتبع `clipboard_send`، و`file_receive` يتبع `clipboard_receive`. وفي أول مرة يحفظ فيها RoamKey الملف يكتب مفتاحي الملفات صراحةً، true أو false، فيصبحان مستقلين بعد ذلك. أما الصيغة المختصرة `"<fingerprint>" = "name"` في `authorized_fingerprints` فكل المفاتيح فيها متوقفة.
 
 إيقاف أي مفتاح يسري فورًا ويبقى بعد إعادة التشغيل.
+
+![مفاتيح المشاركة الأربعة لاتصال في نافذة «الإعدادات»: اثنان للحافظة واثنان للملفات، وكلها مفعّلة](/media/window-sharing.en.webp)
 
 ## استخدام Command كمفتاح Control على جهاز Mac
 

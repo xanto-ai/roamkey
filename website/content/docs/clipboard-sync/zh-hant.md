@@ -33,6 +33,8 @@ related: [docs/copying-files, docs/configuration, docs/encryption]
 
 `clipboard_send` 開啟時，你在這台電腦上複製的內容會傳到那台對方電腦。`clipboard_receive` 開啟時，來自那台對方電腦的剪貼簿文字會套用到這台電腦的剪貼簿。
 
+![剪貼簿的每個方向各有一個開關：關掉其中一個，複製的內容在那個方向上就不再傳送，在另一個方向上仍然送達](/media/clipboard-direction.webp)
+
 檔案有它自己的一組開關 `file_send` 和 `file_receive`，位在同樣兩個地方。文字依 `clipboard_*` 鍵判斷，檔案依 `file_*` 鍵判斷，所以關閉檔案不會影響文字同步，反過來也一樣。每個方向都會檢查兩端。
 
 在手寫的 `config.toml` 中，缺少的剪貼簿鍵視為關閉，缺少的檔案鍵則跟隨剪貼簿鍵。新連線的預設值見[共用的預設值](/docs/configuration/#sharing-defaults)。
@@ -70,6 +72,8 @@ file_receive = true        # files: device → controller
 不共用清單會標記出剪貼簿內容絕不能傳出去的應用程式，例如密碼管理工具、敏感內容的編輯器或 Apple 訊息。漫鍵會檢查複製當下位於最前方的 App。
 
 在設定視窗中，開啟**剪貼簿隱私 → 管理**。那裡有一個可搜尋的選擇器，列出這台電腦上目前正在執行的 App，附有名稱和圖示，還有一份目前不共用的 App 清單，每一個都可以一鍵移除。
+
+![「剪貼簿隱私」視窗，內有兩個不共用剪貼簿的 App，以及用來再新增一個的選擇器](/media/window-clipboard-privacy.en.webp)
 
 在 `config.toml` 中，這份清單是 `clipboard_suppress_apps`，每種系統各有一個欄位：
 

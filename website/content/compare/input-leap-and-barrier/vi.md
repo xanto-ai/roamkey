@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/deskflow, compare/synergy]
 
 Barrier và Input Leap là các chương trình miễn phí, mã nguồn mở cùng một họ: Barrier được tách ra từ mã nguồn Synergy 1.9[^breadme], và Input Leap là một nhánh của Barrier do chính những người từng bảo trì Barrier thực hiện[^ilreadme]. Khác biệt chính so với RoamKey hiện nay là việc bảo trì. Kho mã Input Leap đã bị lưu trữ vào ngày 26 tháng 7 năm 2026 và ở chế độ chỉ đọc[^ilreadme], và ghi chú của Barrier v2.4.0 nói rằng Barrier không còn được bảo trì[^b240]. Cả hai vẫn là một lựa chọn cho những người đang chạy chúng hoặc có các hệ điều hành mà các chương trình mới hơn không bao gồm. RoamKey dành cho những người thiết lập một hệ thống mới trên các máy Mac, PC Windows và desktop Linux dùng Wayland hiện nay.
 
+![RoamKey: Ba máy tính với ba bàn phím và ba chuột; hai trong số các bộ rời khỏi bàn, và một bộ là đủ cho cả ba máy](/media/one-desk.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Input Leap | Barrier |
@@ -49,6 +51,8 @@ Với RoamKey, mọi máy tính phải chạy RoamKey, nên tất cả máy tín
 2. Bấm **Đặt làm máy tính chính** trên máy tính có bàn phím và chuột, rồi **Cho phép** trên từng máy còn lại. [Bắt đầu](/docs/getting-started/) có chi tiết.
 
 Không cần tên màn hình: mỗi máy tính hiện dưới tên riêng của nó. Mọi chương trình nằm trong [tổng quan](/compare/software-kvm-overview/).
+
+![RoamKey: Ba máy tính nằm cạnh nhau trên khung sắp xếp, mỗi máy có tên riêng, máy tính chính ở giữa](/media/window-three.en.webp)
 
 [^ilreadme]: Kho mã Input Leap, README và thông báo lưu trữ, <https://github.com/input-leap/input-leap>.
 [^illicense]: Kho mã Input Leap, tệp giấy phép, <https://github.com/input-leap/input-leap/blob/master/LICENSE>.

@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey en Deskflow zijn allebei gratis open-sourceprogramma’s die één toetsenbord en muis delen, en Deskflow versleutelt, net als RoamKey, de verbinding standaard[^dreadme]. Het belangrijkste verschil is bereik tegenover installatie. Deskflow noemt meer systemen, waaronder FreeBSD en Intel-Macs, en vermeldt netwerkcompatibiliteit met Input Leap, Barrier en Synergy 1[^dreadme]. RoamKey vindt de andere computers zelf en heeft ondertekende installatieprogramma’s voor macOS en Windows. Deskflow is voor mensen die die systemen of die compatibiliteit nodig hebben. RoamKey is voor mensen met Macs, Windows-pc’s en Wayland-Linux-bureaubladen die geen adressen willen intypen.
 
+![RoamKey: De aanwijzer gaat van een Mac naar een Windows-computer, daar wordt met hetzelfde toetsenbord tekst getypt, en de aanwijzer gaat terug](/media/mac-windows.webp)
+
 ## Naast elkaar
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey en Deskflow zijn allebei gratis open-sourceprogramma’s die één toets
 - **Je wilt geen adressen intypen.** In RoamKey vindt de hoofdcomputer de andere computers zelf op het lokale netwerk, en een nieuwe computer krijgt niets totdat je op **Toestaan** klikt. Volgens zijn wiki heeft Deskflow geen automatische detectie[^forks].
 - **Je wilt installatieprogramma’s die zonder extra stappen openen.** De RoamKey-app voor macOS is ondertekend met een Developer ID en door Apple genotariseerd, en het installatieprogramma voor Windows is ondertekend en heeft geen beheerdersrechten nodig. Zie voor Deskflow de opmerkingen over notarisatie en over de Visual C++ Redistributable in zijn README[^dreadme].
 - **Je Linux-bureaubladen draaien Wayland.** RoamKey kan onder Wayland op GNOME 45 of hoger, KDE Plasma 6.1 of hoger en de meeste compositors op basis van wlroots besturen en bestuurd worden, en klembordtekst werkt er. De README van Deskflow zegt dat Wayland wordt ondersteund en dat sommige functies op Wayland mogelijk niet beschikbaar of kapot zijn[^dreadme]. RoamKey heeft zelf beperkingen op Linux: nog geen bestanden kopiëren, en het schikken van meerdere computers is er niet getest.
+
+![RoamKey: Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
 
 ## Overstappen
 

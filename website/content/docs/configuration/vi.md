@@ -89,6 +89,8 @@ file_receive = true
 
 `position` có thể là `left`, `right`, `top` hoặc `bottom`.
 
+![Trong config.toml, position cho biết một máy tính nằm ở phía nào của máy tính chính: khi ghi "left" thay cho "right", ô của nó nằm ở phía bên kia](/media/config-file.webp)
+
 Các ký hiệu phím trong `release_bind` được đặt tên như trong [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Các tên này có thể thay đổi.
 
 ## Các khóa do RoamKey tự ghi
@@ -120,6 +122,8 @@ Cùng bốn khóa này tồn tại trên mỗi mục `[authorized_fingerprints."
 - **Tệp viết bằng tay.** Khóa bảng nhớ tạm bị thiếu được tính là tắt. Khóa tệp bị thiếu thì theo khóa bảng nhớ tạm của cùng mục: `file_send` theo `clipboard_send`, và `file_receive` theo `clipboard_receive`. Lần đầu RoamKey lưu tệp, nó ghi cả hai khóa tệp ra một cách tường minh, true hoặc false, nên từ đó các khóa tệp độc lập. Dạng ngắn `"<fingerprint>" = "name"` của `authorized_fingerprints` có mọi công tắc ở trạng thái tắt.
 
 Tắt một công tắc có hiệu lực ngay và được giữ qua các lần khởi động lại.
+
+![Bốn công tắc chia sẻ của một kết nối trong cửa sổ Cài đặt: hai cho bảng nhớ tạm và hai cho tệp, tất cả đều đã bật](/media/window-sharing.en.webp)
 
 ## Command làm Control trên Mac
 

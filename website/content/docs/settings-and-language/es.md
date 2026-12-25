@@ -15,12 +15,14 @@ Abre **Configuración** con el botón Configuración de la barra de título de l
 
 ## Los grupos de Configuración
 
+![El grupo “General” de la ventana “Configuración”: idioma, nombre de host y puerto, huella digital del certificado y “Abrir al iniciar sesión”](/media/window-general.en.webp)
+
 La larga página de ajustes de versiones anteriores es ahora la ventana **Configuración**. Todo sigue ahí, en estos grupos:
 
 | Grupo | Contenido |
 | --- | --- |
 | Estado de lectura y ejecución de entrada | Si la captura y la emulación de entrada están activadas, con **Reactivar** |
-| General | **Idioma**, el interruptor de activación, nombre de host y puerto, huella digital del certificado, **Abrir al iniciar sesión** |
+| General | **Idioma**, nombre de host y puerto, huella digital del certificado, **Abrir al iniciar sesión** |
 | Liberación automática al controlar otro equipo | Umbral de liberación |
 | Conexiones salientes | **Añadir** (por dirección IP) y una fila por conexión con sus propias opciones: compartir portapapeles y archivos, Comando como Control, Exigir tecla modificadora para cruzar, dirección de conexión |
 | Conexiones entrantes | **Autorizar**, la lista de equipos autorizados, **Preguntar antes de unirse a un equipo principal** |

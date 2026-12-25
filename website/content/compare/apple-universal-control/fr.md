@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control est un réglage intégré à macOS et à iPadOS. Avec lui, le clavier, la souris ou le trackpad d’un Mac contrôle jusqu’à deux autres Mac ou iPad à proximité connectés avec le même compte Apple[^uc]. RoamKey est un programme distinct qui relie des Mac à des ordinateurs Windows et Linux et n’exige aucun compte. Universal Control s’adresse à ceux qui n’ont que des Mac et des iPad. RoamKey s’adresse aux bureaux où un Mac côtoie un PC Windows ou un ordinateur Linux, ou dont les Mac dépendent de comptes différents.
 
+![RoamKey : Le pointeur passe d’un Mac à un ordinateur Windows, du texte y est saisi avec le même clavier, puis le pointeur revient](/media/mac-windows.webp)
+
 ## Côte à côte
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control est un réglage intégré à macOS et à iPadOS. Avec lui, le 
 - **Vous avez plus de trois ordinateurs.** RoamKey ne limite pas le nombre d’ordinateurs. Vous les placez dans une zone de disposition, de n’importe quel côté, et le pointeur peut en traverser plusieurs de suite.
 - **Vous ne voulez pas dépendre du Bluetooth.** Universal Control exige Bluetooth, Wi-Fi et Handoff activés, avec les appareils à moins de 10 mètres les uns des autres[^uc]. RoamKey fonctionne sur n’importe quel réseau local, filaire ou Wi-Fi.
 - **Vous utilisez un clavier de Mac avec Windows.** Avec **Utiliser Commande comme Contrôle** activé pour un ordinateur Windows ou Linux, Commande+C, V, A et Z y arrivent comme Ctrl+C, V, A et Z.
+
+![RoamKey : La fenêtre de l’ordinateur principal avec un Mac au milieu et quatre ordinateurs connectés autour : deux sous Windows, un sous Linux et un autre Mac](/media/window-cross.en.webp)
 
 RoamKey a ses propres limites : le texte du presse-papiers s’arrête à 4 Kio par copie, les images ne sont pas synchronisées, et l’application doit être installée sur chaque ordinateur.
 

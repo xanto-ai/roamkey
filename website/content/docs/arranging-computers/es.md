@@ -25,6 +25,8 @@ Las fichas se colocan en una cuadrícula de celdas iguales, una por equipo. No h
 
 Un equipo que permites ocupa la celda libre más cercana al equipo principal que toque a un equipo que ya esté en la disposición. Por eso los equipos permitidos uno tras otro quedan en el orden en que pulsas **Permitir**. Los cuatro primeros quedan a la derecha, luego a la izquierda, debajo y encima del equipo principal. Los siguientes llenan las esquinas y el siguiente anillo hacia fuera.
 
+![Una disposición crece de tres equipos en fila a cinco y luego a nueve alrededor del equipo principal, y el puntero los visita cruzando los bordes que comparten](/media/grid-nine.webp)
+
 ## Mover una ficha
 
 - Arrastra una ficha (también la del propio equipo principal) y suéltala. Un contorno discontinuo muestra dónde quedará. Si la sueltas sobre otra ficha, las dos intercambian sus lugares. Si la sueltas en un espacio vacío, queda en el sitio más cercano que toque a otro equipo.
@@ -42,11 +44,15 @@ El texto del portapapeles también se comparte con los equipos que no están jun
 
 Si un equipo del camino está sin conexión, el puntero lo atraviesa en línea recta hasta el siguiente equipo conectado. Un equipo al que solo se puede llegar rodeando el que está sin conexión no es accesible por el momento. Su ficha dice "Hay un equipo sin conexión en medio; ahora no se puede llegar a este".
 
+![Un equipo está sin conexión, y la ficha que hay detrás indica que ahora no se puede llegar a él](/media/window-unreachable.en.webp)
+
 ## El menú de una ficha
 
 - **Identificar** hace que ese equipo muestre su nombre en su propia pantalla durante unos segundos. Solo se ofrece para equipos que ejecutan una versión con esta función.
 - **Detalles…** abre **Configuración** con la fila de ese equipo desplegada.
 - **Eliminar** te pide confirmación y después quita el equipo de la disposición y retira tu **Permitir**. El equipo vuelve a su pantalla de inicio y los demás cierran el hueco. No vuelve solo: tras el siguiente **Buscar** aparece de nuevo en **Equipos nuevos encontrados**, y tienes que pulsar **Permitir** otra vez. Entonces se coloca de nuevo, no en su antigua celda. El equipo principal no se puede eliminar, ni tampoco un equipo que añadiste por dirección IP (elimina ese en **Configuración**).
+
+![El menú abierto de una ficha con los cuatro movimientos, “Identificar”, “Detalles” y “Eliminar”](/media/window-menu.en.webp)
 
 **Ajustar a la ventana**, un botón de la disposición, cambia la escala de la disposición. Con muchas fichas puedes acercar la vista y desplazarte.
 

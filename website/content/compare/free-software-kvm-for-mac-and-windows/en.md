@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] and Lan Mouse[^lmreadme] are free, open source and run on both macOS and Windows. ShareMouse also has a free edition for this pair, for personal use, without a shared clipboard[^smshop]. RoamKey copies plain text and files between the two computers; its Mac installer needs Apple silicon and macOS 15 or later. Deskflow shares the clipboard too and also supports Intel Macs[^dreadme]. Lan Mouse does not share the clipboard yet[^lmreadme].
 
+![RoamKey: The pointer moves from a Mac to a Windows computer, text is typed there on the same keyboard, and the pointer goes back](/media/mac-windows.webp)
+
 ## The free programs for this pair
 
 The table looks only at what matters with one Mac and one Windows PC on the same desk. "Not verified" means that the pages we read on 2026-12-24 did not answer the question.
@@ -47,6 +49,8 @@ You may meet these four names in the same search. Each does its own job, but non
 RoamKey is our own program. It is a modified version of Mousehop, which is itself a fork of lan-mouse[^rk]. These are its limits for this pair. Images and rich text are not synced. It does not update itself: you download each new version. Version 0.19.0 from 2026-12-22 is its first public release, so it has a much shorter history than Deskflow, which goes back to 2001[^dreadme].
 
 In return there is little to set up. You open it on both computers, choose the one with the keyboard and mouse as the host, and click **Allow** for the other. Normally there are no addresses to type, and there is no account and no paid tier.
+
+![RoamKey: Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
 
 [Share a keyboard and mouse between a Mac and a Windows PC](/guides/share-keyboard-and-mouse-between-mac-and-windows/) goes through the steps, including the permissions macOS asks for. The installers are on the [download page](/download/).
 

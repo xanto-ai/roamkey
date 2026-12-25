@@ -13,6 +13,8 @@ Synergy es un programa comercial que comparte un teclado y un ratón entre equip
 
 Una nota sobre los nombres: la empresa se llamó Symless durante algunos años y volvió a llamarse Synergy en julio de 2026[^about]. El sitio web sigue en symless.com, y su pie de página nombra a Synergy App Ltd[^shome]. La página de descarga etiqueta el tercer producto como "Synergy 4 Dragon Beta"[^sdownload].
 
+![RoamKey: Tres equipos con tres teclados y tres ratones; dos de los juegos dejan el escritorio, y uno basta para los tres equipos](/media/one-desk.webp)
+
 ## Comparación directa
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey también tiene límites que importan aquí. La versión 0.19.0 es su pri
 1. Instala RoamKey en cada equipo que comparta el teclado y el ratón. Los instaladores están en la [página de descarga](/download/); [Instalación](/docs/installation/) tiene los detalles.
 2. Abre RoamKey en cada equipo y haz clic en **Usar como equipo principal** en el que tiene el teclado y el ratón. Haz clic en **Permitir** en cada equipo que reconozcas. [Primeros pasos](/docs/getting-started/) muestra cada paso.
 3. Arrastra las fichas hasta que coincidan con tu mesa.
+
+![RoamKey: Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
 
 RoamKey no necesita clave de licencia ni cuenta, así que no hay nada más que configurar. Para comparar con otros programas, consulta la [vista general de los programas de KVM por software](/compare/software-kvm-overview/).
 

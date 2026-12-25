@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow to funkcja aplikacji Logi Options+. Przenosi mysz Logitech obsługiwaną przez Flow, a razem z nią klawiaturę Logitech obsługiwaną przez Flow, między komputerami z Windows lub macOS[^flow]. RoamKey to darmowy program, który współdzieli klawiaturę i mysz podłączone do jednego komputera, komputera głównego, a do tego działa na Linuksie. Logitech Flow jest dla osób, które mają już zgodne urządzenia Logitech i dwa lub trzy komputery[^lplus]. RoamKey jest dla osób bez urządzeń obsługiwanych przez Flow, z komputerem z Linuksem lub z większą liczbą komputerów.
 
+![RoamKey: Zwykła mysz, mysz pionowa i gładzik używane na zmianę, a przy każdym z nich wskaźnik przechodzi na drugi komputer](/media/any-mouse.webp)
+
 ## Obok siebie
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ W RoamKey klawiatura i mysz pozostają podłączone do jednego komputera, komput
 1. Zainstaluj RoamKey na każdym komputerze ze [strony pobierania](/download/).
 2. Zostaw klawiaturę i mysz podłączone do komputera, przy którym siedzisz najczęściej. Kliknij tam **Ustaw jako komputer główny**.
 3. Kliknij **Zezwól** na każdym z pozostałych komputerów, a potem przeciągnij kafelki tak, by odpowiadały Twojemu biurku.
+
+![Okno RoamKey, zanim cokolwiek zostanie połączone: nazwa i adres komputera oraz przycisk „Ustaw jako komputer główny”](/media/window-home.en.webp)
 
 [Pierwsze kroki](/docs/getting-started/) opisują każdy krok, a [Zmiana komputera głównego](/docs/changing-the-host/) pokazuje, jak inny komputer przejmuje tę rolę. Pozostałe programy są w [przeglądzie](/compare/software-kvm-overview/).
 

@@ -20,6 +20,8 @@ Elige un equipo como principal y haz clic en **Permitir** para cada uno de los d
 
 Cada equipo que permites recibe la celda libre más cercana al equipo principal. El primero queda a la derecha del equipo principal, el segundo a la izquierda, el tercero debajo y el cuarto encima. Los siguientes ocupan las esquinas y después el siguiente anillo. Así, el orden en que haces clic en **Permitir** decide la primera disposición, y después puedes cambiarla.
 
+![Una disposición crece de tres equipos en fila a cinco y luego a nueve alrededor del equipo principal, y el puntero los visita cruzando los bordes que comparten](/media/grid-nine.webp)
+
 ## Cómo funciona la cuadrícula
 
 - El lienzo es una cuadrícula de celdas iguales y cada equipo ocupa una celda.
@@ -40,6 +42,8 @@ El equipo principal no tiene que estar en el centro. Con el equipo principal a l
 
 Los equipos también pueden estar encima y debajo. Un portátil que está bajo un monitor recibe la celda de debajo de la ficha de ese equipo.
 
+![Nueve equipos en una cuadrícula en el lienzo: el equipo principal en el centro y ocho equipos conectados alrededor](/media/window-nine.en.webp)
+
 ## Mover una ficha
 
 - Arrastra una ficha y suéltala. Un contorno discontinuo muestra dónde quedará. Esto también vale para la ficha del equipo principal.
@@ -56,6 +60,8 @@ Cada ficha muestra el fondo de pantalla de su equipo. Si aun así no sabes cuál
 Un borde sin ninguna ficha al lado se comporta como el borde de una pantalla normal: el puntero se detiene allí.
 
 Cuando un equipo del medio está sin conexión, el puntero lo salta en línea recta hasta el siguiente equipo que está conectado. Un equipo al que solo se puede llegar rodeando al que está sin conexión no es accesible por el momento. Su ficha lo indica.
+
+![Un equipo está sin conexión, y la ficha que hay detrás indica que ahora no se puede llegar a él](/media/window-unreachable.en.webp)
 
 ## Portapapeles y archivos con varios equipos
 

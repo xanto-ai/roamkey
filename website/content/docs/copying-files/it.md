@@ -33,6 +33,8 @@ Un download di oltre 50 MB mostra una notifica quando inizia. Anche gli errori m
 
 La copia dei file e il loro trascinamento oltre il bordo dello schermo sono regolati da due interruttori per ogni coppia di computer: **Invia file** (`file_send`) e **Ricevi file** (`file_receive`). Sono indipendenti dagli interruttori per il testo degli appunti; vedi [Un interruttore per ogni direzione](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![I quattro interruttori di condivisione di una connessione nella finestra “Impostazioni”: due per gli appunti e due per i file, tutti attivati](/media/window-sharing.en.webp)
+
 I file seguono lo stesso percorso del testo. Questo include un computer principale che fa da tramite tra due computer controllati.
 
 ## Come funziona il trasferimento
@@ -57,6 +59,8 @@ Se trascini file verso un computer che non può riceverli, ricevi una notifica (
 La copia e il trascinamento di file su Windows sono una novità e richiedono ulteriori test. Aspettati qualche imperfezione e [segnala ciò che trovi](https://github.com/xanto-ai/roamkey/issues).
 
 Su Windows, seleziona file o cartelle in Esplora file o sul desktop, tieni premuto il pulsante sinistro e supera il bordo dello schermo configurato. Una piccola icona con il nome e il numero segue il puntatore sull’altro computer. Rilascia sopra una finestra di Esplora file o sul desktop e i file vengono copiati lì. Premi Esc prima di rilasciare per annullare. I file di origine restano dove sono e gli appunti non vengono toccati.
+
+![Tra due Mac: un file viene trascinato da una cartella oltre il bordo dello schermo e rilasciato in una cartella dell’altro computer; l’originale resta dov’è](/media/drag-file.webp)
 
 Il trascinamento funziona in entrambe le direzioni, tra Windows e macOS e tra due computer Windows.
 

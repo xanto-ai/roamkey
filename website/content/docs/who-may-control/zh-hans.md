@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 只有一种情况下，电脑会自己加入主控端：它从未加入过任何主控端，只看到一个主控端，并且漫键启动以来没有看到过其他主控端。其他情况下，它要么先问你，要么什么都不做。加入过某个主控端的电脑，只接受那个主控端。
 
+![被控电脑的窗口：已连接到主控端，带有“断开”和“改由这台电脑做主控端”按钮](/media/window-member.en.webp)
+
 ## 各种情况下会发生什么
 
 表格描述的是将被控制的那台电脑。消息中的 NAME 代表主控端的名称。
@@ -27,9 +29,13 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 | 打开了**加入前需要我确认** | 每个新主控端都会先询问。它本来就属于的主控端会不经询问重新连接。 |
 | 你按了**断开** | 主控端立即失去控制权，这台电脑回到首页。它绝不会自己重新连接：当那个主控端在网络里时，首页会提供“重新连接到 NAME”，只有点了它才会恢复连接。在这台电脑上点**设为主控端**，也会结束断开状态。 |
 
+![一台电脑要加入另一台主控端之前，先问你是否加入，带有“不加入”和“加入”按钮](/media/window-stranger-host.en.webp)
+
 ## 加入主控端前先询问
 
 开关**加入前需要我确认**在**设置**的“别的电脑控制这台的连接”组里。如果希望电脑在你没有回答之前绝不加入新的主控端，就把它打开。
+
+![设置窗口里的“加入前需要我确认”开关，已开启](/media/window-ask-before.en.webp)
 
 电脑见过哪些主控端的记录，只在漫键运行期间保存。原因在[漫键如何加密连接](/docs/encryption/#how-a-computer-decides-to-join)里解释。
 
@@ -42,5 +48,7 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 ## 同时有两个主控端
 
 本身就是主控端的电脑，绝不会加入另一个主控端。如果两台电脑差不多同时被设为主控端，两台都仍是主控端，其他电脑会请你选择。
+
+![一台电脑发现附近有两台主控端，问你要加入哪一台](/media/window-choose-host.en.webp)
 
 要有意把主控端的角色从一台电脑移到另一台，见[把另一台电脑设为主控端](/docs/changing-the-host/)。主控端如何对待一台广播自己的电脑，见[添加电脑](/docs/adding-a-computer/)。

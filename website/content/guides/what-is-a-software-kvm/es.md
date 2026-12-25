@@ -16,6 +16,8 @@ Un KVM por software es un programa que permite usar un teclado y un ratón en va
 
 KVM son las siglas en inglés de teclado, vídeo y ratón (keyboard, video, mouse). Un conmutador KVM de hardware suele ser una caja sobre la mesa. En ella se conectan un teclado, un ratón y un monitor, y de la caja salen cables a cada equipo. Un botón de la caja, o una combinación de teclas, elige el equipo al que están conectados los tres en ese momento. Los equipos no saben nada unos de otros y normalmente no hace falta instalar ningún programa en ellos.
 
+![Con un conmutador KVM, al pulsar un botón el otro equipo pasa a la pantalla compartida; con un KVM de software, ambos equipos conservan su propia pantalla y el puntero cruza el borde que hay entre ellos](/media/switch-box.webp)
+
 Un KVM por software toma prestado el nombre, pero solo se ocupa de dos de las tres letras. Comparte el teclado y el ratón. No transporta la señal de vídeo.
 
 ## Cómo funciona un KVM por software
@@ -27,7 +29,7 @@ RoamKey es un KVM por software, así que sirve aquí de ejemplo.
 3. El equipo principal lee lo que escribes y cómo mueves el ratón. Mientras el puntero está en otro equipo, el equipo principal envía esa entrada a ese equipo por la red local, y RoamKey allí la reproduce.
 4. Indicas al equipo principal dónde están los equipos en tu mesa organizando fichas en su ventana. Donde dos fichas comparten un borde, el puntero cruza de una pantalla a la otra.
 
-![Un puntero sale del Mac del centro, entra en el equipo con Windows de la derecha, donde se escribe texto, y vuelve a cruzar al MacBook de la izquierda, todo con un solo teclado y ratón](/media/hero.en.webp)
+![Un puntero sale del Mac del centro, entra en el equipo con Windows de la derecha, donde se escribe texto, y sigue después hasta el MacBook de la izquierda, todo con un solo teclado y ratón](/media/hero.en.webp)
 
 No se conmuta nada. Todas las pantallas siguen encendidas y el teclado sigue al puntero. Los pasos están en [Primeros pasos](/docs/getting-started/).
 

@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow 是 Logi Options+ App 的功能。它讓支援 Flow 的 Logitech 滑鼠，以及隨之而來的支援 Flow 的 Logitech 鍵盤，在執行 Windows 或 macOS 的電腦之間移動[^flow]。漫鍵是免費的程式，共用接在一台電腦（主控端）上的鍵盤和滑鼠，也可以在 Linux 上執行。Logitech Flow 適合已經有相容的 Logitech 裝置、並且有兩三台電腦的人[^lplus]。漫鍵適合沒有支援 Flow 的裝置、有 Linux 電腦，或電腦更多的人。
 
+![漫鍵：一般滑鼠、垂直滑鼠和觸控板輪流使用，用其中任何一個，游標都能越過邊緣到另一台電腦](/media/any-mouse.webp)
+
 ## 並排比較
 
 | | 漫鍵 | Logitech Flow |
@@ -47,6 +49,8 @@ Logitech Flow 是 Logi Options+ App 的功能。它讓支援 Flow 的 Logitech �
 1. 從[下載頁面](/download/)在每台電腦上安裝漫鍵。
 2. 讓鍵盤和滑鼠繼續接在你坐得最多的那台電腦上。在那裡點選**設為主控端**。
 3. 對其他每一台電腦點選**允許**，再拖曳圖塊，擺成和你桌面一樣的位置。
+
+![尚未連線任何電腦時的漫鍵視窗：這台電腦的名稱和位址，以及「設為主控端」按鈕](/media/window-home.en.webp)
 
 [開始使用](/docs/getting-started/)說明每一個步驟，[更換主控端](/docs/changing-the-host/)則說明另一台電腦如何接手這個角色。其他程式見[總覽](/compare/software-kvm-overview/)。
 

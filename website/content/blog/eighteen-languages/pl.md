@@ -29,6 +29,8 @@ Każdy język ma jedno tłumaczenie, więc warianty regionalne korzystają z nie
 
 Aby wybrać język samodzielnie, otwórz **Ustawienia**, przejdź do sekcji Ogólne i zmień **Język**. Interfejs zmienia się od razu, bez ponownego uruchamiania, a wybór jest zapamiętywany. Powiadomienia z RoamKey używają tego samego języka. Dane wyjściowe wiersza poleceń i dziennik pozostają po angielsku.
 
+![Grupa „Ogólne” w oknie Ustawień: język, nazwa w sieci i port, odcisk certyfikatu oraz „Uruchamiaj przy logowaniu”](/media/window-general.en.webp)
+
 Arabski jest wyświetlany od prawej do lewej. Kanwa układu nie jest odbijana lustrzanie: komputer po prawej stronie biurka nadal jest rysowany po prawej.
 
 ## Jak wybiera strona

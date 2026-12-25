@@ -13,6 +13,8 @@ Synergy to komercyjny program, który współdzieli jedną klawiaturę i mysz mi
 
 Uwaga o nazwach: firma przez kilka lat nazywała się Symless, a w lipcu 2026 wróciła do nazwy Synergy[^about]. Strona nadal znajduje się pod adresem symless.com, a jej stopka podaje Synergy App Ltd[^shome]. Strona pobierania nazywa trzeci produkt „Synergy 4 Dragon Beta”[^sdownload].
 
+![RoamKey: Trzy komputery z trzema klawiaturami i trzema myszami; dwa zestawy znikają z biurka, a jeden wystarcza dla wszystkich trzech komputerów](/media/one-desk.webp)
+
 ## Zestawienie
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey ma też ograniczenia, które tu mają znaczenie. Wersja 0.19.0 jest jego
 1. Zainstaluj RoamKey na każdym komputerze, który współdzieli klawiaturę i mysz. Instalatory są na [stronie pobierania](/download/); szczegóły opisuje [Instalacja](/docs/installation/).
 2. Otwórz RoamKey na każdym komputerze i kliknij **Ustaw jako komputer główny** na tym z klawiaturą i myszą. Kliknij **Zezwól** przy każdym komputerze, który rozpoznajesz. [Pierwsze kroki](/docs/getting-started/) pokazują każdy krok.
 3. Przeciągaj kafelki, aż odpowiadają Twojemu biurku.
+
+![RoamKey: Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
 
 RoamKey nie potrzebuje klucza licencyjnego ani konta, więc nie ma nic więcej do skonfigurowania. Aby porównać z innymi programami, zobacz [przegląd programów typu software KVM](/compare/software-kvm-overview/).
 

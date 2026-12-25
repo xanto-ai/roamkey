@@ -33,6 +33,8 @@ Each direction is gated on its own, and both ends must allow it for clipboard te
 
 With `clipboard_send` on, what you copy on this computer goes to that peer. With `clipboard_receive` on, clipboard text from that peer is applied to this computer's clipboard.
 
+![Each direction of the clipboard has its own switch: with one of them off, copies stop in that direction and still arrive in the other](/media/clipboard-direction.webp)
+
 Files have their own pair of switches, `file_send` and `file_receive`, in the same two places. Text is judged by the `clipboard_*` keys and files by the `file_*` keys, so turning files off leaves text sync running, and the other way round. Both ends are checked in each direction.
 
 In a `config.toml` written by hand, a missing clipboard key counts as off, and a missing file key follows the clipboard key. The defaults of new connections are in [Sharing defaults](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ The controller applies the text and forwards it to its other clipboard peers, so
 A suppression list marks applications whose clipboard contents must never be sent on, such as password managers, sensitive editors or Apple Messages. RoamKey checks the app that is in front at the moment of the copy.
 
 In the settings window, open **Clipboard Privacy → Manage**. It has a searchable picker of the apps currently running on this computer, with name and icon, and a list of the apps suppressed now, each removable with one click.
+
+![The Clipboard Privacy window with two suppressed apps and a picker for adding another](/media/window-clipboard-privacy.en.webp)
 
 In `config.toml` the list is `clipboard_suppress_apps`, with one slot per system:
 

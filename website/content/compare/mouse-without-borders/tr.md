@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 Mouse Without Borders, Microsoft’un ücretsiz, açık kaynaklı yardımcı programlar kümesi olan Microsoft PowerToys içindeki bir araçtır[^pt]. Tek klavye ve fareyle en fazla dört bilgisayarı denetler[^mwb] ve PowerToys’in sistem gereksinimleri yalnızca Windows’u listeler[^ptinstall]. RoamKey macOS, Windows ve Linux’ta çalışır. Masadaki her bilgisayar Windows çalıştırıyorsa ve dört veya daha azsa Mouse Without Borders iyi bir seçimdir[^mwb]. RoamKey, ayrıca bir Mac’i veya bir Linux bilgisayarı olan ya da dörtten fazla bilgisayarı olan masalar içindir.
 
+![RoamKey: İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Yan yana
 
 | | RoamKey | Mouse Without Borders |
@@ -47,6 +49,8 @@ Her bilgisayar Windows çalıştırıyorsa ve mevcut kurulum ihtiyacınızı kar
 
 1. Yükleyicileri [indirme sayfasından](/download/) indirin. Windows yükleyicisi yönetici hakkı gerektirmez. İlk başlatmada Windows Güvenlik Duvarı’nda RoamKey için henüz bir kural yoksa RoamKey bir kez yönetici onayı ister ve bir kural ekler.
 2. Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine, ardından diğerlerinin her birinde **İzin ver** düğmesine tıklayın. Bir Mac’te macOS önce Erişilebilirlik ve Giriş İzleme izinlerini vermenizi ister.
+
+![RoamKey: Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 [Başlarken](/docs/getting-started/) her adımı içerir ve [genel bakış](/compare/software-kvm-overview/) diğer programları listeler.
 

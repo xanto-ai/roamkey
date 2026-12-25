@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 建置漫鍵需要 Rust、GTK 4 和 libadwaita。請安裝你的系統所需的相依套件，在原始碼目錄中執行 `cargo build --release`，再把 `target/release/roamkey` 複製到路徑中的某個目錄。目前還沒有 Linux 套件，也沒有 Intel 版 Mac 的安裝程式，所以兩者都用這種方式建置。
 
+![編譯完成後開啟的漫鍵視窗：這台電腦的名稱和位址，以及「設為主控端」按鈕](/media/window-home.en.webp)
+
 ## 安裝相依套件
 
 請先安裝 [Rust](https://www.rust-lang.org/tools/install)。原始碼放在 [GitHub](https://github.com/xanto-ai/roamkey) 上。macOS 和 Windows 的安裝程式已包含相依套件；從原始碼建置則需要先安裝它們。

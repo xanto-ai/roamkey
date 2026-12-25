@@ -1,0 +1,324 @@
+{
+  "pictures": [
+    {
+      "name": "hero", "address": "/media/hero.en.webp", "kind": "drawing",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "A MacBook, a Studio Mac and an Office PC side by side above one keyboard and one mouse. The pointer goes from the Studio Mac to the Office PC, where a reply is typed, then back across the Studio Mac to the MacBook, where a click starts music. The computer in use has an amber frame",
+      "topics": ["what RoamKey does", "what a software KVM is", "Mac and Windows", "three computers"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene hero: drawn", "license": "own work"
+    },
+    {
+      "name": "setup", "address": "/media/setup.en.webp", "kind": "window",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "The window of a Mac: Make This the Host is clicked, the computers found nearby are listed with Ignore and Allow, a Windows computer and a MacBook are allowed one after the other, and both end up as connected tiles beside the host",
+      "topics": ["getting started", "adding a computer", "choosing the host", "allowing a computer", "Mac and Windows"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene setup: a recording of the real window", "license": "own work"
+    },
+    {
+      "name": "arrange", "address": "/media/arrange.en.webp", "kind": "window",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "The canvas of the host with three computers: the tile of the MacBook is dragged from the left of the host to above it, with a dashed outline where it will land, then dropped on the tile of the Office PC, and the two swap places",
+      "topics": ["arranging computers", "crossing the screen edge", "three computers"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene arrange: a recording of the real window", "license": "own work"
+    },
+    {
+      "name": "clipboard", "address": "/media/clipboard.en.webp", "kind": "drawing",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "A line of text is selected and copied with Command+C on a Mac, the pointer crosses to a Windows computer, and Ctrl+V pastes the line into a message there",
+      "topics": ["copying text", "clipboard", "Mac and Windows", "keyboard shortcuts"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene clipboard: drawn", "license": "own work"
+    },
+    {
+      "name": "files", "address": "/media/files.en.webp", "kind": "drawing",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "Two files are selected and copied with Command+C on one Mac, the pointer crosses to a MacBook, and Command+V there starts the transfer; both files appear in the folder",
+      "topics": ["copying files", "clipboard", "two Macs"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene files: drawn", "license": "own work"
+    },
+    {
+      "name": "handover", "address": "/media/handover.en.webp", "kind": "window",
+      "animated": true, "languages": "en-zh", "scale": 1,
+      "shows": "The window of a controlled MacBook: Make This the Host Instead is clicked, the MacBook becomes the host, and the other two computers reconnect to it in the same arrangement",
+      "topics": ["changing the host", "who controls whom", "laptop and desktop"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene handover: a recording of the real window", "license": "own work"
+    },
+    {
+      "name": "languages", "address": "/media/languages.webp", "kind": "window",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "The window of the host in English, Simplified Chinese, Spanish, Japanese, German, Korean, Arabic (mirrored) and French, one after the other, and then in the dark appearance",
+      "topics": ["interface languages", "settings", "dark appearance"],
+      "product": "0.19.0", "made": "2026-12-22",
+      "source": "docs/tour/build.mjs, scene languages: a recording of the real window", "license": "own work"
+    },
+    {
+      "name": "grid-nine", "address": "/media/grid-nine.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "Three computers in a row become five and then nine, placed around the one in the middle; the pointer visits them one after the other, always across an edge that two screens share",
+      "topics": ["many computers", "three or more computers", "arranging computers"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene grid-nine: drawn", "license": "own work"
+    },
+    {
+      "name": "mac-windows", "address": "/media/mac-windows.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "A Mac and a Windows computer side by side above one keyboard and mouse: the pointer crosses to the Windows computer, where text is typed, and back to the Mac, where a box is ticked",
+      "topics": ["Mac and Windows", "crossing the screen edge", "typing on the other computer"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene mac-windows: drawn", "license": "own work"
+    },
+    {
+      "name": "three-systems", "address": "/media/three-systems.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "A Mac laptop, a Windows computer in the middle with the keyboard and mouse, and a Linux computer: the pointer starts music on the laptop, then goes to the Linux computer, where a command is typed in a terminal",
+      "topics": ["macOS, Windows and Linux", "Linux", "operating systems"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene three-systems: drawn", "license": "own work"
+    },
+    {
+      "name": "switch-box", "address": "/media/switch-box.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "First two computers share one screen, keyboard and mouse through a box: its button is pressed, the screen goes dark for a moment and shows the other computer. Then the box is gone, each computer has its own screen, and the pointer crosses the edge between them",
+      "topics": ["software or hardware KVM", "what a software KVM is", "KVM switch"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene switch-box: drawn", "license": "own work"
+    },
+    {
+      "name": "any-mouse", "address": "/media/any-mouse.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "An ordinary mouse, a vertical mouse and a touchpad take turns, and with each of them the pointer crosses between two computers",
+      "topics": ["any mouse and keyboard", "no special hardware", "touchpad"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene any-mouse: drawn", "license": "own work"
+    },
+    {
+      "name": "one-desk", "address": "/media/one-desk.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "A desk with three computers, each with its own keyboard and mouse. Two of the three sets leave, and the pointer visits all three computers with the one that stays",
+      "topics": ["one keyboard and mouse", "a tidy desk", "what RoamKey does"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene one-desk: drawn", "license": "own work"
+    },
+    {
+      "name": "local-only", "address": "/media/local-only.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "Three computers inside the outline of a house: keystrokes and clipboard contents travel from the one in the middle to the other two along lines with a lock, and no line leads to the cloud outside",
+      "topics": ["encryption", "local network", "no account or cloud", "security"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene local-only: drawn", "license": "own work"
+    },
+    {
+      "name": "clipboard-direction", "address": "/media/clipboard-direction.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "Two computers with one lane and one switch for each direction of the clipboard. With both switches on, copies travel both ways; with one off, a barrier stops the copy in that direction while the other direction still works",
+      "topics": ["clipboard directions", "clipboard switches", "privacy"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene clipboard-direction: drawn", "license": "own work"
+    },
+    {
+      "name": "drag-file", "address": "/media/drag-file.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "A picture file is dragged from a folder on one computer across the edge of the screen and dropped into a folder on the other; the file on the first computer stays where it is. Both computers have a macOS look",
+      "topics": ["dragging files", "copying files"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene drag-file: drawn", "license": "own work"
+    },
+    {
+      "name": "check-connection", "address": "/media/check-connection.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "Two computers with an unplugged line between them, and four things ticked off in turn: RoamKey is open, the computer is allowed, both are on the same network, the firewall lets it through. Then the line joins and the pointer goes across",
+      "topics": ["computers do not connect", "troubleshooting", "network and firewall"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene check-connection: drawn", "license": "own work"
+    },
+    {
+      "name": "terminal-commands", "address": "/media/terminal-commands.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "Three commands are typed into a terminal: roamkey cli help, roamkey firewall and roamkey daemon. What they print is only hinted at with bars",
+      "topics": ["command line", "running without a window", "firewall"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene terminal-commands: drawn", "license": "own work"
+    },
+    {
+      "name": "config-file", "address": "/media/config-file.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "The entry of one computer in the configuration file beside the arrangement it stands for: position is changed from right to left and saved, and the computer moves to the other side of the host",
+      "topics": ["configuration file", "position of a computer", "command line"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene config-file: drawn", "license": "own work"
+    },
+    {
+      "name": "window-home", "address": "/media/window-home.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The RoamKey window before anything is connected: the name and address of the computer and the button Make This the Host",
+      "topics": ["first start", "choosing the host", "standby"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen home: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-allow", "address": "/media/window-allow.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button",
+      "topics": ["adding a computer", "allowing a computer", "security"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-approval-two: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-three", "address": "/media/window-three.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "Three computers side by side on the canvas, each under its own name, with the host in the middle",
+      "topics": ["arranging computers", "three computers", "names of computers"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-three: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-cross", "address": "/media/window-cross.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac",
+      "topics": ["what RoamKey looks like", "Mac, Windows and Linux", "wallpapers on the tiles"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-pictures: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-nine", "address": "/media/window-nine.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "Nine computers in a grid on the canvas: the host in the middle and eight connected computers around it",
+      "topics": ["many computers", "grid", "arranging computers"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-eight: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-menu", "address": "/media/window-menu.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The open menu of a tile with the four moves, Identify, Details and Remove",
+      "topics": ["menu of a tile", "moving a computer", "identify a computer"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-tile-menu: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-not-found", "address": "/media/window-not-found.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window when the search found no other computer, with things to check and a link for adding one by IP address",
+      "topics": ["computers do not connect", "discovery", "adding by IP address"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-no-devices: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-unreachable", "address": "/media/window-unreachable.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "One computer is offline, and the tile behind it says that it cannot be reached right now",
+      "topics": ["computer offline", "crossing several computers"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-unreachable: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-member", "address": "/media/window-member.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The window of a controlled computer: connected to its host, with the buttons Disconnect and Make This the Host Instead",
+      "topics": ["controlled computer", "roles", "changing the host"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen member-connected: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-member-waiting", "address": "/media/window-member-waiting.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The window of a computer that has joined a host and waits until Allow is clicked there",
+      "topics": ["adding a computer", "waiting for Allow"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen member-waiting-for-host: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-choose-host", "address": "/media/window-choose-host.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The window of a computer that sees two hosts nearby and asks which one to join",
+      "topics": ["two hosts", "joining a host"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen home-choose-host: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-stranger-host", "address": "/media/window-stranger-host.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The question a computer asks before it joins a host it does not belong to, with the buttons Don't Join and Join",
+      "topics": ["who may control a computer", "joining a host", "security"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen home-stranger-host: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-host-offline", "address": "/media/window-host-offline.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The window of a controlled computer whose host is offline",
+      "topics": ["host offline", "changing the host"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen member-host-offline: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-handed-over", "address": "/media/window-handed-over.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The question on a controlled computer after its host has handed over to another one, with the buttons Don't Join and Join",
+      "topics": ["changing the host", "joining a host"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen member-handed-over: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-permissions", "address": "/media/window-permissions.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The setup window on a Mac with the two permissions RoamKey needs, Accessibility and Input Monitoring, both not allowed yet",
+      "topics": ["installing on a Mac", "permissions", "Accessibility and Input Monitoring"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen permissions-none: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-clipboard-privacy", "address": "/media/window-clipboard-privacy.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The Clipboard Privacy window with two suppressed apps and a picker for adding another",
+      "topics": ["clipboard", "passwords", "privacy"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen clipboard-privacy: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-general", "address": "/media/window-general.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The General group of the Settings window: language, host name and port, certificate fingerprint and Launch at login",
+      "topics": ["settings", "language", "launch at login"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen settings-ask-before-join-on: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-ask-before", "address": "/media/window-ask-before.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The switch Ask before joining a host in the Settings window, turned on",
+      "topics": ["who may control a computer", "settings", "security"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen settings-ask-before-join-on: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-sharing", "address": "/media/window-sharing.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The four sharing switches of a connection in the Settings window: two for the clipboard and two for files, all turned on",
+      "topics": ["clipboard switches", "file switches", "settings"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen file-gates: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-offline", "address": "/media/window-offline.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window with four computers: one connected, one connecting, one disconnected and one offline",
+      "topics": ["computer offline", "states of a computer"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-offline-device: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-waiting", "address": "/media/window-waiting.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window with two connected computers and one below the canvas that still has to accept",
+      "topics": ["ask before joining", "waiting for the other computer"],
+      "product": "0.19.0", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-waiting-confirm: the real window with made-up computers", "license": "own work"
+    }
+  ]
+}

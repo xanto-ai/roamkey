@@ -25,6 +25,8 @@ RoamKey draait op macOS, Windows en Linux. macOS en Windows hebben installatiepr
 
 Klembordsynchronisatie omvat platte tekst tot 4 KiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.
 
+![Eén toetsenbord en muis, aangesloten op de Windows-computer in het midden, besturen ook een Mac-laptop en een Linux-computer; een opstelling van meerdere computers met Linux erbij is nog niet getest](/media/three-systems.webp)
+
 ## Ondersteunde systemen en bureaubladen
 
 - **macOS**: het installatieprogramma vereist Apple silicon en macOS 15 of hoger. Bouw RoamKey op een Intel-Mac vanuit de broncode.
@@ -39,7 +41,7 @@ Installeren wordt beschreven in [RoamKey installeren](/docs/installation/).
 - **Sway en andere compositors op basis van wlroots.** Compositors zonder libei aan de ontvangende kant verwerken momenteel geen modifiergebeurtenissen aan de clientzijde. De toetsen Ctrl, Shift, Alt en Super werken dan niet als de verzendende computer de backend `layer-shell` niet gebruikt.
 - **Wayfire.** Gebruik een recente versie van [Wayfire](https://github.com/WayfireWM/wayfire) (hij moet nieuwer zijn dan 23 oktober) en voeg `shortcuts-inhibit` toe aan de lijst met plug-ins in je Wayfire-configuratie. Anders werkt het vastleggen van invoer niet.
 - **Windows.** De muisaanwijzer is onzichtbaar als invoer naar een Windows-systeem wordt gestuurd en er geen echte muis op die machine is aangesloten.
-- **Computers schikken.** Het canvas, het oversteken van meerdere computers en de tegels met achtergrond zijn op Linux nog niet getest en werken daar mogelijk niet zoals beschreven. De andere beperkingen van de schikking staan in [Schik je computers](/docs/arranging-computers/#limits).
+- **Computers schikken.** Het canvas, het oversteken van meerdere computers en de tegels met achtergrond zijn op Linux nog niet getest en werken daar mogelijk niet zoals beschreven. De andere beperkingen van de opstelling staan in [Schik je computers](/docs/arranging-computers/#limits).
 - **Bestanden.** De beperkingen van het kopiëren en slepen van bestanden staan in [Bestanden kopiëren en slepen](/docs/copying-files/).
 
 ## Telefoons en tablets

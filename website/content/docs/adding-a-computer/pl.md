@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Nowy komputer pojawia się na komputerze głównym w sekcji **Znaleziono nowe komputery**. Kliknij **Zezwól**, aby go połączyć, albo **Ignoruj**, aby go pominąć. Jeśli komputera brakuje, naciśnij **Wyszukaj**, aby poszukać ponownie. Gdy wykrywanie go nie znajdzie, dodaj go po adresie IP w **Ustawieniach**.
 
+![Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
+
 ## Zezwól na nowy komputer lub go zignoruj
 
 Komputer, któremu nigdy nie zezwolono na tym komputerze głównym i który ogłasza „należę do Ciebie”, nie jest połączony. Znajdziesz go w sekcji **Znaleziono nowe komputery** w oknie komputera głównego. Sekcja wyjaśnia: „Gdy zezwolisz, nowy komputer będzie odbierać działania Twojej klawiatury i myszy oraz współdzielić z tym komputerem schowek i pliki. Zezwalaj tylko komputerom, które rozpoznajesz”. Każdy wiersz pokazuje nazwę i adres komputera oraz dwa przyciski.
@@ -22,6 +24,8 @@ Komputer, któremu nigdy nie zezwolono na tym komputerze głównym i który ogł
 
 Kilka komputerów może czekać jednocześnie i o każdym decydujesz osobno. Nie ma odpowiednika **Zezwól** i **Ignoruj** w wierszu poleceń.
 
+![Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
+
 ## Zanim klikniesz Zezwól
 
 Dopóki nie naciśniesz **Zezwól**, komputer główny nie łączy się z tym komputerem i nie daje mu miejsca na planszy. Nie wysyła mu danych z klawiatury i myszy, tekstu ze schowka ani powiadomień o plikach, a każdą zmianę schowka, którą ten komputer spróbuje wprowadzić, ignoruje.
@@ -29,6 +33,8 @@ Dopóki nie naciśniesz **Zezwól**, komputer główny nie łączy się z tym ko
 Pytanie zostaje, dopóki nie podejmiesz decyzji; nie wygasa samo. Znika, gdy komputer opuści sieć (około dziesięciu sekund po ustaniu jego ogłoszeń), i wraca, jeśli komputer nadal czeka. Okno komputera głównego, które nie jest widoczne, nie wyskakuje i nie wysyła powiadomienia; pytanie czeka tam, gdy otworzysz okno. Przestanie być komputerem głównym czyści wszystkie pytania. Komputery, które zignorowałeś, pozostają zignorowane do następnego użycia **Wyszukaj**.
 
 Na komputerze, któremu masz zezwolić, a który już dołączył do tego komputera głównego, okno pokazuje „Oczekiwanie na połączenie z komputerem głównym”. Pod spodem jest wiersz z nazwą komputera głównego między cudzysłowami: „Jeśli na komputerze «…» pojawi się pytanie, kliknij tam «Zezwól»”. Ten sam tekst widać także wtedy, gdy komputer główny jeszcze się nie połączył, więc nie zawsze oznacza on, że pytanie czeka.
+
+![Okno komputera, który dołączył do komputera głównego i czeka, aż tam zostanie kliknięte „Zezwól”](/media/window-member-waiting.en.webp)
 
 ## Komputery, o które się nie pyta
 
@@ -58,6 +64,8 @@ RoamKey pokazuje „Nie znaleziono innych komputerów” i trzy rzeczy do sprawd
 - Sprawdź, czy są w tej samej sieci co ten komputer.
 - Sprawdź, czy jest na nich otwarta aplikacja RoamKey.
 - Możesz też dodać komputer, podając jego adres IP.
+
+![Okno komputera głównego, gdy wyszukiwanie nie znalazło żadnego innego komputera, z rzeczami do sprawdzenia i odnośnikiem do dodania komputera przez adres IP](/media/window-not-found.en.webp)
 
 Sprawdź też, czy na każdym komputerze w **Ustawieniach** (Wykrywanie w sieci) włączone jest **Wykrywanie przez mDNS** i czy nic nie blokuje multicastu w sieci lokalnej. Zapora każdego komputera też musi przepuszczać RoamKey; zobacz [Zapora i porty](/docs/command-line/#firewall-and-ports).
 

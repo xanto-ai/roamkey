@@ -33,6 +33,8 @@ related: [docs/copying-files, docs/configuration, docs/encryption]
 
 `clipboard_send`がオンなら、このPCでコピーしたものがその相手のPCへ送られます。`clipboard_receive`がオンなら、その相手のPCからのクリップボードのテキストが、このPCのクリップボードに反映されます。
 
+![クリップボードは方向ごとに専用のスイッチがあります。片方をオフにすると、その方向ではコピーが届かなくなり、もう一方の方向では届き続けます](/media/clipboard-direction.webp)
+
 ファイルには、同じ2か所に専用のスイッチ`file_send`と`file_receive`があります。テキストは`clipboard_*`のキー、ファイルは`file_*`のキーで判断されるため、ファイルをオフにしてもテキストの同期は続き、その逆も同じです。各方向で、両方のPCが確認されます。
 
 手書きの`config.toml`では、クリップボードのキーがなければオフとして扱われ、ファイルのキーがなければクリップボードのキーに従います。新しい接続の既定値は、[共有の既定値](/docs/configuration/#sharing-defaults)にあります。
@@ -70,6 +72,8 @@ file_receive = true        # files: device → controller
 共有しないアプリのリストでは、クリップボードの内容を決してほかへ送らないアプリを指定します。パスワード管理アプリ、機密性の高いエディタ、Appleのメッセージなどが対象です。RoamKeyは、コピーした瞬間に最前面にあったアプリを確認します。
 
 設定ウインドウで、**クリップボードのプライバシー → 管理**を開きます。このPCで起動中のアプリを名前とアイコン付きで検索して選べる画面と、現在共有しないアプリの一覧があり、ワンクリックで削除できます。
+
+![「クリップボードのプライバシー」ウインドウ。共有しないアプリが二つあり、さらに追加するための選択欄があります](/media/window-clipboard-privacy.en.webp)
 
 `config.toml`では、このリストは`clipboard_suppress_apps`で、OSごとに1つの枠があります。
 

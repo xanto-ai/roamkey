@@ -13,6 +13,8 @@ Synergy là một chương trình thương mại dùng chung một bàn phím v�
 
 Một lưu ý về tên gọi: công ty từng mang tên Symless trong vài năm và đã đổi lại tên thành Synergy vào tháng 7 năm 2026[^about]. Trang web vẫn ở symless.com, và chân trang của nó ghi Synergy App Ltd[^shome]. Trang tải xuống gọi sản phẩm thứ ba là "Synergy 4 Dragon Beta"[^sdownload].
 
+![RoamKey: Ba máy tính với ba bàn phím và ba chuột; hai trong số các bộ rời khỏi bàn, và một bộ là đủ cho cả ba máy](/media/one-desk.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey cũng có những giới hạn đáng kể ở đây. Phiên bản 0.19.
 1. Cài RoamKey trên mọi máy tính dùng chung bàn phím và chuột. Các bộ cài nằm trên [trang tải xuống](/download/); [Cài đặt](/docs/installation/) có chi tiết.
 2. Mở RoamKey trên mọi máy tính và bấm **Đặt làm máy tính chính** trên máy có bàn phím và chuột. Bấm **Cho phép** với từng máy tính bạn nhận ra. [Bắt đầu](/docs/getting-started/) cho thấy từng bước.
 3. Kéo các ô cho đến khi chúng khớp với bàn của bạn.
+
+![RoamKey: Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
 
 RoamKey không cần khóa cấp phép và không cần tài khoản, nên không còn gì khác phải thiết lập. Để so sánh với các chương trình khác, xem [tổng quan về các chương trình KVM phần mềm](/compare/software-kvm-overview/).
 

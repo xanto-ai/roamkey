@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 This page covers ten ways to make one keyboard and mouse work on several computers. They differ in which systems they run on, what they cost, and how they are set up. The table puts them side by side, and the section after it says which one fits which desk. Every statement about a program other than RoamKey has a source in the footnotes, read on 2026-12-24. Where a vendor page did not answer a question, the table says "Not verified".
 
+![RoamKey: Three computers with three keyboards and three mice; two of the sets leave the desk, and one is enough for all three computers](/media/one-desk.webp)
+
 ## All programs in one table
 
 Each name leads to a page with the full comparison.
@@ -41,6 +43,8 @@ Prices were read from a network in the United States and can differ in other reg
 - **Windows and macOS with formatted text and pictures in the clipboard, and a paid edition is acceptable:** ShareMouse[^smfeatures].
 - **Input Leap or Barrier is already installed and does what you need:** you can stay with it, but read the archive notice of Input Leap[^ilreadme] and the maintenance note of Barrier[^b240] first.
 - **Macs, Windows PCs and Wayland Linux desktops together, free, with encryption that is always on and no addresses to type:** RoamKey.
+
+![RoamKey: The host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
 
 ## Where RoamKey is not the right choice
 

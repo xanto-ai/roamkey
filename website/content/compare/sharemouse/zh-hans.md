@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse 是面向 Windows 和 macOS 的商业软件，分 Free、Standard 和 Professional 三个版本[^shop][^dl]。漫键是面向 macOS、Windows 和 Linux 的免费开源软件，只有一个版本。想要更丰富的剪贴板、显示器功能和不需要主控端的设置方式、并愿意为此购买付费版本的 Windows 和 macOS 用户，适合用 ShareMouse。想要一个免费、加密始终开启的程序，在工作中和 Linux 上也能用的人，适合用漫键。
 
+![漫键：三台电脑原来配三套键盘和鼠标；拿走两套，剩下的一套就够三台用](/media/one-desk.webp)
+
 ## 并排比较
 
 | | 漫键 | ShareMouse |
@@ -52,6 +54,8 @@ ShareMouse 是面向 Windows 和 macOS 的商业软件，分 Free、Standard 和
 4. 拖动方块，直到它们和你的桌面一致。
 
 以后想改用另一个键盘操作，就在那台电脑上点**改由这台电脑做主控端**；排列保持不变。见[更换主控端](/docs/changing-the-host/)和[剪贴板同步](/docs/clipboard-sync/)。其他程序见[总览](/compare/software-kvm-overview/)。
+
+![漫键：被控电脑的窗口：已连接到主控端，带有“断开”和“改由这台电脑做主控端”按钮](/media/window-member.en.webp)
 
 [^home]: ShareMouse 网站，首页，<https://www.sharemouse.com/>。
 [^shop]: ShareMouse 网站，带版本对照表的购买页面，<https://www.sharemouse.com/shop/>。

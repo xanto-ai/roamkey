@@ -1,22 +1,24 @@
 // Tests for the publishing check (scripts/content-check.mjs): every rule of
-// content-contract.md, section 7, with a sample that passes and samples that
+// content-contract.md, section 7, and media-contract.md, section 4, with a sample that passes and samples that
 // must fail. Run with: pnpm --dir website test
 //
 // The samples are written into a temporary directory by the tests themselves;
 // nothing under website/content is read except the three data files that the
 // rules need (facts.json, products.json: the real lists are what is tested).
+// The registry of the pictures is a sample too; what it lists are demo
+// pictures that are in docs/assets/tour.
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { LANGUAGE_CODES } from '../src/data/content-dir.mjs';
-import { anchorsFor } from '../src/markdown/plugins.mjs';
-import { articleHash, checkContent, columns, loadContent, numbersOf, parseArticle, privateDataIn, rules } from '../scripts/content-check.mjs';
+import { PICTURE_MARK, anchorsFor, hasMarker, localizeHtml } from '../src/markdown/plugins.mjs';
+import { articleHash, checkContent, columns, loadContent, mediaExists, mediaSource, numbersOf, parseArticle, privateDataIn, rules, wordsIn } from '../scripts/content-check.mjs';
 
 const website = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(website, 'scripts', 'content-check.mjs');
@@ -39,6 +41,24 @@ const front = (fields) =>
 
 const DESCRIPTION = 'Install RoamKey on two computers, allow what it asks for, and move the pointer across.';
 
+/** An entry of media.json for one of the demo pictures. */
+const picture = (name, kind, languages = 'en-zh', more = {}) => ({
+  name,
+  address: `/media/${name}${languages === 'none' ? '' : '.en'}.webp`,
+  kind,
+  animated: true,
+  languages,
+  scale: 1,
+  shows: 'What the picture shows',
+  topics: ['a subject'],
+  product: '0.19.0',
+  made: '2026-12-22',
+  source: 'docs/tour/build.mjs',
+  license: 'own work',
+  ...more,
+});
+const PICTURES = [picture('hero', 'drawing'), picture('arrange', 'window'), picture('setup', 'window'), picture('languages', 'window', 'none')];
+
 const samples = {
   'docs/getting-started': {
     fields: (t) => ({
@@ -54,14 +74,14 @@ const samples = {
     }),
     body: (t) => `${t('RoamKey shares one keyboard and one mouse between the computers on your desk.')}
 
+![${t('The arrangement canvas')}](/media/arrange.en.webp)
+
 ## ${t('Before you start')}
 
 ${t('Both computers are on the same network. RoamKey listens on the default port')} \`4252\`.
 
 1. ${t('Install it on both computers from')} [${t('the download page')}](/download/).
 2. ${t('Open it on the computer whose keyboard you use, as described under')} [${t('arranging')}](/guides/software-kvm/#what-it-is).
-
-![${t('The arrangement canvas')}](/media/roamkey-512.png)
 
 ## ${t('What next')}
 
@@ -79,6 +99,8 @@ ${t('Read')} [${t('the first section again')}](#before-you-start) ${t('or the ot
       product: '0.19.0',
     }),
     body: (t) => `${t('A software KVM is a program that sends your keyboard and mouse to another computer over the network.')}
+
+![${t('Three computers side by side')}](/media/hero.en.webp)
 
 ## ${t('What it is')}
 
@@ -101,6 +123,8 @@ ${t('It does not show the screen of the other computer, and it needs the two to 
     }),
     body: (t) => `${t('RoamKey and Synergy both share one keyboard between computers')}[^systems]. ${t('This page lists the differences.')}
 
+![${t('Three computers side by side')}](/media/hero.en.webp)
+
 ## ${t('At a glance')}
 
 | | RoamKey | Synergy |
@@ -111,6 +135,8 @@ ${t('It does not show the screen of the other computer, and it needs the two to 
 ## ${t('When the other one fits better')}
 
 ${t('Some teams need paid support, which this project does not offer.')}
+
+![${t('The window of the host')}](/media/setup.en.webp)
 
 [^price]: ${t('The pricing page')}, <https://symless.com/synergy/purchase>.
 [^systems]: ${t('The download page')}, [symless.com](https://symless.com/synergy/download).
@@ -127,7 +153,9 @@ ${t('Some teams need paid support, which this project does not offer.')}
       coverAlt: t('The logo of RoamKey'),
       languages: ['en', 'zh-hans'],
     }),
-    body: (t) => `${t('RoamKey 0.19.0 is the first public version.')}
+    body: (t) => `![${t('Three computers side by side')}](/media/hero.en.webp)
+
+${t('RoamKey 0.19.0 is the first public version.')}
 
 ${t('It is free, and it stays on your own network.')}
 `,
@@ -144,6 +172,8 @@ ${t('It is free, and it stays on your own network.')}
     }),
     body: (t) => `${t('The first public version.')}
 
+![${t('The window in one language after the other')}](/media/languages.webp)
+
 - ${t('Installers for macOS and Windows')}
 - ${t('The interface in 18 languages')}
 `,
@@ -153,7 +183,7 @@ ${t('It is free, and it stays on your own network.')}
 /**
  * Writes a content directory and returns its path.
  *   change(files)  may edit the map of "relative path" → text before it is written
- *   data           data files to write besides facts.json and products.json
+ *   data           data files to write besides facts.json, products.json and media.json
  */
 function content({ change, data = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'roamkey-content-'));
@@ -174,7 +204,7 @@ function content({ change, data = {} } = {}) {
   for (const name of ['facts.json', 'products.json']) {
     if (!(name in data)) cpSync(join(website, 'content', name), join(dir, name));
   }
-  for (const [name, value] of Object.entries(data)) {
+  for (const [name, value] of Object.entries({ 'media.json': { pictures: PICTURES }, ...data })) {
     if (value !== null) writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value, null, 2));
   }
   return dir;
@@ -238,6 +268,7 @@ test('an empty directory, and one without topics.json, pass', () => {
   const dir = mkdtempSync(join(tmpdir(), 'roamkey-content-'));
   made.push(dir);
   for (const name of ['facts.json', 'products.json']) cpSync(join(website, 'content', name), join(dir, name));
+  writeFileSync(join(dir, 'media.json'), '{ "pictures": [] }');
   const ctx = checkContent(dir, OPTIONS);
   assert.deepEqual(ctx.errors, []);
   assert.equal(ctx.articles.length, 0);
@@ -317,6 +348,11 @@ test('K01: the data files', () => {
   fails(run({ data: { 'products.json': '[{ "id": ' } }), 'K01-fields', /products\.json is not valid JSON/);
   fails(run({ data: { 'topics.json': [{ id: 'a', status: 'published', section: 'docs', article: 'docs/nothing' }] } }), 'K01-fields', /topic "a" is marked published, but its article "docs\/nothing" does not exist/);
   assert.deepEqual(run({ data: { 'topics.json': [{ id: 'a', status: 'pending', section: 'docs' }] } }).errors, []);
+  // A topic can say which picture it waits for.
+  assert.deepEqual(run({ data: { 'topics.json': [{ id: 'a', status: 'pending', needsPicture: 'the window of the settings' }] } }).errors, []);
+  for (const needsPicture of [true, ' ', null]) {
+    fails(run({ data: { 'topics.json': [{ id: 'a', status: 'pending', needsPicture }] } }), 'K01-fields', /topic "a": needsPicture must say which picture is missing/);
+  }
 });
 
 // ---------------------------------------------------------------------- K02
@@ -340,17 +376,17 @@ test('K03 passes on the samples', () => assert.deepEqual(run({}, { rule: 'K03-st
 
 test('K03: a translation with other blocks than the original', () => {
   fails(run({ change: edit(DE, /\n## de. next What\n/, '\n') }), 'K03-structure', /de\.md:\d+ de: block 6 is p, the original has h2 there \(6 blocks here, 7 in en\.md\)/);
-  fails(run({ change: edit(DE, /\n2\. .*\n/, '\n') }), 'K03-structure', /de: block 4 is ol with 1 items, the original has ol with 2 items/);
-  fails(run({ change: edit('compare/synergy/fr.md', /\n\| fr. Account .*\n/, '\n') }), 'K03-structure', /fr: block 3 is table of 2 rows × 3 columns, the original has table of 3 rows × 3 columns/);
-  fails(run({ change: edit(DE, '## de. start you Before', '### de. start you Before') }), 'K03-structure', /de: block 2 is h3, the original has h2/);
+  fails(run({ change: edit(DE, /\n2\. .*\n/, '\n') }), 'K03-structure', /de: block 5 is ol with 1 items, the original has ol with 2 items/);
+  fails(run({ change: edit('compare/synergy/fr.md', /\n\| fr. Account .*\n/, '\n') }), 'K03-structure', /fr: block 4 is table of 2 rows × 3 columns, the original has table of 3 rows × 3 columns/);
+  fails(run({ change: edit(DE, '## de. start you Before', '### de. start you Before') }), 'K03-structure', /de: block 3 is h3, the original has h2/);
 });
 
 test('K03: code, addresses, numbers and footnotes of the original must survive', () => {
-  fails(run({ change: edit(DE, '`4252`', '`4253`') }), 'K03-structure', /de: block 3: inline code of the original missing or changed: "4252"/, /inline code not in the original: "4253"/);
-  fails(run({ change: edit(DE, '(/download/)', '(/de/download/)') }), 'K03-structure', /de: block 4: link address of the original missing or changed: "\/download\/"/);
-  fails(run({ change: edit(DE, '(/media/roamkey-512.png)', '(/media/roamkey-512.de.png)') }), 'K03-structure', /de: block 5: picture address of the original missing or changed/);
-  fails(run({ change: edit('compare/synergy/de.md', 'Paid[^price]', 'Paid') }), 'K03-structure', /de: block 3: footnote reference of the original missing or changed: "price"/);
-  fails(run({ change: edit('changelog/0-19-0/de.md', '18', '17') }), 'K03-structure', /de: block 2: number of the original missing or changed: 18/);
+  fails(run({ change: edit(DE, '`4252`', '`4253`') }), 'K03-structure', /de: block 4: inline code of the original missing or changed: "4252"/, /inline code not in the original: "4253"/);
+  fails(run({ change: edit(DE, '(/download/)', '(/de/download/)') }), 'K03-structure', /de: block 5: link address of the original missing or changed: "\/download\/"/);
+  fails(run({ change: edit(DE, '(/media/arrange.en.webp)', '(/media/arrange.de.webp)') }), 'K03-structure', /de: block 2: picture address of the original missing or changed/);
+  fails(run({ change: edit('compare/synergy/de.md', 'Paid[^price]', 'Paid') }), 'K03-structure', /de: block 4: footnote reference of the original missing or changed: "price"/);
+  fails(run({ change: edit('changelog/0-19-0/de.md', '18', '17') }), 'K03-structure', /de: block 3: number of the original missing or changed: 18/);
   // A translation may write a number the original spells out.
   assert.deepEqual(run({ change: edit('changelog/0-19-0/de.md', 'de. version. public first The', 'de: Die 1. Version.') }, { rule: 'K03-structure' }).errors, []);
   assert.deepEqual(numbersOf({ type: 'text', value: '1,000 and 1.000 and 1 000, port 4252' }), ['1000', '1000', '1000', '4252']);
@@ -405,19 +441,40 @@ test('the anchors of a translation are those of the original', () => {
   assert.deepEqual(ctx.articles.find((a) => a.id === 'docs/getting-started').anchors, ['before-you-start', 'what-next']);
 });
 
+test('a picture becomes a figure with its caption; what depends on the registry is filled in per page', () => {
+  const page = { prefix: '', anchors: [], sources: '', backLabel: () => '', illustration: 'Dessin' };
+  const shown = { name: 'hero', kind: 'drawing', src: '/media/hero.zh.webp', still: '/media/hero.zh.jpg', width: 1280, height: 720 };
+  const img = (alt) => `<img src="${PICTURE_MARK}/media/hero.en.webp" alt="${alt}">`;
+  const html = (text, found) => localizeHtml(text, { ...page, picture: () => found });
+
+  assert.equal(
+    html(`<p>${img('A > B &amp; &quot;C&quot; $1')}</p>`, shown),
+    '<figure data-picture="hero" data-kind="drawing"><a href="/media/hero.zh.webp"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/media/hero.zh.jpg">' +
+      '<img src="/media/hero.zh.webp" width="1280" height="720" alt="A &gt; B &amp; &quot;C&quot; $1" loading="lazy" decoding="async"></picture></a>' +
+      '<figcaption aria-hidden="true"><span>A &gt; B &amp; &quot;C&quot; $1</span> <small>Dessin</small></figcaption></figure>',
+  );
+  // A still of the window: neither a still for less motion nor the note.
+  const still = html(`<p>${img('A')}</p>`, { ...shown, kind: 'window', still: null });
+  assert.ok(!/<source|<small/.test(still), still);
+  // Inside a line of text, and an address that is not in the registry: no figure, no marker left.
+  assert.match(html(`<p>See ${img('A')}</p>`, shown), /^<p>See <picture>.*<\/picture><\/p>$/);
+  assert.equal(html(`<p>${img('A')}</p>`, null), '<p><img src="/media/hero.en.webp" alt="A" loading="lazy" decoding="async"></p>');
+  assert.ok(!hasMarker(html(`<p>${img('A')} ${img('B')}</p>`, shown)));
+});
+
 // ---------------------------------------------------------------------- K05
 
 test('K05 passes on the samples', () => assert.deepEqual(run({}, { rule: 'K05-alt' }).errors, []));
 
 test('K05: pictures without a description, or that do not exist', () => {
-  fails(run({ change: edit(DE, '![de. canvas arrangement The]', '![]') }), 'K05-alt', /de\.md:\d+ picture "\/media\/roamkey-512\.png" has no description/);
-  fails(run({}, { mediaExists: () => false }), 'K05-alt', /en\.md:\d+ picture "\/media\/roamkey-512\.png" does not exist/);
-  fails(run({ change: editAll('docs/getting-started', '(/media/roamkey-512.png)', '(https://example.com/a.png)') }), 'K05-alt', /is not one of the demo pictures under \/media\//);
+  fails(run({ change: edit(DE, '![de. canvas arrangement The]', '![]') }), 'K05-alt', /de\.md:\d+ picture "\/media\/arrange\.en\.webp" has no description/);
+  fails(run({}, { mediaExists: () => false }), 'K05-alt', /en\.md:\d+ picture "\/media\/arrange\.en\.webp" does not exist/);
+  fails(run({ change: editAll('docs/getting-started', '(/media/arrange.en.webp)', '(https://example.com/a.png)') }), 'K05-alt', /is not one of the site's pictures under \/media\//);
 });
 
 test('K05: the real demo pictures are found, and a missing one is not', () => {
   assert.deepEqual(run({}, { rule: 'K05-alt', mediaExists: undefined }).errors, []);
-  const missing = { change: editAll('docs/getting-started', '(/media/roamkey-512.png)', '(/media/no-such-picture.png)') };
+  const missing = { change: editAll('docs/getting-started', '(/media/arrange.en.webp)', '(/media/no-such-picture.png)') };
   fails(run(missing, { mediaExists: undefined }), 'K05-alt', /no-such-picture\.png" does not exist/);
 });
 
@@ -622,6 +679,156 @@ test('K12: a published article may not vanish without a forwarding address', () 
   const published = { articles: { 'guides/kvm': { published: '2026-12-01', updated: '2026-12-01', hash: 'x' } }, pendingNotify: [] };
   fails(run({ data: { 'published.json': published } }), 'K12-slug', /guides\/kvm was published and is gone: if it was renamed, add \{ "from": "\/guides\/kvm\/"/);
   assert.deepEqual(run({ data: { 'published.json': published, 'redirects.json': [{ from: '/guides/kvm/', to: '/guides/software-kvm/', date: '2026-12-23' }] } }).errors, []);
+});
+
+// ---------------------------------------------------------------------- K13
+
+test('K13 passes on the samples', () => assert.deepEqual(run({}, { rule: 'K13-pictures' }).errors, []));
+
+const k13 = (setup, options) => run(setup, { rule: 'K13-pictures', ...options }).errors;
+const GUIDE = 'guides/software-kvm';
+const HERO = '![Three computers side by side](/media/hero.en.webp)\n\n';
+/** Changes the English guide; K13 reads the originals only. */
+const guide = (from, to) => ({ change: edit(`${GUIDE}/en.md`, from, to) });
+
+test('K13: a picture that is not in the registry', () => {
+  const [error, ...others] = k13(guide('/media/hero.en.webp', '/media/roamkey-512.png'));
+  assert.match(error, /^K13-pictures guides\/software-kvm\/en\.md:\d+ picture "\/media\/roamkey-512\.png" is not in media\.json/);
+  assert.deepEqual(others, []);
+  // The file of another language is not the address to write.
+  assert.match(k13(guide('/media/hero.en.webp', '/media/hero.zh.webp'))[0], /"\/media\/hero\.zh\.webp" is not in media\.json/);
+});
+
+test('K13: at least one picture, in a paragraph of its own', () => {
+  assert.deepEqual(k13(guide(HERO, '')), ['K13-pictures guides/software-kvm/en.md has no picture; every article shows at least 1 (choose from media.json by "shows" and "topics")']);
+  for (const [from, to] of [
+    [HERO, HERO.replace('![', 'See ![')],
+    [HERO, `- ${HERO}`],
+    [HERO, HERO.replace(/\n\n$/, ' ![Again](/media/arrange.en.webp)\n\n')],
+  ]) {
+    assert.match(k13(guide(from, to))[0], /en\.md:\d+ picture "\/media\/hero\.en\.webp" must stand in a paragraph of its own/, to);
+  }
+});
+
+test('K13: more than 1000 words need two pictures in different sections', () => {
+  const text = (count) => `${'word '.repeat(count - 1)}word.\n`;
+  const sample = loadContent(content(), OPTIONS).articles.find((a) => a.id === GUIDE).files.get('en').parsed;
+  const words = sample.blocks.reduce((sum, block) => sum + wordsIn(block), 0);
+  const longer = (count, more = '') => ({ change: (files) => files.set(`${GUIDE}/en.md`, `${files.get(`${GUIDE}/en.md`)}\n${text(count)}${more}`) });
+
+  assert.deepEqual(k13(longer(1000 - words)), []);
+  assert.deepEqual(k13(longer(1001 - words)), ['K13-pictures guides/software-kvm/en.md has 1001 words and only 1 picture; more than 1000 words need at least 2 pictures, in different sections']);
+  const second = '![The arrangement canvas](/media/arrange.en.webp)\n';
+  assert.deepEqual(k13(longer(1200, `\n${second}`)), []);
+  // Both in front of the first heading.
+  const together = both(edit(`${GUIDE}/en.md`, HERO, `${HERO}${second}\n`), longer(1200).change);
+  assert.match(k13({ change: together })[0], /has \d+ words and its 2 pictures in one section; more than 1000 words need at least 2 pictures, in different sections/);
+  // Code blocks, footnotes and the descriptions of pictures are not counted.
+  const uncounted = `\n\`\`\`sh\n${text(500)}\`\`\`\n\nA last line[^a].\n\n[^a]: ${text(500)}`;
+  assert.deepEqual(k13(longer(1, uncounted)), []);
+});
+
+test('K13: what counts as a word', () => {
+  const count = (text) => parseArticle(text).blocks.reduce((sum, block) => sum + wordsIn(block), 0);
+  assert.equal(count('## One two\n\nThree **four** `five` [six](/x/) – seven[^a].\n\n- eight\n- nine\n\n| ten | eleven |\n|---|---|\n| twelve | |\n\n[^a]: not counted\n'), 12);
+  assert.equal(count('![not counted](/media/a.webp)\n\n```sh\nnot counted\n```\n'), 0);
+});
+
+test('K13: the first picture comes in the first third', () => {
+  const late = both(edit(`${GUIDE}/en.md`, HERO, ''), (files) => files.set(`${GUIDE}/en.md`, `${files.get(`${GUIDE}/en.md`)}\n${HERO}`));
+  assert.match(k13({ change: late })[0], /en\.md:\d+ the first picture comes after (\d+) of \1 words; it must come within the first third \(after \d+ at most\)/);
+});
+
+test('K13: a comparison shows the real window and an animation', () => {
+  const compare = (from, to) => ({ change: edit('compare/synergy/en.md', from, to) });
+  // The two samples: a drawing that moves and a recording of the window.
+  assert.match(k13(compare('/media/setup.en.webp', '/media/unknown.webp')).join('\n'), /a comparison needs at least 1 picture of the real window/);
+  const stills = PICTURES.map((entry) => ({ ...entry, animated: false }));
+  // Not animated, the demo pictures are too large; that is reported for the registry.
+  const errors = k13({ data: { 'media.json': { pictures: stills } } }).filter((line) => line.includes('synergy'));
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /a comparison needs at least 1 animation/);
+  // One recording of the window is not both of them.
+  const one = k13({ change: edit('compare/synergy/en.md', /!\[[^\]]*\]\(\/media\/hero\.en\.webp\)\n\n/, '') });
+  assert.ok(one.some((line) => /en\.md:\d+ a comparison needs a picture of the real window and an animation; "\/media\/setup\.en\.webp" cannot count as both/.test(line)), one.join('\n'));
+  assert.match(k13({ change: edit('compare/synergy/en.md', /!\[[^\]]*\]\([^)]*\)\n\n/g, '') })[0], /has no picture; a comparison shows at least 1 picture of the real window and 1 animation/);
+  // Two different ones are, whatever moves.
+  const mixed = [...PICTURES.filter(({ name }) => name !== 'hero'), picture('hero', 'window')];
+  assert.deepEqual(k13({ data: { 'media.json': { pictures: mixed } } }), []);
+});
+
+test('K13: the same picture twice', () => {
+  const twice = (files) => files.set(`${GUIDE}/en.md`, `${files.get(`${GUIDE}/en.md`)}\n${HERO}`);
+  assert.deepEqual(k13({ change: twice }).map((line) => line.replace(/:\d+/, '')), ['K13-pictures guides/software-kvm/en.md picture "/media/hero.en.webp" is shown a second time; use a picture once in an article']);
+});
+
+test('K13: the fields of the registry', () => {
+  const registry = (change) => {
+    const [first, ...rest] = PICTURES;
+    const errors = k13({ data: { 'media.json': { pictures: [{ ...first, ...change }, ...rest] } } });
+    return errors.filter((line) => line.startsWith('K13-pictures media.json ')).join('\n');
+  };
+  assert.equal(registry({}), '');
+  for (const name of Object.keys(PICTURES[0]).filter((key) => key !== 'name')) assert.match(registry({ [name]: undefined }), new RegExp(`picture "hero": field "${name}" is missing`));
+  assert.match(registry({ name: undefined }), /entry 1: field "name" is missing/);
+  assert.match(registry({ mood: 'fine' }), /unknown field "mood"/);
+  assert.match(registry({ kind: 'photo' }), /kind: must be "window" \(the real window\) or "drawing"/);
+  assert.match(registry({ animated: 'yes' }), /animated: must be true or false/);
+  assert.match(registry({ languages: 'zh' }), /languages: must be "all", "en-zh", "none"/);
+  assert.match(registry({ scale: 0 }), /scale: must be a number/);
+  assert.match(registry({ topics: [] }), /topics: must be a list/);
+  assert.match(registry({ made: 'today' }), /made: must be a day/);
+  assert.match(registry({ product: '0.20.0' }), /product: 0\.20\.0 is not a public version/);
+  assert.match(registry({ address: '/media/hero.webp' }), /address: must be "\/media\/hero\.en\.webp"/);
+  assert.match(registry({ name: 'arrange', address: '/media/arrange.en.webp' }), /picture "arrange": is listed twice/);
+  assert.match(registry({ languages: 'all' }), /languages "all" is for stills of the window, with a name that starts with "window-"/);
+
+  assert.match(k13({ data: { 'media.json': '{ "pictures": [' } })[0], /media\.json is not valid JSON/);
+  assert.match(k13({ data: { 'media.json': [] } })[0], /media\.json must be \{ "pictures": \[\.\.\] \}/);
+});
+
+test('K13: a content directory without media.json uses the one of the repository', () => {
+  const ctx = loadContent(content({ data: { 'media.json': null } }), OPTIONS);
+  assert.equal(ctx.media.file, join(website, 'content', 'media.json'));
+  assert.ok(ctx.media.data.pictures.some(({ name }) => name === 'hero'));
+});
+
+test('K13: the files of every language, the still of an animation, and their sizes', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'roamkey-pictures-'));
+  made.push(dir);
+  const file = (name, bytes) => writeFileSync(join(dir, name), Buffer.alloc(bytes));
+  const windowed = picture('window-allow', 'window', 'all', { animated: false, scale: 2 });
+  const moving = picture('grid', 'drawing', 'none');
+  const errors = () =>
+    k13({ change: (files) => files.forEach((_, name) => files.set(name, null)), data: { 'media.json': { pictures: [windowed, moving] } } }, {
+      mediaSource: (name) => (existsSync(join(dir, name)) ? join(dir, name) : null),
+    });
+
+  for (const code of LANGUAGE_CODES) file(`window-allow.${code}.webp`, 120 * 1024);
+  file('grid.webp', 1_400_000);
+  file('grid.jpg', 10);
+  assert.deepEqual(errors(), []);
+
+  file('window-allow.de.webp', 120 * 1024 + 1);
+  file('grid.webp', 1_400_001);
+  assert.deepEqual(errors(), [
+    'K13-pictures media.json picture "window-allow": window-allow.de.webp is 122881 bytes; a still picture may have 122880 at most',
+    'K13-pictures media.json picture "grid": grid.webp is 1400001 bytes; an animation may have 1400000 at most',
+  ]);
+
+  for (const name of ['window-allow.de.webp', 'window-allow.pt-br.webp', 'grid.webp', 'grid.jpg']) rmSync(join(dir, name));
+  file('grid.webp', 10);
+  assert.deepEqual(errors(), [
+    'K13-pictures media.json picture "window-allow": 2 of its 18 files are missing in website/media/windows: window-allow.de.webp, window-allow.pt-br.webp',
+    'K13-pictures media.json picture "grid": 1 of its 2 files is missing in docs/assets/tour: grid.jpg',
+  ]);
+});
+
+test('the originals of the pictures: the demo pictures are found, others are not', () => {
+  assert.equal(mediaSource('hero.zh.webp'), join(website, '..', 'docs', 'assets', 'tour', 'hero.zh.webp'));
+  assert.equal(mediaSource('no-such-picture.webp'), null);
+  assert.ok(mediaExists('/media/hero.zh.webp'));
+  assert.ok(!mediaExists('/media/../media/hero.zh.webp'));
 });
 
 // -------------------------------------------------------------------- hints

@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![टर्मिनल में टाइप किए गए तीन कमांड: roamkey cli help, roamkey firewall और roamkey daemon](/media/terminal-commands.webp)
+
 किसी खास कमांड का इस्तेमाल जानने के लिए:
 
 ```sh

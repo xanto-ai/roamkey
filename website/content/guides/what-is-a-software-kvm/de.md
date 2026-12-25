@@ -16,6 +16,8 @@ Eine Software-KVM ist ein Programm, mit dem eine Tastatur und Maus über das lok
 
 KVM steht für Keyboard, Video und Mouse (Tastatur, Bild und Maus). Ein Hardware-KVM-Switch ist meist eine Box auf dem Schreibtisch. Eine Tastatur, eine Maus und ein Monitor sind daran angeschlossen, und Kabel führen von der Box zu jedem Computer. Eine Taste an der Box oder eine Tastenkombination wählt den Computer, mit dem alle drei in diesem Moment verbunden sind. Die Computer wissen nichts voneinander, und meist muss auf ihnen kein Programm installiert werden.
 
+![Beim KVM-Switch holt ein Tastendruck den anderen Computer auf den gemeinsamen Bildschirm; bei einem Software-KVM behalten beide Computer ihren eigenen Bildschirm, und der Zeiger überquert die Kante zwischen ihnen](/media/switch-box.webp)
+
 Eine Software-KVM leiht sich den Namen, behandelt aber nur zwei der drei Buchstaben. Sie teilt Tastatur und Maus. Das Videosignal transportiert sie nicht.
 
 ## Wie eine Software-KVM funktioniert
@@ -27,7 +29,7 @@ RoamKey ist eine Software-KVM und dient hier als Beispiel.
 3. Der Hauptcomputer liest, was Sie tippen und wie Sie die Maus bewegen. Solange der Zeiger auf einem anderen Computer ist, sendet der Hauptcomputer diese Eingaben über das lokale Netzwerk an diesen Computer, und RoamKey dort gibt sie wieder.
 4. Sie sagen dem Hauptcomputer, wo die Computer auf Ihrem Schreibtisch stehen, indem Sie in seinem Fenster Kacheln anordnen. Wo zwei Kacheln einen Rand teilen, wechselt der Zeiger von einem Bildschirm zum anderen.
 
-![Ein Zeiger verlässt den mittleren Mac, betritt rechts den Windows-Computer, wo Text getippt wird, und wechselt dann zurück zum MacBook links, alles mit einer Tastatur und Maus](/media/hero.en.webp)
+![Ein Zeiger verlässt den mittleren Mac, betritt rechts den Windows-Computer, wo Text getippt wird, und wandert dann weiter bis zum MacBook links, alles mit einer Tastatur und Maus](/media/hero.en.webp)
 
 Es wird nichts umgeschaltet. Alle Bildschirme bleiben an, und die Tastatur folgt dem Zeiger. Die Schritte stehen unter [Erste Schritte](/docs/getting-started/).
 

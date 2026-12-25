@@ -21,6 +21,8 @@ Setiap komputer memiliki sertifikatnya sendiri, dan sidik jari sertifikat adalah
 
 Komputer yang bergabung dengan komputer utama secara otomatis dilindungi persis seperti komputer yang Anda siapkan secara manual. Bergabung hanya menentukan sidik jari mana yang ditulis ke daftar komputer yang diotorisasi. Enkripsinya sama.
 
+![Ketikan dan isi papan klip berpindah antara komputer utama dan komputer lain lewat koneksi terenkripsi di dalam jaringan lokal; tidak ada jalur yang menuju cloud di luar](/media/local-only.webp)
+
 ## Yang bersifat publik di jaringan Anda
 
 Sebelum dua komputer terhubung, keduanya harus saling menemukan. Setiap komputer mengumumkan dirinya di jaringan lokal, dan pengumuman ini bersifat publik dan tidak diautentikasi. Perangkat mana pun di jaringan yang sama dapat melihatnya, dan perangkat mana pun dapat mengirimnya.
@@ -32,6 +34,8 @@ Pengumuman berisi nama dan alamat komputer, sistem dan perannya, sidik jari sert
 RoamKey menyiapkan dirinya tanpa alamat yang diketik. Dua aturan membatasi apa yang diizinkan ini.
 
 **Komputer utama tidak terhubung ke komputer baru dengan sendirinya.** Komputer yang mengumumkan bahwa ia milik komputer utama Anda hanya dicantumkan di bawah **Komputer baru ditemukan**. Sampai Anda mengklik **Izinkan**, komputer utama tidak terhubung dengannya, tidak mengirimkan input keyboard atau mouse, teks papan klip, atau pemberitahuan file kepadanya, dan tidak membiarkannya mengubah papan klip komputer utama.
+
+![Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
 
 **Komputer yang dikendalikan bergabung sendiri hanya dalam satu kasus.** Komputer itu belum pernah bergabung dengan komputer utama, dan telah melihat tepat satu komputer utama sejak RoamKey dimulai. Dalam kasus lain, komputer itu bertanya kepada Anda, atau tidak melakukan apa pun. Komputer yang sudah menjadi milik sebuah komputer utama tidak pernah membiarkan komputer utama lain mengendalikannya tanpa jawaban Anda di komputer itu. Pergantian komputer utama ditangani terpisah: komputer utama yang lama mengumumkannya lewat koneksi terenkripsinya, hanya kepada komputer miliknya, dan komputer yang dikendalikan hanya mengikuti komputer utama baru yang ada di susunan yang disimpannya.
 

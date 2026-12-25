@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Um computador entra sozinho em um computador principal em uma única situação: ele nunca entrou em um computador principal, enxerga exatamente um e não viu nenhum outro desde que o RoamKey iniciou. Em todas as outras situações ele pergunta a você ou não faz nada. Um computador que já entrou em um computador principal aceita somente esse.
 
+![A janela de um computador controlado: conectado ao computador principal, com os botões “Desconectar” e “Tornar este computador o principal”](/media/window-member.en.webp)
+
 ## O que acontece em cada situação
 
 A tabela descreve o computador que seria controlado. Nas mensagens, NOME representa o nome do computador principal.
@@ -27,9 +29,13 @@ A tabela descreve o computador que seria controlado. Nas mensagens, NOME represe
 | **Perguntar antes de se conectar a um computador principal** está ativado | Todo computador principal novo gera uma pergunta primeiro. Os computadores principais aos quais ele já pertence se reconectam sem perguntar. |
 | Você clicou em **Desconectar** | O computador principal perde o acesso imediatamente e o computador volta à tela inicial. Ele nunca se reconecta sozinho: quando esse computador principal está na rede, a tela inicial oferece “Reconectar a NOME”, e só clicar nisso restaura a conexão. Clicar em **Usar como computador principal** neste computador também encerra o estado de desconectado. |
 
+![A pergunta que um computador faz antes de se conectar a um computador principal ao qual não pertence, com os botões “Não conectar” e “Conectar”](/media/window-stranger-host.en.webp)
+
 ## Perguntar antes de se conectar a um computador principal
 
 A chave **Perguntar antes de se conectar a um computador principal** está nas **Configurações**, no grupo Conexões de entrada. Ative-a se um computador nunca deve entrar em um computador principal novo sem a sua resposta.
+
+![A chave “Perguntar antes de se conectar a um computador principal” na janela “Configurações”, ativada](/media/window-ask-before.en.webp)
 
 O registro dos computadores principais que um computador viu é mantido somente enquanto o RoamKey está em execução. O motivo é explicado em [Como o RoamKey criptografa a conexão](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Se o computador principal deixa de ser o principal, o computador volta à tela i
 ## Dois computadores principais ao mesmo tempo
 
 Um computador que já é um computador principal nunca entra em outro. Se dois computadores se tornam principais quase ao mesmo tempo, ambos continuam principais e os outros pedem que você escolha.
+
+![A janela de um computador que vê dois computadores principais por perto e pergunta a qual deles se conectar](/media/window-choose-host.en.webp)
 
 Para passar o papel de computador principal de um computador para outro de propósito, veja [Tornar outro computador o principal](/docs/changing-the-host/). Como o computador principal trata um computador que se anuncia está descrito em [Adicionar um computador](/docs/adding-a-computer/).

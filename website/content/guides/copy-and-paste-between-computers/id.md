@@ -32,6 +32,8 @@ Berbagi dimulai saat komputer terhubung. Anda tidak perlu menggerakkan kursor ke
 
 Menyalin hanya mengumumkan daftar file. File itu sendiri dikirim, dengan terenkripsi, saat Anda menempel. Artinya komputer tempat Anda menyalin harus masih terhubung, dan masih memiliki file itu, pada saat itu.
 
+![Dua file yang disalin di satu Mac muncul di folder pada Mac lain setelah ditempel](/media/files.en.webp)
+
 - Jika pengunduhan memakan waktu lebih dari 15 detik di macOS, RoamKey tidak menempel sendiri. RoamKey menampilkan notifikasi, dan Anda menekan Command+V lagi.
 - Pengunduhan di atas 50 MB menampilkan notifikasi saat dimulai.
 - Hanya pintasan tempel biasa yang ditangani dengan cara ini. Tempel dari menu berperilaku seperti biasa.
@@ -61,6 +63,8 @@ Untuk mengubahnya di komputer utama:
 1. Di jendela komputer utama, buka menu pada ubin komputer itu dan pilih **Detail…**. Pengaturan terbuka dengan baris komputer itu terbuka.
 2. Matikan sakelar yang tidak Anda inginkan.
 
+![Empat sakelar berbagi dari satu koneksi di jendela Pengaturan: dua untuk papan klip dan dua untuk file, semuanya aktif](/media/window-sharing.en.webp)
+
 Perubahan berlaku seketika dan tetap tersimpan setelah dimulai ulang. Kedua komputer diperiksa untuk setiap arah, jadi sebuah arah tertutup begitu salah satu dari keduanya mematikannya. Di komputer yang dikendalikan, sakelar untuk komputer utama ada di **Pengaturan**, di bawah Koneksi masuk.
 
 Mematikan sakelar teks tidak mematikan penyalinan file, dan sebaliknya. Untuk komputer yang tidak dapat menerima file, seperti komputer Linux, **Kirim file** dan **Terima file** tampak abu-abu.
@@ -71,6 +75,8 @@ Sebagian salinan tidak boleh meninggalkan komputer.
 
 - Di **Pengaturan**, di bawah Privasi papan klip, pilih **Kelola** dan pilih aplikasi yang salinannya tidak pernah dibagikan, misalnya pengelola kata sandi. RoamKey memeriksa aplikasi mana yang berada di depan saat penyalinan.
 - Di macOS, salinan yang ditandai tersembunyi oleh aplikasi dikecualikan secara otomatis. Sebagian besar pengelola kata sandi menandai salinannya dengan cara ini.
+
+![Jendela “Privasi papan klip” dengan dua aplikasi yang dikecualikan dan pemilih untuk menambahkan yang lain](/media/window-clipboard-privacy.en.webp)
 
 Daftar ini disimpan untuk setiap komputer, jadi atur di setiap komputer tempat Anda menyalin kata sandi.
 

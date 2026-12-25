@@ -25,6 +25,8 @@ Die Kacheln liegen auf einem Raster gleich großer Zellen, eine pro Computer. Wi
 
 Ein Computer, den Sie erlauben, bekommt die freie Zelle, die dem Hauptcomputer am nächsten liegt und an einen Computer auf der Anordnungsfläche grenzt. Nacheinander erlaubte Computer landen daher in der Reihenfolge, in der Sie **Erlauben** drücken. Die ersten vier landen rechts, dann links, dann unterhalb, dann oberhalb des Hauptcomputers. Spätere füllen die Ecken und den nächsten Ring weiter außen.
 
+![Eine Anordnung wächst von drei Computern in einer Reihe auf fünf und dann auf neun rund um den Hauptcomputer, und der Zeiger besucht sie über die Kanten, die sie gemeinsam haben](/media/grid-nine.webp)
+
 ## Eine Kachel verschieben
 
 - Ziehen Sie eine Kachel (auch die des Hauptcomputers) und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Legen Sie sie auf einer anderen Kachel ab, tauschen die beiden die Plätze. Legen Sie sie im leeren Raum ab, landet sie an der nächsten Stelle, die an einen anderen Computer grenzt.
@@ -42,11 +44,15 @@ Text aus der Zwischenablage wird unter den üblichen Schaltern auch mit Computer
 
 Ist ein Computer auf dem Weg offline, läuft der Zeiger geradlinig über ihn hinweg zum nächsten Computer, der online ist. Ein Computer, der nur über einen Umweg um den Offline-Computer erreichbar wäre, ist vorerst nicht erreichbar. Seine Kachel zeigt „Ein Computer dazwischen ist offline, dieser ist gerade nicht erreichbar“.
 
+![Ein Computer ist offline, und die Kachel dahinter zeigt, dass sie gerade nicht erreichbar ist](/media/window-unreachable.en.webp)
+
 ## Das Menü einer Kachel
 
 - **Identifizieren** lässt diesen Computer einige Sekunden lang seinen Namen auf seinem eigenen Bildschirm zeigen. Es wird nur für Computer angeboten, auf denen eine Version mit dieser Funktion läuft.
 - **Einzelheiten…** öffnet die **Einstellungen** mit aufgeklappter Zeile dieses Computers.
 - **Entfernen** lässt Sie bestätigen und nimmt den Computer dann von der Anordnungsfläche und zieht Ihr **Erlauben** zurück. Der Computer kehrt zu seinem Startbildschirm zurück, und die anderen rücken zusammen. Er kommt nicht von selbst wieder: Nach dem nächsten **Suchen** erscheint er erneut unter **Neue Computer gefunden**, und Sie müssen wieder **Erlauben** drücken. Dann wird er neu platziert, nicht in seiner alten Zelle. Der Hauptcomputer lässt sich nicht entfernen, ebenso wenig ein Computer, den Sie per IP-Adresse hinzugefügt haben (löschen Sie diesen in den **Einstellungen**).
+
+![Das geöffnete Menü einer Kachel mit den vier Befehlen zum Verschieben sowie „Identifizieren“, „Einzelheiten“ und „Entfernen“](/media/window-menu.en.webp)
 
 **An Fenstergröße anpassen**, eine Schaltfläche auf der Anordnungsfläche, skaliert die Fläche neu. Bei vielen Kacheln können Sie hineinzoomen und scrollen.
 

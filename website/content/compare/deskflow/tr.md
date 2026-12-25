@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey ve Deskflow ikisi de tek klavye ve fareyi paylaşan ücretsiz, açık kaynaklı programlardır ve Deskflow da RoamKey gibi bağlantıyı varsayılan olarak şifreler[^dreadme]. Başlıca fark, kapsam ile kurulum arasındadır. Deskflow, FreeBSD ve Intel işlemcili Mac’ler dahil daha fazla sistem listeler ve Input Leap, Barrier ve Synergy 1 ile ağ uyumluluğunu belirtir[^dreadme]. RoamKey diğer bilgisayarları kendiliğinden bulur ve macOS ile Windows için imzalı yükleyicileri vardır. Deskflow, bu sistemlere veya bu uyumluluğa ihtiyacı olanlar içindir. RoamKey, Mac’leri, Windows PC’leri ve Wayland Linux masaüstleri olup adres yazmak istemeyenler içindir.
 
+![RoamKey: İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Yan yana
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey ve Deskflow ikisi de tek klavye ve fareyi paylaşan ücretsiz, açık ka
 - **Adres yazmak istemiyorsunuz.** RoamKey’de ana bilgisayar diğer bilgisayarları yerel ağda kendiliğinden bulur ve siz **İzin ver** düğmesine tıklayana kadar yeni bir bilgisayar hiçbir şey almaz. Wikisine göre Deskflow’da otomatik bulma yoktur[^forks].
 - **Ek adım gerektirmeden açılan yükleyiciler istiyorsunuz.** macOS için RoamKey uygulaması bir Developer ID ile imzalıdır ve Apple tarafından noter onayından geçirilmiştir; Windows yükleyicisi imzalıdır ve yönetici hakkı gerektirmez. Deskflow için README’deki noter onayı ve Visual C++ Redistributable notlarına bakın[^dreadme].
 - **Linux masaüstleriniz Wayland çalıştırıyor.** RoamKey, GNOME 45 veya üzeri, KDE Plasma 6.1 veya üzeri ve wlroots tabanlı çoğu birleştiricide Wayland altında hem denetleyebilir hem denetlenebilir ve pano metni orada çalışır. Deskflow README’si Wayland’in desteklendiğini ve bazı özelliklerin Wayland’de kullanılamayabileceğini ya da bozuk olabileceğini söyler[^dreadme]. RoamKey’in Linux’ta kendi sınırları vardır: henüz dosya kopyalama yok ve birden çok bilgisayarı yerleştirme orada sınanmadı.
+
+![RoamKey: Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 ## Nasıl geçilir
 

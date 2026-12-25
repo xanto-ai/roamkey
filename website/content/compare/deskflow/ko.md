@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey와 Deskflow는 둘 다 키보드와 마우스 하나를 공유하는 무료 오픈 소스 프로그램이며, Deskflow도 RoamKey처럼 기본적으로 연결을 암호화합니다[^dreadme]. 가장 큰 차이는 지원 범위와 설정입니다. Deskflow는 FreeBSD와 Intel Mac을 포함해 더 많은 시스템을 나열하며, Input Leap, Barrier, Synergy 1과의 네트워크 호환을 명시합니다[^dreadme]. RoamKey는 다른 PC를 스스로 찾으며 macOS와 Windows용 서명된 설치 파일이 있습니다. Deskflow는 그런 시스템이나 호환성이 필요한 사람을 위한 것입니다. RoamKey는 Mac, Windows PC, Wayland Linux 데스크톱을 쓰면서 주소를 입력하고 싶지 않은 사람을 위한 것입니다.
 
+![RoamKey: 포인터가 Mac에서 Windows PC로 넘어가고, 같은 키보드로 그곳에 텍스트를 입력한 다음 포인터가 다시 돌아옵니다](/media/mac-windows.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey와 Deskflow는 둘 다 키보드와 마우스 하나를 공유하는 무
 - **주소를 입력하고 싶지 않을 때.** RoamKey에서는 메인 PC가 로컬 네트워크의 다른 PC를 스스로 찾으며, 새 PC는 **허용**을 클릭하기 전까지 아무것도 받지 못합니다. 위키에 따르면 Deskflow에는 자동 탐색이 없습니다[^forks].
 - **추가 단계 없이 열리는 설치 파일을 원할 때.** macOS용 RoamKey 앱은 Developer ID로 서명되어 있고 Apple의 공증을 받았으며, Windows 설치 파일은 서명되어 있고 관리자 권한이 필요하지 않습니다. Deskflow는 README의 공증과 Visual C++ Redistributable에 관한 설명을 참고하세요[^dreadme].
 - **Linux 데스크톱이 Wayland일 때.** RoamKey는 GNOME 45 이상, KDE Plasma 6.1 이상, 대부분의 wlroots 기반 컴포지터의 Wayland에서 제어하고 제어받을 수 있으며 클립보드 텍스트도 동작합니다. Deskflow README는 Wayland가 지원되며 일부 기능을 쓸 수 없거나 고장 났을 수 있다고 밝힙니다[^dreadme]. RoamKey도 Linux에서 나름의 제한이 있습니다. 파일 복사가 아직 안 되고 여러 PC 배치는 그곳에서 테스트되지 않았습니다.
+
+![RoamKey: 연결된 PC가 한 대 있는 메인 PC 창. 아래 목록에 새 PC가 두 대 더 나타났고, 각각 ‘무시’와 ‘허용’ 버튼이 있습니다](/media/window-allow.en.webp)
 
 ## 전환하는 방법
 

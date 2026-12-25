@@ -15,6 +15,8 @@ RoamKey và Lan Mouse có chung cội nguồn: RoamKey là bản chỉnh sửa c
 
 Cả hai đều là phần mềm tự do theo GPL, phiên bản 3[^lmlicense]. Cả hai đều mã hóa thao tác bàn phím và chuột bằng DTLS, và README của Lan Mouse mang cùng ghi chú như hướng dẫn của RoamKey: hiện chưa có biện pháp nào chống tấn công kênh kề thời gian (timing side-channel)[^lmreadme]. Cả hai liệt kê cùng các desktop Linux, và ở cả hai, một máy tính Linux dưới X11 chỉ có thể ở phía nhận[^lmreadme]. Cả hai đều có giao diện dòng lệnh và chế độ nền[^lmreadme].
 
+![RoamKey: Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Cả hai đều là phần mềm tự do theo GPL, phiên bản 3[^lmlicense]. C
 - **Bạn dùng Mac.** Ứng dụng RoamKey cho macOS được ký bằng Developer ID và được Apple công chứng (notarize). README của Lan Mouse nói ứng dụng macOS của nó không được công chứng[^lmreadme].
 - **Bạn muốn giao diện bằng ngôn ngữ của mình.** RoamKey có 18 ngôn ngữ và chuyển giữa chúng mà không cần khởi động lại.
 
+![RoamKey: Văn bản sao chép trên một chiếc Mac được dán vào một cửa sổ trên máy tính Windows](/media/clipboard.en.webp)
+
 ## Cách chuyển sang
 
 RoamKey không kết nối được với lan-mouse, nên mọi máy tính đổi cùng lúc[^roamkey].
 
 1. Cài RoamKey trên mọi máy tính: [trang tải xuống](/download/) có các bộ cài, và [Dựng từ mã nguồn](/docs/building-from-source/) nói về Linux.
 2. Bấm **Đặt làm máy tính chính** trên máy tính có bàn phím và chuột, rồi **Cho phép** trên từng máy còn lại; xem [Bắt đầu](/docs/getting-started/).
+
+![RoamKey: Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 RoamKey dùng cổng riêng, mặc định 4252: UDP cho thao tác nhập, và cùng số đó qua TCP cho tệp. Hãy kiểm tra quy tắc tường lửa nếu bạn đã tạo bằng tay. [RoamKey trên Linux](/guides/roamkey-on-linux/) nói chi tiết hơn về Linux, và [tổng quan](/compare/software-kvm-overview/) có các chương trình khác.
 

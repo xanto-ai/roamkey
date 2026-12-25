@@ -33,6 +33,8 @@ Każdy kierunek ma własną bramkę i oba końce muszą go dopuszczać, aby teks
 
 Gdy `clipboard_send` jest włączony, to, co kopiujesz na tym komputerze, trafia do tamtego komputera. Gdy `clipboard_receive` jest włączony, tekst ze schowka tamtego komputera jest wstawiany do schowka tego komputera.
 
+![Każdy kierunek schowka ma własny przełącznik: gdy jeden z nich jest wyłączony, skopiowana treść przestaje przechodzić w tym kierunku, a w drugim nadal dociera](/media/clipboard-direction.webp)
+
 Pliki mają własną parę przełączników, `file_send` i `file_receive`, w tych samych dwóch miejscach. Tekst oceniają klucze `clipboard_*`, a pliki klucze `file_*`, więc wyłączenie plików nie zatrzymuje synchronizacji tekstu i odwrotnie. W każdym kierunku sprawdzane są oba końce.
 
 W ręcznie napisanym `config.toml` brakujący klucz schowka oznacza „wyłączone”, a brakujący klucz plików podąża za kluczem schowka. Domyślne wartości nowych połączeń opisuje sekcja [Domyślne ustawienia udostępniania](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Sterujący wstawia tekst i przekazuje go dalej do pozostałych komputerów, z kt
 Lista wykluczeń oznacza aplikacje, których zawartość schowka nigdy nie może być wysyłana dalej, takie jak menedżery haseł, wrażliwe edytory czy Wiadomości Apple. RoamKey sprawdza aplikację, która jest na pierwszym planie w chwili kopiowania.
 
 W oknie ustawień otwórz **Prywatność schowka → Zarządzaj**. Znajdziesz tam przeszukiwalny wybór aplikacji aktualnie działających na tym komputerze, z nazwą i ikoną, oraz listę aktualnie wykluczonych aplikacji, z których każdą można usunąć jednym kliknięciem.
+
+![Okno „Prywatność schowka” z dwiema wykluczonymi aplikacjami i listą wyboru do dodania kolejnej](/media/window-clipboard-privacy.en.webp)
 
 W `config.toml` lista nazywa się `clipboard_suppress_apps` i ma osobne miejsce dla każdego systemu:
 

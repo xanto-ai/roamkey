@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Installeer RoamKey op beide computers en open het op beide. Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**. Als de andere computer verschijnt, klik je op **Toestaan**. Duw dan de aanwijzer over de rand van het scherm: hij gaat verder op de andere computer en het toetsenbord volgt. RoamKey is gratis.
 
+![De aanwijzer gaat van een Mac naar een Windows-computer, daar wordt met hetzelfde toetsenbord tekst getypt, en de aanwijzer gaat terug](/media/mac-windows.webp)
+
 ## Wat je nodig hebt
 
 - Een Mac met Apple silicon en macOS 15 of hoger. Op een Intel-Mac moet RoamKey vanuit de broncode worden gebouwd; zie [Bouwen vanuit de broncode](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Installeer RoamKey op beide computers en open het op beide. Klik op de computer 
 2. Open het en sleep RoamKey naar Programma’s.
 3. Start RoamKey. De app is ondertekend met een Developer ID en door Apple genotariseerd.
 4. Een venster **RoamKey instellen** toont twee toestemmingen, Toegankelijkheid en Invoer vastleggen, elk met een knop **Instellingen openen**. Sta ze toe in Systeeminstellingen. RoamKey start vanzelf opnieuw zodra ze zijn toegestaan. Toegankelijkheid alleen is genoeg om RoamKey te laten werken.
+
+![Het installatievenster op een Mac met de twee rechten waar RoamKey om vraagt, “Toegankelijkheid” en “Invoer vastleggen”, allebei nog niet toegestaan](/media/window-permissions.en.webp)
 
 RoamKey draait in de menubalk en heeft geen pictogram in het Dock. Gebruik het onderdeel in de menubalk om het venster te openen.
 
@@ -47,13 +51,15 @@ De hoofdcomputer is de computer met het toetsenbord en de muis. De Mac of de Win
 
 De andere computer verschijnt in het venster van de hoofdcomputer onder **Nieuwe computers gevonden**. Je typt geen adres in. Klik op **Toestaan**. De hoofdcomputer maakt verbinding en zet zijn tegel op het canvas naast de tegel van de hoofdcomputer. Vanaf nu maakt hij vanzelf verbinding en wordt het je niet opnieuw gevraagd.
 
-![Klikken op Instellen als hoofdcomputer en daarna op Toestaan bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
+![Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
 
 Sta alleen computers toe die je herkent. Een computer die je toestaat, ontvangt je toetsenbord- en muisinvoer en deelt het klembord en bestanden met de hoofdcomputer.
 
 ## Stap 5: De tegel aan de juiste kant zetten
 
 De eerste computer die je toestaat, komt rechts van de hoofdcomputer te staan. Staat de andere computer op je bureau links, sleep zijn tegel dan naar links van de tegel van de hoofdcomputer en laat los. Een stippellijn laat zien waar hij terechtkomt. De wijziging werkt meteen en wordt bewaard.
+
+![Een tegel van een computer naar een andere zijde van het canvas slepen; een stippellijn laat zien waar hij terechtkomt](/media/arrange.en.webp)
 
 ## Stap 6: Oversteken
 

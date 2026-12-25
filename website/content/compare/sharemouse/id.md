@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse adalah perangkat lunak komersial untuk Windows dan macOS yang hadir dalam edisi Free, Standard, dan Professional[^shop][^dl]. RoamKey adalah perangkat lunak gratis dan open source untuk macOS, Windows, dan Linux dengan satu edisi. ShareMouse cocok bagi pengguna Windows dan macOS yang menginginkan papan klip yang lebih kaya, fitur monitor, dan penyiapan tanpa komputer utama, dan yang menerima edisi berbayar untuk itu. RoamKey cocok bagi orang yang menginginkan satu program gratis dengan enkripsi yang selalu aktif, juga untuk bekerja dan di Linux.
 
+![RoamKey: Tiga komputer dengan tiga keyboard dan tiga mouse; dua set meninggalkan meja, dan satu set sudah cukup untuk ketiga komputer](/media/one-desk.webp)
+
 ## Berdampingan
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ RoamKey memiliki komputer utama, jadi tentukan dulu komputer mana yang memiliki 
 4. Seret ubin hingga sesuai dengan meja Anda.
 
 Untuk bekerja dari keyboard lain nanti, klik **Ambil alih sebagai komputer utama** di sana; susunan tetap sama. Lihat [Mengganti komputer utama](/docs/changing-the-host/) dan [Sinkronisasi papan klip](/docs/clipboard-sync/). Program lain ada di [ringkasan](/compare/software-kvm-overview/).
+
+![RoamKey: Jendela komputer yang dikendalikan: terhubung ke komputer utamanya, dengan tombol “Putuskan” dan “Ambil alih sebagai komputer utama”](/media/window-member.en.webp)
 
 [^home]: Situs web ShareMouse, beranda, <https://www.sharemouse.com/>.
 [^shop]: Situs web ShareMouse, halaman toko dengan tabel edisi, <https://www.sharemouse.com/shop/>.

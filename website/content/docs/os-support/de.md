@@ -25,6 +25,8 @@ RoamKey läuft unter macOS, Windows und Linux. Für macOS und Windows gibt es In
 
 Die Zwischenablage-Synchronisierung umfasst reinen Text bis 4 KiB pro Kopiervorgang und Dateien. Bilder und formatierter Text werden nicht synchronisiert.
 
+![Eine Tastatur und eine Maus am Windows-Computer in der Mitte steuern auch einen Mac-Laptop und einen Linux-Computer; eine Anordnung mehrerer Computer mit Linux ist noch nicht getestet](/media/three-systems.webp)
+
 ## Unterstützte Systeme und Desktops
 
 - **macOS**: Der Installer braucht Apple Silicon und macOS 15 oder neuer. Auf einem Intel-Mac bauen Sie RoamKey aus dem Quellcode.

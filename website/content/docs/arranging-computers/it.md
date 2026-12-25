@@ -25,6 +25,8 @@ I riquadri stanno su una griglia di celle uguali, una per computer. Non c’è u
 
 Un computer che consenti prende la cella libera più vicina al computer principale che tocca un computer già presente nell’area di disposizione. I computer consentiti uno dopo l’altro finiscono quindi nell’ordine in cui premi **Consenti**. I primi quattro finiscono a destra, poi a sinistra, poi sotto, poi sopra il computer principale. I successivi riempiono gli angoli e l’anello più esterno successivo.
 
+![Una disposizione cresce da tre computer in fila a cinque e poi a nove intorno al computer principale, e il puntatore li visita attraversando i bordi che condividono](/media/grid-nine.webp)
+
 ## Spostare un riquadro
 
 - Trascina un riquadro (anche quello del computer principale) e rilascia. Un contorno tratteggiato mostra dove andrà a finire. Rilascialo su un altro riquadro e i due si scambiano di posto. Rilascialo nello spazio vuoto e finisce nel punto più vicino che tocca un altro computer.
@@ -42,11 +44,15 @@ Il testo degli appunti viene condiviso anche con i computer che non sono accanto
 
 Se un computer lungo il percorso è offline, il puntatore lo supera in linea retta fino al computer online successivo. Un computer raggiungibile solo aggirando quello offline per il momento non è raggiungibile. Il suo riquadro dice “Un computer intermedio è offline: questo non è raggiungibile ora”.
 
+![Un computer è offline, e il riquadro dietro di esso indica che al momento non è raggiungibile](/media/window-unreachable.en.webp)
+
 ## Il menu di un riquadro
 
 - **Identifica** fa mostrare a quel computer il proprio nome sul suo schermo per qualche secondo. È offerto solo per i computer con una versione che ha questa funzione.
 - **Dettagli…** apre le **Impostazioni** con la riga di quel computer espansa.
 - **Rimuovi** chiede conferma, poi toglie il computer dall’area di disposizione e ritira il tuo **Consenti**. Il computer torna alla sua schermata iniziale, e gli altri chiudono il vuoto. Non torna da solo: dopo il prossimo **Cerca** compare di nuovo sotto **Nuovi computer trovati**, e devi premere di nuovo **Consenti**. Viene poi collocato da capo, non nella sua vecchia cella. Il computer principale non può essere rimosso, e nemmeno un computer che hai aggiunto tramite indirizzo IP (eliminalo nelle **Impostazioni**).
+
+![Il menu aperto di un riquadro con i quattro spostamenti, “Identifica”, “Dettagli” e “Rimuovi”](/media/window-menu.en.webp)
 
 **Adatta alla finestra**, un pulsante sull’area di disposizione, ridimensiona l’area. Con molti riquadri puoi ingrandire e scorrere.
 

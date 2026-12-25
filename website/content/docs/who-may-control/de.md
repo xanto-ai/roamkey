@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Ein Computer tritt nur in einer Situation von selbst einem Hauptcomputer bei: Er ist noch nie einem Hauptcomputer beigetreten, sieht genau einen und hat seit dem Start von RoamKey keinen anderen gesehen. In jeder anderen Situation fragt er Sie oder tut nichts. Ein Computer, der schon einmal einem Hauptcomputer beigetreten ist, akzeptiert nur diesen.
 
+![Das Fenster eines gesteuerten Computers: mit seinem Hauptcomputer verbunden, mit den Schaltflächen „Trennen“ und „Selbst Hauptcomputer werden“](/media/window-member.en.webp)
+
 ## Was in welcher Situation passiert
 
 Die Tabelle beschreibt den Computer, der gesteuert würde. In den Meldungen steht NAME für den Namen des Hauptcomputers.
@@ -27,9 +29,13 @@ Die Tabelle beschreibt den Computer, der gesteuert würde. In den Meldungen steh
 | **Vor dem Verbinden nachfragen** ist aktiviert | Bei jedem neuen Hauptcomputer wird zuerst gefragt. Hauptcomputer, zu denen er schon gehört, verbinden sich ohne Nachfrage erneut. |
 | Sie haben **Trennen** gedrückt | Der Hauptcomputer verliert sofort den Zugriff, und der Computer kehrt zum Startbildschirm zurück. Er verbindet sich nie von selbst erneut: Ist dieser Hauptcomputer im Netzwerk, bietet der Startbildschirm „Erneut mit NAME verbinden“, und nur ein Klick darauf stellt die Verbindung wieder her. Auch ein Klick auf **Als Hauptcomputer festlegen** auf diesem Computer beendet den getrennten Zustand. |
 
+![Die Frage, die ein Computer stellt, bevor er sich mit einem Hauptcomputer verbindet, zu dem er nicht gehört, mit den Schaltflächen „Nicht verbinden“ und „Verbinden“](/media/window-stranger-host.en.webp)
+
 ## Vor dem Verbinden nachfragen
 
 Der Schalter **Vor dem Verbinden nachfragen** befindet sich in den **Einstellungen** in der Gruppe Verbindungen von anderen Computern. Aktivieren Sie ihn, wenn ein Computer nie ohne Ihre Antwort einem neuen Hauptcomputer beitreten soll.
+
+![Der Schalter „Vor dem Verbinden nachfragen“ im Fenster „Einstellungen“, eingeschaltet](/media/window-ask-before.en.webp)
 
 Die Aufzeichnung der Hauptcomputer, die ein Computer gesehen hat, wird nur gehalten, solange RoamKey läuft. Der Grund steht unter [So verschlüsselt RoamKey die Verbindung](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Hört der Hauptcomputer auf, Hauptcomputer zu sein, kehrt der Computer zum Start
 ## Zwei Hauptcomputer gleichzeitig
 
 Ein Computer, der selbst Hauptcomputer ist, tritt nie einem anderen Hauptcomputer bei. Werden zwei Computer etwa gleichzeitig zu Hauptcomputern gemacht, bleiben beide Hauptcomputer, und die anderen fragen Sie, welchen Sie wählen.
+
+![Das Fenster eines Computers, der zwei Hauptcomputer in der Nähe sieht und fragt, mit welchem er sich verbinden soll](/media/window-choose-host.en.webp)
 
 Wie Sie die Rolle des Hauptcomputers absichtlich von einem Computer auf einen anderen übertragen, steht unter [Einen anderen Computer zum Hauptcomputer machen](/docs/changing-the-host/). Wie der Hauptcomputer einen Computer behandelt, der sich ankündigt, steht unter [Computer hinzufügen](/docs/adding-a-computer/).

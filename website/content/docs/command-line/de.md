@@ -29,6 +29,8 @@ Um ohne das Hauptfenster zu starten, führen Sie `roamkey --hidden` aus; siehe [
 roamkey cli help
 ```
 
+![Drei in ein Terminal eingegebene Befehle: roamkey cli help, roamkey firewall und roamkey daemon](/media/terminal-commands.webp)
+
 Hinweise zur Verwendung eines bestimmten Befehls erhalten Sie so:
 
 ```sh

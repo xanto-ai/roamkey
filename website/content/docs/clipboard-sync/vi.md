@@ -33,6 +33,8 @@ Mỗi chiều được kiểm soát riêng, và cả hai đầu đều phải ch
 
 Khi `clipboard_send` bật, những gì bạn sao chép trên máy này được gửi tới máy tính kia. Khi `clipboard_receive` bật, văn bản bảng nhớ tạm từ máy tính kia được áp dụng vào bảng nhớ tạm của máy này.
 
+![Mỗi chiều của bảng nhớ tạm có công tắc riêng: khi tắt một chiều, nội dung sao chép ngừng đi theo chiều đó nhưng vẫn đến được theo chiều kia](/media/clipboard-direction.webp)
+
 Tệp có cặp công tắc riêng, `file_send` và `file_receive`, ở cùng hai chỗ. Văn bản được xét theo các khóa `clipboard_*` và tệp theo các khóa `file_*`, nên tắt tệp vẫn để đồng bộ văn bản chạy, và ngược lại. Cả hai đầu đều được kiểm tra theo từng chiều.
 
 Trong `config.toml` viết bằng tay, khóa bảng nhớ tạm bị thiếu được tính là tắt, còn khóa tệp bị thiếu thì theo khóa bảng nhớ tạm. Mặc định của các kết nối mới nằm trong [Mặc định chia sẻ](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Máy điều khiển áp dụng văn bản và chuyển tiếp nó tới các m�
 Danh sách loại trừ đánh dấu các ứng dụng mà nội dung bảng nhớ tạm không bao giờ được gửi đi, như trình quản lý mật khẩu, trình soạn thảo nhạy cảm hoặc Apple Messages. RoamKey kiểm tra ứng dụng đang ở phía trước vào lúc sao chép.
 
 Trong cửa sổ cài đặt, hãy mở **Quyền riêng tư của bảng nhớ tạm → Quản lý**. Ở đó có bộ chọn tìm kiếm được gồm các ứng dụng đang chạy trên máy tính này, kèm tên và biểu tượng, và danh sách các ứng dụng đang bị loại trừ, mỗi ứng dụng xóa được bằng một cú bấm.
+
+![Cửa sổ “Quyền riêng tư của bảng nhớ tạm” với hai ứng dụng bị loại trừ và bộ chọn để thêm ứng dụng khác](/media/window-clipboard-privacy.en.webp)
 
 Trong `config.toml`, danh sách là `clipboard_suppress_apps`, với mỗi hệ điều hành một ô:
 

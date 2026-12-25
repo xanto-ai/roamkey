@@ -16,6 +16,8 @@ A software KVM is a program that lets one keyboard and mouse work on several com
 
 KVM stands for keyboard, video and mouse. A hardware KVM switch is usually a box on the desk. One keyboard, one mouse and one monitor are plugged into it, and cables lead from the box to every computer. A button on the box, or a key combination, chooses the computer that all three are connected to at that moment. The computers do not know about each other, and usually no program has to be installed on them.
 
+![With a KVM switch, the press of a button brings the other computer to the shared screen; with a software KVM both computers keep their own screens and the pointer crosses the edge between them](/media/switch-box.webp)
+
 A software KVM borrows the name but handles only two of the three letters. It shares the keyboard and the mouse. It does not carry the video signal.
 
 ## How a software KVM works
@@ -27,7 +29,7 @@ RoamKey is a software KVM, so it serves as the example here.
 3. The host reads what you type and how you move the mouse. While the pointer is on another computer, the host sends this input to that computer over the local network, and RoamKey there replays it.
 4. You tell the host where the computers stand on your desk by arranging tiles in its window. Where two tiles share an edge, the pointer crosses from one screen to the other.
 
-![A pointer leaves the middle Mac, enters the Windows computer on the right where text is typed, then crosses back to the MacBook on the left, all with one keyboard and mouse](/media/hero.en.webp)
+![A pointer leaves the middle Mac, enters the Windows computer on the right where text is typed, then goes all the way over to the MacBook on the left, all with one keyboard and mouse](/media/hero.en.webp)
 
 Nothing is switched. All screens stay on, and the keyboard follows the pointer. The steps are in [Getting started](/docs/getting-started/).
 

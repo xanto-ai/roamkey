@@ -89,6 +89,8 @@ file_receive = true
 
 `position` değeri `left`, `right`, `top` veya `bottom` olabilir.
 
+![config.toml içinde position, bir bilgisayarın ana bilgisayarın hangi yanında olduğunu belirtir: "right" yerine "left" yazıldığında kutucuğu diğer yanda olur](/media/config-file.webp)
+
 `release_bind` içindeki tuş simgeleri [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) dosyasındaki gibi adlandırılır. Bu adların değişmesi muhtemeldir.
 
 ## RoamKey’in kendi yazdığı anahtarlar
@@ -120,6 +122,8 @@ Aynı dört anahtar her `[authorized_fingerprints."<fingerprint>"]` girdisinde d
 - **Elle yazılmış dosyalar.** Eksik bir pano anahtarı kapalı sayılır. Eksik bir dosya anahtarı, aynı girdinin pano anahtarını izler: `file_send`, `clipboard_send` anahtarını; `file_receive` ise `clipboard_receive` anahtarını izler. RoamKey dosyayı ilk kaydettiğinde iki dosya anahtarını da açıkça, true veya false olarak yazar; böylece dosya anahtarları o andan itibaren bağımsızdır. `authorized_fingerprints` içindeki kısa `"<fingerprint>" = "name"` biçiminde her anahtar kapalıdır.
 
 Bir anahtarı kapatmak hemen geçerli olur ve yeniden başlatmalarda korunur.
+
+![Ayarlar penceresinde bir bağlantının dört paylaşım anahtarı: ikisi pano, ikisi dosyalar için, hepsi açık](/media/window-sharing.en.webp)
 
 ## Mac’te Komut tuşunu Kontrol olarak kullanma
 

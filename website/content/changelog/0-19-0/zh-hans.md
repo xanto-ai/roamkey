@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 漫键 0.19.0 于 2026 年 12 月 22 日发布。这是漫键的第一个公开版本：一套键盘和鼠标，操作你桌上的每一台电脑。下面的列表说明了自 0.18.1 以来的变化。
 
+![主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
+
 ## 新增
 
 - **方块上的真实壁纸。** 方块现在显示那台电脑真实的壁纸，默认是清晰的。指针在方块上时，壁纸会变成毛玻璃效果。首屏和被控电脑的窗口也是这样。壁纸还没到达、或者拿不到时，方块仍显示色块或渐变。

@@ -25,6 +25,8 @@ related: [docs/os-support, docs/building-from-source, docs/command-line]
 
 الجدول نفسه للأنظمة الثلاثة في [دعم الأنظمة](/docs/os-support/).
 
+![لوحة مفاتيح وماوس واحد، متصلان بكمبيوتر Windows في الوسط، يتحكمان أيضًا في كمبيوتر Mac محمول وكمبيوتر Linux؛ لم يُختبر بعد ترتيب من عدة أجهزة يضم Linux](/media/three-systems.webp)
+
 ## تحت Wayland
 
 بيئات سطح المكتب هذه مدعومة:
@@ -62,6 +64,8 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **البدء عند تسجيل الدخول.** يسجّل RoamKey نفسه ليبدأ عند تسجيل دخولك، بملف في `~/.config/autostart/`. والنسخة التي تعمل من مجلد `target` في نسخة مصدرية لا تُسجَّل أبدًا.
 - **دون نافذة.** يشغّل `roamkey daemon` برنامج RoamKey في الخلفية، مثلًا كخدمة مستخدم في systemd. راجع [سطر الأوامر](/docs/command-line/).
 - **الإعدادات والسجلات.** ملف الإعدادات هو `~/.config/roamkey/config.toml`، والسجل في `~/.local/state/roamkey/`. راجع [الإعدادات](/docs/configuration/).
+
+![نافذة الكمبيوتر الرئيسي وفي وسطها جهاز Mac وحوله أربعة أجهزة كمبيوتر متصلة: اثنان بنظام Windows وواحد بنظام Linux وجهاز Mac آخر](/media/window-cross.en.webp)
 
 ## ما الذي لا يعمل بعد
 

@@ -15,12 +15,14 @@ Open **Settings** with the Settings button in the header bar of the RoamKey wind
 
 ## The groups in Settings
 
+![The General group of the Settings window: language, host name and port, certificate fingerprint and Launch at login](/media/window-general.en.webp)
+
 The long settings page of earlier versions is now the **Settings** window. Everything is still there, in these groups:
 
 | Group | Contents |
 | --- | --- |
 | Capture / Emulation Status | Whether input capture and emulation are on, with **Reenable** |
-| General | **Language**, the enable switch, host name and port, certificate fingerprint, **Launch at login** |
+| General | **Language**, host name and port, certificate fingerprint, **Launch at login** |
 | Outgoing Auto-Release | Release threshold |
 | Outgoing Connections | **Add** (by IP address), and one row per connection with its own options: clipboard and file sharing, Command as Control, required crossing modifier, connection address |
 | Incoming Connections | **Authorize**, the list of authorized computers, **Ask before joining a host** |

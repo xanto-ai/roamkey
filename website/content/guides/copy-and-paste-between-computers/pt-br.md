@@ -32,6 +32,8 @@ O compartilhamento começa quando um computador se conecta. Você não precisa m
 
 Copiar apenas anuncia a lista de arquivos. Os arquivos em si são enviados, criptografados, quando você cola. Isso significa que o computador de onde você copiou precisa continuar conectado, e ainda ter os arquivos, nesse momento.
 
+![Dois arquivos copiados em um Mac aparecem em uma pasta de outro Mac depois de colados](/media/files.en.webp)
+
 - Se um download levar mais de 15 segundos no macOS, o RoamKey não cola sozinho. Ele mostra uma notificação, e você pressiona Command+V de novo.
 - Um download com mais de 50 MB mostra uma notificação quando começa.
 - Somente o atalho de colar simples é tratado assim. Colar por um menu se comporta como de costume.
@@ -61,6 +63,8 @@ Para alterá-las no computador principal:
 1. Na janela do computador principal, abra o menu do bloco do computador e escolha **Detalhes…**. As Configurações abrem com a linha desse computador expandida.
 2. Desative as chaves que você não quer.
 
+![As quatro chaves de compartilhamento de uma conexão na janela “Configurações”: duas para a área de transferência e duas para arquivos, todas ativadas](/media/window-sharing.en.webp)
+
 A alteração vale na hora e é mantida depois de reiniciar. Os dois computadores são verificados em cada sentido, então um sentido é fechado assim que um dos dois o desativa. Em um computador controlado, as chaves para o computador principal ficam nas **Configurações**, em Conexões de entrada.
 
 Desativar as chaves de texto deixa a cópia de arquivos ativada, e vice-versa. Para um computador que não pode receber arquivos, como um computador Linux, **Enviar arquivos** e **Receber arquivos** ficam em cinza.
@@ -71,6 +75,8 @@ Algumas cópias nunca devem sair do computador.
 
 - Nas **Configurações**, em Privacidade da área de transferência, escolha **Gerenciar** e selecione os apps cujas cópias nunca são compartilhadas, por exemplo um gerenciador de senhas. O RoamKey olha qual app está em primeiro plano no momento da cópia.
 - No macOS, as cópias que um app marca como ocultas ficam de fora automaticamente. A maioria dos gerenciadores de senhas marca as cópias dele assim.
+
+![A janela “Privacidade da área de transferência” com dois apps excluídos e um seletor para adicionar outro](/media/window-clipboard-privacy.en.webp)
 
 A lista é mantida para cada computador, então defina-a em todos os computadores em que você copia senhas.
 

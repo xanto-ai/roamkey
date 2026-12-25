@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKeyとDeskflowは、どちらも1組のキーボードとマウスを共有する無料のオープンソースのプログラムで、DeskflowもRoamKeyと同じく、接続を既定で暗号化します[^dreadme]。主な違いは、対応範囲とセットアップの手間です。DeskflowはFreeBSDやIntel Macを含むより多くのOSを挙げており、Input Leap、Barrier、Synergy 1とのネットワーク互換性を明記しています[^dreadme]。RoamKeyはほかのPCを自分で見つけ、macOSとWindows用の署名付きインストーラーがあります。Deskflowは、そうしたOSや互換性が必要な人向けです。RoamKeyは、Mac、Windows PC、WaylandのLinuxデスクトップを使っていて、アドレスを入力したくない人向けです。
 
+![RoamKey：ポインタがMacからWindowsのPCへ移動し、同じキーボードでそこにテキストを入力して、ポインタが戻ってきます](/media/mac-windows.webp)
+
 ## 比較表
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKeyとDeskflowは、どちらも1組のキーボードとマウスを共有�
 - **アドレスを入力したくない。** RoamKeyでは、メインPCがローカルネットワーク上のほかのPCを自分で見つけ、新しいPCには、**許可**をクリックするまで何も送られません。Deskflowには、そのwikiによれば、自動検出がありません[^forks]。
 - **余分な手順なしで開けるインストーラーがほしい。** macOS用のRoamKeyのアプリは、Developer IDで署名され、Appleによる公証を受けています。Windowsのインストーラーは署名されていて、管理者権限は不要です。Deskflowについては、READMEの、公証とVisual C++ Redistributableに関する注記を参照してください[^dreadme]。
 - **LinuxのデスクトップがWaylandである。** RoamKeyは、GNOME 45以降、KDE Plasma 6.1以降、wlrootsベースのほとんどのコンポジターのWaylandで、操作することも、操作されることもでき、クリップボードのテキストも動作します。DeskflowのREADMEには、Waylandには対応していますが、Waylandでは一部の機能が使えなかったり動作しなかったりする場合があると書かれています[^dreadme]。RoamKeyにも、Linuxでの制限があります。ファイルのコピーにはまだ対応しておらず、複数のPCの配置もまだ検証していません。
+
+![RoamKey：接続済みのPCが一台あるメインPCのウインドウ。下のリストに新しいPCが二台あり、それぞれに「無視」と「許可」のボタンが付いています](/media/window-allow.en.webp)
 
 ## 乗り換えるには
 

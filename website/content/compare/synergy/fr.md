@@ -13,6 +13,8 @@ Synergy est un programme commercial qui partage un clavier et une souris entre d
 
 Une remarque sur les noms : l’entreprise s’est appelée Symless pendant quelques années et a repris le nom de Synergy en juillet 2026[^about]. Le site est toujours à l’adresse symless.com, et son pied de page nomme Synergy App Ltd[^shome]. La page de téléchargement qualifie le troisième produit de "Synergy 4 Dragon Beta"[^sdownload].
 
+![RoamKey : Trois ordinateurs avec trois claviers et trois souris ; deux des ensembles quittent le bureau, et un seul suffit pour les trois ordinateurs](/media/one-desk.webp)
+
 ## Côte à côte
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey a aussi des limites qui comptent ici. La version 0.19.0 est sa première
 1. Installez RoamKey sur chaque ordinateur qui partage le clavier et la souris. Les installateurs sont sur la [page de téléchargement](/download/) ; [Installer RoamKey](/docs/installation/) donne les détails.
 2. Ouvrez RoamKey sur chaque ordinateur et cliquez sur **Devenir l’ordinateur principal** sur celui qui a le clavier et la souris. Cliquez sur **Autoriser** pour chaque ordinateur que vous reconnaissez. [Premiers pas](/docs/getting-started/) montre chaque étape.
 3. Faites glisser les vignettes jusqu’à ce qu’elles correspondent à votre bureau.
+
+![RoamKey : Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
 
 RoamKey n’a besoin d’aucune clé de licence ni d’aucun compte : il n’y a donc rien d’autre à configurer. Pour comparer avec d’autres programmes, voir l'[aperçu des KVM logiciels](/compare/software-kvm-overview/).
 

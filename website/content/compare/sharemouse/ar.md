@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse برنامج تجاري لنظامي Windows وmacOS يأتي بإصدارات Free وStandard وProfessional[^shop][^dl]. أما RoamKey فبرنامج حر ومفتوح المصدر لأنظمة macOS وWindows وLinux بإصدار واحد. ShareMouse لمن يستخدمون Windows وmacOS ويريدون حافظة أغنى وميزات للشاشات وإعدادًا بلا كمبيوتر رئيسي، ويقبلون إصدارًا مدفوعًا مقابل ذلك. وRoamKey لمن يريدون برنامجًا مجانيًا واحدًا بتشفير مفعّل دائمًا، في العمل وعلى Linux أيضًا.
 
+![RoamKey: ثلاثة أجهزة كمبيوتر بثلاث لوحات مفاتيح وثلاثة أجهزة ماوس؛ تغادر مجموعتان المكتب، وتكفي مجموعة واحدة للأجهزة الثلاثة](/media/one-desk.webp)
+
 ## جنبًا إلى جنب
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ ShareMouse برنامج تجاري لنظامي Windows وmacOS يأتي بإص�
 4. اسحب البطاقات حتى تطابق مكتبك.
 
 وللعمل من لوحة مفاتيح أخرى لاحقًا، انقر **جعل هذا الكمبيوتر رئيسيًا بدلًا منه** هناك؛ ويبقى الترتيب كما هو. راجع [تغيير الكمبيوتر الرئيسي](/docs/changing-the-host/) و[مزامنة الحافظة](/docs/clipboard-sync/). أما البرامج الأخرى ففي [النظرة العامة](/compare/software-kvm-overview/).
+
+![RoamKey: نافذة كمبيوتر متحكَّم به: متصل بالكمبيوتر الرئيسي، مع زري «قطع الاتصال» و«جعل هذا الكمبيوتر رئيسيًا بدلًا منه»](/media/window-member.en.webp)
 
 [^home]: موقع ShareMouse، الصفحة الرئيسية، <https://www.sharemouse.com/>.
 [^shop]: موقع ShareMouse، صفحة المتجر مع جدول الإصدارات، <https://www.sharemouse.com/shop/>.

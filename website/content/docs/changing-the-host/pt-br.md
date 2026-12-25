@@ -22,6 +22,8 @@ O antigo computador principal avisa os outros computadores pelas suas conexões 
 - Um computador com **Perguntar antes de se conectar a um computador principal** ativado pergunta: “O computador principal transferiu o controle para “…”. Deseja se conectar a ele?”, com o nome do novo computador principal entre aspas.
 - Um computador que estava off-line na hora segue quando voltar.
 
+![A pergunta em um computador controlado depois que o computador principal transferiu o controle para outro, com os botões “Não conectar” e “Conectar”](/media/window-handed-over.en.webp)
+
 ## Quais computadores contam como permitidos
 
 Os computadores que já estavam na disposição são tratados como permitidos no novo computador principal. Eles não mostram “Aguardando sua permissão”, se conectam na hora e ocupam as células antigas.
@@ -34,6 +36,8 @@ Quando o antigo computador principal está off-line, o botão fica desativado e 
 
 1. Clique em **Desconectar**.
 2. Clique em **Usar como computador principal**.
+
+![A janela de um computador controlado cujo computador principal está off-line](/media/window-host-offline.en.webp)
 
 Isso não é uma troca, então os outros computadores precisam ser permitidos de novo no novo computador principal.
 

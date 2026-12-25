@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 A computer joins a host by itself in one situation only: it has never joined a host, it sees exactly one, and it has seen no other host since RoamKey started. In every other situation it asks you, or does nothing. A computer that has joined a host before accepts only that host.
 
+![The window of a controlled computer: connected to its host, with the buttons Disconnect and Make This the Host Instead](/media/window-member.en.webp)
+
 ## What happens in each situation
 
 The table describes the computer that would be controlled. In the messages, NAME stands for the name of the host.
@@ -27,9 +29,13 @@ The table describes the computer that would be controlled. In the messages, NAME
 | **Ask before joining a host** is on | Every new host is asked about first. Hosts it already belongs to reconnect without asking. |
 | You pressed **Disconnect** | The host loses access immediately and the computer returns to the home screen. It never reconnects by itself: when that host is on the network the home screen offers "Reconnect to NAME", and only clicking it restores the connection. Clicking **Make This the Host** on this computer also ends the disconnected state. |
 
+![The question a computer asks before it joins a host it does not belong to, with the buttons Don't Join and Join](/media/window-stranger-host.en.webp)
+
 ## Ask before joining a host
 
 The switch **Ask before joining a host** is in **Settings**, in the Incoming Connections group. Turn it on if a computer should never join a new host without your answer.
+
+![The switch Ask before joining a host in the Settings window, turned on](/media/window-ask-before.en.webp)
 
 The record of hosts a computer has seen is kept only while RoamKey runs. The reason is explained in [How RoamKey encrypts the connection](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ If the host stops being the host, the computer returns to the home screen but st
 ## Two hosts at the same time
 
 A computer that is itself a host never joins another host. If two computers are made hosts at about the same time, both stay hosts and the others ask you to choose.
+
+![The window of a computer that sees two hosts nearby and asks which one to join](/media/window-choose-host.en.webp)
 
 To move the host role from one computer to another on purpose, see [Make another computer the host](/docs/changing-the-host/). How the host treats a computer that announces itself is described in [Add a computer](/docs/adding-a-computer/).

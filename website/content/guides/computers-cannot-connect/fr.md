@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Vérifiez ces points dans l’ordre : RoamKey est ouvert sur chaque ordinateur et un seul d’entre eux est l’ordinateur principal ; vous avez cliqué sur **Autoriser** sur l’ordinateur principal ; tous les ordinateurs sont sur le même réseau local ; le pare-feu laisse passer RoamKey sur le port 4252. Si le réseau empêche les appareils de se voir, ajoutez l’ordinateur par son adresse IP.
 
+![Quatre points à vérifier tour à tour : RoamKey est ouvert, l’ordinateur est autorisé, les deux sont sur le même réseau et le pare-feu laisse passer RoamKey](/media/check-connection.webp)
+
 ## Lire ce que dit la fenêtre
 
 Le texte de la fenêtre de RoamKey indique en général quelle étape manque.
@@ -33,9 +35,13 @@ Le texte de la fenêtre de RoamKey indique en général quelle étape manque.
 4. Sur l’ordinateur principal, cliquez sur **Rechercher**. La recherche se termine au plus tard après 15 secondes, puis indique ce qu’elle a trouvé.
 5. Utilisez la même version de RoamKey sur tous les ordinateurs.
 
+![La fenêtre de RoamKey avant toute connexion : le nom et l’adresse de l’ordinateur et le bouton « Devenir l’ordinateur principal »](/media/window-home.en.webp)
+
 ## Étape 2 : cliquer sur Autoriser sur l’ordinateur principal
 
 L’ordinateur principal ne se connecte pas de lui-même à un nouvel ordinateur. L’ordinateur est listé sous **Nouveaux ordinateurs trouvés**, avec un bouton **Autoriser** et un bouton **Ignorer**. Tant que vous n’avez pas cliqué sur **Autoriser**, il n’est pas connecté.
+
+![La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
 
 - La demande n’émet aucune notification. Si la fenêtre de l’ordinateur principal est fermée, ouvrez-la et regardez.
 - Si vous avez cliqué sur **Ignorer**, ou choisi **Supprimer** sur une vignette, l’ordinateur ne revient pas tout seul. Cliquez sur **Rechercher** ; la demande revient, et vous pouvez l’autoriser.
@@ -49,6 +55,8 @@ La détection automatique fonctionne à l’intérieur d’un seul réseau local
 - Vérifiez que tous les ordinateurs sont sur le même réseau.
 - Certains réseaux empêchent les appareils de se voir, par exemple certains Wi-Fi invités. La détection n’y peut pas fonctionner. Passez à l’étape 5.
 - La détection utilise mDNS, une forme de multicast. Dans les **Réglages**, sous Découverte du réseau, **Découverte mDNS** doit être activée, sur chaque ordinateur. Si quelque chose sur le réseau bloque le multicast, passez à l’étape 5.
+
+![La fenêtre de l’ordinateur principal quand la recherche n’a trouvé aucun autre ordinateur, avec des points à vérifier et un lien pour en ajouter un par adresse IP](/media/window-not-found.en.webp)
 
 ## Étape 4 : le pare-feu laisse passer RoamKey
 

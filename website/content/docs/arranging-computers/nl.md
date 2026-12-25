@@ -11,7 +11,7 @@ guide: [arranging-computers]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
-Op de hoofdcomputer toont het hoofdvenster een canvas met één tegel per computer. Sleep de tegels tot ze overeenkomen met de plek waar de computers op je bureau staan. Twee tegels die een rand delen, zijn buren: duw de aanwijzer over die rand en hij gaat naar de andere computer. De schikking wordt automatisch bewaard.
+Op de hoofdcomputer toont het hoofdvenster een canvas met één tegel per computer. Sleep de tegels tot ze overeenkomen met de plek waar de computers op je bureau staan. Twee tegels die een rand delen, zijn buren: duw de aanwijzer over die rand en hij gaat naar de andere computer. De opstelling wordt automatisch bewaard.
 
 ![Een tegel van een computer naar een andere zijde van het canvas slepen; een stippellijn laat zien waar hij terechtkomt](/media/arrange.en.webp)
 
@@ -25,12 +25,14 @@ De tegels staan op een raster van even grote cellen, één per computer. Er is g
 
 Een computer die je toestaat, krijgt de vrije cel die het dichtst bij de hoofdcomputer ligt en een computer raakt die al op het canvas staat. Computers die je na elkaar toestaat, komen dus terecht in de volgorde waarin je op **Toestaan** klikt. De eerste vier komen rechts, dan links, dan onder en dan boven de hoofdcomputer. Latere computers vullen de hoeken en de volgende ring daarbuiten.
 
+![Een opstelling groeit van drie computers op een rij naar vijf en daarna naar negen rond de hoofdcomputer, en de aanwijzer bezoekt ze over de randen die ze delen](/media/grid-nine.webp)
+
 ## Een tegel verplaatsen
 
 - Sleep een tegel (ook die van de hoofdcomputer zelf) en laat los. Een stippellijn laat zien waar hij terechtkomt. Laat je hem op een andere tegel los, dan wisselen de twee van plek. Laat je hem in lege ruimte los, dan komt hij op de dichtstbijzijnde plek die een andere computer raakt.
 - Of selecteer een tegel en druk op een pijltoets, of open het menu op de tegel en kies **Naar links verplaatsen**, **Naar rechts verplaatsen**, **Omhoog verplaatsen** of **Omlaag verplaatsen**. De tegel verschuift één cel, of wisselt van plek met de computer in die cel. Kan die cel niet worden gebruikt, dan gaat de tegel naar de dichtstbijzijnde bruikbare plek in die richting. Is die er niet, dan zie je “Aan die kant is geen ruimte meer”.
 - De computers blijven altijd één aaneengesloten blok vormen. Als een verplaatsing een computer alleen zou laten staan, wordt hij terug tegen de andere aan getrokken. De stippellijn toont de uiteindelijke plek.
-- De nieuwe schikking werkt direct voor de aanwijzer en wordt automatisch bewaard. Ze blijft hetzelfde na een herstart en als een computer offline gaat en terugkomt.
+- De nieuwe opstelling werkt direct voor de aanwijzer en wordt automatisch bewaard. Ze blijft hetzelfde na een herstart en als een computer offline gaat en terugkomt.
 
 ## De aanwijzer tussen computers verplaatsen
 
@@ -42,11 +44,15 @@ Klembordtekst wordt ook gedeeld met computers die niet naast de hoofdcomputer st
 
 Is een computer onderweg offline, dan gaat de aanwijzer er in een rechte lijn overheen naar de volgende computer die online is. Een computer die alleen bereikbaar is door om de offline computer heen te gaan, is voorlopig niet bereikbaar. Zijn tegel zegt: “Een computer ertussen is offline, dus deze is nu niet bereikbaar”.
 
+![Een computer is offline, en de tegel erachter meldt dat die nu niet bereikbaar is](/media/window-unreachable.en.webp)
+
 ## Het menu op een tegel
 
 - **Identificeren** laat die computer een paar seconden zijn naam op zijn eigen scherm tonen. Dit wordt alleen aangeboden voor computers met een versie die deze functie heeft.
 - **Details…** opent **Instellingen** met de rij van die computer uitgeklapt.
 - **Verwijderen** vraagt om bevestiging en haalt de computer dan van het canvas en trekt je **Toestaan** in. De computer gaat terug naar zijn beginscherm en de andere sluiten de opening. Hij komt niet vanzelf terug: na de volgende keer **Zoeken** verschijnt hij opnieuw onder **Nieuwe computers gevonden** en moet je opnieuw op **Toestaan** klikken. Hij wordt dan opnieuw geplaatst, niet in zijn oude cel. De hoofdcomputer kan niet worden verwijderd, en een computer die je via het IP-adres hebt toegevoegd ook niet (verwijder die in **Instellingen**).
+
+![Het geopende menu van een tegel met de vier verplaatsopdrachten, “Identificeren”, “Details” en “Verwijderen”](/media/window-menu.en.webp)
 
 **Aanpassen aan venster**, een knop op het canvas, schaalt het canvas opnieuw. Bij veel tegels kun je inzoomen en scrollen.
 
@@ -71,6 +77,6 @@ Hiervoor is er in de interface geen schakelaar. De omgevingsvariabele `ROAMKEY_N
 
 - Bestanden slepen van de ene bestuurde computer naar een andere bestuurde computer wordt niet ondersteund; kopieer en plak in plaats daarvan. Bestanden slepen van de hoofdcomputer via de ene computer naar een verder gelegen computer is niet geverifieerd.
 - Zolang een muisknop ingedrukt is, bijvoorbeeld bij het selecteren van tekst of het slepen van een venster, gaat de aanwijzer niet van de ene bestuurde computer naar de volgende. Hij blijft binnen de schermrand van de eerste. Laat de knop los en duw opnieuw. Een bestandssleep die op de hoofdcomputer begint, is de uitzondering.
-- Een computer met een versie van vóór het schikkingscanvas werkt zoals voorheen. Hij kan alleen worden betreden als hij direct naast de hoofdcomputer staat, en kan niet als doorgang naar een andere computer dienen. Hij heeft geen **Identificeren** en kan de rol van hoofdcomputer niet overnemen of laten overnemen.
+- Een computer met een versie van vóór het opstellingscanvas werkt zoals voorheen. Hij kan alleen worden betreden als hij direct naast de hoofdcomputer staat, en kan niet als doorgang naar een andere computer dienen. Hij heeft geen **Identificeren** en kan de rol van hoofdcomputer niet overnemen of laten overnemen.
 - Het schikken van meerdere computers is op Linux nog niet getest. Het canvas, het oversteken van meerdere computers en de tegels met achtergrond werken daar mogelijk niet zoals beschreven.
-- Bewerk de tabel `[arrangement]` in het configuratiebestand alleen met de hand als RoamKey niet draait. Een wijziging terwijl het draait, wordt niet doorgevoerd en wordt overschreven de volgende keer dat RoamKey de schikking bewaart. Zie [Het configuratiebestand](/docs/configuration/).
+- Bewerk de tabel `[arrangement]` in het configuratiebestand alleen met de hand als RoamKey niet draait. Een wijziging terwijl het draait, wordt niet doorgevoerd en wordt overschreven de volgende keer dat RoamKey de opstelling bewaart. Zie [Het configuratiebestand](/docs/configuration/).

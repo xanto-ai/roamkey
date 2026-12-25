@@ -20,6 +20,8 @@ Baixe o instalador para macOS ou Windows na [página de download](/download/) e 
 3. Abra o app. As versões de lançamento são assinadas com um Developer ID e notarizadas pela Apple, então o macOS abre o app sem o aviso que mostra para apps de desenvolvedores não identificados.
 4. Conceda as permissões do sistema de que o RoamKey precisa. Quando a Acessibilidade ainda não está permitida, abre-se uma janela **Configurar RoamKey**. Ela lista Acessibilidade e Monitoração de Entrada com o estado atual e um botão **Abrir Ajustes** para cada uma, que leva ao painel correspondente dos Ajustes do Sistema. A janela se atualiza sozinha e, quando tudo estiver permitido, o RoamKey reinicia por conta própria.
 
+![A janela de configuração em um Mac com as duas permissões que o RoamKey pede, “Acessibilidade” e “Monitoração de Entrada”, ambas ainda não permitidas](/media/window-permissions.en.webp)
+
 Sobre as permissões:
 
 - Se a Acessibilidade está ativada, mas a Monitoração de Entrada ainda aparece como “não permitida” depois de cerca de dez segundos, a janela oferece um botão **Reiniciar RoamKey**. A Acessibilidade sozinha basta para o RoamKey funcionar.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 O RoamKey inicia em segundo plano quando você faz login, então uma máquina que só é controlada fica pronta depois de uma reinicialização sem que ninguém abra o app. Ele inicia com `--hidden`: sem janela principal, apenas o ícone da barra de menus ou da bandeja. No macOS a janela **Configurar RoamKey** ainda aparece se faltar uma permissão do sistema.
 
 Isso vem ativado por padrão. Desative com **Abrir ao fazer login** na seção Geral da janela de configurações, ou com `launch_at_login = false` no `config.toml`. A cada início, o serviço em segundo plano compara o item de login com a configuração e com o caminho atual do programa, e corrige o item se o app foi movido.
+
+![O grupo “Geral” da janela “Configurações”: idioma, nome do host e porta, impressão digital do certificado e “Abrir ao fazer login”](/media/window-general.en.webp)
 
 | Sistema | Onde fica o item de login |
 | --- | --- |

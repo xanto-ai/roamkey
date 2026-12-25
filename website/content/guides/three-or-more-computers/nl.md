@@ -20,6 +20,8 @@ Maak één computer de hoofdcomputer en klik voor elk van de andere op **Toestaa
 
 Elke computer die je toestaat, krijgt de vrije cel die het dichtst bij de hoofdcomputer ligt. De eerste komt rechts van de hoofdcomputer, de tweede links, de derde eronder en de vierde erboven. Latere computers vullen de hoeken en dan de volgende ring. De volgorde waarin je op **Toestaan** klikt, bepaalt dus de eerste indeling, en je kunt die daarna wijzigen.
 
+![Een opstelling groeit van drie computers op een rij naar vijf en daarna naar negen rond de hoofdcomputer, en de aanwijzer bezoekt ze over de randen die ze delen](/media/grid-nine.webp)
+
 ## Hoe het raster werkt
 
 - Het canvas is een raster van even grote cellen, en elke computer neemt één cel in.
@@ -40,6 +42,8 @@ De hoofdcomputer hoeft niet in het midden te staan. Met de hoofdcomputer links, 
 
 Computers kunnen ook boven en onder elkaar staan. Een laptop die onder een monitor staat, krijgt de cel onder de tegel van die computer.
 
+![Negen computers in een raster op het canvas: de hoofdcomputer in het midden en acht verbonden computers eromheen](/media/window-nine.en.webp)
+
 ## Een tegel verplaatsen
 
 - Sleep een tegel en laat los. Een stippellijn laat zien waar hij terechtkomt. Dit werkt ook voor de tegel van de hoofdcomputer.
@@ -47,7 +51,7 @@ Computers kunnen ook boven en onder elkaar staan. Een laptop die onder een monit
 - Of selecteer een tegel en druk op een pijltoets, of open het menu op de tegel en kies **Naar links verplaatsen**, **Naar rechts verplaatsen**, **Omhoog verplaatsen** of **Omlaag verplaatsen**. Is er in die richting geen plek vrij, dan zegt RoamKey “Aan die kant is geen ruimte meer”.
 - Bij veel tegels schaalt **Aanpassen aan venster** het canvas opnieuw.
 
-De nieuwe schikking werkt meteen en wordt bewaard. Ze is er nog na een herstart en nadat een computer offline ging en terugkwam.
+De nieuwe opstelling werkt meteen en wordt bewaard. Ze is er nog na een herstart en nadat een computer offline ging en terugkwam.
 
 Elke tegel toont de achtergrond van zijn computer. Weet je nog steeds niet welke welke is, dan laat **Identificeren** in het menu van een tegel die computer een paar seconden zijn naam op zijn eigen scherm tonen.
 
@@ -56,6 +60,8 @@ Elke tegel toont de achtergrond van zijn computer. Weet je nog steeds niet welke
 Een rand zonder tegel ernaast gedraagt zich als de rand van een gewoon scherm: de aanwijzer stopt daar.
 
 Is een computer in het midden offline, dan gaat de aanwijzer er in een rechte lijn overheen naar de volgende computer die online is. Een computer die alleen bereikbaar is door om de offline computer heen te gaan, is voorlopig niet bereikbaar. Zijn tegel zegt dat.
+
+![Een computer is offline, en de tegel erachter meldt dat die nu niet bereikbaar is](/media/window-unreachable.en.webp)
 
 ## Klembord en bestanden met meerdere computers
 
@@ -75,7 +81,7 @@ Bestanden kunnen op dezelfde manier tussen Macs en Windows-computers worden geko
 
 Om met het toetsenbord en de muis van een andere computer te werken, klik je in zijn RoamKey-venster op **Zelf hoofdcomputer worden**.
 
-- De schikking blijft. Alle computers behouden hun posities ten opzichte van elkaar.
+- De opstelling blijft. Alle computers behouden hun posities ten opzichte van elkaar.
 - De andere computers volgen de nieuwe hoofdcomputer vanzelf, en je klikt voor hen niet opnieuw op **Toestaan**. Een computer waarop **Vragen voordat je verbindt** aan staat, vraagt eerst, en een computer waarop je op **Verbreken** hebt geklikt, volgt niet.
 - Is de oude hoofdcomputer offline, dan is de knop uitgeschakeld. Klik op **Verbreken** en dan op **Instellen als hoofdcomputer**. Dit is een nieuwe start, en de andere computers moeten opnieuw worden toegestaan.
 

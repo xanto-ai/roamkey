@@ -20,6 +20,8 @@ Bir bilgisayarı ana bilgisayar yapın ve diğerlerinin her biri için **İzin v
 
 İzin verdiğiniz her bilgisayar, ana bilgisayara en yakın boş hücreyi alır. İlki ana bilgisayarın sağına, ikincisi soluna, üçüncüsü altına ve dördüncüsü üstüne yerleşir. Sonrakiler köşeleri, sonra bir sonraki halkayı doldurur. Yani ilk yerleşimi **İzin ver** düğmesine tıklama sıranız belirler ve sonradan değiştirebilirsiniz.
 
+![Bir düzen, sıralı üç bilgisayardan beşe, sonra ana bilgisayarın çevresinde dokuza büyür ve imleç ortak kenarlardan geçerek hepsini dolaşır](/media/grid-nine.webp)
+
 ## Izgara nasıl çalışır
 
 - Tuval eşit hücrelerden oluşan bir ızgaradır ve her bilgisayar bir hücre alır.
@@ -40,6 +42,8 @@ Ana bilgisayarın ortada olması gerekmez. Ana bilgisayar solda, sonra B bilgisa
 
 Bilgisayarlar üstte ve altta da olabilir. Bir monitörün altında duran bir dizüstü, o bilgisayarın kutucuğunun altındaki hücreyi alır.
 
+![Tuval üzerinde ızgara düzeninde dokuz bilgisayar: ortada ana bilgisayar ve çevresinde sekiz bağlı bilgisayar](/media/window-nine.en.webp)
+
 ## Bir kutucuğu taşıma
 
 - Bir kutucuğu sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Bu, ana bilgisayarın kutucuğu için de geçerlidir.
@@ -56,6 +60,8 @@ Her kutucuk, bilgisayarının duvar kâğıdını gösterir. Hangisinin hangisi 
 Yanında kutucuk olmayan bir kenar, sıradan bir ekranın kenarı gibi davranır: imleç orada durur.
 
 Aradaki bir bilgisayar çevrimdışıysa imleç onun üzerinden düz bir çizgide geçip çevrimiçi olan sonraki bilgisayara ulaşır. Yalnızca çevrimdışı bilgisayarın etrafından dolaşarak ulaşılabilen bir bilgisayara şimdilik ulaşılamaz. Kutucuğu bunu söyler.
+
+![Bir bilgisayar çevrimdışı ve arkasındaki kutucuk ona şu an ulaşılamadığını söylüyor](/media/window-unreachable.en.webp)
 
 ## Birden çok bilgisayarla pano ve dosyalar
 

@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 本页涵盖十种让一套键盘和鼠标在多台电脑上工作的办法。它们的区别在于运行的系统、价格和设置方式。表格把它们并排放在一起，表格之后的一节说明哪一种适合哪样的桌面。除漫键以外，关于每个程序的每条陈述，在脚注里都有来源，读取日期是 2026-12-24。厂商页面没有回答某个问题的地方，表格里写的是“未核实”。
 
+![漫键：三台电脑原来配三套键盘和鼠标；拿走两套，剩下的一套就够三台用](/media/one-desk.webp)
+
 ## 所有程序放在一张表里
 
 每个名称都链接到一个有完整对比的页面。
@@ -41,6 +43,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 - **用 Windows 和 macOS，想在剪贴板里带格式文字和图片，并且可以接受付费版本：** ShareMouse[^smfeatures]。
 - **已经装了 Input Leap 或 Barrier，而且够用：** 可以继续用，但请先读 Input Leap 的归档通知[^ilreadme]和 Barrier 的维护说明[^b240]。
 - **Mac、Windows 电脑和 Wayland Linux 桌面一起用，要免费、加密始终开启、不用输入地址：** 漫键。
+
+![漫键：主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 ## 漫键不适合的情况
 

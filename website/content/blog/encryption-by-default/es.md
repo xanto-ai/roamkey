@@ -21,6 +21,8 @@ Cada equipo tiene su propio certificado, y la huella digital del certificado es 
 
 Un equipo que se unió a un equipo principal automáticamente está protegido exactamente igual que uno que configuraste a mano. Unirse solo decide qué huella digital se escribe en la lista de equipos autorizados. El cifrado es el mismo.
 
+![Las pulsaciones de teclas y el contenido del portapapeles viajan entre el equipo principal y los demás equipos por conexiones cifradas dentro de la red local; ninguna línea llega a la nube de fuera](/media/local-only.webp)
+
 ## Qué es público en tu red
 
 Antes de que dos equipos se conecten, tienen que encontrarse. Cada equipo se anuncia en la red local, y estos anuncios son públicos y no están autenticados. Cualquier dispositivo de la misma red puede verlos, y cualquier dispositivo puede enviar uno.
@@ -32,6 +34,8 @@ Un anuncio contiene el nombre y las direcciones del equipo, su sistema y su func
 RoamKey se configura sin direcciones escritas a mano. Dos reglas limitan lo que esto permite.
 
 **El equipo principal no se conecta por sí solo a un equipo nuevo.** Un equipo que anuncia que pertenece a tu equipo principal solo aparece en la lista de **Equipos nuevos encontrados**. Hasta que haces clic en **Permitir**, el equipo principal no se conecta a él, no le envía entrada de teclado ni de ratón, ni texto del portapapeles, ni avisos de archivos, y no le deja cambiar el portapapeles del equipo principal.
+
+![La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
 
 **Un equipo controlado se une por sí solo en un único caso.** Nunca se ha unido a un equipo principal y ha visto exactamente un equipo principal desde que arrancó RoamKey. En cualquier otro caso te pregunta, o no hace nada. Un equipo que ya pertenece a un equipo principal nunca deja que otro lo controle sin tu respuesta en ese equipo. El cambio de equipo principal se trata aparte: el equipo principal anterior lo anuncia por su conexión cifrada, solo a los equipos que le pertenecen, y un equipo controlado solo sigue a un equipo principal nuevo que esté en la disposición que guardó.
 

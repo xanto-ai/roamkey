@@ -25,6 +25,8 @@ RoamKey macOS, Windows ve Linux’ta çalışır. macOS ve Windows için yükley
 
 Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.
 
+![Ortadaki Windows bilgisayara bağlı tek klavye ve fare, bir Mac dizüstünü ve bir Linux bilgisayarı da denetler; Linux içeren birden çok bilgisayarlık bir düzen henüz test edilmedi](/media/three-systems.webp)
+
 ## Desteklenen sistemler ve masaüstleri
 
 - **macOS**: yükleyici için Apple silicon ve macOS 15 veya üzeri gerekir. Intel işlemcili bir Mac’te RoamKey’i kaynaktan derleyin.

@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Yeni bir bilgisayar ana bilgisayarda **Yeni bilgisayarlar bulundu** altında görünür. Bağlamak için **İzin ver**, dışarıda bırakmak için **Yoksay** düğmesine tıklayın. Bir bilgisayar eksikse yeniden aramak için **Bul** düğmesine basın. Bulma onu bulamazsa **Ayarlar**’dan IP adresiyle ekleyin.
 
+![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
+
 ## Yeni bir bilgisayara izin verme veya onu yoksayma
 
 Bu ana bilgisayarda hiç izin verilmemiş ve “Ben size aitim” diye duyuru yapan bir bilgisayar bağlanmaz. Ana bilgisayar penceresinin **Yeni bilgisayarlar bulundu** bölümünde listelenir. Bölüm şunu açıklar: “İzin verildiğinde o bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları bu bilgisayarla paylaşır. Yalnızca tanıdığınız bilgisayarlara izin verin.” Her satırda bilgisayarın adı, adresi ve iki düğme görünür.
@@ -22,6 +24,8 @@ Bu ana bilgisayarda hiç izin verilmemiş ve “Ben size aitim” diye duyuru ya
 
 Birkaç bilgisayar aynı anda bekleyebilir ve her birine ayrı ayrı izin verilir veya her biri ayrı ayrı yoksayılır. **İzin ver** ve **Yoksay** için komut satırında bir karşılık yoktur.
 
+![Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
+
 ## İzin ver düğmesine tıklamadan önce
 
 Siz **İzin ver** düğmesine basana kadar ana bilgisayar o bilgisayara bağlanmaz ve ona yerleşim tuvalinde yer vermez. Ona klavye veya fare girdisi, pano metni ya da dosya bildirimi göndermez ve o bilgisayarın yapmaya çalıştığı her pano değişikliğini yok sayar.
@@ -29,6 +33,8 @@ Siz **İzin ver** düğmesine basana kadar ana bilgisayar o bilgisayara bağlanm
 İstem, siz işlem yapana kadar kalır; zaman aşımı yoktur. Bilgisayar ağdan ayrıldığında (duyuruları durduktan yaklaşık on saniye sonra) kaybolur ve bilgisayar hâlâ bekliyorsa geri gelir. Görünmeyen bir ana bilgisayar penceresi öne çıkmaz ve bildirim göndermez; istem, pencereyi açtığınızda oradadır. Ana bilgisayar olmayı bırakmak tüm istemleri temizler. Yoksaydığınız bilgisayarlar bir sonraki **Bul** düğmesine kadar yoksayılmış kalır.
 
 Bu ana bilgisayara zaten katılmış olan ve izin verilmekte olan bilgisayarda pencerede “Ana bilgisayarın bağlanması bekleniyor” yazar. Altında, ana bilgisayarın adının tırnak işaretleri arasında yer aldığı bir satır vardır: ““…” bir istem gösterirse orada “İzin ver” düğmesine tıklayın”. Aynı metin, ana bilgisayar henüz aramadığında da görünür; bu yüzden her zaman bir istemin beklediği anlamına gelmez.
+
+![Bir ana bilgisayara katılmış ve orada “İzin ver” düğmesine tıklanmasını bekleyen bir bilgisayarın penceresi](/media/window-member-waiting.en.webp)
 
 ## Sorulmayan bilgisayarlar
 
@@ -58,6 +64,8 @@ RoamKey, denetlemeniz gereken üç şeyle birlikte “Başka bilgisayar bulunama
 - Bu bilgisayarla aynı ağda olduklarından emin olun.
 - Onlarda RoamKey’in açık olduğundan emin olun.
 - IP adresiyle de ekleyebilirsiniz.
+
+![Arama başka bilgisayar bulamadığında ana bilgisayar penceresi: kontrol edilecek noktalar ve IP adresiyle bilgisayar eklemek için bir bağlantı](/media/window-not-found.en.webp)
 
 Ayrıca her bilgisayarda **Ayarlar**’da (Ağ keşfi) **mDNS keşfi** seçeneğinin açık olduğunu ve yerel ağda hiçbir şeyin çoklu yayını engellemediğini denetleyin. Her bilgisayarın güvenlik duvarı da RoamKey’e izin vermelidir; bkz. [Güvenlik duvarı ve bağlantı noktaları](/docs/command-line/#firewall-and-ports).
 

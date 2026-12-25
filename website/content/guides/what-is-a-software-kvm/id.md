@@ -16,6 +16,8 @@ Software KVM adalah program yang membuat satu keyboard dan mouse dapat dipakai d
 
 KVM adalah singkatan dari keyboard, video, dan mouse. KVM switch perangkat keras biasanya berupa kotak di atas meja. Satu keyboard, satu mouse, dan satu monitor dicolokkan ke kotak itu, dan kabel mengarah dari kotak ke setiap komputer. Tombol di kotak, atau kombinasi tombol, memilih komputer yang tersambung ke ketiganya pada saat itu. Komputer-komputer itu tidak saling mengetahui, dan biasanya tidak perlu ada program yang diinstal di dalamnya.
 
+![Dengan sakelar KVM, satu tekanan tombol membawa komputer lain ke layar bersama; dengan KVM perangkat lunak, kedua komputer tetap memakai layarnya sendiri dan kursor melintasi sisi di antara keduanya](/media/switch-box.webp)
+
 Software KVM meminjam namanya tetapi hanya menangani dua dari tiga huruf. Software KVM membagikan keyboard dan mouse. Software KVM tidak membawa sinyal video.
 
 ## Cara kerja software KVM
@@ -27,7 +29,7 @@ RoamKey adalah software KVM, jadi dipakai sebagai contoh di sini.
 3. Komputer utama membaca apa yang Anda ketik dan cara Anda menggerakkan mouse. Selama kursor berada di komputer lain, komputer utama mengirim input ini ke komputer itu lewat jaringan lokal, dan RoamKey di sana memutarnya ulang.
 4. Anda memberi tahu komputer utama letak komputer di meja Anda dengan menyusun ubin di jendelanya. Di tempat dua ubin berbagi tepi, kursor menyeberang dari satu layar ke layar lain.
 
-![Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu kembali ke MacBook di kiri, semuanya dengan satu keyboard dan mouse](/media/hero.en.webp)
+![Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu terus bergerak sampai ke MacBook di kiri, semuanya dengan satu keyboard dan mouse](/media/hero.en.webp)
 
 Tidak ada yang dialihkan. Semua layar tetap menyala, dan keyboard mengikuti kursor. Langkahnya ada di [Memulai](/docs/getting-started/).
 

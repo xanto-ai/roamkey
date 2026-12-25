@@ -25,6 +25,8 @@ Os blocos ficam em uma grade de células iguais, uma por computador. Não há li
 
 Um computador que você permite ocupa a célula livre mais próxima do computador principal que encosta em um computador já presente na área de disposição. Os computadores permitidos um após o outro ficam, portanto, na ordem em que você clica em **Permitir**. Os quatro primeiros ficam à direita, depois à esquerda, depois abaixo e depois acima do computador principal. Os seguintes preenchem os cantos e o anel seguinte, mais afastado.
 
+![Uma disposição cresce de três computadores em fila para cinco e depois para nove ao redor do computador principal, e o cursor os visita cruzando as bordas que eles compartilham](/media/grid-nine.webp)
+
 ## Mover um bloco
 
 - Arraste um bloco (inclusive o do próprio computador principal) e solte. Um contorno tracejado mostra onde ele vai ficar. Solte-o sobre outro bloco e os dois trocam de lugar. Solte-o em um espaço vazio e ele vai para o ponto mais próximo que encosta em outro computador.
@@ -42,11 +44,15 @@ O texto da área de transferência também é compartilhado com computadores que
 
 Se um computador no caminho estiver off-line, o cursor passa por cima dele em linha reta até o próximo computador on-line. Um computador que só pode ser alcançado contornando o que está off-line não pode ser alcançado por enquanto. O bloco dele diz “Há um computador off-line no caminho; não dá para alcançar este agora”.
 
+![Um computador está off-line, e o bloco atrás dele diz que não dá para alcançá-lo agora](/media/window-unreachable.en.webp)
+
 ## O menu de um bloco
 
 - **Identificar** faz esse computador mostrar o nome dele na própria tela por alguns segundos. Ele só é oferecido para computadores que executam uma versão com essa função.
 - **Detalhes…** abre as **Configurações** com a linha desse computador expandida.
 - **Remover** pede a sua confirmação e depois tira o computador da área de disposição e retira o seu **Permitir**. O computador volta à tela inicial dele, e os outros fecham o espaço. Ele não volta sozinho: depois do próximo **Procurar** ele aparece de novo em **Novos computadores encontrados**, e você precisa clicar em **Permitir** outra vez. Ele é então colocado de novo, não na célula antiga. O computador principal não pode ser removido, nem um computador que você adicionou pelo endereço IP (exclua esse nas **Configurações**).
+
+![O menu aberto de um bloco com os quatro movimentos, “Identificar”, “Detalhes” e “Remover”](/media/window-menu.en.webp)
 
 **Ajustar à janela**, um botão na área de disposição, redimensiona a área. Com muitos blocos você pode ampliar e rolar.
 

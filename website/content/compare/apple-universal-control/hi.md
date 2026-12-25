@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control macOS और iPadOS में बना एक सेटिंग है। इससे किसी Mac का कीबोर्ड, माउस या ट्रैकपैड आस-पास के, उसी Apple Account से साइन इन, दो और Mac या iPad तक को कंट्रोल करता है[^uc]। RoamKey एक अलग प्रोग्राम है जो Mac को Windows और Linux कंप्यूटरों से जोड़ता है और जिसे किसी अकाउंट की ज़रूरत नहीं होती। Universal Control उन लोगों के लिए है जिनके पास सिर्फ़ Mac और iPad हैं। RoamKey उन डेस्क के लिए है जहाँ Mac के बगल में Windows PC या Linux कंप्यूटर रखा है, या जहाँ Mac अलग-अलग अकाउंट के हैं।
 
+![RoamKey: पॉइंटर Mac से Windows कंप्यूटर पर जाता है, वहाँ उसी कीबोर्ड से टेक्स्ट टाइप किया जाता है, और पॉइंटर वापस आ जाता है](/media/mac-windows.webp)
+
 ## आमने-सामने
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control macOS और iPadOS में बना एक सेटिं
 - **आपके पास तीन से ज़्यादा कंप्यूटर हैं।** RoamKey में कंप्यूटरों की संख्या की कोई सीमा नहीं है। आप उन्हें कैनवास पर किसी भी तरफ़ रखते हैं, और पॉइंटर एक के बाद एक कई कंप्यूटरों से गुज़र सकता है।
 - **आप Bluetooth पर निर्भर नहीं रहना चाहते।** Universal Control के लिए Bluetooth, Wi-Fi और Handoff चालू होने चाहिए, और डिवाइस एक-दूसरे से 10 मीटर के भीतर[^uc]। RoamKey किसी भी लोकल नेटवर्क पर चलता है, तार वाले पर भी और Wi-Fi पर भी।
 - **आप Windows के साथ Mac का कीबोर्ड इस्तेमाल करते हैं।** Windows या Linux कंप्यूटर के लिए **Command को Control की तरह इस्तेमाल करें** चालू करने पर Command+C, V, A और Z वहाँ Ctrl+C, V, A और Z बनकर पहुँचते हैं।
+
+![RoamKey: मुख्य कंप्यूटर की विंडो, जिसके बीच में एक Mac है और चारों ओर चार कनेक्ट हुए कंप्यूटर हैं: दो Windows वाले, एक Linux वाला और एक और Mac](/media/window-cross.en.webp)
 
 RoamKey की अपनी सीमाएँ हैं: क्लिपबोर्ड टेक्स्ट हर कॉपी में 4 KiB पर रुक जाता है, तस्वीरें सिंक नहीं होतीं, और ऐप को हर कंप्यूटर पर इंस्टॉल करना पड़ता है।
 

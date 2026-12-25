@@ -32,6 +32,8 @@ Das Teilen beginnt, sobald sich ein Computer verbindet. Sie müssen den Zeiger n
 
 Beim Kopieren wird nur die Liste der Dateien angekündigt. Die Dateien selbst werden verschlüsselt gesendet, wenn Sie einfügen. Das heißt, der Computer, von dem Sie kopiert haben, muss in diesem Moment noch verbunden sein und die Dateien noch haben.
 
+![Zwei auf einem Mac kopierte Dateien erscheinen nach dem Einfügen in einem Ordner auf einem anderen Mac](/media/files.en.webp)
+
 - Dauert ein Download unter macOS länger als 15 Sekunden, fügt RoamKey nicht von selbst ein. Es zeigt eine Mitteilung, und Sie drücken erneut Command+V.
 - Bei einem Download über 50 MB erscheint beim Start eine Mitteilung.
 - Nur das einfache Tastenkürzel zum Einfügen wird so behandelt. Das Einfügen über ein Menü verhält sich wie gewohnt.
@@ -61,6 +63,8 @@ So ändern Sie sie auf dem Hauptcomputer:
 1. Öffnen Sie im Fenster des Hauptcomputers das Menü auf der Kachel des Computers und wählen Sie **Einzelheiten…**. Die Einstellungen öffnen sich mit aufgeklappter Zeile dieses Computers.
 2. Schalten Sie die Schalter aus, die Sie nicht möchten.
 
+![Die vier Freigabe-Schalter einer Verbindung im Fenster „Einstellungen“: zwei für die Zwischenablage und zwei für Dateien, alle eingeschaltet](/media/window-sharing.en.webp)
+
 Die Änderung wirkt sofort und bleibt nach einem Neustart erhalten. Für jede Richtung werden beide Computer geprüft, eine Richtung ist also geschlossen, sobald einer der beiden sie ausgeschaltet hat. Auf einem gesteuerten Computer stehen die Schalter für den Hauptcomputer in den **Einstellungen** unter Verbindungen von anderen Computern.
 
 Das Ausschalten der Text-Schalter lässt das Kopieren von Dateien aktiviert, und umgekehrt. Bei einem Computer, der keine Dateien annehmen kann, etwa einem Linux-Computer, sind **Dateien senden** und **Dateien empfangen** ausgegraut.
@@ -71,6 +75,8 @@ Manche Kopien sollten den Computer nie verlassen.
 
 - Wählen Sie in den **Einstellungen** unter Datenschutz der Zwischenablage **Verwalten** und wählen Sie die Apps, deren Kopien nie geteilt werden, zum Beispiel einen Passwortmanager. RoamKey prüft, welche App im Moment des Kopierens im Vordergrund ist.
 - Unter macOS werden Kopien, die eine App als verborgen kennzeichnet, automatisch ausgelassen. Die meisten Passwortmanager kennzeichnen ihre Kopien so.
+
+![Das Fenster „Datenschutz der Zwischenablage“ mit zwei ausgeschlossenen Apps und einer Auswahl zum Hinzufügen einer weiteren](/media/window-clipboard-privacy.en.webp)
 
 Die Liste gilt für jeden Computer einzeln; legen Sie sie daher auf jedem Computer an, auf dem Sie Passwörter kopieren.
 

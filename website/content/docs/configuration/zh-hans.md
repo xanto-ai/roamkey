@@ -89,6 +89,8 @@ file_receive = true
 
 `position` 可以是 `left`、`right`、`top` 或 `bottom`。
 
+![config.toml 里的 position 说明一台电脑在主控端的哪一侧：把 "right" 写成 "left"，它的方块就在另一侧](/media/config-file.webp)
+
 `release_bind` 里的按键符号，命名方式与 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) 里相同。这些名称随时可能改变。
 
 ## 漫键自己写入的配置项
@@ -120,6 +122,8 @@ file_receive = true
 - **手写的文件。** 缺少剪贴板配置项时视为关闭。缺少文件配置项时，跟随同一条目的剪贴板配置项：`file_send` 跟随 `clipboard_send`，`file_receive` 跟随 `clipboard_receive`。漫键第一次保存这个文件时，会把两个文件配置项明确写出来，写成 true 或 false，此后文件配置项就各自独立了。`authorized_fingerprints` 的简写形式 `"<fingerprint>" = "name"` 里，所有开关都是关闭的。
 
 关闭某个开关会立即生效，并且重启后仍保持。
+
+![设置窗口里一个连接的四个共享开关：两个管剪贴板，两个管文件，全部开启](/media/window-sharing.en.webp)
 
 ## 在 Mac 上把 Command 当作 Control
 

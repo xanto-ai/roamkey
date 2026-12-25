@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Một máy tính chỉ tự tham gia một máy tính chính trong đúng một tình huống: nó chưa từng tham gia máy tính chính nào, nó thấy đúng một máy, và nó chưa thấy máy tính chính nào khác kể từ lúc RoamKey khởi động. Trong mọi tình huống khác, nó hỏi bạn, hoặc không làm gì. Một máy tính đã từng tham gia một máy tính chính chỉ chấp nhận máy tính chính đó.
 
+![Cửa sổ của một máy tính được điều khiển: đã kết nối với máy tính chính, có các nút “Ngắt kết nối” và “Tiếp quản làm máy tính chính”](/media/window-member.en.webp)
+
 ## Chuyện gì xảy ra trong từng tình huống
 
 Bảng mô tả máy tính sẽ bị điều khiển. Trong các thông báo, NAME là tên của máy tính chính.
@@ -27,9 +29,13 @@ Bảng mô tả máy tính sẽ bị điều khiển. Trong các thông báo, NA
 | **Hỏi trước khi kết nối với máy tính chính** đang bật | Mọi máy tính chính mới đều được hỏi trước. Các máy tính chính mà nó đã thuộc về kết nối lại mà không hỏi. |
 | Bạn đã bấm **Ngắt kết nối** | Máy tính chính mất quyền truy cập ngay lập tức và máy tính trở về màn hình chính. Nó không bao giờ tự kết nối lại: khi máy tính chính đó có trong mạng, màn hình chính đưa ra “Kết nối lại với “NAME””, và chỉ việc bấm vào đó mới khôi phục kết nối. Bấm **Đặt làm máy tính chính** trên máy này cũng kết thúc trạng thái đã ngắt kết nối. |
 
+![Câu hỏi mà một máy tính đặt ra trước khi kết nối với một máy tính chính mà nó chưa thuộc về, có các nút “Không kết nối” và “Kết nối”](/media/window-stranger-host.en.webp)
+
 ## Hỏi trước khi kết nối với máy tính chính
 
 Công tắc **Hỏi trước khi kết nối với máy tính chính** nằm trong **Cài đặt**, ở nhóm Kết nối đến. Hãy bật nó nếu một máy tính không bao giờ được tham gia một máy tính chính mới mà không có câu trả lời của bạn.
+
+![Công tắc “Hỏi trước khi kết nối với máy tính chính” trong cửa sổ Cài đặt, đã được bật](/media/window-ask-before.en.webp)
 
 Bản ghi về các máy tính chính mà một máy tính đã thấy chỉ được giữ khi RoamKey còn chạy. Lý do được giải thích trong [RoamKey mã hóa kết nối như thế nào](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Nếu máy tính chính thôi làm máy tính chính, máy tính trở về màn
 ## Hai máy tính chính cùng lúc
 
 Một máy tính tự nó đang là máy tính chính thì không bao giờ tham gia máy tính chính khác. Nếu hai máy tính được đặt làm máy tính chính vào khoảng cùng lúc, cả hai vẫn là máy tính chính và các máy khác hỏi bạn để chọn.
+
+![Cửa sổ của một máy tính thấy hai máy tính chính ở gần và hỏi nên kết nối với máy nào](/media/window-choose-host.en.webp)
 
 Để chủ động chuyển vai trò máy tính chính từ máy này sang máy khác, xem [Đổi máy tính chính](/docs/changing-the-host/). Cách máy tính chính đối xử với một máy tính tự thông báo được mô tả trong [Thêm một máy tính](/docs/adding-a-computer/).

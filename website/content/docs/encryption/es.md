@@ -19,6 +19,8 @@ RoamKey usa la implementación de DTLS de [WebRTC.rs](https://github.com/webrtc-
 
 Un equipo que se unió a un equipo principal automáticamente está protegido exactamente igual que uno que autorizaste a mano: el mismo cifrado DTLS para el teclado y el ratón y el mismo TLS para los archivos. Unirse solo decide qué huella digital se escribe en la lista de autorizados. Los ajustes de cifrado son los mismos.
 
+![Las pulsaciones de teclas y el contenido del portapapeles viajan entre el equipo principal y los demás equipos por conexiones cifradas dentro de la red local; ninguna línea llega a la nube de fuera](/media/local-only.webp)
+
 Cuando el equipo principal se conecta a un equipo que se unió a él, comprueba que la huella digital del certificado de ese equipo sea la que anunció. Si no coincide, cierra la conexión, la ficha muestra Sin conexión y se anota una advertencia en el registro. Las conexiones sin huella digital registrada, que son las añadidas por dirección IP, no se comprueban.
 
 ## De qué protege Permitir
@@ -28,6 +30,8 @@ El equipo principal no se conecta por sí solo a un equipo nuevo. Un equipo que 
 **Permitir** significa consentimiento para compartir. Un equipo en el que presionas **Permitir** se conecta de inmediato y comparte texto del portapapeles y archivos según los interruptores habituales desde el primer momento; el equipo principal no espera a que el puntero entre en él. Esto queda registrado en la configuración del equipo principal (`entered = true`). El reenvío del teclado y del ratón, y el arrastre de archivos entre Mac, no se ven afectados.
 
 **Ignorar**, igual que **Eliminar**, se guarda en la configuración, así que el aviso tampoco vuelve después de reiniciar. **Buscar** o volver a ser el equipo principal lo trae de nuevo. La ventana del equipo principal no da ninguna notificación cuando no está visible, por lo que un aviso pendiente puede pasar inadvertido. Los pasos están en [Añadir un equipo](/docs/adding-a-computer/).
+
+![La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
 
 ## Cómo decide un equipo unirse
 

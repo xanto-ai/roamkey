@@ -33,6 +33,8 @@ related: [docs/copying-files, docs/configuration, docs/encryption]
 
 `clipboard_send`가 켜져 있으면 이 PC에서 복사한 내용이 그 상대 PC로 갑니다. `clipboard_receive`가 켜져 있으면 그 상대 PC의 클립보드 텍스트가 이 PC의 클립보드에 적용됩니다.
 
+![클립보드는 방향마다 전용 스위치가 있어서, 하나를 끄면 그 방향으로는 복사한 내용이 전달되지 않고 반대 방향으로는 계속 전달됩니다](/media/clipboard-direction.webp)
+
 파일에는 같은 두 위치에 별도의 스위치 한 쌍, `file_send`와 `file_receive`가 있습니다. 텍스트는 `clipboard_*` 키로, 파일은 `file_*` 키로 판단하므로 파일을 꺼도 텍스트 동기화는 계속 동작하고 그 반대도 마찬가지입니다. 각 방향마다 양쪽을 모두 확인합니다.
 
 직접 작성한 `config.toml`에서 클립보드 키가 없으면 꺼진 것으로 간주하고, 파일 키가 없으면 클립보드 키를 따릅니다. 새 연결의 기본값은 [공유 기본값](/docs/configuration/#sharing-defaults)에 있습니다.
@@ -70,6 +72,8 @@ file_receive = true        # files: device → controller
 제외 목록은 클립보드 내용을 절대 전송하면 안 되는 앱을 지정합니다. 암호 관리자, 민감한 편집기, Apple 메시지가 그 예입니다. RoamKey는 복사하는 순간 가장 앞에 있는 앱을 확인합니다.
 
 설정 창에서 **클립보드 개인정보 보호 → 관리**를 여세요. 이 PC에서 지금 실행 중인 앱을 이름과 아이콘으로 검색해 고를 수 있는 선택기와, 현재 제외된 앱의 목록이 있으며, 각 앱은 한 번의 클릭으로 제거할 수 있습니다.
+
+![‘클립보드 개인정보 보호’ 창. 공유하지 않는 앱이 두 개 있고, 하나를 더 추가하는 선택 항목이 있습니다](/media/window-clipboard-privacy.en.webp)
 
 `config.toml`에서는 이 목록이 `clipboard_suppress_apps`이며, 시스템마다 슬롯이 하나씩 있습니다.
 

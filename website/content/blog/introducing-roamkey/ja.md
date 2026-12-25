@@ -17,7 +17,7 @@ RoamKeyは、ソフトウェアKVMです。ローカルネットワークを通�
 
 1つの机で2台以上のPCを使う人、たとえばMacとWindows PCを使う人のためのものです。この用語が初めての方は、[ソフトウェアKVMとは](/guides/what-is-a-software-kvm/)をお読みください。
 
-![ポインタが中央のMacから出て、右にあるWindowsのPCに入って文字を入力し、再び左のMacBookに戻る様子。すべて1組のキーボードとマウスで操作しています](/media/hero.en.webp)
+![ポインタが中央のMacから出て、右にあるWindowsのPCに入って文字を入力し、続いて左のMacBookまで移動する様子。すべて1組のキーボードとマウスで操作しています](/media/hero.en.webp)
 
 ## 無料で、すべてが使える
 
@@ -39,6 +39,8 @@ RoamKeyは、Jon Kinneyと貢献者による[Mousehop](https://github.com/jondki
 - **暗号化。** キーボードとマウスの入力はDTLS、ファイルはTLSで送られます。[標準で暗号化](/blog/encryption-by-default/)を参照してください。
 - **18の言語。** 画面全体が対象です。[18言語のRoamKey](/blog/eighteen-languages/)を参照してください。
 - **署名付きのインストーラー。** Apple siliconとmacOS 15以降のmacOS、64ビット版Windows 10以降向けです。macOSのアプリは、Appleによる公証を受けています。Linuxでは、RoamKeyはソースからビルドします。
+
+![「このPCをメインPCにする」をクリックし、見つかった2台のPCで「許可」をクリックすると、接続済みのタイルとして表示されます](/media/setup.en.webp)
 
 このバージョンの完全な一覧は、[更新履歴のページ](/changelog/0-19-0/)にあります。
 

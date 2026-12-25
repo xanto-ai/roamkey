@@ -16,6 +16,8 @@ Yazılım KVM, tek klavye ve farenin yerel ağ üzerinden birkaç bilgisayarda �
 
 KVM, klavye, video ve fare (keyboard, video, mouse) sözcüklerinin kısaltmasıdır. Donanım KVM anahtarı genellikle masadaki bir kutudur. Ona bir klavye, bir fare ve bir monitör takılır; kutudan her bilgisayara kablolar gider. Kutudaki bir düğme veya bir tuş birleşimi, üçünün o anda bağlı olduğu bilgisayarı seçer. Bilgisayarlar birbirinden habersizdir ve genellikle üzerlerine bir program kurmak gerekmez.
 
+![KVM anahtarıyla bir düğmeye basmak diğer bilgisayarı ortak ekrana getirir; yazılımsal KVM ile iki bilgisayar da kendi ekranını korur ve imleç aralarındaki kenardan geçer](/media/switch-box.webp)
+
 Yazılım KVM adı ödünç alır ama üç harften yalnızca ikisini işler. Klavyeyi ve fareyi paylaşır. Video sinyalini taşımaz.
 
 ## Yazılım KVM nasıl çalışır
@@ -27,7 +29,7 @@ Burada örnek olarak, bir yazılım KVM olan RoamKey kullanılıyor.
 3. Ana bilgisayar yazdıklarınızı ve fareyi nasıl hareket ettirdiğinizi okur. İmleç başka bir bilgisayardayken ana bilgisayar bu girdiyi yerel ağ üzerinden o bilgisayara gönderir ve oradaki RoamKey onu yeniden oynatır.
 4. Bilgisayarların masanızda nerede durduğunu ana bilgisayara, penceresindeki kutucukları düzenleyerek söylersiniz. İki kutucuğun bir kenarı paylaştığı yerde imleç bir ekrandan diğerine geçer.
 
-![Bir imleç ortadaki Mac’ten çıkar, sağdaki Windows bilgisayara girer ve orada metin yazılır, ardından soldaki MacBook’a geri geçer; hepsi tek klavye ve fareyle](/media/hero.en.webp)
+![Bir imleç ortadaki Mac’ten çıkar, sağdaki Windows bilgisayara girer ve orada metin yazılır, ardından soldaki MacBook’a kadar ilerler; hepsi tek klavye ve fareyle](/media/hero.en.webp)
 
 Hiçbir şey değiştirilmez. Tüm ekranlar açık kalır ve klavye imleci izler. Adımlar [Başlarken](/docs/getting-started/) sayfasındadır.
 

@@ -29,6 +29,8 @@ Pass `cli` as an argument to reach the command line interface. To list the avail
 roamkey cli help
 ```
 
+![Three commands typed into a terminal: roamkey cli help, roamkey firewall and roamkey daemon](/media/terminal-commands.webp)
+
 For information on how to use a specific command:
 
 ```sh

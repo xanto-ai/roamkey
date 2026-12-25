@@ -29,6 +29,8 @@ Cada idioma tem uma única tradução, então as variantes regionais a compartil
 
 Para escolher você mesmo, abra as **Configurações**, vá a Geral e altere **Idioma**. A interface muda na hora, sem reiniciar, e a escolha é lembrada. As notificações do RoamKey usam o mesmo idioma. A saída da linha de comando e o log continuam em inglês.
 
+![O grupo “Geral” da janela “Configurações”: idioma, nome do host e porta, impressão digital do certificado e “Abrir ao fazer login”](/media/window-general.en.webp)
+
 O árabe é exibido da direita para a esquerda. A área de disposição não é espelhada: um computador à direita da sua mesa continua desenhado à direita.
 
 ## Como o site escolhe

@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Deze pagina behandelt tien manieren om één toetsenbord en muis op meerdere computers te laten werken. Ze verschillen in de systemen waarop ze draaien, wat ze kosten en hoe ze worden ingesteld. De tabel zet ze naast elkaar, en het gedeelte erna zegt welke bij welk bureau past. Elke bewering over een ander programma dan RoamKey heeft een bron in de voetnoten, gelezen op 2026-12-24. Waar een pagina van een leverancier een vraag niet beantwoordde, staat in de tabel “Niet geverifieerd”.
 
+![RoamKey: Drie computers met drie toetsenborden en drie muizen; twee van de sets verdwijnen van het bureau, en één is genoeg voor alle drie de computers](/media/one-desk.webp)
+
 ## Alle programma’s in één tabel
 
 Elke naam leidt naar een pagina met de volledige vergelijking.
@@ -41,6 +43,8 @@ Prijzen zijn gelezen vanaf een netwerk in de Verenigde Staten en kunnen in ander
 - **Windows en macOS met opgemaakte tekst en afbeeldingen op het klembord, en een betaalde uitgave is acceptabel:** ShareMouse[^smfeatures].
 - **Input Leap of Barrier is al geïnstalleerd en doet wat je nodig hebt:** je kunt erbij blijven, maar lees eerst de archiefmelding van Input Leap[^ilreadme] en de onderhoudsnotitie van Barrier[^b240].
 - **Macs, Windows-pc’s en Wayland-Linux-bureaubladen samen, gratis, met altijd aanstaande versleuteling en zonder adressen om in te typen:** RoamKey.
+
+![RoamKey: Het venster van de hoofdcomputer met een Mac in het midden en vier verbonden computers eromheen: twee met Windows, één met Linux en nog een Mac](/media/window-cross.en.webp)
 
 ## Waar RoamKey niet de juiste keuze is
 

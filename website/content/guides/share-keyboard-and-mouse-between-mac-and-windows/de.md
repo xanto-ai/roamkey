@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Installieren Sie RoamKey auf beiden Computern und öffnen Sie es auf beiden. Klicken Sie auf dem Computer mit Tastatur und Maus auf **Als Hauptcomputer festlegen**. Wenn der andere Computer erscheint, klicken Sie auf **Erlauben**. Schieben Sie dann den Zeiger über den Bildschirmrand: Er setzt sich auf dem anderen Computer fort, und die Tastatur folgt. RoamKey ist kostenlos.
 
+![Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
+
 ## Was Sie brauchen
 
 - Einen Mac mit Apple Silicon und macOS 15 oder neuer. Auf einem Intel-Mac muss RoamKey aus dem Quellcode gebaut werden; siehe [Aus dem Quellcode bauen](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Installieren Sie RoamKey auf beiden Computern und öffnen Sie es auf beiden. Kli
 2. Öffnen Sie sie und ziehen Sie RoamKey in „Programme“.
 3. Starten Sie RoamKey. Die App ist mit einer Developer ID signiert und von Apple notarisiert.
 4. Ein Fenster **RoamKey einrichten** listet zwei Berechtigungen auf, Bedienungshilfen und Eingabeüberwachung, jeweils mit einer Schaltfläche **Einstellungen öffnen**. Erlauben Sie sie in den Systemeinstellungen. RoamKey startet von selbst neu, wenn sie erlaubt sind. „Bedienungshilfen“ allein genügt, damit RoamKey funktioniert.
+
+![Das Einrichtungsfenster auf einem Mac mit den beiden Berechtigungen, die RoamKey anfordert, „Bedienungshilfen“ und „Eingabeüberwachung“, beide noch nicht erlaubt](/media/window-permissions.en.webp)
 
 RoamKey läuft in der Menüleiste und hat kein Dock-Symbol. Öffnen Sie sein Fenster über den Eintrag in der Menüleiste.
 
@@ -47,13 +51,15 @@ Der Hauptcomputer ist der Computer mit Tastatur und Maus. Sowohl der Mac als auc
 
 Der andere Computer erscheint im Fenster des Hauptcomputers unter **Neue Computer gefunden**. Sie geben keine Adresse ein. Klicken Sie auf **Erlauben**. Der Hauptcomputer verbindet sich mit ihm und legt seine Kachel auf der Anordnungsfläche neben der Kachel des Hauptcomputers ab. Von da an verbindet er sich von selbst, und Sie werden nicht mehr gefragt.
 
-![Klick auf Als Hauptcomputer festlegen, dann auf Erlauben bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
+![Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
 
 Erlauben Sie nur Computer, die Sie kennen. Ein Computer, den Sie erlauben, erhält Ihre Tastatur- und Mauseingaben und teilt Zwischenablage und Dateien mit dem Hauptcomputer.
 
 ## Schritt 5: Die Kachel auf die richtige Seite legen
 
 Der erste Computer, den Sie erlauben, landet rechts vom Hauptcomputer. Steht der andere Computer auf Ihrem Schreibtisch links, ziehen Sie seine Kachel links neben die Kachel des Hauptcomputers und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Die Änderung wirkt sofort und wird gespeichert.
+
+![Die Kachel eines Computers wird auf der Anordnungsfläche auf eine andere Seite gezogen; eine gestrichelte Umrandung zeigt, wo sie landet](/media/arrange.en.webp)
 
 ## Schritt 6: Hinüberwechseln
 

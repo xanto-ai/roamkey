@@ -25,6 +25,8 @@ RoamKey funziona su macOS, Windows e Linux. macOS e Windows hanno gli installer;
 
 La sincronizzazione degli appunti copre il testo semplice fino a 4 KiB per copia e i file. Immagini e testo formattato non vengono sincronizzati.
 
+![Una sola tastiera e un solo mouse, collegati al computer Windows al centro, controllano anche un Mac portatile e un computer Linux; una disposizione di più computer con Linux non è ancora stata provata](/media/three-systems.webp)
+
 ## Sistemi e desktop supportati
 
 - **macOS**: l’installer richiede Apple silicon e macOS 15 o successivo. Su un Mac Intel, compila RoamKey dal codice sorgente.

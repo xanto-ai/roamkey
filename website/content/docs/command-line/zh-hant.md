@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![在終端機輸入的三個指令：roamkey cli help、roamkey firewall 和 roamkey daemon](/media/terminal-commands.webp)
+
 要查看某個指令的用法：
 
 ```sh

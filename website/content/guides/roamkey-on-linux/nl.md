@@ -25,6 +25,8 @@ RoamKey draait op Linux, maar er is nog geen pakket, dus je bouwt het vanuit de 
 
 Dezelfde tabel voor alle drie de systemen staat in [Ondersteuning per systeem](/docs/os-support/).
 
+![Eén toetsenbord en muis, aangesloten op de Windows-computer in het midden, besturen ook een Mac-laptop en een Linux-computer; een opstelling van meerdere computers met Linux erbij is nog niet getest](/media/three-systems.webp)
+
 ## Onder Wayland
 
 Deze bureaubladen worden ondersteund:
@@ -62,6 +64,8 @@ Het programma komt in `~/.cargo/bin` terecht. De pakketnamen voor Debian en Ubun
 - **Starten bij het inloggen.** RoamKey registreert zichzelf om te starten als je inlogt, met een bestand in `~/.config/autostart/`. Een exemplaar dat draait vanuit de map `target` van een uitgecheckte broncode, wordt nooit geregistreerd.
 - **Zonder venster.** `roamkey daemon` laat RoamKey op de achtergrond draaien, bijvoorbeeld als systemd-gebruikersservice. Zie [Opdrachtregel](/docs/command-line/).
 - **Instellingen en logboeken.** Het configuratiebestand is `~/.config/roamkey/config.toml` en het logboek staat in `~/.local/state/roamkey/`. Zie [Configuratie](/docs/configuration/).
+
+![Het venster van de hoofdcomputer met een Mac in het midden en vier verbonden computers eromheen: twee met Windows, één met Linux en nog een Mac](/media/window-cross.en.webp)
 
 ## Wat nog niet werkt
 

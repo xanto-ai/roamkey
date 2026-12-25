@@ -27,7 +27,7 @@ pnpm --dir website run preview        # serve the built site from website/dist
 
 Notes:
 
-- `public/media/` is not kept in git. `sync-media` fills it from `docs/assets/tour`, `assets/icons` and `docs/tour/wallpapers`, so run it before every build (the deploy script does this for you). `node website/scripts/sync-media.mjs --og` also draws `public/og.png` again; `og.png` is kept in git, so you only need `--og` after the icon or the wording changes.
+- `public/media/` is not kept in git. `sync-media` fills it from `docs/assets/tour`, `website/media/windows`, `assets/icons` and `docs/tour/wallpapers`, so run it before every build (the deploy script does this for you). `node website/scripts/sync-media.mjs --og` also draws `public/og.png` again; `og.png` is kept in git, so you only need `--og` after the icon or the wording changes.
 - The smaller still picture of the first screen lives in `public/first/` (`hero.en.webp`, `hero.zh.webp`) and is kept in git. After the hero pictures in `docs/assets/tour` change, make them again with `node website/scripts/sync-media.mjs --first`; this needs `cwebp` (libwebp).
 - `check` accepts `--locales en,zh-hans` to look at only some languages and `--dist <directory>` to check another build output. It prints every problem it finds and exits with status 1 if there is at least one.
 - With the Astro version in `package.json` (7.5.3), `dev` and `preview` run in the foreground, listen on `http://localhost:4321` by default and print the address they use. Stop them with Ctrl+C. `preview` needs a finished build.
@@ -37,9 +37,10 @@ Notes:
 | Path | Contents |
 | --- | --- |
 | `content/` | The articles (`<section>/<name>/<language>.md`) and their data files; `content/README.md` is the handbook for writing and publishing |
+| `media/windows/` | Pictures of the RoamKey window for the articles, one file per language (made by `docs/tour/shots.mjs`) |
 | `src/pages/` | Page routes: `[...slug].astro` generates every language and page combination, the list of every content section, every article and the pages at old addresses; `[...lang]/feed.xml.ts` (one Atom feed per language); `404.astro`, `llms.txt.ts`, `robots.txt.ts`, `sitemap.xml.ts` |
 | `src/content.config.ts` | The five content collections and the fields of an article's front matter |
-| `src/markdown/` | `plugins.mjs`: what the site adds to the Markdown rendering of the articles (language prefix of links, shared anchors, `rel` of outside links, table frames) |
+| `src/markdown/` | `plugins.mjs`: what the site adds to the Markdown rendering of the articles (language prefix of links, shared anchors, `rel` of outside links, table frames, pictures with captions) |
 | `src/components/` | Astro components, including one `Page*.astro` per page and `DemoWall.astro`, the demo wall of the home page |
 | `src/layouts/` | The page layout |
 | `src/i18n/` | `locales.ts` (the language list and the page list), `index.ts` (text lookup, placeholders, addresses, dates), `strings/<code>.json` (the texts, one file per language) |
@@ -111,7 +112,7 @@ How it is built:
 - Astro renders the Markdown once per file. `src/markdown/plugins.mjs` runs inside that rendering and leaves markers where the result depends on the page: the language prefix of links inside the site and the anchors of the headings, which every language takes from the English original so that one link works in all of them. `PageArticle.astro` fills the markers in. Code blocks are coloured with the variables in `article.css`.
 - The interface texts of these pages are the `content.*` keys of `src/i18n/strings/<code>.json`, and follow the rules of [Editing text](#editing-text).
 - An article page adds no script, and its styles (`article.css`) are in the `<head>` of content pages only.
-- An article names a demo picture by its English file (`/media/arrange.en.webp`) in every language. The page shows the file of its own language's picture set where the picture has one, by the same rule as the other pages (`MEDIA` in `src/data/site.ts` says which pictures exist per language, `media` in `src/i18n/locales.ts` which set a language uses): the pages in simplified Chinese get `/media/arrange.zh.webp`, every other language (traditional Chinese included, as on the home page) keeps the English file, and `/media/languages.webp` is the same everywhere. Pictures carry their width and height (measured on the file in `public/media`) and are loaded lazily.
+- The pictures of the articles are listed in `content/media.json` (fields in [content/README.md](content/README.md#data-files)). An article names a picture by the same address in every language (`/media/window-allow.en.webp`). `src/markdown/plugins.mjs` turns it into a figure with a link to the file, the description as the caption and, for an animation, the still for readers who asked for less motion; the page shows the file of its own language: one of 18 (`"languages": "all"`), the Chinese set on the pages in simplified Chinese and the English one elsewhere (`en-zh`, the rule of `media` in `src/i18n/locales.ts`), or the same everywhere (`none`). All of this is filled in per page, not kept with the rendered Markdown, so a change to `media.json` or to a picture shows in the next build. Pictures carry their width and height (measured on the file in `public/media`, divided by `scale`) and are loaded lazily.
 
 The checks:
 

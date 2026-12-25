@@ -16,6 +16,8 @@ Een software-KVM is een programma waarmee één toetsenbord en muis via het loka
 
 KVM staat voor keyboard, video en mouse (toetsenbord, beeld en muis). Een hardware-KVM-schakelaar is meestal een kastje op het bureau. Eén toetsenbord, één muis en één monitor worden erop aangesloten, en kabels lopen van het kastje naar elke computer. Een knop op het kastje, of een toetscombinatie, kiest de computer waarmee alle drie op dat moment verbonden zijn. De computers weten niet van elkaar, en meestal hoeft er geen programma op geïnstalleerd te worden.
 
+![Met een KVM-switch haalt een druk op een knop de andere computer naar het gedeelde scherm; met een software-KVM houden beide computers hun eigen scherm en steekt de aanwijzer de rand tussen hen over](/media/switch-box.webp)
+
 Een software-KVM leent de naam maar behandelt slechts twee van de drie letters. Hij deelt het toetsenbord en de muis. Hij voert het videosignaal niet mee.
 
 ## Hoe een software-KVM werkt
@@ -27,7 +29,7 @@ RoamKey is een software-KVM en dient hier als voorbeeld.
 3. De hoofdcomputer leest wat je typt en hoe je de muis beweegt. Zolang de aanwijzer op een andere computer staat, stuurt de hoofdcomputer die invoer via het lokale netwerk naar die computer, en RoamKey daar speelt hem af.
 4. Je vertelt de hoofdcomputer waar de computers op je bureau staan door tegels in zijn venster te schikken. Waar twee tegels een rand delen, steekt de aanwijzer van het ene scherm naar het andere over.
 
-![Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en steekt dan terug naar de MacBook links, allemaal met één toetsenbord en muis](/media/hero.en.webp)
+![Een aanwijzer verlaat de Mac in het midden, gaat naar de Windows-computer rechts waar tekst wordt getypt en gaat dan door naar de MacBook links, alles met één toetsenbord en muis](/media/hero.en.webp)
 
 Er wordt niets omgeschakeld. Alle schermen blijven aan en het toetsenbord volgt de aanwijzer. De stappen staan in [Aan de slag](/docs/getting-started/).
 

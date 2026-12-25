@@ -33,6 +33,8 @@ Her yön ayrı ayrı denetlenir ve pano metninin o yönde akması için iki uç 
 
 `clipboard_send` açıkken bu bilgisayarda kopyaladığınız şey o bilgisayara gider. `clipboard_receive` açıkken o bilgisayardan gelen pano metni bu bilgisayarın panosuna uygulanır.
 
+![Panonun her yönünün kendi anahtarı vardır: biri kapalıyken kopyalar o yönde durur, diğer yönde yine de ulaşır](/media/clipboard-direction.webp)
+
 Dosyaların kendi anahtar çifti vardır: aynı iki yerde `file_send` ve `file_receive`. Metin `clipboard_*` anahtarlarına, dosyalar `file_*` anahtarlarına göre değerlendirilir; bu yüzden dosyaları kapatmak metin eşitlemesini çalışır bırakır, tersi de geçerlidir. Her yönde iki uç da denetlenir.
 
 Elle yazılmış bir `config.toml` dosyasında eksik bir pano anahtarı kapalı sayılır, eksik bir dosya anahtarı ise pano anahtarını izler. Yeni bağlantıların varsayılanları [Paylaşım varsayılanları](/docs/configuration/#sharing-defaults) bölümündedir.
@@ -70,6 +72,8 @@ Denetleyen metni uygular ve diğer pano eşlerine iletir; böylece tüm bilgisay
 Bir hariç tutma listesi, pano içeriği asla iletilmemesi gereken uygulamaları işaretler; örneğin parola yöneticileri, hassas düzenleyiciler veya Apple Mesajlar. RoamKey, kopyalama anında en öndeki uygulamaya bakar.
 
 Ayarlar penceresinde **Pano gizliliği → Yönet** seçeneğini açın. Orada, bu bilgisayarda o anda çalışan uygulamaların adı ve simgesiyle aranabilir bir seçici ve şu anda hariç tutulan uygulamaların, her biri tek tıkla kaldırılabilen bir listesi bulunur.
+
+![“Pano gizliliği” penceresi: hariç tutulan iki uygulama ve bir tane daha eklemek için bir seçici](/media/window-clipboard-privacy.en.webp)
 
 `config.toml` içinde liste `clipboard_suppress_apps` olup her sistem için ayrı bir yuvası vardır:
 

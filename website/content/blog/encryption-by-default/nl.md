@@ -21,6 +21,8 @@ Elke computer heeft een eigen certificaat, en de vingerafdruk van het certificaa
 
 Een computer die zich automatisch bij een hoofdcomputer heeft aangemeld, is precies zo beschermd als een computer die je met de hand hebt ingesteld. Het aanmelden bepaalt alleen welke vingerafdruk in de lijst met geautoriseerde computers wordt geschreven. De versleuteling is hetzelfde.
 
+![Toetsaanslagen en klembordinhoud gaan tussen de hoofdcomputer en de andere computers over versleutelde verbindingen binnen het lokale netwerk; geen enkele lijn leidt naar de cloud daarbuiten](/media/local-only.webp)
+
 ## Wat openbaar is op je netwerk
 
 Voordat twee computers verbinden, moeten ze elkaar vinden. Elke computer kondigt zich aan op het lokale netwerk, en deze aankondigingen zijn openbaar en niet geauthenticeerd. Elk apparaat op hetzelfde netwerk kan ze zien, en elk apparaat kan er een sturen.
@@ -33,7 +35,9 @@ RoamKey stelt zichzelf in zonder ingetypte adressen. Twee regels beperken wat di
 
 **De hoofdcomputer maakt niet uit zichzelf verbinding met een nieuwe computer.** Een computer die aankondigt dat hij bij je hoofdcomputer hoort, staat alleen onder **Nieuwe computers gevonden**. Totdat je op **Toestaan** klikt, maakt de hoofdcomputer er geen verbinding mee, stuurt hij hem geen toetsenbord- of muisinvoer, geen klembordtekst en geen meldingen over bestanden, en laat hij hem het klembord van de hoofdcomputer niet wijzigen.
 
-**Een bestuurde computer meldt zich in één geval uit zichzelf aan.** Hij heeft zich nog nooit bij een hoofdcomputer aangemeld en heeft sinds het starten van RoamKey precies één hoofdcomputer gezien. In elk ander geval vraagt hij het je, of doet hij niets. Een computer die al bij een hoofdcomputer hoort, laat nooit een andere hoofdcomputer hem besturen zonder dat je op die computer antwoord hebt gegeven. Een wissel van hoofdcomputer wordt apart behandeld: de oude hoofdcomputer kondigt hem aan via zijn versleutelde verbinding, alleen aan computers die bij hem horen, en een bestuurde computer volgt alleen een nieuwe hoofdcomputer die in de door hem bewaarde schikking staat.
+![Het venster van de hoofdcomputer met één verbonden computer en twee nieuwe in de lijst eronder, elk met een knop “Negeren” en een knop “Toestaan”](/media/window-allow.en.webp)
+
+**Een bestuurde computer meldt zich in één geval uit zichzelf aan.** Hij heeft zich nog nooit bij een hoofdcomputer aangemeld en heeft sinds het starten van RoamKey precies één hoofdcomputer gezien. In elk ander geval vraagt hij het je, of doet hij niets. Een computer die al bij een hoofdcomputer hoort, laat nooit een andere hoofdcomputer hem besturen zonder dat je op die computer antwoord hebt gegeven. Een wissel van hoofdcomputer wordt apart behandeld: de oude hoofdcomputer kondigt hem aan via zijn versleutelde verbinding, alleen aan computers die bij hem horen, en een bestuurde computer volgt alleen een nieuwe hoofdcomputer die in de door hem bewaarde opstelling staat.
 
 Als de hoofdcomputer verbinding maakt met een computer die zich bij hem heeft aangemeld, controleert hij of de vingerafdruk van het certificaat die is die de computer heeft aangekondigd. Zo niet, dan sluit de hoofdcomputer de verbinding, toont de tegel Offline en wordt een waarschuwing in het logboek geschreven.
 

@@ -13,6 +13,8 @@ Synergy 是在电脑之间共享一套键盘和鼠标的商业程序。它作为
 
 关于名称的说明：这家公司曾有几年叫 Symless，并在 2026 年 7 月把名称改回了 Synergy[^about]。网站仍然是 symless.com，页脚写的是 Synergy App Ltd[^shome]。下载页面把第三个产品标为“Synergy 4 Dragon Beta”[^sdownload]。
 
+![漫键：三台电脑原来配三套键盘和鼠标；拿走两套，剩下的一套就够三台用](/media/one-desk.webp)
+
 ## 并排比较
 
 | | 漫键 | Synergy |
@@ -49,6 +51,8 @@ Synergy 是在电脑之间共享一套键盘和鼠标的商业程序。它作为
 1. 在每台共享键盘和鼠标的电脑上安装漫键。安装包在[下载页](/download/)上；细节见[安装](/docs/installation/)。
 2. 在每台电脑上打开漫键，在接着键盘和鼠标的那台上点**设为主控端**。对每台你认识的电脑点**允许**。每一步见[开始使用](/docs/getting-started/)。
 3. 拖动方块，直到它们和你的桌面一致。
+
+![漫键：点击“设为主控端”，再对找到的两台电脑点击“允许”，它们就变成已连接的方块](/media/setup.en.webp)
 
 漫键不需要许可证密钥和账户，所以没有别的要设置的。要与其他程序比较，见[软件 KVM 程序总览](/compare/software-kvm-overview/)。
 

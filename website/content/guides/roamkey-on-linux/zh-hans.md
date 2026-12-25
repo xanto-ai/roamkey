@@ -25,6 +25,8 @@ related: [docs/os-support, docs/building-from-source, docs/command-line]
 
 三个系统的同一张表见[系统支持](/docs/os-support/)。
 
+![接在中间那台 Windows 电脑上的一套键盘和鼠标，同时控制一台 Mac 笔记本和一台 Linux 电脑；含 Linux 的多台排列尚未测试](/media/three-systems.webp)
+
 ## 在 Wayland 下
 
 支持这些桌面：
@@ -62,6 +64,8 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **登录时启动。** 漫键会注册自己在你登录时启动，用的是 `~/.config/autostart/` 里的一个文件。从源码目录的 `target` 目录里运行的副本绝不会被注册。
 - **不带窗口。** `roamkey daemon` 让漫键在后台运行，例如作为 systemd 用户服务。见[命令行](/docs/command-line/)。
 - **设置和日志。** 配置文件是 `~/.config/roamkey/config.toml`，日志在 `~/.local/state/roamkey/`。见[配置](/docs/configuration/)。
+
+![主控端窗口：中间是一台 Mac，周围连着四台电脑，其中两台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 ## 还不能用的
 

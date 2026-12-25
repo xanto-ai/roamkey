@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow est une fonction de l’application Logi Options+. Il fait passer une souris Logitech prise en charge par Flow, et avec elle un clavier Logitech pris en charge par Flow, entre des ordinateurs sous Windows ou macOS[^flow]. RoamKey est un programme gratuit qui partage le clavier et la souris branchés à un seul ordinateur, l’ordinateur principal, et fonctionne aussi sous Linux. Logitech Flow s’adresse à ceux qui possèdent déjà des appareils Logitech compatibles et deux ou trois ordinateurs[^lplus]. RoamKey s’adresse à ceux qui n’ont pas d’appareils pris en charge par Flow, qui ont un ordinateur Linux, ou qui ont plus d’ordinateurs.
 
+![RoamKey : Une souris ordinaire, une souris verticale et un pavé tactile se relaient, et avec chacun d’eux le pointeur passe sur l’autre ordinateur](/media/any-mouse.webp)
+
 ## Côte à côte
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ Avec RoamKey, le clavier et la souris restent connectés à un seul ordinateur, 
 1. Installez RoamKey sur chaque ordinateur depuis la [page de téléchargement](/download/).
 2. Laissez le clavier et la souris connectés à l’ordinateur devant lequel vous êtes le plus souvent. Cliquez-y sur **Devenir l’ordinateur principal**.
 3. Cliquez sur **Autoriser** sur chacun des autres ordinateurs, puis faites glisser les vignettes pour qu’elles correspondent à votre bureau.
+
+![La fenêtre de RoamKey avant toute connexion : le nom et l’adresse de l’ordinateur et le bouton « Devenir l’ordinateur principal »](/media/window-home.en.webp)
 
 [Premiers pas](/docs/getting-started/) décrit chaque étape, et [Changer d’ordinateur principal](/docs/changing-the-host/) montre comment un autre ordinateur reprend le rôle. Les autres programmes sont dans [l’aperçu](/compare/software-kvm-overview/).
 

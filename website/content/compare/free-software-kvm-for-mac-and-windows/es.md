@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] y Lan Mouse[^lmreadme] son gratuitos, de código abierto y funcionan tanto en macOS como en Windows. ShareMouse también tiene una edición gratuita para esta pareja, para uso personal y sin portapapeles compartido[^smshop]. RoamKey copia texto sin formato y archivos entre los dos equipos; su instalador para Mac necesita Apple silicon y macOS 15 o posterior. Deskflow también comparte el portapapeles y admite además Mac con Intel[^dreadme]. Lan Mouse todavía no comparte el portapapeles[^lmreadme].
 
+![RoamKey: El puntero pasa de un Mac a un equipo con Windows, allí se escribe texto con el mismo teclado y el puntero vuelve](/media/mac-windows.webp)
+
 ## Los programas gratuitos para esta pareja
 
 La tabla solo mira lo que importa con un Mac y un PC con Windows en la misma mesa. «No verificado» significa que las páginas que leímos el 2026-12-24 no respondían a la pregunta.
@@ -47,6 +49,8 @@ Puede que te cruces con estos cuatro nombres en la misma búsqueda. Cada uno hac
 RoamKey es nuestro propio programa. Es una versión modificada de Mousehop, que a su vez es un fork de lan-mouse[^rk]. Estos son sus límites para esta pareja. No se sincronizan imágenes ni texto con formato. No se actualiza solo: descargas cada versión nueva. La versión 0.19.0 del 2026-12-22 es su primera versión pública, así que tiene un historial mucho más corto que Deskflow, que se remonta a 2001[^dreadme].
 
 A cambio, hay poco que configurar. Lo abres en los dos equipos, eliges como anfitrión el que tiene el teclado y el ratón, y haces clic en **Permitir** para el otro. Normalmente no hay direcciones que escribir, ni cuenta, ni nivel de pago.
+
+![RoamKey: Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
 
 [Compartir un teclado y un ratón entre un Mac y un PC con Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) recorre los pasos, incluidos los permisos que pide macOS. Los instaladores están en la [página de descarga](/download/).
 

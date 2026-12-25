@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey i Deskflow to darmowe programy z otwartym kodem, które współdzielą jedną klawiaturę i mysz, a Deskflow, podobnie jak RoamKey, domyślnie szyfruje połączenie[^dreadme]. Główna różnica to zasięg kontra konfiguracja. Deskflow wymienia więcej systemów, w tym FreeBSD i Maki z procesorami Intel, i deklaruje zgodność sieciową z Input Leap, Barrier i Synergy 1[^dreadme]. RoamKey sam znajduje pozostałe komputery i ma podpisane instalatory dla macOS i Windows. Deskflow jest dla osób, które potrzebują tych systemów lub tej zgodności. RoamKey jest dla osób z Makami, komputerami z Windows i pulpitami Linuksa z Waylandem, które nie chcą wpisywać adresów.
 
+![RoamKey: Wskaźnik przechodzi z komputera Mac na komputer z Windows, tam wpisywany jest tekst na tej samej klawiaturze, a potem wskaźnik wraca](/media/mac-windows.webp)
+
 ## Zestawienie
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey i Deskflow to darmowe programy z otwartym kodem, które współdzielą j
 - **Nie chcesz wpisywać adresów.** W RoamKey komputer główny sam znajduje pozostałe komputery w sieci lokalnej, a nowy komputer nic nie dostaje, dopóki nie klikniesz **Zezwól**. Według swojej wiki Deskflow nie ma automatycznego wykrywania[^forks].
 - **Chcesz instalatorów, które otwierają się bez dodatkowych kroków.** Aplikacja RoamKey na macOS jest podpisana certyfikatem Developer ID i poświadczona (notarized) przez Apple, a instalator dla Windows jest podpisany i nie wymaga uprawnień administratora. W przypadku Deskflow zobacz uwagi o notaryzacji i o Visual C++ Redistributable w jego README[^dreadme].
 - **Twoje pulpity Linuksa używają Waylanda.** RoamKey może sterować i być sterowany w Waylandzie w GNOME 45 lub nowszym, KDE Plasma 6.1 lub nowszej i większości kompozytorów opartych na wlroots, a tekst ze schowka tam działa. README Deskflow podaje, że Wayland jest obsługiwany i że niektóre funkcje mogą być w Waylandzie niedostępne lub zepsute[^dreadme]. RoamKey ma w Linuksie własne ograniczenia: jeszcze nie kopiuje plików, a układanie kilku komputerów nie zostało tam przetestowane.
+
+![RoamKey: Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
 
 ## Jak przejść na RoamKey
 

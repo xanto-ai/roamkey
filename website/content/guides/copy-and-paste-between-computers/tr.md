@@ -32,6 +32,8 @@ Paylaşım, bir bilgisayar bağlandığında başlar. İmleci önce onun üzerin
 
 Kopyalama yalnızca dosya listesini duyurur. Dosyaların kendisi, yapıştırdığınızda şifrelenerek gönderilir. Bu, kopyaladığınız bilgisayarın o anda hâlâ bağlı olması ve dosyalara hâlâ sahip olması gerektiği anlamına gelir.
 
+![Bir Mac’te kopyalanan iki dosya, yapıştırdıktan sonra başka bir Mac’teki bir klasörde görünür](/media/files.en.webp)
+
 - macOS’ta bir indirme 15 saniyeden uzun sürerse RoamKey kendiliğinden yapıştırmaz. Bir bildirim gösterir ve siz Komut+V tuşuna yeniden basarsınız.
 - 50 MB’tan büyük bir indirme başladığında bir bildirim gösterir.
 - Bu şekilde yalnızca sade yapıştırma kısayolu işlenir. Bir menüden yapıştırma her zamanki gibi davranır.
@@ -61,6 +63,8 @@ Ana bilgisayarda bunları değiştirmek için:
 1. Ana bilgisayar penceresinde bilgisayarın kutucuğundaki menüyü açın ve **Ayrıntılar…** seçeneğini seçin. Ayarlar, o bilgisayarın satırı genişletilmiş olarak açılır.
 2. İstemediğiniz anahtarları kapatın.
 
+![Ayarlar penceresinde bir bağlantının dört paylaşım anahtarı: ikisi pano, ikisi dosyalar için, hepsi açık](/media/window-sharing.en.webp)
+
 Değişiklik hemen çalışır ve yeniden başlatmadan sonra da korunur. Her yön için iki bilgisayar da denetlenir; bu yüzden ikisinden biri kapattığı anda o yön kapanır. Denetlenen bir bilgisayarda ana bilgisayara ait anahtarlar **Ayarlar**’da, Gelen bağlantılar altındadır.
 
 Metin anahtarlarını kapatmak dosya kopyalamayı açık bırakır, tersi de geçerlidir. Dosya alamayan bir bilgisayar için, örneğin bir Linux bilgisayar için, **Dosya gönder** ve **Dosya al** grileşir.
@@ -71,6 +75,8 @@ Bazı kopyalar bilgisayardan asla çıkmamalıdır.
 
 - **Ayarlar**’da Pano gizliliği altında **Yönet** seçeneğini seçin ve kopyaları asla paylaşılmayacak uygulamaları, örneğin bir parola yöneticisini seçin. RoamKey, kopyalama anında hangi uygulamanın önde olduğuna bakar.
 - macOS’ta bir uygulamanın gizli olarak işaretlediği kopyalar kendiliğinden dışarıda bırakılır. Çoğu parola yöneticisi kopyalarını bu şekilde işaretler.
+
+![“Pano gizliliği” penceresi: hariç tutulan iki uygulama ve bir tane daha eklemek için bir seçici](/media/window-clipboard-privacy.en.webp)
 
 Liste her bilgisayar için ayrı tutulur; bu yüzden parola kopyaladığınız her bilgisayarda ayarlayın.
 

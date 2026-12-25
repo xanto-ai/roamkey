@@ -17,7 +17,7 @@ RoamKey là một KVM phần mềm. Nó chia sẻ một bàn phím và chuột g
 
 Nó dành cho những người làm việc tại một bàn với hai máy tính trở lên, chẳng hạn một máy Mac và một PC Windows. Nếu thuật ngữ này còn mới với bạn, hãy đọc [KVM phần mềm là gì?](/guides/what-is-a-software-kvm/).
 
-![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi quay lại chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
+![Con trỏ rời khỏi chiếc Mac ở giữa, vào máy tính Windows bên phải để gõ chữ, rồi đi tiếp sang chiếc MacBook bên trái, tất cả chỉ với một bàn phím và một chuột](/media/hero.en.webp)
 
 ## Miễn phí, và đầy đủ
 
@@ -39,6 +39,8 @@ Nếu trước đây bạn đã dùng Mousehop, RoamKey sao chép cài đặt v�
 - **Mã hóa.** Thao tác bàn phím và chuột đi qua DTLS và tệp qua TLS. Xem [Mã hóa theo mặc định](/blog/encryption-by-default/).
 - **18 ngôn ngữ.** Toàn bộ giao diện. Xem [RoamKey bằng 18 ngôn ngữ](/blog/eighteen-languages/).
 - **Bộ cài có chữ ký.** Cho macOS chip Apple, macOS 15 trở lên, và cho Windows 10 trở lên bản 64-bit. Ứng dụng macOS được Apple công chứng (notarize). Trên Linux, RoamKey được dựng từ mã nguồn.
+
+![Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
 
 Danh sách đầy đủ cho phiên bản này nằm trên [trang nhật ký thay đổi](/changelog/0-19-0/).
 

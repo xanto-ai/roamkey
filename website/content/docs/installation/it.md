@@ -20,6 +20,8 @@ Scarica l’installer per macOS o Windows dalla [pagina di download](/download/)
 3. Avvia l’app. Le versioni di rilascio sono firmate con un Developer ID e notarizzate da Apple, quindi macOS apre l’app senza l’avviso che mostra per le app di sviluppatori non identificati.
 4. Concedi i permessi di sistema di cui RoamKey ha bisogno. Quando “Accessibilità” non è ancora consentita, si apre una finestra **Configura RoamKey**. Elenca Accessibilità e Monitoraggio input con il loro stato attuale e un pulsante **Apri Impostazioni** per ciascuno, che porta al pannello corrispondente delle Impostazioni di Sistema. La finestra si aggiorna da sola e, una volta consentito tutto, RoamKey si riavvia da solo.
 
+![La finestra di configurazione su un Mac con i due permessi che RoamKey richiede, “Accessibilità” e “Monitoraggio input”, entrambi ancora non consentiti](/media/window-permissions.en.webp)
+
 Sui permessi:
 
 - Se Accessibilità è attiva ma Monitoraggio input dice ancora “Non consentito” dopo circa dieci secondi, la finestra offre un pulsante **Riavvia RoamKey**. La sola Accessibilità basta a RoamKey per funzionare.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey si avvia in background quando accedi, così un computer che è solo controllato è pronto dopo un riavvio senza che nessuno apra l’app. Si avvia con `--hidden`: nessuna finestra principale, solo l’icona nella barra dei menu o nell’area di notifica. Su macOS la finestra **Configura RoamKey** compare comunque se manca un permesso di sistema.
 
 È attivo per impostazione predefinita. Disattivalo con **Apri all’accesso** nella sezione Generali della finestra delle impostazioni, oppure con `launch_at_login = false` in `config.toml`. A ogni avvio il servizio in background confronta la voce di accesso con l’impostazione e con il percorso attuale del programma, e corregge la voce se l’app è stata spostata.
+
+![Il gruppo “Generali” della finestra “Impostazioni”: lingua, nome host e porta, impronta digitale del certificato e “Apri all’accesso”](/media/window-general.en.webp)
 
 | Sistema | Dove si trova la voce di accesso |
 | --- | --- |

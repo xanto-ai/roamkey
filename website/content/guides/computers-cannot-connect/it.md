@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Controlla queste cose in ordine: RoamKey è aperto su ogni computer ed esattamente uno di essi è il computer principale; hai fatto clic su **Consenti** sul computer principale; tutti i computer sono sulla stessa rete locale; il firewall lascia passare RoamKey sulla porta 4252. Se la rete impedisce ai dispositivi di vedersi, aggiungi il computer tramite il suo indirizzo IP.
 
+![Quattro cose da controllare una dopo l’altra: RoamKey è aperto, il computer è consentito, entrambi sono sulla stessa rete e il firewall lascia passare RoamKey](/media/check-connection.webp)
+
 ## Leggi cosa dice la finestra
 
 Il testo nella finestra di RoamKey di solito ti dice quale passo manca.
@@ -33,9 +35,13 @@ Il testo nella finestra di RoamKey di solito ti dice quale passo manca.
 4. Sul computer principale, fai clic su **Cerca**. La ricerca termina al massimo dopo 15 secondi e poi dice cosa ha trovato.
 5. Usa la stessa versione di RoamKey su tutti i computer.
 
+![La finestra di RoamKey prima che sia connesso qualcosa: il nome e l’indirizzo del computer e il pulsante “Usa come computer principale”](/media/window-home.en.webp)
+
 ## Passo 2: Fai clic su Consenti sul computer principale
 
 Il computer principale non si connette da solo a un nuovo computer. Il computer è elencato sotto **Nuovi computer trovati**, con un pulsante **Consenti** e uno **Ignora**. Finché non fai clic su **Consenti**, non è connesso.
+
+![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
 
 - La richiesta non dà nessuna notifica. Se la finestra del computer principale è chiusa, aprila e guarda.
 - Se hai fatto clic su **Ignora**, o hai scelto **Rimuovi** su un riquadro, il computer non torna da solo. Fai clic su **Cerca**; la richiesta ricompare e puoi consentirlo.
@@ -49,6 +55,8 @@ Il rilevamento automatico funziona all’interno di una sola rete locale.
 - Assicurati che tutti i computer siano sulla stessa rete.
 - Alcune reti impediscono ai dispositivi di vedersi, per esempio certi Wi-Fi per ospiti. Lì il rilevamento non può funzionare. Vai al passo 5.
 - Il rilevamento usa mDNS, che è una forma di multicast. Nelle **Impostazioni**, sotto Rilevamento di rete, **Rilevamento mDNS** deve essere attivo su ogni computer. Se qualcosa sulla rete blocca il multicast, vai al passo 5.
+
+![La finestra del computer principale quando la ricerca non ha trovato altri computer, con le cose da controllare e un link per aggiungerne uno tramite indirizzo IP](/media/window-not-found.en.webp)
 
 ## Passo 4: Il firewall lascia passare RoamKey
 

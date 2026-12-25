@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control ist eine Einstellung, die in macOS und iPadOS eingebaut ist. Mit ihr steuern Tastatur, Maus oder Trackpad eines Macs bis zu zwei weitere Macs oder iPads in der Nähe, die mit demselben Apple-Account angemeldet sind[^uc]. RoamKey ist ein eigenes Programm, das Macs mit Windows- und Linux-Computern verbindet und kein Konto braucht. Universal Control ist für Menschen, die nur Macs und iPads haben. RoamKey ist für Schreibtische, auf denen ein Mac neben einem Windows-PC oder einem Linux-Computer steht oder auf denen die Macs zu verschiedenen Accounts gehören.
 
+![RoamKey: Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
+
 ## Im direkten Vergleich
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control ist eine Einstellung, die in macOS und iPadOS eingebaut ist. M
 - **Sie haben mehr als drei Computer.** RoamKey begrenzt die Computeranzahl nicht. Sie ordnen sie auf einer Anordnungsfläche an, auf jeder Seite, und der Zeiger kann mehrere hintereinander durchqueren.
 - **Sie wollen nicht von Bluetooth abhängen.** Universal Control braucht eingeschaltetes Bluetooth, WLAN und Handoff, mit höchstens 10 Metern Abstand zwischen den Geräten[^uc]. RoamKey funktioniert in jedem lokalen Netzwerk, per Kabel oder WLAN.
 - **Sie verwenden eine Mac-Tastatur mit Windows.** Ist für einen Windows- oder Linux-Computer **Command als Control verwenden** aktiviert, kommen Command+C, V, A und Z dort als Strg+C, V, A und Z an.
+
+![RoamKey: Das Fenster des Hauptcomputers mit einem Mac in der Mitte und vier verbundenen Computern darum herum: zwei mit Windows, einer mit Linux und ein weiterer Mac](/media/window-cross.en.webp)
 
 RoamKey hat eigene Grenzen: Text aus der Zwischenablage ist auf 4 KiB pro Kopiervorgang begrenzt, Bilder werden nicht synchronisiert, und die App muss auf jedem Computer installiert sein.
 

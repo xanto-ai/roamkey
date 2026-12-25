@@ -29,6 +29,8 @@ Ogni lingua ha una sola traduzione, quindi le varianti regionali la condividono:
 
 Per scegliere tu stesso, apri le **Impostazioni**, vai su Generali e cambia **Lingua**. L’interfaccia cambia subito, senza riavvio, e la scelta viene ricordata. Le notifiche di RoamKey usano la stessa lingua. L’output della riga di comando e il registro restano in inglese.
 
+![Il gruppo “Generali” della finestra “Impostazioni”: lingua, nome host e porta, impronta digitale del certificato e “Apri all’accesso”](/media/window-general.en.webp)
+
 L’arabo viene mostrato da destra a sinistra. L’area di disposizione non viene specchiata: un computer a destra della tua scrivania è ancora disegnato a destra.
 
 ## Come sceglie il sito

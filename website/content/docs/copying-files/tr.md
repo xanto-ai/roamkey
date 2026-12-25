@@ -33,6 +33,8 @@ Windows aynı şekilde Ctrl+V ile çalışır. Dosyalar `%LOCALAPPDATA%\RoamKey\
 
 Dosyaları kopyalama ve ekran kenarından sürükleme, her bilgisayar çifti için iki anahtarla yönetilir: **Dosya gönder** (`file_send`) ve **Dosya al** (`file_receive`). Pano metni anahtarlarından bağımsızdırlar; bkz. [Her yön için bir anahtar](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Ayarlar penceresinde bir bağlantının dört paylaşım anahtarı: ikisi pano, ikisi dosyalar için, hepsi açık](/media/window-sharing.en.webp)
+
 Dosyalar metinle aynı yolu izler. Buna, denetlenen iki bilgisayar arasında aktarım yapan bir ana bilgisayar da dahildir.
 
 ## Aktarım nasıl çalışır
@@ -57,6 +59,8 @@ Dosyaları kabul edemeyen bir bilgisayara doğru sürüklerseniz bir bildirim al
 Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması gerekir. Pürüzler bekleyin ve lütfen [bulduklarınızı bildirin](https://github.com/xanto-ai/roamkey/issues).
 
 Windows’ta Dosya Gezgini’nde veya masaüstünde dosya ya da klasörleri seçin, sol düğmeyi basılı tutun ve ayarlanan ekran kenarından geçin. Diğer bilgisayarda, adı ve sayıyı gösteren küçük bir simge imleci izler. Bir Dosya Gezgini penceresinin veya masaüstünün üzerinde bırakırsanız dosyalar oraya kopyalanır. İptal etmek için bırakmadan önce Esc tuşuna basın. Kaynak dosyalar olduğu yerde kalır ve pano değişmez.
+
+![İki Mac arasında: bir dosya bir klasörden ekranın kenarının ötesine sürüklenip diğer bilgisayardaki bir klasöre bırakılır; asıl dosya olduğu yerde kalır](/media/drag-file.webp)
 
 Sürükleme her iki yönde de çalışır: Windows ile macOS arasında ve iki Windows bilgisayar arasında.
 

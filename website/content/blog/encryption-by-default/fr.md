@@ -21,6 +21,8 @@ Chaque ordinateur a son propre certificat, et l’empreinte du certificat est la
 
 Un ordinateur qui a rejoint un ordinateur principal automatiquement est protégé exactement comme un ordinateur que vous avez configuré à la main. Rejoindre ne décide que de l’empreinte écrite dans la liste des ordinateurs autorisés. Le chiffrement est le même.
 
+![Les frappes et le contenu du presse-papiers circulent entre l’ordinateur principal et les autres ordinateurs par des connexions chiffrées à l’intérieur du réseau local ; aucune ligne ne mène au cloud à l’extérieur](/media/local-only.webp)
+
 ## Ce qui est public sur votre réseau
 
 Avant que deux ordinateurs se connectent, ils doivent se trouver. Chaque ordinateur s’annonce sur le réseau local, et ces annonces sont publiques et non authentifiées. Tout appareil du même réseau peut les voir, et tout appareil peut en envoyer une.
@@ -32,6 +34,8 @@ Une annonce contient le nom et les adresses de l’ordinateur, son système et s
 RoamKey se configure sans adresses à saisir. Deux règles limitent ce que cela permet.
 
 **L’ordinateur principal ne se connecte pas de lui-même à un nouvel ordinateur.** Un ordinateur qui annonce qu’il appartient à votre ordinateur principal est seulement listé sous **Nouveaux ordinateurs trouvés**. Tant que vous n’avez pas cliqué sur **Autoriser**, l’ordinateur principal ne s’y connecte pas, ne lui envoie ni saisie du clavier ou de la souris, ni texte du presse-papiers, ni avis de fichiers, et ne le laisse pas modifier le presse-papiers de l’ordinateur principal.
+
+![La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
 
 **Un ordinateur contrôlé ne se rattache de lui-même que dans un seul cas.** Il n’a jamais rejoint d’ordinateur principal, et il a vu exactement un ordinateur principal depuis le démarrage de RoamKey. Dans tous les autres cas, il vous demande, ou ne fait rien. Un ordinateur qui appartient déjà à un ordinateur principal ne laisse jamais un autre ordinateur principal le contrôler sans votre réponse sur cet ordinateur. Un changement d’ordinateur principal est traité à part : l’ancien ordinateur principal l’annonce par sa connexion chiffrée, seulement aux ordinateurs qui lui appartiennent, et un ordinateur contrôlé ne suit qu’un nouvel ordinateur principal figurant dans la disposition qu’il a enregistrée.
 

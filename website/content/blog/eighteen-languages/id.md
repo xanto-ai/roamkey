@@ -29,6 +29,8 @@ Setiap bahasa memiliki satu terjemahan, jadi varian regional memakai terjemahan 
 
 Untuk memilih sendiri, buka **Pengaturan**, masuk ke Umum, lalu ubah **Bahasa**. Antarmuka langsung berganti tanpa dimulai ulang, dan pilihan Anda diingat. Notifikasi dari RoamKey memakai bahasa yang sama. Keluaran command line dan log tetap dalam bahasa Inggris.
 
+![Grup “Umum” di jendela Pengaturan: bahasa, nama host dan port, sidik jari sertifikat, serta “Buka saat login”](/media/window-general.en.webp)
+
 Bahasa Arab ditampilkan dari kanan ke kiri. Kanvas susunan tidak dicerminkan: komputer di sebelah kanan meja Anda tetap digambar di kanan.
 
 ## Cara situs web memilih

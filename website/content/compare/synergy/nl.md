@@ -13,6 +13,8 @@ Synergy is een commercieel programma dat één toetsenbord en muis tussen comput
 
 Een opmerking over namen: het bedrijf heette een aantal jaren Symless en veranderde zijn naam in juli 2026 terug in Synergy[^about]. De website staat nog op symless.com, en de voettekst noemt Synergy App Ltd[^shome]. De downloadpagina noemt het derde product “Synergy 4 Dragon Beta”[^sdownload].
 
+![RoamKey: Drie computers met drie toetsenborden en drie muizen; twee van de sets verdwijnen van het bureau, en één is genoeg voor alle drie de computers](/media/one-desk.webp)
+
 ## Naast elkaar
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey heeft ook beperkingen die hier van belang zijn. Versie 0.19.0 is de eers
 1. Installeer RoamKey op elke computer die het toetsenbord en de muis deelt. De installatieprogramma’s staan op de [downloadpagina](/download/); [Installeren](/docs/installation/) heeft de details.
 2. Open RoamKey op elke computer en klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**. Klik op **Toestaan** bij elke computer die je herkent. [Aan de slag](/docs/getting-started/) toont elke stap.
 3. Sleep de tegels tot ze overeenkomen met je bureau.
+
+![RoamKey: Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
 
 RoamKey heeft geen licentiesleutel en geen account nodig, dus er hoeft verder niets te worden ingesteld. Om met andere programma’s te vergelijken, zie het [overzicht van software-KVM-programma’s](/compare/software-kvm-overview/).
 

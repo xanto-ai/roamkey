@@ -21,6 +21,8 @@ Cada computador tem o seu próprio certificado, e a impressão digital do certif
 
 Um computador que entrou em um computador principal automaticamente é protegido exatamente como um que você configurou à mão. Entrar só decide qual impressão digital é gravada na lista de computadores autorizados. A criptografia é a mesma.
 
+![Teclas digitadas e conteúdo da área de transferência trafegam entre o computador principal e os outros computadores por conexões criptografadas dentro da rede local; nenhuma linha leva à nuvem lá fora](/media/local-only.webp)
+
 ## O que é público na sua rede
 
 Antes de dois computadores se conectarem, eles precisam se encontrar. Cada computador se anuncia na rede local, e esses anúncios são públicos e não autenticados. Qualquer dispositivo da mesma rede pode vê-los, e qualquer dispositivo pode enviar um.
@@ -32,6 +34,8 @@ Um anúncio contém o nome e os endereços do computador, o sistema e o papel de
 O RoamKey se configura sem endereços digitados. Duas regras limitam o que isso permite.
 
 **O computador principal não se conecta sozinho a um computador novo.** Um computador que anuncia pertencer ao seu computador principal só aparece listado em **Novos computadores encontrados**. Enquanto você não clicar em **Permitir**, o computador principal não se conecta a ele, não lhe envia entrada de teclado nem de mouse, texto da área de transferência nem avisos de arquivos e não deixa que ele altere a área de transferência do computador principal.
+
+![A janela do computador principal com um computador conectado e dois novos na lista abaixo, cada um com um botão “Ignorar” e um botão “Permitir”](/media/window-allow.en.webp)
 
 **Um computador controlado entra sozinho em um único caso.** Ele nunca entrou em um computador principal e viu exatamente um computador principal desde que o RoamKey iniciou. Em todos os outros casos, ele pergunta a você ou não faz nada. Um computador que já pertence a um computador principal nunca deixa outro computador principal controlá-lo sem a sua resposta nesse computador. Uma troca de computador principal é tratada à parte: o antigo computador principal a anuncia pela conexão criptografada dele, somente aos computadores que pertencem a ele, e um computador controlado segue apenas um novo computador principal que está na disposição que ele salvou.
 

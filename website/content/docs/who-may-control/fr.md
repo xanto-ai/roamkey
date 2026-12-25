@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Un ordinateur rejoint un ordinateur principal de lui-même dans un seul cas : il n’a jamais rejoint d’ordinateur principal, il en voit exactement un, et il n’en a vu aucun autre depuis le démarrage de RoamKey. Dans tous les autres cas, il vous demande, ou ne fait rien. Un ordinateur qui a déjà rejoint un ordinateur principal n’accepte que celui-là.
 
+![La fenêtre d’un ordinateur contrôlé : connecté à son ordinateur principal, avec les boutons « Déconnecter » et « Prendre le rôle d’ordinateur principal »](/media/window-member.en.webp)
+
 ## Ce qui se passe dans chaque situation
 
 Le tableau décrit l’ordinateur qui serait contrôlé. Dans les messages, NOM représente le nom de l’ordinateur principal.
@@ -27,9 +29,13 @@ Le tableau décrit l’ordinateur qui serait contrôlé. Dans les messages, NOM 
 | **Demander avant de rejoindre un ordinateur principal** est activé | Tout nouvel ordinateur principal fait d’abord l’objet d’une demande. Les ordinateurs principaux auxquels il appartient déjà se reconnectent sans rien demander. |
 | Vous avez cliqué sur **Déconnecter** | L’ordinateur principal perd l’accès immédiatement et l’ordinateur revient à l’écran d’accueil. Il ne se reconnecte jamais de lui-même : quand cet ordinateur principal est sur le réseau, l’écran d’accueil propose « Se reconnecter à NOM », et seul un clic dessus rétablit la connexion. Cliquer sur **Devenir l’ordinateur principal** sur cet ordinateur met aussi fin à l’état déconnecté. |
 
+![La question posée par un ordinateur avant de rejoindre un ordinateur principal auquel il n’appartient pas, avec les boutons « Ne pas rejoindre » et « Rejoindre »](/media/window-stranger-host.en.webp)
+
 ## Demander avant de rejoindre un ordinateur principal
 
 L’interrupteur **Demander avant de rejoindre un ordinateur principal** se trouve dans les **Réglages**, dans le groupe Connexions entrantes. Activez-le si un ordinateur ne doit jamais rejoindre un nouvel ordinateur principal sans votre réponse.
+
+![L’interrupteur « Demander avant de rejoindre un ordinateur principal » dans la fenêtre « Réglages », activé](/media/window-ask-before.en.webp)
 
 La liste des ordinateurs principaux qu’un ordinateur a vus n’est conservée que pendant l’exécution de RoamKey. La raison est expliquée dans [Comment RoamKey chiffre la connexion](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Si l’ordinateur principal cesse de l’être, l’ordinateur revient à l’é
 ## Deux ordinateurs principaux en même temps
 
 Un ordinateur qui est lui-même un ordinateur principal ne rejoint jamais un autre ordinateur principal. Si deux ordinateurs deviennent ordinateurs principaux à peu près en même temps, les deux le restent et les autres vous demandent de choisir.
+
+![La fenêtre d’un ordinateur qui voit deux ordinateurs principaux à proximité et demande lequel rejoindre](/media/window-choose-host.en.webp)
 
 Pour transférer volontairement le rôle d’ordinateur principal d’un ordinateur à un autre, voir [Faire d’un autre ordinateur l’ordinateur principal](/docs/changing-the-host/). La façon dont l’ordinateur principal traite un ordinateur qui s’annonce est décrite dans [Ajouter un ordinateur](/docs/adding-a-computer/).

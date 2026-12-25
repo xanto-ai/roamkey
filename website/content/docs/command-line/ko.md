@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![터미널에 입력한 명령 세 개: roamkey cli help, roamkey firewall, roamkey daemon](/media/terminal-commands.webp)
+
 특정 명령의 사용법을 보려면 다음을 실행합니다.
 
 ```sh

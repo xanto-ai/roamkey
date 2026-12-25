@@ -17,6 +17,8 @@ Open RoamKey op elke computer. Klik op de computer met het toetsenbord en de mui
 
 Installeer RoamKey op elke computer; zie [RoamKey installeren](/docs/installation/). De computers moeten op hetzelfde lokale netwerk zitten. Gebruik RoamKey alleen op een netwerk dat je vertrouwt; de redenen staan in [Hoe RoamKey de verbinding versleutelt](/docs/encryption/).
 
+![Het RoamKey-venster voordat er iets is verbonden: de naam en het adres van de computer en de knop “Instellen als hoofdcomputer”](/media/window-home.en.webp)
+
 ## De hoofdcomputer instellen en de andere computers verbinden
 
 1. Open RoamKey op elke computer. Elke computer toont hetzelfde kleine venster: de naam van de computer, zijn adres op het lokale netwerk, een knop **Instellen als hoofdcomputer** en de tip “De hoofdcomputer is de computer met het toetsenbord en de muis”. De statusregel zegt “Wachten op een hoofdcomputer…”.
@@ -26,7 +28,7 @@ Installeer RoamKey op elke computer; zie [RoamKey installeren](/docs/installatio
 5. Sleep de tegels zo dat ze overeenkomen met hoe de computers op je bureau staan.
 6. Beweeg de aanwijzer over de schermrand waar de tegel van een computer de tegel van deze computer raakt. Het toetsenbord en de muis besturen nu die computer. Je kunt doorgaan: een tegel voorbij die computer bereik je door op zijn beurt de rand van die computer over te steken.
 
-![Klikken op Instellen als hoofdcomputer en daarna op Toestaan bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
+![Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
 
 Stap 3 en 4 worden uitvoerig beschreven in [Een computer toevoegen](/docs/adding-a-computer/), stap 5 in [Schik je computers](/docs/arranging-computers/). Een computer die al bij een andere hoofdcomputer hoort, of die eerst vraagt, gedraagt zich anders; zie [Wie een computer mag besturen](/docs/who-may-control/).
 
@@ -45,13 +47,15 @@ Elke computer heeft precies één van drie toestanden.
 | Rol | Wat je ziet | Wat het betekent |
 | --- | --- | --- |
 | Stand-by | Het beginscherm met **Instellen als hoofdcomputer** | Er wordt niets gedeeld. De computer kan door een hoofdcomputer worden gevonden. |
-| Hoofdcomputer | Een groter venster met het canvas voor de schikking (één tegel per computer), daaronder een gedeelte **Nieuwe computers gevonden** voor computers die op je **Toestaan** wachten, **Zoeken** en **Niet langer hoofdcomputer zijn** | Het toetsenbord en de muis zijn hier aangesloten. Alleen het toetsenbord en de muis van de hoofdcomputer kunnen naar andere computers overgaan. De hoofdcomputer houdt een verbinding open met elke ingeschakelde computer, dus elke tegel toont of hij verbonden is. Een computer die nog niet is toegestaan, is niet verbonden. |
+| Hoofdcomputer | Een groter venster met het canvas voor de opstelling (één tegel per computer), daaronder een gedeelte **Nieuwe computers gevonden** voor computers die op je **Toestaan** wachten, **Zoeken** en **Niet langer hoofdcomputer zijn** | Het toetsenbord en de muis zijn hier aangesloten. Alleen het toetsenbord en de muis van de hoofdcomputer kunnen naar andere computers overgaan. De hoofdcomputer houdt een verbinding open met elke ingeschakelde computer, dus elke tegel toont of hij verbonden is. Een computer die nog niet is toegestaan, is niet verbonden. |
 | Bestuurd | “Verbonden met de hoofdcomputer”, de naam van de hoofdcomputer, **Zelf hoofdcomputer worden** en **Verbreken** | Een hoofdcomputer bestuurt deze computer; toetsenbord, muis, klembord en bestanden worden gedeeld. Het eigen toetsenbord en de eigen muis van deze computer bedienen alleen deze computer. |
+
+![Het venster van een bestuurde computer: verbonden met zijn hoofdcomputer, met de knoppen “Verbreken” en “Zelf hoofdcomputer worden”](/media/window-member.en.webp)
 
 Om de rol van hoofdcomputer naar een bestuurde computer te verplaatsen, zie [Een andere computer de hoofdcomputer maken](/docs/changing-the-host/).
 
 ## Niet langer hoofdcomputer zijn
 
-**Niet langer hoofdcomputer zijn** brengt de hoofdcomputer terug naar het beginscherm, en de computers die hij bestuurde gaan terug naar stand-by. Verbindingen die de hoofdcomputer heeft gemaakt, blijven in zijn instellingen staan, uitgeschakeld, en de schikking ook. De posities zijn er nog de volgende keer dat deze computer de hoofdcomputer wordt.
+**Niet langer hoofdcomputer zijn** brengt de hoofdcomputer terug naar het beginscherm, en de computers die hij bestuurde gaan terug naar stand-by. Verbindingen die de hoofdcomputer heeft gemaakt, blijven in zijn instellingen staan, uitgeschakeld, en de opstelling ook. De posities zijn er nog de volgende keer dat deze computer de hoofdcomputer wordt.
 
 Verbindingen die je in een eerdere versie met de hand hebt ingesteld, blijven in beide richtingen werken zoals voorheen; zie [Bijwerken](/docs/installation/#upgrade-to-a-new-version).

@@ -15,6 +15,8 @@ O RoamKey e o Lan Mouse têm as mesmas raízes: o RoamKey é uma versão modific
 
 Os dois são software livre sob a GPL, versão 3[^lmlicense]. Os dois criptografam a entrada do teclado e do mouse com DTLS, e o README do Lan Mouse traz a mesma observação do guia do RoamKey: no momento não há mitigações contra ataques de canal lateral baseados em tempo[^lmreadme]. Os dois listam os mesmos desktops Linux, e em ambos um computador Linux sob X11 só pode ficar do lado receptor[^lmreadme]. Os dois têm uma interface de linha de comando e um modo em segundo plano[^lmreadme].
 
+![RoamKey: O cursor vai de um Mac para um computador Windows, o texto é digitado lá com o mesmo teclado, e o cursor volta](/media/mac-windows.webp)
+
 ## Lado a lado
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Os dois são software livre sob a GPL, versão 3[^lmlicense]. Os dois criptograf
 - **Você usa um Mac.** O app do RoamKey para macOS é assinado com um Developer ID e notarizado pela Apple. O README do Lan Mouse diz que o app dele para macOS não é notarizado[^lmreadme].
 - **Você quer a interface no seu idioma.** O RoamKey vem em 18 idiomas e alterna entre eles sem reiniciar.
 
+![RoamKey: Texto copiado em um Mac é colado em uma janela em um computador Windows](/media/clipboard.en.webp)
+
 ## Como migrar
 
 O RoamKey não consegue se conectar ao lan-mouse, então todos os computadores mudam ao mesmo tempo[^roamkey].
 
 1. Instale o RoamKey em todos os computadores: a [página de download](/download/) tem os instaladores, e [Compilar a partir do código-fonte](/docs/building-from-source/) cobre o Linux.
 2. Clique em **Usar como computador principal** no computador com o teclado e o mouse e depois em **Permitir** em cada um dos outros; veja [Primeiros passos](/docs/getting-started/).
+
+![RoamKey: A janela do computador principal com um computador conectado e dois novos na lista abaixo, cada um com um botão “Ignorar” e um botão “Permitir”](/media/window-allow.en.webp)
 
 O RoamKey usa a própria porta, 4252 por padrão: UDP para a entrada e o mesmo número em TCP para arquivos. Verifique a regra do firewall se você criou uma à mão. [O RoamKey no Linux](/guides/roamkey-on-linux/) trata do Linux com mais detalhes, e a [visão geral](/compare/software-kvm-overview/) tem os outros programas.
 

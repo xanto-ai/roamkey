@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control 是內建於 macOS 和 iPadOS 的設定。啟用後，一台 Mac 的鍵盤、滑鼠或觸控式軌跡板，最多可以控制附近兩台登入同一個 Apple 帳號的其他 Mac 或 iPad[^uc]。漫鍵是獨立的程式，把 Mac 與 Windows 和 Linux 電腦連在一起，不需要帳號。Universal Control 適合只有 Mac 和 iPad 的人。漫鍵適合 Mac 旁邊放著 Windows PC 或 Linux 電腦的桌面，或是那些 Mac 分屬不同帳號的情況。
 
+![漫鍵：游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
+
 ## 並排比較
 
 | | 漫鍵 | Universal Control |
@@ -39,6 +41,8 @@ Universal Control 是內建於 macOS 和 iPadOS 的設定。啟用後，一台 M
 - **你有超過三台電腦。** 漫鍵對電腦數量沒有上限。你把它們放在畫布上，四邊都能放，游標可以連續越過好幾台。
 - **你不想依賴藍牙。** Universal Control 需要開啟藍牙、Wi-Fi 和 Handoff，而且裝置彼此相距要在 10 公尺以內[^uc]。漫鍵可以在任何區域網路上運作，有線或 Wi-Fi 都行。
 - **你在 Windows 上使用 Mac 鍵盤。** 對 Windows 或 Linux 電腦開啟**把 Command 當作 Control 使用**後，Command+C、V、A 和 Z 到了那邊就會變成 Ctrl+C、V、A 和 Z。
+
+![漫鍵：主控端視窗：中間是一台 Mac，周圍連著四台電腦，其中兩台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 漫鍵也有它自己的限制：剪貼簿文字單次以 4 KiB 為上限，圖片不會同步，而且每台電腦都必須安裝這個 App。
 

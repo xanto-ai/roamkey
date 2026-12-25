@@ -25,6 +25,8 @@ O RoamKey roda no Linux, mas ainda não há pacote, então você o compila a par
 
 A mesma tabela para os três sistemas está em [Suporte por sistema](/docs/os-support/).
 
+![Um único teclado e mouse, ligados ao computador Windows no meio, controlam também um Mac portátil e um computador Linux; uma disposição de vários computadores com Linux ainda não foi testada](/media/three-systems.webp)
+
 ## Sob Wayland
 
 Estes desktops são suportados:
@@ -62,6 +64,8 @@ O programa vai parar em `~/.cargo/bin`. Os nomes dos pacotes para Debian e Ubunt
 - **Iniciar no login.** O RoamKey se registra para iniciar quando você faz login, com um arquivo em `~/.config/autostart/`. Uma cópia que roda a partir do diretório `target` de uma cópia do código-fonte nunca é registrada.
 - **Sem janela.** `roamkey daemon` executa o RoamKey em segundo plano, por exemplo como um serviço de usuário do systemd. Veja [Linha de comando](/docs/command-line/).
 - **Configurações e logs.** O arquivo de configuração é `~/.config/roamkey/config.toml`, e o log fica em `~/.local/state/roamkey/`. Veja [Configuração](/docs/configuration/).
+
+![A janela do computador principal com um Mac no meio e quatro computadores conectados ao redor: dois com Windows, um com Linux e mais um Mac](/media/window-cross.en.webp)
 
 ## O que ainda não funciona
 

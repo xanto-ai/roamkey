@@ -89,6 +89,8 @@ file_receive = true
 
 `position` może mieć wartość `left`, `right`, `top` lub `bottom`.
 
+![W config.toml position określa, po której stronie komputera głównego jest dany komputer: z "left" zamiast "right" jego kafelek jest po drugiej stronie](/media/config-file.webp)
+
 Symbole klawiszy w `release_bind` nazywają się tak jak w [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Te nazwy mogą się zmienić.
 
 ## Klucze, które RoamKey zapisuje sam
@@ -120,6 +122,8 @@ Te same cztery klucze istnieją przy każdym wpisie `[authorized_fingerprints."<
 - **Pliki pisane ręcznie.** Brakujący klucz schowka oznacza „wyłączone”. Brakujący klucz plików podąża za kluczem schowka tego samego wpisu: `file_send` za `clipboard_send`, a `file_receive` za `clipboard_receive`. Przy pierwszym zapisie pliku RoamKey zapisuje oba klucze plików jawnie, jako true lub false, więc od tej pory klucze plików są niezależne. Krótka forma `"<fingerprint>" = "name"` w `authorized_fingerprints` ma wszystkie przełączniki wyłączone.
 
 Wyłączenie przełącznika działa od razu i jest zachowywane po ponownym uruchomieniu.
+
+![Cztery przełączniki udostępniania połączenia w oknie Ustawień: dwa dla schowka i dwa dla plików, wszystkie włączone](/media/window-sharing.en.webp)
 
 ## Command jako Control na Macu
 

@@ -20,6 +20,8 @@ Laden Sie den Installer für macOS oder Windows von der [Download-Seite](/downlo
 3. Starten Sie die App. Release-Builds sind mit einer Developer ID signiert und von Apple notarisiert, sodass macOS die App ohne die Warnung öffnet, die es bei Apps unbekannter Entwickler zeigt.
 4. Erteilen Sie die Systemberechtigungen, die RoamKey braucht. Ist „Bedienungshilfen“ noch nicht erlaubt, öffnet sich ein Fenster **RoamKey einrichten**. Es listet Bedienungshilfen und Eingabeüberwachung mit ihrem aktuellen Status auf, dazu je eine Schaltfläche **Einstellungen öffnen**, die zum passenden Bereich der Systemeinstellungen springt. Das Fenster aktualisiert sich selbst, und sobald alles erlaubt ist, startet RoamKey von selbst neu.
 
+![Das Einrichtungsfenster auf einem Mac mit den beiden Berechtigungen, die RoamKey anfordert, „Bedienungshilfen“ und „Eingabeüberwachung“, beide noch nicht erlaubt](/media/window-permissions.en.webp)
+
 Zu den Berechtigungen:
 
 - Ist „Bedienungshilfen“ aktiviert, aber „Eingabeüberwachung“ steht nach etwa zehn Sekunden noch auf „Nicht erlaubt“, bietet das Fenster eine Schaltfläche **RoamKey neu starten** an. „Bedienungshilfen“ allein genügt, damit RoamKey funktioniert.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey startet im Hintergrund, wenn Sie sich anmelden, sodass ein Rechner, der nur gesteuert wird, nach einem Neustart bereit ist, ohne dass jemand die App öffnet. Es startet mit `--hidden`: kein Hauptfenster, nur das Symbol in der Menüleiste oder im Tray. Unter macOS erscheint das Fenster **RoamKey einrichten** weiterhin, wenn eine Systemberechtigung fehlt.
 
 Das ist standardmäßig aktiviert. Schalten Sie es mit **Beim Anmelden starten** im Bereich Allgemein des Einstellungsfensters oder mit `launch_at_login = false` in `config.toml` aus. Bei jedem Start vergleicht der Hintergrunddienst den Anmeldeeintrag mit der Einstellung und dem aktuellen Programmpfad und korrigiert den Eintrag, wenn die App verschoben wurde.
+
+![Die Gruppe „Allgemein“ im Fenster „Einstellungen“: Sprache, Hostname und Port, Fingerabdruck des Zertifikats und „Beim Anmelden starten“](/media/window-general.en.webp)
 
 | System | Wo der Anmeldeeintrag liegt |
 | --- | --- |

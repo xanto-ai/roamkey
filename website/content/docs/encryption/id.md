@@ -19,6 +19,8 @@ RoamKey memakai implementasi DTLS dari [WebRTC.rs](https://github.com/webrtc-rs/
 
 Komputer yang bergabung dengan komputer utama secara otomatis dilindungi persis seperti komputer yang Anda otorisasi secara manual: enkripsi DTLS yang sama untuk keyboard dan mouse dan TLS yang sama untuk file. Bergabung hanya menentukan sidik jari mana yang ditulis ke daftar yang diotorisasi. Pengaturan enkripsinya sama.
 
+![Ketikan dan isi papan klip berpindah antara komputer utama dan komputer lain lewat koneksi terenkripsi di dalam jaringan lokal; tidak ada jalur yang menuju cloud di luar](/media/local-only.webp)
+
 Saat komputer utama terhubung ke komputer yang bergabung dengannya, komputer utama memeriksa bahwa sidik jari sertifikat komputer itu sama dengan yang diumumkan komputer itu. Jika tidak cocok, koneksi ditutup, ubin menampilkan Offline, dan peringatan dicatat di log. Koneksi tanpa sidik jari yang tercatat, yaitu yang ditambahkan lewat alamat IP, tidak diperiksa.
 
 ## Yang dilindungi Izinkan
@@ -28,6 +30,8 @@ Komputer utama tidak terhubung ke komputer baru dengan sendirinya. Komputer yang
 **Izinkan** berarti persetujuan untuk berbagi. Komputer yang Anda tekan **Izinkan** terhubung seketika dan berbagi teks papan klip serta file sesuai sakelar yang biasa sejak saat pertama; komputer utama tidak menunggu kursor masuk ke sana. Hal ini diingat di konfigurasi komputer utama (`entered = true`). Penerusan keyboard dan mouse, serta penyeretan file antar-Mac, tidak terpengaruh.
 
 **Abaikan**, seperti **Hapus**, disimpan di konfigurasi, jadi permintaan tetap tidak muncul setelah dimulai ulang. **Temukan** atau menjadi komputer utama lagi memunculkannya kembali. Jendela komputer utama tidak memberi notifikasi saat tidak tampil, jadi permintaan yang menunggu bisa tidak terlihat. Langkah-langkahnya ada di [Menambahkan komputer](/docs/adding-a-computer/).
+
+![Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
 
 ## Cara komputer memutuskan untuk bergabung
 

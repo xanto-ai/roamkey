@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, docs/clipboard-sync]
 
 ShareMouse is commercial software for Windows and macOS that comes in the editions Free, Standard and Professional[^shop][^dl]. RoamKey is free, open-source software for macOS, Windows and Linux with a single edition. ShareMouse is for people on Windows and macOS who want a richer clipboard, monitor features and a setup with no host, and who accept a paid edition for them. RoamKey is for people who want one free program with encryption that is always on, also at work and on Linux.
 
+![RoamKey: Three computers with three keyboards and three mice; two of the sets leave the desk, and one is enough for all three computers](/media/one-desk.webp)
+
 ## Side by side
 
 | | RoamKey | ShareMouse |
@@ -52,6 +54,8 @@ RoamKey has a host, so decide first which computer has the keyboard and mouse.
 4. Drag the tiles until they match your desk.
 
 To work from another keyboard later, click **Make This the Host Instead** there; the arrangement stays the same. See [Changing the host](/docs/changing-the-host/) and [Clipboard sync](/docs/clipboard-sync/). The other programs are in the [overview](/compare/software-kvm-overview/).
+
+![RoamKey: The window of a controlled computer: connected to its host, with the buttons Disconnect and Make This the Host Instead](/media/window-member.en.webp)
 
 [^home]: ShareMouse website, home page, <https://www.sharemouse.com/>.
 [^shop]: ShareMouse website, shop page with the edition table, <https://www.sharemouse.com/shop/>.

@@ -22,6 +22,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 - 開啟了**加入前需要我確認**的電腦，會改為詢問：「原主控端已交給『…』。要加入它嗎？」，引號之間是新主控端的名稱。
 - 當時離線的電腦，會在回來時跟隨。
 
+![主控端換成另一台之後，被控制的電腦詢問是否加入新的主控端，有「不加入」和「加入」按鈕](/media/window-handed-over.en.webp)
+
 ## 哪些電腦視為已允許
 
 原本就在排列中的電腦，在新的主控端上視為已允許。它們不會顯示「等待你允許」，會立即連線，並回到原來的格子。
@@ -34,6 +36,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 1. 點選**中斷連線**。
 2. 點選**設為主控端**。
+
+![主控端已離線的被控制電腦的視窗](/media/window-host-offline.en.webp)
 
 這不是交接，所以其他電腦必須在新的主控端上重新允許。
 

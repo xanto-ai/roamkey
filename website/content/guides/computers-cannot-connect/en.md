@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Check these things in order: RoamKey is open on every computer and exactly one of them is the host; you clicked **Allow** on the host; all computers are on the same local network; the firewall lets RoamKey through on port 4252. If the network keeps devices from seeing each other, add the computer by its IP address.
 
+![Four things to check in turn: RoamKey is open, the computer is allowed, both are on the same network, and the firewall lets RoamKey through](/media/check-connection.webp)
+
 ## Read what the window says
 
 The text in the RoamKey window usually tells you which step is missing.
@@ -33,9 +35,13 @@ The text in the RoamKey window usually tells you which step is missing.
 4. On the host, click **Discover**. The search ends after 15 seconds at the latest and then says what it found.
 5. Use the same version of RoamKey on all computers.
 
+![The RoamKey window before anything is connected: the name and address of the computer and the button Make This the Host](/media/window-home.en.webp)
+
 ## Step 2: Click Allow on the host
 
 The host does not connect to a new computer by itself. The computer is listed under **New computers found**, with an **Allow** and an **Ignore** button. Until you click **Allow**, it is not connected.
+
+![The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 - The prompt gives no notification. If the host window is closed, open it and look.
 - If you clicked **Ignore**, or chose **Remove** on a tile, the computer does not come back by itself. Click **Discover**; the prompt returns, and you can allow it.
@@ -49,6 +55,8 @@ Automatic discovery works inside one local network.
 - Make sure all computers are on the same network.
 - Some networks keep devices from seeing each other, for example some guest Wi-Fi. Discovery cannot work there. Go to step 5.
 - Discovery uses mDNS, which is a form of multicast. In **Settings**, under Network Discovery, **mDNS Discovery** must be on, on every computer. If something on the network blocks multicast, go to step 5.
+
+![The host window when the search found no other computer, with things to check and a link for adding one by IP address](/media/window-not-found.en.webp)
 
 ## Step 4: The firewall lets RoamKey through
 

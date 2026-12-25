@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control은 macOS와 iPadOS에 내장된 설정입니다. 이를 쓰면 Mac의 키보드, 마우스 또는 트랙패드로, 같은 Apple 계정으로 로그인한 근처의 다른 Mac이나 iPad를 최대 두 대까지 제어할 수 있습니다[^uc]. RoamKey는 Mac과 Windows, Linux PC를 연결하는 별도의 프로그램이며 계정이 필요 없습니다. Universal Control은 Mac과 iPad만 쓰는 사람을 위한 것입니다. RoamKey는 Mac 옆에 Windows PC나 Linux PC가 있거나, Mac들이 서로 다른 계정에 속한 책상을 위한 것입니다.
 
+![RoamKey: 포인터가 Mac에서 Windows PC로 넘어가고, 같은 키보드로 그곳에 텍스트를 입력한 다음 포인터가 다시 돌아옵니다](/media/mac-windows.webp)
+
 ## 나란히 보기
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control은 macOS와 iPadOS에 내장된 설정입니다. 이를 쓰면
 - **PC가 세 대보다 많을 때.** RoamKey는 PC 수에 제한이 없습니다. 캔버스의 어느 쪽에든 PC를 놓을 수 있고 포인터는 여러 PC를 연달아 건너갈 수 있습니다.
 - **Bluetooth에 의존하고 싶지 않을 때.** Universal Control은 기기들이 서로 10미터 이내에 있고 Bluetooth, Wi-Fi, Handoff가 켜져 있어야 합니다[^uc]. RoamKey는 유선이든 Wi-Fi든 어떤 로컬 네트워크에서도 동작합니다.
 - **Windows에서 Mac 키보드를 쓸 때.** Windows나 Linux PC에 대해 **Command를 Control로 사용**을 켜면 Command+C, V, A, Z가 그쪽에 Ctrl+C, V, A, Z로 전달됩니다.
+
+![RoamKey: 메인 PC 창. 가운데에 Mac이 있고, 그 주위에 연결된 PC 네 대가 있습니다. Windows가 두 대, Linux가 한 대, 또 다른 Mac이 한 대입니다](/media/window-cross.en.webp)
 
 RoamKey에도 나름의 제한이 있습니다. 클립보드 텍스트는 한 번에 4 KiB까지이고, 사진은 동기화되지 않으며, 앱을 모든 PC에 설치해야 합니다.
 

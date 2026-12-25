@@ -20,6 +20,8 @@ Wybierz jeden komputer jako główny i kliknij **Zezwól** dla każdego z pozost
 
 Każdy komputer, któremu zezwolisz, dostaje wolną komórkę najbliższą komputerowi głównemu. Pierwszy ląduje po prawej stronie komputera głównego, drugi po lewej, trzeci poniżej, a czwarty powyżej. Kolejne wypełniają rogi, potem następny pierścień. Kolejność klikania **Zezwól** decyduje więc o pierwszym układzie, a później możesz go zmienić.
 
+![Układ rośnie od trzech komputerów w rzędzie do pięciu, a potem do dziewięciu wokół komputera głównego, a wskaźnik odwiedza je, przechodząc przez wspólne krawędzie](/media/grid-nine.webp)
+
 ## Jak działa siatka
 
 - Płótno to siatka jednakowych komórek, a każdy komputer zajmuje jedną komórkę.
@@ -34,11 +36,13 @@ Trzy ekrany obok siebie to prosty przykład: komputer główny pośrodku, jeden 
 
 Komputer główny nie musi być pośrodku. Gdy komputer główny jest po lewej, potem komputer B, a potem komputer C, dotrzesz do C przez B: przesuń wskaźnik za prawą krawędź komputera głównego, a potem za prawą krawędź B. Wraca tą samą drogą. Gdziekolwiek jest wskaźnik, nadal jest to klawiatura i mysz komputera głównego.
 
-![Przeciąganie kafelka komputera na inną stronę płótna; linia przerywana pokazuje, gdzie wyląduje](/media/arrange.en.webp)
+![Przeciąganie kafelka komputera na inną stronę planszy; linia przerywana pokazuje, gdzie wyląduje](/media/arrange.en.webp)
 
 ## Siatka
 
 Komputery mogą być też powyżej i poniżej. Laptop stojący pod monitorem dostaje komórkę poniżej kafelka tego komputera.
+
+![Dziewięć komputerów w siatce na planszy: komputer główny pośrodku i osiem połączonych komputerów wokół niego](/media/window-nine.en.webp)
 
 ## Przesuń kafelek
 
@@ -56,6 +60,8 @@ Każdy kafelek pokazuje tapetę swojego komputera. Jeśli nadal nie wiesz, któr
 Krawędź, przy której nie ma żadnego kafelka, zachowuje się jak krawędź zwykłego ekranu: wskaźnik się tam zatrzymuje.
 
 Gdy komputer pośrodku jest offline, wskaźnik przechodzi nad nim po prostej do następnego komputera, który jest online. Komputer, do którego można dotrzeć tylko, obchodząc komputer offline, jest na razie nieosiągalny. Jego kafelek to pokazuje.
+
+![Jeden komputer jest offline, a kafelek za nim informuje, że teraz jest nieosiągalny](/media/window-unreachable.en.webp)
 
 ## Schowek i pliki przy kilku komputerach
 

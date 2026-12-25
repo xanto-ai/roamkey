@@ -15,12 +15,14 @@ Apri le **Impostazioni** con il pulsante Impostazioni nella barra del titolo del
 
 ## I gruppi nelle Impostazioni
 
+![Il gruppo “Generali” della finestra “Impostazioni”: lingua, nome host e porta, impronta digitale del certificato e “Apri all’accesso”](/media/window-general.en.webp)
+
 La lunga pagina delle impostazioni delle versioni precedenti è ora la finestra **Impostazioni**. C’è ancora tutto, in questi gruppi:
 
 | Gruppo | Contenuto |
 | --- | --- |
 | Stato della lettura e dell’esecuzione degli input | Se la lettura e l’esecuzione degli input sono attive, con **Riattiva** |
-| Generali | **Lingua**, l’interruttore di abilitazione, nome host e porta, impronta digitale del certificato, **Apri all’accesso** |
+| Generali | **Lingua**, nome host e porta, impronta digitale del certificato, **Apri all’accesso** |
 | Rilascio automatico (connessioni in uscita) | Soglia di rilascio |
 | Connessioni in uscita | **Aggiungi** (tramite indirizzo IP) e una riga per connessione con le sue opzioni: condivisione di appunti e file, Comando come Control, tasto modificatore di passaggio richiesto, indirizzo di connessione |
 | Connessioni in entrata | **Autorizza**, l’elenco dei computer autorizzati, **Chiedi prima di unirti a un computer principale** |

@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 est sorti le 2026-12-22. C’est la première version publique de RoamKey : un clavier et une souris pour chaque ordinateur de votre bureau. La liste ci-dessous indique ce qui a changé depuis la version 0.18.1.
 
+![La fenêtre de l’ordinateur principal avec un Mac au milieu et quatre ordinateurs connectés autour : deux sous Windows, un sous Linux et un autre Mac](/media/window-cross.en.webp)
+
 ## Nouveautés
 
 - **Le vrai fond d’écran sur les vignettes.** Une vignette montre désormais le vrai fond d’écran de son ordinateur, net par défaut. Tant que le pointeur est sur une vignette, le fond d’écran devient du verre dépoli. Le premier écran et la fenêtre d’un ordinateur contrôlé font de même. Tant que le fond d’écran n’est pas arrivé, ou quand on ne peut pas l’obtenir, la vignette garde les blocs de couleur ou le dégradé.

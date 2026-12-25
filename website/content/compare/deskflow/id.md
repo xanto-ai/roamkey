@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey dan Deskflow sama-sama program gratis dan open source yang membagikan satu keyboard dan mouse, dan Deskflow, seperti RoamKey, mengenkripsi koneksi secara default[^dreadme]. Perbedaan utamanya adalah jangkauan berbanding penyiapan. Deskflow mencantumkan lebih banyak sistem, termasuk FreeBSD dan Mac Intel, dan menyatakan kompatibilitas jaringan dengan Input Leap, Barrier, dan Synergy 1[^dreadme]. RoamKey menemukan komputer lain sendiri dan memiliki penginstal bertanda tangan untuk macOS dan Windows. Deskflow cocok bagi orang yang memerlukan sistem atau kompatibilitas itu. RoamKey cocok bagi orang dengan Mac, PC Windows, dan desktop Linux Wayland yang tidak ingin mengetik alamat.
 
+![RoamKey: Kursor berpindah dari Mac ke komputer Windows, teks diketik di sana dengan keyboard yang sama, lalu kursor kembali](/media/mac-windows.webp)
+
 ## Berdampingan
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey dan Deskflow sama-sama program gratis dan open source yang membagikan sa
 - **Anda tidak ingin mengetik alamat.** Di RoamKey, komputer utama menemukan komputer lain di jaringan lokal sendiri, dan komputer baru tidak mendapat apa pun sampai Anda mengklik **Izinkan**. Menurut wikinya, Deskflow tidak memiliki penemuan otomatis[^forks].
 - **Anda menginginkan penginstal yang terbuka tanpa langkah tambahan.** Aplikasi RoamKey untuk macOS ditandatangani dengan Developer ID dan dinotarisasi oleh Apple, dan penginstal Windows ditandatangani dan tidak memerlukan hak administrator. Untuk Deskflow, lihat catatan tentang notarisasi dan tentang Visual C++ Redistributable di README-nya[^dreadme].
 - **Desktop Linux Anda menjalankan Wayland.** RoamKey dapat mengendalikan dan dikendalikan di Wayland pada GNOME 45 atau lebih baru, KDE Plasma 6.1 atau lebih baru, dan sebagian besar compositor berbasis wlroots, dan teks papan klip berfungsi di sana. README Deskflow menyatakan bahwa Wayland didukung dan bahwa sebagian fitur mungkin tidak tersedia atau rusak di Wayland[^dreadme]. RoamKey memiliki batasannya sendiri di Linux: belum ada penyalinan file, dan penyusunan beberapa komputer belum diuji di sana.
+
+![RoamKey: Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
 
 ## Cara beralih
 

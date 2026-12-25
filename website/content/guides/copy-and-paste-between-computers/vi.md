@@ -32,6 +32,8 @@ Việc chia sẻ bắt đầu khi một máy tính kết nối. Bạn không ph�
 
 Việc sao chép chỉ thông báo danh sách tệp. Bản thân các tệp được gửi, có mã hóa, khi bạn dán. Điều này nghĩa là máy tính bạn sao chép từ đó phải vẫn đang kết nối, và vẫn còn các tệp, vào lúc đó.
 
+![Hai tệp sao chép trên một chiếc Mac xuất hiện trong thư mục trên một chiếc Mac khác sau khi dán](/media/files.en.webp)
+
 - Nếu một lần tải mất hơn 15 giây trên macOS, RoamKey không tự dán. Nó hiện một thông báo, và bạn nhấn Command+V lần nữa.
 - Một lần tải trên 50 MB hiện thông báo khi bắt đầu.
 - Chỉ phím tắt dán thuần được xử lý theo cách này. Dán từ menu hoạt động như bình thường.
@@ -61,6 +63,8 @@ Mỗi kết nối có bốn công tắc. Văn bản và tệp tách biệt, hai 
 1. Trong cửa sổ máy tính chính, mở menu trên ô của máy tính và chọn **Chi tiết…**. Cài đặt mở ra với dòng của máy tính đó được mở rộng.
 2. Tắt các công tắc bạn không muốn.
 
+![Bốn công tắc chia sẻ của một kết nối trong cửa sổ Cài đặt: hai cho bảng nhớ tạm và hai cho tệp, tất cả đều đã bật](/media/window-sharing.en.webp)
+
 Thay đổi có hiệu lực ngay và được giữ sau khi khởi động lại. Cả hai máy tính đều được kiểm tra cho mỗi chiều, nên một chiều bị đóng ngay khi một trong hai máy tắt nó. Trên một máy tính được điều khiển, các công tắc cho máy tính chính nằm trong **Cài đặt**, ở mục Kết nối đến.
 
 Tắt các công tắc văn bản vẫn để việc sao chép tệp chạy, và ngược lại. Với một máy tính không nhận được tệp, chẳng hạn máy Linux, **Gửi tệp** và **Nhận tệp** bị làm xám.
@@ -71,6 +75,8 @@ Một số lần sao chép không bao giờ nên rời khỏi máy tính.
 
 - Trong **Cài đặt**, ở mục Quyền riêng tư của bảng nhớ tạm, chọn **Quản lý** và chọn các ứng dụng mà các lần sao chép không bao giờ được chia sẻ, chẳng hạn một trình quản lý mật khẩu. RoamKey xem ứng dụng nào đang ở phía trước vào lúc sao chép.
 - Trên macOS, các lần sao chép mà ứng dụng đánh dấu là ẩn được bỏ qua tự động. Hầu hết các trình quản lý mật khẩu đánh dấu như vậy cho các lần sao chép của chúng.
+
+![Cửa sổ “Quyền riêng tư của bảng nhớ tạm” với hai ứng dụng bị loại trừ và bộ chọn để thêm ứng dụng khác](/media/window-clipboard-privacy.en.webp)
 
 Danh sách được giữ riêng cho từng máy tính, nên hãy đặt nó trên mọi máy tính nơi bạn sao chép mật khẩu.
 

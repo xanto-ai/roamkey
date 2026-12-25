@@ -21,6 +21,8 @@ Mỗi máy tính có chứng chỉ riêng, và dấu vân tay của chứng ch�
 
 Một máy tính tự tham gia một máy tính chính được bảo vệ y hệt một máy bạn thiết lập bằng tay. Việc tham gia chỉ quyết định dấu vân tay nào được ghi vào danh sách các máy tính đã cấp quyền. Mã hóa là như nhau.
 
+![Thao tác gõ phím và nội dung bảng nhớ tạm đi giữa máy tính chính và các máy khác qua kết nối được mã hóa trong mạng cục bộ; không có đường nào dẫn ra đám mây bên ngoài](/media/local-only.webp)
+
 ## Những gì công khai trên mạng của bạn
 
 Trước khi hai máy tính kết nối, chúng phải tìm thấy nhau. Mỗi máy tính tự thông báo trên mạng cục bộ, và các thông báo này là công khai và không được xác thực. Mọi thiết bị trong cùng mạng đều thấy được chúng, và mọi thiết bị đều gửi được một thông báo.
@@ -32,6 +34,8 @@ Một thông báo chứa tên và địa chỉ của máy tính, hệ điều h�
 RoamKey tự thiết lập mà không cần nhập địa chỉ. Hai quy tắc giới hạn điều này cho phép.
 
 **Máy tính chính không tự kết nối với một máy tính mới.** Một máy tính thông báo rằng nó thuộc về máy tính chính của bạn chỉ được liệt kê trong mục **Tìm thấy máy tính mới**. Cho đến khi bạn bấm **Cho phép**, máy tính chính không kết nối với nó, không gửi cho nó thao tác bàn phím hay chuột, văn bản bảng nhớ tạm hay thông báo tệp nào, và không cho nó thay đổi bảng nhớ tạm của máy tính chính.
+
+![Cửa sổ của máy tính chính với một máy tính đã kết nối và hai máy mới trong danh sách bên dưới, mỗi máy có nút “Bỏ qua” và nút “Cho phép”](/media/window-allow.en.webp)
 
 **Một máy tính được điều khiển chỉ tự tham gia trong một trường hợp.** Nó chưa từng tham gia máy tính chính nào, và đã thấy đúng một máy tính chính kể từ lúc RoamKey khởi động. Trong mọi trường hợp khác, nó hỏi bạn, hoặc không làm gì. Một máy tính đã thuộc về một máy tính chính sẽ không bao giờ để máy tính chính khác điều khiển nó mà không có câu trả lời của bạn trên máy đó. Việc đổi máy tính chính được xử lý riêng: máy tính chính cũ thông báo qua kết nối được mã hóa của nó, chỉ tới các máy tính thuộc về nó, và một máy tính được điều khiển chỉ đi theo một máy tính chính mới nằm trong phần sắp xếp mà nó đã lưu.
 

@@ -20,6 +20,8 @@ Machen Sie einen Computer zum Hauptcomputer und klicken Sie bei jedem der andere
 
 Jeder Computer, den Sie erlauben, bekommt die freie Zelle, die dem Hauptcomputer am nächsten liegt. Der erste landet rechts vom Hauptcomputer, der zweite links, der dritte darunter und der vierte darüber. Spätere füllen die Ecken, dann den nächsten Ring. Die Reihenfolge, in der Sie auf **Erlauben** klicken, bestimmt also die erste Anordnung, und Sie können sie danach ändern.
 
+![Eine Anordnung wächst von drei Computern in einer Reihe auf fünf und dann auf neun rund um den Hauptcomputer, und der Zeiger besucht sie über die Kanten, die sie gemeinsam haben](/media/grid-nine.webp)
+
 ## Wie das Raster funktioniert
 
 - Die Anordnungsfläche ist ein Raster gleich großer Zellen, und jeder Computer belegt eine Zelle.
@@ -40,6 +42,8 @@ Der Hauptcomputer muss nicht in der Mitte stehen. Steht er links, dann Computer 
 
 Computer können auch oberhalb und unterhalb stehen. Ein Laptop, der unter einem Monitor steht, bekommt die Zelle unter der Kachel dieses Computers.
 
+![Neun Computer in einem Raster auf der Anordnungsfläche: der Hauptcomputer in der Mitte und acht verbundene Computer darum herum](/media/window-nine.en.webp)
+
 ## Eine Kachel verschieben
 
 - Ziehen Sie eine Kachel und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Das funktioniert auch für die Kachel des Hauptcomputers.
@@ -56,6 +60,8 @@ Jede Kachel zeigt das Hintergrundbild ihres Computers. Wenn Sie trotzdem nicht s
 Ein Rand ohne Kachel daneben verhält sich wie der Rand eines gewöhnlichen Bildschirms: Der Zeiger bleibt dort stehen.
 
 Ist ein Computer in der Mitte offline, läuft der Zeiger geradlinig über ihn hinweg zum nächsten Computer, der online ist. Ein Computer, der nur über einen Umweg um den Offline-Computer erreichbar wäre, ist vorerst nicht erreichbar. Seine Kachel sagt das.
+
+![Ein Computer ist offline, und die Kachel dahinter zeigt, dass sie gerade nicht erreichbar ist](/media/window-unreachable.en.webp)
 
 ## Zwischenablage und Dateien mit mehreren Computern
 

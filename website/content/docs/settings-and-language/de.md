@@ -15,12 +15,14 @@ related: [docs/configuration, docs/clipboard-sync, docs/installation]
 
 ## Die Gruppen in den Einstellungen
 
+![Die Gruppe „Allgemein“ im Fenster „Einstellungen“: Sprache, Hostname und Port, Fingerabdruck des Zertifikats und „Beim Anmelden starten“](/media/window-general.en.webp)
+
 Die lange Einstellungsseite früherer Versionen ist jetzt das Fenster **Einstellungen**. Alles ist weiterhin da, in diesen Gruppen:
 
 | Gruppe | Inhalt |
 | --- | --- |
 | Status: Eingaben lesen / ausführen | Ob das Lesen und Ausführen von Eingaben aktiv ist, mit **Erneut aktivieren** |
-| Allgemein | **Sprache**, der Schalter zum Aktivieren, Hostname und Port, Fingerabdruck des Zertifikats, **Beim Anmelden starten** |
+| Allgemein | **Sprache**, Hostname und Port, Fingerabdruck des Zertifikats, **Beim Anmelden starten** |
 | Automatische Freigabe beim Steuern | Schwellenwert für die Freigabe |
 | Verbindungen zu anderen Computern | **Hinzufügen** (per IP-Adresse) und eine Zeile pro Verbindung mit eigenen Optionen: Teilen von Zwischenablage und Dateien, Command als Control, verlangte Zusatztaste zum Wechseln, Verbindungsadresse |
 | Verbindungen von anderen Computern | **Autorisieren**, die Liste der autorisierten Computer, **Vor dem Verbinden nachfragen** |

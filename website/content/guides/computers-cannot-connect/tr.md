@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Şunlara sırayla bakın: RoamKey her bilgisayarda açık ve bunlardan tam olarak biri ana bilgisayar; ana bilgisayarda **İzin ver** düğmesine tıkladınız; tüm bilgisayarlar aynı yerel ağda; güvenlik duvarı RoamKey’e 4252 numaralı bağlantı noktasında izin veriyor. Ağ cihazların birbirini görmesini engelliyorsa bilgisayarı IP adresiyle ekleyin.
 
+![Sırayla kontrol edilecek dört şey: RoamKey açık, bilgisayara izin verilmiş, ikisi de aynı ağda ve güvenlik duvarı RoamKey’in geçmesine izin veriyor](/media/check-connection.webp)
+
 ## Pencerenin ne dediğini okuyun
 
 RoamKey penceresindeki metin genellikle hangi adımın eksik olduğunu söyler.
@@ -33,9 +35,13 @@ RoamKey penceresindeki metin genellikle hangi adımın eksik olduğunu söyler.
 4. Ana bilgisayarda **Bul** düğmesine tıklayın. Arama en geç 15 saniye sonra biter ve ardından ne bulduğunu söyler.
 5. Tüm bilgisayarlarda aynı RoamKey sürümünü kullanın.
 
+![Henüz hiçbir şey bağlanmadan önce RoamKey penceresi: bilgisayarın adı ve adresi ile “Bunu ana bilgisayar yap” düğmesi](/media/window-home.en.webp)
+
 ## 2. adım: Ana bilgisayarda İzin ver düğmesine tıklayın
 
 Ana bilgisayar yeni bir bilgisayara kendiliğinden bağlanmaz. Bilgisayar, bir **İzin ver** ve bir **Yoksay** düğmesiyle **Yeni bilgisayarlar bulundu** altında listelenir. **İzin ver** düğmesine tıklayana kadar bağlı değildir.
+
+![Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 - İstem bildirim vermez. Ana bilgisayar penceresi kapalıysa açın ve bakın.
 - **Yoksay** düğmesine tıkladıysanız veya bir kutucukta **Sil** seçeneğini seçtiyseniz bilgisayar kendiliğinden geri gelmez. **Bul** düğmesine tıklayın; istem geri gelir ve izin verebilirsiniz.
@@ -49,6 +55,8 @@ Otomatik bulma tek bir yerel ağ içinde çalışır.
 - Tüm bilgisayarların aynı ağda olduğundan emin olun.
 - Bazı ağlar, örneğin bazı misafir Wi-Fi ağları, cihazların birbirini görmesini engeller. Bulma orada çalışamaz. 5. adıma geçin.
 - Bulma, çoklu yayının bir biçimi olan mDNS’i kullanır. **Ayarlar**’da Ağ keşfi altında **mDNS keşfi** her bilgisayarda açık olmalıdır. Ağdaki bir şey çoklu yayını engelliyorsa 5. adıma geçin.
+
+![Arama başka bilgisayar bulamadığında ana bilgisayar penceresi: kontrol edilecek noktalar ve IP adresiyle bilgisayar eklemek için bir bağlantı](/media/window-not-found.en.webp)
 
 ## 4. adım: Güvenlik duvarı RoamKey’e izin veriyor
 

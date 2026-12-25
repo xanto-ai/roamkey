@@ -16,6 +16,8 @@ Un KVM software è un programma che permette a una tastiera e a un mouse di funz
 
 KVM sta per keyboard, video and mouse (tastiera, video e mouse). Uno switch KVM hardware è di solito una scatola sulla scrivania. Vi si collegano una tastiera, un mouse e un monitor, e dei cavi vanno dalla scatola a ogni computer. Un pulsante sulla scatola, o una combinazione di tasti, sceglie il computer a cui tutti e tre sono collegati in quel momento. I computer non sanno l’uno dell’altro e di solito non occorre installare nessun programma su di essi.
 
+![Con uno switch KVM, la pressione di un pulsante porta l’altro computer sullo schermo condiviso; con un KVM software entrambi i computer mantengono il proprio schermo e il puntatore attraversa il bordo tra i due](/media/switch-box.webp)
+
 Un KVM software prende in prestito il nome ma gestisce solo due delle tre lettere. Condivide la tastiera e il mouse. Non trasporta il segnale video.
 
 ## Come funziona un KVM software
@@ -27,7 +29,7 @@ RoamKey è un KVM software, quindi qui serve da esempio.
 3. Il computer principale legge ciò che digiti e come muovi il mouse. Mentre il puntatore è su un altro computer, il computer principale invia questi input a quel computer sulla rete locale, e RoamKey lì li riproduce.
 4. Dici al computer principale dove si trovano i computer sulla tua scrivania disponendo dei riquadri nella sua finestra. Dove due riquadri condividono un bordo, il puntatore passa da uno schermo all’altro.
 
-![Un puntatore esce dal Mac al centro, entra nel computer Windows a destra dove viene digitato del testo, poi torna al MacBook a sinistra, tutto con una sola tastiera e un solo mouse](/media/hero.en.webp)
+![Un puntatore esce dal Mac al centro, entra nel computer Windows a destra dove viene digitato del testo, poi prosegue fino al MacBook a sinistra, tutto con una sola tastiera e un solo mouse](/media/hero.en.webp)
 
 Non si commuta nulla. Tutti gli schermi restano accesi, e la tastiera segue il puntatore. I passi sono in [Per iniziare](/docs/getting-started/).
 

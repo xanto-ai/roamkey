@@ -22,6 +22,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 - **메인 PC에 연결하기 전에 확인**을 켜 둔 PC는 대신 이렇게 묻습니다. "메인 PC 역할이 ‘…’(으)로 넘어갔습니다. 연결하시겠습니까?" 따옴표 사이에 새 메인 PC의 이름이 들어갑니다.
 - 그때 오프라인이던 PC는 돌아올 때 따라갑니다.
 
+![메인 PC가 다른 PC로 넘어간 뒤 제어받는 PC에 나타나는 확인 창. ‘연결 안 함’과 ‘연결’ 버튼이 있습니다](/media/window-handed-over.en.webp)
+
 ## 허용된 것으로 간주되는 PC
 
 이미 배치에 있던 PC는 새 메인 PC에서 허용된 것으로 취급됩니다. "허용 대기 중"이 표시되지 않고 바로 연결되며 이전 칸을 차지합니다.
@@ -34,6 +36,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 1. **연결 해제**를 누릅니다.
 2. **이 PC를 메인 PC로 설정**을 누릅니다.
+
+![메인 PC가 오프라인인 제어받는 PC의 창](/media/window-host-offline.en.webp)
 
 이것은 넘겨받기가 아니므로 다른 PC들을 새 메인 PC에서 다시 허용해야 합니다.
 

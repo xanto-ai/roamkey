@@ -29,7 +29,9 @@ Elke taal heeft één vertaling, dus regionale varianten delen die:
 
 Om zelf te kiezen, open je **Instellingen**, ga je naar Algemeen en wijzig je **Taal**. De interface wisselt meteen, zonder herstart, en de keuze wordt onthouden. Meldingen van RoamKey gebruiken dezelfde taal. De uitvoer op de opdrachtregel en het logboek blijven in het Engels.
 
-Arabisch wordt van rechts naar links getoond. Het schikkingscanvas wordt niet gespiegeld: een computer aan de rechterkant van je bureau wordt nog steeds rechts getekend.
+![De groep “Algemeen” van het venster “Instellingen”: taal, hostnaam en poort, vingerafdruk van het certificaat en “Openen bij inloggen”](/media/window-general.en.webp)
+
+Arabisch wordt van rechts naar links getoond. Het opstellingscanvas wordt niet gespiegeld: een computer aan de rechterkant van je bureau wordt nog steeds rechts getekend.
 
 ## Hoe de website kiest
 

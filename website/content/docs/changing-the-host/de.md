@@ -22,6 +22,8 @@ Der bisherige Hauptcomputer informiert die anderen Computer über seine verschl�
 - Ein Computer, auf dem **Vor dem Verbinden nachfragen** aktiviert ist, fragt stattdessen: „Der Hauptcomputer hat die Rolle an ‚…‘ übergeben. Mit diesem verbinden?“, mit dem Namen des neuen Hauptcomputers zwischen den Anführungszeichen.
 - Ein Computer, der zu diesem Zeitpunkt offline war, folgt, wenn er zurückkommt.
 
+![Die Frage auf einem gesteuerten Computer, nachdem sein Hauptcomputer die Rolle an einen anderen übergeben hat, mit den Schaltflächen „Nicht verbinden“ und „Verbinden“](/media/window-handed-over.en.webp)
+
 ## Welche Computer als erlaubt gelten
 
 Die Computer, die schon in der Anordnung waren, gelten auf dem neuen Hauptcomputer als erlaubt. Sie zeigen nicht „Wartet auf Ihre Erlaubnis“, verbinden sich sofort und nehmen ihre alten Zellen ein.
@@ -34,6 +36,8 @@ Ist der bisherige Hauptcomputer offline, ist die Schaltfläche deaktiviert und t
 
 1. Drücken Sie **Trennen**.
 2. Drücken Sie **Als Hauptcomputer festlegen**.
+
+![Das Fenster eines gesteuerten Computers, dessen Hauptcomputer offline ist](/media/window-host-offline.en.webp)
 
 Das ist keine Übergabe, daher müssen die anderen Computer auf dem neuen Hauptcomputer erneut erlaubt werden.
 

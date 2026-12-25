@@ -29,6 +29,8 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 roamkey cli help
 ```
 
+![ターミナルに入力する三つのコマンド：roamkey cli help、roamkey firewall、roamkey daemon](/media/terminal-commands.webp)
+
 特定のコマンドの使い方を調べるには、次を実行します。
 
 ```sh

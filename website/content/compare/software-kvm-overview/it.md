@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Questa pagina tratta dieci modi per far funzionare una tastiera e un mouse su più computer. Si differenziano per i sistemi su cui funzionano, per il costo e per come si configurano. La tabella li mette uno accanto all’altro, e la sezione successiva dice quale si adatta a quale scrivania. Ogni affermazione su un programma diverso da RoamKey ha una fonte nelle note, letta il 24/12/2026. Dove la pagina di un produttore non rispondeva a una domanda, la tabella dice “Non verificato”.
 
+![RoamKey: Tre computer con tre tastiere e tre mouse; due dei set lasciano la scrivania, e uno basta per tutti e tre i computer](/media/one-desk.webp)
+
 ## Tutti i programmi in una tabella
 
 Ogni nome porta a una pagina con il confronto completo.
@@ -41,6 +43,8 @@ I prezzi sono stati letti da una rete negli Stati Uniti e possono differire in a
 - **Windows e macOS con testo formattato e immagini negli appunti, e un’edizione a pagamento è accettabile:** ShareMouse[^smfeatures].
 - **Input Leap o Barrier è già installato e fa ciò che ti serve:** puoi restare con quello, ma leggi prima l’avviso di archiviazione di Input Leap[^ilreadme] e la nota di manutenzione di Barrier[^b240].
 - **Mac, PC Windows e desktop Linux Wayland insieme, gratuito, con una cifratura sempre attiva e nessun indirizzo da digitare:** RoamKey.
+
+![RoamKey: La finestra del computer principale con un Mac al centro e quattro computer connessi intorno: due con Windows, uno con Linux e un altro Mac](/media/window-cross.en.webp)
 
 ## Dove RoamKey non è la scelta giusta
 

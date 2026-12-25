@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Verifique estas coisas em ordem: o RoamKey está aberto em todos os computadores e exatamente um deles é o computador principal; você clicou em **Permitir** no computador principal; todos os computadores estão na mesma rede local; o firewall deixa o RoamKey passar pela porta 4252. Se a rede impede os dispositivos de se enxergarem, adicione o computador pelo endereço IP.
 
+![Quatro itens para verificar em sequência: o RoamKey está aberto, o computador está permitido, os dois estão na mesma rede e o firewall deixa o RoamKey passar](/media/check-connection.webp)
+
 ## Leia o que a janela diz
 
 O texto na janela do RoamKey costuma indicar qual passo está faltando.
@@ -33,9 +35,13 @@ O texto na janela do RoamKey costuma indicar qual passo está faltando.
 4. No computador principal, clique em **Procurar**. A busca termina após 15 segundos no máximo e depois diz o que encontrou.
 5. Use a mesma versão do RoamKey em todos os computadores.
 
+![A janela do RoamKey antes de conectar qualquer coisa: o nome e o endereço do computador e o botão “Usar como computador principal”](/media/window-home.en.webp)
+
 ## Passo 2: clique em Permitir no computador principal
 
 O computador principal não se conecta sozinho a um computador novo. O computador aparece em **Novos computadores encontrados**, com um botão **Permitir** e um botão **Ignorar**. Enquanto você não clicar em **Permitir**, ele não está conectado.
+
+![A janela do computador principal com um computador conectado e dois novos na lista abaixo, cada um com um botão “Ignorar” e um botão “Permitir”](/media/window-allow.en.webp)
 
 - O aviso não gera notificação. Se a janela do computador principal estiver fechada, abra-a e olhe.
 - Se você clicou em **Ignorar**, ou escolheu **Remover** em um bloco, o computador não volta sozinho. Clique em **Procurar**; o aviso volta e você pode permiti-lo.
@@ -49,6 +55,8 @@ A descoberta automática funciona dentro de uma única rede local.
 - Verifique se todos os computadores estão na mesma rede.
 - Algumas redes impedem os dispositivos de se enxergarem, por exemplo algumas redes Wi-Fi para convidados. A descoberta não funciona ali. Vá para o passo 5.
 - A descoberta usa mDNS, que é uma forma de multicast. Nas **Configurações**, em Descoberta de rede, **Descoberta mDNS** precisa estar ativada, em todos os computadores. Se algo na rede bloqueia o multicast, vá para o passo 5.
+
+![A janela do computador principal quando a busca não encontrou nenhum outro computador, com itens para verificar e um link para adicionar um pelo endereço IP](/media/window-not-found.en.webp)
 
 ## Passo 4: o firewall deixa o RoamKey passar
 

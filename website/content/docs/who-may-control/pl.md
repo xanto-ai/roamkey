@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Komputer sam dołącza do komputera głównego tylko w jednej sytuacji: nigdy wcześniej nie dołączył do komputera głównego, widzi dokładnie jeden i od uruchomienia RoamKey nie widział żadnego innego. W każdej innej sytuacji pyta Ciebie albo nic nie robi. Komputer, który już dołączył do komputera głównego, przyjmuje tylko ten komputer główny.
 
+![Okno sterowanego komputera: połączonego ze swoim komputerem głównym, z przyciskami „Rozłącz” i „Ustaw ten komputer jako główny”](/media/window-member.en.webp)
+
 ## Co się dzieje w każdej sytuacji
 
 Tabela opisuje komputer, który byłby sterowany. W komunikatach NAME oznacza nazwę komputera głównego.
@@ -27,9 +29,13 @@ Tabela opisuje komputer, który byłby sterowany. W komunikatach NAME oznacza na
 | **Pytaj przed dołączeniem do komputera głównego** jest włączone | O każdy nowy komputer główny pyta najpierw. Komputery główne, do których już należy, łączą się ponownie bez pytania. |
 | Naciśnięto **Rozłącz** | Komputer główny od razu traci dostęp, a komputer wraca na ekran początkowy. Nigdy nie łączy się ponownie sam: gdy ten komputer główny jest w sieci, ekran początkowy oferuje „Połącz ponownie z komputerem «NAME»”, a dopiero kliknięcie tego przywraca połączenie. Kliknięcie **Ustaw jako komputer główny** na tym komputerze również kończy stan rozłączenia. |
 
+![Pytanie zadawane przez komputer, zanim dołączy do komputera głównego, do którego nie należy, z przyciskami „Nie dołączaj” i „Dołącz”](/media/window-stranger-host.en.webp)
+
 ## Pytaj przed dołączeniem do komputera głównego
 
 Przełącznik **Pytaj przed dołączeniem do komputera głównego** jest w **Ustawieniach**, w grupie Połączenia przychodzące. Włącz go, jeśli komputer nigdy nie ma dołączać do nowego komputera głównego bez Twojej odpowiedzi.
+
+![Przełącznik „Pytaj przed dołączeniem do komputera głównego” w oknie Ustawień, włączony](/media/window-ask-before.en.webp)
 
 Zapis komputerów głównych, które komputer widział, jest przechowywany tylko podczas działania RoamKey. Powód wyjaśniono w [Jak RoamKey szyfruje połączenie](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Jeśli komputer główny przestaje być komputerem głównym, komputer wraca na 
 ## Dwa komputery główne naraz
 
 Komputer, który sam jest komputerem głównym, nigdy nie dołącza do innego komputera głównego. Jeśli dwa komputery zostaną ustawione jako główne mniej więcej w tym samym czasie, oba pozostają komputerami głównymi, a pozostałe pytają Ciebie o wybór.
+
+![Okno komputera, który widzi w pobliżu dwa komputery główne i pyta, do którego dołączyć](/media/window-choose-host.en.webp)
 
 Aby celowo przenieść rolę komputera głównego z jednego komputera na inny, zobacz [Ustaw inny komputer jako główny](/docs/changing-the-host/). Jak komputer główny traktuje komputer, który się ogłasza, opisano w [Dodaj komputer](/docs/adding-a-computer/).

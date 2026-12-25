@@ -32,6 +32,8 @@ El uso compartido empieza cuando un equipo se conecta. No hace falta llevar ante
 
 Al copiar solo se anuncia la lista de archivos. Los archivos en sí se envían, cifrados, cuando pegas. Esto significa que el equipo desde el que copiaste debe seguir conectado, y seguir teniendo los archivos, en ese momento.
 
+![Dos archivos copiados en un Mac aparecen en una carpeta de otro Mac después de pegar](/media/files.en.webp)
+
 - Si una descarga tarda más de 15 segundos en macOS, RoamKey no pega por sí solo. Muestra una notificación y tú vuelves a presionar Comando+V.
 - Una descarga de más de 50 MB muestra una notificación cuando empieza.
 - Solo se trata así el atajo de pegado simple. Pegar desde un menú se comporta como de costumbre.
@@ -61,6 +63,8 @@ Para cambiarlos en el equipo principal:
 1. En la ventana del equipo principal, abre el menú de la ficha del equipo y elige **Detalles…**. Se abre Configuración con la fila de ese equipo desplegada.
 2. Desactiva los interruptores que no quieras.
 
+![Los cuatro interruptores de uso compartido de una conexión en la ventana “Configuración”: dos para el portapapeles y dos para los archivos, todos activados](/media/window-sharing.en.webp)
+
 El cambio surte efecto al instante y se conserva tras reiniciar. Para cada dirección se comprueban los dos equipos, así que una dirección se cierra en cuanto uno de los dos la tiene desactivada. En un equipo controlado, los interruptores del equipo principal están en **Configuración**, en Conexiones entrantes.
 
 Desactivar los interruptores de texto deja activada la copia de archivos, y al revés. En un equipo que no puede recibir archivos, como un equipo con Linux, **Enviar archivos** y **Recibir archivos** aparecen atenuados.
@@ -71,6 +75,8 @@ Algunas copias nunca deberían salir del equipo.
 
 - En **Configuración**, en Privacidad del portapapeles, elige **Administrar** y selecciona las aplicaciones cuyas copias nunca se comparten, por ejemplo un gestor de contraseñas. RoamKey comprueba qué aplicación está en primer plano en el momento de copiar.
 - En macOS, las copias que una aplicación marca como ocultas se excluyen automáticamente. La mayoría de los gestores de contraseñas marcan así sus copias.
+
+![La ventana “Privacidad del portapapeles” con dos aplicaciones excluidas y un selector para añadir otra](/media/window-clipboard-privacy.en.webp)
 
 La lista se guarda en cada equipo, así que configúrala en todos los equipos donde copies contraseñas.
 

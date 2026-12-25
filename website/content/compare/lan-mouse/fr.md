@@ -15,6 +15,8 @@ RoamKey et Lan Mouse ont les mêmes racines : RoamKey est une version modifiée
 
 Les deux sont des logiciels libres sous GPL, version 3[^lmlicense]. Les deux chiffrent la saisie du clavier et de la souris avec DTLS, et le README de Lan Mouse porte la même remarque que le guide de RoamKey : il n’existe actuellement aucune parade contre les attaques par canal auxiliaire temporel[^lmreadme]. Les deux listent les mêmes bureaux Linux, et dans les deux un ordinateur Linux sous X11 ne peut être que du côté de la réception[^lmreadme]. Les deux ont une interface en ligne de commande et un mode en arrière-plan[^lmreadme].
 
+![RoamKey : Le pointeur passe d’un Mac à un ordinateur Windows, du texte y est saisi avec le même clavier, puis le pointeur revient](/media/mac-windows.webp)
+
 ## Côte à côte
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ Les deux sont des logiciels libres sous GPL, version 3[^lmlicense]. Les deux chi
 - **Vous utilisez un Mac.** L’application RoamKey pour macOS est signée avec un Developer ID et notarisée par Apple. Le README de Lan Mouse dit que son application macOS n’est pas notarisée[^lmreadme].
 - **Vous voulez l’interface dans votre langue.** RoamKey existe en 18 langues et passe de l’une à l’autre sans redémarrage.
 
+![RoamKey : Du texte copié sur un Mac est collé dans une fenêtre d’un ordinateur Windows](/media/clipboard.en.webp)
+
 ## Comment passer de l’un à l’autre
 
 RoamKey ne peut pas se connecter à lan-mouse : tous les ordinateurs changent donc en même temps[^roamkey].
 
 1. Installez RoamKey sur tous les ordinateurs : la [page de téléchargement](/download/) a les installateurs, et [Compiler depuis les sources](/docs/building-from-source/) couvre Linux.
 2. Cliquez sur **Devenir l’ordinateur principal** sur l’ordinateur qui a le clavier et la souris, puis sur **Autoriser** pour chacun des autres ; voir [Premiers pas](/docs/getting-started/).
+
+![RoamKey : La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
 
 RoamKey utilise son propre port, 4252 par défaut : UDP pour la saisie, et le même numéro en TCP pour les fichiers. Vérifiez la règle du pare-feu si vous en avez créé une à la main. [RoamKey sous Linux](/guides/roamkey-on-linux/) couvre Linux plus en détail, et [l’aperçu](/compare/software-kvm-overview/) présente les autres programmes.
 

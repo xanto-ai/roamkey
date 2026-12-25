@@ -25,6 +25,8 @@ Les vignettes sont posées sur une grille de cellules égales, une par ordinateu
 
 Un ordinateur que vous autorisez prend la cellule libre la plus proche de l’ordinateur principal qui touche un ordinateur déjà présent dans la zone de disposition. Les ordinateurs autorisés l’un après l’autre se placent donc dans l’ordre où vous cliquez sur **Autoriser**. Les quatre premiers se placent à droite, puis à gauche, puis sous, puis au-dessus de l’ordinateur principal. Les suivants remplissent les coins, puis l’anneau suivant vers l’extérieur.
 
+![Une disposition passe de trois ordinateurs alignés à cinq, puis à neuf autour de l’ordinateur principal, et le pointeur les parcourt en franchissant les bords qu’ils partagent](/media/grid-nine.webp)
+
 ## Déplacer une vignette
 
 - Faites glisser une vignette (y compris celle de l’ordinateur principal) et relâchez. Un contour en pointillés montre où elle se placera. Déposez-la sur une autre vignette et les deux échangent leur place. Déposez-la dans un espace vide et elle se place à l’endroit le plus proche qui touche un autre ordinateur.
@@ -42,11 +44,15 @@ Le texte du presse-papiers est aussi partagé avec les ordinateurs qui ne sont p
 
 Si un ordinateur situé sur le chemin est hors ligne, le pointeur le survole en ligne droite jusqu’à l’ordinateur en ligne suivant. Un ordinateur qu’on ne peut atteindre qu’en contournant l’ordinateur hors ligne est injoignable pour le moment. Sa vignette indique « Un ordinateur intermédiaire est hors ligne : celui-ci est injoignable ».
 
+![Un ordinateur est hors ligne, et la vignette derrière lui indique qu’elle est injoignable pour le moment](/media/window-unreachable.en.webp)
+
 ## Le menu d’une vignette
 
 - **Identifier** fait afficher son nom à cet ordinateur sur son propre écran pendant quelques secondes. Cette commande n’est proposée que pour les ordinateurs dont la version a cette fonction.
 - **Détails…** ouvre les **Réglages** avec la ligne de cet ordinateur développée.
 - **Supprimer** vous demande confirmation, puis retire l’ordinateur de la zone de disposition et retire votre **Autoriser**. L’ordinateur retourne à son écran d’accueil, et les autres referment l’espace laissé. Il ne revient pas tout seul : après le prochain **Rechercher**, il réapparaît sous **Nouveaux ordinateurs trouvés**, et vous devez cliquer de nouveau sur **Autoriser**. Il est alors placé à neuf, et non dans son ancienne cellule. L’ordinateur principal ne peut pas être supprimé, ni un ordinateur que vous avez ajouté par adresse IP (supprimez celui-là dans les **Réglages**).
+
+![Le menu ouvert d’une vignette avec les quatre déplacements, « Identifier », « Détails » et « Supprimer »](/media/window-menu.en.webp)
 
 **Adapter à la fenêtre**, un bouton de la zone de disposition, redimensionne cette zone. Avec beaucoup de vignettes, vous pouvez zoomer et faire défiler.
 

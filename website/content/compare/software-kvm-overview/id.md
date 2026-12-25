@@ -11,6 +11,8 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 Halaman ini membahas sepuluh cara membuat satu keyboard dan mouse berfungsi di beberapa komputer. Cara-cara itu berbeda dalam sistem yang didukung, biaya, dan cara penyiapannya. Tabel menyandingkannya, dan bagian sesudahnya menyebutkan mana yang cocok untuk meja seperti apa. Setiap pernyataan tentang program selain RoamKey memiliki sumber di catatan kaki, dibaca pada 2026-12-24. Jika halaman vendor tidak menjawab sebuah pertanyaan, tabel menuliskan "Belum diverifikasi".
 
+![RoamKey: Tiga komputer dengan tiga keyboard dan tiga mouse; dua set meninggalkan meja, dan satu set sudah cukup untuk ketiga komputer](/media/one-desk.webp)
+
 ## Semua program dalam satu tabel
 
 Setiap nama mengarah ke halaman dengan perbandingan lengkap.
@@ -41,6 +43,8 @@ Harga dibaca dari jaringan di Amerika Serikat dan dapat berbeda di wilayah lain.
 - **Windows dan macOS dengan teks berformat dan gambar di papan klip, dan edisi berbayar dapat diterima:** ShareMouse[^smfeatures].
 - **Input Leap atau Barrier sudah terinstal dan memenuhi kebutuhan Anda:** Anda dapat tetap memakainya, tetapi baca dulu pemberitahuan pengarsipan Input Leap[^ilreadme] dan catatan pemeliharaan Barrier[^b240].
 - **Mac, PC Windows, dan desktop Linux Wayland sekaligus, gratis, dengan enkripsi yang selalu aktif dan tanpa alamat untuk diketik:** RoamKey.
+
+![RoamKey: Jendela komputer utama dengan sebuah Mac di tengah dan empat komputer terhubung di sekelilingnya: dua dengan Windows, satu dengan Linux, dan satu Mac lagi](/media/window-cross.en.webp)
 
 ## Kapan RoamKey bukan pilihan yang tepat
 

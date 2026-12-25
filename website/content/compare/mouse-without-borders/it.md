@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 Mouse Without Borders è uno strumento di Microsoft PowerToys, un insieme di utilità gratuite e open source di Microsoft[^pt]. Controlla fino a quattro computer con una tastiera e un mouse[^mwb], e i requisiti di sistema di PowerToys elencano solo Windows[^ptinstall]. RoamKey funziona su macOS, Windows e Linux. Se ogni computer sulla scrivania usa Windows e sono quattro o meno, Mouse Without Borders è adatto[^mwb]. RoamKey è per le scrivanie che hanno anche un Mac o un computer Linux, o più di quattro computer.
 
+![RoamKey: Il puntatore passa da un Mac a un computer Windows, lì si digita del testo con la stessa tastiera e il puntatore torna indietro](/media/mac-windows.webp)
+
 ## A confronto
 
 | | RoamKey | Mouse Without Borders |
@@ -47,6 +49,8 @@ Se ogni computer usa Windows e la configurazione attuale fa ciò che ti serve, n
 
 1. Scarica gli installer dalla [pagina di download](/download/). L’installer per Windows non richiede i diritti di amministratore. Al primo avvio, se Windows Firewall non ha ancora una regola per RoamKey, RoamKey chiede una sola volta la conferma dell’amministratore e ne aggiunge una.
 2. Fai clic su **Usa come computer principale** sul computer con la tastiera e il mouse, poi su **Consenti** su ciascuno degli altri. Su un Mac, macOS ti chiede prima di consentire Accessibilità e Monitoraggio input.
+
+![RoamKey: La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
 
 [Per iniziare](/docs/getting-started/) ha ogni passo, e la [panoramica](/compare/software-kvm-overview/) elenca gli altri programmi.
 

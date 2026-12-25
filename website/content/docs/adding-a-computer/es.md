@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Un equipo nuevo aparece en el equipo principal en **Equipos nuevos encontrados**. Haz clic en **Permitir** para conectarlo o en **Ignorar** para dejarlo fuera. Si falta un equipo, pulsa **Buscar** para volver a buscar. Si la detección no lo encuentra, añádelo por su dirección IP en **Configuración**.
 
+![Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
+
 ## Permitir o ignorar un equipo nuevo
 
 Un equipo que nunca se ha permitido en este equipo principal y que anuncia "Soy tuyo" no está conectado. Aparece en la sección **Equipos nuevos encontrados** de la ventana del equipo principal. La sección explica: "Una vez permitido, el equipo nuevo recibirá todo lo que hagas con tu teclado y tu ratón, y compartirá el portapapeles y los archivos con este equipo. Permite solo equipos que reconozcas.". Cada fila muestra el nombre y la dirección del equipo, y dos botones.
@@ -22,6 +24,8 @@ Un equipo que nunca se ha permitido en este equipo principal y que anuncia "Soy 
 
 Varios equipos pueden esperar al mismo tiempo, y cada uno se permite o se ignora por separado. No existe un equivalente de **Permitir** e **Ignorar** en la línea de comandos.
 
+![La ventana del equipo principal con un equipo conectado y dos nuevos en la lista de abajo, cada uno con un botón “Ignorar” y un botón “Permitir”](/media/window-allow.en.webp)
+
 ## Antes de hacer clic en Permitir
 
 Hasta que pulses **Permitir**, el equipo principal no se conecta a ese equipo y no le da un lugar en la disposición. No le envía entrada de teclado ni de ratón, texto del portapapeles ni avisos de archivos, e ignora cualquier cambio del portapapeles que ese equipo intente hacer.
@@ -29,6 +33,8 @@ Hasta que pulses **Permitir**, el equipo principal no se conecta a ese equipo y 
 El aviso permanece hasta que actúes; no caduca. Desaparece cuando el equipo sale de la red (unos diez segundos después de que dejen de llegar sus anuncios) y vuelve si el equipo sigue esperando. Si la ventana del equipo principal no está visible, no aparece de golpe ni envía ninguna notificación; el aviso está ahí cuando abres la ventana. Dejar de ser el equipo principal borra todos los avisos. Los equipos que ignoraste siguen ignorados hasta la próxima vez que pulses **Buscar**.
 
 En el equipo que se va a permitir, que ya se ha unido a este equipo principal, la ventana dice "Esperando a que el equipo principal se conecte". Debajo hay una línea con el nombre del equipo principal entre comillas: "Si “…” muestra un aviso, haz clic allí en “Permitir”". El mismo texto aparece también cuando el equipo principal todavía no ha llamado, así que no siempre significa que haya un aviso esperando.
+
+![La ventana de un equipo que se ha unido a un equipo principal y espera a que se haga clic en “Permitir” allí](/media/window-member-waiting.en.webp)
 
 ## Equipos por los que no se pregunta
 
@@ -58,6 +64,8 @@ RoamKey muestra "No se encontraron otros equipos" con tres cosas que comprobar:
 - Comprueba que estén en la misma red que este equipo.
 - Comprueba que RoamKey esté abierto en ellos.
 - También puedes añadir uno con su dirección IP.
+
+![La ventana del equipo principal cuando la búsqueda no encontró ningún otro equipo, con cosas que revisar y un enlace para añadir uno por dirección IP](/media/window-not-found.en.webp)
 
 Comprueba también que **Detección mDNS** esté activada en **Configuración** (Detección en la red) en cada equipo, y que nada bloquee el multicast en la red local. El firewall de cada equipo también tiene que dejar pasar a RoamKey; consulta [Firewall y puertos](/docs/command-line/#firewall-and-ports).
 

@@ -19,6 +19,8 @@ RoamKey używa implementacji DTLS z [WebRTC.rs](https://github.com/webrtc-rs/web
 
 Komputer, który dołączył do komputera głównego automatycznie, jest chroniony dokładnie tak samo jak ten, który autoryzowano ręcznie: tym samym szyfrowaniem DTLS dla klawiatury i myszy i tym samym TLS dla plików. Dołączenie decyduje tylko o tym, jaki odcisk trafia na listę autoryzowanych. Ustawienia szyfrowania są takie same.
 
+![Naciśnięcia klawiszy i zawartość schowka przesyłane są między komputerem głównym a pozostałymi komputerami szyfrowanymi połączeniami w sieci lokalnej; żadna linia nie prowadzi do chmury na zewnątrz](/media/local-only.webp)
+
 Gdy komputer główny łączy się z komputerem, który do niego dołączył, sprawdza, czy odcisk certyfikatu tego komputera jest tym, który on ogłosił. Rozbieżność zamyka połączenie, kafelek pokazuje Offline, a ostrzeżenie trafia do dziennika. Połączenia bez zapisanego odcisku, czyli dodane przez adres IP, nie są sprawdzane.
 
 ## Co chroni Zezwól
@@ -28,6 +30,8 @@ Komputer główny nie łączy się z nowym komputerem sam. Komputer, który ogł
 **Zezwól** oznacza zgodę na udostępnianie. Komputer, na którym naciśniesz **Zezwól**, łączy się od razu i od pierwszej chwili udostępnia tekst ze schowka i pliki zgodnie ze zwykłymi przełącznikami; komputer główny nie czeka, aż wskaźnik na niego wejdzie. Jest to zapamiętane w konfiguracji komputera głównego (`entered = true`). Nie ma to wpływu na przekazywanie klawiatury i myszy ani na przeciąganie plików między Makami.
 
 **Ignoruj**, podobnie jak **Usuń**, jest zapisywane w konfiguracji, więc pytanie nie wraca także po restarcie. **Wyszukaj** albo ponowne zostanie komputerem głównym przywraca je. Okno komputera głównego nie wysyła powiadomienia, gdy nie jest widoczne, więc oczekujące pytanie można przeoczyć. Kroki opisano w [Dodaj komputer](/docs/adding-a-computer/).
+
+![Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
 
 ## Jak komputer decyduje o dołączeniu
 

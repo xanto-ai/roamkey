@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 è stato rilasciato il 22/12/2026. È la prima versione pubblica di RoamKey: una tastiera e un mouse per ogni computer sulla tua scrivania. L’elenco qui sotto dice cosa è cambiato rispetto alla 0.18.1.
 
+![La finestra del computer principale con un Mac al centro e quattro computer connessi intorno: due con Windows, uno con Linux e un altro Mac](/media/window-cross.en.webp)
+
 ## Novità
 
 - **Sfondi reali sui riquadri.** Un riquadro ora mostra lo sfondo reale del suo computer, nitido per impostazione predefinita. Mentre il puntatore è su un riquadro, lo sfondo diventa un vetro smerigliato. La prima schermata e la finestra di un computer controllato fanno lo stesso. Finché lo sfondo non è arrivato, o quando non è possibile ottenerlo, il riquadro mantiene i blocchi di colore o il gradiente.

@@ -89,6 +89,8 @@ file_receive = true
 
 `position` can be `left`, `right`, `top` or `bottom`.
 
+![In config.toml, position says on which side of the host a computer is: with "left" instead of "right", its tile is on the other side](/media/config-file.webp)
+
 The key symbols in `release_bind` are named as in [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). These names are bound to change.
 
 ## Keys that RoamKey writes itself
@@ -120,6 +122,8 @@ The same four keys exist on each `[authorized_fingerprints."<fingerprint>"]` ent
 - **Files written by hand.** A missing clipboard key counts as off. A missing file key follows the clipboard key of the same entry: `file_send` follows `clipboard_send`, and `file_receive` follows `clipboard_receive`. The first time RoamKey saves the file it writes both file keys out explicitly, true or false, so the file keys are independent from then on. The short `"<fingerprint>" = "name"` form of `authorized_fingerprints` has every switch off.
 
 Turning a switch off takes effect at once and is kept across restarts.
+
+![The four sharing switches of a connection in the Settings window: two for the clipboard and two for files, all turned on](/media/window-sharing.en.webp)
 
 ## Command as Control on a Mac
 

@@ -25,6 +25,8 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 
 تشمل مزامنة الحافظة النص العادي حتى 4 KiB في كل نسخة، والملفات. ولا تُزامَن الصور ولا النص المنسّق.
 
+![لوحة مفاتيح وماوس واحد، متصلان بكمبيوتر Windows في الوسط، يتحكمان أيضًا في كمبيوتر Mac محمول وكمبيوتر Linux؛ لم يُختبر بعد ترتيب من عدة أجهزة يضم Linux](/media/three-systems.webp)
+
 ## الأنظمة وبيئات سطح المكتب المدعومة
 
 - **macOS**: يتطلب المثبّت شرائح Apple silicon وmacOS 15 أو أحدث. وعلى جهاز Mac بمعالج Intel، ابنِ RoamKey من الشفرة المصدرية.

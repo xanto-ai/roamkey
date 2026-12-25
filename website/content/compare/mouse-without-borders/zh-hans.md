@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 Mouse Without Borders 是 Microsoft PowerToys 里的一个工具，PowerToys 是微软出品的一套免费开源工具[^pt]。它可以用一套键盘和鼠标控制最多四台电脑[^mwb]，而 PowerToys 的系统要求只列出了 Windows[^ptinstall]。漫键可在 macOS、Windows 和 Linux 上运行。如果桌上的每台电脑都运行 Windows，并且不超过四台，Mouse Without Borders 很合适[^mwb]。桌上还有 Mac 或 Linux 电脑、或者电脑超过四台的人，适合用漫键。
 
+![漫键：指针从 Mac 移到 Windows 电脑，用同一把键盘在那边打字，然后指针再移回来](/media/mac-windows.webp)
+
 ## 并排比较
 
 | | 漫键 | Mouse Without Borders |
@@ -47,6 +49,8 @@ Mouse Without Borders 是 Microsoft PowerToys 里的一个工具，PowerToys 是
 
 1. 从[下载页](/download/)下载安装包。Windows 安装包不需要管理员权限。首次启动时，如果 Windows 防火墙里还没有漫键的规则，漫键会请求一次管理员确认并添加规则。
 2. 在接着键盘和鼠标的电脑上点**设为主控端**，再对其他每台点**允许**。在 Mac 上，macOS 会先请你允许“辅助功能”和“输入监控”。
+
+![漫键：主控端窗口：上面有一台已连接的电脑，下面列出两台新发现的电脑，各带“忽略”和“允许”按钮](/media/window-allow.en.webp)
 
 每一步见[开始使用](/docs/getting-started/)，其他程序见[总览](/compare/software-kvm-overview/)。
 

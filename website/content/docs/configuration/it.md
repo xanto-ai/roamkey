@@ -89,6 +89,8 @@ file_receive = true
 
 `position` può essere `left`, `right`, `top` o `bottom`.
 
+![In config.toml, position indica da quale lato del computer principale si trova un computer: con "left" al posto di "right", il suo riquadro è dall’altra parte](/media/config-file.webp)
+
 I simboli dei tasti in `release_bind` hanno i nomi usati in [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Questi nomi sono destinati a cambiare.
 
 ## Chiavi che RoamKey scrive da solo
@@ -120,6 +122,8 @@ Le stesse quattro chiavi esistono in ogni voce `[authorized_fingerprints."<finge
 - **File scritti a mano.** Una chiave degli appunti mancante conta come disattivata. Una chiave dei file mancante segue la chiave degli appunti della stessa voce: `file_send` segue `clipboard_send` e `file_receive` segue `clipboard_receive`. La prima volta che RoamKey salva il file scrive esplicitamente entrambe le chiavi dei file, true o false, quindi da quel momento le chiavi dei file sono indipendenti. La forma breve `"<fingerprint>" = "name"` di `authorized_fingerprints` ha ogni interruttore disattivato.
 
 Disattivare un interruttore ha effetto subito e viene mantenuto dopo i riavvii.
+
+![I quattro interruttori di condivisione di una connessione nella finestra “Impostazioni”: due per gli appunti e due per i file, tutti attivati](/media/window-sharing.en.webp)
 
 ## Comando come Control su un Mac
 

@@ -29,6 +29,8 @@ Passez `cli` comme argument pour accéder à l’interface en ligne de commande.
 roamkey cli help
 ```
 
+![Trois commandes saisies dans un terminal : roamkey cli help, roamkey firewall et roamkey daemon](/media/terminal-commands.webp)
+
 Pour savoir comment utiliser une commande précise :
 
 ```sh

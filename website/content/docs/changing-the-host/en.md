@@ -22,6 +22,8 @@ The old host tells the other computers over its encrypted connections, and only 
 - A computer with **Ask before joining a host** on asks instead: "The host has handed over to “…”. Join it?", with the name of the new host between the quotation marks.
 - A computer that was offline at the time follows when it returns.
 
+![The question on a controlled computer after its host has handed over to another one, with the buttons Don't Join and Join](/media/window-handed-over.en.webp)
+
 ## Which computers count as allowed
 
 The computers that were already in the arrangement are treated as allowed on the new host. They do not show "Waiting for you to allow it", connect at once, and take their old cells.
@@ -34,6 +36,8 @@ When the old host is offline, the button is disabled and reads "The host is offl
 
 1. Press **Disconnect**.
 2. Press **Make This the Host**.
+
+![The window of a controlled computer whose host is offline](/media/window-host-offline.en.webp)
 
 This is not a handover, so the other computers have to be allowed again on the new host.
 

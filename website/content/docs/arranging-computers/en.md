@@ -25,6 +25,8 @@ The tiles sit on a grid of equal cells, one per computer. There is no limit on h
 
 A computer you allow takes the free cell nearest to the host that touches a computer already on the canvas. Computers allowed one after another therefore land in the order in which you press **Allow**. The first four land on the right, then left, then below, then above the host. Later ones fill the corners and the next ring outward.
 
+![An arrangement grows from three computers in a row to five and then to nine around the host, and the pointer visits them across the edges they share](/media/grid-nine.webp)
+
 ## Move a tile
 
 - Drag a tile (the host's own tile included) and let go. A dashed outline shows where it will land. Drop it on another tile and the two swap places. Drop it in empty space and it lands in the nearest spot that touches another computer.
@@ -42,11 +44,15 @@ Clipboard text is shared with computers that are not next to the host as well, u
 
 If a computer on the way is offline, the pointer passes over it in a straight line to the next online computer. A computer that can be reached only by going around the offline one cannot be reached for the time being. Its tile says "A computer on the way is offline, so this one can't be reached right now".
 
+![One computer is offline, and the tile behind it says that it cannot be reached right now](/media/window-unreachable.en.webp)
+
 ## The menu on a tile
 
 - **Identify** makes that computer show its name on its own screen for a few seconds. It is offered only for computers running a version that has this function.
 - **Details…** opens **Settings** with that computer's row expanded.
 - **Remove** asks you to confirm and then takes the computer off the canvas and withdraws your **Allow**. The computer goes back to its home screen, and the others close up the gap. It does not come back by itself: after the next **Discover** it appears again under **New computers found**, and you have to press **Allow** again. It is then placed afresh, not in its old cell. The host cannot be removed, and neither can a computer you added by IP address (delete that one in **Settings**).
+
+![The open menu of a tile with the four moves, Identify, Details and Remove](/media/window-menu.en.webp)
 
 **Fit to Window**, a button on the canvas, rescales the canvas. With many tiles you can zoom in and scroll.
 

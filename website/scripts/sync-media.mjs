@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Copies the demo pictures, the icon and the wallpapers of the demo wall into
-// website/public/media, and has the sharing pictures of the articles drawn
+// Copies the demo pictures, the pictures of the window in the articles, the
+// icon and the wallpapers of the demo wall into website/public/media, and has the sharing pictures of the articles drawn
 // into website/public/og (scripts/og.mjs; only what changed is drawn, and
 // with no article there is nothing to draw).
 //
-// The pictures live in docs/assets/tour (made by docs/tour/build.mjs), the icon
-// in assets/icons/png and the wallpapers in docs/tour/wallpapers (they go to
+// The demo pictures live in docs/assets/tour (made by docs/tour/build.mjs), the
+// pictures of the window, one per language, in website/media/windows (made by
+// docs/tour/shots.mjs; while there are none, they are skipped), the icon in
+// assets/icons/png and the wallpapers in docs/tour/wallpapers (they go to
 // public/media/wallpapers). The website does not keep a second copy in git:
 // public/media is ignored and filled by this script before every build.
 //
@@ -36,7 +38,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,6 +46,7 @@ const website = resolve(here, '..');
 const repo = resolve(website, '..');
 
 const tour = join(repo, 'docs', 'assets', 'tour');
+const windows = join(website, 'media', 'windows');
 const icon = join(repo, 'assets', 'icons', 'png', 'roamkey-512.png');
 const iconSvg = join(repo, 'roamkey-gtk', 'resources', 'com.roamkey.RoamKey.svg');
 const media = join(website, 'public', 'media');
@@ -74,19 +77,22 @@ function copyMedia() {
   const wanted = readdirSync(tour).filter((name) => /\.(webp|jpg)$/.test(name));
   if (wanted.length === 0) fail(`no pictures found in ${tour}`);
 
+  const shots = existsSync(windows) ? readdirSync(windows).filter((name) => name.endsWith('.webp')) : [];
+  if (shots.length === 0) console.log(`sync-media: no pictures of the window in ${windows} yet; skipped`);
+  const twice = shots.filter((name) => wanted.includes(name));
+  if (twice.length) fail(`${twice.join(', ')} is both in ${tour} and in ${windows}`);
+
   let copied = 0;
   let bytes = 0;
-  for (const name of wanted) {
-    const from = join(tour, name);
-    const to = join(media, name);
+  for (const from of [...wanted.map((name) => join(tour, name)), ...shots.map((name) => join(windows, name))]) {
     bytes += statSync(from).size;
-    if (copyIfChanged(from, to)) copied += 1;
+    if (copyIfChanged(from, join(media, basename(from)))) copied += 1;
   }
   copyFileSync(icon, join(media, 'roamkey-512.png'));
 
-  // Remove pictures that no longer exist in docs/assets/tour. The wallpapers
+  // Remove pictures that no longer exist in either directory. The wallpapers
   // have their own directory, looked after by copyWallpapers().
-  const keep = new Set([...wanted, 'roamkey-512.png', WALLPAPER_DIR]);
+  const keep = new Set([...wanted, ...shots, 'roamkey-512.png', WALLPAPER_DIR]);
   let removed = 0;
   for (const name of readdirSync(media)) {
     if (keep.has(name)) continue;
@@ -95,7 +101,7 @@ function copyMedia() {
   }
 
   console.log(
-    `sync-media: ${wanted.length} pictures (${(bytes / 1e6).toFixed(1)} MB) and the icon in public/media; ` +
+    `sync-media: ${wanted.length + shots.length} pictures (${(bytes / 1e6).toFixed(1)} MB) and the icon in public/media; ` +
       `${copied} copied, ${removed} removed`,
   );
 }

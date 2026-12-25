@@ -1,10 +1,7 @@
 // @ts-check
 import { rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import { MARKDOWN_FEATURES, hastPlugins } from './src/markdown/plugins.mjs';
-
-const publicDir = fileURLToPath(new URL('./public', import.meta.url));
 
 // The articles in content/ are Markdown, rendered by Astro's own processor.
 // Its options are reached through this hook: the processor is created by
@@ -19,13 +16,13 @@ const articleMarkdown = {
       if (!Array.isArray(options.hastPlugins) || typeof options.features !== 'object') {
         throw new Error('The Markdown processor of this Astro version does not take hast plugins; see src/markdown/plugins.mjs');
       }
-      options.hastPlugins.push(...hastPlugins({ publicDir }));
+      options.hastPlugins.push(...hastPlugins());
       Object.assign(options.features, MARKDOWN_FEATURES);
 
       // Astro keeps the HTML of a Markdown file until that file changes. What
-      // the plugins write depends on more than the file: on their own code and
-      // on the sizes of the pictures in public/media. So every run starts
+      // the plugins write also depends on their own code. So every run starts
       // without the kept HTML; rendering all articles again takes seconds.
+      // (Pictures and their registry are not in it: see localizeHtml().)
       for (const dir of [config.cacheDir, new URL('./.astro/', config.root)]) {
         rmSync(new URL('data-store.json', dir), { force: true });
       }

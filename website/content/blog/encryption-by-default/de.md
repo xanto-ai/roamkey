@@ -21,6 +21,8 @@ Jeder Computer hat sein eigenes Zertifikat, und der Fingerabdruck des Zertifikat
 
 Ein Computer, der einem Hauptcomputer automatisch beigetreten ist, ist genauso geschützt wie einer, den Sie von Hand eingerichtet haben. Das Beitreten entscheidet nur, welcher Fingerabdruck in die Liste der autorisierten Computer geschrieben wird. Die Verschlüsselung ist dieselbe.
 
+![Tastenanschläge und Inhalte der Zwischenablage laufen zwischen dem Hauptcomputer und den anderen Computern über verschlüsselte Verbindungen innerhalb des lokalen Netzwerks; keine Leitung führt zur Cloud außerhalb](/media/local-only.webp)
+
 ## Was in Ihrem Netzwerk öffentlich ist
 
 Bevor sich zwei Computer verbinden, müssen sie einander finden. Jeder Computer kündigt sich im lokalen Netzwerk an, und diese Ankündigungen sind öffentlich und nicht authentifiziert. Jedes Gerät im selben Netzwerk kann sie sehen, und jedes Gerät kann eine senden.
@@ -32,6 +34,8 @@ Eine Ankündigung enthält Name und Adressen des Computers, sein System und sein
 RoamKey richtet sich ohne eingetippte Adressen ein. Zwei Regeln begrenzen, was das erlaubt.
 
 **Der Hauptcomputer verbindet sich nicht von selbst mit einem neuen Computer.** Ein Computer, der ankündigt, dass er zu Ihrem Hauptcomputer gehört, wird nur unter **Neue Computer gefunden** aufgeführt. Bis Sie auf **Erlauben** klicken, verbindet sich der Hauptcomputer nicht mit ihm, sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise und lässt ihn die Zwischenablage des Hauptcomputers nicht ändern.
+
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
 
 **Ein gesteuerter Computer tritt nur in einem Fall von selbst bei.** Er ist noch nie einem Hauptcomputer beigetreten und hat seit dem Start von RoamKey genau einen Hauptcomputer gesehen. In jedem anderen Fall fragt er Sie oder tut nichts. Ein Computer, der bereits zu einem Hauptcomputer gehört, lässt nie einen anderen Hauptcomputer ohne Ihre Antwort auf diesem Computer steuern. Ein Wechsel des Hauptcomputers wird gesondert behandelt: Der bisherige Hauptcomputer kündigt ihn über seine verschlüsselte Verbindung an, nur an Computer, die zu ihm gehören, und ein gesteuerter Computer folgt nur einem neuen Hauptcomputer, der in der von ihm gespeicherten Anordnung steht.
 

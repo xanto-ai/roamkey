@@ -21,6 +21,8 @@ Every computer has its own certificate, and the fingerprint of the certificate i
 
 A computer that joined a host automatically is protected exactly like one you set up by hand. Joining only decides which fingerprint is written to the list of authorized computers. The encryption is the same.
 
+![Keystrokes and clipboard contents travel between the host and the other computers over encrypted connections inside the local network; no line leads to the cloud outside](/media/local-only.webp)
+
 ## What is public on your network
 
 Before two computers connect, they have to find each other. Each computer announces itself on the local network, and these announcements are public and not authenticated. Any device on the same network can see them, and any device can send one.
@@ -32,6 +34,8 @@ An announcement contains the computer's name and addresses, its system and role,
 RoamKey sets itself up without typed addresses. Two rules limit what this allows.
 
 **The host does not connect to a new computer by itself.** A computer that announces that it belongs to your host is only listed under **New computers found**. Until you click **Allow**, the host does not connect to it, sends it no keyboard or mouse input, no clipboard text and no file notices, and does not let it change the host's clipboard.
+
+![The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button](/media/window-allow.en.webp)
 
 **A controlled computer joins by itself in one case only.** It has never joined a host, and it has seen exactly one host since RoamKey started. In every other case it asks you, or does nothing. A computer that already belongs to a host never lets another host control it without your answer on that computer. A change of host is handled separately: the old host announces it over its encrypted connection, only to computers that belong to it, and a controlled computer follows only a new host that is in the arrangement it saved.
 

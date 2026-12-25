@@ -19,6 +19,8 @@ O RoamKey usa a implementação de DTLS do [WebRTC.rs](https://github.com/webrtc
 
 Um computador que entrou em um computador principal automaticamente é protegido exatamente como um que você autorizou manualmente: a mesma criptografia DTLS para teclado e mouse e o mesmo TLS para arquivos. Entrar só decide qual impressão digital é gravada na lista de autorizados. As configurações de criptografia são as mesmas.
 
+![Teclas digitadas e conteúdo da área de transferência trafegam entre o computador principal e os outros computadores por conexões criptografadas dentro da rede local; nenhuma linha leva à nuvem lá fora](/media/local-only.webp)
+
 Quando o computador principal se conecta a um computador que entrou nele, ele verifica se a impressão digital do certificado desse computador é a que ele anunciou. Uma diferença encerra a conexão, o bloco mostra Off-line e um aviso é registrado no log. As conexões sem impressão digital registrada, que são as adicionadas pelo endereço IP, não são verificadas.
 
 ## O que Permitir protege
@@ -28,6 +30,8 @@ O computador principal não se conecta sozinho a um computador novo. Um computad
 **Permitir** significa consentimento para compartilhar. Um computador em que você clica em **Permitir** é conectado na hora e compartilha texto da área de transferência e arquivos conforme as chaves habituais desde o primeiro momento; o computador principal não espera o cursor entrar nele. Isso é memorizado na configuração do computador principal (`entered = true`). O encaminhamento de teclado e mouse, e o arrastar de arquivos entre Macs, não são afetados.
 
 **Ignorar**, como **Remover**, é salvo na configuração, então o aviso também fica ausente depois de uma reinicialização. **Procurar** ou voltar a ser o computador principal o traz de volta. A janela do computador principal não dá nenhuma notificação quando não está visível, então um aviso em espera pode passar despercebido. Os passos estão em [Adicionar um computador](/docs/adding-a-computer/).
+
+![A janela do computador principal com um computador conectado e dois novos na lista abaixo, cada um com um botão “Ignorar” e um botão “Permitir”](/media/window-allow.en.webp)
 
 ## Como um computador decide entrar
 

@@ -19,6 +19,8 @@ RoamKey verwendet die DTLS-Implementierung von [WebRTC.rs](https://github.com/we
 
 Ein Computer, der einem Hauptcomputer automatisch beigetreten ist, ist genauso geschützt wie einer, den Sie von Hand autorisiert haben: dieselbe DTLS-Verschlüsselung für Tastatur und Maus und dasselbe TLS für Dateien. Das Beitreten entscheidet nur, welcher Fingerabdruck in die Liste der autorisierten Computer geschrieben wird. Die Verschlüsselungseinstellungen sind dieselben.
 
+![Tastenanschläge und Inhalte der Zwischenablage laufen zwischen dem Hauptcomputer und den anderen Computern über verschlüsselte Verbindungen innerhalb des lokalen Netzwerks; keine Leitung führt zur Cloud außerhalb](/media/local-only.webp)
+
 Verbindet sich der Hauptcomputer mit einem Computer, der ihm beigetreten ist, prüft er, ob der Fingerabdruck des Zertifikats dieses Computers der ist, den der Computer angekündigt hat. Bei einer Abweichung wird die Verbindung geschlossen, die Kachel zeigt Offline, und eine Warnung wird protokolliert. Verbindungen ohne gespeicherten Fingerabdruck, also die per IP-Adresse hinzugefügten, werden nicht geprüft.
 
 ## Wovor Erlauben schützt
@@ -28,6 +30,8 @@ Der Hauptcomputer verbindet sich nicht von selbst mit einem neuen Computer. Ein 
 **Erlauben** bedeutet Zustimmung zum Teilen. Ein Computer, auf dem Sie **Erlauben** drücken, wird sofort verbunden und teilt Text aus der Zwischenablage und Dateien nach den üblichen Schaltern vom ersten Moment an; der Hauptcomputer wartet nicht, bis der Zeiger auf ihn gewechselt ist. Das wird in der Konfiguration des Hauptcomputers gespeichert (`entered = true`). Das Weiterleiten von Tastatur und Maus und das Ziehen von Dateien zwischen Macs sind davon nicht betroffen.
 
 **Ignorieren** wird wie **Entfernen** in der Konfiguration gespeichert, sodass die Abfrage auch nach einem Neustart ausbleibt. **Suchen** oder erneut Hauptcomputer zu werden bringt sie zurück. Das Fenster des Hauptcomputers gibt keine Benachrichtigung, wenn es nicht zu sehen ist; eine wartende Abfrage kann also unbemerkt bleiben. Die Schritte stehen unter [Computer hinzufügen](/docs/adding-a-computer/).
+
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
 
 ## Wie ein Computer entscheidet, beizutreten
 

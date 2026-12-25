@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import { getCollection } from 'astro:content';
 import { LOCALES, absolute, contentPath, getLocale, type ContentRef, type Translator } from '../i18n';
 import type { Locale } from '../i18n/locales';
-import { anchorsFor, localizeHtml, writtenHeadings } from '../markdown/plugins.mjs';
-import { SECTIONS as SECTION_NAMES, contentDir } from './content-dir.mjs';
-import { MEDIA, SITE_URL, type MediaName } from './site';
+import { anchorsFor, localizeHtml, pictureSize, writtenHeadings } from '../markdown/plugins.mjs';
+import { SECTIONS as SECTION_NAMES, contentDir, mediaRegistry } from './content-dir.mjs';
+import { SITE_URL } from './site';
 
 export type Section = 'docs' | 'compare' | 'guides' | 'blog' | 'changelog';
 export const SECTIONS = SECTION_NAMES as Section[];
@@ -258,6 +258,42 @@ export interface RenderedArticle {
   toc: { text: string; anchor: string }[];
 }
 
+/** What the page needs of an entry of the registry content/media.json (media-contract.md, section 2). */
+interface PictureEntry {
+  name: string;
+  address: string;
+  kind: 'window' | 'drawing';
+  animated: boolean;
+  languages: 'all' | 'en-zh' | 'none';
+  scale: number;
+}
+
+/**
+ * What a page shows for the picture addresses of an article: the file of the
+ * page's language, its still for readers who asked for less motion, and the
+ * size on the page. The registry and the files are read for every page, so a
+ * change to them shows at once, in the development server too.
+ */
+function picturesFor(locale: Locale) {
+  const file = mediaRegistry(root, process.cwd());
+  const entries = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { pictures: PictureEntry[] }).pictures : [];
+  return (address: string) => {
+    const entry = entries.find((candidate) => candidate.address === address);
+    if (!entry) return null;
+    const set = { all: `.${locale.code}`, 'en-zh': `.${locale.media}`, none: '' }[entry.languages];
+    const src = `/media/${entry.name}${set}.webp`;
+    const size = pictureSize(join(process.cwd(), 'public', src));
+    return {
+      name: entry.name,
+      kind: entry.kind,
+      src,
+      still: entry.animated ? `/media/${entry.name}${set}.jpg` : null,
+      width: size && Math.round(size.width / entry.scale),
+      height: size && Math.round(size.height / entry.scale),
+    };
+  };
+}
+
 /** The HTML of an article in one language, with links, anchors and labels filled in. */
 export function renderArticle(article: Article, tr: Translator): RenderedArticle {
   const version = article.versions.get(tr.locale.code);
@@ -267,9 +303,8 @@ export function renderArticle(article: Article, tr: Translator): RenderedArticle
     anchors: article.anchors,
     sources: tr.plain('content.article.sources'),
     backLabel: (reference: string) => tr.plain('content.article.backToRef', { n: reference }),
-    // The rule of picture() in i18n/index.ts: a demo picture that exists per
-    // language is shown in the set of the page's language, the others as they are.
-    pictureSet: (name: string) => (name in MEDIA && MEDIA[name as MediaName].localized ? tr.locale.media : 'en'),
+    picture: picturesFor(tr.locale),
+    illustration: tr.plain('content.article.illustration'),
   });
   // The renderer puts the footnotes last, in a section of their own. Articles
   // contain no HTML of their own, so this text cannot occur anywhere else.

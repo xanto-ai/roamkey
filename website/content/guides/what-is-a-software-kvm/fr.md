@@ -16,6 +16,8 @@ Un KVM logiciel est un programme qui fait fonctionner un clavier et une souris s
 
 KVM signifie keyboard, video, mouse : clavier, vidéo, souris. Un commutateur KVM matériel est en général un boîtier posé sur le bureau. Un clavier, une souris et un écran y sont branchés, et des câbles partent du boîtier vers chaque ordinateur. Un bouton du boîtier, ou une combinaison de touches, choisit l’ordinateur auquel les trois sont reliés à cet instant. Les ordinateurs ne se connaissent pas entre eux, et il n’y a en général aucun programme à y installer.
 
+![Avec un commutateur KVM, une pression sur un bouton amène l’autre ordinateur sur l’écran partagé ; avec un KVM logiciel, les deux ordinateurs gardent chacun leur écran et le pointeur franchit le bord qui les sépare](/media/switch-box.webp)
+
 Un KVM logiciel emprunte le nom mais ne gère que deux des trois lettres. Il partage le clavier et la souris. Il ne transporte pas le signal vidéo.
 
 ## Comment fonctionne un KVM logiciel
@@ -27,7 +29,7 @@ RoamKey est un KVM logiciel ; il sert donc d’exemple ici.
 3. L’ordinateur principal lit ce que vous tapez et la façon dont vous déplacez la souris. Tant que le pointeur est sur un autre ordinateur, l’ordinateur principal envoie cette saisie à cet ordinateur par le réseau local, et RoamKey, là-bas, la rejoue.
 4. Vous indiquez à l’ordinateur principal où se trouvent les ordinateurs sur votre bureau en disposant des vignettes dans sa fenêtre. Là où deux vignettes partagent un bord, le pointeur passe d’un écran à l’autre.
 
-![Un pointeur quitte le Mac du milieu, entre dans l’ordinateur Windows à droite où du texte est saisi, puis repasse sur le MacBook à gauche, le tout avec un seul clavier et une seule souris](/media/hero.en.webp)
+![Un pointeur quitte le Mac du milieu, entre dans l’ordinateur Windows à droite où du texte est saisi, puis va jusqu’au MacBook à gauche, le tout avec un seul clavier et une seule souris](/media/hero.en.webp)
 
 Rien n’est basculé. Tous les écrans restent allumés, et le clavier suit le pointeur. Les étapes sont dans [Premiers pas](/docs/getting-started/).
 

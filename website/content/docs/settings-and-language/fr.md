@@ -15,12 +15,14 @@ Ouvrez les **Réglages** avec le bouton Réglages de la barre d’en-tête de la
 
 ## Les groupes dans les Réglages
 
+![Le groupe « Général » de la fenêtre « Réglages » : langue, nom d’hôte et port, empreinte du certificat et « Lancer à l’ouverture de session »](/media/window-general.en.webp)
+
 La longue page de réglages des versions précédentes est désormais la fenêtre **Réglages**. Tout y est encore, dans ces groupes :
 
 | Groupe | Contenu |
 | --- | --- |
 | État de la lecture et de l’exécution des saisies | Si la lecture et l’exécution des saisies sont activées, avec **Réactiver** |
-| Général | **Langue**, l’interrupteur d’activation, nom d’hôte et port, empreinte du certificat, **Lancer à l’ouverture de session** |
+| Général | **Langue**, nom d’hôte et port, empreinte du certificat, **Lancer à l’ouverture de session** |
 | Libération automatique (connexions sortantes) | Seuil de libération |
 | Connexions sortantes | **Ajouter** (par adresse IP), et une ligne par connexion avec ses propres options : partage du presse-papiers et des fichiers, Commande comme Contrôle, touche modificatrice de passage exigée, adresse de connexion |
 | Connexions entrantes | **Autoriser**, la liste des ordinateurs autorisés, **Demander avant de rejoindre un ordinateur principal** |

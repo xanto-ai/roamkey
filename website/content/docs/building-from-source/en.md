@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 To build RoamKey you need Rust, GTK 4 and libadwaita. Install the dependencies for your system, run `cargo build --release` in the source directory, and copy `target/release/roamkey` to a directory on your path. There is no Linux package and no installer for Intel Macs yet, so both are built this way.
 
+![The RoamKey window that the finished build opens: the name and address of the computer and the button Make This the Host](/media/window-home.en.webp)
+
 ## Install the dependencies
 
 First install [Rust](https://www.rust-lang.org/tools/install). The source code is on [GitHub](https://github.com/xanto-ai/roamkey). The installers for macOS and Windows include the dependencies; a build from source needs them installed first.

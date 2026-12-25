@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Install RoamKey on both computers and open it on both. On the one that has the keyboard and mouse, click **Make This the Host**. When the other computer appears, click **Allow**. Then push the pointer over the edge of the screen: it continues on the other computer, and the keyboard follows. RoamKey is free.
 
+![The pointer moves from a Mac to a Windows computer, text is typed there on the same keyboard, and the pointer goes back](/media/mac-windows.webp)
+
 ## What you need
 
 - A Mac with Apple silicon and macOS 15 or later. On an Intel Mac, RoamKey has to be built from source; see [Building from source](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Install RoamKey on both computers and open it on both. On the one that has the k
 2. Open it and drag RoamKey into Applications.
 3. Start RoamKey. The app is signed with a Developer ID and notarized by Apple.
 4. A **Set Up RoamKey** window lists two permissions, Accessibility and Input Monitoring, each with an **Open Settings** button. Allow them in System Settings. RoamKey restarts by itself when they are allowed. Accessibility alone is enough for RoamKey to work.
+
+![The setup window on a Mac with the two permissions RoamKey asks for, Accessibility and Input Monitoring, both not allowed yet](/media/window-permissions.en.webp)
 
 RoamKey runs in the menu bar and has no Dock icon. Use the menu bar item to open its window.
 
@@ -47,13 +51,15 @@ The host is the computer with the keyboard and mouse. Either the Mac or the Wind
 
 The other computer appears in the host window under **New computers found**. You do not type an address. Click **Allow**. The host connects to it and puts its tile on the canvas next to the tile of the host. From now on it connects by itself, and you are not asked again.
 
-![Clicking Make This the Host, then Allow on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
+![Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
 
 Only allow computers you recognize. A computer you allow receives your keyboard and mouse input and shares the clipboard and files with the host.
 
 ## Step 5: Put the tile on the correct side
 
 The first computer you allow lands on the right of the host. If the other computer stands on the left of your desk, drag its tile to the left of the host tile and let go. A dashed outline shows where it will land. The change works at once and is saved.
+
+![Dragging a computer's tile to another side on the canvas; a dashed outline shows where it will land](/media/arrange.en.webp)
 
 ## Step 6: Cross over
 

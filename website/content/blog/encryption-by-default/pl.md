@@ -21,6 +21,8 @@ Każdy komputer ma własny certyfikat, a odcisk certyfikatu to sposób, w jaki k
 
 Komputer, który dołączył do komputera głównego automatycznie, jest chroniony dokładnie tak samo jak ten, który skonfigurowano ręcznie. Dołączenie decyduje tylko o tym, jaki odcisk trafia na listę autoryzowanych komputerów. Szyfrowanie jest takie samo.
 
+![Naciśnięcia klawiszy i zawartość schowka przesyłane są między komputerem głównym a pozostałymi komputerami szyfrowanymi połączeniami w sieci lokalnej; żadna linia nie prowadzi do chmury na zewnątrz](/media/local-only.webp)
+
 ## Co jest publiczne w Twojej sieci
 
 Zanim dwa komputery się połączą, muszą się znaleźć. Każdy komputer ogłasza się w sieci lokalnej, a te ogłoszenia są publiczne i nieuwierzytelnione. Widzi je każde urządzenie w tej samej sieci i każde urządzenie może je wysłać.
@@ -32,6 +34,8 @@ Ogłoszenie zawiera nazwę i adresy komputera, jego system i rolę, odcisk jego 
 RoamKey konfiguruje się sam, bez wpisywania adresów. Dwie zasady ograniczają to, na co to pozwala.
 
 **Komputer główny nie łączy się z nowym komputerem sam.** Komputer, który ogłasza, że należy do Twojego komputera głównego, jest tylko wymieniony w sekcji **Znaleziono nowe komputery**. Dopóki nie klikniesz **Zezwól**, komputer główny nie łączy się z nim, nie wysyła mu danych z klawiatury i myszy, tekstu ze schowka ani powiadomień o plikach i nie pozwala mu zmieniać schowka komputera głównego.
+
+![Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
 
 **Sterowany komputer dołącza sam tylko w jednym przypadku.** Nigdy nie dołączył do żadnego komputera głównego i od uruchomienia RoamKey widział dokładnie jeden komputer główny. We wszystkich innych przypadkach pyta Cię albo nic nie robi. Komputer, który już należy do komputera głównego, nigdy nie pozwala, by sterował nim inny komputer główny, bez Twojej odpowiedzi na tym komputerze. Zmiana komputera głównego jest obsługiwana osobno: stary komputer główny ogłasza ją przez swoje zaszyfrowane połączenie, tylko komputerom, które do niego należą, a sterowany komputer idzie tylko za takim nowym komputerem głównym, który jest w zapisanym przez niego układzie.
 

@@ -29,6 +29,8 @@ Berikan `cli` sebagai argumen untuk mengakses antarmuka command line. Untuk mena
 roamkey cli help
 ```
 
+![Tiga perintah yang diketik di terminal: roamkey cli help, roamkey firewall, dan roamkey daemon](/media/terminal-commands.webp)
+
 Untuk informasi cara memakai perintah tertentu:
 
 ```sh

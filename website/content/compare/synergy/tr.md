@@ -13,6 +13,8 @@ Synergy, bilgisayarlar arasında tek klavye ve fareyi paylaşan ticari bir progr
 
 İsimle ilgili bir not: şirket birkaç yıl Symless olarak anıldı ve adını Temmuz 2026’da yeniden Synergy olarak değiştirdi[^about]. Web sitesi hâlâ symless.com adresindedir ve alt bilgisi Synergy App Ltd adını verir[^shome]. İndirme sayfası üçüncü ürünü “Synergy 4 Dragon Beta” olarak adlandırır[^sdownload].
 
+![RoamKey: Üç klavyeli ve üç fareli üç bilgisayar; setlerden ikisi masadan kalkar ve üç bilgisayar için biri yeter](/media/one-desk.webp)
+
 ## Yan yana
 
 | | RoamKey | Synergy |
@@ -49,6 +51,8 @@ RoamKey’in burada önem taşıyan sınırları da vardır. 0.19.0 sürümü il
 1. RoamKey’i klavye ve fareyi paylaşan her bilgisayara kurun. Yükleyiciler [indirme sayfasındadır](/download/); ayrıntılar [Kurulum](/docs/installation/) sayfasındadır.
 2. RoamKey’i her bilgisayarda açın ve klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Tanıdığınız her bilgisayarda **İzin ver** düğmesine tıklayın. [Başlarken](/docs/getting-started/) her adımı gösterir.
 3. Kutucukları masanıza uyana kadar sürükleyin.
+
+![RoamKey: “Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
 
 RoamKey lisans anahtarı ve hesap gerektirmez; bu yüzden kurulacak başka bir şey yoktur. Diğer programlarla karşılaştırmak için [yazılım KVM programlarına genel bakış](/compare/software-kvm-overview/) sayfasına bakın.
 

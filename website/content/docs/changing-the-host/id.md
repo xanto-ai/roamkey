@@ -22,6 +22,8 @@ Komputer utama yang lama memberi tahu komputer lain lewat koneksi terenkripsinya
 - Komputer dengan **Tanya sebelum bergabung dengan komputer utama** yang aktif akan bertanya: "Komputer utama telah menyerahkan kendali ke “…”. Gabung?", dengan nama komputer utama yang baru di antara tanda kutip.
 - Komputer yang saat itu offline mengikuti saat ia kembali.
 
+![Pertanyaan pada komputer yang dikendalikan setelah komputer utamanya menyerahkan kendali ke komputer lain, dengan tombol “Jangan gabung” dan “Gabung”](/media/window-handed-over.en.webp)
+
 ## Komputer mana yang dianggap sudah diizinkan
 
 Komputer yang sudah ada di susunan diperlakukan sebagai sudah diizinkan di komputer utama yang baru. Komputer itu tidak menampilkan "Menunggu izin Anda", langsung terhubung, dan menempati sel lamanya.
@@ -34,6 +36,8 @@ Saat komputer utama yang lama offline, tombol dinonaktifkan dan bertuliskan "Kom
 
 1. Tekan **Putuskan**.
 2. Tekan **Jadikan ini komputer utama**.
+
+![Jendela komputer yang dikendalikan yang komputer utamanya sedang offline](/media/window-host-offline.en.webp)
 
 Ini bukan serah terima, jadi komputer lain harus diizinkan lagi di komputer utama yang baru.
 

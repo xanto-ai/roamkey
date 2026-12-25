@@ -17,6 +17,8 @@ Abre RoamKey en cada equipo. En el equipo que tiene el teclado y el ratón, haz 
 
 Instala RoamKey en cada equipo; consulta [Instalar RoamKey](/docs/installation/). Los equipos deben estar en la misma red local. Usa RoamKey solo en una red de confianza; los motivos están en [Cómo cifra RoamKey la conexión](/docs/encryption/).
 
+![La ventana de RoamKey antes de conectar nada: el nombre y la dirección del equipo y el botón “Usar como equipo principal”](/media/window-home.en.webp)
+
 ## Configura el equipo principal y conecta los demás
 
 1. Abre RoamKey en cada equipo. Todos muestran la misma ventana pequeña: el nombre del equipo, su dirección en la red local, un botón **Usar como equipo principal** y la indicación "El equipo principal es el que tiene el teclado y el ratón". La línea de estado dice "Esperando al equipo principal…".
@@ -26,7 +28,7 @@ Instala RoamKey en cada equipo; consulta [Instalar RoamKey](/docs/installation/)
 5. Arrastra las fichas para que coincidan con la posición de los equipos sobre tu mesa.
 6. Lleva el puntero al borde de la pantalla por donde la ficha de un equipo toca la ficha de este equipo. El teclado y el ratón controlan ahora ese equipo. Puedes seguir: a una ficha más allá se llega cruzando, a su vez, el borde de ese equipo.
 
-![Clic en Usar como equipo principal y luego en Permitir en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
+![Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
 
 Los pasos 3 y 4 se describen con detalle en [Añadir un equipo](/docs/adding-a-computer/), y el paso 5 en [Organizar los equipos](/docs/arranging-computers/). Un equipo que ya pertenece a otro equipo principal, o que pregunta antes, se comporta de otra manera; consulta [Quién puede controlar un equipo](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Cada equipo está en uno, y solo uno, de tres estados.
 | En espera | La pantalla de inicio con **Usar como equipo principal** | No se comparte nada. Un equipo principal puede encontrar este equipo. |
 | Equipo principal | Una ventana más grande con la disposición (una ficha por equipo), debajo la sección **Equipos nuevos encontrados** para los equipos que esperan tu **Permitir**, **Buscar** y **Dejar de ser el equipo principal** | El teclado y el ratón están conectados aquí. Solo el teclado y el ratón del equipo principal pueden pasar a otros equipos. El equipo principal mantiene abierta una conexión con cada equipo activado, así que cada ficha indica si está conectado. Un equipo que aún no se ha permitido no está conectado. |
 | Controlado | "Conectado al equipo principal", el nombre del equipo principal, **Convertir este equipo en el principal** y **Desconectar** | Un equipo principal controla este equipo; se comparten el teclado, el ratón, el portapapeles y los archivos. El teclado y el ratón de este equipo solo actúan sobre este equipo. |
+
+![La ventana de un equipo controlado: conectado a su equipo principal, con los botones “Desconectar” y “Convertir este equipo en el principal”](/media/window-member.en.webp)
 
 Para pasar el papel de equipo principal a un equipo controlado, consulta [Convertir otro equipo en el principal](/docs/changing-the-host/).
 

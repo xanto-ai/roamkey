@@ -33,6 +33,8 @@ Un téléchargement de plus de 50 Mo affiche une notification quand il commence.
 
 La copie de fichiers et leur glissement au-delà du bord de l’écran dépendent de deux interrupteurs pour chaque paire d’ordinateurs : **Envoyer des fichiers** (`file_send`) et **Recevoir des fichiers** (`file_receive`). Ils sont indépendants des interrupteurs du texte du presse-papiers ; voir [Un interrupteur pour chaque sens](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Les quatre interrupteurs de partage d’une connexion dans la fenêtre « Réglages » : deux pour le presse-papiers et deux pour les fichiers, tous activés](/media/window-sharing.en.webp)
+
 Les fichiers suivent le même chemin que le texte. Cela inclut un ordinateur principal qui relaie entre deux ordinateurs contrôlés.
 
 ## Comment fonctionne le transfert
@@ -57,6 +59,8 @@ Si vous glissez des fichiers vers un ordinateur qui ne peut pas les recevoir, vo
 La copie et le glissement de fichiers sous Windows sont nouveaux et demandent davantage de tests. Attendez-vous à des aspérités, et [signalez ce que vous trouvez](https://github.com/xanto-ai/roamkey/issues).
 
 Sous Windows, sélectionnez des fichiers ou des dossiers dans l’Explorateur de fichiers ou sur le bureau, maintenez le bouton gauche et franchissez le bord d’écran configuré. Une petite icône avec le nom et le nombre suit le pointeur sur l’autre ordinateur. Relâchez au-dessus d’une fenêtre de l’Explorateur de fichiers ou du bureau et les fichiers y sont copiés. Appuyez sur Échap avant de relâcher pour annuler. Les fichiers sources restent où ils sont, et le presse-papiers n’est pas touché.
+
+![Entre deux Mac : un fichier est glissé depuis un dossier au-delà du bord de l’écran et déposé dans un dossier de l’autre ordinateur ; l’original reste en place](/media/drag-file.webp)
 
 Le glissement fonctionne dans les deux sens, entre Windows et macOS et entre deux ordinateurs Windows.
 

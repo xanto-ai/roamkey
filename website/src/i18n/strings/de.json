@@ -6,7 +6,8 @@
     "nav.faq",
     "download.table.version",
     "privacy.downloads.title",
-    "content.sections.blog.name"
+    "content.sections.blog.name",
+    "content.article.illustration"
   ],
   "meta": {
     "siteName": "RoamKey",
@@ -564,6 +565,7 @@
       "outdated": "Einige Informationen auf dieser Seite sind möglicherweise veraltet.",
       "sources": "Quellen",
       "backToRef": "Zurück zum Verweis {n}",
+      "illustration": "Illustration",
       "prev": "Vorherige Seite",
       "next": "Nächste Seite",
       "pager": "Vorherige und nächste Seite",

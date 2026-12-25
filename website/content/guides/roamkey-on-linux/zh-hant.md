@@ -25,6 +25,8 @@ related: [docs/os-support, docs/building-from-source, docs/command-line]
 
 三種系統的同一張表，在[系統支援](/docs/os-support/)中。
 
+![接在中間那台 Windows 電腦上的一組鍵盤和滑鼠，同時控制一台 Mac 筆記型電腦和一台 Linux 電腦；含 Linux 的多台排列尚未測試](/media/three-systems.webp)
+
 ## 在 Wayland 下
 
 支援這些桌面環境：
@@ -62,6 +64,8 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **登入時啟動。** 漫鍵會用 `~/.config/autostart/` 中的一個檔案，自己註冊為登入時啟動。從原始碼目錄的 `target` 目錄執行的那一份，絕不會被註冊。
 - **不開視窗。** `roamkey daemon` 會讓漫鍵在背景執行，例如當作 systemd 使用者服務。見[命令列](/docs/command-line/)。
 - **設定與記錄檔。** 設定檔是 `~/.config/roamkey/config.toml`，記錄檔在 `~/.local/state/roamkey/`。見[設定](/docs/configuration/)。
+
+![主控端視窗：中間是一台 Mac，周圍連著四台電腦，其中兩台是 Windows，一台是 Linux，另一台是 Mac](/media/window-cross.en.webp)
 
 ## 還不能用的部分
 

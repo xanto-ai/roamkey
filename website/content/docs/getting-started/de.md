@@ -17,6 +17,8 @@ related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control
 
 Installieren Sie RoamKey auf jedem Computer; siehe [RoamKey installieren](/docs/installation/). Die Computer müssen im selben lokalen Netzwerk sein. Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen; die Gründe stehen unter [So verschlüsselt RoamKey die Verbindung](/docs/encryption/).
 
+![Das RoamKey-Fenster, bevor etwas verbunden ist: der Name und die Adresse des Computers und die Schaltfläche „Als Hauptcomputer festlegen“](/media/window-home.en.webp)
+
 ## Den Hauptcomputer einrichten und die anderen Computer verbinden
 
 1. Öffnen Sie RoamKey auf jedem Computer. Jeder zeigt dasselbe kleine Fenster: den Namen des Computers, seine Adresse im lokalen Netzwerk, eine Schaltfläche **Als Hauptcomputer festlegen** und den Hinweis „Der Hauptcomputer ist der Computer mit Tastatur und Maus“. Die Statuszeile lautet „Warten auf einen Hauptcomputer…“.
@@ -26,7 +28,7 @@ Installieren Sie RoamKey auf jedem Computer; siehe [RoamKey installieren](/docs/
 5. Ziehen Sie die Kacheln so, dass sie dazu passen, wie die Computer auf Ihrem Schreibtisch stehen.
 6. Bewegen Sie den Zeiger über den Bildschirmrand, an dem die Kachel eines Computers die Kachel dieses Computers berührt. Tastatur und Maus steuern jetzt jenen Computer. Sie können weitermachen: Eine Kachel dahinter erreichen Sie, indem Sie wiederum den Rand jenes Computers überqueren.
 
-![Klick auf Als Hauptcomputer festlegen, dann auf Erlauben bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
+![Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
 
 Die Schritte 3 und 4 sind ausführlich unter [Computer hinzufügen](/docs/adding-a-computer/) beschrieben, Schritt 5 unter [Computer anordnen](/docs/arranging-computers/). Ein Computer, der bereits zu einem anderen Hauptcomputer gehört oder der zuerst fragt, verhält sich anders; siehe [Wer einen Computer steuern darf](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Jeder Computer befindet sich in genau einem von drei Zuständen.
 | Bereitschaft | Der Startbildschirm mit **Als Hauptcomputer festlegen** | Nichts wird geteilt. Der Computer kann von einem Hauptcomputer gefunden werden. |
 | Hauptcomputer | Ein größeres Fenster mit der Anordnungsfläche (eine Kachel pro Computer), darunter ein Abschnitt **Neue Computer gefunden** für Computer, die auf Ihr **Erlauben** warten, sowie **Suchen** und **Nicht mehr Hauptcomputer sein** | Tastatur und Maus sind hier angeschlossen. Nur Tastatur und Maus des Hauptcomputers können zu anderen Computern wechseln. Der Hauptcomputer hält zu jedem aktivierten Computer eine Verbindung offen, sodass jede Kachel zeigt, ob sie verbunden ist. Ein Computer, der noch nicht erlaubt wurde, ist nicht verbunden. |
 | Gesteuert | „Mit dem Hauptcomputer verbunden“, der Name des Hauptcomputers, **Selbst Hauptcomputer werden** und **Trennen** | Ein Hauptcomputer steuert diesen Computer; Tastatur, Maus, Zwischenablage und Dateien werden geteilt. Tastatur und Maus dieses Computers bedienen nur diesen Computer. |
+
+![Das Fenster eines gesteuerten Computers: mit seinem Hauptcomputer verbunden, mit den Schaltflächen „Trennen“ und „Selbst Hauptcomputer werden“](/media/window-member.en.webp)
 
 Wie Sie die Rolle des Hauptcomputers auf einen gesteuerten Computer übertragen, steht unter [Einen anderen Computer zum Hauptcomputer machen](/docs/changing-the-host/).
 

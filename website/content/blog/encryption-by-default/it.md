@@ -21,6 +21,8 @@ Ogni computer ha il proprio certificato, e l’impronta del certificato è il mo
 
 Un computer che si è unito automaticamente a un computer principale è protetto esattamente come uno che hai configurato a mano. L’unione decide solo quale impronta viene scritta nell’elenco dei computer autorizzati. La cifratura è la stessa.
 
+![Le sequenze di tasti e il contenuto degli appunti viaggiano tra il computer principale e gli altri computer su connessioni cifrate all’interno della rete locale; nessuna linea porta al cloud all’esterno](/media/local-only.webp)
+
 ## Cosa è pubblico sulla tua rete
 
 Prima che due computer si connettano, devono trovarsi. Ogni computer si annuncia sulla rete locale, e questi annunci sono pubblici e non autenticati. Qualsiasi dispositivo sulla stessa rete può vederli, e qualsiasi dispositivo può inviarne uno.
@@ -32,6 +34,8 @@ Un annuncio contiene il nome e gli indirizzi del computer, il suo sistema e il s
 RoamKey si configura da solo senza indirizzi digitati. Due regole limitano ciò che questo consente.
 
 **Il computer principale non si connette da solo a un nuovo computer.** Un computer che annuncia di appartenere al tuo computer principale è solo elencato sotto **Nuovi computer trovati**. Finché non fai clic su **Consenti**, il computer principale non si connette a lui, non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e non gli lascia modificare gli appunti del computer principale.
+
+![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
 
 **Un computer controllato si unisce da solo in un solo caso.** Non si è mai unito a un computer principale e ha visto esattamente un computer principale dall’avvio di RoamKey. In ogni altro caso ti chiede, oppure non fa nulla. Un computer che appartiene già a un computer principale non lascia mai che un altro computer principale lo controlli senza la tua risposta su quel computer. Un cambio di computer principale è gestito a parte: il vecchio computer principale lo annuncia sulla sua connessione cifrata, solo ai computer che gli appartengono, e un computer controllato segue solo un nuovo computer principale che è nella disposizione che ha salvato.
 

@@ -35,7 +35,10 @@
 //                "pausedReason" to "no topics left", prints the line for the
 //                maintainer and ends with status 3. Otherwise it prints the
 //                first pending topic of topics.json as one JSON object and
-//                ends with status 0; the topic is not changed.
+//                ends with status 0; the topic is not changed. A topic with
+//                "needsPicture" is passed over: the picture it needs does not
+//                exist yet. When only such topics are left, that switches the
+//                schedule off too ("the topics left need pictures").
 //   --auto       with or without --dry-run: while "enabled" is not true the
 //                script ends with status 3 before the check; nothing is built,
 //                uploaded, submitted or written. It does not apply to
@@ -48,8 +51,10 @@
 //                  - nothing else is uncommitted in website, docs/assets/tour
 //                    and docs/tour/wallpapers, besides the data files that the
 //                    scripts write
-//                  - no site file outside website/content was committed since the
-//                    last publication ("commit" in publish-log.jsonl)
+//                  - no site file outside website/content, and no change to the
+//                    registry of the pictures (website/content/media.json), was
+//                    committed since the last publication ("commit" in
+//                    publish-log.jsonl)
 //                The last two are about this repository: with a content directory
 //                of its own (a rehearsal) they are skipped.
 //   --record-rejected  must run while the files of the refused article are
@@ -97,9 +102,13 @@ export const PAUSED = 3;
 export const NOT_READY = 4;
 /** "pausedReason" when the last pending topic is used up (contract, section 10). */
 export const NO_TOPICS = 'no topics left';
+/** The same when pending topics are left, but each waits for a picture that has to be made first. */
+export const NO_PICTURES = 'the topics left need pictures';
 /** What the site is built from. A change in there goes online with the next publication. */
 const SITE_PATHS = ['website', 'docs/assets/tour', 'docs/tour/wallpapers'];
 const CONTENT = 'website/content';
+/** Unlike the other data files, this one decides how pages that are online look: which file, which size, which note under it. */
+const MEDIA_REGISTRY = `${CONTENT}/media.json`;
 /** The data files of the content directory that may differ from the last commit when an automatic run publishes. */
 const DATA_FILES = ['topics.json', 'published.json', 'publish-log.jsonl', 'schedule.json'].map((name) => `${CONTENT}/${name}`);
 /** At most this many paths are listed for one finding. */
@@ -271,7 +280,7 @@ export function automaticGate(dir) {
  * of topics.json, in the order of the file.
  * Returns { status: 0, topic }, or { status, line } when there is nothing to
  * write about. schedule.json is written in one case only: the schedule is on
- * and no pending topic is left, which switches it off.
+ * and no pending topic is left that has its pictures, which switches it off.
  */
 export function autoNext(dir) {
   const gate = automaticGate(dir);
@@ -284,10 +293,12 @@ export function autoNext(dir) {
     return { status: 1, line: `${shown(file)} cannot be read (${error.message}); nothing was changed` };
   }
   if (!Array.isArray(topics)) return { status: 1, line: `${shown(file)} must be a list; nothing was changed` };
-  const topic = topics.find((entry) => entry?.status === 'pending');
+  const pending = topics.filter((entry) => entry?.status === 'pending');
+  const topic = pending.find((entry) => !entry.needsPicture);
   if (topic) return { status: 0, topic };
-  writeJson(join(dir, 'schedule.json'), { ...gate.schedule, enabled: false, pausedReason: NO_TOPICS });
-  return { status: PAUSED, line: `automatic publishing is switched off, ${NO_TOPICS}: tell the maintainer (schedule.json, "pausedReason")` };
+  const reason = pending.length ? NO_PICTURES : NO_TOPICS;
+  writeJson(join(dir, 'schedule.json'), { ...gate.schedule, enabled: false, pausedReason: reason });
+  return { status: PAUSED, line: `automatic publishing is switched off, ${reason}: tell the maintainer (schedule.json, "pausedReason")` };
 }
 
 /**
@@ -311,8 +322,20 @@ export function rejectedArticle(ctx, state, id) {
 
 /** What git prints for these arguments in this repository, or null when it fails. It takes no lock: others may be working here. */
 function git(...args) {
-  const { status, stdout } = spawnSync('git', ['--no-optional-locks', ...args], { cwd: repo, encoding: 'utf8' });
+  return gitIn(repo, ...args);
+}
+function gitIn(cwd, ...args) {
+  const { status, stdout } = spawnSync('git', ['--no-optional-locks', ...args], { cwd, encoding: 'utf8' });
   return status === 0 ? stdout : null;
+}
+
+/** The site files that differ between a commit and HEAD, separated by NUL; null when git fails. Articles are not among them, the registry of the pictures is. */
+export function siteDiff(commit, cwd = repo) {
+  // Without renames both the old and the new name are listed. An excluded
+  // path cannot be included again, so the registry is asked about separately.
+  const diff = (...paths) => gitIn(cwd, 'diff', '--name-only', '-z', '--no-renames', commit, 'HEAD', '--', ...paths);
+  const parts = [diff(...SITE_PATHS, `:(exclude)${CONTENT}`), diff(MEDIA_REGISTRY)];
+  return parts.includes(null) ? null : parts.join('');
 }
 
 /** The paths, one per line, and how many more there are. */
@@ -398,7 +421,7 @@ export function publishedCommit(text) {
   return typeof commit === 'string' && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(commit) ? commit : null;
 }
 
-/** What was committed to the site since the last publication, as lines to print. `output` is that of "git diff --name-only -z", null when git failed. */
+/** What was committed to the site since the last publication, as lines to print. `output` is that of siteDiff(), null when git failed. */
 export function siteFindings(commit, output) {
   if (commit === null) return ['the last publication in publish-log.jsonl has no commit, so what changed in the site since then is unknown: publish by hand first'];
   if (output === null) return [`git cannot compare the last publication (commit ${commit}) with HEAD: publish by hand first`];
@@ -411,8 +434,7 @@ function repositoryFindings(logFile, ids) {
   const commit = publishedCommit(existsSync(logFile) ? readFileSync(logFile, 'utf8') : '');
   return [
     ...workingCopyFindings(git('status', '--porcelain', '-z', '--untracked-files=all', '--', ...SITE_PATHS), ids),
-    // Without renames both the old and the new name are listed.
-    ...siteFindings(commit, commit && git('diff', '--name-only', '-z', '--no-renames', commit, 'HEAD', '--', ...SITE_PATHS, `:(exclude)${CONTENT}`)),
+    ...siteFindings(commit, commit && siteDiff(commit)),
   ];
 }
 

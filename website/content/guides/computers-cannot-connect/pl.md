@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Sprawdź po kolei: RoamKey jest otwarty na każdym komputerze i dokładnie jeden z nich jest komputerem głównym; kliknięto **Zezwól** na komputerze głównym; wszystkie komputery są w tej samej sieci lokalnej; zapora przepuszcza RoamKey na porcie 4252. Jeśli sieć uniemożliwia urządzeniom widzenie się nawzajem, dodaj komputer po jego adresie IP.
 
+![Cztery rzeczy do sprawdzenia po kolei: RoamKey jest otwarty, komputer jest dozwolony, oba są w tej samej sieci, a zapora przepuszcza RoamKey](/media/check-connection.webp)
+
 ## Przeczytaj, co mówi okno
 
 Tekst w oknie RoamKey zwykle wskazuje, którego kroku brakuje.
@@ -33,9 +35,13 @@ Tekst w oknie RoamKey zwykle wskazuje, którego kroku brakuje.
 4. Na komputerze głównym kliknij **Wyszukaj**. Wyszukiwanie kończy się najpóźniej po 15 sekundach i podaje, co znalazło.
 5. Używaj tej samej wersji RoamKey na wszystkich komputerach.
 
+![Okno RoamKey, zanim cokolwiek zostanie połączone: nazwa i adres komputera oraz przycisk „Ustaw jako komputer główny”](/media/window-home.en.webp)
+
 ## Krok 2: Kliknij Zezwól na komputerze głównym
 
 Komputer główny nie łączy się z nowym komputerem sam. Komputer jest wymieniony w sekcji **Znaleziono nowe komputery**, z przyciskami **Zezwól** i **Ignoruj**. Dopóki nie klikniesz **Zezwól**, nie jest połączony.
+
+![Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
 
 - Pytanie nie wysyła powiadomienia. Jeśli okno komputera głównego jest zamknięte, otwórz je i sprawdź.
 - Jeśli kliknięto **Ignoruj** albo wybrano **Usuń** na kafelku, komputer nie wraca sam. Kliknij **Wyszukaj**; pytanie pojawi się znowu i będzie można zezwolić.
@@ -49,6 +55,8 @@ Automatyczne wykrywanie działa w obrębie jednej sieci lokalnej.
 - Upewnij się, że wszystkie komputery są w tej samej sieci.
 - Niektóre sieci uniemożliwiają urządzeniom widzenie się nawzajem, na przykład część sieci Wi-Fi dla gości. Wykrywanie tam nie zadziała. Przejdź do kroku 5.
 - Wykrywanie używa mDNS, czyli odmiany multicastu. W **Ustawieniach**, w sekcji Wykrywanie w sieci, opcja **Wykrywanie przez mDNS** musi być włączona na każdym komputerze. Jeśli coś w sieci blokuje multicast, przejdź do kroku 5.
+
+![Okno komputera głównego, gdy wyszukiwanie nie znalazło żadnego innego komputera, z rzeczami do sprawdzenia i odnośnikiem do dodania komputera przez adres IP](/media/window-not-found.en.webp)
 
 ## Krok 4: Zapora przepuszcza RoamKey
 

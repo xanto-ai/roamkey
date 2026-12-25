@@ -17,6 +17,8 @@ Hãy mở RoamKey trên mọi máy tính. Trên máy có bàn phím và chuột,
 
 Cài RoamKey trên mọi máy tính; xem [Cài đặt RoamKey](/docs/installation/). Các máy tính phải ở cùng một mạng cục bộ. Chỉ dùng RoamKey trên mạng mà bạn tin tưởng; lý do có trong [RoamKey mã hóa kết nối như thế nào](/docs/encryption/).
 
+![Cửa sổ RoamKey khi chưa kết nối gì: tên và địa chỉ của máy tính này, cùng nút “Đặt làm máy tính chính”](/media/window-home.en.webp)
+
 ## Thiết lập máy tính chính và kết nối các máy còn lại
 
 1. Mở RoamKey trên mọi máy tính. Mỗi máy hiện cùng một cửa sổ nhỏ: tên máy, địa chỉ của máy trong mạng cục bộ, nút **Đặt làm máy tính chính** và dòng gợi ý “Máy tính chính là máy tính có bàn phím và chuột”. Dòng trạng thái ghi “Đang chờ máy tính chính…”.
@@ -26,7 +28,7 @@ Cài RoamKey trên mọi máy tính; xem [Cài đặt RoamKey](/docs/installatio
 5. Kéo các ô sao cho khớp với cách các máy tính được đặt trên bàn của bạn.
 6. Di chuyển con trỏ qua cạnh màn hình, nơi ô của một máy tính chạm vào ô của máy này. Lúc này bàn phím và chuột điều khiển máy tính đó. Bạn có thể đi tiếp: muốn tới một ô nằm xa hơn thì vượt qua cạnh của chính máy đó.
 
-![Bấm Đặt làm máy tính chính, rồi bấm Cho phép trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
+![Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
 
 Bước 3 và 4 được mô tả chi tiết trong [Thêm một máy tính](/docs/adding-a-computer/), bước 5 trong [Sắp xếp các máy tính](/docs/arranging-computers/). Một máy tính đã thuộc về máy tính chính khác, hoặc máy hỏi trước, sẽ hoạt động khác; xem [Ai được điều khiển một máy tính](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Mỗi máy tính luôn ở đúng một trong ba trạng thái.
 | Chờ | Màn hình chính có nút **Đặt làm máy tính chính** | Chưa chia sẻ gì cả. Máy tính chính có thể tìm thấy máy này. |
 | Máy tính chính | Cửa sổ lớn hơn với khung sắp xếp (mỗi máy tính một ô), bên dưới là mục **Tìm thấy máy tính mới** cho các máy đang chờ bạn bấm **Cho phép**, cùng **Tìm** và **Thôi làm máy tính chính** | Bàn phím và chuột được gắn vào máy này. Chỉ bàn phím và chuột của máy tính chính mới chuyển sang được các máy tính khác. Máy tính chính giữ kết nối mở tới mọi máy tính đang bật, nên mỗi ô cho biết máy đó có đang kết nối hay không. Máy tính chưa được cho phép thì không được kết nối. |
 | Được điều khiển | “Đã kết nối với máy tính chính”, tên máy tính chính, **Tiếp quản làm máy tính chính** và **Ngắt kết nối** | Một máy tính chính đang điều khiển máy này; bàn phím, chuột, bảng nhớ tạm và tệp được chia sẻ. Bàn phím và chuột của chính máy này chỉ điều khiển máy này. |
+
+![Cửa sổ của một máy tính được điều khiển: đã kết nối với máy tính chính, có các nút “Ngắt kết nối” và “Tiếp quản làm máy tính chính”](/media/window-member.en.webp)
 
 Để chuyển vai trò máy tính chính sang một máy đang được điều khiển, xem [Đổi máy tính chính](/docs/changing-the-host/).
 

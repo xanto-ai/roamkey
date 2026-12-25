@@ -29,6 +29,8 @@ Jede Sprache hat eine Übersetzung, regionale Varianten teilen sie sich daher:
 
 Wenn Sie selbst wählen möchten, öffnen Sie die **Einstellungen**, gehen Sie zu Allgemein und ändern Sie **Sprache**. Die Oberfläche wechselt sofort, ohne Neustart, und die Wahl wird gemerkt. Mitteilungen von RoamKey verwenden dieselbe Sprache. Die Ausgabe der Befehlszeile und das Protokoll bleiben auf Englisch.
 
+![Die Gruppe „Allgemein“ im Fenster „Einstellungen“: Sprache, Hostname und Port, Fingerabdruck des Zertifikats und „Beim Anmelden starten“](/media/window-general.en.webp)
+
 Arabisch wird von rechts nach links angezeigt. Die Anordnungsfläche wird nicht gespiegelt: Ein Computer rechts von Ihrem Schreibtisch wird weiterhin rechts gezeichnet.
 
 ## Wie die Website wählt

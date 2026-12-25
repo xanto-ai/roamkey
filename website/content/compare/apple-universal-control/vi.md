@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/logitech-flow, guides/share-key
 
 Universal Control là một thiết lập có sẵn trong macOS và iPadOS. Với nó, bàn phím, chuột hoặc bàn di chuột của một máy Mac điều khiển tối đa hai máy Mac hoặc iPad ở gần đã đăng nhập cùng một Apple Account[^uc]. RoamKey là một chương trình riêng nối các máy Mac với máy tính Windows và Linux và không cần tài khoản. Universal Control dành cho những người chỉ có máy Mac và iPad. RoamKey dành cho những bàn làm việc nơi một máy Mac đặt cạnh một PC Windows hoặc một máy tính Linux, hoặc nơi các máy Mac thuộc các tài khoản khác nhau.
 
+![RoamKey: Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Universal Control |
@@ -39,6 +41,8 @@ Universal Control là một thiết lập có sẵn trong macOS và iPadOS. Vớ
 - **Bạn có hơn ba máy tính.** RoamKey không giới hạn số máy tính. Bạn đặt chúng lên một khung sắp xếp, ở phía nào cũng được, và con trỏ có thể đi qua nhiều máy liên tiếp.
 - **Bạn không muốn phụ thuộc vào Bluetooth.** Universal Control cần Bluetooth, Wi-Fi và Handoff được bật, với các thiết bị cách nhau trong vòng 10 mét[^uc]. RoamKey hoạt động trên mọi mạng cục bộ, có dây hay Wi-Fi.
 - **Bạn dùng bàn phím Mac với Windows.** Khi **Dùng Command làm Control** được bật cho một máy tính Windows hoặc Linux, Command+C, V, A và Z đến đó thành Ctrl+C, V, A và Z.
+
+![RoamKey: Cửa sổ của máy tính chính với một chiếc Mac ở giữa và bốn máy tính đã kết nối xung quanh: hai máy chạy Windows, một máy chạy Linux và một chiếc Mac nữa](/media/window-cross.en.webp)
 
 RoamKey có giới hạn riêng: văn bản bảng nhớ tạm dừng ở 4 KiB mỗi lần sao chép, hình ảnh không được đồng bộ, và ứng dụng phải được cài trên mọi máy tính.
 

@@ -33,6 +33,8 @@ Una descarga de más de 50 MB muestra una notificación al empezar. Los fallos t
 
 Copiar archivos y arrastrarlos por el borde de la pantalla dependen de dos interruptores por cada pareja de equipos: **Enviar archivos** (`file_send`) y **Recibir archivos** (`file_receive`). Son independientes de los interruptores del texto del portapapeles; consulta [Un interruptor para cada dirección](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Los cuatro interruptores de uso compartido de una conexión en la ventana “Configuración”: dos para el portapapeles y dos para los archivos, todos activados](/media/window-sharing.en.webp)
+
 Los archivos siguen la misma ruta que el texto. Esto incluye un equipo principal que hace de relé entre dos equipos controlados.
 
 ## Cómo funciona la transferencia
@@ -57,6 +59,8 @@ Si arrastras archivos hacia un equipo que no puede recibirlos, recibes una notif
 Copiar y arrastrar archivos en Windows es nuevo y necesita más pruebas. Espera algunos fallos y, por favor, [cuéntanos lo que encuentres](https://github.com/xanto-ai/roamkey/issues).
 
 En Windows, selecciona archivos o carpetas en el Explorador de archivos o en el escritorio, mantén presionado el botón izquierdo y cruza el borde de pantalla configurado. Un icono pequeño con el nombre y el número de archivos sigue al puntero en el otro equipo. Suelta sobre una ventana del Explorador de archivos o sobre el escritorio y los archivos se copian allí. Presiona Esc antes de soltar para cancelar. Los archivos de origen se quedan donde estaban y el portapapeles no se toca.
+
+![Entre dos Mac: un archivo se arrastra desde una carpeta más allá del borde de la pantalla y se suelta en una carpeta del otro equipo; el original se queda donde estaba](/media/drag-file.webp)
 
 El arrastre funciona en ambos sentidos, entre Windows y macOS y entre dos equipos con Windows.
 

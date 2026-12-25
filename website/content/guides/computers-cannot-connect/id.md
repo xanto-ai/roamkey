@@ -12,6 +12,8 @@ related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 
 Periksa hal-hal ini secara berurutan: RoamKey terbuka di setiap komputer dan tepat satu di antaranya adalah komputer utama; Anda sudah mengklik **Izinkan** di komputer utama; semua komputer berada di jaringan lokal yang sama; firewall mengizinkan RoamKey lewat di port 4252. Jika jaringan mencegah perangkat saling melihat, tambahkan komputer lewat alamat IP-nya.
 
+![Empat hal yang diperiksa satu per satu: RoamKey terbuka, komputer sudah diizinkan, keduanya berada di jaringan yang sama, dan firewall membiarkan RoamKey lewat](/media/check-connection.webp)
+
 ## Baca apa yang tertulis di jendela
 
 Teks di jendela RoamKey biasanya memberi tahu langkah mana yang terlewat.
@@ -33,9 +35,13 @@ Teks di jendela RoamKey biasanya memberi tahu langkah mana yang terlewat.
 4. Di komputer utama, klik **Temukan**. Pencarian berakhir paling lama setelah 15 detik lalu menyebutkan apa yang ditemukannya.
 5. Gunakan RoamKey versi yang sama di semua komputer.
 
+![Jendela RoamKey sebelum ada yang terhubung: nama dan alamat komputer, serta tombol “Jadikan ini komputer utama”](/media/window-home.en.webp)
+
 ## Langkah 2: Klik Izinkan di komputer utama
 
 Komputer utama tidak terhubung ke komputer baru dengan sendirinya. Komputer itu dicantumkan di bawah **Komputer baru ditemukan**, dengan tombol **Izinkan** dan **Abaikan**. Sampai Anda mengklik **Izinkan**, komputer itu tidak terhubung.
+
+![Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
 
 - Permintaan tidak memberi notifikasi. Jika jendela komputer utama tertutup, buka dan lihat.
 - Jika Anda mengklik **Abaikan**, atau memilih **Hapus** pada sebuah ubin, komputer itu tidak kembali sendiri. Klik **Temukan**; permintaan muncul lagi, dan Anda dapat mengizinkannya.
@@ -49,6 +55,8 @@ Penemuan otomatis bekerja di dalam satu jaringan lokal.
 - Pastikan semua komputer berada di jaringan yang sama.
 - Sebagian jaringan mencegah perangkat saling melihat, misalnya sebagian Wi-Fi tamu. Penemuan tidak dapat bekerja di sana. Lanjut ke langkah 5.
 - Penemuan memakai mDNS, yaitu salah satu bentuk multicast. Di **Pengaturan**, di bawah Penemuan jaringan, **Penemuan mDNS** harus aktif, di setiap komputer. Jika ada sesuatu di jaringan yang memblokir multicast, lanjut ke langkah 5.
+
+![Jendela komputer utama saat pencarian tidak menemukan komputer lain, berisi hal-hal yang perlu diperiksa dan tautan untuk menambahkan komputer lewat alamat IP](/media/window-not-found.en.webp)
 
 ## Langkah 4: Firewall mengizinkan RoamKey lewat
 

@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Ein neuer Computer erscheint auf dem Hauptcomputer unter **Neue Computer gefunden**. Klicken Sie auf **Erlauben**, um ihn zu verbinden, oder auf **Ignorieren**, um ihn auszulassen. Fehlt ein Computer, drücken Sie **Suchen**, um erneut zu suchen. Findet die Suche ihn nicht, fügen Sie ihn in den **Einstellungen** per IP-Adresse hinzu.
 
+![Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
+
 ## Neuen Computer erlauben oder ignorieren
 
 Ein Computer, der auf diesem Hauptcomputer noch nie erlaubt wurde und „Ich gehöre zu dir“ meldet, wird nicht verbunden. Er steht im Fenster des Hauptcomputers im Abschnitt **Neue Computer gefunden**. Der Abschnitt erklärt: „Sobald Sie einen Computer erlauben, erhält er Ihre Tastatur- und Mauseingaben und teilt die Zwischenablage und Dateien mit diesem Computer. Erlauben Sie nur Computer, die Sie kennen.“ Jede Zeile zeigt Name und Adresse des Computers und zwei Schaltflächen.
@@ -22,6 +24,8 @@ Ein Computer, der auf diesem Hauptcomputer noch nie erlaubt wurde und „Ich geh
 
 Mehrere Computer können gleichzeitig warten, und jeder wird für sich erlaubt oder ignoriert. Für **Erlauben** und **Ignorieren** gibt es keine Entsprechung in der Befehlszeile.
 
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
+
 ## Bevor Sie auf Erlauben klicken
 
 Solange Sie **Erlauben** nicht gedrückt haben, verbindet sich der Hauptcomputer nicht mit dem Computer und gibt ihm keinen Platz in der Anordnung. Er sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise, und er ignoriert jede Änderung der Zwischenablage, die dieser Computer versucht.
@@ -29,6 +33,8 @@ Solange Sie **Erlauben** nicht gedrückt haben, verbindet sich der Hauptcomputer
 Die Abfrage bleibt, bis Sie handeln; sie läuft nicht ab. Sie verschwindet, wenn der Computer das Netzwerk verlässt (etwa zehn Sekunden nachdem seine Ankündigungen aufhören), und kommt wieder, wenn der Computer noch wartet. Ein Fenster des Hauptcomputers, das nicht zu sehen ist, springt nicht auf und sendet keine Benachrichtigung; die Abfrage ist da, wenn Sie das Fenster öffnen. Wenn Sie nicht mehr Hauptcomputer sind, werden alle Abfragen gelöscht. Ignorierte Computer bleiben bis zum nächsten **Suchen** ignoriert.
 
 Auf dem Computer, der erlaubt werden soll und diesem Hauptcomputer bereits beigetreten ist, steht im Fenster „Warten auf die Verbindung des Hauptcomputers“. Darunter steht eine Zeile mit dem Namen des Hauptcomputers zwischen den Anführungszeichen: „Falls ‚…‘ eine Rückfrage anzeigt, klicken Sie dort auf ‚Erlauben‘“. Derselbe Text erscheint auch, wenn der Hauptcomputer noch keine Verbindung aufgebaut hat. Er bedeutet also nicht immer, dass eine Abfrage wartet.
+
+![Das Fenster eines Computers, der einen Hauptcomputer gewählt hat und wartet, bis dort auf „Erlauben“ geklickt wird](/media/window-member-waiting.en.webp)
 
 ## Computer, bei denen nicht nachgefragt wird
 
@@ -58,6 +64,8 @@ RoamKey zeigt „Keine anderen Computer gefunden“ mit drei Dingen zum Prüfen:
 - Stellen Sie sicher, dass sie im selben Netzwerk sind wie dieser Computer.
 - Stellen Sie sicher, dass RoamKey auf ihnen geöffnet ist.
 - Sie können auch einen per IP-Adresse hinzufügen.
+
+![Das Fenster des Hauptcomputers, wenn die Suche keinen weiteren Computer gefunden hat, mit Punkten zum Überprüfen und einem Link zum Hinzufügen per IP-Adresse](/media/window-not-found.en.webp)
 
 Prüfen Sie außerdem, ob **mDNS-Erkennung** in den **Einstellungen** (Netzwerkerkennung) auf jedem Computer aktiviert ist und ob nichts Multicast im lokalen Netzwerk blockiert. Auch die Firewall jedes Computers muss RoamKey durchlassen; siehe [Firewall und Ports](/docs/command-line/#firewall-and-ports).
 

@@ -12,6 +12,8 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 RoamKey, Deskflow[^dreadme] en Lan Mouse[^lmreadme] zijn gratis, open source en draaien zowel op macOS als op Windows. ShareMouse heeft voor dit paar ook een gratis uitgave voor persoonlijk gebruik, zonder gedeeld klembord[^smshop]. RoamKey kopieert platte tekst en bestanden tussen de twee computers; het installatieprogramma voor de Mac vereist Apple silicon en macOS 15 of hoger. Deskflow deelt het klembord ook en ondersteunt eveneens Macs met Intel[^dreadme]. Lan Mouse deelt het klembord nog niet[^lmreadme].
 
+![RoamKey: De aanwijzer gaat van een Mac naar een Windows-computer, daar wordt met hetzelfde toetsenbord tekst getypt, en de aanwijzer gaat terug](/media/mac-windows.webp)
+
 ## De gratis programma’s voor dit paar
 
 De tabel kijkt alleen naar wat telt bij één Mac en één Windows-pc op hetzelfde bureau. “Niet geverifieerd” betekent dat de pagina’s die we op 2026-12-24 hebben gelezen de vraag niet beantwoordden.
@@ -47,6 +49,8 @@ Je kunt deze vier namen in dezelfde zoekopdracht tegenkomen. Elk doet zijn eigen
 RoamKey is ons eigen programma. Het is een aangepaste versie van Mousehop, dat zelf een fork van lan-mouse is[^rk]. Dit zijn de beperkingen voor dit paar. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd. Het werkt zichzelf niet bij: je downloadt elke nieuwe versie. Versie 0.19.0 van 2026-12-22 is de eerste openbare uitgave, dus het heeft een veel kortere geschiedenis dan Deskflow, dat teruggaat tot 2001[^dreadme].
 
 Daar staat tegenover dat er weinig in te stellen is. Je opent het op beide computers, kiest de computer met het toetsenbord en de muis als host en klikt voor de andere op **Toestaan**. Normaal hoef je geen adressen in te typen, en er is geen account en geen betaalde variant.
+
+![RoamKey: Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
 
 [Een toetsenbord en muis delen tussen een Mac en een Windows-pc](/guides/share-keyboard-and-mouse-between-mac-and-windows/) loopt de stappen door, inclusief de rechten waar macOS om vraagt. De installatieprogramma’s staan op de [downloadpagina](/download/).
 

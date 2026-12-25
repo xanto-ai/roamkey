@@ -15,6 +15,8 @@ RoamKey ve Lan Mouse kökleri paylaşır: RoamKey, kendisi de lan-mouse çatalı
 
 İkisi de GPL, sürüm 3 altında özgür yazılımdır[^lmlicense]. İkisi de klavye ve fare girdisini DTLS ile şifreler ve Lan Mouse README’si RoamKey rehberiyle aynı notu taşır: zamanlama yan kanal saldırılarına karşı şu anda herhangi bir önlem yoktur[^lmreadme]. İkisi de aynı Linux masaüstlerini listeler ve ikisinde de X11 altındaki bir Linux bilgisayar yalnızca alan uçta olabilir[^lmreadme]. İkisinin de bir komut satırı arayüzü ve bir arka plan modu vardır[^lmreadme].
 
+![RoamKey: İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
+
 ## Yan yana
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ RoamKey ve Lan Mouse kökleri paylaşır: RoamKey, kendisi de lan-mouse çatalı
 - **Bir Mac kullanıyorsunuz.** macOS için RoamKey uygulaması bir Developer ID ile imzalıdır ve Apple tarafından noter onayından geçirilmiştir. Lan Mouse README’si macOS uygulamasının noter onayından geçirilmediğini söyler[^lmreadme].
 - **Arayüzü kendi dilinizde istiyorsunuz.** RoamKey 18 dilde gelir ve aralarında yeniden başlatmadan geçiş yapar.
 
+![RoamKey: Mac’te kopyalanan metin, bir Windows bilgisayardaki pencereye yapıştırılıyor](/media/clipboard.en.webp)
+
 ## Nasıl geçilir
 
 RoamKey lan-mouse’a bağlanamaz; bu yüzden tüm bilgisayarlar aynı anda değişir[^roamkey].
 
 1. RoamKey’i tüm bilgisayarlara kurun: yükleyiciler [indirme sayfasındadır](/download/) ve Linux için [Kaynaktan derleme](/docs/building-from-source/) sayfasına bakın.
 2. Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine, ardından diğerlerinin her birinde **İzin ver** düğmesine tıklayın; bkz. [Başlarken](/docs/getting-started/).
+
+![RoamKey: Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
 
 RoamKey kendi bağlantı noktasını kullanır, varsayılan olarak 4252: girdi için UDP ve dosyalar için aynı numara TCP üzerinden. Elle bir kural oluşturduysanız güvenlik duvarı kuralını denetleyin. [RoamKey Linux’ta](/guides/roamkey-on-linux/) Linux’u daha ayrıntılı kapsar ve [genel bakışta](/compare/software-kvm-overview/) diğer programlar vardır.
 

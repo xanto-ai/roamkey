@@ -22,6 +22,8 @@ L’ancien ordinateur principal prévient les autres ordinateurs par ses connexi
 - Un ordinateur pour lequel **Demander avant de rejoindre un ordinateur principal** est activé pose la question à la place : « L’ordinateur principal a passé la main à « … ». Le rejoindre ? », avec le nom du nouvel ordinateur principal entre guillemets.
 - Un ordinateur qui était hors ligne à ce moment-là suit quand il revient.
 
+![La question affichée sur un ordinateur contrôlé après que son ordinateur principal a passé la main à un autre, avec les boutons « Ne pas rejoindre » et « Rejoindre »](/media/window-handed-over.en.webp)
+
 ## Quels ordinateurs comptent comme autorisés
 
 Les ordinateurs qui figuraient déjà dans la disposition sont traités comme autorisés sur le nouvel ordinateur principal. Ils n’affichent pas « Attend votre autorisation », se connectent aussitôt et reprennent leurs anciennes cellules.
@@ -34,6 +36,8 @@ Quand l’ancien ordinateur principal est hors ligne, le bouton est désactivé 
 
 1. Cliquez sur **Déconnecter**.
 2. Cliquez sur **Devenir l’ordinateur principal**.
+
+![La fenêtre d’un ordinateur contrôlé dont l’ordinateur principal est hors ligne](/media/window-host-offline.en.webp)
 
 Ce n’est pas un transfert : les autres ordinateurs doivent donc être autorisés de nouveau sur le nouvel ordinateur principal.
 

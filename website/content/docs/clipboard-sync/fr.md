@@ -33,6 +33,8 @@ Chaque sens est contrôlé séparément, et les deux extrémités doivent l’au
 
 Avec `clipboard_send` activée, ce que vous copiez sur cet ordinateur va vers cet autre ordinateur. Avec `clipboard_receive` activée, le texte du presse-papiers de cet autre ordinateur est appliqué au presse-papiers de cet ordinateur.
 
+![Chaque sens du presse-papiers a son propre interrupteur : si l’un d’eux est désactivé, les copies s’arrêtent dans ce sens et continuent d’arriver dans l’autre](/media/clipboard-direction.webp)
+
 Les fichiers ont leur propre paire d’interrupteurs, `file_send` et `file_receive`, aux mêmes deux endroits. Le texte est jugé d’après les clés `clipboard_*` et les fichiers d’après les clés `file_*` : désactiver les fichiers laisse donc la synchronisation du texte active, et inversement. Les deux extrémités sont vérifiées dans chaque sens.
 
 Dans un `config.toml` écrit à la main, une clé de presse-papiers absente compte comme désactivée, et une clé de fichiers absente suit la clé de presse-papiers. Les valeurs par défaut des nouvelles connexions sont dans [Réglages de partage par défaut](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Le contrôleur applique le texte et le transmet à ses autres ordinateurs de pre
 Une liste d’exclusion désigne les applications dont le contenu du presse-papiers ne doit jamais être transmis, comme les gestionnaires de mots de passe, les éditeurs sensibles ou Messages d’Apple. RoamKey vérifie l’application qui est au premier plan au moment de la copie.
 
 Dans la fenêtre des réglages, ouvrez **Confidentialité du presse-papiers → Gérer**. Vous y trouvez un sélecteur avec recherche des applications ouvertes sur cet ordinateur, avec nom et icône, et la liste des applications actuellement exclues, chacune retirable d’un clic.
+
+![La fenêtre « Confidentialité du presse-papiers » avec deux applications exclues et un sélecteur pour en ajouter une autre](/media/window-clipboard-privacy.en.webp)
 
 Dans `config.toml`, la liste est `clipboard_suppress_apps`, avec un emplacement par système :
 

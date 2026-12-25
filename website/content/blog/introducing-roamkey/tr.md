@@ -17,7 +17,7 @@ RoamKey bir yazılım KVM’dir. Masanızdaki bilgisayarlar arasında tek klavye
 
 Bir masada iki veya daha fazla bilgisayarla, örneğin bir Mac ve bir Windows PC ile çalışanlar içindir. Terim size yeniyse [Yazılım KVM nedir?](/guides/what-is-a-software-kvm/) yazısını okuyun.
 
-![Bir imleç ortadaki Mac’ten çıkar, sağdaki Windows bilgisayara girer ve orada metin yazılır, ardından soldaki MacBook’a geri geçer; hepsi tek klavye ve fareyle](/media/hero.en.webp)
+![Bir imleç ortadaki Mac’ten çıkar, sağdaki Windows bilgisayara girer ve orada metin yazılır, ardından soldaki MacBook’a kadar ilerler; hepsi tek klavye ve fareyle](/media/hero.en.webp)
 
 ## Ücretsiz ve tamamı
 
@@ -39,6 +39,8 @@ Daha önce Mousehop kullandıysanız RoamKey ilk açılışında ayarlarını ve
 - **Şifreleme.** Klavye ve fare girdisi DTLS ile, dosyalar TLS ile iletilir. Bkz. [Varsayılan olarak şifreleme](/blog/encryption-by-default/).
 - **18 dil.** Arayüzün tamamı. Bkz. [RoamKey 18 dilde](/blog/eighteen-languages/).
 - **İmzalı yükleyiciler.** Apple silicon’lı macOS için, macOS 15 veya üzeri, ve 64 bit Windows 10 veya üzeri için. macOS uygulaması Apple tarafından noter onayından geçirilmiştir. Linux’ta RoamKey kaynaktan derlenir.
+
+![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
 
 Bu sürümün tam listesi [değişiklik günlüğü sayfasındadır](/changelog/0-19-0/).
 

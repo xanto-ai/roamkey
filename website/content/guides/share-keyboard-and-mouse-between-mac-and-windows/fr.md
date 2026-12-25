@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Installez RoamKey sur les deux ordinateurs et ouvrez-le sur les deux. Sur celui qui a le clavier et la souris, cliquez sur **Devenir l’ordinateur principal**. Quand l’autre ordinateur apparaît, cliquez sur **Autoriser**. Poussez ensuite le pointeur au-delà du bord de l’écran : il continue sur l’autre ordinateur, et le clavier suit. RoamKey est gratuit.
 
+![Le pointeur passe d’un Mac à un ordinateur Windows, du texte y est saisi avec le même clavier, puis le pointeur revient](/media/mac-windows.webp)
+
 ## Ce qu’il vous faut
 
 - Un Mac avec Apple silicon et macOS 15 ou ultérieur. Sur un Mac Intel, RoamKey doit être compilé depuis les sources ; voir [Compiler depuis les sources](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Installez RoamKey sur les deux ordinateurs et ouvrez-le sur les deux. Sur celui 
 2. Ouvrez-le et faites glisser RoamKey dans Applications.
 3. Lancez RoamKey. L’application est signée avec un Developer ID et notarisée par Apple.
 4. Une fenêtre **Configurer RoamKey** liste deux autorisations, Accessibilité et Surveillance de l’entrée, chacune avec un bouton **Ouvrir Réglages Système**. Autorisez-les dans les Réglages Système. RoamKey redémarre de lui-même quand elles sont autorisées. Accessibilité seule suffit au fonctionnement de RoamKey.
+
+![La fenêtre de configuration sur un Mac avec les deux autorisations que RoamKey demande, « Accessibilité » et « Surveillance de l’entrée », toutes deux encore non autorisées](/media/window-permissions.en.webp)
 
 RoamKey fonctionne dans la barre des menus et n’a pas d’icône dans le Dock. Utilisez l’élément de la barre des menus pour ouvrir sa fenêtre.
 
@@ -47,13 +51,15 @@ L’ordinateur principal est celui qui a le clavier et la souris. Le Mac comme l
 
 L’autre ordinateur apparaît dans la fenêtre de l’ordinateur principal sous **Nouveaux ordinateurs trouvés**. Vous ne saisissez aucune adresse. Cliquez sur **Autoriser**. L’ordinateur principal s’y connecte et place sa vignette dans la zone de disposition à côté de la vignette de l’ordinateur principal. Ensuite, il se connecte tout seul et on ne vous redemande rien.
 
-![Clic sur Devenir l’ordinateur principal, puis sur Autoriser pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
+![Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
 
 N’autorisez que des ordinateurs que vous reconnaissez. Un ordinateur que vous autorisez reçoit votre saisie du clavier et de la souris et partage le presse-papiers et les fichiers avec l’ordinateur principal.
 
 ## Étape 5 : placer la vignette du bon côté
 
 Le premier ordinateur que vous autorisez se place à droite de l’ordinateur principal. Si l’autre ordinateur se trouve à gauche sur votre bureau, faites glisser sa vignette à gauche de celle de l’ordinateur principal et relâchez. Un contour en pointillés montre où elle se placera. Le changement agit aussitôt et est enregistré.
+
+![Glissement de la vignette d’un ordinateur vers un autre côté de la zone de disposition ; un contour en pointillés montre où elle se placera](/media/arrange.en.webp)
 
 ## Étape 6 : passer de l’un à l’autre
 

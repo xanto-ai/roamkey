@@ -17,6 +17,8 @@ Open RoamKey on every computer. On the computer that has the keyboard and mouse,
 
 Install RoamKey on every computer; see [Install RoamKey](/docs/installation/). The computers must be on the same local network. Use RoamKey only on a network you trust; the reasons are in [How RoamKey encrypts the connection](/docs/encryption/).
 
+![The RoamKey window before anything is connected: the name and address of the computer and the button Make This the Host](/media/window-home.en.webp)
+
 ## Set up the host and connect the other computers
 
 1. Open RoamKey on every computer. Each one shows the same small window: the computer's name, its address on the local network, a **Make This the Host** button and the hint "The host is the computer with the keyboard and mouse". The status line reads "Waiting for a host…".
@@ -26,7 +28,7 @@ Install RoamKey on every computer; see [Install RoamKey](/docs/installation/). T
 5. Drag the tiles so that they match how the computers sit on your desk.
 6. Move the pointer over the screen edge where a computer's tile touches this computer's tile. The keyboard and mouse now control that computer. You can keep going: a tile beyond that one is reached by crossing that computer's edge in turn.
 
-![Clicking Make This the Host, then Allow on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
+![Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
 
 Steps 3 and 4 are described in detail in [Add a computer](/docs/adding-a-computer/), step 5 in [Arrange your computers](/docs/arranging-computers/). A computer that already belongs to another host, or that asks first, behaves differently; see [Who may control a computer](/docs/who-may-control/).
 
@@ -47,6 +49,8 @@ Every computer is in exactly one of three states.
 | Standby | The home screen with **Make This the Host** | Nothing is shared. The computer can be found by a host. |
 | Host | A larger window with the arrangement canvas (one tile per computer), a **New computers found** section below it for computers waiting for your **Allow**, **Discover** and **Stop Being the Host** | The keyboard and mouse are attached here. Only the host's keyboard and mouse can move over to other computers. The host keeps a connection open to every enabled computer, so each tile shows whether it is connected. A computer that has not been allowed yet is not connected. |
 | Controlled | "Connected to the host", the host's name, **Make This the Host Instead** and **Disconnect** | A host controls this computer; keyboard, mouse, clipboard and files are shared. This computer's own keyboard and mouse only operate this computer. |
+
+![The window of a controlled computer: connected to its host, with the buttons Disconnect and Make This the Host Instead](/media/window-member.en.webp)
 
 To move the host role to a controlled computer, see [Make another computer the host](/docs/changing-the-host/).
 

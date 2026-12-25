@@ -25,6 +25,8 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 
 剪貼簿同步涵蓋單次最多 4 KiB 的純文字，以及檔案。圖片和格式化文字不會同步。
 
+![接在中間那台 Windows 電腦上的一組鍵盤和滑鼠，同時控制一台 Mac 筆記型電腦和一台 Linux 電腦；含 Linux 的多台排列尚未測試](/media/three-systems.webp)
+
 ## 支援的系統與桌面環境
 
 - **macOS**：安裝程式需要 Apple 晶片和 macOS 15 或更新版本。Intel 版 Mac 請從原始碼建置漫鍵。

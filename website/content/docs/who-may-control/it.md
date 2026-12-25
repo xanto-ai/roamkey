@@ -13,6 +13,8 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 Un computer si unisce da solo a un computer principale in una sola situazione: non si è mai unito a un computer principale, ne vede esattamente uno e non ne ha visto altri dall’avvio di RoamKey. In ogni altra situazione ti chiede, oppure non fa nulla. Un computer che si è già unito a un computer principale accetta solo quello.
 
+![La finestra di un computer controllato: connesso al suo computer principale, con i pulsanti “Disconnetti” e “Rendi questo il computer principale”](/media/window-member.en.webp)
+
 ## Cosa succede in ogni situazione
 
 La tabella descrive il computer che verrebbe controllato. Nei messaggi, NAME sta per il nome del computer principale.
@@ -27,9 +29,13 @@ La tabella descrive il computer che verrebbe controllato. Nei messaggi, NAME sta
 | **Chiedi prima di unirti a un computer principale** è attivo | Per ogni nuovo computer principale si chiede prima. I computer principali a cui appartiene già si riconnettono senza chiedere. |
 | Hai premuto **Disconnetti** | Il computer principale perde subito l’accesso e il computer torna alla schermata iniziale. Non si riconnette mai da solo: quando quel computer principale è sulla rete, la schermata iniziale offre “Riconnettiti a NAME”, e solo facendo clic su di esso la connessione viene ripristinata. Anche fare clic su **Usa come computer principale** su questo computer pone fine allo stato di disconnessione. |
 
+![La domanda che un computer pone prima di unirsi a un computer principale a cui non appartiene, con i pulsanti “Non unirti” e “Unisciti”](/media/window-stranger-host.en.webp)
+
 ## Chiedere prima di unirsi a un computer principale
 
 L’interruttore **Chiedi prima di unirti a un computer principale** si trova nelle **Impostazioni**, nel gruppo Connessioni in entrata. Attivalo se un computer non deve mai unirsi a un nuovo computer principale senza la tua risposta.
+
+![L’interruttore “Chiedi prima di unirti a un computer principale” nella finestra “Impostazioni”, attivato](/media/window-ask-before.en.webp)
 
 L’elenco dei computer principali che un computer ha visto viene conservato solo finché RoamKey è in esecuzione. Il motivo è spiegato in [Come RoamKey cifra la connessione](/docs/encryption/#how-a-computer-decides-to-join).
 
@@ -42,5 +48,7 @@ Se il computer principale smette di essere tale, il computer torna alla schermat
 ## Due computer principali nello stesso momento
 
 Un computer che è esso stesso un computer principale non si unisce mai a un altro computer principale. Se due computer diventano computer principali più o meno nello stesso momento, entrambi restano tali e gli altri ti chiedono di scegliere.
+
+![La finestra di un computer che vede due computer principali nelle vicinanze e chiede a quale unirsi](/media/window-choose-host.en.webp)
 
 Per spostare di proposito il ruolo di computer principale da un computer a un altro, vedi [Rendere un altro computer il computer principale](/docs/changing-the-host/). Come il computer principale tratta un computer che si annuncia è descritto in [Aggiungere un computer](/docs/adding-a-computer/).

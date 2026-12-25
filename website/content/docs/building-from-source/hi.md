@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 RoamKey बनाने के लिए आपको Rust, GTK 4 और libadwaita चाहिए। अपने सिस्टम की डिपेंडेंसी इंस्टॉल करें, सोर्स डायरेक्टरी में `cargo build --release` चलाएँ, और `target/release/roamkey` को अपने path की किसी डायरेक्टरी में कॉपी कर दें। Linux के लिए अभी कोई पैकेज नहीं है और Intel वाले Mac के लिए कोई इंस्टॉलर नहीं है, इसलिए दोनों इसी तरह बनाए जाते हैं।
 
+![बिल्ड पूरा होने पर खुलने वाली RoamKey की विंडो: कंप्यूटर का नाम और पता, और “इसे मुख्य कंप्यूटर बनाएँ” बटन](/media/window-home.en.webp)
+
 ## डिपेंडेंसी इंस्टॉल करें
 
 पहले [Rust](https://www.rust-lang.org/tools/install) इंस्टॉल करें। सोर्स कोड [GitHub](https://github.com/xanto-ai/roamkey) पर है। macOS और Windows के इंस्टॉलर में डिपेंडेंसी शामिल हैं; सोर्स से बनाने के लिए उन्हें पहले इंस्टॉल करना पड़ता है।

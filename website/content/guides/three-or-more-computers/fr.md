@@ -20,6 +20,8 @@ Désignez un ordinateur comme ordinateur principal et cliquez sur **Autoriser** 
 
 Chaque ordinateur que vous autorisez reçoit la cellule libre la plus proche de l’ordinateur principal. Le premier se place à droite de l’ordinateur principal, le deuxième à gauche, le troisième dessous et le quatrième au-dessus. Les suivants remplissent les coins, puis l’anneau suivant. L’ordre dans lequel vous cliquez sur **Autoriser** décide donc de la première disposition, et vous pouvez la modifier ensuite.
 
+![Une disposition passe de trois ordinateurs alignés à cinq, puis à neuf autour de l’ordinateur principal, et le pointeur les parcourt en franchissant les bords qu’ils partagent](/media/grid-nine.webp)
+
 ## Comment fonctionne la grille
 
 - La zone de disposition est une grille de cellules égales, et chaque ordinateur occupe une cellule.
@@ -40,6 +42,8 @@ L’ordinateur principal n’a pas besoin d’être au milieu. Avec l’ordinate
 
 Les ordinateurs peuvent aussi être au-dessus et en dessous. Un portable posé sous un écran reçoit la cellule située sous la vignette de cet ordinateur.
 
+![Neuf ordinateurs en grille dans la zone de disposition : l’ordinateur principal au milieu et huit ordinateurs connectés autour](/media/window-nine.en.webp)
+
 ## Déplacer une vignette
 
 - Faites glisser une vignette et relâchez. Un contour en pointillés montre où elle se placera. Cela fonctionne aussi pour la vignette de l’ordinateur principal.
@@ -56,6 +60,8 @@ Chaque vignette montre le fond d’écran de son ordinateur. Si vous avez encore
 Un bord sans vignette à côté se comporte comme le bord d’un écran ordinaire : le pointeur s’y arrête.
 
 Quand un ordinateur au milieu est hors ligne, le pointeur le survole en ligne droite jusqu’à l’ordinateur en ligne suivant. Un ordinateur qu’on ne peut atteindre qu’en contournant l’ordinateur hors ligne est injoignable pour le moment. Sa vignette le dit.
+
+![Un ordinateur est hors ligne, et la vignette derrière lui indique qu’elle est injoignable pour le moment](/media/window-unreachable.en.webp)
 
 ## Presse-papiers et fichiers avec plusieurs ordinateurs
 

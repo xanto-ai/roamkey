@@ -22,6 +22,8 @@ Il vecchio computer principale avvisa gli altri computer tramite le sue connessi
 - Un computer con **Chiedi prima di unirti a un computer principale** attivo chiede invece: “Il computer principale ha passato il ruolo a “…”. Vuoi unirti?”, con il nome del nuovo computer principale tra virgolette.
 - Un computer che era offline in quel momento lo segue quando torna.
 
+![La domanda su un computer controllato dopo che il suo computer principale ha passato il ruolo a un altro, con i pulsanti “Non unirti” e “Unisciti”](/media/window-handed-over.en.webp)
+
 ## Quali computer contano come consentiti
 
 I computer che erano già nella disposizione vengono trattati come consentiti sul nuovo computer principale. Non mostrano “In attesa del tuo consenso”, si connettono subito e riprendono le loro vecchie celle.
@@ -34,6 +36,8 @@ Quando il vecchio computer principale è offline, il pulsante è disattivato e d
 
 1. Premi **Disconnetti**.
 2. Premi **Usa come computer principale**.
+
+![La finestra di un computer controllato il cui computer principale è offline](/media/window-host-offline.en.webp)
 
 Non è un passaggio di consegne, quindi gli altri computer vanno consentiti di nuovo sul nuovo computer principale.
 

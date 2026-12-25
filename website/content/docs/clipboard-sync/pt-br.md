@@ -33,6 +33,8 @@ Cada sentido é controlado separadamente, e as duas pontas precisam permiti-lo p
 
 Com `clipboard_send` ativada, o que você copia neste computador vai para esse outro computador. Com `clipboard_receive` ativada, o texto da área de transferência desse outro computador é aplicado à área de transferência deste computador.
 
+![Cada direção da área de transferência tem a própria chave: com uma delas desativada, as cópias deixam de passar nessa direção e continuam chegando na outra](/media/clipboard-direction.webp)
+
 Os arquivos têm o seu próprio par de chaves, `file_send` e `file_receive`, nos mesmos dois lugares. O texto é avaliado pelas chaves `clipboard_*` e os arquivos pelas chaves `file_*`, então desativar os arquivos deixa a sincronização de texto funcionando, e vice-versa. As duas pontas são verificadas em cada sentido.
 
 Em um `config.toml` escrito à mão, uma chave de área de transferência ausente conta como desativada, e uma chave de arquivo ausente segue a chave de área de transferência. Os padrões das conexões novas estão em [Padrões de compartilhamento](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ O controlador aplica o texto e o repassa aos outros computadores com que compart
 Uma lista de exclusão marca aplicativos cujo conteúdo da área de transferência nunca deve ser enviado adiante, como gerenciadores de senhas, editores sensíveis ou o Apple Messages. O RoamKey verifica o app que está em primeiro plano no momento da cópia.
 
 Na janela de configurações, abra **Privacidade da área de transferência → Gerenciar**. Ela tem um seletor com busca dos apps em execução neste computador, com nome e ícone, e uma lista dos apps excluídos agora, cada um removível com um clique.
+
+![A janela “Privacidade da área de transferência” com dois apps excluídos e um seletor para adicionar outro](/media/window-clipboard-privacy.en.webp)
 
 No `config.toml` a lista é `clipboard_suppress_apps`, com um espaço para cada sistema:
 

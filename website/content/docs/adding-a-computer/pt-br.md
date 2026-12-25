@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Um computador novo aparece no computador principal em **Novos computadores encontrados**. Clique em **Permitir** para conectá-lo ou em **Ignorar** para deixá-lo de fora. Se um computador não aparecer, clique em **Procurar** para buscar de novo. Se a descoberta não o encontrar, adicione-o pelo endereço IP nas **Configurações**.
 
+![Clicar em “Usar como computador principal” e depois em “Permitir” em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
+
 ## Permitir ou ignorar um computador novo
 
 Um computador que nunca foi permitido neste computador principal e anuncia “Eu pertenço a você” não é conectado. Ele aparece na seção **Novos computadores encontrados** da janela do computador principal. A seção explica: “Depois de permitido, o novo computador recebe tudo o que você faz no teclado e no mouse e compartilha a área de transferência e os arquivos com este computador. Permita apenas computadores que você reconheça.” Cada linha mostra o nome e o endereço do computador, e dois botões.
@@ -22,6 +24,8 @@ Um computador que nunca foi permitido neste computador principal e anuncia “Eu
 
 Vários computadores podem aguardar ao mesmo tempo, e cada um é permitido ou ignorado separadamente. Não há equivalente de **Permitir** e **Ignorar** na linha de comando.
 
+![A janela do computador principal com um computador conectado e dois novos na lista abaixo, cada um com um botão “Ignorar” e um botão “Permitir”](/media/window-allow.en.webp)
+
 ## Antes de clicar em Permitir
 
 Enquanto você não clicar em **Permitir**, o computador principal não se conecta a esse computador e não lhe dá lugar na área de disposição. Ele não envia entrada de teclado nem de mouse, texto da área de transferência nem avisos de arquivos, e ignora qualquer alteração na área de transferência que esse computador tente fazer.
@@ -29,6 +33,8 @@ Enquanto você não clicar em **Permitir**, o computador principal não se conec
 O aviso permanece até você agir; ele não expira. Ele desaparece quando o computador sai da rede (cerca de dez segundos depois que os anúncios dele cessam) e volta se o computador ainda estiver aguardando. Uma janela do computador principal que não está visível não aparece de repente e não envia notificação; o aviso está lá quando você abre a janela. Deixar de ser o computador principal apaga todos os avisos. Os computadores que você ignorou continuam ignorados até o próximo **Procurar**.
 
 No computador que está sendo permitido, que já entrou neste computador principal, a janela diz “Aguardando o computador principal se conectar”. Abaixo há uma linha com o nome do computador principal entre aspas: “Se “…” mostrar um aviso, clique em “Permitir” lá”. O mesmo texto também aparece quando o computador principal ainda não discou, então ele nem sempre significa que há um aviso à espera.
+
+![A janela de um computador que escolheu um computador principal e espera até que “Permitir” seja clicado lá](/media/window-member-waiting.en.webp)
 
 ## Computadores sobre os quais não se pergunta
 
@@ -58,6 +64,8 @@ O RoamKey mostra “Nenhum outro computador encontrado” com três coisas para 
 - Verifique se eles estão na mesma rede que este computador.
 - Verifique se o RoamKey está aberto neles.
 - Você também pode adicionar um pelo endereço IP.
+
+![A janela do computador principal quando a busca não encontrou nenhum outro computador, com itens para verificar e um link para adicionar um pelo endereço IP](/media/window-not-found.en.webp)
 
 Verifique também se **Descoberta mDNS** está ativada nas **Configurações** (Descoberta de rede) em todos os computadores e se nada bloqueia o multicast na rede local. O firewall de cada computador também precisa deixar o RoamKey passar; veja [Firewall e portas](/docs/command-line/#firewall-and-ports).
 

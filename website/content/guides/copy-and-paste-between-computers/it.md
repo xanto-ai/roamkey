@@ -32,6 +32,8 @@ La condivisione inizia quando un computer si connette. Non devi prima spostare i
 
 Copiare annuncia soltanto l’elenco dei file. I file veri e propri vengono inviati, cifrati, quando incolli. Questo significa che il computer da cui hai copiato deve essere ancora connesso, e avere ancora i file, in quel momento.
 
+![Due file copiati su un Mac compaiono in una cartella di un altro Mac dopo l’incolla](/media/files.en.webp)
+
 - Se un download richiede più di 15 secondi su macOS, RoamKey non incolla da solo. Mostra una notifica e premi di nuovo Comando+V.
 - Un download di oltre 50 MB mostra una notifica quando inizia.
 - Solo la normale scorciatoia di incolla viene gestita così. Incollare da un menu si comporta come al solito.
@@ -61,6 +63,8 @@ Per cambiarli sul computer principale:
 1. Nella finestra del computer principale, apri il menu sul riquadro del computer e scegli **Dettagli…**. Le Impostazioni si aprono con la riga di quel computer espansa.
 2. Disattiva gli interruttori che non vuoi.
 
+![I quattro interruttori di condivisione di una connessione nella finestra “Impostazioni”: due per gli appunti e due per i file, tutti attivati](/media/window-sharing.en.webp)
+
 La modifica ha effetto subito e viene mantenuta dopo un riavvio. Per ogni direzione vengono controllati entrambi i computer, quindi una direzione è chiusa non appena uno dei due l’ha disattivata. Su un computer controllato, gli interruttori per il computer principale si trovano nelle **Impostazioni**, sotto Connessioni in entrata.
 
 Disattivare gli interruttori del testo lascia attiva la copia dei file, e viceversa. Per un computer che non può ricevere file, come un computer Linux, **Invia file** e **Ricevi file** sono in grigio.
@@ -71,6 +75,8 @@ Alcune copie non devono mai lasciare il computer.
 
 - Nelle **Impostazioni**, sotto Privacy degli appunti, scegli **Gestisci** e indica le app le cui copie non vengono mai condivise, per esempio un gestore di password. RoamKey controlla quale app è in primo piano nel momento della copia.
 - Su macOS, le copie che un’app contrassegna come nascoste vengono escluse automaticamente. La maggior parte dei gestori di password contrassegna così le proprie copie.
+
+![La finestra “Privacy degli appunti” con due app escluse e un selettore per aggiungerne un’altra](/media/window-clipboard-privacy.en.webp)
 
 L’elenco è conservato per ogni computer, quindi impostalo su ogni computer in cui copi password.
 

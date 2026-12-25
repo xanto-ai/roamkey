@@ -25,6 +25,8 @@ RoamKeyはLinuxで動作しますが、パッケージはまだないため、�
 
 3つのOSをまとめた同じ表は、[対応OS](/docs/os-support/)にあります。
 
+![中央のWindowsのPCにつないだ一組のキーボードとマウスで、MacのノートPCとLinuxのPCも操作する様子。Linuxを含む複数のPCの配置はまだテストされていません](/media/three-systems.webp)
+
 ## Waylandの場合
 
 次のデスクトップに対応しています。
@@ -62,6 +64,8 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 - **ログイン時の起動。** RoamKeyは、サインインしたときに起動するよう、`~/.config/autostart/`のファイルで自分を登録します。ソースのチェックアウトの`target`ディレクトリから動かしているものは、登録されません。
 - **ウインドウなしで。** `roamkey daemon`は、RoamKeyをバックグラウンドで動かします。たとえばsystemdのユーザーサービスとして使います。[コマンドライン](/docs/command-line/)を参照してください。
 - **設定とログ。** 設定ファイルは`~/.config/roamkey/config.toml`で、ログは`~/.local/state/roamkey/`にあります。[設定](/docs/configuration/)を参照してください。
+
+![メインPCのウインドウ。真ん中にMacがあり、その周りに接続済みの四台のPC（Windowsが二台、Linuxが一台、もう一台のMac）があります](/media/window-cross.en.webp)
 
 ## まだ動作しないもの
 

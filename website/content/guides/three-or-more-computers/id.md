@@ -20,6 +20,8 @@ Jadikan satu komputer sebagai komputer utama dan klik **Izinkan** untuk setiap k
 
 Setiap komputer yang Anda izinkan mendapat sel kosong terdekat dari komputer utama. Yang pertama mendarat di kanan komputer utama, yang kedua di kiri, yang ketiga di bawah, dan yang keempat di atas. Yang berikutnya mengisi sudut, lalu lingkaran berikutnya. Jadi urutan Anda mengklik **Izinkan** menentukan tata letak awal, dan Anda dapat mengubahnya sesudahnya.
 
+![Susunan berkembang dari tiga komputer dalam satu baris menjadi lima, lalu sembilan di sekitar komputer utama, dan kursor mengunjungi semuanya lewat sisi yang mereka bagi bersama](/media/grid-nine.webp)
+
 ## Cara kerja kisi
 
 - Kanvas adalah kisi dengan sel-sel yang sama besar, dan setiap komputer menempati satu sel.
@@ -40,6 +42,8 @@ Komputer utama tidak harus berada di tengah. Dengan komputer utama di kiri, lalu
 
 Komputer juga dapat berada di atas dan di bawah. Laptop yang berada di bawah monitor mendapat sel di bawah ubin komputer itu.
 
+![Sembilan komputer dalam kisi di kanvas: komputer utama di tengah dan delapan komputer terhubung di sekelilingnya](/media/window-nine.en.webp)
+
 ## Memindahkan ubin
 
 - Seret sebuah ubin lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Ini juga berlaku untuk ubin komputer utama.
@@ -56,6 +60,8 @@ Setiap ubin menampilkan wallpaper komputernya. Jika Anda masih ragu mana yang ma
 Tepi yang tidak memiliki ubin di sebelahnya berperilaku seperti tepi layar biasa: kursor berhenti di sana.
 
 Saat komputer di tengah offline, kursor melewatinya dalam garis lurus ke komputer online berikutnya. Komputer yang hanya dapat dicapai dengan memutari komputer offline itu untuk sementara tidak dapat dicapai. Ubinnya menyatakan hal itu.
+
+![Satu komputer offline, dan ubin di belakangnya menyatakan bahwa kursor belum bisa sampai ke sana](/media/window-unreachable.en.webp)
 
 ## Papan klip dan file dengan beberapa komputer
 

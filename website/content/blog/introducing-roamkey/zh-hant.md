@@ -17,7 +17,7 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 
 它適合在同一張桌上使用兩台或更多電腦的人，例如 Mac 加 Windows PC。如果你不熟悉這個詞，請閱讀[什麼是軟體 KVM？](/guides/what-is-a-software-kvm/)。
 
-![游標離開中間的 Mac，進入右邊的 Windows 電腦並在那裡輸入文字，接著又回到左邊的 MacBook，全程只用一套鍵盤滑鼠](/media/hero.en.webp)
+![游標離開中間的 Mac，進入右邊的 Windows 電腦並在那裡輸入文字，接著一路移到左邊的 MacBook，全程只用一套鍵盤滑鼠](/media/hero.en.webp)
 
 ## 免費，而且是全部功能
 
@@ -39,6 +39,8 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 - **加密。** 鍵盤和滑鼠操作使用 DTLS，檔案使用 TLS。見[預設加密](/blog/encryption-by-default/)。
 - **18 種語言。** 整個介面都有。見[18 種語言的漫鍵](/blog/eighteen-languages/)。
 - **已簽署的安裝程式。** 適用於 Apple 晶片、macOS 15 或更新版本的 macOS，以及 64 位元 Windows 10 或更新版本。macOS 版 App 已通過 Apple 公證。在 Linux 上，漫鍵需要從原始碼建置。
+
+![點選「設為主控端」，再對找到的兩台電腦點選「允許」，它們隨即以已連線的圖塊顯示](/media/setup.en.webp)
 
 這個版本的完整清單在[更新紀錄頁面](/changelog/0-19-0/)。
 

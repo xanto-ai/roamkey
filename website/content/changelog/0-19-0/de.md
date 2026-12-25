@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 wurde am 2026-12-22 veröffentlicht. Es ist die erste öffentliche Version von RoamKey: eine Tastatur und Maus für jeden Computer auf Ihrem Schreibtisch. Die Liste unten sagt, was sich seit 0.18.1 geändert hat.
 
+![Das Fenster des Hauptcomputers mit einem Mac in der Mitte und vier verbundenen Computern darum herum: zwei mit Windows, einer mit Linux und ein weiterer Mac](/media/window-cross.en.webp)
+
 ## Neu
 
 - **Echte Hintergrundbilder auf den Kacheln.** Eine Kachel zeigt jetzt das echte Hintergrundbild ihres Computers, standardmäßig scharf. Solange der Zeiger auf einer Kachel ist, wird das Hintergrundbild zu Milchglas. Der erste Bildschirm und das Fenster eines gesteuerten Computers verhalten sich genauso. Bis das Hintergrundbild angekommen ist oder wenn es nicht zu bekommen ist, behält die Kachel die Farbblöcke oder den Farbverlauf.

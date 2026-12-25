@@ -13,6 +13,8 @@ related: [docs/installation, docs/os-support, docs/command-line]
 
 Untuk membuild RoamKey, Anda memerlukan Rust, GTK 4, dan libadwaita. Instal dependensi untuk sistem Anda, jalankan `cargo build --release` di direktori kode sumber, lalu salin `target/release/roamkey` ke direktori yang ada di path Anda. Belum ada paket Linux dan belum ada penginstal untuk Mac Intel, jadi keduanya dibuild dengan cara ini.
 
+![Jendela RoamKey yang dibuka oleh hasil build: nama dan alamat komputer, serta tombol “Jadikan ini komputer utama”](/media/window-home.en.webp)
+
 ## Menginstal dependensi
 
 Instal [Rust](https://www.rust-lang.org/tools/install) terlebih dahulu. Kode sumbernya ada di [GitHub](https://github.com/xanto-ai/roamkey). Penginstal untuk macOS dan Windows sudah menyertakan dependensi; build dari kode sumber memerlukan dependensi yang sudah terinstal lebih dulu.

@@ -16,6 +16,8 @@ Programowy KVM to program, dzięki któremu jedna klawiatura i mysz działają n
 
 KVM to skrót od angielskich słów keyboard, video i mouse, czyli klawiatura, obraz i mysz. Sprzętowy przełącznik KVM to zwykle pudełko na biurku. Podłącza się do niego jedną klawiaturę, jedną mysz i jeden monitor, a kable prowadzą z pudełka do każdego komputera. Przycisk na pudełku albo kombinacja klawiszy wybiera komputer, z którym te trzy urządzenia są w danej chwili połączone. Komputery nie wiedzą o sobie nawzajem i zwykle nie trzeba na nich instalować żadnego programu.
 
+![Przy przełączniku KVM naciśnięcie przycisku przenosi inny komputer na wspólny ekran; przy programowym KVM oba komputery zachowują własne ekrany, a wskaźnik przechodzi przez krawędź między nimi](/media/switch-box.webp)
+
 Programowy KVM pożycza tę nazwę, ale obsługuje tylko dwie z trzech liter. Współdzieli klawiaturę i mysz. Nie przenosi sygnału obrazu.
 
 ## Jak działa programowy KVM
@@ -27,7 +29,7 @@ RoamKey jest programowym KVM, więc posłuży tu za przykład.
 3. Komputer główny odczytuje, co piszesz i jak poruszasz myszą. Gdy wskaźnik jest na innym komputerze, komputer główny wysyła te dane do tamtego komputera przez sieć lokalną, a RoamKey tam je odtwarza.
 4. Komputerowi głównemu mówisz, jak komputery stoją na Twoim biurku, układając kafelki w jego oknie. Tam, gdzie dwa kafelki mają wspólną krawędź, wskaźnik przechodzi z jednego ekranu na drugi.
 
-![Wskaźnik opuszcza środkowego Maca, wchodzi na komputer z Windows po prawej, gdzie wpisywany jest tekst, a potem wraca na MacBooka po lewej, wszystko jedną klawiaturą i myszą](/media/hero.en.webp)
+![Wskaźnik opuszcza środkowego Maca, wchodzi na komputer z Windows po prawej, gdzie wpisywany jest tekst, a potem przechodzi aż na MacBooka po lewej, wszystko jedną klawiaturą i myszą](/media/hero.en.webp)
 
 Nic nie jest przełączane. Wszystkie ekrany pozostają włączone, a klawiatura idzie za wskaźnikiem. Kroki opisują [Pierwsze kroki](/docs/getting-started/).
 

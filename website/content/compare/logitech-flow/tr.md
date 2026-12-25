@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow, Logi Options+ uygulamasının bir özelliğidir. Flow destekli bir Logitech fareyi ve onunla birlikte Flow destekli bir Logitech klavyeyi, Windows veya macOS çalıştıran bilgisayarlar arasında taşır[^flow]. RoamKey, tek bir bilgisayara bağlı klavyeyi ve fareyi, yani ana bilgisayarınkini, paylaşan ücretsiz bir programdır ve Linux’ta da çalışır. Logitech Flow, zaten uyumlu Logitech cihazlarına sahip olan ve iki ya da üç bilgisayarı olanlar içindir[^lplus]. RoamKey, Flow destekli cihazı olmayanlar, bir Linux bilgisayarı olanlar veya daha fazla bilgisayarı olanlar içindir.
 
+![RoamKey: Sıradan bir fare, dikey bir fare ve bir dokunmatik yüzey sırayla kullanılır ve her biriyle imleç diğer bilgisayara geçer](/media/any-mouse.webp)
+
 ## Yan yana
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ RoamKey’de klavye ve fare tek bir bilgisayara, ana bilgisayara bağlı kalır 
 1. RoamKey’i her bilgisayara [indirme sayfasından](/download/) kurun.
 2. Klavyeyi ve fareyi en çok oturduğunuz bilgisayara bağlı bırakın. Orada **Bunu ana bilgisayar yap** düğmesine tıklayın.
 3. Diğer bilgisayarların her birinde **İzin ver** düğmesine tıklayın, ardından kutucukları masanıza uyacak şekilde sürükleyin.
+
+![Henüz hiçbir şey bağlanmadan önce RoamKey penceresi: bilgisayarın adı ve adresi ile “Bunu ana bilgisayar yap” düğmesi](/media/window-home.en.webp)
 
 [Başlarken](/docs/getting-started/) her adımı anlatır ve [Ana bilgisayarı değiştirme](/docs/changing-the-host/) başka bir bilgisayarın rolü nasıl devraldığını gösterir. Diğer programlar [genel bakıştadır](/compare/software-kvm-overview/).
 

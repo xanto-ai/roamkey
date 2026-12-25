@@ -22,6 +22,8 @@ Dotychczasowy komputer główny informuje pozostałe komputery przez swoje szyfr
 - Komputer z włączoną opcją **Pytaj przed dołączeniem do komputera głównego** pyta zamiast tego: „Komputer główny przekazał rolę komputerowi «…». Dołączyć do niego?”, z nazwą nowego komputera głównego między cudzysłowami.
 - Komputer, który wtedy był offline, dołącza, gdy wróci.
 
+![Pytanie na sterowanym komputerze po tym, jak jego komputer główny przekazał rolę innemu komputerowi, z przyciskami „Nie dołączaj” i „Dołącz”](/media/window-handed-over.en.webp)
+
 ## Które komputery uznaje się za dopuszczone
 
 Komputery, które już były w układzie, są na nowym komputerze głównym traktowane jako dopuszczone. Nie pokazują „Czeka na Twoje zezwolenie”, łączą się od razu i zajmują swoje dawne komórki.
@@ -34,6 +36,8 @@ Gdy dotychczasowy komputer główny jest offline, przycisk jest wyłączony i po
 
 1. Naciśnij **Rozłącz**.
 2. Naciśnij **Ustaw jako komputer główny**.
+
+![Okno sterowanego komputera, którego komputer główny jest offline](/media/window-host-offline.en.webp)
 
 To nie jest przekazanie roli, więc pozostałym komputerom trzeba ponownie zezwolić na nowym komputerze głównym.
 

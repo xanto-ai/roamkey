@@ -29,6 +29,8 @@ Her dilin tek bir çevirisi vardır; bu yüzden bölgesel çeşitler onu paylaş
 
 Kendiniz seçmek için **Ayarlar**’ı açın, Genel bölümüne gidin ve **Dil** seçeneğini değiştirin. Arayüz yeniden başlatmadan hemen değişir ve seçim hatırlanır. RoamKey’in bildirimleri aynı dili kullanır. Komut satırının çıktısı ve günlük İngilizce kalır.
 
+![Ayarlar penceresinin “Genel” grubu: dil, bilgisayar adı ve bağlantı noktası, sertifika parmak izi ve “Oturum açılışında başlat”](/media/window-general.en.webp)
+
 Arapça sağdan sola gösterilir. Yerleşim tuvali yansıtılmaz: masanızın sağındaki bir bilgisayar yine sağda çizilir.
 
 ## Web sitesi nasıl seçer

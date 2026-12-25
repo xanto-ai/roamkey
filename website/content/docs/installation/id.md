@@ -20,6 +20,8 @@ Dapatkan penginstal untuk macOS atau Windows dari [halaman unduhan](/download/) 
 3. Jalankan aplikasinya. Build rilis ditandatangani dengan Developer ID dan dinotarisasi oleh Apple, jadi macOS membuka aplikasi tanpa peringatan yang ditampilkannya untuk aplikasi dari pengembang yang tidak dikenal.
 4. Berikan izin sistem yang dibutuhkan RoamKey. Jika Aksesibilitas belum diizinkan, jendela **Siapkan RoamKey** terbuka. Jendela itu mencantumkan Aksesibilitas dan Pengawasan Input beserta statusnya saat ini dan tombol **Buka Pengaturan Sistem** untuk masing-masing, yang membuka panel terkait di Pengaturan Sistem. Jendela diperbarui sendiri, dan setelah semuanya diizinkan, RoamKey memulai ulang secara otomatis.
 
+![Jendela penyiapan di Mac dengan dua izin yang diminta RoamKey, “Aksesibilitas” dan “Pengawasan Input”, keduanya belum diizinkan](/media/window-permissions.en.webp)
+
 Tentang izin:
 
 - Jika Aksesibilitas aktif tetapi Pengawasan Input masih tertulis "Tidak diizinkan" setelah sekitar sepuluh detik, jendela menawarkan tombol **Mulai ulang RoamKey**. Aksesibilitas saja sudah cukup agar RoamKey berfungsi.
@@ -82,6 +84,8 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 RoamKey dimulai di latar belakang saat Anda login, jadi komputer yang hanya dikendalikan siap setelah reboot tanpa ada yang membuka aplikasi. RoamKey dimulai dengan `--hidden`: tanpa jendela utama, hanya ikon bilah menu atau baki. Di macOS, jendela **Siapkan RoamKey** tetap muncul jika ada izin sistem yang belum diberikan.
 
 Fitur ini aktif secara default. Matikan dengan **Buka saat login** di bagian Umum pada jendela pengaturan, atau dengan `launch_at_login = false` di `config.toml`. Pada setiap awal, layanan latar belakang membandingkan item login dengan pengaturan dan path program saat ini, lalu memperbaiki item jika aplikasi dipindahkan.
+
+![Grup “Umum” di jendela Pengaturan: bahasa, nama host dan port, sidik jari sertifikat, serta “Buka saat login”](/media/window-general.en.webp)
 
 | Sistem | Lokasi item login |
 | --- | --- |

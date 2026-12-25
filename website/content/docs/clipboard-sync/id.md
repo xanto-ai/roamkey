@@ -33,6 +33,8 @@ Setiap arah diatur sendiri, dan kedua ujung harus mengizinkannya agar teks papan
 
 Dengan `clipboard_send` aktif, apa yang Anda salin di komputer ini dikirim ke komputer itu. Dengan `clipboard_receive` aktif, teks papan klip dari komputer itu diterapkan ke papan klip komputer ini.
 
+![Setiap arah papan klip punya sakelarnya sendiri: jika salah satunya dimatikan, salinan berhenti mengalir ke arah itu dan tetap sampai ke arah yang lain](/media/clipboard-direction.webp)
+
 File memiliki sepasang sakelar sendiri, `file_send` dan `file_receive`, di dua tempat yang sama. Teks dinilai dari kunci `clipboard_*` dan file dari kunci `file_*`, jadi mematikan file tidak menghentikan sinkronisasi teks, dan sebaliknya. Kedua ujung diperiksa di setiap arah.
 
 Pada `config.toml` yang ditulis manual, kunci papan klip yang tidak ada dianggap mati, dan kunci file yang tidak ada mengikuti kunci papan klip. Nilai bawaan koneksi baru ada di [Pengaturan berbagi bawaan](/docs/configuration/#sharing-defaults).
@@ -70,6 +72,8 @@ Pengendali menerapkan teks itu dan meneruskannya ke komputer lain yang menjadi m
 Daftar pengecualian menandai aplikasi yang isi papan klipnya tidak boleh dikirim, seperti pengelola kata sandi, editor sensitif, atau Apple Messages. RoamKey memeriksa aplikasi yang berada di depan saat penyalinan.
 
 Di jendela pengaturan, buka **Privasi papan klip → Kelola**. Di sana ada pemilih yang dapat dicari untuk aplikasi yang sedang berjalan di komputer ini, lengkap dengan nama dan ikon, serta daftar aplikasi yang saat ini dikecualikan, yang masing-masing dapat dihapus dengan satu klik.
+
+![Jendela “Privasi papan klip” dengan dua aplikasi yang dikecualikan dan pemilih untuk menambahkan yang lain](/media/window-clipboard-privacy.en.webp)
 
 Di `config.toml` daftarnya adalah `clipboard_suppress_apps`, dengan satu slot untuk setiap sistem:
 

@@ -11,6 +11,8 @@ related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]
 
 RoamKey 0.19.0 is uitgebracht op 2026-12-22. Het is de eerste openbare release van RoamKey: één toetsenbord en muis voor elke computer op je bureau. De lijst hieronder zegt wat er sinds 0.18.1 is veranderd.
 
+![Het venster van de hoofdcomputer met een Mac in het midden en vier verbonden computers eromheen: twee met Windows, één met Linux en nog een Mac](/media/window-cross.en.webp)
+
 ## Nieuw
 
 - **Echte achtergronden op de tegels.** Een tegel toont nu de echte achtergrond van zijn computer, standaard scherp. Zolang de aanwijzer op een tegel staat, verandert de achtergrond in matglas. Het eerste scherm en het venster van een bestuurde computer doen hetzelfde. Totdat de achtergrond is aangekomen, of als hij niet beschikbaar is, houdt de tegel de kleurblokken of het kleurverloop.

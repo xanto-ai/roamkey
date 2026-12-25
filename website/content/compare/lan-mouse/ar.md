@@ -15,6 +15,8 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 
 كلاهما برنامج حر بموجب GPL، الإصدار 3[^lmlicense]. وكلاهما يشفّر إدخال لوحة المفاتيح والماوس بـ DTLS، ويحمل README الخاص بـ Lan Mouse الملاحظة نفسها الواردة في دليل RoamKey: لا توجد حاليًا أي إجراءات تخفيف ضد هجمات القنوات الجانبية الزمنية[^lmreadme]. وكلاهما يسرد بيئات سطح مكتب Linux نفسها، وفي كليهما لا يكون كمبيوتر Linux تحت X11 إلا في جهة الاستلام[^lmreadme]. ولكليهما واجهة سطر أوامر ووضع خلفية[^lmreadme].
 
+![RoamKey: ينتقل المؤشر من جهاز Mac إلى كمبيوتر Windows، ويُكتب نص هناك بلوحة المفاتيح نفسها، ثم يعود المؤشر](/media/mac-windows.webp)
+
 ## جنبًا إلى جنب
 
 | | RoamKey | Lan Mouse |
@@ -42,12 +44,16 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 - **تستخدم جهاز Mac.** تطبيق RoamKey لنظام macOS موقّع بـ Developer ID وموثَّق لدى Apple. ويقول README الخاص بـ Lan Mouse إن تطبيقه لـ macOS غير موثَّق[^lmreadme].
 - **تريد الواجهة بلغتك.** يتوفر RoamKey بـ 18 لغة ويتبدل بينها دون إعادة تشغيل.
 
+![RoamKey: نص منسوخ على جهاز Mac يُلصق في نافذة على كمبيوتر Windows](/media/clipboard.en.webp)
+
 ## كيف تنتقل
 
 لا يستطيع RoamKey الاتصال بـ lan-mouse، ولذلك تتغير كل الأجهزة في الوقت نفسه[^roamkey].
 
 1. ثبّت RoamKey على كل أجهزة الكمبيوتر: تجد المثبّتات في [صفحة التنزيل](/download/)، ويغطي [البناء من الشفرة المصدرية](/docs/building-from-source/) نظام Linux.
 2. انقر **جعل هذا الكمبيوتر رئيسيًا** على الكمبيوتر المتصل بلوحة المفاتيح والماوس، ثم **السماح** على كل جهاز من الأجهزة الأخرى؛ راجع [البدء](/docs/getting-started/).
+
+![RoamKey: نافذة الكمبيوتر الرئيسي مع كمبيوتر متصل واحد وكمبيوترين جديدين في القائمة أسفله، ولكل منهما زرا «تجاهل» و«السماح»](/media/window-allow.en.webp)
 
 يستخدم RoamKey منفذه الخاص، 4252 افتراضيًا: UDP للإدخال، والرقم نفسه عبر TCP للملفات. تحقق من قاعدة جدار الحماية إذا أنشأتها يدويًا. ويغطي [RoamKey على Linux](/guides/roamkey-on-linux/) نظام Linux بمزيد من التفصيل، وفي [النظرة العامة](/compare/software-kvm-overview/) البرامج الأخرى.
 

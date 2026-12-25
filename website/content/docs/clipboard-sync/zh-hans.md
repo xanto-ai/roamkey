@@ -33,6 +33,8 @@ related: [docs/copying-files, docs/configuration, docs/encryption]
 
 打开 `clipboard_send` 后，你在这台电脑上复制的内容会发给那台对方电脑。打开 `clipboard_receive` 后，来自那台对方电脑的剪贴板文字会应用到这台电脑的剪贴板上。
 
+![剪贴板的每个方向各有一个开关：关掉其中一个，这个方向就不再传送，另一个方向照常送达](/media/clipboard-direction.webp)
+
 文件有自己的一对开关 `file_send` 和 `file_receive`，位置相同。文字由 `clipboard_*` 配置项判断，文件由 `file_*` 配置项判断，所以关闭文件不影响文字同步，反过来也一样。每个方向都会检查两端。
 
 手写的 `config.toml` 里，缺少剪贴板配置项视为关闭，缺少文件配置项则跟随剪贴板配置项。新连接的默认值见[共享的默认设置](/docs/configuration/#sharing-defaults)。
@@ -70,6 +72,8 @@ file_receive = true        # files: device → controller
 排除列表标出那些剪贴板内容绝不能传出去的应用，例如密码管理器、敏感的编辑器或 Apple 信息。漫键检查复制那一刻位于最前面的应用。
 
 在设置窗口里，打开**剪贴板隐私 → 管理**。那里有一个可搜索的选择器，列出这台电脑上当前正在运行的应用（带名称和图标），还有一份当前被排除的应用列表，每个都可以一键移除。
+
+![“剪贴板隐私”窗口，里面有两个不共享剪贴板的应用，以及用来再添加一个的选择器](/media/window-clipboard-privacy.en.webp)
 
 在 `config.toml` 里，这份列表是 `clipboard_suppress_apps`，每个系统一个位置：
 

@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/apple-universal-control, guides
 
 Logitech Flow là một tính năng của ứng dụng Logi Options+. Nó chuyển một chuột Logitech được Flow hỗ trợ, và cùng với nó là một bàn phím Logitech được Flow hỗ trợ, giữa các máy tính chạy Windows hoặc macOS[^flow]. RoamKey là chương trình miễn phí chia sẻ bàn phím và chuột gắn vào một máy tính, tức máy tính chính, và cũng chạy trên Linux. Logitech Flow dành cho những người đã có các thiết bị Logitech tương thích và có hai hoặc ba máy tính[^lplus]. RoamKey dành cho những người không có thiết bị được Flow hỗ trợ, có một máy tính Linux, hoặc có nhiều máy tính hơn.
 
+![RoamKey: Một chuột thông thường, một chuột dọc và một bàn di chuột lần lượt được dùng, và với mỗi thiết bị, con trỏ đều băng sang máy tính kia](/media/any-mouse.webp)
+
 ## So sánh cạnh nhau
 
 | | RoamKey | Logitech Flow |
@@ -47,6 +49,8 @@ Với RoamKey, bàn phím và chuột vẫn nối với một máy tính, tức 
 1. Cài RoamKey trên mọi máy tính từ [trang tải xuống](/download/).
 2. Để bàn phím và chuột nối với máy tính bạn ngồi nhiều nhất. Bấm **Đặt làm máy tính chính** ở đó.
 3. Bấm **Cho phép** trên từng máy tính còn lại, rồi kéo các ô cho khớp với bàn của bạn.
+
+![Cửa sổ RoamKey khi chưa kết nối gì: tên và địa chỉ của máy tính này, cùng nút “Đặt làm máy tính chính”](/media/window-home.en.webp)
 
 [Bắt đầu](/docs/getting-started/) mô tả từng bước, và [Đổi máy tính chính](/docs/changing-the-host/) cho thấy cách một máy tính khác tiếp quản vai trò. Các chương trình khác nằm trong [tổng quan](/compare/software-kvm-overview/).
 

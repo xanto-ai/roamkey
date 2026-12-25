@@ -33,6 +33,8 @@ Một lần tải trên 50 MB hiện thông báo khi bắt đầu. Các lỗi c�
 
 Việc sao chép tệp và kéo chúng qua cạnh màn hình do hai công tắc cho mỗi cặp máy tính quản lý: **Gửi tệp** (`file_send`) và **Nhận tệp** (`file_receive`). Chúng độc lập với các công tắc của văn bản bảng nhớ tạm; xem [Mỗi chiều một công tắc](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Bốn công tắc chia sẻ của một kết nối trong cửa sổ Cài đặt: hai cho bảng nhớ tạm và hai cho tệp, tất cả đều đã bật](/media/window-sharing.en.webp)
+
 Tệp đi cùng đường với văn bản. Điều này gồm cả trường hợp máy tính chính chuyển tiếp giữa hai máy tính được điều khiển.
 
 ## Việc truyền hoạt động thế nào
@@ -57,6 +59,8 @@ Nếu bạn kéo tệp tới một máy tính không nhận được chúng, b�
 Sao chép và kéo tệp trên Windows còn mới và cần được thử nghiệm thêm. Hãy chuẩn bị gặp những chỗ chưa mượt, và xin [báo lại những gì bạn gặp](https://github.com/xanto-ai/roamkey/issues).
 
 Trên Windows, hãy chọn tệp hoặc thư mục trong File Explorer hoặc trên màn hình nền, giữ nút trái và vượt qua cạnh màn hình đã cấu hình. Một biểu tượng nhỏ kèm tên và số lượng đi theo con trỏ trên máy tính kia. Thả trên cửa sổ File Explorer hoặc màn hình nền thì các tệp được sao chép vào đó. Nhấn Esc trước khi thả để hủy. Các tệp nguồn ở nguyên chỗ, và bảng nhớ tạm không bị động tới.
+
+![Giữa hai máy Mac: một tệp được kéo từ thư mục qua cạnh màn hình rồi thả vào một thư mục trên máy tính kia; tệp gốc vẫn ở nguyên chỗ cũ](/media/drag-file.webp)
 
 Việc kéo hoạt động theo cả hai chiều, giữa Windows và macOS và giữa hai máy tính Windows.
 

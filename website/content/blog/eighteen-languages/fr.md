@@ -29,6 +29,8 @@ Chaque langue n’a qu’une traduction : les variantes régionales la partagen
 
 Pour choisir vous-même, ouvrez les **Réglages**, allez à Général et changez **Langue**. L’interface change aussitôt, sans redémarrage, et le choix est mémorisé. Les notifications de RoamKey utilisent la même langue. La sortie de la ligne de commande et le journal restent en anglais.
 
+![Le groupe « Général » de la fenêtre « Réglages » : langue, nom d’hôte et port, empreinte du certificat et « Lancer à l’ouverture de session »](/media/window-general.en.webp)
+
 L’arabe s’affiche de droite à gauche. La zone de disposition n’est pas inversée : un ordinateur situé à droite de votre bureau reste dessiné à droite.
 
 ## Comment le site choisit

@@ -25,6 +25,8 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 
 剪贴板同步支持每次最多 4 KiB 的纯文字，以及文件。图片和富文本不同步。
 
+![接在中间那台 Windows 电脑上的一套键盘和鼠标，同时控制一台 Mac 笔记本和一台 Linux 电脑；含 Linux 的多台排列尚未测试](/media/three-systems.webp)
+
 ## 支持的系统和桌面
 
 - **macOS**：安装包需要 Apple 芯片和 macOS 15 或更高版本。Intel Mac 请从源码构建漫键。

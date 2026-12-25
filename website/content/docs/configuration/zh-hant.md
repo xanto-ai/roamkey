@@ -89,6 +89,8 @@ file_receive = true
 
 `position` 可以是 `left`、`right`、`top` 或 `bottom`。
 
+![config.toml 中的 position 說明一台電腦在主控端的哪一側：把 "right" 寫成 "left"，它的圖塊就在另一側](/media/config-file.webp)
+
 `release_bind` 中的按鍵符號，命名方式與 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) 相同。這些名稱可能會變動。
 
 ## 漫鍵自己寫入的鍵
@@ -120,6 +122,8 @@ file_receive = true
 - **手寫的檔案。** 缺少的剪貼簿鍵視為關閉。缺少的檔案鍵跟隨同一個項目的剪貼簿鍵：`file_send` 跟隨 `clipboard_send`，`file_receive` 跟隨 `clipboard_receive`。漫鍵第一次儲存這個檔案時，會把兩個檔案鍵明確寫出，不論是 true 還是 false，所以從那時起，檔案鍵就各自獨立。`authorized_fingerprints` 的簡短形式 `"<fingerprint>" = "name"` 所有開關都是關閉的。
 
 關閉開關會立即生效，並在重新啟動後保留。
+
+![設定視窗中一個連線的四個共用開關：兩個管剪貼簿，兩個管檔案，全部開啟](/media/window-sharing.en.webp)
 
 ## 在 Mac 上把 Command 當作 Control 使用
 

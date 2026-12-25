@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/deskflow, compare/synergy]
 
 Barrier 和 Input Leap 是同一系的免費、開放原始碼程式：Barrier 是從 Synergy 1.9 的程式碼分支出來的[^breadme]，Input Leap 則是由維護過 Barrier 的人，從 Barrier 分支出來的[^ilreadme]。它們與漫鍵目前最主要的差別在於維護。Input Leap 的儲存庫已於 2026 年 7 月 26 日封存並設為唯讀[^ilreadme]，而 Barrier v2.4.0 的發行說明指出，Barrier 已不再維護[^b240]。對已經在使用它們的人，或是使用較新程式沒有涵蓋的系統的人，兩者仍是一個選項。漫鍵適合在目前的 Mac、Windows PC 和 Wayland Linux 桌面上建立新設定的人。
 
+![漫鍵：三台電腦配三個鍵盤和三個滑鼠；其中兩組離開了桌面，剩下的一組就足以供三台電腦使用](/media/one-desk.webp)
+
 ## 並排比較
 
 | | 漫鍵 | Input Leap | Barrier |
@@ -49,6 +51,8 @@ Barrier 和 Input Leap 是同一系的免費、開放原始碼程式：Barrier �
 2. 在接著鍵盤和滑鼠的電腦上點選**設為主控端**，再對其他每一台點選**允許**。[開始使用](/docs/getting-started/)有詳細說明。
 
 不需要螢幕名稱：每台電腦都以它自己的名稱出現。所有程式見[總覽](/compare/software-kvm-overview/)。
+
+![漫鍵：畫布上並排的三台電腦，各自標示名稱，主控端在中間](/media/window-three.en.webp)
 
 [^ilreadme]: Input Leap 儲存庫，README 和封存公告，<https://github.com/input-leap/input-leap>。
 [^illicense]: Input Leap 儲存庫，授權檔案，<https://github.com/input-leap/input-leap/blob/master/LICENSE>。

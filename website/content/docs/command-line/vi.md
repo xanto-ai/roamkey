@@ -29,6 +29,8 @@ Truyền `cli` làm đối số để dùng giao diện dòng lệnh. Để li�
 roamkey cli help
 ```
 
+![Ba lệnh được gõ vào terminal: roamkey cli help, roamkey firewall và roamkey daemon](/media/terminal-commands.webp)
+
 Để xem cách dùng một lệnh cụ thể:
 
 ```sh

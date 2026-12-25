@@ -33,6 +33,8 @@ Pengunduhan di atas 50 MB menampilkan notifikasi saat dimulai. Kegagalan juga me
 
 Menyalin file dan menyeretnya melewati tepi layar diatur oleh dua sakelar untuk setiap pasangan komputer: **Kirim file** (`file_send`) dan **Terima file** (`file_receive`). Keduanya independen dari sakelar untuk teks papan klip; lihat [Satu sakelar untuk setiap arah](/docs/clipboard-sync/#one-switch-for-each-direction).
 
+![Empat sakelar berbagi dari satu koneksi di jendela Pengaturan: dua untuk papan klip dan dua untuk file, semuanya aktif](/media/window-sharing.en.webp)
+
 File mengambil rute yang sama dengan teks. Ini termasuk komputer utama yang meneruskan antara dua komputer yang dikendalikan.
 
 ## Cara transfer bekerja
@@ -57,6 +59,8 @@ Jika Anda menyeret file ke komputer yang tidak dapat menerimanya, Anda mendapat 
 Menyalin dan menyeret file di Windows masih baru dan perlu diuji lebih lanjut. Harap maklum jika masih ada kekurangan, dan mohon [laporkan temuan Anda](https://github.com/xanto-ai/roamkey/issues).
 
 Di Windows, pilih file atau folder di File Explorer atau di desktop, tahan tombol kiri, lalu seberangi tepi layar yang dikonfigurasi. Ikon kecil dengan nama dan jumlah mengikuti kursor di komputer lain. Lepaskan di atas jendela File Explorer atau desktop dan file disalin ke sana. Tekan Esc sebelum melepaskan untuk membatalkan. File sumber tetap di tempatnya, dan papan klip tidak disentuh.
+
+![Di antara dua Mac: sebuah file diseret dari folder melewati tepi layar dan dijatuhkan ke folder di komputer lain; file aslinya tetap di tempatnya](/media/drag-file.webp)
 
 Penyeretan berfungsi di kedua arah, antara Windows dan macOS dan antara dua komputer Windows.
 

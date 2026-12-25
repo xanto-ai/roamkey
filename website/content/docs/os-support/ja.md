@@ -25,6 +25,8 @@ RoamKeyは、macOS、Windows、Linuxで動作します。macOSとWindowsには�
 
 クリップボードの同期の対象は、1回のコピーにつき4 KiBまでのプレーンテキストと、ファイルです。画像とリッチテキストは同期されません。
 
+![中央のWindowsのPCにつないだ一組のキーボードとマウスで、MacのノートPCとLinuxのPCも操作する様子。Linuxを含む複数のPCの配置はまだテストされていません](/media/three-systems.webp)
+
 ## 対応するOSとデスクトップ
 
 - **macOS**：インストーラーにはApple siliconとmacOS 15以降が必要です。Intel Macでは、RoamKeyをソースからビルドしてください。

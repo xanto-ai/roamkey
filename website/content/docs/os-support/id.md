@@ -25,6 +25,8 @@ RoamKey berjalan di macOS, Windows, dan Linux. macOS dan Windows memiliki pengin
 
 Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, dan file. Gambar dan teks berformat tidak disinkronkan.
 
+![Satu keyboard dan mouse yang terpasang pada komputer Windows di tengah juga mengendalikan laptop Mac dan komputer Linux; susunan beberapa komputer yang menyertakan Linux belum diuji](/media/three-systems.webp)
+
 ## Sistem dan desktop yang didukung
 
 - **macOS**: penginstal memerlukan Apple silicon dan macOS 15 atau lebih baru. Di Mac Intel, build RoamKey dari kode sumber.

@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/deskflow, compare/synergy]
 
 Barrier ve Input Leap aynı aileden ücretsiz, açık kaynaklı programlardır: Barrier, Synergy 1.9 kod tabanından çatallandı[^breadme] ve Input Leap, Barrier’ı sürdüren kişilerin Barrier çatalıdır[^ilreadme]. Bugün RoamKey’den başlıca fark bakımdır. Input Leap deposu Jul 26, 2026 tarihinde arşivlendi ve salt okunurdur[^ilreadme]; Barrier v2.4.0 notları Barrier’ın artık bakımının yapılmadığını söyler[^b240]. İkisi de onları zaten çalıştıranlar ya da yeni programların kapsamadığı sistemleri olanlar için bir seçenek olarak kalır. RoamKey, güncel Mac’ler, Windows PC’ler ve Wayland Linux masaüstlerinde yeni bir şey kuranlar içindir.
 
+![RoamKey: Üç klavyeli ve üç fareli üç bilgisayar; setlerden ikisi masadan kalkar ve üç bilgisayar için biri yeter](/media/one-desk.webp)
+
 ## Yan yana
 
 | | RoamKey | Input Leap | Barrier |
@@ -49,6 +51,8 @@ RoamKey ile her bilgisayarın RoamKey çalıştırması gerekir; bu yüzden tüm
 2. Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine, ardından diğerlerinin her birinde **İzin ver** düğmesine tıklayın. [Başlarken](/docs/getting-started/) ayrıntıları içerir.
 
 Ekran adları gerekmez: her bilgisayar kendi adıyla görünür. Tüm programlar [genel bakışta](/compare/software-kvm-overview/) yer alır.
+
+![RoamKey: Tuval üzerinde yan yana üç bilgisayar, her birinin kendi adı var, ana bilgisayar ortada](/media/window-three.en.webp)
 
 [^ilreadme]: Input Leap repository, README and archive notice, <https://github.com/input-leap/input-leap>.
 [^illicense]: Input Leap repository, license file, <https://github.com/input-leap/input-leap/blob/master/LICENSE>.

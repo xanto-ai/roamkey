@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 漫鍵和 Deskflow 都是共用一套鍵盤滑鼠、免費且開放原始碼的程式，而且 Deskflow 和漫鍵一樣，預設就會加密連線[^dreadme]。主要的差別在於涵蓋範圍與設定方式。Deskflow 列出更多系統，包括 FreeBSD 和 Intel 版 Mac，並聲明與 Input Leap、Barrier 和 Synergy 1 在網路上相容[^dreadme]。漫鍵會自己找到其他電腦，並有 macOS 和 Windows 的已簽署安裝程式。Deskflow 適合需要那些系統或相容性的人。漫鍵適合使用 Mac、Windows PC 和 Wayland Linux 桌面、又不想輸入位址的人。
 
+![漫鍵：游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
+
 ## 並排比較
 
 | | 漫鍵 | Deskflow |
@@ -36,6 +38,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 - **你不想輸入位址。** 在漫鍵中，主控端會自己在區域網路上找到其他電腦，而新的電腦在你點選**允許**之前什麼也收不到。依 Deskflow 的 wiki，它沒有自動探索[^forks]。
 - **你想要不用額外步驟就能開啟的安裝程式。** 漫鍵的 macOS App 以 Developer ID 簽署並經 Apple 公證，Windows 安裝程式已簽署，也不需要系統管理員權限。Deskflow 的部分，請見它的 README 中關於公證和 Visual C++ Redistributable 的說明[^dreadme]。
 - **你的 Linux 桌面執行 Wayland。** 在 GNOME 45 或更新版本、KDE Plasma 6.1 或更新版本和多數以 wlroots 為基礎的合成器上，漫鍵在 Wayland 下可以控制其他電腦，也可以被控制，剪貼簿文字也可以使用。Deskflow 的 README 指出支援 Wayland，並指出有些功能在 Wayland 上可能無法使用或有問題[^dreadme]。漫鍵在 Linux 上也有它自己的限制：還不能複製檔案，排列多台電腦也尚未在那裡測試。
+
+![漫鍵：主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
 
 ## 如何換用
 

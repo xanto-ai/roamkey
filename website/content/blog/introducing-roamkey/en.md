@@ -17,7 +17,7 @@ RoamKey is a software KVM. It shares one keyboard and mouse between the computer
 
 It is for people who work at one desk with two or more computers, for example a Mac and a Windows PC. If the term is new to you, read [What is a software KVM?](/guides/what-is-a-software-kvm/).
 
-![A pointer leaves the middle Mac, enters the Windows computer on the right where text is typed, then crosses back to the MacBook on the left, all with one keyboard and mouse](/media/hero.en.webp)
+![A pointer leaves the middle Mac, enters the Windows computer on the right where text is typed, then goes all the way over to the MacBook on the left, all with one keyboard and mouse](/media/hero.en.webp)
 
 ## Free, and all of it
 
@@ -39,6 +39,8 @@ If you used Mousehop before, RoamKey copies its settings and its certificate the
 - **Encryption.** Keyboard and mouse input travels over DTLS and files over TLS. See [Encryption by default](/blog/encryption-by-default/).
 - **18 languages.** The whole interface. See [RoamKey in 18 languages](/blog/eighteen-languages/).
 - **Signed installers.** For macOS on Apple silicon, macOS 15 or later, and for 64-bit Windows 10 or later. The macOS app is notarized by Apple. On Linux, RoamKey is built from source.
+
+![Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
 
 The full list for this version is on the [changelog page](/changelog/0-19-0/).
 

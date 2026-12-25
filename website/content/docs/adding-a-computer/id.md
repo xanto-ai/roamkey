@@ -13,6 +13,8 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 Komputer baru muncul di komputer utama di bawah **Komputer baru ditemukan**. Klik **Izinkan** untuk menghubungkannya, atau **Abaikan** untuk tidak menyertakannya. Jika sebuah komputer tidak muncul, tekan **Temukan** untuk mencari lagi. Jika penemuan otomatis tidak menemukannya, tambahkan lewat alamat IP-nya di **Pengaturan**.
 
+![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+
 ## Mengizinkan atau mengabaikan komputer baru
 
 Komputer yang belum pernah diizinkan di komputer utama ini dan mengumumkan "Saya milik Anda" tidak dihubungkan. Komputer itu tercantum di bagian **Komputer baru ditemukan** pada jendela komputer utama. Bagian itu menjelaskan: "Setelah diizinkan, komputer tersebut menerima input keyboard dan mouse Anda serta berbagi papan klip dan file dengan komputer ini. Izinkan hanya komputer yang Anda kenali." Setiap baris menampilkan nama dan alamat komputer, serta dua tombol.
@@ -22,6 +24,8 @@ Komputer yang belum pernah diizinkan di komputer utama ini dan mengumumkan "Saya
 
 Beberapa komputer dapat menunggu sekaligus, dan masing-masing diizinkan atau diabaikan secara terpisah. Tidak ada padanan **Izinkan** dan **Abaikan** di command line.
 
+![Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
+
 ## Sebelum Anda mengklik Izinkan
 
 Sebelum Anda menekan **Izinkan**, komputer utama tidak terhubung ke komputer itu dan tidak memberinya tempat di kanvas. Komputer utama tidak mengirimkan input keyboard atau mouse, teks papan klip, maupun pemberitahuan file kepadanya, dan mengabaikan setiap perubahan papan klip yang dicoba komputer itu.
@@ -29,6 +33,8 @@ Sebelum Anda menekan **Izinkan**, komputer utama tidak terhubung ke komputer itu
 Permintaan tetap ada sampai Anda bertindak; tidak ada batas waktu. Permintaan hilang saat komputer meninggalkan jaringan (sekitar sepuluh detik setelah pengumumannya berhenti) dan muncul lagi jika komputer itu masih menunggu. Jendela komputer utama yang tidak sedang tampil tidak memunculkan permintaan dan tidak mengirim notifikasi; permintaan sudah ada saat Anda membuka jendela. Berhenti menjadi komputer utama menghapus semua permintaan. Komputer yang Anda abaikan tetap diabaikan sampai **Temukan** berikutnya.
 
 Di komputer yang akan diizinkan, yang sudah bergabung dengan komputer utama ini, jendela menampilkan "Menunggu komputer utama terhubung". Di bawahnya ada satu baris dengan nama komputer utama di antara tanda kutip: "Jika “…” menampilkan permintaan, klik “Izinkan” di sana". Teks yang sama juga tampil saat komputer utama belum menghubungi, jadi tidak selalu berarti ada permintaan yang menunggu.
+
+![Jendela komputer yang telah bergabung dengan komputer utama dan menunggu sampai “Izinkan” diklik di sana](/media/window-member-waiting.en.webp)
 
 ## Komputer yang tidak ditanyakan
 
@@ -58,6 +64,8 @@ RoamKey menampilkan "Tidak ada komputer lain yang ditemukan" dengan tiga hal unt
 - Pastikan komputer tersebut berada di jaringan yang sama dengan komputer ini.
 - Pastikan RoamKey terbuka di komputer tersebut.
 - Anda juga dapat menambahkan komputer lewat alamat IP.
+
+![Jendela komputer utama saat pencarian tidak menemukan komputer lain, berisi hal-hal yang perlu diperiksa dan tautan untuk menambahkan komputer lewat alamat IP](/media/window-not-found.en.webp)
 
 Periksa juga bahwa **Penemuan mDNS** aktif di **Pengaturan** (Penemuan jaringan) di setiap komputer, dan bahwa tidak ada yang memblokir multicast di jaringan lokal. Firewall setiap komputer juga harus mengizinkan RoamKey; lihat [Firewall dan port](/docs/command-line/#firewall-and-ports).
 

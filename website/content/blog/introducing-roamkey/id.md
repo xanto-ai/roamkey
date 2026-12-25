@@ -17,7 +17,7 @@ RoamKey adalah software KVM. RoamKey membagikan satu keyboard dan mouse antarkom
 
 RoamKey ditujukan bagi orang yang bekerja di satu meja dengan dua komputer atau lebih, misalnya Mac dan PC Windows. Jika istilah ini baru bagi Anda, baca [Apa itu software KVM?](/guides/what-is-a-software-kvm/).
 
-![Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu kembali ke MacBook di kiri, semuanya dengan satu keyboard dan mouse](/media/hero.en.webp)
+![Kursor keluar dari Mac di tengah, masuk ke komputer Windows di kanan tempat teks diketik, lalu terus bergerak sampai ke MacBook di kiri, semuanya dengan satu keyboard dan mouse](/media/hero.en.webp)
 
 ## Gratis, dan lengkap
 
@@ -39,6 +39,8 @@ Jika sebelumnya Anda memakai Mousehop, RoamKey menyalin pengaturan dan sertifika
 - **Enkripsi.** Input keyboard dan mouse dikirim lewat DTLS dan file lewat TLS. Lihat [Enkripsi secara default](/blog/encryption-by-default/).
 - **18 bahasa.** Seluruh antarmuka. Lihat [RoamKey dalam 18 bahasa](/blog/eighteen-languages/).
 - **Penginstal bertanda tangan.** Untuk macOS di Apple silicon, macOS 15 atau lebih baru, dan untuk Windows 10 64-bit atau lebih baru. Aplikasi macOS dinotarisasi oleh Apple. Di Linux, RoamKey dibuild dari kode sumber.
+
+![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
 
 Daftar lengkap untuk versi ini ada di [halaman changelog](/changelog/0-19-0/).
 

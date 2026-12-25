@@ -12,6 +12,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 Cài RoamKey trên cả hai máy tính và mở nó trên cả hai. Trên máy có bàn phím và chuột, bấm **Đặt làm máy tính chính**. Khi máy tính kia xuất hiện, bấm **Cho phép**. Sau đó đẩy con trỏ qua cạnh màn hình: nó tiếp tục trên máy tính kia, và bàn phím đi theo. RoamKey miễn phí.
 
+![Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
+
 ## Bạn cần gì
 
 - Một chiếc Mac chip Apple và macOS 15 trở lên. Trên Mac dùng chip Intel, RoamKey phải được dựng từ mã nguồn; xem [Dựng từ mã nguồn](/docs/building-from-source/).
@@ -26,6 +28,8 @@ Cài RoamKey trên cả hai máy tính và mở nó trên cả hai. Trên máy c
 2. Mở nó và kéo RoamKey vào Applications.
 3. Khởi động RoamKey. Ứng dụng được ký bằng Developer ID và được Apple công chứng (notarize).
 4. Cửa sổ **Thiết lập RoamKey** liệt kê hai quyền, Trợ năng và Giám sát đầu vào, mỗi quyền có một nút **Mở Cài đặt hệ thống**. Hãy cho phép chúng trong Cài đặt hệ thống. RoamKey tự khởi động lại khi các quyền đã được cho phép. Chỉ cần Trợ năng là RoamKey đã hoạt động được.
+
+![Cửa sổ thiết lập trên Mac với hai quyền RoamKey yêu cầu là “Trợ năng” và “Giám sát đầu vào”, cả hai đều chưa được cho phép](/media/window-permissions.en.webp)
 
 RoamKey chạy trên thanh menu và không có biểu tượng trong Dock. Hãy dùng mục trên thanh menu để mở cửa sổ của nó.
 
@@ -47,13 +51,15 @@ Máy tính chính là máy tính có bàn phím và chuột. Mac hay PC Windows 
 
 Máy tính kia xuất hiện trong cửa sổ máy tính chính ở mục **Tìm thấy máy tính mới**. Bạn không phải nhập địa chỉ. Hãy bấm **Cho phép**. Máy tính chính kết nối với nó và đặt ô của nó lên khung sắp xếp cạnh ô của máy tính chính. Từ đó nó tự kết nối, và bạn không bị hỏi lại.
 
-![Bấm Đặt làm máy tính chính, rồi bấm Cho phép trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
+![Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
 
 Chỉ cho phép những máy tính bạn nhận ra. Một máy tính bạn cho phép nhận thao tác bàn phím và chuột của bạn và chia sẻ bảng nhớ tạm và tệp với máy tính chính.
 
 ## Bước 5: Đặt ô vào đúng phía
 
 Máy tính đầu tiên bạn cho phép được đặt ở bên phải máy tính chính. Nếu máy tính kia đứng ở bên trái bàn của bạn, hãy kéo ô của nó sang bên trái ô máy tính chính rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Thay đổi có hiệu lực ngay và được lưu.
+
+![Kéo ô của một máy tính sang phía khác trên khung sắp xếp; đường viền nét đứt cho thấy vị trí nó sẽ nằm](/media/arrange.en.webp)
 
 ## Bước 6: Chuyển sang
 

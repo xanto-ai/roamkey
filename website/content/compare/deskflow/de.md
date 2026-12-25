@@ -11,6 +11,8 @@ related: [compare/software-kvm-overview, compare/synergy, compare/input-leap-and
 
 RoamKey und Deskflow sind beide kostenlose Open-Source-Programme, die eine Tastatur und Maus teilen, und Deskflow verschlüsselt die Verbindung wie RoamKey standardmäßig[^dreadme]. Der Hauptunterschied ist Reichweite gegenüber Einrichtung. Deskflow nennt mehr Systeme, darunter FreeBSD und Intel-Macs, und gibt Netzwerkkompatibilität mit Input Leap, Barrier und Synergy 1 an[^dreadme]. RoamKey findet die anderen Computer von selbst und hat signierte Installer für macOS und Windows. Deskflow ist für Menschen, die diese Systeme oder diese Kompatibilität brauchen. RoamKey ist für Menschen mit Macs, Windows-PCs und Wayland-Linux-Desktops, die keine Adressen eintippen möchten.
 
+![RoamKey: Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
+
 ## Im direkten Vergleich
 
 | | RoamKey | Deskflow |
@@ -36,6 +38,8 @@ RoamKey und Deskflow sind beide kostenlose Open-Source-Programme, die eine Tasta
 - **Sie wollen keine Adressen eintippen.** In RoamKey findet der Hauptcomputer die anderen Computer im lokalen Netzwerk von selbst, und ein neuer Computer bekommt nichts, bis Sie auf **Erlauben** klicken. Laut seinem Wiki hat Deskflow keine automatische Erkennung[^forks].
 - **Sie wollen Installer, die sich ohne zusätzliche Schritte öffnen.** Die RoamKey-App für macOS ist mit einer Developer ID signiert und von Apple notarisiert, und der Windows-Installer ist signiert und braucht keine Administratorrechte. Für Deskflow siehe die Hinweise zur Notarisierung und zum Visual C++ Redistributable in seiner README[^dreadme].
 - **Ihre Linux-Desktops laufen mit Wayland.** RoamKey kann unter Wayland auf GNOME 45 oder neuer, KDE Plasma 6.1 oder neuer und den meisten wlroots-basierten Compositoren steuern und gesteuert werden, und Text aus der Zwischenablage funktioniert dort. Die Deskflow-README sagt, dass Wayland unterstützt wird und dass einige Funktionen unter Wayland möglicherweise nicht verfügbar oder defekt sind[^dreadme]. RoamKey hat unter Linux eigene Grenzen: noch kein Kopieren von Dateien, und das Anordnen mehrerer Computer wurde dort nicht getestet.
+
+![RoamKey: Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
 
 ## So wechseln Sie
 

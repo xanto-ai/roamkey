@@ -89,6 +89,8 @@ file_receive = true
 
 `position` peut valoir `left`, `right`, `top` ou `bottom`.
 
+![Dans config.toml, position indique de quel côté de l’ordinateur principal se trouve un ordinateur : avec "left" au lieu de "right", sa vignette est de l’autre côté](/media/config-file.webp)
+
 Les noms des touches dans `release_bind` sont ceux de [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Ces noms sont susceptibles de changer.
 
 ## Clés que RoamKey écrit lui-même
@@ -120,6 +122,8 @@ Les mêmes quatre clés existent sur chaque entrée `[authorized_fingerprints."<
 - **Fichiers écrits à la main.** Une clé de presse-papiers absente compte comme désactivée. Une clé de fichiers absente suit la clé de presse-papiers de la même entrée : `file_send` suit `clipboard_send`, et `file_receive` suit `clipboard_receive`. La première fois que RoamKey enregistre le fichier, il écrit explicitement les deux clés de fichiers, à true ou à false : à partir de là, les clés de fichiers sont indépendantes. La forme courte `"<fingerprint>" = "name"` de `authorized_fingerprints` a tous les interrupteurs désactivés.
 
 Désactiver un interrupteur prend effet immédiatement et se conserve après un redémarrage.
+
+![Les quatre interrupteurs de partage d’une connexion dans la fenêtre « Réglages » : deux pour le presse-papiers et deux pour les fichiers, tous activés](/media/window-sharing.en.webp)
 
 ## Commande comme Contrôle sur un Mac
 
