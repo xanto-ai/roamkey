@@ -19,6 +19,8 @@
 //! doesn't hold locally by pulling it from its own upstream and piping the
 //! stream through, without touching disk.
 //!
+//! Long clipboard text uses the same channel, see [`text`].
+//!
 //! [`ClipboardPayload::FilePull`]: roamkey_proto::ClipboardPayload::FilePull
 
 pub(crate) mod archive;
@@ -33,6 +35,7 @@ mod paste;
 pub(crate) mod paste_filter;
 #[cfg(target_os = "macos")]
 mod place;
+mod text;
 pub(crate) mod tls;
 #[cfg(target_os = "macos")]
 mod transfers;
@@ -67,6 +70,8 @@ use webrtc_dtls::crypto::Certificate;
 
 use self::archive::{Progress, Unpacked};
 use self::failure::{FailureKind, Subject};
+use self::text::REQ_TEXT_FETCH_V1;
+pub(crate) use self::text::{Audience, CopiedText, TextAnnouncement, TextClipboard, TextSource};
 use self::tls::AuthorizedPeers;
 pub(crate) use self::wallpaper::Answer as WallpaperAnswer;
 use self::wallpaper::REQ_WALLPAPER_V1;
@@ -136,6 +141,9 @@ pub(crate) enum TransferEvent {
     /// Files copied here are ready to announce, unless a newer local copy
     /// happened since (see [`FileTransfer::is_current_local`]).
     LocalOffer { generation: u64, offer: FileOffer },
+    /// A long text is ready for peers to fetch, unless the clipboard changed
+    /// since (see [`FileTransfer::is_current_text`]).
+    AnnounceText(TextAnnouncement),
     /// The end of a [`FileTransfer::fetch_wallpaper`] request.
     Wallpaper {
         fingerprint: String,
@@ -517,6 +525,8 @@ impl<W: AsyncWrite + Unpin> AsyncWrite for Outgoing<'_, W> {
 /// State shared between the service and spawned transfer tasks.
 struct PendingPush {
     expected: Option<String>,
+    /// Files are coming, which may take the peer a while.
+    archive: bool,
     tx: oneshot::Sender<BoxedRead>,
 }
 struct Ctx {
@@ -537,6 +547,7 @@ struct Ctx {
     #[cfg(target_os = "macos")]
     transfers: transfers::Transfers,
     wallpaper: Mutex<wallpaper::Served>,
+    text: text::State,
     limits: IdleLimits,
     /// Where notices of transfers go.
     out: Output,
@@ -548,6 +559,7 @@ impl Ctx {
         authorized: AuthorizedPeers,
         limits: IdleLimits,
         out: Output,
+        text: text::State,
     ) -> (Arc<Self>, UnboundedReceiver<TransferEvent>) {
         let (events, event_rx) = unbounded_channel();
         let ctx = Arc::new(Ctx {
@@ -564,6 +576,7 @@ impl Ctx {
             #[cfg(target_os = "macos")]
             transfers: Default::default(),
             wallpaper: Default::default(),
+            text,
             limits,
             out,
         });
@@ -615,8 +628,19 @@ pub(crate) struct FileTransfer {
 }
 
 impl FileTransfer {
-    pub(crate) fn new(cert: Certificate, authorized: AuthorizedPeers, port: u16) -> Self {
-        let (ctx, event_rx) = Ctx::new(cert, authorized, Default::default(), Default::default());
+    pub(crate) fn new(
+        cert: Certificate,
+        authorized: AuthorizedPeers,
+        port: u16,
+        text: TextClipboard,
+    ) -> Self {
+        let (ctx, event_rx) = Ctx::new(
+            cert,
+            authorized,
+            Default::default(),
+            Default::default(),
+            text::State::new(text),
+        );
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("roamkey-xfer")
@@ -731,9 +755,10 @@ impl FileTransfer {
     }
 
     /// Something was copied on this device: a pending remote offer is
-    /// stale. Returns the new local-copy generation.
+    /// stale, and so is long text. Returns the new local-copy generation.
     pub(crate) fn local_copy(&mut self) -> u64 {
         self.disarm();
+        self.supersede_text();
         self.local_generation += 1;
         self.local_generation
     }
@@ -759,6 +784,10 @@ impl FileTransfer {
             upstream.clone(),
             local_file_transfer_supported(),
         );
+        if outcome != RemoteOffer::Ignored {
+            self.supersede_text();
+            self.ctx.text.received();
+        }
         match outcome {
             RemoteOffer::Armed => {
                 log::info!("clipboard now holds remote {offer}; next ⌘V downloads it");
@@ -824,9 +853,11 @@ impl FileTransfer {
     /// Put downloaded files on the clipboard and paste them if the user is
     /// still waiting. In the background: Windows may take a while.
     pub(crate) fn publish(&self, files: StagedFiles) {
-        let target = self.clipboard.clone();
-        self.rt()
-            .spawn_blocking(move || publish_staged(&target, &mut SystemClipboard, files));
+        let (target, ctx) = (self.clipboard.clone(), self.ctx.clone());
+        let generation = ctx.text.generation();
+        self.rt().spawn_blocking(move || {
+            publish_staged(&ctx.text, generation, &target, &mut SystemClipboard, files)
+        });
     }
 
     /// A download of `offer_id` ended (staged or failed); stop
@@ -837,8 +868,8 @@ impl FileTransfer {
         }
     }
 
-    /// Cut off every transfer with the peer `fingerprint` that is in
-    /// progress (fetches it makes from us, pushes, downloads and relays
+    /// Cut off every transfer of files or text with the peer `fingerprint`
+    /// that is in progress (fetches it makes from us, pushes, downloads and relays
     /// through it). New connections are refused by the authorized list;
     /// call this after removing it. It is no longer given the wallpaper
     /// either. Returns how many streams were aborted.
@@ -1081,23 +1112,37 @@ impl PasteDesktop for SystemClipboard {
     }
 }
 
-/// Blocking. `desktop` is only touched for [`ClipboardTarget::System`].
-fn publish_staged(target: &ClipboardTarget, desktop: &mut dyn PasteDesktop, files: StagedFiles) {
+/// Blocking. `desktop` is only touched for [`ClipboardTarget::System`], and
+/// nothing is if the clipboard changed since `generation` began.
+fn publish_staged(
+    text: &text::State,
+    generation: u64,
+    target: &ClipboardTarget,
+    desktop: &mut dyn PasteDesktop,
+    files: StagedFiles,
+) {
     let StagedFiles {
         paths,
         paste,
         notices,
     } = files;
-    let written = match target {
-        ClipboardTarget::Disabled => return,
-        ClipboardTarget::Fake(dir) => write_fake_files(dir, &paths),
-        ClipboardTarget::System => desktop.write(&paths),
-    };
-    if let Err(e) = written {
-        // The paste key would paste whatever was copied before.
-        log::warn!("failed to put received files on the clipboard: {e}");
-        notices.failed(&io::Error::other(e));
+    if *target == ClipboardTarget::Disabled {
         return;
+    }
+    let write = || match target {
+        ClipboardTarget::Fake(dir) => write_fake_files(dir, &paths),
+        _ => desktop.write(&paths),
+    };
+    match text.write_files(generation, paths.clone(), write) {
+        Ok(true) => {}
+        Ok(false) => {
+            return log::info!("not publishing received files: something else was copied since");
+        }
+        Err(e) => {
+            // The paste key would paste whatever was copied before.
+            log::warn!("failed to put received files on the clipboard: {e}");
+            return notices.failed(&io::Error::other(e));
+        }
     }
     if paste {
         let pasted = match target {
@@ -1568,6 +1613,7 @@ async fn open_stream(
     kind: u8,
     expected: Option<String>,
 ) -> io::Result<BoxedRead> {
+    let archive = kind != REQ_TEXT_FETCH_V1;
     match upstream {
         Upstream::Client {
             addr, fingerprint, ..
@@ -1575,16 +1621,20 @@ async fn open_stream(
             let mut stream = dial(ctx, *addr, fingerprint.clone()).await?;
             write_request(&mut stream, kind, offer_id).await?;
             check_status(&mut stream).await?;
-            stream.expect_archive();
+            if archive {
+                stream.expect_archive();
+            }
             Ok(Box::new(stream))
         }
         Upstream::Incoming { addr } => {
             let token = tls::random_u64();
             let (tx, mut rx) = oneshot::channel();
-            ctx.pending_push
-                .lock()
-                .expect("lock")
-                .insert(token, PendingPush { tx, expected });
+            let push = PendingPush {
+                tx,
+                expected,
+                archive,
+            };
+            ctx.pending_push.lock().expect("lock").insert(token, push);
             let _awaited = AwaitedPush { ctx, token };
             let mut result = Err(io::Error::new(
                 io::ErrorKind::TimedOut,
@@ -1820,11 +1870,14 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
             };
             stream.write_u8(STATUS_OK).await?;
             stream.flush().await?;
-            stream.expect_archive();
+            if waiter.archive {
+                stream.expect_archive();
+            }
             let _ = waiter.tx.send(Box::new(stream));
             Ok(())
         }
         REQ_WALLPAPER_V1 => wallpaper::serve(&ctx, &fingerprint, id, &mut stream).await,
+        REQ_TEXT_FETCH_V1 => text::serve(&ctx, &fingerprint, id, &mut stream).await,
         other => Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("unknown request kind {other}"),
@@ -1911,7 +1964,17 @@ mod tests {
         limits: IdleLimits,
         out: Output,
     ) -> (Arc<Ctx>, UnboundedReceiver<TransferEvent>, SocketAddr) {
-        let (ctx, rx) = Ctx::new(cert.clone(), authorized.clone(), limits, out);
+        node_with_text(cert, authorized, limits, out, Default::default()).await
+    }
+
+    pub(super) async fn node_with_text(
+        cert: &Certificate,
+        authorized: AuthorizedPeers,
+        limits: IdleLimits,
+        out: Output,
+        text: text::State,
+    ) -> (Arc<Ctx>, UnboundedReceiver<TransferEvent>, SocketAddr) {
+        let (ctx, rx) = Ctx::new(cert.clone(), authorized.clone(), limits, out, text);
         let acceptor = TlsAcceptor::from(tls::server_config(cert, authorized).unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1919,7 +1982,7 @@ mod tests {
         (ctx, rx, addr)
     }
 
-    fn scratch(name: &str) -> PathBuf {
+    pub(super) fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "roamkey-xfer-{name}-{}-{}",
             std::process::id(),
@@ -2581,7 +2644,7 @@ mod tests {
             write_fails,
             ..Default::default()
         };
-        publish_staged(&target, &mut desktop, files);
+        publish_staged(&Default::default(), 0, &target, &mut desktop, files);
         let records = std::mem::take(&mut seen.lock().unwrap().records);
         (desktop.calls, records)
     }
@@ -2706,7 +2769,7 @@ mod tests {
             };
             let mut desktop = FakeDesktop::default();
             let target = ClipboardTarget::System;
-            publish_staged(&target, &mut desktop, files);
+            publish_staged(&Default::default(), 0, &target, &mut desktop, files);
             transfers.files_of_last_row()
         };
         assert_eq!(publish(true), [PathBuf::from("/cache/a.txt")]);
@@ -2763,9 +2826,14 @@ mod tests {
     /// Without a runtime: nothing can be transferred.
     fn idle_transfer() -> (FileTransfer, Arc<Mutex<Captured>>) {
         let (out, seen) = Output::captured();
-        let (ctx, event_rx) = Ctx::new(cert(), authorized(&[]), Default::default(), out);
-        let transfer = transfer_with(ctx, event_rx, None);
-        (transfer, seen)
+        let (ctx, event_rx) = Ctx::new(
+            cert(),
+            authorized(&[]),
+            Default::default(),
+            out,
+            Default::default(),
+        );
+        (transfer_with(ctx, event_rx, None), seen)
     }
 
     pub(super) fn transfer_with(

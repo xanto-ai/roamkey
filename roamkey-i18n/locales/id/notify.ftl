@@ -156,6 +156,17 @@ notify-renamed-item = { $from } → { $to }
 notify-renamed-more = dan { $count } lagi; daftar lengkap ada di log RoamKey
 notify-renamed-more-short = dan { $count } lagi
 
+## Long text
+
+notify-text-too-long = Teks ini terlalu panjang untuk disalin ke komputer lain ({ $size }, batasnya { $limit }). Simpan sebagai file, lalu salin file-nya.
+notify-text-peer-outdated = “{ $name }” perlu RoamKey versi lebih baru untuk menerima teks panjang. Teks pendek tetap berfungsi.
+notify-text-peer-outdated-no-name = Komputer lain perlu RoamKey versi lebih baru untuk menerima teks panjang. Teks pendek tetap berfungsi.
+notify-text-failed = Teks panjang yang disalin di “{ $name }” tidak sampai. Salin lagi.
+notify-text-failed-no-name = Teks panjang yang disalin di komputer lain tidak sampai. Salin lagi.
+notify-text-receiving = Menerima teks panjang dari “{ $name }” ({ $size })…
+notify-text-receiving-no-name = Menerima teks panjang dari komputer lain ({ $size })…
+notify-text-ready = Teks panjang sudah sampai. Sekarang bisa ditempel.
+
 ## Other
 
 notify-peer-unsupported = “{ $name }” belum mendukung transfer file. Keyboard, mouse, dan papan klip teks tetap berfungsi.

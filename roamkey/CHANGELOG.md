@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - *(input)* key presses are no longer lost or doubled while controlling another computer over a poor connection: every key press and click is repeated until the other computer confirms it and is carried out in order, a hiccup of up to a second no longer hands the control back, and releasing a key that was lost on the way no longer leaves the next press swallowed. If the connection is down for more than 5 seconds, the mouse and keyboard return to the host and a notification says how many key presses did not arrive and for which computer; they are not typed afterwards by themselves. The shortcut that takes the mouse back always works. Both computers need this version
+- *(clipboard)* text up to 100 MiB can be copied between computers; longer text is fetched over the same encrypted connection as files, notifications say when it is too long, the other computer is too old or it did not arrive, and "receiving" and "you can paste now" show during a slow transfer. Both computers need this version
 - *(macos)* files arrive in the background: after dropping them into a Finder window or on the desktop, or pressing ⌘V once in Finder, you can carry on with something else and they appear in that folder when complete. For pasting, macOS asks once whether RoamKey may control Finder
 - *(macos)* a small window shows what is arriving, from which computer and how far it is, with a button to cancel, and says where the files went or why they did not arrive. It no longer depends on the notification settings of another app
 
@@ -21,9 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - *(input)* the pointer no longer gets stuck on a controlled Mac after the release of a right, middle or side mouse button was lost on the way: the release is repeated until it arrives. The log now says when the pointer stays inside because a mouse button is held
-- *(gtk)* a computer can be dropped between two others on the arrangement canvas and goes in between them in one drag, the row making room; before, it swapped with one of the two and getting it in between took several drags. Dropping it on the middle of a tile still swaps the two
 - *(macos)* files dropped into a Finder window were treated as dropped into an app on recent macOS versions, so touching the mouse or keyboard during the transfer lost them without a word
 - *(macos)* files could not be put into a folder on an exFAT disk
+- text longer than about 4 KB is no longer lost silently when copied to another computer
+- *(gtk)* a computer can be dropped between two others on the arrangement canvas and goes in between them in one drag, the row making room; before, it swapped with one of the two and getting it in between took several drags. Dropping it on the middle of a tile still swaps the two
 
 ## [0.19.1] - 2026-12-23
 

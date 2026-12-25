@@ -156,6 +156,17 @@ notify-renamed-item = { $from } → { $to }
 notify-renamed-more = và { $count } tệp nữa; xem nhật ký RoamKey để biết đầy đủ
 notify-renamed-more-short = và { $count } tệp nữa
 
+## Long text
+
+notify-text-too-long = Văn bản này quá dài nên không sao chép sang các máy tính khác được ({ $size }, giới hạn là { $limit }). Hãy lưu thành tệp rồi sao chép tệp đó.
+notify-text-peer-outdated = “{ $name }” cần phiên bản RoamKey mới hơn để nhận văn bản dài. Văn bản ngắn vẫn dùng bình thường.
+notify-text-peer-outdated-no-name = Máy tính kia cần phiên bản RoamKey mới hơn để nhận văn bản dài. Văn bản ngắn vẫn dùng bình thường.
+notify-text-failed = Văn bản dài đã sao chép trên “{ $name }” không đến được. Hãy sao chép lại.
+notify-text-failed-no-name = Văn bản dài đã sao chép trên máy tính khác không đến được. Hãy sao chép lại.
+notify-text-receiving = Đang nhận văn bản dài từ “{ $name }” ({ $size })…
+notify-text-receiving-no-name = Đang nhận văn bản dài từ máy tính khác ({ $size })…
+notify-text-ready = Văn bản dài đã đến. Bây giờ bạn có thể dán.
+
 ## Other
 
 notify-peer-unsupported = “{ $name }” chưa hỗ trợ truyền tệp. Bàn phím, chuột và bảng nhớ tạm văn bản vẫn hoạt động.

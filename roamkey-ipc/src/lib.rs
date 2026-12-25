@@ -863,7 +863,7 @@ pub enum FrontendEvent {
     /// direction for `key`. One-off; not repeated on Sync.
     ArrangeRejected { key: String },
     /// V11: a desktop notification text (already filled in) for the frontend
-    /// to show on platforms where the daemon cannot (Windows). One-off; not
+    /// to show on platforms where the daemon cannot (Windows, Linux). One-off; not
     /// repeated on Sync.
     DesktopNotice(String),
     /// V12: the stored `ui_language` setting, a language code; `None` means

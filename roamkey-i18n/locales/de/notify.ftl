@@ -184,6 +184,17 @@ notify-renamed-more-short =
        *[other] und { $count } weitere
     }
 
+## Long text
+
+notify-text-too-long = Dieser Text ist zu lang, um ihn auf Ihre anderen Computer zu kopieren ({ $size }, Limit: { $limit }). Speichern Sie ihn als Datei und kopieren Sie diese.
+notify-text-peer-outdated = „{ $name }“ braucht eine neuere RoamKey-Version, um lange Texte zu empfangen. Kurze Texte funktionieren weiterhin.
+notify-text-peer-outdated-no-name = Der andere Computer braucht eine neuere RoamKey-Version, um lange Texte zu empfangen. Kurze Texte funktionieren weiterhin.
+notify-text-failed = Der lange Text, der auf „{ $name }“ kopiert wurde, ist nicht angekommen. Kopieren Sie ihn erneut.
+notify-text-failed-no-name = Der lange Text, der auf einem anderen Computer kopiert wurde, ist nicht angekommen. Kopieren Sie ihn erneut.
+notify-text-receiving = Langer Text von „{ $name }“ wird empfangen ({ $size })…
+notify-text-receiving-no-name = Langer Text von einem anderen Computer wird empfangen ({ $size })…
+notify-text-ready = Der lange Text ist angekommen. Sie können ihn jetzt einfügen.
+
 ## Other
 
 notify-peer-unsupported = „{ $name }“ unterstützt die Dateiübertragung noch nicht. Tastatur, Maus und Text-Zwischenablage funktionieren weiterhin.

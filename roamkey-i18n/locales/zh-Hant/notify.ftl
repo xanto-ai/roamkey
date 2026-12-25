@@ -171,6 +171,16 @@ notify-renamed-more-short =
        *[other] 另有 { $count } 個
     }
 
+## Long text
+notify-text-too-long = 這段文字太長，無法拷貝到其他電腦（{ $size }，上限 { $limit }）。請存成檔案，再拷貝檔案。
+notify-text-peer-outdated = 「{ $name }」的漫鍵版本太舊，收不到長文字，請先升級。短文字不受影響。
+notify-text-peer-outdated-no-name = 另一台電腦的漫鍵版本太舊，收不到長文字，請先升級。短文字不受影響。
+notify-text-failed = 在「{ $name }」上拷貝的長文字沒有傳過來，請重新拷貝一次。
+notify-text-failed-no-name = 在另一台電腦上拷貝的長文字沒有傳過來，請重新拷貝一次。
+notify-text-receiving = 正在接收「{ $name }」的長文字（{ $size }）…
+notify-text-receiving-no-name = 正在接收另一台電腦的長文字（{ $size }）…
+notify-text-ready = 長文字已收到，可以貼上了。
+
 ## Other
 notify-peer-unsupported = 「{ $name }」還不支援檔案傳輸。鍵盤、滑鼠和文字剪貼簿仍可正常使用。
 notify-peer-unsupported-no-name = 另一台電腦還不支援檔案傳輸。鍵盤、滑鼠和文字剪貼簿仍可正常使用。

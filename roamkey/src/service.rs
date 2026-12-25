@@ -1,6 +1,7 @@
 use crate::file_transfer::{
-    FileTransfer, RemoteOffer, TransferEvent, Upstream, WallpaperAnswer,
-    local_file_transfer_supported, peer_supports_file_transfer,
+    Audience, CopiedText, FileTransfer, RemoteOffer, TextAnnouncement, TextClipboard, TextSource,
+    TransferEvent, Upstream, WallpaperAnswer, local_file_transfer_supported,
+    peer_supports_file_transfer,
 };
 use crate::{
     capture::{Capture, CaptureType, ICaptureEvent, PeerSettings},
@@ -13,7 +14,7 @@ use crate::{
         normalize_mdns_name,
     },
     dns::{DnsEvent, DnsResolver},
-    emulation::{Emulation, EmulationEvent},
+    emulation::{Emulation, EmulationEvent, incoming_may_send, long_text_targets},
     exit_edges::{BarrierKind, diff_barriers, fraction_for, plan_barriers},
     group::{
         self, Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, GroupVia, Input,
@@ -47,7 +48,8 @@ use roamkey_ipc::{
 };
 use roamkey_proto::{
     CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, CAP_WALLPAPER_V1,
-    ClipboardPayload, GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, ProtoEvent,
+    ClipboardPayload, FileOffer, GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp,
+    ProtoEvent, TextOffer, clipboard_text_fits,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -196,10 +198,6 @@ pub struct Service {
     /// loop and fans the resulting events out to peers whose
     /// `clipboard_send` is true.
     clipboard_monitor: Option<ClipboardMonitor>,
-    /// Writes clipboard text received from peers, in either direction.
-    /// Independent of input emulation, so a device without Accessibility
-    /// still syncs its clipboard. `None` when the clipboard is unavailable.
-    clipboard_sink: Option<ClipboardEmulation>,
     /// Recent forwards keyed on `(originator_fingerprint, hash)`.
     /// Used to break N-peer rebroadcast cycles: when this device
     /// receives a forwarded clipboard frame and would re-fan to
@@ -212,6 +210,7 @@ pub struct Service {
     /// rebuilding the monitor.
     clipboard_suppression: SuppressionList,
     /// Lazy clipboard file transfer (offers, TLS file channel, paste hook).
+    /// Also writes clipboard text received from peers, of any length.
     file_transfer: FileTransfer,
     /// Per-client count of consecutive probe observations where a
     /// substantially-faster candidate beat the active path, gating the
@@ -253,7 +252,7 @@ pub struct Service {
     /// flight on the blocking pool (it runs external commands and
     /// enumerates interfaces).
     identity_task: Option<JoinHandle<LocalState>>,
-    /// Desktop notifications for the frontend to show (V11, Windows).
+    /// Desktop notifications for the frontend to show (V11, Windows and Linux).
     desktop_notices: Option<UnboundedReceiver<String>>,
     /// `ROAMKEY_NO_CLIPBOARD` (L04): peers' file offers are ignored too.
     no_clipboard: bool,
@@ -278,6 +277,9 @@ pub struct Service {
     pictures: Pictures,
     /// The session on which a client last announced `CAP_WALLPAPER_V1`.
     picture_sessions: HashMap<ClientHandle, ConnectionSession>,
+    /// The capabilities a client last announced, and on which session.
+    client_capabilities: HashMap<ClientHandle, (ConnectionSession, u32)>,
+    outdated_peers: OutdatedPeers,
 }
 
 /// What `Service::new` reads off the runtime before anything starts.
@@ -851,7 +853,7 @@ fn pass_entry_gate(
 
 /// Why the clipboard held here is not sent to a client entered for the
 /// first time, or `None` to send it. `allowed`: the client is a send
-/// target for this content type. A file offer must still be served
+/// target for this content type. An offer must still be served
 /// here (`knows`); content is never sent back to the peer it came from.
 fn catch_up_skip_reason(
     content: &ClipboardPayload,
@@ -871,8 +873,10 @@ fn catch_up_skip_reason(
     }
     match content {
         ClipboardPayload::Text(_) => None,
-        ClipboardPayload::FileOffer(offer) if knows(offer.id) => None,
-        ClipboardPayload::FileOffer(_) => Some("the file offer is no longer available"),
+        ClipboardPayload::TextOffer(TextOffer { id, .. })
+        | ClipboardPayload::FileOffer(FileOffer { id, .. }) => {
+            (!knows(*id)).then_some("the offer is no longer available")
+        }
         ClipboardPayload::FilePull { .. } => Some("a file pull is not clipboard content"),
     }
 }
@@ -882,12 +886,33 @@ fn clipboard_hash(content: &ClipboardPayload) -> u64 {
     match content {
         ClipboardPayload::Text(text) => text.hash(&mut hasher),
         // Offer ids are unique per copy.
+        ClipboardPayload::TextOffer(offer) => ("text", offer.id).hash(&mut hasher),
         ClipboardPayload::FileOffer(offer) => ("files", offer.id).hash(&mut hasher),
         ClipboardPayload::FilePull { offer_id, token } => {
             ("pull", offer_id, token).hash(&mut hasher)
         }
     }
     hasher.finish()
+}
+
+/// Computers the user was told about because they can't take the long text
+/// copied last. It is announced several times, but told once.
+#[derive(Debug, Default)]
+struct OutdatedPeers {
+    offer_id: u64,
+    told: HashSet<String>,
+}
+
+impl OutdatedPeers {
+    /// `true` the first time for this text and computer.
+    fn first(&mut self, offer_id: u64, fingerprint: &str) -> bool {
+        if self.offer_id != offer_id {
+            self.offer_id = offer_id;
+            self.told.clear();
+        }
+        let key = normalize_fingerprint(fingerprint).unwrap_or_else(|| fingerprint.to_owned());
+        self.told.insert(key)
+    }
 }
 
 /// File-transfer support of the currently connected incoming peers,
@@ -1004,6 +1029,7 @@ fn local_unsupported_notice(
 fn describe_payload(content: &ClipboardPayload) -> String {
     match content {
         ClipboardPayload::Text(text) => format!("{} bytes", text.len()),
+        ClipboardPayload::TextOffer(offer) => offer.to_string(),
         ClipboardPayload::FileOffer(offer) => offer.to_string(),
         ClipboardPayload::FilePull { offer_id, .. } => format!("pull {offer_id:016x}"),
     }
@@ -1199,8 +1225,10 @@ impl Service {
                 .collect();
             Arc::new(std::sync::Mutex::new(initial))
         };
+        let fingerprint = public_key_fingerprint.clone();
+        let is_long = move |text: &str| !clipboard_text_fits(&fingerprint, text);
         let clipboard_monitor =
-            match ClipboardMonitor::with_suppression(clipboard_suppression.clone()) {
+            match ClipboardMonitor::with_suppression(clipboard_suppression.clone(), is_long) {
                 Ok(m) => Some(m),
                 Err(e) => {
                     log::warn!("clipboard monitor unavailable: {e}; clipboard sync disabled");
@@ -1214,7 +1242,12 @@ impl Service {
                 None
             }
         };
-        let file_transfer = FileTransfer::new(cert.clone(), authorized_keys.clone(), port);
+        let file_transfer = FileTransfer::new(
+            cert.clone(),
+            authorized_keys.clone(),
+            port,
+            TextClipboard::new(clipboard_sink, clipboard_monitor.as_ref()),
+        );
         let service = Self {
             file_transfer,
             config,
@@ -1240,7 +1273,6 @@ impl Service {
             current_network,
             conn: conn_for_service,
             clipboard_monitor,
-            clipboard_sink,
             recent_forwarded: HashMap::new(),
             clipboard_suppression,
             fastest_streak: HashMap::new(),
@@ -1266,6 +1298,8 @@ impl Service {
             own_picture: None,
             pictures: Pictures::default(),
             picture_sessions: HashMap::new(),
+            client_capabilities: HashMap::new(),
+            outdated_peers: OutdatedPeers::default(),
         };
         Ok(service)
     }
@@ -1363,6 +1397,9 @@ impl Service {
                     }
                     ICaptureEvent::PeerCaps { handle, capabilities } => {
                         self.note_picture_support(handle, capabilities);
+                        if let Some(session) = self.conn.current_session(handle) {
+                            self.client_capabilities.insert(handle, (session, capabilities));
+                        }
                         if let Some(fingerprint) = self.verified_fingerprint(handle) {
                             self.on_peer_caps(fingerprint, capabilities).await;
                         }
@@ -1878,23 +1915,27 @@ impl Service {
     /// description or hostname, an outgoing client's hostname, else the
     /// address it talks to us from.
     fn peer_display_name(&self, fingerprint: &str, addr: Option<SocketAddr>) -> String {
+        self.known_name(fingerprint)
+            .or_else(|| addr.map(|a| a.ip().to_string()))
+            .unwrap_or_else(|| fingerprint[..fingerprint.len().min(8)].to_owned())
+    }
+
+    /// Name of the computer with the certificate `fingerprint`, if this one
+    /// has a connection with it.
+    fn known_name(&self, fingerprint: &str) -> Option<String> {
         if let Some(peer) = self.authorized_keys.read().expect("lock").get(fingerprint) {
             if !peer.description.trim().is_empty() {
-                return peer.description.clone();
+                return Some(peer.description.clone());
             }
             if let Some(host) = peer.last_hostname.clone() {
-                return host;
+                return Some(host);
             }
         }
-        let client_host = self
-            .client_manager
+        self.client_manager
             .registered_clients()
             .into_iter()
             .find(|h| self.client_manager.peer_fingerprint(*h).as_deref() == Some(fingerprint))
-            .and_then(|h| self.client_manager.get_hostname(h));
-        client_host
-            .or_else(|| addr.map(|a| a.ip().to_string()))
-            .unwrap_or_else(|| fingerprint[..fingerprint.len().min(8)].to_owned())
+            .and_then(|h| self.client_manager.get_hostname(h))
     }
 
     /// Name of an outgoing client for notices; empty if it has none, which
@@ -2183,11 +2224,20 @@ impl Service {
             }
             EmulationEvent::ClipboardReceived {
                 addr,
+                peer,
                 from_fingerprint,
                 content,
             } => {
-                self.handle_clipboard_received(addr, from_fingerprint, content)
+                self.handle_clipboard_received(addr, peer, from_fingerprint, content)
                     .await;
+            }
+            EmulationEvent::TextPeerOutdated {
+                addr,
+                fingerprint,
+                offer_id,
+            } => {
+                let name = self.peer_display_name(&fingerprint, Some(addr));
+                self.on_text_peer_outdated(offer_id, &fingerprint, name);
             }
             EmulationEvent::ExitEdgesChanged {
                 addr,
@@ -2221,6 +2271,11 @@ impl Service {
             return;
         };
         let content = match event {
+            ClipboardEvent::Text(text)
+                if !clipboard_text_fits(&self.public_key_fingerprint, &text) =>
+            {
+                return self.on_long_text_copied(text);
+            }
             ClipboardEvent::Text(text) => {
                 self.file_transfer.local_copy();
                 ClipboardPayload::Text(text)
@@ -2232,6 +2287,41 @@ impl Service {
             }
         };
         self.broadcast_local_clipboard(content).await;
+    }
+
+    /// Text that no clipboard frame can carry was copied here. Announced once
+    /// hashed; see `TransferEvent::AnnounceText`.
+    fn on_long_text_copied(&mut self, text: String) {
+        let bytes = text.len();
+        let outcome = self
+            .file_transfer
+            .offer_text(text, &self.public_key_fingerprint);
+        if outcome == CopiedText::Outdated {
+            return;
+        }
+        // Whatever happens to the new text, the previous content is gone.
+        self.last_clipboard = None;
+        if outcome == CopiedText::TooLong && self.shares_text() {
+            self.file_transfer.notify_text_too_long(bytes);
+        }
+    }
+
+    /// Whether a connected computer gets the text copied here.
+    fn shares_text(&self) -> bool {
+        let text = ClipboardPayload::Text(String::new());
+        let outgoing = self.client_manager.send_targets_for(&text);
+        if outgoing
+            .into_iter()
+            .any(|handle| self.conn.current_session(handle).is_some())
+        {
+            return true;
+        }
+        let keys = self.authorized_keys.read().expect("lock");
+        let mut incoming = self.incoming_peers.fingerprints();
+        incoming.any(|fp| {
+            keys.get(fp)
+                .is_some_and(|peer| incoming_may_send(peer, &text))
+        })
     }
 
     /// Fan a clipboard payload that originated on this device out to peers.
@@ -2260,6 +2350,7 @@ impl Service {
     async fn handle_clipboard_received(
         &mut self,
         from_addr: SocketAddr,
+        peer: String,
         from_fingerprint: String,
         content: ClipboardPayload,
     ) {
@@ -2269,9 +2360,21 @@ impl Service {
         }
         match &content {
             ClipboardPayload::Text(text) => {
-                self.file_transfer.disarm();
-                self.apply_clipboard(text, &format!("incoming peer {from_addr}"))
-                    .await;
+                let source = format!("incoming peer {from_addr}");
+                self.file_transfer.apply_text(text.clone(), source);
+            }
+            ClipboardPayload::TextOffer(offer) => {
+                let source = TextSource {
+                    upstream: Upstream::Incoming { addr: from_addr },
+                    expected: Some(peer.clone()),
+                };
+                return self.on_peer_text(
+                    *offer,
+                    source,
+                    from_fingerprint,
+                    (&peer, from_addr),
+                    None,
+                );
             }
             ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
@@ -2307,20 +2410,28 @@ impl Service {
         }
     }
 
-    /// Write peer-supplied text to the local clipboard. The monitor's
-    /// last-known content is refreshed first so its next poll can't see
-    /// the write as a fresh local change and bounce it back.
-    async fn apply_clipboard(&self, content: &str, source: &str) {
-        if let Some(monitor) = self.clipboard_monitor.as_ref() {
-            monitor.update_last_content(content.to_owned());
-        }
-        match self.clipboard_sink.as_ref() {
-            Some(sink) => match sink.set(ClipboardEvent::Text(content.to_owned())).await {
-                Ok(()) => log::info!("applied clipboard ({} bytes) from {source}", content.len()),
-                Err(e) => log::warn!("failed to set clipboard from {source}: {e}"),
-            },
-            None => log::warn!("clipboard unavailable; ignoring frame from {source}"),
-        }
+    /// Text too long for a frame was copied on the computer `origin`, and
+    /// `via`, certificate and address of a peer, announced it. It becomes our
+    /// clipboard content once it was fetched. `handle` is the peer's if this
+    /// computer dialed it.
+    fn on_peer_text(
+        &mut self,
+        offer: TextOffer,
+        source: TextSource,
+        origin: String,
+        via: (&str, SocketAddr),
+        handle: Option<ClientHandle>,
+    ) {
+        let (peer, addr) = via;
+        // The address is only that of the origin if it is the peer itself.
+        let name = if peer == origin {
+            self.peer_display_name(&origin, Some(addr))
+        } else {
+            self.known_name(&origin).unwrap_or_default()
+        };
+        let audience = Audience::Everyone(Some((handle, addr.ip())));
+        self.file_transfer
+            .fetch_text(offer, source, origin, audience, name);
     }
 
     /// An outgoing client sent a clipboard frame back over our connection
@@ -2349,7 +2460,9 @@ impl Service {
             return;
         }
         let receive_ok = match &content {
-            ClipboardPayload::Text(_) => self.client_manager.clipboard_receive_enabled(handle),
+            ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => {
+                self.client_manager.clipboard_receive_enabled(handle)
+            }
             ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => {
                 self.client_manager.file_receive_enabled(handle)
             }
@@ -2369,9 +2482,28 @@ impl Service {
         }
         match &content {
             ClipboardPayload::Text(text) => {
-                self.file_transfer.disarm();
-                self.apply_clipboard(text, &format!("client {handle}"))
-                    .await;
+                let source = format!("client {handle}");
+                self.file_transfer.apply_text(text.clone(), source);
+            }
+            ClipboardPayload::TextOffer(offer) => {
+                let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
+                    log::warn!("ignoring {offer} from client {handle}: peer certificate unknown");
+                    return;
+                };
+                let source = TextSource {
+                    upstream: Upstream::Client {
+                        addr: from_addr,
+                        fingerprint: fingerprint.clone(),
+                    },
+                    expected: None,
+                };
+                return self.on_peer_text(
+                    *offer,
+                    source,
+                    from_fingerprint,
+                    (&fingerprint, from_addr),
+                    Some(handle),
+                );
             }
             ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
@@ -2394,9 +2526,16 @@ impl Service {
             .await;
     }
 
-    /// An outgoing client is pasting an offer we sent it and asks us to
-    /// dial back and push the files.
+    /// An outgoing client is pasting an offer we sent it, or received the
+    /// announcement of a long text, and asks us to dial back and push it.
     fn handle_file_pull(&self, handle: ClientHandle, addr: SocketAddr, offer_id: u64, token: u64) {
+        let clients = &self.client_manager;
+        if self
+            .file_transfer
+            .answer_text_pull(clients, handle, addr, offer_id, token)
+        {
+            return;
+        }
         if !self.client_manager.file_send_enabled(handle) {
             log::debug!("ignoring file pull from client {handle}: file_send disabled");
             return;
@@ -2433,6 +2572,7 @@ impl Service {
                     log::debug!("dropping stale local {offer}: clipboard changed since");
                 }
             }
+            TransferEvent::AnnounceText(announcement) => self.announce_text(announcement).await,
             TransferEvent::SendPull {
                 addr,
                 offer_id,
@@ -2458,9 +2598,6 @@ impl Service {
                     );
                     return;
                 }
-                if let Some(monitor) = self.clipboard_monitor.as_ref() {
-                    monitor.update_last_files(files.paths.clone());
-                }
                 self.file_transfer.publish(files);
             }
             TransferEvent::Wallpaper {
@@ -2468,6 +2605,74 @@ impl Service {
                 result,
             } => self.on_wallpaper_answer(fingerprint, result),
         }
+    }
+
+    /// Announce a long text, unless the clipboard changed since.
+    async fn announce_text(&mut self, announcement: TextAnnouncement) {
+        if !self.file_transfer.is_current_text(&announcement) {
+            return;
+        }
+        let offer = announcement.offer();
+        let TextAnnouncement {
+            origin,
+            audience,
+            first,
+            ..
+        } = announcement;
+        let content = ClipboardPayload::TextOffer(offer);
+        match audience {
+            Audience::Client(handle) => {
+                let candidates = self.client_manager.send_targets_for(&content);
+                let candidates = candidates.into_iter().filter(|h| *h == handle);
+                for handle in self.long_text_clients(offer.id, candidates.collect()) {
+                    self.send_clipboard_frame(handle, &origin, &content).await;
+                }
+            }
+            // See `send_current_clipboard`.
+            Audience::Later => self.last_clipboard = Some((origin, content)),
+            Audience::Everyone(None) if first => self.broadcast_local_clipboard(content).await,
+            Audience::Everyone(Some((handle, ip))) if first => {
+                self.last_clipboard = Some((origin.clone(), content.clone()));
+                self.forward_clipboard(&origin, &content, handle, ip).await;
+            }
+            Audience::Everyone(source) => {
+                let (handle, ip) = source.unzip();
+                self.fan_out_clipboard(&origin, &content, handle.flatten(), ip)
+                    .await;
+            }
+        }
+    }
+
+    /// Those of `clients` that take long text. The user is told about the ones
+    /// with an older version.
+    fn long_text_clients(
+        &mut self,
+        offer_id: u64,
+        clients: Vec<ClientHandle>,
+    ) -> Vec<ClientHandle> {
+        let targets = long_text_targets(clients.into_iter().map(|handle| {
+            let session = self.conn.current_session(handle);
+            let announced = self.client_capabilities.get(&handle);
+            let capabilities = announced.filter(|(on, _)| Some(*on) == session);
+            (handle, capabilities.map(|(_, c)| *c))
+        }));
+        for handle in targets.outdated {
+            if let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) {
+                let name = self.client_display_name(handle);
+                self.on_text_peer_outdated(offer_id, &fingerprint, name);
+            }
+        }
+        targets.capable
+    }
+
+    /// The computer called `name` did not get the text `offer_id`: its version
+    /// is too old.
+    fn on_text_peer_outdated(&mut self, offer_id: u64, fingerprint: &str, name: String) {
+        if !self.outdated_peers.first(offer_id, fingerprint) {
+            return;
+        }
+        log::info!("{fingerprint} is too old for text {offer_id:016x}");
+        self.file_transfer.notify_text_peer_outdated(name);
     }
 
     /// Re-fan a clipboard frame received from a peer, unless the same
@@ -2525,26 +2730,45 @@ impl Service {
                 describe_payload(content)
             );
         }
-        let candidates: Vec<(ClientHandle, Option<IpAddr>)> = self
-            .client_manager
-            .send_targets_for(content)
+        let mut candidates = self.client_manager.send_targets_for(content);
+        if let ClipboardPayload::TextOffer(offer) = content {
+            // Sending would do that too, but needs a Hello first.
+            for handle in &candidates {
+                self.conn.ensure_dialing(*handle).await;
+            }
+            candidates = self.long_text_clients(offer.id, candidates);
+        }
+        let candidates: Vec<(ClientHandle, Option<IpAddr>)> = candidates
             .into_iter()
             .map(|h| (h, self.client_manager.active_addr(h).map(|a| a.ip())))
             .collect();
         let (targets, exclude_ips) =
             select_clipboard_targets(&candidates, source_handle, source_ip);
         for handle in &targets {
-            let event = ProtoEvent::Clipboard {
-                from_fingerprint: from_fingerprint.to_owned(),
-                content: content.clone(),
-            };
-            if let Err(e) = self.conn.send(event, *handle).await {
-                log::debug!("clipboard send to client {handle} failed: {e}");
-            }
+            self.send_clipboard_frame(*handle, from_fingerprint, content)
+                .await;
         }
         self.emulation
             .send_clipboard(from_fingerprint.to_owned(), content.clone(), exclude_ips);
         targets.len()
+    }
+
+    /// `false` if it could not be sent.
+    async fn send_clipboard_frame(
+        &self,
+        handle: ClientHandle,
+        from_fingerprint: &str,
+        content: &ClipboardPayload,
+    ) -> bool {
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: from_fingerprint.to_owned(),
+            content: content.clone(),
+        };
+        let result = self.conn.send(event, handle).await;
+        if let Err(e) = &result {
+            log::debug!("clipboard send to client {handle} failed: {e}");
+        }
+        result.is_ok()
     }
 
     fn prune_recent_forwarded(&mut self) {
@@ -3255,7 +3479,7 @@ impl Service {
             self.client_manager
                 .send_targets_for(&content)
                 .contains(&handle),
-            |id| self.file_transfer.knows(id),
+            |id| self.file_transfer.knows(id) || self.file_transfer.knows_text(id),
         );
         if let Some(reason) = reason {
             log::debug!(
@@ -3264,16 +3488,19 @@ impl Service {
             );
             return;
         }
-        let event = ProtoEvent::Clipboard {
-            from_fingerprint,
-            content: content.clone(),
-        };
-        match self.conn.send(event, handle).await {
-            Ok(()) => log::info!(
+        if let ClipboardPayload::TextOffer(offer) = content {
+            self.file_transfer
+                .announce_text_to(handle, offer.id, from_fingerprint);
+            return;
+        }
+        if self
+            .send_clipboard_frame(handle, &from_fingerprint, &content)
+            .await
+        {
+            log::info!(
                 "sent the current clipboard ({}) to client {handle}",
                 describe_payload(&content)
-            ),
-            Err(e) => log::debug!("clipboard send to client {handle} failed: {e}"),
+            );
         }
     }
 
@@ -3972,13 +4199,13 @@ async fn recv_clipboard(
 /// Where [`crate::notify::notify`] sends its texts from now on, if this
 /// process can't show notifications itself.
 fn desktop_notices() -> Option<UnboundedReceiver<String>> {
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         crate::notify::set_frontend_sink(tx);
         Some(rx)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     None
 }
 
@@ -4541,6 +4768,18 @@ mod tests {
     }
 
     #[test]
+    fn an_outdated_computer_is_reported_once_per_text() {
+        let mut outdated = OutdatedPeers::default();
+        let (a, b) = (sample_fp(0xab), sample_fp(2));
+        assert!(outdated.first(1, &a));
+        // Announced again, and on the session in the other direction.
+        assert!(!outdated.first(1, &a));
+        assert!(!outdated.first(1, &a.to_uppercase()));
+        assert!(outdated.first(1, &b));
+        assert!(outdated.first(2, &a));
+    }
+
+    #[test]
     fn clipboard_hash_distinguishes_different_inputs() {
         assert_ne!(clipboard_hash(&"foo".into()), clipboard_hash(&"bar".into()));
         assert_ne!(clipboard_hash(&"".into()), clipboard_hash(&"\0".into()));
@@ -4851,8 +5090,20 @@ mod tests {
         );
         // The per-type switch is off.
         assert!(catch_up_skip_reason(&text, &me, Some(&peer), false, known).is_some());
+        let long = ClipboardPayload::TextOffer(TextOffer {
+            id: 7,
+            bytes: 5000,
+            sha256: [0; 32],
+            age_ms: 0,
+        });
+        assert_eq!(
+            catch_up_skip_reason(&long, &me, Some(&peer), true, known),
+            None
+        );
         // An offer this computer no longer serves.
-        assert!(catch_up_skip_reason(&offer, &me, Some(&peer), true, |_| false).is_some());
+        for offer in [&offer, &long] {
+            assert!(catch_up_skip_reason(offer, &me, Some(&peer), true, |_| false).is_some());
+        }
         // Never back to where it came from (compared normalized).
         assert!(
             catch_up_skip_reason(&text, &peer.to_uppercase(), Some(&peer), true, known).is_some()

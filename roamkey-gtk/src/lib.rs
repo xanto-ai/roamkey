@@ -880,9 +880,22 @@ fn position_text(pos: Position) -> String {
     })
 }
 
+/// V11 on Linux: hand `text` to the desktop. It can contain file and computer
+/// names, so it is not logged.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn show_desktop_notice(text: &str) {
+    let Some(app) = gio::Application::default().filter(|app| app.is_registered()) else {
+        log::info!("desktop notice not shown: application not registered");
+        return;
+    };
+    let notification = gio::Notification::new("RoamKey");
+    notification.set_body(Some(text));
+    app.send_notification(None, &notification);
+}
+
 /// Deliver one daemon event: the main window takes V01–V07, V09, V10 and V13,
 /// V08 goes to the identify overlay (it needs no window), V11 to the Windows
-/// tray balloon (ignored elsewhere), V12 to the language of this process, and
+/// tray balloon or the Linux desktop (ignored on macOS), V12 to the language of this process, and
 /// the settings window gets V07 and everything else.
 fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
     if let FrontendEvent::Identify { name, secs } = &notify {
@@ -890,12 +903,14 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         return;
     }
     if let FrontendEvent::DesktopNotice(text) = &notify {
-        // V11: only Windows shows it; macOS shows its own notifications
-        // from the daemon.
+        // V11: not on macOS, which shows its own notifications from the
+        // daemon.
         #[cfg(windows)]
         windows_tray::show_notice(text);
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
         let _ = text;
+        #[cfg(not(any(target_os = "macos", windows)))]
+        show_desktop_notice(text);
         return;
     }
     if let FrontendEvent::UiLanguage { language, answer } = &notify {
