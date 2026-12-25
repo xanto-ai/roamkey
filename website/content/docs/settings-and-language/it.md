@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sulle impostazioni e la lingua, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 8
 guide: [settings, language]
 related: [docs/configuration, docs/clipboard-sync, docs/installation]

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: ソースからのビルドについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.0
+product: 0.19.2
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ nix-build
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-使えるfeatureの一覧は、`roamkey`パッケージの[Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.0/roamkey/Cargo.toml)を参照してください。バックエンドについては、[macOS・Windows・LinuxでのRoamKey](/docs/os-support/#capture-and-emulation-backends)で説明しています。
+使えるfeatureの一覧は、`roamkey`パッケージの[Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml)を参照してください。バックエンドについては、[macOS・Windows・LinuxでのRoamKey](/docs/os-support/#capture-and-emulation-backends)で説明しています。
 
 ## ビルドしたあとに
 

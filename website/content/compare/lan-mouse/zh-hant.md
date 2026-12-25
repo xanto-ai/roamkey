@@ -57,7 +57,7 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 
 漫鍵使用它自己的連接埠，預設為 4252：UDP 用於輸入，相同編號的 TCP 用於檔案和長文字。如果你手動建立過防火牆規則，請檢查那條規則。[在 Linux 上使用漫鍵](/guides/roamkey-on-linux/)更詳細地說明 Linux，[總覽](/compare/software-kvm-overview/)則有其他程式。
 
-[^roamkey]: 漫鍵 0.19.0 版的 README，"Credits and license" 一節，<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。
+[^roamkey]: 漫鍵 0.19.2 版的 README，"Credits and license" 一節，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。
 [^lmreadme]: Lan Mouse 儲存庫，README，<https://github.com/feschber/lan-mouse>。
 [^lmlicense]: Lan Mouse 儲存庫，授權檔案，<https://github.com/feschber/lan-mouse/blob/main/LICENSE>。
 [^lmcargo]: Lan Mouse 儲存庫，`Cargo.toml`，<https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>。

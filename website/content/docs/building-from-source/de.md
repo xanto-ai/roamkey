@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über das Bauen aus dem Quellcode neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ Zusätzlich können Sie Backends und Oberflächen mit [Cargo-Features](https://d
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-Die Liste der verfügbaren Features steht in der [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.0/roamkey/Cargo.toml) des Pakets `roamkey`. Die Backends werden unter [RoamKey unter macOS, Windows und Linux](/docs/os-support/#capture-and-emulation-backends) erklärt.
+Die Liste der verfügbaren Features steht in der [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) des Pakets `roamkey`. Die Backends werden unter [RoamKey unter macOS, Windows und Linux](/docs/os-support/#capture-and-emulation-backends) erklärt.
 
 ## Nach dem Bauen
 

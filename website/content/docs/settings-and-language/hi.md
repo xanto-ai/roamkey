@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: सेटिंग्स और भाषा के बारे में इस पन्ने का शीर्षक, गहरे बैकग्राउंड पर RoamKey लोगो के बगल में
-product: 0.19.0
+product: 0.19.2
 order: 8
 guide: [settings, language]
 related: [docs/configuration, docs/clipboard-sync, docs/installation]

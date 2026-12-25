@@ -57,7 +57,7 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 
 漫键使用自己的端口，默认是 4252：键鼠操作用 UDP，文件和长文字用同一端口号的 TCP。如果你手动建过防火墙规则，请检查它。[在 Linux 上使用漫键](/guides/roamkey-on-linux/)更详细地介绍了 Linux，[总览](/compare/software-kvm-overview/)里有其他程序。
 
-[^roamkey]: 漫键 0.19.0 版的 README，“Credits and license”一节，<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。
+[^roamkey]: 漫键 0.19.2 版的 README，“Credits and license”一节，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。
 [^lmreadme]: Lan Mouse 仓库，README，<https://github.com/feschber/lan-mouse>。
 [^lmlicense]: Lan Mouse 仓库，许可证文件，<https://github.com/feschber/lan-mouse/blob/main/LICENSE>。
 [^lmcargo]: Lan Mouse 仓库，`Cargo.toml`，<https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>。

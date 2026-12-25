@@ -57,7 +57,7 @@ RoamKey tidak dapat terhubung ke lan-mouse, jadi semua komputer berganti pada sa
 
 RoamKey memakai port sendiri, 4252 secara default: UDP untuk input, dan nomor yang sama lewat TCP untuk file dan teks panjang. Periksa aturan firewall jika Anda membuatnya secara manual. [RoamKey di Linux](/guides/roamkey-on-linux/) membahas Linux lebih rinci, dan [ringkasan](/compare/software-kvm-overview/) memuat program lain.
 
-[^roamkey]: README RoamKey untuk versi 0.19.0, bagian "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>.
+[^roamkey]: README RoamKey untuk versi 0.19.2, bagian "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
 [^lmreadme]: Repositori Lan Mouse, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Repositori Lan Mouse, file lisensi, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Repositori Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

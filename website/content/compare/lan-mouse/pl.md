@@ -57,7 +57,7 @@ RoamKey nie może się łączyć z lan-mouse, więc wszystkie komputery zmieniaj
 
 RoamKey używa własnego portu, domyślnie 4252: UDP dla danych wejściowych i ten sam numer przez TCP dla plików i długich tekstów. Sprawdź regułę zapory, jeśli utworzyłeś ją ręcznie. [RoamKey na Linuksie](/guides/roamkey-on-linux/) opisuje Linuksa dokładniej, a [przegląd](/compare/software-kvm-overview/) zawiera pozostałe programy.
 
-[^roamkey]: README RoamKey dla wersji 0.19.0, sekcja „Credits and license”, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>.
+[^roamkey]: README RoamKey dla wersji 0.19.2, sekcja „Credits and license”, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
 [^lmreadme]: Repozytorium Lan Mouse, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Repozytorium Lan Mouse, plik licencji, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Repozytorium Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

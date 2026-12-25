@@ -57,7 +57,7 @@ RoamKey, lan-mouse से कनेक्ट नहीं हो सकता, �
 
 RoamKey अपना पोर्ट इस्तेमाल करता है, डिफ़ॉल्ट रूप से 4252: इनपुट के लिए UDP, और फ़ाइलों और लंबे टेक्स्ट के लिए वही नंबर TCP पर। अगर आपने फ़ायरवॉल का नियम हाथ से बनाया था, तो उसे जाँच लें। [Linux पर RoamKey](/guides/roamkey-on-linux/) Linux के बारे में ज़्यादा बताती है, और [अवलोकन](/compare/software-kvm-overview/) में दूसरे प्रोग्राम हैं।
 
-[^roamkey]: RoamKey README, वर्शन 0.19.0, सेक्शन "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>।
+[^roamkey]: RoamKey README, वर्शन 0.19.2, सेक्शन "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>।
 [^lmreadme]: Lan Mouse रिपॉज़िटरी, README, <https://github.com/feschber/lan-mouse>।
 [^lmlicense]: Lan Mouse रिपॉज़िटरी, लाइसेंस फ़ाइल, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>।
 [^lmcargo]: Lan Mouse रिपॉज़िटरी, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>।

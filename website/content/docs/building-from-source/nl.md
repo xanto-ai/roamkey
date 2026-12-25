@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over bouwen vanuit de broncode, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ Daarnaast kun je de backends en frontends zelf kiezen met [cargo-features](https
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-De lijst met beschikbare features staat in het [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.0/roamkey/Cargo.toml) van het pakket `roamkey`. De backends worden uitgelegd in [RoamKey op macOS, Windows en Linux](/docs/os-support/#capture-and-emulation-backends).
+De lijst met beschikbare features staat in het [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) van het pakket `roamkey`. De backends worden uitgelegd in [RoamKey op macOS, Windows en Linux](/docs/os-support/#capture-and-emulation-backends).
 
 ## Na het bouwen
 

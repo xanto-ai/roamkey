@@ -294,7 +294,10 @@ test('the command prints one line per problem in the agreed form and ends with s
 test('the command ends with status 0 when nothing is wrong', () => {
   const result = spawnSync(process.execPath, [script], { env: { ...process.env, ROAMKEY_CONTENT_DIR: content() }, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout.trim(), /^content-check: OK\. 5 articles, 74 files, 0 hints$/);
+  // The command reads release.json, so after a release the samples get hints about their version, and nothing else.
+  const lines = result.stdout.trim().split('\n').filter((line) => !line.includes('W01-product'));
+  assert.equal(lines.length, 1, result.stdout);
+  assert.match(lines[0], /^content-check: OK\. 5 articles, 74 files, \d+ hints$/);
 });
 
 // ---------------------------------------------------------------------- K01

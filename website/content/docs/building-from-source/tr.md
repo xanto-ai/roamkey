@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Kaynaktan derlemeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ Ayrıca arka uçları ve arayüzleri [cargo özellikleriyle](https://doc.rust-la
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-Kullanılabilir özelliklerin listesi için `roamkey` paketinin [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.0/roamkey/Cargo.toml) dosyasına bakın. Arka uçlar [RoamKey macOS, Windows ve Linux’ta](/docs/os-support/#capture-and-emulation-backends) sayfasında açıklanır.
+Kullanılabilir özelliklerin listesi için `roamkey` paketinin [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) dosyasına bakın. Arka uçlar [RoamKey macOS, Windows ve Linux’ta](/docs/os-support/#capture-and-emulation-backends) sayfasında açıklanır.
 
 ## Derlemeden sonra
 

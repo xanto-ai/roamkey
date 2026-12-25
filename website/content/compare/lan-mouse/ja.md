@@ -57,7 +57,7 @@ RoamKeyはlan-mouseに接続できないため、すべてのPCを同時に切�
 
 RoamKeyは独自のポートを使い、既定は4252です。入力にはUDP、ファイルと長いテキストには同じ番号のTCPを使います。ファイアウォールの規則を手動で作った場合は、確認してください。Linuxについては[LinuxでのRoamKey](/guides/roamkey-on-linux/)で詳しく説明しており、ほかのプログラムは[概要](/compare/software-kvm-overview/)にあります。
 
-[^roamkey]: RoamKey 0.19.0のREADME、「Credits and license」のセクション、<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。
+[^roamkey]: RoamKey 0.19.2のREADME、「Credits and license」のセクション、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。
 [^lmreadme]: Lan Mouseのリポジトリ、README、<https://github.com/feschber/lan-mouse>。
 [^lmlicense]: Lan Mouseのリポジトリ、ライセンスファイル、<https://github.com/feschber/lan-mouse/blob/main/LICENSE>。
 [^lmcargo]: Lan Mouseのリポジトリ、`Cargo.toml`、<https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>。

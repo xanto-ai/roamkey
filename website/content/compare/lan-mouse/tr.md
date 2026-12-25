@@ -57,7 +57,7 @@ RoamKey lan-mouse’a bağlanamaz; bu yüzden tüm bilgisayarlar aynı anda değ
 
 RoamKey kendi bağlantı noktasını kullanır, varsayılan olarak 4252: girdi için UDP ve dosyalar ile uzun metin için aynı numara TCP üzerinden. Elle bir kural oluşturduysanız güvenlik duvarı kuralını denetleyin. [RoamKey Linux’ta](/guides/roamkey-on-linux/) Linux’u daha ayrıntılı kapsar ve [genel bakışta](/compare/software-kvm-overview/) diğer programlar vardır.
 
-[^roamkey]: RoamKey README for version 0.19.0, section "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>.
+[^roamkey]: RoamKey README for version 0.19.2, section "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
 [^lmreadme]: Lan Mouse repository, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Lan Mouse repository, license file, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Lan Mouse repository, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

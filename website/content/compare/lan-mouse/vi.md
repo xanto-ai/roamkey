@@ -57,7 +57,7 @@ RoamKey không kết nối được với lan-mouse, nên mọi máy tính đổ
 
 RoamKey dùng cổng riêng, mặc định 4252: UDP cho thao tác nhập, và cùng số đó qua TCP cho tệp và văn bản dài. Hãy kiểm tra quy tắc tường lửa nếu bạn đã tạo bằng tay. [RoamKey trên Linux](/guides/roamkey-on-linux/) nói chi tiết hơn về Linux, và [tổng quan](/compare/software-kvm-overview/) có các chương trình khác.
 
-[^roamkey]: README của RoamKey cho phiên bản 0.19.0, mục "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>.
+[^roamkey]: README của RoamKey cho phiên bản 0.19.2, mục "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
 [^lmreadme]: Kho mã Lan Mouse, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Kho mã Lan Mouse, tệp giấy phép, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Kho mã Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

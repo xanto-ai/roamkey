@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about building from source, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ In addition, you can choose the backends and frontends yourself with [cargo feat
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-For the list of available features, see the [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.0/roamkey/Cargo.toml) of the `roamkey` package. The backends are explained in [RoamKey on macOS, Windows and Linux](/docs/os-support/#capture-and-emulation-backends).
+For the list of available features, see the [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) of the `roamkey` package. The backends are explained in [RoamKey on macOS, Windows and Linux](/docs/os-support/#capture-and-emulation-backends).
 
 ## After building
 
