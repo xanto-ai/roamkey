@@ -3,7 +3,7 @@ title: Copiar e arrastar arquivos entre computadores Mac e Windows
 description: Copie arquivos em um computador e cole em outro, ou arraste-os pela borda da tela. Como a transferência funciona, onde os arquivos vão parar e os limites.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: O título desta página sobre copiar arquivos, ao lado do logotipo do RoamKey sobre um fundo escuro
 product: 0.19.2
 order: 7

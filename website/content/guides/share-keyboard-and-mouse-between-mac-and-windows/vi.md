@@ -3,7 +3,7 @@ title: "Cách dùng chung một bàn phím và chuột giữa Mac và PC Windows
 description: "Từng bước, từ lúc tải về đến lần chuyển đầu tiên. Cài RoamKey trên Mac và PC Windows, chọn máy tính chính, kéo máy kia vào rồi chuyển sang."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t003
 product: 0.19.2

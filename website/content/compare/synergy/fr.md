@@ -3,7 +3,7 @@ title: Comparaison de RoamKey et de Synergy
 description: En quoi RoamKey et Synergy diffèrent par le prix, la licence, les systèmes, le presse-papiers, les fichiers, le chiffrement et la configuration, avec une source pour chaque affirmation sur Synergy.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de cette comparaison à côté du logo RoamKey
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

@@ -3,7 +3,7 @@ title: "在 Linux 上使用漫鍵：Wayland、X11 與從原始碼建置"
 description: 漫鍵在 Linux 的 Wayland 和 X11 下能做什麼、哪些功能還不能用，以及因為沒有套件，要如何從原始碼建置。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t005
 product: 0.19.2

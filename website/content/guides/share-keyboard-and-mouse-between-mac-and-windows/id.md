@@ -3,7 +3,7 @@ title: Cara berbagi satu keyboard dan mouse antara Mac dan PC Windows
 description: Langkah demi langkah, dari unduhan sampai penyeberangan pertama. Instal RoamKey di Mac dan PC Windows, pilih komputer utama, seret masuk komputer yang lain, lalu seberangi.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t003
 product: 0.19.2

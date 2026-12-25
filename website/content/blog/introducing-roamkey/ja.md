@@ -3,7 +3,7 @@ title: "RoamKeyのご紹介：すべてのPCを1組のキーボードとマウ�
 description: RoamKeyでできること、成り立ち、現在の内容、まだないものを説明します。最初の公開リリース0.19.0は、2026年12月に公開されました。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: この記事のタイトルと、RoamKeyのロゴ
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

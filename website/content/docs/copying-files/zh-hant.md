@@ -3,7 +3,7 @@ title: 在 Mac 與 Windows 電腦之間複製和拖曳檔案
 description: 在一台電腦上複製檔案，到另一台貼上，或是把檔案拖過螢幕邊緣。傳輸如何進行、檔案落在哪裡，以及各項限制。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這一頁關於複製檔案的標題，旁邊是深色背景上的漫鍵標誌
 product: 0.19.2
 order: 7

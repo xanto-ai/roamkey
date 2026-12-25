@@ -3,7 +3,7 @@ title: "Présentation de RoamKey : un clavier et une souris pour tous vos ordin
 description: Ce que fait RoamKey, d’où il vient, ce qu’il contient aujourd’hui et ce qui n’y est pas encore. La première version publique, la 0.19.0, est sortie en décembre 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de cet article à côté du logo RoamKey
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

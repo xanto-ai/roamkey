@@ -3,7 +3,7 @@ title: "Memperkenalkan RoamKey: satu keyboard dan mouse untuk semua komputer And
 description: Apa yang dilakukan RoamKey, dari mana asalnya, apa isinya saat ini, dan apa yang belum ada. Rilis publik pertama, 0.19.0, terbit pada Desember 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul tulisan ini di samping logo RoamKey
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

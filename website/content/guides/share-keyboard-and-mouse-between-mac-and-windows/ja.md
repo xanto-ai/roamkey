@@ -3,7 +3,7 @@ title: MacとWindows PCで1組のキーボードとマウスを共有する方�
 description: ダウンロードから最初の移動までを順に説明します。MacとWindows PCにRoamKeyをインストールし、メインPCを選び、もう1台をドラッグして入れて、画面の端をまたぎます。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: このチュートリアルのタイトルと、RoamKeyのロゴ
 topic: t003
 product: 0.19.2

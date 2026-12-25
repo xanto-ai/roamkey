@@ -3,7 +3,7 @@ title: 如何在 Mac 和 Windows 电脑之间共享一套键盘鼠标
 description: 从下载到第一次穿越的完整步骤。在 Mac 和 Windows 电脑上安装漫键，选好主控端，把另一台拖进来，然后穿过屏幕边缘。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇指南的标题，旁边是漫键图标
 topic: t003
 product: 0.19.2

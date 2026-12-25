@@ -3,7 +3,7 @@ title: Mac और Windows PC के बीच एक कीबोर्ड औ�
 description: डाउनलोड से पहले क्रॉसिंग तक, कदम-दर-कदम। Mac और Windows PC पर RoamKey इंस्टॉल करें, मुख्य कंप्यूटर चुनें, दूसरे को व्यवस्था में खींचें और पॉइंटर को पार कराएँ।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey के लोगो के बगल में इस गाइड का शीर्षक
 topic: t003
 product: 0.19.2

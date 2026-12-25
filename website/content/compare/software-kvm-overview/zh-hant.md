@@ -3,7 +3,7 @@ title: "軟體 KVM 程式比較：漫鍵與其他九個"
 description: 一張表格比較漫鍵、Synergy、Deskflow、Input Leap、Barrier、Lan Mouse、Mouse Without Borders、Logitech Flow、Universal Control 和 ShareMouse。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這份總覽的標題，旁邊是漫鍵標誌
 checked: 2026-12-24
 related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]

@@ -3,7 +3,7 @@ title: Dateien zwischen Mac- und Windows-Computern kopieren und ziehen
 description: Dateien auf einem Computer kopieren und auf einem anderen einfügen oder über den Bildschirmrand ziehen. Wie die Übertragung abläuft, wo die Dateien landen und welche Grenzen gelten.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Der Titel dieser Seite über das Kopieren von Dateien neben dem RoamKey-Logo auf dunklem Hintergrund
 product: 0.19.2
 order: 7

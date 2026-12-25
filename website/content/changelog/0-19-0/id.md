@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: Rilis publik pertama RoamKey. Ubin menampilkan wallpaper asli setiap komputer, ada ikon baru, dan penginstal menyertakan lisensi. Dengan batasan yang diketahui.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tulisan RoamKey 0.19.0 di samping logo RoamKey
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

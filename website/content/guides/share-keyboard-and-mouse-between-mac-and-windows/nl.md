@@ -3,7 +3,7 @@ title: Eén toetsenbord en muis delen tussen een Mac en een Windows-pc
 description: Stap voor stap, van de download tot de eerste overgang. Installeer RoamKey op de Mac en de Windows-pc, kies de hoofdcomputer, sleep de andere erin en steek over.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t003
 product: 0.19.2

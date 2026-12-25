@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: RoamKey की पहली सार्वजनिक रिलीज़। टाइलें हर कंप्यूटर का असली वॉलपेपर दिखाती हैं, नया आइकन है, और इंस्टॉलरों में लाइसेंस शामिल हैं। जानी-पहचानी सीमाओं के साथ।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey के लोगो के बगल में शब्द RoamKey 0.19.0
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

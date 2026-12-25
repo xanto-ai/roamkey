@@ -3,7 +3,7 @@ title: "استخدام RoamKey على Linux: Wayland وX11 والبناء من �
 description: ما الذي يفعله RoamKey على Linux تحت Wayland وتحت X11، وما الذي لا يعمل هناك بعد، وكيف تبنيه من الشفرة المصدرية إذ لا توجد حزمة.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عنوان هذا الدليل بجانب شعار RoamKey
 topic: t005
 product: 0.19.2

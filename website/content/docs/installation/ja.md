@@ -3,7 +3,7 @@ title: macOS・Windows・LinuxにRoamKeyをインストールしてアップグ�
 description: macOSとWindowsのインストーラーやLinuxでのインストール、権限とファイアウォールの設定、ログイン時の起動、以前のバージョンからのアップグレードを説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: インストールとアップグレードについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
 product: 0.19.2
 order: 11

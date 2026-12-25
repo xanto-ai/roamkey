@@ -3,7 +3,7 @@ title: "RoamKey से मिलिए: आपके सारे कंप्�
 description: RoamKey क्या करता है, कहाँ से आया है, आज उसमें क्या है और क्या अभी नहीं है। पहली सार्वजनिक रिलीज़ 0.19.0 दिसंबर 2026 में आई।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey के लोगो के बगल में इस पोस्ट का शीर्षक
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

@@ -3,7 +3,7 @@ title: 漫鍵與 Synergy 比較
 description: 漫鍵和 Synergy 在價格、授權、系統、剪貼簿、檔案、加密和設定上有何不同，關於 Synergy 的每項說明都附有出處。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這份比較的標題，旁邊是漫鍵標誌
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

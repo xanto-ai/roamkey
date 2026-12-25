@@ -3,7 +3,7 @@ title: RoamKey installeren op macOS, Windows en Linux, en bijwerken
 description: Installeer RoamKey met het installatieprogramma voor macOS of Windows of op Linux, stel toestemmingen en de firewall in, start het bij het inloggen en werk bij vanaf oudere versies.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van deze pagina over installeren en bijwerken, naast het RoamKey-logo op een donkere achtergrond
 product: 0.19.2
 order: 11

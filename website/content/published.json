@@ -12,18 +12,18 @@
     },
     "blog/introducing-roamkey": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "7171d6c1f78da53a40665bb748a95c55a09267ed1e2c0ec64c52d23696cfe6a8"
+      "updated": "2026-12-25",
+      "hash": "5acd06e72ecb5cb293ec548d210a48bcc1bba1bd2405bd3c430d6145c09ba01a"
     },
     "changelog/0-19-0": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "54026baafa12b845d377322b44dc185f47de0189443a1113bb306d3c0078ae03"
+      "updated": "2026-12-25",
+      "hash": "ad0ad525d8376e13f5851381f936c5fb86f812e1c14b8170e48c59cb8238f8ca"
     },
     "changelog/0-19-2": {
       "published": "2026-12-25",
       "updated": "2026-12-25",
-      "hash": "ccea21b0fc4c18eecb99feef7a6b51c8370b0e807d0ab25948ad92bfc8b53ae4"
+      "hash": "4f05b61f500dac1d47ddfd45635f4e0b30a2caf8dfbdd301106ee08dfa011358"
     },
     "compare/apple-universal-control": {
       "published": "2026-12-24",
@@ -67,13 +67,13 @@
     },
     "compare/software-kvm-overview": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "64f9275fad1cc72fbe411dcab13f099995c1ce9151b18e89c2a7b0c630c0017e"
+      "updated": "2026-12-25",
+      "hash": "079e97bff6f0c1d99ef8e776fb9a39d16c19e25928b35ddbb449fe8a9ac98088"
     },
     "compare/synergy": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "e5ce4fac00325bdea9ff6085abd97f598d013f19f3a34b52528292322df0c755"
+      "updated": "2026-12-25",
+      "hash": "8786e32c54106a8e4a44115dca47dc5d515f9621257ff2c9b4d7db11e01a6702"
     },
     "docs/adding-a-computer": {
       "published": "2026-12-24",
@@ -112,8 +112,8 @@
     },
     "docs/copying-files": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "b25be6cec43f4346e10d5adaacd36b1a0d8cf7e7741159df599f7999f07df423"
+      "updated": "2026-12-25",
+      "hash": "0a6ef01082475c0009759100ee82f480f0de5ba076ded784e913bcf8480d72b7"
     },
     "docs/encryption": {
       "published": "2026-12-24",
@@ -127,8 +127,8 @@
     },
     "docs/installation": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "4fc60587d55d18c415e43664ceceadc2018c2e63bb802cabc8734ea5ff786119"
+      "updated": "2026-12-25",
+      "hash": "25ec50ab5f7c537e136f6044b74d7a58d875c742058632f07545fccd4c89025c"
     },
     "docs/os-support": {
       "published": "2026-12-24",
@@ -157,13 +157,13 @@
     },
     "guides/roamkey-on-linux": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "9e5155583fead0e3a116155feaded50465457ac189ac5c0f06face6917bca29f"
+      "updated": "2026-12-25",
+      "hash": "e535ca3ca3452c5f65c6ce90f61f84d6c0c7cb2c64c22a8898e62fa182c1832c"
     },
     "guides/share-keyboard-and-mouse-between-mac-and-windows": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "baa7e0c02eabf49b4434f9a73810454dcef7eda394aff775cedce558f2f30dc5"
+      "updated": "2026-12-25",
+      "hash": "5bff395e9c5c070e4963ac0577944aa0adf2dd2fe35526bc26c3c143bd2c4e9b"
     },
     "guides/three-or-more-computers": {
       "published": "2026-12-24",

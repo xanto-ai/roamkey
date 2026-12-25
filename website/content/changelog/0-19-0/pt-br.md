@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: A primeira versão pública do RoamKey. Os blocos mostram o papel de parede real de cada computador, há um novo ícone e os instaladores contêm as licenças. Com limites conhecidos.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: As palavras RoamKey 0.19.0 ao lado do logotipo do RoamKey
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

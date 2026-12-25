@@ -3,7 +3,7 @@ title: "LinuxでRoamKeyを使う：Wayland、X11、ソースからのビルド"
 description: LinuxのWaylandとX11でRoamKeyができること、まだ動作しないこと、パッケージがないためソースからビルドする方法を説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: このチュートリアルのタイトルと、RoamKeyのロゴ
 topic: t005
 product: 0.19.2

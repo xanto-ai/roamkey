@@ -3,7 +3,7 @@ title: Eine Tastatur und Maus zwischen einem Mac und einem Windows-PC teilen
 description: Schritt für Schritt vom Download bis zum ersten Wechsel. RoamKey auf Mac und Windows-PC installieren, den Hauptcomputer wählen, den anderen hineinziehen und hinüberwechseln.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t003
 product: 0.19.2

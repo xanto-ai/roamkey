@@ -3,7 +3,7 @@ title: "Сравнение программных KVM: RoamKey и ещё дев�
 description: Одна таблица для RoamKey, Synergy, Deskflow, Input Leap, Barrier, Lan Mouse, Mouse Without Borders, Logitech Flow, Universal Control и ShareMouse.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Заголовок этого обзора рядом с логотипом RoamKey
 checked: 2026-12-24
 related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]

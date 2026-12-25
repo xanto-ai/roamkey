@@ -3,7 +3,7 @@ title: "So sánh RoamKey và Synergy"
 description: "RoamKey và Synergy khác nhau thế nào về giá, giấy phép, hệ điều hành, bảng nhớ tạm, tệp, mã hóa và cách thiết lập, với nguồn cho mọi nhận định về Synergy."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của bản so sánh này cạnh logo RoamKey"
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

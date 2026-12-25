@@ -3,7 +3,7 @@ title: 漫键 0.19.0
 description: 漫键的第一个公开版本。方块显示每台电脑真实的壁纸，有了新图标，安装包里附带许可证。并说明已知的限制。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 文字“RoamKey 0.19.0”，旁边是漫键图标
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

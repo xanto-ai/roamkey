@@ -3,7 +3,7 @@ title: Instalacja RoamKey na macOS, Windows i Linuksie oraz aktualizacja
 description: Zainstaluj RoamKey instalatorem dla macOS lub Windows albo na Linuksie, ustaw uprawnienia i zaporę, uruchamianie przy logowaniu oraz aktualizację ze starszych wersji.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tej strony o instalacji i aktualizacji obok logo RoamKey na ciemnym tle
 product: 0.19.2
 order: 11

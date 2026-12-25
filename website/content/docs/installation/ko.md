@@ -3,7 +3,7 @@ title: macOS, Windows, Linux에 RoamKey 설치하고 업그레이드하기
 description: macOS나 Windows 설치 파일로, 또는 Linux에서 RoamKey를 설치하고 권한과 방화벽을 설정하며 로그인 시 시작하도록 하고 이전 버전에서 업그레이드하는 방법입니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 설치와 업그레이드를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
 product: 0.19.2
 order: 11

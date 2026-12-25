@@ -3,7 +3,7 @@ title: 在 Mac 和 Windows 电脑之间复制和拖拽文件
 description: 在一台电脑上复制文件，到另一台粘贴，或者把文件拖过屏幕边缘。传输如何进行、文件落在哪里，以及各项限制。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇复制文件说明的标题，旁边是深色背景上的漫键图标
 product: 0.19.2
 order: 7

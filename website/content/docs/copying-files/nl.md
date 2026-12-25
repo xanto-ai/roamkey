@@ -3,7 +3,7 @@ title: Bestanden kopiëren en slepen tussen Mac- en Windows-computers
 description: Kopieer bestanden op de ene computer en plak ze op een andere, of sleep ze over de schermrand. Hoe de overdracht werkt, waar bestanden terechtkomen en wat de beperkingen zijn.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van deze pagina over het kopiëren van bestanden, naast het RoamKey-logo op een donkere achtergrond
 product: 0.19.2
 order: 7

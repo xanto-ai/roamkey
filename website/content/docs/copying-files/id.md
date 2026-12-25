@@ -3,7 +3,7 @@ title: Menyalin dan menyeret file antara komputer Mac dan Windows
 description: Salin file di satu komputer dan tempel di komputer lain, atau seret melewati tepi layar. Cara transfer bekerja, tempat file mendarat, dan batasannya.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul halaman tentang menyalin file ini, di samping logo RoamKey dengan latar gelap
 product: 0.19.2
 order: 7

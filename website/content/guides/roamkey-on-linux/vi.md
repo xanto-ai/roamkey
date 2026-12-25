@@ -3,7 +3,7 @@ title: "Dùng RoamKey trên Linux: Wayland, X11 và dựng từ mã nguồn"
 description: "RoamKey làm được gì trên Linux dưới Wayland và dưới X11, cái gì chưa hoạt động ở đó, và cách dựng từ mã nguồn vì chưa có gói cài sẵn."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t005
 product: 0.19.2

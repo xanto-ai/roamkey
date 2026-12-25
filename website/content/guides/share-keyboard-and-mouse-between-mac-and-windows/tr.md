@@ -3,7 +3,7 @@ title: Bir Mac ile bir Windows PC arasında tek klavye ve fare nasıl paylaşıl
 description: İndirmeden ilk geçişe kadar adım adım. RoamKey’i Mac’e ve Windows PC’ye kurun, ana bilgisayarı seçin, diğerini yerleşime sürükleyin ve geçin.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t003
 product: 0.19.2

@@ -3,7 +3,7 @@ title: "RoamKey’le tanışın: tüm bilgisayarlarınız için tek klavye ve fa
 description: RoamKey’in ne yaptığı, nereden geldiği, bugün neleri içerdiği ve henüz neyin olmadığı. Herkese açık ilk sürüm olan 0.19.0, Aralık 2026’da çıktı.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Bu yazının başlığı, RoamKey logosunun yanında
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

@@ -3,7 +3,7 @@ title: "Usar RoamKey en Linux: Wayland, X11 y compilación desde el código fuen
 description: Qué hace RoamKey en Linux con Wayland y con X11, qué todavía no funciona allí y cómo compilarlo desde el código fuente, ya que no hay paquete.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: El título de esta guía junto al logotipo de RoamKey
 topic: t005
 product: 0.19.2

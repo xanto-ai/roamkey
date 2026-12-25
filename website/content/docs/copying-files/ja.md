@@ -3,7 +3,7 @@ title: MacとWindowsのPCの間でファイルをコピー、ドラッグする
 description: 1台のPCでコピーしたファイルを別のPCにペーストする方法と、画面の端をまたいでドラッグする方法です。転送のしくみ、保存先、制限事項を説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: ファイルのコピーについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
 product: 0.19.2
 order: 7

@@ -3,7 +3,7 @@ title: "RoamKey 0.19.0"
 description: "Bản phát hành công khai đầu tiên của RoamKey. Các ô hiện hình nền thật của từng máy tính, có biểu tượng mới, và bộ cài kèm giấy phép. Có các giới hạn đã biết."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Dòng chữ RoamKey 0.19.0 cạnh logo RoamKey"
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

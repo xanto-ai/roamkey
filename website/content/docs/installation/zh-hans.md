@@ -3,7 +3,7 @@ title: 在 macOS、Windows 和 Linux 上安装并升级漫键
 description: 用 macOS 或 Windows 安装包或在 Linux 上安装漫键，设置权限和防火墙、让它登录时启动，以及从旧版本升级。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇安装与升级说明的标题，旁边是深色背景上的漫键图标
 product: 0.19.2
 order: 11

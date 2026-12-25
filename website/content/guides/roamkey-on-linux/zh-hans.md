@@ -3,7 +3,7 @@ title: "在 Linux 上使用漫键：Wayland、X11 与从源码构建"
 description: 漫键在 Linux 的 Wayland 和 X11 下能做什么、还有什么不能用，以及在没有安装包的情况下如何从源码构建。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇指南的标题，旁边是漫键图标
 topic: t005
 product: 0.19.2

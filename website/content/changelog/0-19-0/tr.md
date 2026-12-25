@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: RoamKey’in ilk herkese açık sürümü. Kutucuklar her bilgisayarın gerçek duvar kâğıdını gösterir, yeni bir simge var ve yükleyiciler lisansları içerir. Bilinen sınırlarla.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey 0.19.0 sözcükleri, RoamKey logosunun yanında
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

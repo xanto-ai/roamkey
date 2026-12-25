@@ -3,7 +3,7 @@ title: "RoamKey в Linux: Wayland, X11 и сборка из исходного �
 description: Что делает RoamKey в Linux под Wayland и под X11, что там пока не работает и как собрать его из исходного кода, раз пакета нет.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Заголовок этого руководства рядом с логотипом RoamKey
 topic: t005
 product: 0.19.2

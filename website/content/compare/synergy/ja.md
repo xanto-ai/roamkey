@@ -3,7 +3,7 @@ title: RoamKeyとSynergyの比較
 description: RoamKeyとSynergyの、価格、ライセンス、対応OS、クリップボード、ファイル、暗号化、セットアップの違いを、Synergyに関するすべての記述に出典を付けて説明します。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: この比較のタイトルと、RoamKeyのロゴ
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

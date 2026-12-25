@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: RoamKey의 첫 공개 릴리스입니다. 타일에 각 PC의 실제 바탕화면이 표시되고, 새 아이콘이 생겼으며, 설치 파일에 라이선스가 들어 있습니다. 알려진 제한 사항도 있습니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey 0.19.0이라는 글자와 RoamKey 로고
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

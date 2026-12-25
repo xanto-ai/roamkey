@@ -3,7 +3,7 @@ title: "Linux에서 RoamKey 사용하기: Wayland, X11, 소스에서 빌드"
 description: Wayland와 X11의 Linux에서 RoamKey가 하는 일, 아직 되지 않는 것, 패키지가 없으므로 소스에서 빌드하는 방법을 설명합니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 이 가이드의 제목과 RoamKey 로고
 topic: t005
 product: 0.19.2

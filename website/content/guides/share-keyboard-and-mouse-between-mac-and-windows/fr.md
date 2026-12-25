@@ -3,7 +3,7 @@ title: Comment partager un clavier et une souris entre un Mac et un PC Windows
 description: Pas à pas, du téléchargement au premier passage. Installez RoamKey sur le Mac et le PC Windows, choisissez l’ordinateur principal, faites glisser l’autre dans la disposition et passez dessus.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de ce guide à côté du logo RoamKey
 topic: t003
 product: 0.19.2

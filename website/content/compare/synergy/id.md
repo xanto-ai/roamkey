@@ -3,7 +3,7 @@ title: Perbandingan RoamKey dan Synergy
 description: Perbedaan RoamKey dan Synergy dalam harga, lisensi, sistem, papan klip, file, enkripsi, dan penyiapan, dengan sumber untuk setiap pernyataan tentang Synergy.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul perbandingan ini di samping logo RoamKey
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

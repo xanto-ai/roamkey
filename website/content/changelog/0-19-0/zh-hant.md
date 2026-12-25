@@ -3,7 +3,7 @@ title: 漫鍵 0.19.0
 description: 漫鍵的第一個公開版本。圖塊會顯示每台電腦的真實桌布，換了新圖示，安裝程式也附上授權條款。另有已知限制。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 「漫鍵 0.19.0」字樣，旁邊是漫鍵標誌
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

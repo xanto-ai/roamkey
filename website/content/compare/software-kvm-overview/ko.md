@@ -3,7 +3,7 @@ title: "소프트웨어 KVM 프로그램 비교: RoamKey와 다른 아홉 가지
 description: RoamKey, Synergy, Deskflow, Input Leap, Barrier, Lan Mouse, Mouse Without Borders, Logitech Flow, Universal Control, ShareMouse를 한 표로 비교합니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 이 개요의 제목과 RoamKey 로고
 checked: 2026-12-24
 related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]

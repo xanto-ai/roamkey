@@ -3,7 +3,7 @@ title: Jak współdzielić jedną klawiaturę i mysz między Makiem a komputerem
 description: Krok po kroku, od pobrania do pierwszego przejścia. Zainstaluj RoamKey na Macu i komputerze z Windows, wybierz komputer główny, przeciągnij drugi do układu i przejdź na niego.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t003
 product: 0.19.2

@@ -3,7 +3,7 @@ title: "RoamKey를 소개합니다: 키보드와 마우스 하나로 모든 PC�
 description: RoamKey가 하는 일, 유래, 지금 들어 있는 기능, 아직 없는 기능을 설명합니다. 첫 공개 릴리스 0.19.0은 2026년 12월에 나왔습니다.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 이 글의 제목과 RoamKey 로고
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

@@ -3,7 +3,7 @@ title: "Cài đặt RoamKey trên macOS, Windows và Linux, và nâng cấp"
 description: "Cài RoamKey bằng bộ cài cho macOS hoặc Windows, hoặc trên Linux; cấp quyền hệ thống, mở cổng tường lửa, tự khởi động khi đăng nhập và nâng cấp từ các bản cũ."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về cài đặt và nâng cấp, cạnh logo RoamKey trên nền tối"
 product: 0.19.2
 order: 11

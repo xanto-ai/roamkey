@@ -3,7 +3,7 @@ title: Copy and drag files between Mac and Windows computers
 description: Copy files on one computer and paste them on another, or drag them across the screen edge. How the transfer works, where files land, and the limits.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The title of this page about copying files, next to the RoamKey logo on a dark background
 product: 0.19.2
 order: 7

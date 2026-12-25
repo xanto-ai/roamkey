@@ -3,7 +3,7 @@ title: "RoamKey stellt sich vor: eine Tastatur und Maus für alle Ihre Computer"
 description: Was RoamKey tut, woher es kommt, was es heute enthält und was noch fehlt. Die erste öffentliche Version, 0.19.0, erschien im Dezember 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Der Titel dieses Beitrags neben dem RoamKey-Logo
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

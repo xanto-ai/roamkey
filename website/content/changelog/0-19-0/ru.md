@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: Первый публичный выпуск RoamKey. Плитки показывают настоящие обои каждого компьютера, есть новый значок, а установщики содержат лицензии. С известными ограничениями.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Слова RoamKey 0.19.0 рядом с логотипом RoamKey
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

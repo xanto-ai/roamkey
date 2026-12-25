@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: The first public release of RoamKey. Tiles show each computer's real wallpaper, there is a new icon, and the installers contain the licenses. With known limits.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The words RoamKey 0.19.0 next to the RoamKey logo
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

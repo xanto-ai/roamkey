@@ -3,7 +3,7 @@ title: "RoamKey in het kort: één toetsenbord en muis voor al je computers"
 description: Wat RoamKey doet, waar het vandaan komt, wat het vandaag bevat en wat er nog niet is. De eerste openbare release, 0.19.0, kwam uit in december 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De titel van dit bericht naast het RoamKey-logo
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

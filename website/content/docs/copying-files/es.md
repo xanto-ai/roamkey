@@ -3,7 +3,7 @@ title: Copiar y arrastrar archivos entre equipos Mac y Windows
 description: Copia archivos en un equipo y pégalos en otro, o arrástralos por el borde de la pantalla. Cómo funciona la transferencia, dónde llegan los archivos y qué límites tiene.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: El título de esta página sobre copiar archivos, junto al logotipo de RoamKey sobre fondo oscuro
 product: 0.19.2
 order: 7

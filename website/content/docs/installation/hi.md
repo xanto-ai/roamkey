@@ -3,7 +3,7 @@ title: macOS, Windows और Linux पर RoamKey इंस्टॉल कर�
 description: macOS या Windows के इंस्टॉलर से या Linux पर RoamKey इंस्टॉल करें, अनुमतियाँ और फ़ायरवॉल सेट करें, लॉगिन पर शुरू करें, और पुराने वर्शन से अपग्रेड करें।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: इंस्टॉल और अपग्रेड करने के बारे में इस पन्ने का शीर्षक, गहरे बैकग्राउंड पर RoamKey लोगो के बगल में
 product: 0.19.2
 order: 11

@@ -3,7 +3,7 @@ title: "Giới thiệu RoamKey: một bàn phím và chuột cho mọi máy tín
 description: "RoamKey làm gì, xuất phát từ đâu, hiện có gì và còn thiếu gì. Bản phát hành công khai đầu tiên, 0.19.0, ra mắt vào tháng 12 năm 2026."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của bài viết này cạnh logo RoamKey"
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

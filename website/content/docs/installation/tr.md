@@ -3,7 +3,7 @@ title: RoamKey’i macOS, Windows ve Linux’a kurun ve yükseltin
 description: RoamKey’i macOS veya Windows yükleyicisiyle ya da Linux’ta kurun, izinleri ve güvenlik duvarını ayarlayın, oturum açılışında başlatın ve eski sürümlerden yükseltin.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Kurulum ve yükseltmeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
 product: 0.19.2
 order: 11

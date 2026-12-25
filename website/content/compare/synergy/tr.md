@@ -3,7 +3,7 @@ title: RoamKey ile Synergy karşılaştırması
 description: RoamKey ile Synergy’nin fiyat, lisans, sistemler, pano, dosyalar, şifreleme ve kurulum bakımından farkları; Synergy hakkındaki her ifade için bir kaynakla.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Bu karşılaştırmanın başlığı, RoamKey logosunun yanında
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

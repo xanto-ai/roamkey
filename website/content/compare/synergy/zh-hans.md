@@ -3,7 +3,7 @@ title: 漫键与 Synergy 对比
 description: 漫键和 Synergy 在价格、许可证、系统、剪贴板、文件、加密和设置上有什么不同，关于 Synergy 的每条陈述都附来源。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇对比的标题，旁边是漫键图标
 checked: 2026-12-24
 related: [compare/software-kvm-overview, compare/deskflow, docs/encryption]

@@ -3,7 +3,7 @@ title: "مقارنة برامج KVM البرمجية: RoamKey وتسعة برا�
 description: جدول واحد لـ RoamKey وSynergy وDeskflow وInput Leap وBarrier وLan Mouse وMouse Without Borders وLogitech Flow وUniversal Control وShareMouse.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عنوان هذه النظرة العامة بجانب شعار RoamKey
 checked: 2026-12-24
 related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]

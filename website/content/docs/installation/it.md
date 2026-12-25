@@ -3,7 +3,7 @@ title: Installare RoamKey su macOS, Windows e Linux e aggiornarlo
 description: Installa RoamKey con l’installer per macOS o Windows oppure su Linux, imposta permessi e firewall, avvialo all’accesso e aggiorna da versioni precedenti.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Il titolo di questa pagina sull’installazione e l’aggiornamento, accanto al logo di RoamKey su sfondo scuro
 product: 0.19.2
 order: 11

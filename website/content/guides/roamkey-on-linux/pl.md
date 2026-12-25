@@ -3,7 +3,7 @@ title: "RoamKey na Linuksie: Wayland, X11 i budowanie ze źródeł"
 description: Co RoamKey robi na Linuksie w Waylandzie i w X11, co tam jeszcze nie działa i jak zbudować go ze źródeł, skoro nie ma pakietu.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t005
 product: 0.19.2

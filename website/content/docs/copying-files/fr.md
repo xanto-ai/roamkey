@@ -3,7 +3,7 @@ title: Copier et glisser des fichiers entre ordinateurs Mac et Windows
 description: Copiez des fichiers sur un ordinateur et collez-les sur un autre, ou glissez-les au-delà du bord de l’écran. Comment se fait le transfert, où arrivent les fichiers et les limites.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Le titre de cette page sur la copie de fichiers, à côté du logo RoamKey sur fond sombre
 product: 0.19.2
 order: 7

@@ -3,7 +3,7 @@ title: "Sao chép và kéo tệp giữa máy Mac và máy tính Windows"
 description: "Sao chép tệp trên một máy tính rồi dán sang máy khác, hoặc kéo chúng qua cạnh màn hình. Cách truyền hoạt động, tệp đến đâu, và các giới hạn."
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về việc sao chép tệp, cạnh logo RoamKey trên nền tối"
 product: 0.19.2
 order: 7

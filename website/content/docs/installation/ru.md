@@ -3,7 +3,7 @@ title: Установка RoamKey в macOS, Windows и Linux и обновлен
 description: Установите RoamKey установщиком для macOS или Windows либо в Linux, настройте разрешения и брандмауэр, включите запуск при входе и обновитесь с более ранних версий.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Заголовок страницы об установке и обновлении рядом с логотипом RoamKey на тёмном фоне
 product: 0.19.2
 order: 11

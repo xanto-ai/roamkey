@@ -3,7 +3,7 @@ title: How to share one keyboard and mouse between a Mac and a Windows PC
 description: Step by step, from the download to the first crossing. Install RoamKey on the Mac and the Windows PC, choose the host, drag in the other one and cross over.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The title of this guide next to the RoamKey logo
 topic: t003
 product: 0.19.2

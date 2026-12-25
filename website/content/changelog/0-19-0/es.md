@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: La primera versión pública de RoamKey. Las fichas muestran el fondo de pantalla real de cada equipo, hay un icono nuevo y los instaladores incluyen las licencias. Con límites conocidos.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Las palabras RoamKey 0.19.0 junto al logotipo de RoamKey
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

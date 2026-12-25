@@ -3,7 +3,7 @@ title: "Знакомьтесь, RoamKey: одна клавиатура и мыш
 description: Что делает RoamKey, откуда он появился, что в него входит сегодня и чего пока нет. Первый публичный выпуск, 0.19.0, вышел в декабре 2026 года.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Заголовок этой записи рядом с логотипом RoamKey
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

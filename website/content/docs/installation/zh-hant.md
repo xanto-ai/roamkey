@@ -3,7 +3,7 @@ title: 在 macOS、Windows 和 Linux 上安裝漫鍵，以及升級
 description: 用 macOS 或 Windows 安裝程式、或在 Linux 上安裝漫鍵，設定權限與防火牆、讓它在登入時啟動，以及從舊版本升級。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這一頁關於安裝與升級的標題，旁邊是深色背景上的漫鍵標誌
 product: 0.19.2
 order: 11

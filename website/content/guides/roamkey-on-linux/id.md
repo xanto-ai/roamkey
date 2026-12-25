@@ -3,7 +3,7 @@ title: "Memakai RoamKey di Linux: Wayland, X11, dan build dari kode sumber"
 description: Apa yang dilakukan RoamKey di Linux dengan Wayland dan X11, apa yang belum berfungsi di sana, dan cara membuild dari kode sumber karena belum ada paket.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t005
 product: 0.19.2

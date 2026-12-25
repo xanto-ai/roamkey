@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: De eerste openbare release van RoamKey. Tegels tonen de echte achtergrond van elke computer, er is een nieuw pictogram en de installatieprogramma’s bevatten de licenties. Met bekende beperkingen.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: De woorden RoamKey 0.19.0 naast het RoamKey-logo
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

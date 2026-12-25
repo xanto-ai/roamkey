@@ -3,7 +3,7 @@ title: "सॉफ़्टवेयर KVM प्रोग्रामों क
 description: RoamKey, Synergy, Deskflow, Input Leap, Barrier, Lan Mouse, Mouse Without Borders, Logitech Flow, Universal Control और ShareMouse के लिए एक तालिका।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey के लोगो के बगल में इस अवलोकन का शीर्षक
 checked: 2026-12-24
 related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]

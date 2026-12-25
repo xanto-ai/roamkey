@@ -3,7 +3,7 @@ title: "نقدّم RoamKey: لوحة مفاتيح واحدة وماوس واحد
 description: ما الذي يفعله RoamKey، ومن أين جاء، وما الذي يحتويه اليوم وما الذي لم يُنجز بعد. صدر أول إصدار علني، 0.19.0، في ديسمبر 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عنوان هذه التدوينة بجانب شعار RoamKey
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

@@ -3,7 +3,7 @@ title: 如何讓 Mac 和 Windows 電腦共用一套鍵盤滑鼠
 description: 從下載到第一次越過邊緣的逐步說明。在 Mac 和 Windows 電腦上安裝漫鍵、選擇主控端、把另一台拖進來，然後越過去。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t003
 product: 0.19.2

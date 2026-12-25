@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: Die erste öffentliche Version von RoamKey. Kacheln zeigen das echte Hintergrundbild jedes Computers, es gibt ein neues Symbol, und die Installer enthalten die Lizenzen. Mit bekannten Einschränkungen.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Die Worte RoamKey 0.19.0 neben dem RoamKey-Logo
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

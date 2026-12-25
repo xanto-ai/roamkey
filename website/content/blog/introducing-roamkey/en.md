@@ -3,7 +3,7 @@ title: "Introducing RoamKey: one keyboard and mouse for all your computers"
 description: What RoamKey does, where it comes from, what it contains today and what is not there yet. The first public release, 0.19.0, came out in December 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: The title of this post next to the RoamKey logo
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

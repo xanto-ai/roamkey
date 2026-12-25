@@ -3,7 +3,7 @@ title: Mac과 Windows PC에서 키보드와 마우스 하나를 함께 쓰는 �
 description: 다운로드부터 처음 화면을 넘기까지 단계별로 설명합니다. Mac과 Windows PC에 RoamKey를 설치하고, 메인 PC를 고르고, 다른 PC를 드래그해 넣은 다음 넘어가 보세요.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 이 가이드의 제목과 RoamKey 로고
 topic: t003
 product: 0.19.2

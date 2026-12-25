@@ -3,7 +3,7 @@ title: "漫键来了：一套键盘鼠标，操作你所有的电脑"
 description: 漫键能做什么、它从哪里来、现在包含什么，以及还缺什么。第一个公开版本 0.19.0 于 2026 年 12 月发布。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 这篇文章的标题，旁边是漫键图标
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

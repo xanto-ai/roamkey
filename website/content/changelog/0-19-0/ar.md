@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: أول إصدار علني من RoamKey. تعرض البطاقات خلفية سطح المكتب الحقيقية لكل كمبيوتر، وهناك أيقونة جديدة، وتتضمن المثبّتات التراخيص. مع حدود معروفة.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عبارة RoamKey 0.19.0 بجانب شعار RoamKey
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

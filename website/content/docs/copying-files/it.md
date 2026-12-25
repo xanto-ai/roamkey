@@ -3,7 +3,7 @@ title: Copiare e trascinare file tra computer Mac e Windows
 description: Copia i file su un computer e incollali su un altro, oppure trascinali oltre il bordo dello schermo. Come funziona il trasferimento, dove finiscono i file e i limiti.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Il titolo di questa pagina sulla copia dei file, accanto al logo di RoamKey su sfondo scuro
 product: 0.19.2
 order: 7

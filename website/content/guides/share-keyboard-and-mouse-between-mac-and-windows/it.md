@@ -3,7 +3,7 @@ title: Come condividere una tastiera e un mouse tra un Mac e un PC Windows
 description: Passo dopo passo, dal download al primo passaggio. Installa RoamKey sul Mac e sul PC Windows, scegli il computer principale, trascina l’altro nella disposizione e passa al suo schermo.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Il titolo di questa guida accanto al logo di RoamKey
 topic: t003
 product: 0.19.2

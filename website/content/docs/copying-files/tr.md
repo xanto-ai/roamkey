@@ -3,7 +3,7 @@ title: Mac ve Windows bilgisayarlar arasında dosya kopyalama ve sürükleme
 description: Dosyaları bir bilgisayarda kopyalayıp diğerinde yapıştırın ya da ekran kenarından sürükleyin. Aktarım nasıl çalışır, dosyalar nereye düşer ve sınırlar.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Dosya kopyalamayla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
 product: 0.19.2
 order: 7

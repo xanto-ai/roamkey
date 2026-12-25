@@ -3,7 +3,7 @@ title: "漫鍵登場：一套鍵盤滑鼠，控制你所有的電腦"
 description: 漫鍵做什麼、它從哪裡來、現在包含什麼，以及還缺少什麼。第一個公開版本 0.19.0 已於 2026 年 12 月發布。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 這篇文章的標題，旁邊是漫鍵標誌
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

@@ -3,7 +3,7 @@ title: Kopiowanie i przeciąganie plików między Makami a komputerami z Windows
 description: Skopiuj pliki na jednym komputerze i wklej je na drugim albo przeciągnij przez krawędź ekranu. Jak działa przesyłanie, gdzie trafiają pliki i jakie są ograniczenia.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Tytuł tej strony o kopiowaniu plików obok logo RoamKey na ciemnym tle
 product: 0.19.2
 order: 7

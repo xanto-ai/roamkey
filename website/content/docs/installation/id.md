@@ -3,7 +3,7 @@ title: Instal RoamKey di macOS, Windows, dan Linux, lalu perbarui
 description: Instal RoamKey dengan penginstal macOS atau Windows atau di Linux, atur izin dan firewall, mulai saat login, dan perbarui dari versi lama.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Judul halaman tentang instalasi dan pembaruan ini, di samping logo RoamKey dengan latar gelap
 product: 0.19.2
 order: 11

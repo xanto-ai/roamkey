@@ -3,7 +3,7 @@ title: RoamKey 0.19.0
 description: RoamKeyの最初の公開リリースです。タイルに各PCの実際の壁紙を表示し、新しいアイコンになり、インストーラーにライセンスを同梱しました。既知の制限もあります。
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: 「RoamKey 0.19.0」の文字と、RoamKeyのロゴ
 product: 0.19.0
 related: [blog/introducing-roamkey, docs/installation, docs/arranging-computers]

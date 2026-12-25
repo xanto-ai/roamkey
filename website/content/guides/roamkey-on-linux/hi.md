@@ -3,7 +3,7 @@ title: "Linux पर RoamKey: Wayland, X11 और सोर्स से बि�
 description: Linux पर Wayland और X11 में RoamKey क्या करता है, क्या अभी काम नहीं करता, और पैकेज न होने की वजह से उसे सोर्स से कैसे बिल्ड करें।
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: RoamKey के लोगो के बगल में इस गाइड का शीर्षक
 topic: t005
 product: 0.19.2

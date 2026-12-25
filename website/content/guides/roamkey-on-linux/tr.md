@@ -3,7 +3,7 @@ title: "RoamKey’i Linux’ta kullanma: Wayland, X11 ve kaynaktan derleme"
 description: RoamKey’in Linux’ta Wayland ve X11 altında neler yaptığı, orada henüz neyin çalışmadığı ve paket olmadığı için onu kaynaktan nasıl derleyeceğiniz.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t005
 product: 0.19.2

@@ -3,7 +3,7 @@ title: "Presentamos RoamKey: un teclado y un ratón para todos tus equipos"
 description: Qué hace RoamKey, de dónde procede, qué contiene hoy y qué todavía no incluye. La primera versión pública, la 0.19.0, salió en diciembre de 2026.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: El título de esta entrada junto al logotipo de RoamKey
 topic: t007
 related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]

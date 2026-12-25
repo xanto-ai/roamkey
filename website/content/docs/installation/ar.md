@@ -3,7 +3,7 @@ title: ثبّت RoamKey على macOS وWindows وLinux وحدّثه
 description: ثبّت RoamKey بمثبّت macOS أو Windows أو على Linux، وأعدّ الأذونات وجدار الحماية، وشغّله عند تسجيل الدخول، وانتقل من الإصدارات الأقدم.
 author: team
 published: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 coverAlt: عنوان هذه الصفحة عن التثبيت والترقية، بجانب شعار RoamKey على خلفية داكنة
 product: 0.19.2
 order: 11
