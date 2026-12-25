@@ -188,6 +188,8 @@ fn sendable_without_emulation(event: &ProtoEvent) -> bool {
             | ProtoEvent::Clipboard { .. }
             | ProtoEvent::GroupLayout(_)
             | ProtoEvent::GroupControl(_)
+            | ProtoEvent::UpdateOrder(_)
+            | ProtoEvent::UpdateReport(_)
             | ProtoEvent::InputFrame(_)
             | ProtoEvent::InputLeave { .. }
     )
@@ -745,6 +747,15 @@ impl RoamKeyConnection {
                     return Ok(());
                 }
             },
+            ProtoEvent::UpdateOrder(_) | ProtoEvent::UpdateReport(_) => {
+                match roamkey_proto::encode_update(&event) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        log::warn!("dropping invalid update frame for client {handle}: {e}");
+                        return Ok(());
+                    }
+                }
+            }
             ProtoEvent::GroupControl(_) => match roamkey_proto::encode_group_control(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
@@ -865,6 +876,15 @@ impl RoamKeyConnection {
                     return Ok(());
                 }
             },
+            ProtoEvent::UpdateOrder(_) | ProtoEvent::UpdateReport(_) => {
+                match roamkey_proto::encode_update(&event) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        log::warn!("dropping invalid update frame for client {handle}: {e}");
+                        return Ok(());
+                    }
+                }
+            }
             ProtoEvent::GroupControl(_) => match roamkey_proto::encode_group_control(&event) {
                 Ok(v) => Some(v),
                 Err(e) => {
@@ -1557,6 +1577,9 @@ fn decode_proto_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     }
     if tag == EventType::GroupControl as u8 {
         return roamkey_proto::decode_group_control(bytes).ok();
+    }
+    if tag == EventType::UpdateOrder as u8 || tag == EventType::UpdateReport as u8 {
+        return roamkey_proto::decode_update(bytes).ok();
     }
     if tag == EventType::InputFrame as u8 {
         return roamkey_proto::decode_input_frame(bytes).ok();

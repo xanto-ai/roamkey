@@ -357,3 +357,36 @@ pendingcard button.pending-close:focus-visible {
 devicetile.device-tile.drag-ghost {
   box-shadow: 0 0 0 2px alpha(@accent_color, 0.8), 0 10px 28px alpha(black, 0.30);
 }
+
+/* ---- New versions (feature 015, update_card.rs) ---- */
+
+.update-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+.update-card.title-only {
+  padding: 5px 8px 5px 14px;
+}
+
+.update-card.title-only:dir(rtl) {
+  padding: 5px 14px 5px 8px;
+}
+
+.update-card .update-name {
+  font-weight: 600;
+}
+
+.update-card .update-line {
+  opacity: 0.75;
+}
+
+/* The list can be shorter than a scrollbar usually is. */
+.update-card scrollbar.vertical > range > trough > slider {
+  min-height: 20px;
+}
+
+.update-card progressbar > trough,
+.update-card progressbar > trough > progress {
+  min-height: 6px;
+}

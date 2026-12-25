@@ -379,6 +379,40 @@
                           </object>
                         </child>
                         <child>
+                          <!-- New versions (feature 015); shown once the
+                               daemon says it can look for them. -->
+                          <object class="AdwActionRow" id="update_check_row">
+                            <property name="visible">false</property>
+                            <child type="suffix">
+                              <object class="GtkButton" id="update_view_button">
+                                <property name="visible">false</property>
+                                <property name="valign">center</property>
+                                <signal name="clicked" handler="handle_view_update" swapped="true"/>
+                                <style>
+                                  <class name="suggested-action"/>
+                                </style>
+                              </object>
+                            </child>
+                            <child type="suffix">
+                              <object class="GtkButton" id="update_check_button">
+                                <property name="valign">center</property>
+                                <signal name="clicked" handler="handle_check_for_update" swapped="true"/>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwActionRow" id="update_auto_row">
+                            <property name="visible">false</property>
+                            <property name="activatable">false</property>
+                            <child type="suffix">
+                              <object class="GtkSwitch" id="update_auto_switch">
+                                <property name="valign">center</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
                           <object class="AdwActionRow" id="about_build_row">
                             <property name="subtitle">—</property>
                           </object>

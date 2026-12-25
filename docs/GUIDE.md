@@ -4,7 +4,7 @@ The full manual: every screen, setting and platform detail. For a quick look, st
 
 - **Everyday use:** [Getting Started](#getting-started) · [Arranging computers](#arranging-computers) · [Changing the host](#changing-the-host) · [Settings](#settings) · [Language](#language) · [Clipboard Sync](#clipboard-sync) · [Copying files](#copying-files)
 - **Security:** [Encryption](#encryption) · [Security of automatic joining](#security-of-automatic-joining)
-- **Setup:** [OS Support](#os-support) · [Installation](#installation) · [Launch at Login](#launch-at-login) · [Configuration](#configuration) · [Upgrading](#upgrading-from-the-previous-version)
+- **Setup:** [OS Support](#os-support) · [Installation](#installation) · [Updates](#updates) · [Launch at Login](#launch-at-login) · [Configuration](#configuration) · [Upgrading](#upgrading-from-the-previous-version)
 - **Working on it:** [Development](#development) · [Usage](#usage) · [Logs](#logs) · [Roadmap](#roadmap) · [Detailed OS Support](#detailed-os-support)
 
 <p align="center">
@@ -375,7 +375,7 @@ with the Settings button in the header bar of the window. Everything is still th
 | Network Discovery | mDNS Discovery |
 | Clipboard Privacy | Suppressed apps |
 | Release Shortcut | The key combination that releases the mouse |
-| About | Version, build, source |
+| About | Version, **Check for new versions automatically**, **Check Now**, build, source |
 
 ### Language
 
@@ -625,9 +625,9 @@ Installers for macOS and Windows are on the
 packaged in distribution repositories (Arch, Fedora, nixpkgs), so on Linux build
 it from source or use the Nix flake.
 
-RoamKey does not update itself. To upgrade, quit it, install the new version over
-the old one, and do the same on your other computers; settings, connections and
-authorizations are kept.
+Later versions install themselves, see [Updates](#updates). Versions up to 0.19.2
+cannot: quit RoamKey, install the new version over the old one, and do the same on
+your other computers; settings, connections and authorizations are kept.
 
 <details>
     <summary>Nix (flake)</summary>
@@ -940,6 +940,58 @@ The background service writes `roamkey.log` and the GUI writes `roamkey-gui.log`
 - `ROAMKEY_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`roamkey::capture`, `roamkey::emulation`, `roamkey_input_capture`).
 - `ROAMKEY_LOG_FILE=0` turns the file off and logs to stderr only.
 
+## Updates
+
+RoamKey looks for a new version when it starts and once a day, and shows what it
+found in its window. If no window is open, you get one system notification per
+version. Nothing is downloaded or installed until you click.
+
+**One click for all computers.** Start the update on the host. The window lists every
+computer first and says which ones will be updated and which will not:
+
+1. Each computer downloads the new version itself and checks it. The mouse, the
+   keyboard, the clipboard and file transfers keep working meanwhile.
+2. When all of them are ready, and no files are being transferred, a countdown of
+   10 seconds starts. You can cancel until it ends.
+3. All computers install the new version, open RoamKey again and reconnect.
+
+If a computer cannot get ready, nothing is installed and you choose: try again, update
+the others first, or cancel. A computer that was off is not updated; when it is back,
+the host offers to update it. A controlled computer sends you to its host while that
+host is connected, and can update itself when it is not. A computer that belongs to
+no group updates only itself.
+
+**If something goes wrong,** the old version stays or comes back: a new version that
+does not start within 40 seconds is replaced by the previous one, and the window says
+which computer was not updated and why.
+
+| Not updated by itself | What to do |
+|---|---|
+| Version 0.19.2 or older | Install the new version over it once |
+| Linux | RoamKey tells you about the new version; build it from source again |
+| macOS: opened from the disk image, or in a folder you cannot change | Move RoamKey to Applications |
+| Windows: not installed with the installer | Run the installer |
+| A computer without internet access | Install the new version over the old one |
+
+**What RoamKey connects to.** Everything between your computers stays on the local
+network. For updates RoamKey uses the internet:
+
+- Looking for a new version asks `github.com` and `roamkey.ai` for one small file. The
+  request says "RoamKey" and nothing about you: no computer name, no version, no
+  identifier. Like any web server, both see the network address the request comes from.
+- Clicking the update downloads the installer from an address named in that file. Today
+  that is GitHub; more download sites may be added, and RoamKey then uses the fastest.
+- The proxy set in the system is used, if there is one.
+
+Turn the daily check off with **Check for new versions automatically** in Settings, or
+with `update_check = false` in `config.toml`. **Check Now** still works.
+
+**What RoamKey installs.** The file about new versions has to be signed with the RoamKey
+release key, the installer has to match the checksum in it, and the program in the
+installer has to be signed by the publisher of the version you are running. An older
+version is never installed. A computer follows only its own host, which can name a
+version but neither an address nor a file.
+
 ## Launch at Login
 
 RoamKey starts in the background when you sign in, so a machine that is only
@@ -1099,6 +1151,12 @@ launch_at_login = true
 # Windows: set once the one-time firewall prompt has been shown
 # (defaults to false; only true is written)
 # firewall_prompted = true
+
+# look for a new version once a day (defaults to true; only false is written)
+# update_check = false
+
+# a version you do not want to be reminded of; a later one is announced again
+# update_skip = "0.20.0"
 
 # interface language (defaults to following the system; the key is removed
 # again by choosing "Same as System"). One of: en, zh-Hans, zh-Hant, es, ar,

@@ -67,6 +67,16 @@ tokio-rustls = { version = "0.26", default-features = false, features = [
 ] }
 rcgen = "0.13.1"
 sha2 = "0.10.8"
+# Updates (src/update): signature of the update information, and fetching it and
+# the installers over https through the proxy the system is set to use.
+ring = "0.17"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = [
+    "macos-system-configuration",
+    "rustls-tls-native-roots",
+    "stream",
+    "system-proxy",
+] }
 notify = "8.2.0"
 if-addrs = "0.13"
 if-watch = { version = "3.2", features = ["tokio"] }
@@ -91,20 +101,28 @@ libc = "0.2.148"
 # Reattaching a GUI-subsystem build to the launching console (see
 # src/windows_console.rs). `Win32_Security` is what `CreateFileW` is
 # gated behind. The GDI/Shell/Ole/HiDpi/StationsAndDesktops group serves
-# the native-drop helper process (src/file_transfer/win_helper).
+# the native-drop helper process (src/file_transfer/win_helper); Cryptography,
+# WinTrust, Registry, SystemInformation and Wdk serve src/update/install/windows.rs.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61.2", features = [
+    "Wdk_System_SystemServices",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
     "Win32_System_Ole",
+    "Win32_System_Registry",
     "Win32_System_RemoteDesktop",
     "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_System_Variant",
@@ -182,6 +200,9 @@ default = [
     "x11_emulation",
 ]
 gtk = ["dep:roamkey-gtk"]
+# Development only, never in a released build: lets environment variables replace
+# the release keys, the addresses and the version, to try updates out locally.
+update-test = ["roamkey-gtk?/update-test"]
 layer_shell_capture = ["input-capture/layer_shell"]
 x11_capture = ["input-capture/x11"]
 libei_capture = ["input-event/libei", "input-capture/libei"]

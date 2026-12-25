@@ -1005,6 +1005,52 @@ log line per control with counts only (`items`, `keys`, `applied`, `resent`, `un
 **Old peers.** A new host with an old controlled computer, or the other way round,
 behaves exactly as before: no numbering, no acknowledgements and no notification.
 
+## Updates (events 41 and 42)
+
+The code is in `roamkey/src/update/`; the service only forwards to `Updater`.
+
+| Part | What it does |
+|---|---|
+| `feed.rs`, `keys.rs` | The signed information about new versions: Ed25519, two release keys built in (one kept offline), a sequence number that only goes up |
+| `fetch.rs` | Asks GitHub and roamkey.ai at once; downloads from the fastest address, resumes and changes to another one when it stalls; checks size and SHA-256 |
+| `store.rs` | `update/state.json` and `update/run.json` next to `config.toml` |
+| `install.rs`, `install/` | Checks the publisher, swaps the installed copies, goes back if the new one does not start; `update/install.json` is the journal |
+| `local.rs` | This computer taking part in an update |
+| `group_run.rs` | The host's side: a state machine without I/O or clock |
+| `updater.rs` | Joins the above and builds the `UpdateView` for the frontend |
+
+**Between computers.** `CAP_UPDATE_V1` (bit 9) is announced on every platform. A host
+sends `UpdateOrder` (event 41), which names the step a computer should be at
+(`Query`, `Prepare`, `Hold`, `Countdown`, `Install`, `Cancel`) and a version, and nothing
+else. The computer answers with `UpdateReport` (event 42). Orders are repeated every
+second, so a lost one does no harm, and a computer only installs on `Install`, never
+because a countdown it knows of ran out. It takes orders from its own host only and gives
+up a preparation after 30 seconds without one. Both events have a version byte and a
+variable length (`roamkey-proto/src/update.rs`); older peers skip them.
+
+**Replacing the program.** The new version is unpacked next to the installed one while
+RoamKey keeps running. To install, the daemon writes the journal, starts itself with
+`--roamkey-apply-update <journal>` as a separate process and exits, and so does the
+frontend. That process waits for them, swaps the two copies (`renamex_np` with
+`RENAME_SWAP` on macOS, two renames and a `RunOnce` entry for a power failure in between
+on Windows), and opens the new version. The new daemon confirms once its main loop ran
+for 3 seconds and, if there was a frontend before, one has connected. Without that within
+40 seconds the copies are swapped back and the old version is opened.
+
+**Frontend.** `FrontendEvent::Update(UpdateView)` always carries the whole state;
+`FrontendEvent::QuitForUpdate` asks the frontend to exit at once. Requests:
+`CheckForUpdate`, `StartUpdate`, `RetryUpdate`, `UpdateWithoutFailed`, `CancelUpdate`,
+`SkipUpdate`, `SetUpdateCheck`, `DismissUpdateResult`, `UpdateSeen`.
+
+**Trying it out.** The cargo feature `update-test`, which released builds do not have,
+lets environment variables replace the release keys (`ROAMKEY_UPDATE_KEYS`), the
+addresses (`ROAMKEY_UPDATE_SOURCES`, also `http://127.0.0.1:…`) and the publisher check
+(`ROAMKEY_UPDATE_ALLOW_UNSIGNED=1`). Such a build ends at once unless
+`ROAMKEY_UPDATE_TEST=1` is set, and never asks for system permissions.
+`ROAMKEY_TEST_VERSION`, set while building, changes the version.
+`cargo run -p roamkey --example update_feed` makes keys and signs;
+`scripts/test-update-macos.py` tries out whole updates on one Mac.
+
 ## Roles and joining configuration keys
 
 The following keys are in `config.toml`. They are read and written by RoamKey;

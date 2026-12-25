@@ -860,6 +860,19 @@ impl GroupState {
         self.peers.get(fingerprint)?.advert.wallpaper.as_ref()
     }
 
+    /// The computers of this host as the frontends see them; empty unless
+    /// this computer is a host.
+    pub fn devices(&self) -> &[DeviceTile] {
+        self.sent_devices.as_deref().unwrap_or_default()
+    }
+
+    /// Fingerprint and name of the host this computer belongs to.
+    pub fn host(&self) -> Option<(String, String)> {
+        (self.settings.role == Role::Member)
+            .then(|| self.current_owner())
+            .flatten()
+    }
+
     /// Whether a discovery round is running.
     pub fn discovering(&self) -> bool {
         self.round.is_some()

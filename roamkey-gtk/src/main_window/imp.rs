@@ -18,6 +18,7 @@ use crate::device_tile::DeviceTile;
 use crate::i18n::ChangedHandle;
 use crate::pending_card::PendingCard;
 use crate::radar::Radar;
+use crate::update_card::{Seen, UpdateCard};
 
 use super::{GhostPlace, Guide, GuideWait, PendingDrag};
 
@@ -35,6 +36,9 @@ pub struct MainWindow {
     pub toast_overlay: TemplateChild<adw::ToastOverlay>,
     #[template_child]
     pub stack: TemplateChild<gtk::Stack>,
+    /// New versions, above every screen.
+    #[template_child]
+    pub update_card: TemplateChild<UpdateCard>,
 
     // Home
     #[template_child]
@@ -177,6 +181,8 @@ pub struct MainWindow {
     /// `None` until the daemon reported it (V09).
     pub takeover: Cell<Option<TakeOverStatus>>,
     pub request_handler: RefCell<Option<RequestHandler>>,
+    /// Which new version the daemon knows the user has seen.
+    pub update_seen: RefCell<Seen>,
 
     pub(super) language_handle: RefCell<Option<ChangedHandle>>,
     /// For the title of the last "Remove “X”?" question.
@@ -194,6 +200,7 @@ impl ObjectSubclass for MainWindow {
         DeviceTile::ensure_type();
         Radar::ensure_type();
         ArrangementCanvas::ensure_type();
+        UpdateCard::ensure_type();
         klass.bind_template();
     }
 
@@ -227,6 +234,7 @@ impl WidgetImpl for MainWindow {
     fn map(&self) {
         self.parent_map();
         self.obj().guide_resume();
+        self.obj().report_update_seen(true);
     }
 
     fn unmap(&self) {
@@ -234,6 +242,7 @@ impl WidgetImpl for MainWindow {
         let obj = self.obj();
         obj.guide_cancel();
         obj.cancel_pending_drag();
+        obj.report_update_seen(false);
         self.parent_unmap();
     }
 }

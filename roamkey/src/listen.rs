@@ -423,6 +423,9 @@ impl RoamKeyListener {
             ProtoEvent::DisplayLayout { .. } => encode_display_layout_event(&event),
             ProtoEvent::GroupLayout(_) => roamkey_proto::encode_group_layout(&event),
             ProtoEvent::GroupControl(_) => roamkey_proto::encode_group_control(&event),
+            ProtoEvent::UpdateOrder(_) | ProtoEvent::UpdateReport(_) => {
+                roamkey_proto::encode_update(&event)
+            }
             _ => Ok(Vec::new()),
         };
         let bytes_owned = match bytes_owned {
@@ -1103,6 +1106,9 @@ fn decode_listen_datagram(bytes: &[u8]) -> Option<ProtoEvent> {
     }
     if tag == EventType::GroupControl as u8 {
         return roamkey_proto::decode_group_control(bytes).ok();
+    }
+    if tag == EventType::UpdateOrder as u8 || tag == EventType::UpdateReport as u8 {
+        return roamkey_proto::decode_update(bytes).ok();
     }
     decode_fixed_event(bytes).ok()
 }

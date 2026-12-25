@@ -9,7 +9,7 @@ use gtk::{
     Label, ListBox, PropagationPhase, Scale, ScrolledWindow, Switch, gdk, gio, glib,
 };
 
-use roamkey_ipc::{DEFAULT_PORT, FrontendRequestWriter};
+use roamkey_ipc::{DEFAULT_PORT, FrontendRequest, FrontendRequestWriter, update::UpdateView};
 
 use crate::authorization_window::AuthorizationWindow;
 use crate::clipboard_privacy_window::ClipboardPrivacyWindow;
@@ -110,6 +110,16 @@ pub struct Window {
     #[template_child]
     pub about_version_row: TemplateChild<ActionRow>,
     #[template_child]
+    pub update_check_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub update_view_button: TemplateChild<Button>,
+    #[template_child]
+    pub update_check_button: TemplateChild<Button>,
+    #[template_child]
+    pub update_auto_row: TemplateChild<ActionRow>,
+    #[template_child]
+    pub update_auto_switch: TemplateChild<Switch>,
+    #[template_child]
     pub about_build_row: TemplateChild<ActionRow>,
     #[template_child]
     pub about_source_row: TemplateChild<ActionRow>,
@@ -147,6 +157,10 @@ pub struct Window {
     pub launch_at_login_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Same pattern for the "ask before joining a host" switch.
     pub ask_before_join_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Same pattern for the "check for new versions automatically" switch.
+    pub update_auto_handler: RefCell<Option<glib::SignalHandlerId>>,
+    /// Last thing the daemon said about new versions.
+    pub update_view: RefCell<Option<UpdateView>>,
     /// Same pattern for the mDNS-discovery switch.
     pub mdns_discovery_handler: RefCell<Option<glib::SignalHandlerId>>,
     /// Long-lived clipboard-privacy modal. Kept alive (rather than
@@ -325,6 +339,19 @@ impl Window {
     }
 
     #[template_callback]
+    fn handle_check_for_update(&self) {
+        self.obj().check_for_update();
+    }
+
+    #[template_callback]
+    fn handle_view_update(&self) {
+        if let Some(main) = self.main_window.upgrade() {
+            main.update_asked();
+            main.present();
+        }
+    }
+
+    #[template_callback]
     fn handle_open_source(&self, _row: &ActionRow) {
         let Some(url) = crate::build_info().map(|i| i.source_url) else {
             return;
@@ -455,6 +482,19 @@ impl ObjectImpl for Window {
             }
         ));
         self.ask_before_join_handler.replace(Some(ask_handler));
+
+        // "Check for new versions automatically" switch — identical pattern.
+        let update_handler = self.update_auto_switch.connect_state_set(clone!(
+            #[weak(rename_to = window)]
+            obj,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, state| {
+                window.request(FrontendRequest::SetUpdateCheck(state));
+                glib::Propagation::Proceed
+            }
+        ));
+        self.update_auto_handler.replace(Some(update_handler));
 
         // mDNS-discovery switch — identical pattern.
         let mdns_switch = self.mdns_discovery_switch.clone();

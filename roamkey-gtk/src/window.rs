@@ -12,7 +12,7 @@ use gtk::{
 
 use roamkey_ipc::{
     ClientConfig, ClientHandle, ClientState, ConnectionMode, DEFAULT_PORT, FrontendRequest,
-    FrontendRequestWriter, Position, RemoteHostState,
+    FrontendRequestWriter, Position, RemoteHostState, update::UpdateView,
 };
 
 use crate::{
@@ -23,6 +23,7 @@ use crate::{
     key_object::KeyObject,
     key_row::KeyRow,
     lock_recovery_window::LockRecoveryWindow,
+    update_card,
 };
 
 use super::{client_object::ClientObject, client_row::ClientRow};
@@ -728,6 +729,11 @@ impl Window {
             "tooltip-text",
             "settings-copy-version-tooltip",
         );
+        i18n::bind(&*imp.update_check_row, "title", "update-check-title");
+        i18n::bind(&*imp.update_check_button, "label", "update-check-button");
+        i18n::bind(&*imp.update_view_button, "label", "update-view");
+        i18n::bind(&*imp.update_auto_row, "title", "update-auto-title");
+        i18n::bind(&*imp.update_auto_row, "subtitle", "update-auto-hint");
         i18n::bind(&*imp.about_build_row, "title", "settings-built-title");
         i18n::bind(&*imp.about_source_row, "title", "settings-source-title");
     }
@@ -757,6 +763,7 @@ impl Window {
         }
 
         self.show_suppressed_apps_count();
+        self.refresh_update();
 
         if let Some(info) = crate::build_info() {
             let version = tr!(
@@ -1358,6 +1365,46 @@ impl Window {
         if let Some(id) = handler.as_ref() {
             switch.unblock_signal(id);
         }
+    }
+
+    /// `FrontendEvent::Update`: the switch and the result of the last look
+    /// for a new version, without sending anything back.
+    pub(super) fn set_update(&self, view: UpdateView) {
+        self.imp().update_view.replace(Some(view));
+        self.refresh_update();
+    }
+
+    fn refresh_update(&self) {
+        let imp = self.imp();
+        let view = imp.update_view.borrow();
+        let view = view.as_ref().filter(|v| update_card::can_check(v));
+        imp.update_check_row.set_visible(view.is_some());
+        imp.update_auto_row.set_visible(view.is_some());
+        let Some(view) = view else { return };
+        let row = update_card::check_row(view);
+        imp.update_check_row
+            .set_subtitle(&glib::markup_escape_text(&row.result.text()));
+        imp.update_check_button.set_sensitive(row.can_check);
+        imp.update_view_button.set_visible(row.can_view);
+        let switch = &imp.update_auto_switch;
+        let handler = imp.update_auto_handler.borrow();
+        if let Some(id) = handler.as_ref() {
+            switch.block_signal(id);
+        }
+        switch.set_active(view.auto_check);
+        switch.set_state(view.auto_check);
+        if let Some(id) = handler.as_ref() {
+            switch.unblock_signal(id);
+        }
+    }
+
+    /// "Check Now": what is found is shown even if the user did not want to
+    /// be reminded of it.
+    pub(super) fn check_for_update(&self) {
+        if let Some(main) = self.imp().main_window.upgrade() {
+            main.update_asked();
+        }
+        self.request(FrontendRequest::CheckForUpdate);
     }
 
     /// Expand the row of the computer with this connection handle and bring

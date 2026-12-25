@@ -63,6 +63,10 @@ use roamkey_ipc::{
     arrangement::{Arrangement, Cell as GridCell},
     picture::{PICTURE_MAX_SIDE, Picture},
     thumb::Thumb,
+    update::{
+        ComputerStage, UpdateCheck, UpdateComputer, UpdateError, UpdateLead, UpdateOffer,
+        UpdatePhase, UpdatePlan, UpdateRun, UpdateSupport, UpdateView,
+    },
 };
 #[cfg(target_os = "macos")]
 use support::macos;
@@ -163,6 +167,210 @@ const SCREENS: &[Screen] = &[
         about: "Host screen while discovering (rings pinned to one frame), one computer found so far",
         size: (900, 580),
         build: host_discovering,
+    },
+    Screen {
+        name: "update-home",
+        about: "New version on the home screen: only this computer can be updated",
+        size: (400, 500),
+        build: update_home,
+    },
+    Screen {
+        name: "update-home-notes",
+        about: "The same with What's New open and a long text: it takes the place of the screen",
+        size: (400, 500),
+        build: update_home_notes,
+    },
+    Screen {
+        name: "update-home-linux",
+        about: "New version on Linux: how to update by hand, no Update button",
+        size: (400, 500),
+        build: update_home_linux,
+    },
+    Screen {
+        name: "update-home-disk-image",
+        about: "New version, but RoamKey runs from a disk image",
+        size: (400, 500),
+        build: update_home_disk_image,
+    },
+    Screen {
+        name: "update-home-prompt",
+        about: "New version while the user has to choose a host: only the title",
+        size: (400, 500),
+        build: update_home_prompt,
+    },
+    Screen {
+        name: "update-home-prompt-open",
+        about: "The same after Details",
+        size: (400, 500),
+        build: update_home_prompt_open,
+    },
+    Screen {
+        name: "update-home-reconnect",
+        about: "New version next to the Reconnect button",
+        size: (400, 500),
+        build: update_home_reconnect,
+    },
+    Screen {
+        name: "update-home-downloading",
+        about: "Update of this computer alone: downloading",
+        size: (400, 500),
+        build: update_home_downloading,
+    },
+    Screen {
+        name: "update-home-blocked",
+        about: "Update of this computer alone: the download failed",
+        size: (400, 500),
+        build: update_home_blocked,
+    },
+    Screen {
+        name: "update-home-countdown",
+        about: "Update of this computer alone: countdown",
+        size: (400, 500),
+        build: update_home_countdown,
+    },
+    Screen {
+        name: "update-home-done",
+        about: "Update of this computer alone: done",
+        size: (400, 500),
+        build: update_home_done,
+    },
+    Screen {
+        name: "update-home-rolled-back",
+        about: "Update of this computer alone: the old version is back",
+        size: (400, 500),
+        build: update_home_rolled_back,
+    },
+    Screen {
+        name: "update-home-permission",
+        about: "Update of this computer alone: a permission has to be given again",
+        size: (400, 500),
+        build: update_home_permission,
+    },
+    Screen {
+        name: "update-member-on-host",
+        about: "New version on a member: led to its host",
+        size: (400, 500),
+        build: update_member_on_host,
+    },
+    Screen {
+        name: "update-member-alone",
+        about: "New version on a member whose host is offline: Update",
+        size: (400, 500),
+        build: update_member_alone,
+    },
+    Screen {
+        name: "update-member-preparing",
+        about: "A member while its host updates the group: no buttons",
+        size: (400, 500),
+        build: update_member_preparing,
+    },
+    Screen {
+        name: "update-member-installing",
+        about: "A member while the new version is installed",
+        size: (400, 500),
+        build: update_member_installing,
+    },
+    Screen {
+        name: "update-host",
+        about: "New version on a host without other computers",
+        size: (900, 580),
+        build: update_host,
+    },
+    Screen {
+        name: "update-host-many",
+        about: "New version for a group: also offline, by hand and too old",
+        size: (900, 580),
+        build: update_host_many,
+    },
+    Screen {
+        name: "update-host-eleven",
+        about: "New version for eleven computers, and computers waiting to be added",
+        size: (900, 580),
+        build: update_host_eleven,
+    },
+    Screen {
+        name: "update-host-notes",
+        about: "New version for a group with What's New open and a long text",
+        size: (900, 580),
+        build: update_host_notes,
+    },
+    Screen {
+        name: "update-host-behind",
+        about: "The host is up to date, another computer came back with an old version",
+        size: (900, 580),
+        build: update_host_behind,
+    },
+    Screen {
+        name: "update-host-linux",
+        about: "A Linux host: every computer is updated on its own",
+        size: (900, 580),
+        build: update_host_linux,
+    },
+    Screen {
+        name: "update-host-preparing",
+        about: "Update of a group: downloading and checking",
+        size: (900, 580),
+        build: update_host_preparing,
+    },
+    Screen {
+        name: "update-host-files",
+        about: "Update of a group: waiting for files",
+        size: (900, 580),
+        build: update_host_files,
+    },
+    Screen {
+        name: "update-host-blocked",
+        about: "Update of a group: one computer is not ready",
+        size: (900, 580),
+        build: update_host_blocked,
+    },
+    Screen {
+        name: "update-host-countdown",
+        about: "Update of a group: countdown",
+        size: (900, 580),
+        build: update_host_countdown,
+    },
+    Screen {
+        name: "update-host-installing",
+        about: "Update of a group: installing",
+        size: (900, 580),
+        build: update_host_installing,
+    },
+    Screen {
+        name: "update-host-done",
+        about: "Update of a group: everything worked",
+        size: (900, 580),
+        build: update_host_done,
+    },
+    Screen {
+        name: "update-host-mixed",
+        about: "Update of a group: one has the old version back, one needs a permission",
+        size: (900, 580),
+        build: update_host_mixed,
+    },
+    Screen {
+        name: "update-settings-available",
+        about: "Settings, About: a new version was found",
+        size: (600, 1800),
+        build: update_settings_available,
+    },
+    Screen {
+        name: "update-settings-current",
+        about: "Settings, About: up to date, automatic checks off",
+        size: (600, 1800),
+        build: update_settings_current,
+    },
+    Screen {
+        name: "update-settings-checking",
+        about: "Settings, About: checking",
+        size: (600, 1800),
+        build: update_settings_checking,
+    },
+    Screen {
+        name: "update-settings-failed",
+        about: "Settings, About: looking did not work",
+        size: (600, 1800),
+        build: update_settings_failed,
     },
     Screen {
         name: "host-three",
@@ -1938,6 +2146,447 @@ fn member_confirm_card(handed_over: bool) -> gtk::Window {
     window.upcast()
 }
 
+// ---- New versions (feature 015) ----
+
+const OLD_VERSION: &str = "0.20.0";
+const NEW_VERSION: &str = "0.21.0";
+
+fn update_offer(notes: &[(&str, &str)]) -> UpdateOffer {
+    UpdateOffer {
+        version: NEW_VERSION.into(),
+        published: "2026-12-25".into(),
+        notes: notes
+            .iter()
+            .map(|(lang, text)| ((*lang).to_owned(), (*text).to_owned()))
+            .collect(),
+        page: "https://example.invalid/roamkey/releases/0.21.0".into(),
+        skipped: false,
+    }
+}
+
+fn short_notes() -> UpdateOffer {
+    update_offer(&[
+        (
+            "en",
+            "• Update all your computers with one click\n• Fixes a key that kept repeating",
+        ),
+        (
+            "zh-Hans",
+            "• 点一下，所有电脑一起升级\n• 修正按键连续重复的问题",
+        ),
+    ])
+}
+
+/// More than fits.
+fn long_notes() -> UpdateOffer {
+    let english = "• Update all your computers with one click: they download and get ready on their own, and install together\n• Fixes a key that kept repeating after the connection was lost for a moment\n";
+    let chinese = "• 点一下，所有电脑一起升级：各自下载、各自准备，都准备好后一起安装\n• 修正连接短暂中断后，按键连续重复的问题\n";
+    update_offer(&[("en", &english.repeat(8)), ("zh-Hans", &chinese.repeat(8))])
+}
+
+fn update_computer(name: &str, version: Option<&str>, plan: UpdatePlan) -> UpdateComputer {
+    UpdateComputer {
+        key: name.into(),
+        name: name.into(),
+        this: false,
+        version: version.map(str::to_owned),
+        plan,
+        in_run: false,
+        stage: ComputerStage::Idle,
+        percent: 0,
+        error: None,
+        needs_permission: false,
+    }
+}
+
+fn this_computer(plan: UpdatePlan) -> UpdateComputer {
+    UpdateComputer {
+        this: true,
+        ..update_computer("sample-design-studio", Some(OLD_VERSION), plan)
+    }
+}
+
+/// This computer and three that can be updated along with it.
+fn update_group() -> Vec<UpdateComputer> {
+    let mut group = vec![this_computer(UpdatePlan::Update)];
+    group.extend(
+        ["sample-office-pc", "sample-mac-mini", "sample-living-room"]
+            .map(|name| update_computer(name, Some(OLD_VERSION), UpdatePlan::Update)),
+    );
+    group
+}
+
+fn update_view(offer: UpdateOffer, computers: Vec<UpdateComputer>) -> UpdateView {
+    UpdateView {
+        current: OLD_VERSION.into(),
+        auto_check: true,
+        support: UpdateSupport::Yes,
+        check: UpdateCheck::Available,
+        offer: Some(offer),
+        lead: UpdateLead::Here,
+        computers,
+        run: None,
+    }
+}
+
+/// `stages`: how far each of `computers` is.
+fn update_run(
+    phase: UpdatePhase,
+    mut computers: Vec<UpdateComputer>,
+    stages: &[(ComputerStage, u8, Option<UpdateError>)],
+) -> UpdateView {
+    for (computer, (stage, percent, error)) in computers.iter_mut().zip(stages) {
+        computer.in_run = true;
+        computer.stage = *stage;
+        computer.percent = *percent;
+        computer.error = *error;
+        if *stage == ComputerStage::Done {
+            computer.version = Some(NEW_VERSION.into());
+            computer.plan = UpdatePlan::Current;
+        }
+    }
+    UpdateView {
+        run: Some(UpdateRun {
+            version: NEW_VERSION.into(),
+            started_by: None,
+            phase,
+        }),
+        ..update_view(short_notes(), computers)
+    }
+}
+
+fn send_update(window: &MainWindow, view: UpdateView) {
+    window.handle_event(&FrontendEvent::Update(Box::new(view)));
+}
+
+fn home_update(view: UpdateView) -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    send_update(&window, view);
+    window.upcast()
+}
+
+/// The home screen while this computer is updated on its own.
+fn home_run(
+    phase: UpdatePhase,
+    stage: ComputerStage,
+    percent: u8,
+    error: Option<UpdateError>,
+) -> UpdateView {
+    let this = vec![this_computer(UpdatePlan::Update)];
+    update_run(phase, this, &[(stage, percent, error)])
+}
+
+fn update_home() -> gtk::Window {
+    home_update(update_view(
+        short_notes(),
+        vec![this_computer(UpdatePlan::Update)],
+    ))
+}
+
+fn update_home_notes() -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    let this = vec![this_computer(UpdatePlan::Update)];
+    send_update(&window, update_view(long_notes(), this));
+    window.update_card().expand();
+    window.upcast()
+}
+
+fn update_home_linux() -> gtk::Window {
+    let support = UpdateSupport::Platform;
+    home_update(UpdateView {
+        support,
+        ..update_view(
+            short_notes(),
+            vec![this_computer(UpdatePlan::Manual(support))],
+        )
+    })
+}
+
+fn update_home_disk_image() -> gtk::Window {
+    let support = UpdateSupport::DiskImage;
+    home_update(UpdateView {
+        support,
+        ..update_view(
+            short_notes(),
+            vec![this_computer(UpdatePlan::Manual(support))],
+        )
+    })
+}
+
+fn update_with_choice() -> MainWindow {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    window.handle_event(&FrontendEvent::NearbyHosts {
+        hosts: vec![
+            host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos),
+            host_info(FP_7, "sample-gaming-desktop", 22, DeviceOs::Windows),
+        ],
+        prompt: JoinPrompt::Choose,
+    });
+    let this = vec![this_computer(UpdatePlan::Update)];
+    send_update(&window, update_view(short_notes(), this));
+    window
+}
+
+fn update_home_prompt() -> gtk::Window {
+    update_with_choice().upcast()
+}
+
+fn update_home_prompt_open() -> gtk::Window {
+    let window = update_with_choice();
+    window.update_card().expand();
+    window.upcast()
+}
+
+fn update_home_reconnect() -> gtk::Window {
+    let window = main_window_in(Role::Standby, None, test_net(10));
+    window.handle_event(&FrontendEvent::NearbyHosts {
+        hosts: vec![host_info(FP_6, "sample-office-imac", 21, DeviceOs::Macos)],
+        prompt: JoinPrompt::Reconnect {
+            fingerprint: FP_6.into(),
+        },
+    });
+    let this = vec![this_computer(UpdatePlan::Update)];
+    send_update(&window, update_view(short_notes(), this));
+    window.upcast()
+}
+
+fn update_home_downloading() -> gtk::Window {
+    let stage = ComputerStage::Downloading;
+    home_update(home_run(UpdatePhase::Preparing, stage, 45, None))
+}
+
+fn update_home_blocked() -> gtk::Window {
+    let error = Some(UpdateError::NoSpace);
+    let stage = ComputerStage::Failed;
+    home_update(home_run(UpdatePhase::Blocked, stage, 45, error))
+}
+
+fn update_home_countdown() -> gtk::Window {
+    let phase = UpdatePhase::Countdown { secs: 7 };
+    home_update(home_run(phase, ComputerStage::Ready, 100, None))
+}
+
+fn update_home_done() -> gtk::Window {
+    let stage = ComputerStage::Done;
+    home_update(home_run(UpdatePhase::Finished, stage, 100, None))
+}
+
+fn update_home_rolled_back() -> gtk::Window {
+    let error = Some(UpdateError::DidNotStart);
+    let stage = ComputerStage::RolledBack;
+    home_update(home_run(UpdatePhase::Finished, stage, 100, error))
+}
+
+fn update_home_permission() -> gtk::Window {
+    let mut view = home_run(UpdatePhase::Finished, ComputerStage::Done, 100, None);
+    view.computers[0].needs_permission = true;
+    home_update(view)
+}
+
+fn member_update(status: OwnerStatus, view: UpdateView) -> gtk::Window {
+    let window = member_with(status, TakeOverStatus::Available);
+    send_update(&window, view);
+    window.upcast()
+}
+
+fn update_member_on_host() -> gtk::Window {
+    let this = vec![this_computer(UpdatePlan::Update)];
+    let lead = UpdateLead::Host {
+        name: "sample-office-imac".into(),
+    };
+    member_update(
+        OwnerStatus::Connected,
+        UpdateView {
+            lead,
+            ..update_view(short_notes(), this)
+        },
+    )
+}
+
+fn update_member_alone() -> gtk::Window {
+    let this = vec![this_computer(UpdatePlan::Update)];
+    member_update(OwnerStatus::Offline, update_view(short_notes(), this))
+}
+
+/// A member while its host updates the group.
+fn member_run(phase: UpdatePhase, stage: ComputerStage, percent: u8) -> gtk::Window {
+    let mut view = home_run(phase, stage, percent, None);
+    if let Some(run) = &mut view.run {
+        run.started_by = Some("sample-office-imac".into());
+    }
+    member_update(OwnerStatus::Connected, view)
+}
+
+fn update_member_preparing() -> gtk::Window {
+    member_run(UpdatePhase::Preparing, ComputerStage::Downloading, 45)
+}
+
+fn update_member_installing() -> gtk::Window {
+    member_run(UpdatePhase::Installing, ComputerStage::Installing, 100)
+}
+
+fn host_update(view: UpdateView) -> MainWindow {
+    let window = canvas_window(three_in_a_row());
+    send_update(&window, view);
+    window
+}
+
+fn update_host() -> gtk::Window {
+    let this = vec![this_computer(UpdatePlan::Update)];
+    host_update(update_view(short_notes(), this)).upcast()
+}
+
+fn update_host_many() -> gtk::Window {
+    let mut group = update_group();
+    group.truncate(3);
+    group.push(update_computer(
+        "sample-living-room",
+        None,
+        UpdatePlan::Offline,
+    ));
+    group.push(update_computer(
+        "sample-linux-box",
+        Some(OLD_VERSION),
+        UpdatePlan::Manual(UpdateSupport::Platform),
+    ));
+    group.push(update_computer(
+        "sample-meeting-room-with-a-long-name",
+        Some("0.19.2"),
+        UpdatePlan::TooOld,
+    ));
+    host_update(update_view(short_notes(), group)).upcast()
+}
+
+fn update_host_eleven() -> gtk::Window {
+    let mut group = vec![this_computer(UpdatePlan::Update)];
+    group.extend((1..=10).map(|n| {
+        let plan = match n {
+            3 => UpdatePlan::Offline,
+            7 => UpdatePlan::TooOld,
+            _ => UpdatePlan::Update,
+        };
+        update_computer(&format!("sample-computer-{n}"), Some(OLD_VERSION), plan)
+    }));
+    let window = host_window_with(two_waiting_devices(), Some((2, 2)));
+    send_update(&window, update_view(long_notes(), group));
+    window.upcast()
+}
+
+fn update_host_notes() -> gtk::Window {
+    let window = host_update(update_view(long_notes(), update_group()));
+    window.update_card().expand();
+    window.upcast()
+}
+
+fn update_host_behind() -> gtk::Window {
+    let mut this = this_computer(UpdatePlan::Current);
+    this.version = Some(NEW_VERSION.into());
+    let late = update_computer("sample-mac-mini", Some(OLD_VERSION), UpdatePlan::Update);
+    host_update(UpdateView {
+        current: NEW_VERSION.into(),
+        ..update_view(short_notes(), vec![this, late])
+    })
+    .upcast()
+}
+
+fn update_host_linux() -> gtk::Window {
+    let support = UpdateSupport::Platform;
+    let this = this_computer(UpdatePlan::Manual(support));
+    let other = update_computer("sample-mac-mini", Some(OLD_VERSION), UpdatePlan::Update);
+    host_update(UpdateView {
+        support,
+        ..update_view(short_notes(), vec![this, other])
+    })
+    .upcast()
+}
+
+fn host_run(
+    phase: UpdatePhase,
+    stages: &[(ComputerStage, u8, Option<UpdateError>)],
+) -> gtk::Window {
+    host_update(update_run(phase, update_group(), stages)).upcast()
+}
+
+fn update_host_preparing() -> gtk::Window {
+    let stages = [
+        (ComputerStage::Ready, 100, None),
+        (ComputerStage::Downloading, 38, None),
+        (ComputerStage::Checking, 100, None),
+        (ComputerStage::Idle, 0, None),
+    ];
+    host_run(UpdatePhase::Preparing, &stages)
+}
+
+fn update_host_files() -> gtk::Window {
+    let ready = (ComputerStage::Ready, 100, None);
+    host_run(UpdatePhase::WaitingForFiles, &[ready; 4])
+}
+
+fn update_host_blocked() -> gtk::Window {
+    let ready = (ComputerStage::Ready, 100, None);
+    let mut stages = [ready; 4];
+    stages[2] = (ComputerStage::Failed, 100, Some(UpdateError::NoSpace));
+    host_run(UpdatePhase::Blocked, &stages)
+}
+
+fn update_host_countdown() -> gtk::Window {
+    let ready = (ComputerStage::Ready, 100, None);
+    host_run(UpdatePhase::Countdown { secs: 9 }, &[ready; 4])
+}
+
+fn update_host_installing() -> gtk::Window {
+    let mut stages = [(ComputerStage::Installing, 100, None); 4];
+    stages[0].0 = ComputerStage::Ready;
+    host_run(UpdatePhase::Installing, &stages)
+}
+
+fn update_host_done() -> gtk::Window {
+    let done = (ComputerStage::Done, 100, None);
+    host_run(UpdatePhase::Finished, &[done; 4])
+}
+
+fn update_host_mixed() -> gtk::Window {
+    let done = (ComputerStage::Done, 100, None);
+    let mut stages = [done; 4];
+    stages[2] = (
+        ComputerStage::RolledBack,
+        100,
+        Some(UpdateError::DidNotStart),
+    );
+    let mut view = update_run(UpdatePhase::Finished, update_group(), &stages);
+    view.computers[1].needs_permission = true;
+    host_update(view).upcast()
+}
+
+fn settings_update(auto_check: bool, check: UpdateCheck) -> gtk::Window {
+    let window = launch_at_login_window(true);
+    let this = vec![this_computer(UpdatePlan::Update)];
+    let view = UpdateView {
+        auto_check,
+        check,
+        ..update_view(short_notes(), this)
+    };
+    let event = FrontendEvent::Update(Box::new(view));
+    dev_snapshot::dispatch_event(&MainWindow::default(), &window, event);
+    window
+}
+
+fn update_settings_available() -> gtk::Window {
+    settings_update(true, UpdateCheck::Available)
+}
+
+fn update_settings_current() -> gtk::Window {
+    settings_update(false, UpdateCheck::UpToDate)
+}
+
+fn update_settings_checking() -> gtk::Window {
+    settings_update(true, UpdateCheck::Checking)
+}
+
+fn update_settings_failed() -> gtk::Window {
+    settings_update(true, UpdateCheck::Failed(UpdateError::NoInfo))
+}
+
 /// A notice of the daemon, delivered the way the application does.
 fn home_toast() -> gtk::Window {
     let window = main_window_in(Role::Standby, None, test_net(10));
@@ -2813,12 +3462,13 @@ mod layout {
     ///
     /// - `.tile-name`, `.tile-subtitle`: computer name; system and address
     /// - `.computer-name`: this computer's name on the home and member screens
+    /// - `.update-name`: computer name in the list of the update card
     /// - `.host-choice`: computer name and address in the list of hosts
     ///   (its buttons are not exempt)
     /// - `GtkListItemWidget` and `AdwComboRow#app_picker` of the clipboard
     ///   privacy dialog: names of apps
     fn may_ellipsize(label: &gtk::Widget) -> bool {
-        const NAMES: [&str; 3] = ["tile-name", "tile-subtitle", "computer-name"];
+        const NAMES: [&str; 4] = ["tile-name", "tile-subtitle", "computer-name", "update-name"];
         const ROWS: [&str; 1] = ["host-choice"];
         if NAMES.iter().any(|class| label.has_css_class(class)) {
             return true;

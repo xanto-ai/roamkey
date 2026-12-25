@@ -736,6 +736,8 @@ fn passes_inactive_peer_filter(event: &ProtoEvent) -> bool {
             | ProtoEvent::HandoverLeaveAck { .. }
             | ProtoEvent::GroupLayout(_)
             | ProtoEvent::GroupControl(_)
+            | ProtoEvent::UpdateOrder(_)
+            | ProtoEvent::UpdateReport(_)
     )
 }
 
@@ -2368,9 +2370,10 @@ impl CaptureTask {
                     self.resume_departing(handle, session);
                     return self.announce_peer_hello(handle, capabilities);
                 }
-                msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
-                    ICaptureEvent::Group { handle, msg }
-                }
+                msg @ (ProtoEvent::GroupLayout(_)
+                | ProtoEvent::GroupControl(_)
+                | ProtoEvent::UpdateOrder(_)
+                | ProtoEvent::UpdateReport(_)) => ICaptureEvent::Group { handle, msg },
                 ProtoEvent::Clipboard {
                     from_fingerprint,
                     content,
@@ -2944,7 +2947,10 @@ impl CaptureTask {
                             );
                         }
                         // H15: group frames go up whoever is being controlled.
-                        msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
+                        msg @ (ProtoEvent::GroupLayout(_)
+                        | ProtoEvent::GroupControl(_)
+                        | ProtoEvent::UpdateOrder(_)
+                        | ProtoEvent::UpdateReport(_)) => {
                             self.event_tx
                                 .send(ICaptureEvent::Group { handle, msg })
                                 .expect("channel closed");
@@ -4553,8 +4559,12 @@ impl CaptureTask {
     }
 
     fn start_user_activity(&mut self) {
+        // Not in a test instance: this moves the real pointer and wakes the
+        // real screen.
         #[cfg(target_os = "macos")]
-        self.user_activity.start();
+        if !input_capture::dummy_backend_active() {
+            self.user_activity.start();
+        }
     }
 
     fn pulse_user_activity(&mut self) {

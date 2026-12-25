@@ -20,6 +20,7 @@ pub use input_event::{CrossingModifier, scancode};
 
 use arrangement::Cell;
 use picture::Picture;
+use update::UpdateView;
 
 pub mod arrangement;
 mod connect;
@@ -28,6 +29,7 @@ pub mod group;
 mod listen;
 pub mod picture;
 pub mod thumb;
+pub mod update;
 
 pub use group::{
     DeviceOs, DeviceStatus, DeviceTile, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo,
@@ -884,6 +886,10 @@ pub enum FrontendEvent {
         fingerprint: String,
         picture: Option<Picture>,
     },
+    /// Everything about new versions (U04). Sent on Sync and on every change.
+    Update(Box<UpdateView>),
+    /// RoamKey is about to be replaced: close at once, without asking.
+    QuitForUpdate,
 }
 
 /// Payload of [`FrontendEvent::FileTransferNotice`].
@@ -1098,6 +1104,27 @@ pub enum FrontendRequest {
     /// `None` means following the system. Answered with exactly one
     /// [`FrontendEvent::UiLanguage`] with `answer` set.
     SetUiLanguage(Option<String>),
+    /// Look for a new version now (U04). Answered with
+    /// [`FrontendEvent::Update`].
+    CheckForUpdate,
+    /// Update this computer and the ones it controls to `version`, the one the
+    /// user was shown.
+    StartUpdate { version: String },
+    /// Have the computers that are not ready try again.
+    RetryUpdate,
+    /// Go on without the computers that are not ready.
+    UpdateWithoutFailed,
+    /// Stop the update; possible until the installation starts.
+    CancelUpdate,
+    /// Do not remind the user of this version again.
+    SkipUpdate { version: String },
+    /// Turn looking for new versions by itself on or off.
+    SetUpdateCheck(bool),
+    /// The user has seen the results of the last update.
+    DismissUpdateResult,
+    /// A window that is visible shows that `version` is available, so no
+    /// system notification is needed for it.
+    UpdateSeen { version: String },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]

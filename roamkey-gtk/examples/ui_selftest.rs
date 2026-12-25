@@ -47,6 +47,10 @@ mod selftest {
     use roamkey_ipc::arrangement::{Arrangement, Cell as GridCell, DropTarget};
     use roamkey_ipc::picture::Picture;
     use roamkey_ipc::thumb::{THUMB_BYTES, Thumb};
+    use roamkey_ipc::update::{
+        ComputerStage, UpdateCheck, UpdateComputer, UpdateError, UpdateLead, UpdateOffer,
+        UpdatePhase, UpdatePlan, UpdateRun, UpdateSupport, UpdateView,
+    };
     use roamkey_ipc::{
         ClientConfig, ClientState, DeviceOs, DeviceStatus, DeviceTile as GroupTile, FrontendEvent,
         FrontendRequest, HostInfo, JoinPrompt, LocalIdentity, OwnerInfo, OwnerStatus, Position,
@@ -423,6 +427,7 @@ mod selftest {
             main_window_checks(&mut report, &mut daemon, &settings);
             pending_checks(&mut report, &mut daemon, &settings);
             settings_checks(&mut report, &mut daemon, &settings);
+            update_checks(&mut report, &mut daemon, &settings);
             page_checks(&mut report, &settings);
             picture_checks(&mut report, &settings);
         }
@@ -2845,6 +2850,389 @@ mod selftest {
 
     // ---- Events to screens ----
 
+    // ---- New versions ----
+
+    const NEW_VERSION: &str = "0.21.0";
+
+    /// A version that is offered to this computer and `others`.
+    fn update_view(others: &[(&str, UpdatePlan)]) -> UpdateView {
+        let computer = |name: &str, plan| UpdateComputer {
+            key: name.into(),
+            name: name.into(),
+            this: false,
+            version: Some("0.20.0".into()),
+            plan,
+            in_run: false,
+            stage: ComputerStage::Idle,
+            percent: 0,
+            error: None,
+            needs_permission: false,
+        };
+        let mut computers = vec![UpdateComputer {
+            this: true,
+            ..computer("sample-this-computer", UpdatePlan::Update)
+        }];
+        computers.extend(others.iter().map(|(name, plan)| computer(name, *plan)));
+        UpdateView {
+            current: "0.20.0".into(),
+            auto_check: true,
+            support: UpdateSupport::Yes,
+            check: UpdateCheck::Available,
+            offer: Some(UpdateOffer {
+                version: NEW_VERSION.into(),
+                published: "2026-12-25".into(),
+                notes: [("en".to_owned(), "sample-notes".to_owned())].into(),
+                page: "https://example.invalid/roamkey".into(),
+                skipped: false,
+            }),
+            lead: UpdateLead::Here,
+            computers,
+            run: None,
+        }
+    }
+
+    /// This computer and two others in the middle of an update; `failed` of
+    /// them, counted from the last, have a problem.
+    fn update_run(phase: UpdatePhase, stage: ComputerStage, failed: usize) -> UpdateView {
+        let others = [
+            ("sample-office-pc", UpdatePlan::Update),
+            ("sample-mac-mini", UpdatePlan::Update),
+        ];
+        let mut view = update_view(&others);
+        for (i, computer) in view.computers.iter_mut().rev().enumerate() {
+            computer.in_run = true;
+            computer.stage = stage;
+            if i < failed {
+                computer.stage = ComputerStage::Failed;
+                computer.error = Some(UpdateError::NoSpace);
+            }
+        }
+        view.run = Some(UpdateRun {
+            version: NEW_VERSION.into(),
+            started_by: None,
+            phase,
+        });
+        view
+    }
+
+    fn update_event(view: &UpdateView) -> FrontendEvent {
+        FrontendEvent::Update(Box::new(view.clone()))
+    }
+
+    /// The buttons of the update card the user can see, in their order.
+    fn update_buttons(window: &MainWindow) -> Vec<String> {
+        let card = window.update_card();
+        if !card.get_visible() {
+            return Vec::new();
+        }
+        descendants(&card)
+            .into_iter()
+            .filter_map(|w| w.downcast::<gtk::Button>().ok())
+            .filter(|b| b.get_visible() && b.parent().is_some_and(|p| p.get_visible()))
+            .filter_map(|b| b.label().map(Into::into))
+            .collect()
+    }
+
+    fn update_button(window: &MainWindow, text: &str) -> Result<gtk::Button, String> {
+        let shown = update_buttons(window);
+        expect("button is shown", shown.iter().any(|b| b == text), || {
+            format!("{text:?} is not in {shown:?}")
+        })?;
+        buttons_labelled(&window.update_card(), text)
+            .into_iter()
+            .find(|b| b.get_visible())
+            .ok_or_else(|| format!("no button {text:?}"))
+    }
+
+    fn update_checks(report: &mut Report, daemon: &mut Daemon, settings: &gtk::Window) {
+        let start = || FrontendRequest::StartUpdate {
+            version: NEW_VERSION.into(),
+        };
+        let skip = || FrontendRequest::SkipUpdate {
+            version: NEW_VERSION.into(),
+        };
+        let ready = ComputerStage::Ready;
+        let blocked = |failed| update_run(UpdatePhase::Blocked, ready, failed);
+        let group = [
+            ("sample-office-pc", UpdatePlan::Update),
+            ("sample-mac-mini", UpdatePlan::Offline),
+        ];
+        // What the card offers for a view, and what each button sends.
+        type Buttons = Vec<(&'static str, Option<FrontendRequest>)>;
+        let cases: Vec<(&str, UpdateView, Buttons)> = vec![
+            (
+                "one computer",
+                update_view(&[]),
+                vec![
+                    ("What's New", None),
+                    ("Skip This Version", Some(skip())),
+                    ("Update", Some(start())),
+                ],
+            ),
+            (
+                "a group",
+                update_view(&group),
+                vec![
+                    ("Skip This Version", Some(skip())),
+                    ("Update All", Some(start())),
+                ],
+            ),
+            (
+                "preparing",
+                update_run(UpdatePhase::Preparing, ComputerStage::Downloading, 0),
+                vec![("Cancel", Some(FrontendRequest::CancelUpdate))],
+            ),
+            (
+                "waiting for files",
+                update_run(UpdatePhase::WaitingForFiles, ready, 0),
+                vec![("Cancel", Some(FrontendRequest::CancelUpdate))],
+            ),
+            (
+                "one computer not ready",
+                blocked(1),
+                vec![
+                    ("Download Page", None),
+                    ("Cancel", Some(FrontendRequest::CancelUpdate)),
+                    (
+                        "Update the Others First",
+                        Some(FrontendRequest::UpdateWithoutFailed),
+                    ),
+                    ("Try Again", Some(FrontendRequest::RetryUpdate)),
+                ],
+            ),
+            (
+                "no computer ready",
+                blocked(3),
+                vec![
+                    ("Download Page", None),
+                    ("Cancel", Some(FrontendRequest::CancelUpdate)),
+                    ("Try Again", Some(FrontendRequest::RetryUpdate)),
+                ],
+            ),
+            (
+                "countdown",
+                update_run(UpdatePhase::Countdown { secs: 5 }, ready, 0),
+                vec![("Cancel", Some(FrontendRequest::CancelUpdate))],
+            ),
+            (
+                "installing",
+                update_run(UpdatePhase::Installing, ComputerStage::Installing, 0),
+                vec![],
+            ),
+            (
+                "all updated",
+                update_run(UpdatePhase::Finished, ComputerStage::Done, 0),
+                vec![("Got It", Some(FrontendRequest::DismissUpdateResult))],
+            ),
+            (
+                "one not updated",
+                update_run(UpdatePhase::Finished, ComputerStage::Done, 1),
+                vec![
+                    ("Download Page", None),
+                    ("Got It", Some(FrontendRequest::DismissUpdateResult)),
+                    ("Try Again", Some(start())),
+                ],
+            ),
+        ];
+        for role in [Role::Standby, Role::Host, Role::Member] {
+            let owner = (role == Role::Member).then(owner);
+            let window = main_in(settings, role, owner, vec![]);
+            for (name, view, buttons) in &cases {
+                let show = || {
+                    dev_snapshot::dispatch_event(&window, settings, update_event(view));
+                };
+                let mut result = daemon.requests(show, None);
+                // The page would really open.
+                for (text, request) in buttons.iter().filter(|(t, _)| *t != "Download Page") {
+                    result = result.and_then(|()| {
+                        let button = update_button(&window, text)?;
+                        daemon
+                            .requests(|| button.emit_clicked(), request.clone())
+                            .map_err(|e| format!("{text:?} {e}"))
+                    });
+                }
+                result = result.and_then(|()| {
+                    let wanted: Vec<&str> = buttons.iter().map(|(text, _)| *text).collect();
+                    let mut shown = update_buttons(&window);
+                    // "What's New" was clicked above, or is not in `buttons`.
+                    shown.retain(|b| b != "What's New" && b != "Show Less");
+                    let same = shown
+                        .iter()
+                        .eq(wanted.iter().filter(|b| **b != "What's New"));
+                    expect("buttons", same, || format!("{shown:?}, not {wanted:?}"))
+                });
+                report.check(&format!("update, {role:?}: {name}"), result);
+            }
+            window.destroy();
+        }
+
+        let window = main_in(settings, Role::Standby, None, vec![]);
+        let dispatch = |event| dev_snapshot::dispatch_event(&window, settings, event);
+
+        report.check(
+            "update: the text takes the place of the screen and gives it back",
+            {
+                dispatch(update_event(&update_view(&[])));
+                let screen = descendants(&window)
+                    .into_iter()
+                    .find(|w| w.is::<gtk::Stack>())
+                    .ok_or("no stack".to_owned());
+                let state = |shown: bool, screen: &gtk::Widget| {
+                    expect("screen", screen.get_visible() == shown, || {
+                        format!("visible is {}", !shown)
+                    })
+                };
+                screen.and_then(|screen| {
+                    state(true, &screen)?;
+                    update_button(&window, "What's New")?.emit_clicked();
+                    state(false, &screen)?;
+                    update_button(&window, "Show Less")?.emit_clicked();
+                    state(true, &screen)
+                })
+            },
+        );
+
+        report.check(
+            "update: a button stays the same widget while the view changes",
+            {
+                let countdown = |secs| {
+                    let phase = UpdatePhase::Countdown { secs };
+                    dispatch(update_event(&update_run(phase, ready, 0)));
+                    update_button(&window, "Cancel")
+                };
+                countdown(9).and_then(|before| {
+                    let after = countdown(8)?;
+                    expect("same button", before == after, || "another one".into())
+                })
+            },
+        );
+
+        // Seen: once per version, and again when it comes back into view.
+        let seen = |version: &str| FrontendRequest::UpdateSeen {
+            version: version.into(),
+        };
+        let mut view = update_view(&[]);
+        dispatch(update_event(&view));
+        window.set_guide_manual(true);
+        report.check("update: a version on screen is reported as seen once", {
+            daemon
+                .requests(|| dispatch(update_event(&view)), Some(seen(NEW_VERSION)))
+                .and_then(|()| daemon.requests(|| dispatch(update_event(&view)), None))
+        });
+        view.offer.as_mut().expect("an offer").version = "0.22.0".into();
+        report.check("update: the next version is reported again", {
+            daemon.requests(|| dispatch(update_event(&view)), Some(seen("0.22.0")))
+        });
+        report.check("update: a running update is not reported", {
+            let run = update_run(UpdatePhase::Preparing, ready, 0);
+            daemon.requests(|| dispatch(update_event(&run)), None)
+        });
+        window.set_guide_manual(false);
+
+        // A version the user does not want to be reminded of.
+        view.offer.as_mut().expect("an offer").skipped = true;
+        report.check("update: a skipped version does not show", {
+            dispatch(update_event(&view));
+            let shown = window.update_card().get_visible();
+            expect("card", !shown, || "is shown".into())
+        });
+        settings_update_checks(report, daemon, settings, &window, &mut view);
+        dispatch(FrontendEvent::QuitForUpdate);
+        report.check("update: QuitForUpdate asks the daemon for nothing", {
+            daemon.requests(|| dispatch(FrontendEvent::QuitForUpdate), None)
+        });
+        window.destroy();
+    }
+
+    /// The rows in the "About" group. `window` belongs to `settings`, and
+    /// `view` has a version that was skipped.
+    fn settings_update_checks(
+        report: &mut Report,
+        daemon: &mut Daemon,
+        settings: &gtk::Window,
+        window: &MainWindow,
+        view: &mut UpdateView,
+    ) {
+        let row = |title: &str| {
+            descendants(settings)
+                .into_iter()
+                .filter_map(|w| w.downcast::<adw::ActionRow>().ok())
+                .find(|r| r.title() == title)
+                .ok_or_else(|| format!("no row {title:?}"))
+        };
+        let subtitle_is = |wanted: &str| {
+            // The row parses markup.
+            let subtitle = row("New Version")?.subtitle().unwrap_or_default();
+            let subtitle = subtitle.replace("&apos;", "'");
+            expect("result", subtitle == wanted, || format!("{subtitle:?}"))
+        };
+        report.check("settings: a skipped version is still found", {
+            subtitle_is("RoamKey 0.22.0 is available")
+        });
+        report.check(
+            "settings: \"Check Now\" sends CheckForUpdate and shows it",
+            {
+                button_labelled(settings, "Check Now").and_then(|b| {
+                    daemon.requests(|| b.emit_clicked(), Some(FrontendRequest::CheckForUpdate))?;
+                    let shown = window.update_card().get_visible();
+                    expect("card", shown, || "is not shown".into())?;
+                    // Skipped again: nothing changes for the daemon.
+                    let skip = update_button(window, "Skip This Version")?;
+                    let version = "0.22.0".to_owned();
+                    let request = FrontendRequest::SkipUpdate { version };
+                    daemon.requests(|| skip.emit_clicked(), Some(request))?;
+                    let shown = window.update_card().get_visible();
+                    expect("card", !shown, || "is still shown".into())
+                })
+            },
+        );
+        for (check, wanted) in [
+            (UpdateCheck::Checking, "Checking…"),
+            (UpdateCheck::UpToDate, "You have the newest version"),
+            (
+                UpdateCheck::Failed(UpdateError::NoInfo),
+                "Couldn't check for a new version\nNo answer from GitHub or roamkey.ai. Check the internet connection",
+            ),
+        ] {
+            view.check = check;
+            dev_snapshot::dispatch_event(window, settings, update_event(view));
+            report.check(&format!("settings: {check:?} is told"), subtitle_is(wanted));
+        }
+
+        let switch = row("Check for new versions automatically").and_then(|row| {
+            descendants(&row)
+                .into_iter()
+                .find_map(|w| w.downcast::<gtk::Switch>().ok())
+                .ok_or_else(|| "the row has no switch".into())
+        });
+        for on in [false, true] {
+            report.check(
+                &format!("settings: turning checks to {on} asks the daemon"),
+                {
+                    switch.clone().and_then(|s| {
+                        daemon.requests(
+                            || s.set_active(on),
+                            Some(FrontendRequest::SetUpdateCheck(on)),
+                        )
+                    })
+                },
+            );
+        }
+        report.check("settings: the daemon's value is shown silently", {
+            view.auto_check = false;
+            switch.and_then(|s| {
+                let show = || dev_snapshot::dispatch_event(window, settings, update_event(view));
+                daemon.requests(show, None)?;
+                expect("off", !s.is_active(), || "on".into())
+            })
+        });
+        report.check("settings: no rows without release keys", {
+            view.support = UpdateSupport::NoKeys;
+            dev_snapshot::dispatch_event(window, settings, update_event(view));
+            row("New Version").and_then(|r| expect("row", !r.get_visible(), || "is shown".into()))
+        });
+    }
+
     fn page_checks(report: &mut Report, settings: &gtk::Window) {
         let window = MainWindow::default();
         dev_snapshot::forward_requests(settings, &window);
@@ -3175,6 +3563,89 @@ mod selftest {
                 let failed = TakeOverStatus::Failed(TakeOverFailure::NoAnswer);
                 member(OwnerStatus::Connected, failed)
             }),
+            ("update, one computer", || {
+                updating(Role::Standby, update_view(&[]), true)
+            }),
+            ("update, group", || {
+                let manual = UpdatePlan::Manual;
+                let mut view = update_view(&[
+                    ("sample-1", UpdatePlan::Update),
+                    ("sample-2", UpdatePlan::Offline),
+                    ("sample-3", UpdatePlan::TooOld),
+                    ("sample-4", manual(UpdateSupport::Platform)),
+                    ("sample-5", manual(UpdateSupport::DiskImage)),
+                    ("sample-6", manual(UpdateSupport::NotWritable)),
+                    ("sample-7", manual(UpdateSupport::NotInstalled)),
+                ]);
+                view.computers[0].plan = UpdatePlan::Current;
+                updating(Role::Host, view, false)
+            }),
+            ("update, on the host", || {
+                let lead = UpdateLead::Host {
+                    name: "sample-office-imac".into(),
+                };
+                let view = UpdateView {
+                    lead,
+                    ..update_view(&[])
+                };
+                updating(Role::Member, view, false)
+            }),
+            ("update, preparing", || {
+                let mut view = update_run(UpdatePhase::Preparing, ComputerStage::Checking, 0);
+                view.computers[1].stage = ComputerStage::Downloading;
+                view.computers[1].percent = 4;
+                view.computers[2].stage = ComputerStage::Idle;
+                updating(Role::Host, view, false)
+            }),
+            ("update, waiting", || {
+                let phase = UpdatePhase::WaitingForFiles;
+                updating(
+                    Role::Host,
+                    update_run(phase, ComputerStage::Ready, 0),
+                    false,
+                )
+            }),
+            ("update, blocked", || {
+                let phase = UpdatePhase::Blocked;
+                updating(
+                    Role::Host,
+                    update_run(phase, ComputerStage::Ready, 1),
+                    false,
+                )
+            }),
+            ("update, countdown", || {
+                let phase = UpdatePhase::Countdown { secs: 3 };
+                updating(
+                    Role::Host,
+                    update_run(phase, ComputerStage::Ready, 0),
+                    false,
+                )
+            }),
+            ("update, installing", || {
+                let phase = UpdatePhase::Installing;
+                let mut view = update_run(phase, ComputerStage::Installing, 0);
+                if let Some(run) = &mut view.run {
+                    run.started_by = Some("sample-office-imac".into());
+                }
+                updating(Role::Member, view, false)
+            }),
+            ("update, done", || {
+                let phase = UpdatePhase::Finished;
+                updating(Role::Host, update_run(phase, ComputerStage::Done, 0), false)
+            }),
+            ("update, results", || {
+                let phase = UpdatePhase::Finished;
+                let mut view = update_run(phase, ComputerStage::Done, 1);
+                view.computers[1].needs_permission = true;
+                updating(Role::Host, view, false)
+            }),
+            ("settings, new version", || settings_with(update_view(&[]))),
+            ("settings, check failed", || {
+                settings_with(UpdateView {
+                    check: UpdateCheck::Failed(UpdateError::BadInfo),
+                    ..update_view(&[])
+                })
+            }),
             ("settings, empty", || {
                 dev_snapshot::main_window(vec![], HashMap::new(), "sample-this-computer", FP_LOCAL)
             }),
@@ -3287,6 +3758,25 @@ mod selftest {
                 FrontendEvent::TakeOver(takeover),
             ])
             .upcast()
+        }
+
+        fn updating(role: Role, view: UpdateView, expanded: bool) -> gtk::Window {
+            let owner = (role == Role::Member).then(owner);
+            let window = main_window(vec![
+                FrontendEvent::Role { role, owner },
+                update_event(&view),
+            ]);
+            if expanded {
+                window.update_card().expand();
+            }
+            window.upcast()
+        }
+
+        fn settings_with(view: UpdateView) -> gtk::Window {
+            let window =
+                dev_snapshot::main_window(vec![], HashMap::new(), "sample-this-computer", FP_LOCAL);
+            dev_snapshot::dispatch_event(&MainWindow::default(), &window, update_event(&view));
+            window
         }
 
         fn lock(state: RemoteHostState) -> gtk::Window {
@@ -3446,7 +3936,7 @@ mod selftest {
             let dir =
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../roamkey-i18n/locales/en");
             let mut keys = Vec::new();
-            for area in ["main", "settings", "peers", "dialogs"] {
+            for area in ["main", "settings", "peers", "dialogs", "update"] {
                 let path = dir.join(format!("{area}.ftl"));
                 let source = std::fs::read_to_string(&path)
                     .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
@@ -3615,6 +4105,13 @@ mod selftest {
             let mut before = vec![Messages::new(Language::En, &keys)];
             for lang in [Language::ZhHans, Language::Ar, Language::En] {
                 let tag = lang.tag();
+                // A notice goes away by itself after some seconds, which can
+                // be before its turn comes; switch with a fresh one.
+                for (name, window, build) in &mut open {
+                    if *name == "host, notice" {
+                        destroy(std::mem::replace(window, build()));
+                    }
+                }
                 let mut took = Duration::ZERO;
                 let sent = daemon.requests(
                     || {

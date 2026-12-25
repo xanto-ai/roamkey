@@ -1,0 +1,36 @@
+{
+  "page": "https://github.com/xanto-ai/roamkey/releases/tag/v{version}",
+  "channels": [
+    {
+      "name": "github",
+      "type": "github",
+      "enabled": true,
+      "repo": "xanto-ai/roamkey",
+      "url": "https://github.com/{repo}/releases/download/v{version}/{file}"
+    },
+    {
+      "name": "gitee",
+      "type": "gitee",
+      "enabled": false,
+      "repo": "",
+      "branch": "main",
+      "api": "https://gitee.com/api/v5",
+      "url": "https://gitee.com/{repo}/releases/download/v{version}/{file}"
+    }
+  ],
+  "feed": [
+    {
+      "name": "github",
+      "type": "github",
+      "repo": "xanto-ai/roamkey",
+      "tag": "update-feed",
+      "url": "https://github.com/{repo}/releases/download/update-feed/roamkey-update.json"
+    },
+    {
+      "name": "roamkey.ai",
+      "type": "command",
+      "command": "RELEASE_SITE_FEED_COMMAND",
+      "url": "https://roamkey.ai/update/roamkey-update.json"
+    }
+  ]
+}

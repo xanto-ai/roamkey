@@ -12,6 +12,7 @@ use roamkey::{
     config::{self, Command, Config, ConfigError},
     emulation_test,
     service::{Service, ServiceError},
+    update::install,
 };
 use roamkey_cli::CliError;
 #[cfg(feature = "gtk")]
@@ -43,6 +44,14 @@ enum RoamKeyError {
 }
 
 fn main() {
+    // A build for trying out updates only runs with the home folder, ports and
+    // backends of a test. If the system opened it without them, it would use
+    // the user's settings and the real keyboard and mouse.
+    #[cfg(feature = "update-test")]
+    if std::env::var_os("ROAMKEY_UPDATE_TEST").is_none() {
+        eprintln!("this build is only for scripts/test-update-macos.py");
+        process::exit(3);
+    }
     // Helper dispatch comes first on every platform: it must run before
     // attach_parent(), logging and argument parsing, which would disturb the
     // helper's standard input and output.
@@ -50,6 +59,18 @@ fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--roamkey-native-drop"))
     {
         process::exit(roamkey::native_drop());
+    }
+    // The program that replaces the installed copy while no RoamKey runs. It
+    // has no terminal, so only its log tells what happened.
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(install::APPLY_ARGUMENT))
+    {
+        roamkey::file_log::init("roamkey-update.log");
+        roamkey::panic_log::install("update");
+        let Some(journal) = std::env::args_os().nth(2) else {
+            log::error!("{} needs the path of a journal", install::APPLY_ARGUMENT);
+            process::exit(2);
+        };
+        process::exit(install::apply(journal.as_ref()));
     }
     // Windows only, after the helper dispatch and before anything can log or print: a
     // GUI-subsystem process starts with no standard handles, so hand
@@ -184,6 +205,8 @@ where
 fn start_service() -> Result<process::Child, io::Error> {
     let mut command = process::Command::new(std::env::current_exe()?);
     command.args(std::env::args().skip(1)).arg("daemon");
+    // An update has to wait for this process as well.
+    command.env(install::GUI_PID_VARIABLE, process::id().to_string());
     // macOS keeps the last freed blocks of a process for reuse, no matter how
     // large. After a few long clipboard texts these are more than 1 GB. It can
     // only be turned off from outside.
@@ -299,9 +322,13 @@ fn run_gui_with_daemon_supervision(options: roamkey_gtk::RunOptions) -> Result<(
     shutting_down.store(true, Ordering::SeqCst);
     {
         let mut guard = child.lock().unwrap_or_else(|e| e.into_inner());
-        let pid = guard.id() as libc::pid_t;
-        unsafe {
-            libc::kill(pid, libc::SIGINT);
+        // Before an update the daemon ends first; its number may be in use for
+        // another process by now.
+        if matches!(guard.try_wait(), Ok(None)) {
+            let pid = guard.id() as libc::pid_t;
+            unsafe {
+                libc::kill(pid, libc::SIGINT);
+            }
         }
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {

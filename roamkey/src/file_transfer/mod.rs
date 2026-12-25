@@ -233,24 +233,34 @@ impl Offers {
 #[derive(Default)]
 struct ActiveStreams {
     next: u64,
-    /// Stream id → (normalized peer fingerprint, its cancellation).
-    streams: HashMap<u64, (String, CancellationToken)>,
+    /// Stream id → (normalized peer fingerprint, its cancellation, when it
+    /// was opened).
+    streams: HashMap<u64, (String, CancellationToken, Instant)>,
 }
+
+/// A stream open for less than this is not worth waiting for. Hosts keep
+/// asking for wallpapers over such streams, too.
+const BRIEF: Duration = Duration::from_secs(1);
 
 impl ActiveStreams {
     fn register(&mut self, fingerprint: &str) -> (u64, CancellationToken) {
         self.next = self.next.wrapping_add(1);
         let token = CancellationToken::new();
-        self.streams
-            .insert(self.next, (peer_key(fingerprint), token.clone()));
+        let stream = (peer_key(fingerprint), token.clone(), Instant::now());
+        self.streams.insert(self.next, stream);
         (self.next, token)
+    }
+
+    fn transferring(&self, now: Instant) -> bool {
+        let mut streams = self.streams.values();
+        streams.any(|(_, _, opened)| now.saturating_duration_since(*opened) >= BRIEF)
     }
 
     /// Cancel and forget every stream with `fingerprint`; returns how many.
     fn abort(&mut self, fingerprint: &str) -> usize {
         let wanted = peer_key(fingerprint);
         let before = self.streams.len();
-        self.streams.retain(|_, (peer, token)| {
+        self.streams.retain(|_, (peer, token, _)| {
             let matched = *peer == wanted;
             if matched {
                 token.cancel();
@@ -876,6 +886,12 @@ impl FileTransfer {
     pub(crate) fn abort_peer(&self, fingerprint: &str) -> usize {
         self.ctx.wallpaper.lock().expect("lock").forget(fingerprint);
         self.ctx.streams.lock().expect("lock").abort(fingerprint)
+    }
+
+    /// Whether files or long texts are on their way, in either direction.
+    pub(crate) fn transferring(&self) -> bool {
+        let streams = self.ctx.streams.lock().expect("lock");
+        streams.transferring(Instant::now())
     }
 
     /// The program is ending. Dropping this waits for what is left to do.
@@ -2097,6 +2113,18 @@ mod tests {
         drop(with_c);
         assert!(ctx_b.streams.lock().unwrap().streams.is_empty());
         let _ = std::fs::remove_dir_all(src);
+    }
+
+    #[tokio::test]
+    async fn a_stream_counts_as_a_transfer_unless_it_is_brief() {
+        let registry: Arc<Mutex<ActiveStreams>> = Default::default();
+        let (near, _far) = tokio::io::duplex(64);
+        let stream = Tracked::new(near, "aa:bb", registry.clone());
+        let now = Instant::now();
+        assert!(!registry.lock().unwrap().transferring(now));
+        assert!(registry.lock().unwrap().transferring(now + BRIEF));
+        drop(stream);
+        assert!(!registry.lock().unwrap().transferring(now + BRIEF));
     }
 
     #[tokio::test]

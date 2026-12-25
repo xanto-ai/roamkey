@@ -8,15 +8,226 @@ path with [release-plz](https://release-plz.dev) further down is switched off.
 1. Bump the version in `Cargo.toml` (workspace version and the internal
    dependencies) and `Cargo.lock`, date the section in `roamkey/CHANGELOG.md`, add
    a `<release>` to `build-aux/com.roamkey.RoamKey.metainfo.xml`, and update the
-   download links in `README.md` and `docs/readme/README.zh-CN.md`. Commit.
+   download links in `README.md` and `docs/readme/README.zh-CN.md`. Commit. The
+   version is always three numbers: RoamKey does not start with `-rc.1` or the
+   like in it.
 2. From a clean checkout of that commit, run the tests and build both installers
    as described in [Building signed installers locally](#building-signed-installers-locally).
 3. Install them and check that RoamKey starts.
 4. Push the commit to `main`, tag it `vX.Y.Z`, and create a GitHub Release for the
    tag with both installers and a `SHA256SUMS.txt`. The tag has to contain exactly
    the source the installers were built from.
+5. Offer the version to installed copies as described in
+   [Publishing the update information](#publishing-the-update-information). Until
+   then nobody is told about it by the app.
 
-RoamKey has no update check: people only learn about a new version from GitHub.
+The first version that can update itself still has to be installed by hand on
+every computer: 0.19.2 and earlier do not look for new versions.
+
+## Publishing the update information
+
+RoamKey looks for new versions in the *update information*, a small signed file
+that lists up to five versions with their notes, and the size, SHA-256 and
+addresses of their installers. The same file is in two places:
+
+- `roamkey-update.json` in the GitHub pre-release `update-feed`;
+- `https://roamkey.ai/update/roamkey-update.json`.
+
+A version is offered from the moment this file lists it, and only then.
+`scripts/release-update.py` is the only thing that writes it. It needs macOS,
+Python 3, `cargo`, and `gh` signed in to an account that can write to the
+repository. The [one-time preparation](#preparing-the-update-information-once) has to be done first.
+
+### Offering a version
+
+Write the notes, one file per language, named after the folders in
+`roamkey-i18n/locales`: `notes/en.md`, `notes/zh-Hans.md` and so on. English is
+required, the others are optional (their users see the English text), and each
+may have up to 4000 characters. Then, from the commit that was released:
+
+```sh
+scripts/release-update.py publish --version X.Y.Z \
+    --macos target/packages/RoamKey-X.Y.Z-macos-arm64.dmg \
+    --windows target/packages/RoamKey-X.Y.Z-windows-x64-setup.exe \
+    --notes notes --dry-run
+```
+
+`--dry-run` only looks and prints what would happen. Run it again without
+`--dry-run` to publish. The very first time, and only then, add `--first` to both.
+
+The script
+
+1. checks the installers, the notes, the GitHub Release and the signing key, and
+   reads the update information in effect;
+2. uploads the installers to every download point that does not have them yet;
+3. downloads each one again from its public address and compares it;
+4. only when all are the same: signs new update information, replaces it on
+   roamkey.ai and then on GitHub, and reads both back. It waits up to five
+   minutes for each (`--wait` changes that).
+
+It ends with `RoamKey X.Y.Z is published.` Whenever it stops earlier, it says
+what users see at that moment. After removing the cause, run the same command
+again: it does only what is missing. It never overwrites an installer. If a
+download point has a different file under the same name, find out why, delete
+that file there by hand, and run the command again.
+
+`scripts/release-update.py verify` changes nothing. It reads the information at
+both places, downloads every installer it lists, and marks each line `ok` or
+`BAD`.
+
+If neither place has the information any more, do not use `--first`: it would
+start counting at 1 again, and installed copies ignore a lower number than they
+have seen. Put the last published file back with the website command below, then
+continue.
+
+### Taking a version back
+
+```sh
+scripts/release-update.py withdraw --version X.Y.Z
+```
+
+Computers that have not updated yet stop offering the version at their next
+check and can no longer start installing it. Those that already have it keep it;
+RoamKey never installs an older version. The number cannot be published again.
+
+The installers are not deleted. Also mark the GitHub Release as not
+recommended, make the previous one the latest, and change the download links in
+`README.md`, `docs/readme/README.zh-CN.md` and on the website back.
+
+The information must always list at least one version. If the faulty version is
+the only one, publish a fixed version with a higher number first and withdraw
+the faulty one afterwards.
+
+### The copy on roamkey.ai
+
+`RELEASE_SITE_FEED_COMMAND` names the command that publishes this copy. The path
+of the file is added as its last argument, and it runs from the root of the
+repository. It is split into words like in a shell, but not run by one, so
+variables and `&&` need an explicit `sh -c`.
+
+The website (whose source is not in the public repository) is replaced as a
+whole each time it is deployed. The file therefore belongs in
+`website/public/update/`, so that later deployments include it:
+
+```sh
+export RELEASE_SITE_FEED_COMMAND="sh -c 'mkdir -p website/public/update && cp \"\$1\" website/public/update/ && exec website/scripts/deploy.sh' sh"
+```
+
+- `website/scripts/deploy.sh` reads its target from the environment
+  (`ROAMKEY_DEPLOY_HOST` and `ROAMKEY_DEPLOY_PATH`); set that as well.
+- This publishes the whole website from the working copy. Make sure that
+  `website/` has nothing in it that is not meant to be online yet.
+- Its last lines have to include `deploy finished: current -> releases/…`. The
+  script then reads the public address itself.
+- Commit `website/public/update/roamkey-update.json` afterwards. Deploying a
+  working copy without it takes this copy offline, and an older one brings back
+  old information. `verify` finds both.
+
+### Preparing the update information, once
+
+RoamKey accepts update information signed with one of two keys: the main key,
+and a reserve key that is kept offline in case the main key is lost. Connect a
+USB stick, then:
+
+```sh
+scripts/release-update.py keygen --backup /Volumes/STICK/roamkey-reserve.key
+```
+
+1. The main key goes into the login keychain as “RoamKey update signing key”.
+   Programs running under this account can read it there while the keychain is
+   unlocked, so make releases only on a computer you trust.
+2. The reserve key goes only into the file given. It is refused inside a
+   repository. It is not encrypted; USB sticks often cannot restrict who reads
+   a file, so keep the stick in a safe place, away from this computer.
+3. The command prints both public keys as the value of `RELEASE_KEYS` in
+   `roamkey/src/update/keys.rs`. Put it there and commit it before building the
+   first release that can update itself. Copies built without keys never look
+   for new versions.
+
+On GitHub, leave release immutability off in the settings of the repository;
+the file in `update-feed` has to be replaceable. The script creates that
+pre-release the first time. If `RELEASE_BUILD_ENABLED` is `true`, set it to
+`false` for that first run, because creating any release starts the packaging
+workflows.
+
+If both keys are lost, installed copies can never be updated from within the app
+again, only by hand.
+
+### When the main key is lost or has leaked
+
+Installed copies already accept the reserve key, so they can still update.
+
+1. Connect the storage with the reserve key. Sign the information in effect
+   again by publishing the newest version once more with it, using the same
+   installers and notes:
+
+   ```sh
+   scripts/release-update.py publish --key-file /Volumes/STICK/roamkey-reserve.key --version X.Y.Z …
+   ```
+
+2. Remove the old main key if it is still there, then make the reserve key the
+   main key and create a new reserve key on another stick:
+
+   ```sh
+   security delete-generic-password -a roamkey-update -s "RoamKey update signing key"
+   scripts/release-update.py keygen --from-backup /Volumes/STICK/roamkey-reserve.key \
+       --backup /Volumes/STICK2/roamkey-reserve.key
+   ```
+
+3. Put the two keys it prints into `keys.rs`, commit, and release a new version
+   in the usual way.
+
+If the key leaked, do this at once. Copies accept the leaked key until they have
+that new version. It is not enough to install a foreign program, because
+installers must also carry the publisher's code signature, but it can be used to
+offer wrong information to someone who can also change one of the two places.
+
+### Gitee as a second download point
+
+Download points are listed in `scripts/packaging/update-channels.json`; the app
+needs no change when they do. GitHub has to be the first. To add Gitee:
+
+1. Create a public repository on Gitee with at least one commit, and a personal
+   access token that may write to it.
+2. In `update-channels.json`, set `repo` of `gitee` to `owner/name`, `branch` to
+   its default branch, and `enabled` to `true`.
+3. Set `RELEASE_GITEE_TOKEN` and publish as usual. To add Gitee to a version that
+   is already offered, publish that version again with the same files and notes.
+
+The Gitee part was tested against a stand-in, not yet against Gitee itself. If
+something there differs, `publish` stops before the update information changes.
+
+To stop using Gitee, set `enabled` to `false`, keep `repo`, and publish the
+newest version again. Its addresses disappear from the information. If only one
+release has to go out without it, add `--channel github`.
+
+Gitee allows 100 MB for one attachment and 1 GB for all attachments of a
+repository. A version takes about 39 MB, so there is room for about 25. `publish`
+stops when the space does not suffice. To free some:
+
+```sh
+scripts/release-update.py gitee-prune --keep 10 --dry-run
+scripts/release-update.py gitee-prune --keep 10
+```
+
+This deletes the installers of older versions on Gitee, never those of a version
+that the update information at either place still lists, whatever `--keep` says.
+If that information cannot be read, nothing is deleted. The releases themselves
+and everything on GitHub stay.
+
+### Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `RELEASE_SITE_FEED_COMMAND` | Command that publishes the file given as its last argument at `https://roamkey.ai/update/roamkey-update.json`. Required by `publish` and `withdraw`. |
+| `RELEASE_GITEE_TOKEN` | Personal access token of Gitee. Only while Gitee is enabled, and for `gitee-prune`. |
+| `RELEASE_UPDATE_KEYCHAIN` | Path of another keychain for the main key. Default: the login keychain. |
+| `RELEASE_UPDATE_TOOL` | Path of an already built signing tool (`roamkey/examples/update_feed.rs`). By default `cargo` builds it. |
+
+The private keys and the token are never passed as arguments or printed. After
+changing the script, run `python3 -I scripts/test-release-update.py`; it uses
+nothing but this computer, and needs a Python that is not the one of macOS, such
+as Homebrew's.
 
 ## Cutting a release with release-plz
 

@@ -121,6 +121,20 @@ fn keys_undelivered_in(lang: Language, count: u64, peer: &str) -> String {
     peer_text(lang, keys, peer, args)
 }
 
+/// Tell the user that `version` is available: here, or on `host`, the
+/// computer to update from, whose name may be empty.
+pub(crate) fn update_available(version: &str, host: Option<&str>) {
+    let lang = roamkey_i18n::current_language();
+    notify(&update_available_in(lang, version, host));
+}
+
+fn update_available_in(lang: Language, version: &str, host: Option<&str>) -> String {
+    let keys = ["update-notify-on-host", "update-notify-available"];
+    let mut args = FluentArgs::new();
+    args.set("version", version.to_owned());
+    peer_text(lang, keys, host.unwrap_or_default(), args)
+}
+
 /// One L11 milestone (contracts 7.3). Fields hold categories and counts
 /// only: never a path, file name or peer name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -281,6 +295,17 @@ mod tests {
             assert!(peer_unsupported_in(lang, "win-pc").contains("win-pc"));
             let nameless = peer_unsupported_in(lang, "");
             assert!(!nameless.contains(['{', '\u{201c}']), "{nameless}");
+        }
+    }
+
+    #[test]
+    fn a_new_version_is_named_with_the_computer_to_update_from() {
+        for lang in Language::ALL {
+            let here = update_available_in(lang, "0.21.0", None);
+            assert!(here.contains("0.21.0"), "{lang:?}: {here}");
+            let there = update_available_in(lang, "0.21.0", Some("studio"));
+            assert!(there.contains("0.21.0"), "{lang:?}: {there}");
+            assert!(there.contains("studio"), "{lang:?}: {there}");
         }
     }
 

@@ -28,8 +28,10 @@ use unic_langid::LanguageIdentifier;
 
 /// Names of the files every language has, without `.ftl`.
 #[cfg(test)]
-const AREAS: [&str; AREA_COUNT] = ["main", "settings", "peers", "dialogs", "shell", "notify"];
-const AREA_COUNT: usize = 6;
+const AREAS: [&str; AREA_COUNT] = [
+    "main", "settings", "peers", "dialogs", "shell", "notify", "update",
+];
+const AREA_COUNT: usize = 7;
 
 struct Info {
     tag: &'static str,
@@ -59,6 +61,7 @@ macro_rules! languages {
                 include_str!(concat!("../locales/", $tag, "/dialogs.ftl")),
                 include_str!(concat!("../locales/", $tag, "/shell.ftl")),
                 include_str!(concat!("../locales/", $tag, "/notify.ftl")),
+                include_str!(concat!("../locales/", $tag, "/update.ftl")),
             ],
         }),+];
     };

@@ -33,6 +33,7 @@ mod reliable_input;
 pub mod roles;
 mod route;
 pub mod service;
+pub mod update;
 mod wallpaper;
 #[cfg(windows)]
 pub mod windows_console;

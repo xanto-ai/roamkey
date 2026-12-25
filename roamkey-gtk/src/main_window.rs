@@ -36,6 +36,7 @@ use crate::device_tile::{self, DeviceTile, STATUS_CSS_CLASSES, TileInfo, TileMen
 use crate::i18n::{self, tr};
 use crate::modal_keys::wire_close_shortcuts;
 use crate::pending_card::PendingCard;
+use crate::update_card::{Place, UpdateCard};
 
 /// Which screen the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -476,6 +477,7 @@ impl MainWindow {
         imp.member_tile.set_variant(TileVariant::Hero);
         self.setup_canvas();
         self.setup_pending();
+        self.setup_update();
 
         imp.settings_button.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
@@ -502,6 +504,23 @@ impl MainWindow {
         }
 
         self.refresh_all();
+    }
+
+    fn setup_update(&self) {
+        let card = &self.imp().update_card;
+        card.connect_request(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |request| window.send(request)
+        ));
+        card.connect_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                window.refresh_room();
+                window.report_update_seen(window.is_on_screen());
+            }
+        ));
     }
 
     /// Texts that never change except with the language.
@@ -750,8 +769,8 @@ impl MainWindow {
 
     // ---- Incoming: daemon events ----
 
-    /// Apply one of the events V01–V07, V09, V10 and V13. Returns `false` (and does
-    /// nothing) for any other event.
+    /// Apply one of the events V01–V07, V09, V10, V13 and `Update`. Returns
+    /// `false` (and does nothing) for any other event.
     pub fn handle_event(&self, event: &FrontendEvent) -> bool {
         match event {
             FrontendEvent::LocalIdentity(identity) => self.set_local_identity(identity.clone()),
@@ -772,6 +791,7 @@ impl MainWindow {
                 fingerprint,
                 picture,
             } => self.set_wallpaper_picture(fingerprint, picture.clone()),
+            FrontendEvent::Update(view) => self.imp().update_card.set_view((**view).clone()),
             _ => return false,
         }
         true
@@ -873,6 +893,27 @@ impl MainWindow {
     pub(crate) fn forget_pictures(&self) {
         self.imp().pictures.borrow_mut().clear();
         self.refresh_pictures();
+    }
+
+    /// The user looked for a new version in the settings: also show one they
+    /// did not want to be reminded of.
+    pub(crate) fn update_asked(&self) {
+        self.imp().update_card.set_asked();
+    }
+
+    /// Tell the daemon when a new version is on screen, once each time it
+    /// comes into view (`UpdateSeen`).
+    pub(crate) fn report_update_seen(&self, on_screen: bool) {
+        let imp = self.imp();
+        let shown = imp.update_card.offered_version().filter(|_| on_screen);
+        let request = imp.update_seen.borrow_mut().report(shown.as_deref());
+        if let Some(request) = request {
+            self.send(request);
+        }
+    }
+
+    fn is_on_screen(&self) -> bool {
+        self.is_mapped() || self.imp().guide_manual.get()
     }
 
     /// Key of this computer in `pictures`.
@@ -1820,7 +1861,7 @@ impl MainWindow {
             Page::Home => &imp.home_card_slot,
             Page::Member => &imp.member_card_slot,
             Page::Host => {
-                self.set_hero_visible(true);
+                self.refresh_room();
                 return;
             }
         };
@@ -1834,19 +1875,29 @@ impl MainWindow {
             } => Some(self.confirm_card(&fingerprint, handed_over)),
             JoinPrompt::Reconnect { fingerprint } => Some(self.reconnect_card(&fingerprint)),
         };
-        // The big tile makes room for the card in the fixed-size window.
-        self.set_hero_visible(card.is_none());
         if let Some(card) = card {
             slot.append(&card);
             slot.set_visible(true);
         }
+        self.refresh_room();
         self.refresh_takeover();
     }
 
-    fn set_hero_visible(&self, visible: bool) {
+    /// Share the room between the screen and the cards. In the fixed-size
+    /// windows the big tile gives way to them.
+    fn refresh_room(&self) {
         let imp = self.imp();
-        imp.home_tile.set_visible(visible);
-        imp.member_tile.set_visible(visible);
+        let question = imp.home_card_slot.get_visible() || imp.member_card_slot.get_visible();
+        imp.update_card
+            .set_place(match Page::for_role(imp.role.get()) {
+                Page::Host => Place::Wide,
+                _ if question => Place::Tight,
+                _ => Place::Narrow,
+            });
+        let hero = !question && !imp.update_card.get_visible();
+        imp.home_tile.set_visible(hero);
+        imp.member_tile.set_visible(hero);
+        imp.stack.set_visible(!imp.update_card.fills_window());
     }
 
     fn card(&self) -> gtk::Box {
@@ -2004,6 +2055,12 @@ impl MainWindow {
         self.imp().cards.borrow().clone()
     }
 
+    /// The card about new versions.
+    #[doc(hidden)]
+    pub fn update_card(&self) -> UpdateCard {
+        self.imp().update_card.get()
+    }
+
     /// The host screen with the layer above it: what an example lays out
     /// by hand to drive a drag in a window that is never shown.
     #[doc(hidden)]
@@ -2033,6 +2090,7 @@ impl MainWindow {
     /// Examples drive the guide by hand: the window counts as on screen, a
     /// guide that would start after a delay waits for [`Self::guide_fire`]
     /// instead, and one that plays stands still until [`Self::guide_seek`].
+    /// A new version counts as seen, too.
     /// The product uses timers and `adw::TimedAnimation` for the same steps.
     #[doc(hidden)]
     pub fn set_guide_manual(&self, manual: bool) {

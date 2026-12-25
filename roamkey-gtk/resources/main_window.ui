@@ -39,6 +39,17 @@
           <object class="AdwToastOverlay" id="toast_overlay">
             <property name="vexpand">true</property>
             <child>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <child>
+              <!-- New versions (feature 015); takes no room while hidden. -->
+              <object class="RoamKeyUpdateCard" id="update_card">
+                <property name="margin-start">12</property>
+                <property name="margin-end">12</property>
+                <property name="margin-bottom">10</property>
+              </object>
+            </child>
+            <child>
           <object class="GtkStack" id="stack">
             <property name="vexpand">true</property>
             <property name="hhomogeneous">false</property>
@@ -158,6 +169,8 @@
                     <child>
                       <object class="GtkOverlay" id="canvas_area">
                         <property name="vexpand">true</property>
+                        <!-- The lists above and below it shrink first. -->
+                        <property name="height-request">150</property>
                         <property name="overflow">hidden</property>
                         <property name="margin-start">12</property>
                         <property name="margin-end">12</property>
@@ -493,6 +506,8 @@
                   </object>
                 </property>
               </object>
+            </child>
+          </object>
             </child>
           </object>
             </child>

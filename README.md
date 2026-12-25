@@ -15,7 +15,7 @@
 
 <p align="center">
   Push the pointer past the edge of one screen and it lands on the next computer.<br />
-  Keyboard, clipboard and files come along. Free, open source, and only on your local network.
+  Keyboard, clipboard and files come along, and never leave your local network. Free and open source.
 </p>
 
 <h3 align="center">
@@ -157,7 +157,7 @@ Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and r
 
 On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).
 
-**Upgrading:** RoamKey does not update itself yet. Quit it, install the new version over the old one, and do the same on your other computers. Settings and connections are kept.
+**Updating:** when there is a new version, click **Update All** once on the host: every computer downloads and checks it, then they all restart together. Settings and connections are kept. Versions up to 0.19.2 cannot do this yet, so install the next one over the old one by hand on each computer. Linux only tells you about new versions. [How it works, and what RoamKey connects to →](docs/GUIDE.md#updates)
 
 macOS asks for Accessibility and Input Monitoring on first start; RoamKey walks you through it. Use the same version on all computers: RoamKey does not connect to Mousehop or lan-mouse.
 

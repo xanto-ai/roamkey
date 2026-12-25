@@ -3,6 +3,11 @@
 ; Installs for the current user only, so it needs no administrator rights.
 ; Defines: VERSION, OUT, ICON, FILES_NSH, SIZE_KB, and SIGN (optional) - a command
 ; that signs the file passed as its argument.
+;
+; RoamKey updates itself with `/S /STAGE=<new folder>`: that only unpacks into
+; the folder, which RoamKey then puts in place of the installed one. Nothing
+; else on the computer is touched. Works together with /S only; the exit code is
+; not 0 if anything is wrong.
 
 Unicode true
 ManifestDPIAware true
@@ -69,6 +74,28 @@ VIAddVersionKey LegalCopyright "GPL-3.0-or-later"
 !include windows-installer-strings.nsh
 
 Var WasRunning
+; Not empty with /STAGE.
+Var Stage
+
+; Leaves the folder in $Stage and $INSTDIR, or ends the installer.
+Function ReadStage
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/STAGE=" $Stage
+  ${If} ${Errors}
+    StrCpy $Stage ""
+    Return
+  ${EndIf}
+  StrCpy $R0 $Stage 2 1
+  ${IfNot} ${Silent}
+  ${OrIf} $R0 != ":\"
+  ${OrIf} ${FileExists} "$Stage"
+  ${OrIf} ${FileExists} "$Stage\*.*"
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+  StrCpy $INSTDIR $Stage
+FunctionEnd
 
 ; Leaves in $R1 how many attempts it took, 0 if RoamKey was not running.
 ; A running program locks its exe, so "can it be opened for writing" tells
@@ -130,21 +157,27 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "$(unsupported)" /SD IDOK
     Abort
   ${EndIf}
+  Call ReadStage
 FunctionEnd
 
 Section
-  Call CloseRunning
-  StrCpy $WasRunning $R1
-  ; Let the installed version remove its own files first, so files that are no
-  ; longer part of RoamKey do not stay behind. /UPGRADE keeps the shortcut and
-  ; the start-at-login entry.
-  ${If} ${FileExists} "$INSTDIR\uninstall.exe"
-    ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
+  ${If} $Stage == ""
+    Call CloseRunning
+    StrCpy $WasRunning $R1
+    ; Let the installed version remove its own files first, so files that are no
+    ; longer part of RoamKey do not stay behind. /UPGRADE keeps the shortcut and
+    ; the start-at-login entry.
+    ${If} ${FileExists} "$INSTDIR\uninstall.exe"
+      ExecWait '"$INSTDIR\uninstall.exe" /S /UPGRADE _?=$INSTDIR'
+    ${EndIf}
   ${EndIf}
 
   !insertmacro ADD_FILES
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  ${If} $Stage != ""
+    Return
+  ${EndIf}
   CreateShortcut "$SMPROGRAMS\RoamKey.lnk" "$INSTDIR\roamkey.exe"
 
   WriteRegStr HKCU "${ARP}" "DisplayName" "RoamKey"

@@ -54,6 +54,10 @@ usage() {
   ROAMKEY_TEST_TRANSFER_WINDOW / ROAMKEY_TEST_PASTE_DIR
                     可选，原样传给实例（L13、L14，仅 macOS）：代替传输小窗的程序；
                     当作访达答复的粘贴目的地的文件夹。不设 L13 时实例不显示小窗。
+  ROAMKEY_UPDATE_TEST / ROAMKEY_UPDATE_KEYS / ROAMKEY_UPDATE_SOURCES / ROAMKEY_UPDATE_ALLOW_UNSIGNED
+                    可选，原样传给实例；只对带 update-test 开关编译的程序起作用：
+                    启动许可（这种程序没有它就立刻退出，设为 1）、测试用的
+                    发布公钥、新版信息的地址（都用空格分隔多个）、允许没有签名的安装包。
   以上变量（含 ROAMKEY_DEVICE_NAME）没设置（或为空）就不传给实例。
   ROAMKEY_DEV_REAL_CLIPBOARD
                     默认不设置。实例默认带 ROAMKEY_NO_CLIPBOARD=1：不监视、不写入系统剪贴板，
@@ -211,7 +215,8 @@ cmd_start() {
     for v in ROAMKEY_DEVICE_NAME ROAMKEY_DUMMY_SCRIPT ROAMKEY_DUMMY_LOG \
         ROAMKEY_WALLPAPER_FILE ROAMKEY_NO_WALLPAPER ROAMKEY_TEST_APPEARANCE ROAMKEY_DUMMY_SCREEN ROAMKEY_DUMMY_LOG_CURSOR \
         ROAMKEY_LOG_LEVEL ROAMKEY_TEST_DROP_DIR ROAMKEY_FAKE_CLIPBOARD ROAMKEY_TEST_FILE_LOG \
-        ROAMKEY_TEST_TRANSFER_WINDOW ROAMKEY_TEST_PASTE_DIR; do
+        ROAMKEY_TEST_TRANSFER_WINDOW ROAMKEY_TEST_PASTE_DIR \
+        ROAMKEY_UPDATE_TEST ROAMKEY_UPDATE_KEYS ROAMKEY_UPDATE_SOURCES ROAMKEY_UPDATE_ALLOW_UNSIGNED; do
         [ -n "${!v:-}" ] && extra_env+=("$v=${!v}")
     done
     # 默认隔离系统剪贴板；只有明确要求才放开

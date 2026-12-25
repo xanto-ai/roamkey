@@ -415,6 +415,7 @@ const KEY_PREFIXES: &[(&str, &[&str])] = &[
     ("toast-", &["shell"]),
     ("macos-usage-", &["shell"]),
     ("notify-", &["notify"]),
+    ("update-", &["update"]),
 ];
 
 /// Strings in the code that look like keys but are style classes, widget
@@ -429,6 +430,12 @@ const NOT_KEYS: &[&str] = &[
     "tile-name",
     "tile-status",
     "tile-subtitle",
+    "update-card",
+    "update-line",
+    "update-name",
+    "update-notes",
+    // A Cargo feature.
+    "update-test",
 ];
 
 fn is_key_shaped(s: &str) -> bool {
@@ -681,6 +688,8 @@ const TECHNICAL: &[&str] = &[
     "DNS",
     "TLS",
     "Wi-Fi",
+    "GitHub",
+    "roamkey.ai",
     "ms",
     "px",
     "KB",
@@ -1076,7 +1085,7 @@ fn code_uses() -> Option<source::Uses> {
 #[test]
 fn k01_files_parse() {
     let catalog = Catalog::shipped();
-    assert_eq!(catalog.0.len(), 18 * 6);
+    assert_eq!(catalog.0.len(), 18 * 7);
     assert_none(k01_parses(&catalog));
 }
 

@@ -69,7 +69,18 @@ extern "C" {
     ) -> *const c_void;
 }
 
+/// Whether this process tries out updates (scripts/test-update-macos.py) and
+/// must neither ask for permissions nor show the guide: it would appear on the
+/// real desktop, and the system could mix it up with the installed RoamKey.
+/// Never true in a released build.
+fn is_update_test() -> bool {
+    cfg!(feature = "update-test")
+}
+
 pub fn accessibility_granted() -> bool {
+    if is_update_test() {
+        return true;
+    }
     let raw = unsafe { AXIsProcessTrusted() };
     log::debug!("AXIsProcessTrusted() = {raw}");
     raw != 0
@@ -79,6 +90,9 @@ pub fn accessibility_granted() -> bool {
 /// `CGPreflightListenEventAccess`. Unlike `CGRequestListenEventAccess`
 /// this never prompts or registers the app.
 pub fn input_monitoring_granted() -> bool {
+    if is_update_test() {
+        return true;
+    }
     let raw = unsafe { CGPreflightListenEventAccess() };
     log::debug!("CGPreflightListenEventAccess() = {raw}");
     raw != 0
@@ -374,6 +388,9 @@ pub fn fire_initial_prompts() {
 }
 
 fn fire_initial_prompts_inner() {
+    if is_update_test() {
+        return;
+    }
     if !accessibility_granted() {
         // When Accessibility isn't granted yet, ONLY fire the Accessibility
         // prompt. Do NOT also try to register Input Monitoring or Post Event

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- RoamKey tells you about a new version, and one click on the host updates all your computers: each one downloads and checks it while you keep working, then after a countdown of 10 seconds they restart together and reconnect. If a computer cannot get ready you decide what happens, and a new version that does not start is replaced by the old one again. Both macOS and Windows; Linux only tells you. This works from this version on, so it still has to be installed by hand on each computer
+- RoamKey now uses the internet to look for new versions: once a day it asks github.com and roamkey.ai for one small file, without sending anything about you. Turn it off with **Check for new versions automatically** in the settings
+
 ## [0.19.2] - 2026-12-25
 
 ### Added

@@ -20,6 +20,18 @@ if [[ -n "$IDENTITY" && -z "$PROFILE" ]] || [[ -z "$IDENTITY" && -n "$PROFILE" ]
     echo "error: set both RELEASE_MAC_* variables, or neither" >&2
     exit 2
 fi
+# Without a release key RoamKey cannot check, and so never offers, new versions:
+# whoever installs such a package has to update it by hand. Test keys and
+# addresses must not be possible in a package at all.
+if [[ -n "$IDENTITY" ]] && ! sed -n '/^const RELEASE_KEYS/,/\];/p' roamkey/src/update/keys.rs | grep -E '"[0-9a-f]{64}"' >/dev/null; then
+    echo "error: RELEASE_KEYS in roamkey/src/update/keys.rs is empty; see RELEASING.md" >&2
+    exit 2
+fi
+if cargo metadata --no-deps --format-version 1 |
+    jq -e '.packages[] | select(.name == "roamkey").features.default | index("update-test")' >/dev/null; then
+    echo "error: the update-test feature must not be on by default" >&2
+    exit 2
+fi
 
 VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "roamkey").version')"
 APP=target/release/bundle/osx/RoamKey.app
@@ -45,6 +57,9 @@ scripts/makeicns.sh
 rm -rf "$APP"
 (cd roamkey && cargo bundle --release)
 scripts/copy-macos-dylib.sh "$APP/Contents/MacOS/roamkey"
+# The updater compares this with the version it was asked to install.
+[[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" == "$VERSION" ]] ||
+    { echo "error: Info.plist does not say version $VERSION" >&2; exit 1; }
 /usr/libexec/PlistBuddy -c "Delete :LSMinimumSystemVersion" "$APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string $MIN_MACOS" "$APP/Contents/Info.plist"
 

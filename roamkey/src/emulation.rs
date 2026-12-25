@@ -1961,7 +1961,10 @@ impl ListenTask {
                                     }
                                 }
                             }
-                            msg @ (ProtoEvent::GroupLayout(_) | ProtoEvent::GroupControl(_)) => {
+                            msg @ (ProtoEvent::GroupLayout(_)
+                            | ProtoEvent::GroupControl(_)
+                            | ProtoEvent::UpdateOrder(_)
+                            | ProtoEvent::UpdateReport(_)) => {
                                 if !self.session_is_current(addr, session) {
                                     continue;
                                 }

@@ -14,6 +14,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Without a release key RoamKey cannot check, and so never offers, new versions:
+# whoever installs such a package has to update it by hand. Test keys and
+# addresses must not be possible in a package at all.
+if [[ -n "${RELEASE_WIN_SIGN_COMMAND:-}" ]] && ! sed -n '/^const RELEASE_KEYS/,/\];/p' roamkey/src/update/keys.rs | grep -E '"[0-9a-f]{64}"' >/dev/null; then
+    echo "error: RELEASE_KEYS in roamkey/src/update/keys.rs is empty; see RELEASING.md" >&2
+    exit 2
+fi
+if cargo metadata --no-deps --format-version 1 |
+    jq -e '.packages[] | select(.name == "roamkey").features.default | index("update-test")' >/dev/null; then
+    echo "error: the update-test feature must not be on by default" >&2
+    exit 2
+fi
+
 TARGET=x86_64-pc-windows-gnu
 VERSION="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "roamkey").version')"
 CACHE="$PWD/target/packaging/windows"

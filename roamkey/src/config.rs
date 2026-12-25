@@ -221,6 +221,11 @@ struct ConfigToml {
     /// Language of the interface and notifications, as a language code.
     /// Absent means following the system.
     ui_language: Option<String>,
+    /// Look for new versions automatically. Absent means yes; only `false`
+    /// is ever written.
+    update_check: Option<bool>,
+    /// The new version the user does not want to be reminded of.
+    update_skip: Option<String>,
     /// What this computer is (data-model E01). Absent in configs written
     /// before roles existed: the role is then inferred from the content
     /// ([`infer_role`]) and only written once it really changes.
@@ -1208,6 +1213,34 @@ impl Config {
             self.set_ui_language(previous.as_deref());
         }
         res
+    }
+
+    /// Whether to look for new versions automatically. Defaults to true.
+    pub fn update_check(&self) -> bool {
+        self.config_toml
+            .as_ref()
+            .and_then(|c| c.update_check)
+            .unwrap_or(true)
+    }
+
+    /// Only `false` is persisted; `true` is the implicit default.
+    pub fn set_update_check(&mut self, enabled: bool) {
+        self.config_toml
+            .get_or_insert_with(Default::default)
+            .update_check = (!enabled).then_some(false);
+    }
+
+    /// The new version the user does not want to be reminded of.
+    pub fn update_skip(&self) -> Option<String> {
+        self.config_toml
+            .as_ref()
+            .and_then(|c| c.update_skip.clone())
+    }
+
+    pub fn set_update_skip(&mut self, version: Option<&str>) {
+        self.config_toml
+            .get_or_insert_with(Default::default)
+            .update_skip = version.map(str::to_owned);
     }
 
     /// Role, owner and join settings (data-model E01). Without a stored
@@ -2274,6 +2307,41 @@ mod connection_mode_tests {
         assert!(config.launch_at_login());
         let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
         assert!(!text.contains("launch_at_login"), "{text}");
+    }
+
+    #[test]
+    fn update_check_defaults_on_and_only_false_is_written() {
+        let mut config = config_with_no_clients();
+        assert!(config.update_check());
+        let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(!text.contains("update_check"), "{text}");
+
+        config.set_update_check(false);
+        assert!(!config.update_check());
+        let (text, reloaded) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(text.contains("update_check = false"), "{text}");
+        assert!(!config_with_toml(reloaded).update_check());
+
+        config.set_update_check(true);
+        assert!(config.update_check());
+        let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(!text.contains("update_check"), "{text}");
+    }
+
+    #[test]
+    fn the_skipped_version_is_kept_and_removed_again() {
+        let mut config = config_with_no_clients();
+        assert_eq!(config.update_skip(), None);
+
+        config.set_update_skip(Some("0.21.0"));
+        let (text, reloaded) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(text.contains("update_skip = \"0.21.0\""), "{text}");
+        let reloaded = config_with_toml(reloaded);
+        assert_eq!(reloaded.update_skip().as_deref(), Some("0.21.0"));
+
+        config.set_update_skip(None);
+        let (text, _) = save_and_reload(config.config_toml.as_ref().expect("config"));
+        assert!(!text.contains("update_skip"), "{text}");
     }
 
     #[test]

@@ -26,6 +26,7 @@ mod radar;
 mod release_shortcut;
 mod running_app_object;
 mod single_instance;
+mod update_card;
 mod wallpaper_art;
 mod window;
 #[cfg(windows)]
@@ -97,6 +98,7 @@ pub mod dev_snapshot {
     pub use super::device_tile::DeviceTile;
     pub use super::main_window::MainWindow;
     pub use super::pending_card::PendingCard;
+    pub use super::update_card::UpdateCard;
 
     /// Show the "Identify" overlay once and block until it is gone.
     pub fn identify_blocking(name: &str, secs: u32) {
@@ -766,9 +768,9 @@ fn truncate_utf16_units(text: &str, max_units: usize) -> Vec<u16> {
 }
 
 /// Whether the settings window also has to see `event`. The main window
-/// owns the grouping events V01–V06, V08–V10 and V13; V07 (`RequireJoinConfirm`) is shown by
-/// both windows, V11 (`DesktopNotice`) and V12 (`UiLanguage`) are handled
-/// before either, and everything else is settings-only.
+/// owns the grouping events V01–V06, V08–V10 and V13; V07 (`RequireJoinConfirm`) and `Update`
+/// are shown by both windows, V11 (`DesktopNotice`), V12 (`UiLanguage`) and `QuitForUpdate`
+/// are handled before either, and everything else is settings-only.
 fn needs_settings_window(event: &FrontendEvent) -> bool {
     !matches!(
         event,
@@ -784,6 +786,7 @@ fn needs_settings_window(event: &FrontendEvent) -> bool {
             | FrontendEvent::DesktopNotice(_)
             | FrontendEvent::UiLanguage { .. }
             | FrontendEvent::WallpaperPicture { .. }
+            | FrontendEvent::QuitForUpdate
     )
 }
 
@@ -895,8 +898,8 @@ fn show_desktop_notice(text: &str) {
 
 /// Deliver one daemon event: the main window takes V01–V07, V09, V10 and V13,
 /// V08 goes to the identify overlay (it needs no window), V11 to the Windows
-/// tray balloon or the Linux desktop (ignored on macOS), V12 to the language of this process, and
-/// the settings window gets V07 and everything else.
+/// tray balloon or the Linux desktop (ignored on macOS), V12 to the language of this process,
+/// `QuitForUpdate` ends it, and the settings window gets V07, `Update` and everything else.
 fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEvent) {
     if let FrontendEvent::Identify { name, secs } = &notify {
         identify_overlay::show(name, u32::from(*secs));
@@ -915,6 +918,10 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
     }
     if let FrontendEvent::UiLanguage { language, answer } = &notify {
         ui_language_stored(window, language.as_deref(), *answer);
+        return;
+    }
+    if matches!(notify, FrontendEvent::QuitForUpdate) {
+        quit_for_update(main_window);
         return;
     }
     main_window.handle_event(&notify);
@@ -1001,6 +1008,7 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
             window.show_file_transfer_notice(notice);
         }
         FrontendEvent::RequireJoinConfirm(on) => window.set_require_join_confirm(on),
+        FrontendEvent::Update(view) => window.set_update(*view),
         // Host/member grouping events belong to the main window
         // and were filtered out above.
         FrontendEvent::LocalIdentity(_)
@@ -1014,8 +1022,24 @@ fn dispatch_event(main_window: &MainWindow, window: &Window, notify: FrontendEve
         | FrontendEvent::ArrangeRejected { .. }
         | FrontendEvent::DesktopNotice(_)
         | FrontendEvent::UiLanguage { .. }
-        | FrontendEvent::WallpaperPicture { .. } => {}
+        | FrontendEvent::WallpaperPicture { .. }
+        | FrontendEvent::QuitForUpdate => {}
     }
+}
+
+/// RoamKey is about to be replaced: leave the way "Quit" does. Not through
+/// the action, which on Linux also stops the service.
+fn quit_for_update(main_window: &MainWindow) {
+    let app = main_window.application().and_downcast::<Application>();
+    let Some(app) = app else {
+        log::warn!("asked to quit for an update, but there is no application");
+        return;
+    };
+    log::info!("quitting: RoamKey is being updated");
+    #[cfg(target_os = "macos")]
+    request_quit_with_backstop(&app);
+    #[cfg(not(target_os = "macos"))]
+    app.quit();
 }
 
 /// Notices and dialogs of `settings` may fall back to `main_window`, and
@@ -1438,6 +1462,25 @@ mod tests {
         assert!(needs_settings_window(&FrontendEvent::RequireJoinConfirm(
             true
         )));
+    }
+
+    #[test]
+    fn updates_reach_both_windows_but_quitting_reaches_none() {
+        use roamkey_ipc::update::{UpdateCheck, UpdateLead, UpdateSupport, UpdateView};
+        let view = UpdateView {
+            current: "0.20.0".into(),
+            auto_check: true,
+            support: UpdateSupport::Yes,
+            check: UpdateCheck::Never,
+            offer: None,
+            lead: UpdateLead::Here,
+            computers: Vec::new(),
+            run: None,
+        };
+        assert!(needs_settings_window(&FrontendEvent::Update(Box::new(
+            view
+        ))));
+        assert!(!needs_settings_window(&FrontendEvent::QuitForUpdate));
     }
 
     #[test]

@@ -28,6 +28,13 @@ use crate::{
     network::NetworkSnapshot,
     pictures::{Link, Outcome, Peer, Pictures},
     route::{ALL_SIDES, ExitSpec, Node, RouteTable},
+    update::{
+        group_run::Clock,
+        local::System,
+        store::Store,
+        updater::{self, Output, Settings as UpdateSettings, Situation, Updater},
+        version::Version,
+    },
     wallpaper::{self, Wallpaper, WallpaperWatcher},
 };
 use futures::StreamExt;
@@ -39,25 +46,26 @@ use local_channel::mpsc::{Receiver, channel};
 use log;
 use roamkey_i18n::Choice;
 use roamkey_ipc::{
-    AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, FileTransferNotice,
-    FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
+    AppIdent, AsyncFrontendListener, ClientHandle, ConnectionMode, DeviceStatus,
+    FileTransferNotice, FrontendEvent, FrontendRequest, HostKind, IncomingPeerConfig, IpcError,
     IpcListenerCreationError, LocalIdentity, Position, RemoteHostState, Role, Status,
     arrangement::{Arrangement, Cell},
     group::normalize_fingerprint,
     picture::Picture,
 };
 use roamkey_proto::{
-    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, CAP_WALLPAPER_V1,
-    ClipboardPayload, FileOffer, GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp,
-    ProtoEvent, TextOffer, clipboard_text_fits,
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, CAP_UPDATE_V1,
+    CAP_WALLPAPER_V1, ClipboardPayload, FileOffer, GroupControl, GroupLayoutEntry, GroupLayoutPart,
+    GroupOp, ProtoEvent, TextOffer, clipboard_text_fits,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
     io,
     net::{IpAddr, SocketAddr},
+    path::Path,
     sync::{Arc, RwLock},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use thiserror::Error;
 use tokio::{
@@ -280,6 +288,12 @@ pub struct Service {
     /// The capabilities a client last announced, and on which session.
     client_capabilities: HashMap<ClientHandle, (ConnectionSession, u32)>,
     outdated_peers: OutdatedPeers,
+    /// New versions, for this computer and the ones it controls (feature 015).
+    updater: Updater,
+    /// The computer whose update orders were refused last, to log it once.
+    refused_orders: Option<String>,
+    /// The new version takes over: leave the main loop.
+    quit_for_update: bool,
 }
 
 /// What `Service::new` reads off the runtime before anything starts.
@@ -530,6 +544,7 @@ fn group_frame_session(msg: &ProtoEvent) -> GroupVia {
             | GroupOp::OwnerTransfer { .. }
             | GroupOp::Dismiss { .. } => GroupVia::Dial,
         },
+        ProtoEvent::UpdateReport(_) => GroupVia::Listen,
         _ => GroupVia::Dial,
     }
 }
@@ -559,7 +574,8 @@ fn accepts_host_frame(
 }
 
 /// S07: whether a group frame received on a dialed session may reach the
-/// group logic: a control frame from a computer of the group. The session's
+/// group logic (or the updates): a control frame or a report about updates
+/// from a computer of the group. The session's
 /// certificate was checked against the client's configured fingerprint
 /// (S03), so a client without one (`None`) is not verified.
 fn accepts_member_frame(
@@ -567,7 +583,10 @@ fn accepts_member_frame(
     has_member: impl FnOnce(&str) -> bool,
     msg: &ProtoEvent,
 ) -> bool {
-    matches!(msg, ProtoEvent::GroupControl(_)) && configured.is_some_and(has_member)
+    matches!(
+        msg,
+        ProtoEvent::GroupControl(_) | ProtoEvent::UpdateReport(_)
+    ) && configured.is_some_and(has_member)
 }
 
 /// Puts the parts of a pushed arrangement together (contracts 5.4).
@@ -1088,6 +1107,20 @@ fn record_remote_host_state(
     changed
 }
 
+fn update_settings(config: &Config) -> UpdateSettings {
+    UpdateSettings {
+        auto_check: config.update_check(),
+        skip: config.update_skip(),
+    }
+}
+
+/// Unix seconds.
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
 /// The stored `ui_language`; an unknown one counts as following the system.
 fn ui_language_choice(value: Option<&str>) -> Choice {
     let choice = Choice::from_config(value);
@@ -1135,6 +1168,19 @@ impl Service {
         // capture task is spawned, so this await cannot delay anything
         // that is already running concurrently (see `run()`).
         Self::apply_launch_at_login(config.launch_at_login()).await;
+        // What is known about new versions, and what became of an update that
+        // was being installed. For the same reason here: this reads files.
+        let store = Store::new(config.config_path().parent().unwrap_or(Path::new(".")));
+        let updater = Updater::new(
+            System::new(store),
+            Version::current(),
+            update_settings(&config),
+            Clock {
+                ms: 0,
+                unix: unix_now(),
+            },
+        )
+        .await;
         // Same reason: read the computer name, LAN address, interfaces and
         // network fingerprint before the capture task exists, off the
         // runtime thread (each interface query can take about a second
@@ -1300,6 +1346,9 @@ impl Service {
             picture_sessions: HashMap::new(),
             client_capabilities: HashMap::new(),
             outdated_peers: OutdatedPeers::default(),
+            updater,
+            refused_orders: None,
+            quit_for_update: false,
         };
         Ok(service)
     }
@@ -1443,7 +1492,14 @@ impl Service {
                 handle = self.conn.fingerprint_mismatch() => {
                     self.group_input(Input::ClientFingerprintMismatch { handle }).await
                 }
+                event = self.updater.event() => {
+                    self.updater.on_event(event, self.clock());
+                    self.run_updates().await;
+                }
                 result = shutdown.recv() => break result?,
+            }
+            if self.quit_for_update {
+                break;
             }
         }
 
@@ -1459,6 +1515,12 @@ impl Service {
         self.resolver.terminate().await;
         log::debug!("terminating latency prober ...");
         self.latency.terminate().await;
+        // Not earlier: on Windows the frontend ends this process with it.
+        if self.quit_for_update {
+            self.handle_frontend_pending();
+            self.frontend_listener
+                .broadcast(FrontendEvent::QuitForUpdate);
+        }
         // Events sent just before the stop signal still reach the frontends.
         self.frontend_listener
             .flush(Duration::from_millis(500))
@@ -1704,6 +1766,42 @@ impl Service {
                     answer: true,
                 });
             }
+            FrontendRequest::CheckForUpdate => {
+                self.updater.check_now(self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::StartUpdate { version } => {
+                let situation = self.update_situation();
+                self.updater.start(&version, situation, self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::RetryUpdate => {
+                self.updater.retry(self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::UpdateWithoutFailed => {
+                self.updater.without_failed(self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::CancelUpdate => {
+                self.updater.cancel(self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::DismissUpdateResult => {
+                self.updater.dismiss(self.clock());
+                self.run_updates().await;
+            }
+            FrontendRequest::SkipUpdate { version } => {
+                self.config.set_update_skip(Some(&version));
+                self.apply_update_settings().await;
+                self.save_config().await;
+            }
+            FrontendRequest::SetUpdateCheck(enabled) => {
+                self.config.set_update_check(enabled);
+                self.apply_update_settings().await;
+                self.save_config().await;
+            }
+            FrontendRequest::UpdateSeen { version } => self.updater.seen(&version),
             // Everything else is a host/member request (Q01–Q15, and
             // `UpdatePosition` on a host) for the group logic.
             request => match GroupRequest::from_frontend(&request) {
@@ -2032,6 +2130,7 @@ impl Service {
         for fingerprint in revoked {
             self.revoke_access(&fingerprint).await;
         }
+        self.apply_update_settings().await;
         self.sync_frontend();
     }
 
@@ -3187,6 +3286,8 @@ impl Service {
         for event in recovery_events {
             self.notify_frontend(event);
         }
+        let updates = self.updater.view(self.clock());
+        self.notify_frontend(FrontendEvent::Update(Box::new(updates)));
         // V01–V04, V07 (and V05 during a discovery round).
         for action in self.group.sync() {
             match action {
@@ -3266,6 +3367,96 @@ impl Service {
         self.sync_barriers();
         self.keep_clients_connected().await;
         self.refresh_pictures();
+        let situation = self.update_situation();
+        self.updater.tick(situation, self.clock());
+        self.run_updates().await;
+    }
+
+    // ----- updates (feature 015) --------------------------------------
+
+    fn clock(&self) -> Clock {
+        Clock {
+            ms: self.group_now(),
+            unix: unix_now(),
+        }
+    }
+
+    /// What the updates have to know about the rest of the service.
+    fn update_situation(&self) -> Situation {
+        let role = self.group.role();
+        // Those that left the group or were not let in yet do not take part.
+        let joined = |status| {
+            use DeviceStatus::{Connected, Connecting, Offline};
+            matches!(status, Connected | Connecting | Offline)
+        };
+        let members = self.group.devices().iter().filter(|d| joined(d.status));
+        let members = members
+            .map(|device| {
+                let session = device
+                    .handle
+                    .filter(|_| device.status == DeviceStatus::Connected)
+                    .and_then(|handle| Some((handle, self.conn.current_session(handle)?)));
+                let link = session.and_then(|(handle, session)| {
+                    let (_, capabilities) = self
+                        .client_capabilities
+                        .get(&handle)
+                        .filter(|(announced_on, _)| *announced_on == session)?;
+                    // One whose certificate is not configured cannot report
+                    // (S07) and has to be updated by hand.
+                    let verified = self.group.has_member(&device.key);
+                    Some(updater::Link {
+                        session,
+                        updates: capabilities & CAP_UPDATE_V1 != 0 && verified,
+                    })
+                });
+                updater::Member {
+                    key: device.key.clone(),
+                    name: device.name.clone(),
+                    link,
+                }
+            })
+            .collect();
+        let needed = match role {
+            Role::Host => self.capture_status,
+            _ => self.emulation_status,
+        };
+        Situation {
+            name: self.local_identity.name.clone(),
+            fingerprint: self.public_key_fingerprint.clone(),
+            members,
+            host: self.group.host(),
+            transferring: self.file_transfer.transferring(),
+            denied: needed == Status::Disabled,
+            frontends: self.frontend_listener.connections(),
+        }
+    }
+
+    /// The settings changed, here or in the file.
+    async fn apply_update_settings(&mut self) {
+        let settings = update_settings(&self.config);
+        self.updater.set_settings(settings, self.clock());
+        self.run_updates().await;
+    }
+
+    /// Carry out what the updates want done.
+    async fn run_updates(&mut self) {
+        while let Some(output) = self.updater.output() {
+            match output {
+                Output::Order { to, order } => {
+                    self.send_group_frame(&to, ProtoEvent::UpdateOrder(order))
+                        .await;
+                }
+                Output::Report { to, report } => {
+                    self.send_group_frame(&to, ProtoEvent::UpdateReport(report))
+                        .await;
+                }
+                Output::View(view) => self.notify_frontend(FrontendEvent::Update(view)),
+                Output::Notify { version, host } => {
+                    crate::notify::update_available(&version, host.as_deref());
+                }
+                Output::Quit => self.quit_for_update = true,
+            }
+        }
     }
 
     /// The clients or their connections changed: let the group logic know
@@ -3594,8 +3785,13 @@ impl Service {
             return;
         }
         log::debug!("group frame from client {handle}: {msg}");
+        let from = configured.unwrap_or_default();
+        if let ProtoEvent::UpdateReport(report) = msg {
+            self.updater.on_report(&from, report, self.clock());
+            return self.run_updates().await;
+        }
         self.group_input(Input::GroupFrame {
-            from: configured.unwrap_or_default(),
+            from,
             via: GroupVia::Dial,
             msg,
         })
@@ -3614,7 +3810,18 @@ impl Service {
             &from,
             &msg,
         ) {
-            log::warn!("dropping {msg} from {from}: not this computer's host (S06)");
+            // These are repeated every second.
+            let repeated = matches!(msg, ProtoEvent::UpdateOrder(_))
+                && self.refused_orders.replace(from.clone()).as_ref() == Some(&from);
+            let level = if repeated {
+                log::Level::Trace
+            } else {
+                log::Level::Warn
+            };
+            log::log!(
+                level,
+                "dropping {msg} from {from}: not this computer's host (S06)"
+            );
             return;
         }
         let msg = match msg {
@@ -3622,6 +3829,12 @@ impl Service {
                 Some(whole) => ProtoEvent::GroupLayout(whole),
                 None => return,
             },
+            ProtoEvent::UpdateOrder(order) => {
+                self.updater.on_order(&from, &order, self.clock());
+                return self.run_updates().await;
+            }
+            // Only from the computers this one controls.
+            ProtoEvent::UpdateReport(_) => return,
             msg => msg,
         };
         self.group_input(Input::GroupFrame {
@@ -5321,6 +5534,23 @@ mod tests {
         assert!(accepts(Role::Member, Some(&host), None, &host, &identify));
         assert!(!accepts(Role::Member, Some(&host), None, &other, &identify));
         assert!(!accepts(Role::Standby, None, None, &host, &identify));
+        // Updates, too (US2-10).
+        let order = ProtoEvent::UpdateOrder(roamkey_proto::UpdateOrder {
+            run: 1,
+            attempt: 1,
+            step: roamkey_proto::UpdateStep::Install,
+            secs: 0,
+            can_lead: true,
+            version: "9.9.9".into(),
+        });
+        assert!(accepts(Role::Member, Some(&host), None, &host, &order));
+        assert!(!accepts(Role::Member, Some(&host), None, &other, &order));
+        assert!(!accepts(Role::Member, None, None, &host, &order));
+        assert!(!accepts(Role::Standby, None, None, &host, &order));
+        assert!(!accepts(Role::Host, None, Some(&host), &host, &order));
+        // An order from below is never followed either.
+        assert!(!accepts_member_frame(Some(&host), |_| true, &order));
+        assert_eq!(group_frame_session(&order), GroupVia::Dial);
         // A new host: only repeated grants, only from the former host.
         assert!(accepts(Role::Host, Some(&host), Some(&host), &host, &grant));
         assert!(!accepts(
@@ -5344,6 +5574,25 @@ mod tests {
         assert!(!accepts_member_frame(None, |_| true, &ack));
         let layout = ProtoEvent::GroupLayout(layout_part(0, 1, 0, 1));
         assert!(!accepts_member_frame(Some(&member), is_member, &layout));
+        let report = ProtoEvent::UpdateReport(roamkey_proto::UpdateReport {
+            run: 0,
+            attempt: 0,
+            rev: 1,
+            version: "0.20.0".into(),
+            support: 0,
+            state: 0,
+            percent: 0,
+            error: 0,
+            flags: 0,
+        });
+        assert!(accepts_member_frame(Some(&member), is_member, &report));
+        assert!(!accepts_member_frame(
+            Some(&sample_fp(2)),
+            is_member,
+            &report
+        ));
+        assert!(!accepts_member_frame(None, |_| true, &report));
+        assert_eq!(group_frame_session(&report), GroupVia::Listen);
     }
 
     #[test]

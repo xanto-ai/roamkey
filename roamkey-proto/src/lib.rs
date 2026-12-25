@@ -10,6 +10,13 @@ use std::{
 };
 use thiserror::Error;
 
+mod update;
+
+pub use update::{
+    UPDATE_FLAG_NEEDS_PERMISSION, UPDATE_FLAG_TRANSFERRING, UPDATE_VERSION_TEXT_MAX, UpdateOrder,
+    UpdateReport, UpdateStep, decode_update, encode_update,
+};
+
 /// Defines the maximum size a fixed-buffer encoded event can take up.
 /// Clipboard and display-topology events use their dedicated variable-length
 /// codecs; every other event fits in this size. Transactional input adds a
@@ -91,6 +98,8 @@ pub const CAP_LARGE_TEXT_V1: u32 = 1 << 7;
 /// Supports events 38-40 (`InputFrame`, `InputAck`, `InputLeave`): input that is
 /// numbered, acknowledged once executed, and repeated until then.
 pub const CAP_RELIABLE_INPUT_V1: u32 = 1 << 8;
+/// Supports events 41 and 42 (`UpdateOrder`, `UpdateReport`): a host updating its computers.
+pub const CAP_UPDATE_V1: u32 = 1 << 9;
 pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
 
 /// Capability bitmap for a build with or without file drag support.
@@ -102,6 +111,7 @@ const fn capabilities_for(file_drag: bool) -> u32 {
         | CAP_WALLPAPER_V1
         | CAP_LARGE_TEXT_V1
         | CAP_RELIABLE_INPUT_V1
+        | CAP_UPDATE_V1
         | if file_drag {
             CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
         } else {
@@ -211,6 +221,9 @@ pub enum ProtocolError {
     /// structural error in an [`ProtoEvent::InputFrame`]
     #[error("invalid input frame: {0}")]
     InvalidInputFrame(&'static str),
+    /// an `UpdateOrder` or `UpdateReport` that breaks a rule of its format
+    #[error("invalid update frame: {0}")]
+    InvalidUpdateFrame(&'static str),
 }
 
 /// Position of a client
@@ -450,6 +463,12 @@ pub enum ProtoEvent {
         mode: u32,
         last_seq: u64,
     },
+    /// Host -> controlled: the step of an update this computer should be at.
+    /// Encoded with [`encode_update`].
+    UpdateOrder(UpdateOrder),
+    /// Controlled -> host: how far this computer is. Encoded with
+    /// [`encode_update`].
+    UpdateReport(UpdateReport),
 }
 
 impl Display for ProtoEvent {
@@ -602,6 +621,23 @@ impl Display for ProtoEvent {
                 mode,
                 last_seq,
             } => write!(f, "InputLeave({serial}, mode={mode}, last={last_seq})"),
+            ProtoEvent::UpdateOrder(order) => write!(
+                f,
+                "UpdateOrder({:016x}/{}, {:?}, secs={}, version={:?})",
+                order.run, order.attempt, order.step, order.secs, order.version
+            ),
+            ProtoEvent::UpdateReport(report) => write!(
+                f,
+                "UpdateReport({:016x}/{}, version={:?}, support={}, state={}, {}%, error={}, flags={})",
+                report.run,
+                report.attempt,
+                report.version,
+                report.support,
+                report.state,
+                report.percent,
+                report.error,
+                report.flags
+            ),
         }
     }
 }
@@ -678,6 +714,10 @@ pub enum EventType {
     InputAck,
     /// 40: end of a handover that uses [`EventType::InputFrame`] (fixed 17 bytes).
     InputLeave,
+    /// 41: variable-length step of an update, see [`decode_update`].
+    UpdateOrder,
+    /// 42: variable-length state of an update, see [`decode_update`].
+    UpdateReport,
 }
 
 impl EventType {
@@ -824,6 +864,8 @@ impl ProtoEvent {
             ProtoEvent::InputFrame(_) => EventType::InputFrame,
             ProtoEvent::InputAck { .. } => EventType::InputAck,
             ProtoEvent::InputLeave { .. } => EventType::InputLeave,
+            ProtoEvent::UpdateOrder(_) => EventType::UpdateOrder,
+            ProtoEvent::UpdateReport(_) => EventType::UpdateReport,
         }
     }
 }
@@ -1020,7 +1062,10 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
                 })
             }
             // Layout and group frames are variable-length and decoded by decode_group_layout / decode_group_control.
-            EventType::GroupLayout | EventType::GroupControl => Err(ProtocolError::BufferTooSmall),
+            EventType::GroupLayout
+            | EventType::GroupControl
+            | EventType::UpdateOrder
+            | EventType::UpdateReport => Err(ProtocolError::BufferTooSmall),
             // Variable-length, decoded by decode_input_frame.
             EventType::InputFrame => Err(ProtocolError::BufferTooSmall),
             EventType::InputAck => Ok(Self::InputAck {
@@ -1101,6 +1146,8 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         | EventType::DisplayLayout
         | EventType::GroupLayout
         | EventType::InputFrame
+        | EventType::UpdateOrder
+        | EventType::UpdateReport
         | EventType::GroupControl => (false, "a dedicated variable-length frame"),
     };
     if !length_is_valid {
@@ -1308,6 +1355,12 @@ impl From<ProtoEvent> for ([u8; MAX_EVENT_SIZE], usize) {
                     panic!(
                         "ProtoEvent::GroupLayout cannot use the fixed-buffer encoder; \
                          route via encode_group_layout"
+                    );
+                }
+                ProtoEvent::UpdateOrder(_) | ProtoEvent::UpdateReport(_) => {
+                    panic!(
+                        "update events cannot use the fixed-buffer encoder; \
+                         route via encode_update"
                     );
                 }
                 ProtoEvent::GroupControl(_) => {
@@ -3212,7 +3265,9 @@ mod grid_group_tests {
         assert_eq!(EventType::InputFrame as u8, 38);
         assert_eq!(EventType::InputAck as u8, 39);
         assert_eq!(EventType::InputLeave as u8, 40);
-        assert!(EventType::try_from(41u8).is_err());
+        assert_eq!(EventType::UpdateOrder as u8, 41);
+        assert_eq!(EventType::UpdateReport as u8, 42);
+        assert!(EventType::try_from(43u8).is_err());
     }
 
     #[test]
@@ -3263,6 +3318,7 @@ mod grid_group_tests {
         assert_eq!(CAP_WALLPAPER_V1, 1 << 6);
         assert_eq!(CAP_LARGE_TEXT_V1, 1 << 7);
         assert_eq!(CAP_RELIABLE_INPUT_V1, 1 << 8);
+        assert_eq!(CAP_UPDATE_V1, 1 << 9);
         let existing = [
             CAP_ATOMIC_HANDOVER,
             CAP_TRANSACTIONAL_HANDOVER,
@@ -3275,6 +3331,7 @@ mod grid_group_tests {
             CAP_WALLPAPER_V1,
             CAP_LARGE_TEXT_V1,
             CAP_RELIABLE_INPUT_V1,
+            CAP_UPDATE_V1,
         ] {
             assert!(existing.iter().all(|old| old & cap == 0));
             // Advertised on every platform.
