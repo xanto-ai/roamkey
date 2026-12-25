@@ -24,7 +24,8 @@ BASE = "6b9a2733d6b8ca17f61f9d891a660ac295d95e28"  # Mousehop v0.17.1
 # 推送要直连 GitHub，凭据不能经过代理。
 PUBLIC_URL = "https://xanto-ai@github.com/xanto-ai/roamkey.git"
 AUTHOR = ("xanto-ai", "260198906+xanto-ai@users.noreply.github.com")
-EXCLUDE = [".specify", "specs", "docs/handoff", ".xanto", "scripts/publish-public.py"]
+# 官网源码（含部署脚本与发布记录）从未公开过；它加入之前的公开提交不受影响。
+EXCLUDE = [".specify", "specs", "docs/handoff", ".xanto", "website", "scripts/publish-public.py"]
 # 公开版的提交标题一律用英文。早期提交的英文标题列在这里；以后的提交在说明末尾写一行
 # `Public-Subject: <英文标题>`，不用再改这张表。改动已公开的标题会改变提交号。
 SUBJECTS = {
@@ -73,6 +74,10 @@ SUBJECTS = {
     "3824478": "ci(windows): skip a test with a known issue, add a time limit and cache GTK early",
     "e6d6eee": "chore(release): 0.19.0",
     "4ce847a": "test: fix a test that fails on a freshly started Windows machine",
+    "497f98c": "fix(emulation): stop key repeat and release the key unless the host confirms it is still held",
+    "514a9e6": "feat: deliver key presses reliably over a poor connection, and say when some did not arrive",
+    "ceba0a7": "feat(capture/macos): log when the pointer stays inside because a mouse button is held",
+    "b81a60b": "feat(gtk): add a new computer by dragging its card into the arrangement",
 }
 FORBIDDEN = [
     r"\b192\.168\.5\.\d+",
