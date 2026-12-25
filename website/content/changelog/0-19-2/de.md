@@ -65,7 +65,7 @@ Die Einzelheiten stehen unter [Tippen bei schlechter Verbindung](/docs/arranging
 
 ## Bekannte Einschränkungen
 
-- Das Kopieren von Dateien von und zu Windows ist noch neu und braucht mehr Tests.
+- Das Kopieren von Dateien von und zu Windows ist noch neu. Es wurde noch nicht von Anfang bis Ende auf einem echten Windows-Desktop durchgespielt.
 - Unter Windows kann ein mit `roamkey cli` gesendeter Befehl verloren gehen.
 
 ## Aktualisieren

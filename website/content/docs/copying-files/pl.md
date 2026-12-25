@@ -66,7 +66,7 @@ Jeśli przeciągniesz pliki w stronę komputera, który nie może ich przyjąć,
 
 ## Przeciąganie plików przez krawędź ekranu
 
-Kopiowanie i przeciąganie plików w Windows to nowa funkcja i wymaga dalszych testów. Spodziewaj się niedoróbek i [zgłoś, co znajdziesz](https://github.com/xanto-ai/roamkey/issues).
+Kopiowanie i przeciąganie plików w Windows to nowa funkcja. Samo przesyłanie przetestowano między Makiem a komputerem z Windows, ale kopiowania, przeciągania i wklejania nie przetestowano jeszcze od początku do końca na prawdziwym pulpicie Windows. Spodziewaj się niedoróbek i [zgłoś, co znajdziesz](https://github.com/xanto-ai/roamkey/issues).
 
 W Windows zaznacz pliki lub foldery w Eksploratorze plików albo na pulpicie, przytrzymaj lewy przycisk i przejdź przez skonfigurowaną krawędź ekranu. Mała ikona z nazwą i liczbą plików podąża za wskaźnikiem na drugim komputerze. Puść nad oknem Eksploratora plików lub nad pulpitem, a pliki zostaną tam skopiowane. Naciśnij Esc przed puszczeniem, aby anulować. Pliki źródłowe zostają tam, gdzie były, a schowek nie jest ruszany.
 

@@ -66,7 +66,7 @@ Ziehen Sie Dateien zu einer Gegenstelle, die sie nicht annehmen kann, erhalten S
 
 ## Dateien über den Bildschirmrand ziehen
 
-Das Kopieren und Ziehen von Dateien unter Windows ist neu und braucht mehr Tests. Rechnen Sie mit Ecken und Kanten und [melden Sie bitte, was Ihnen auffällt](https://github.com/xanto-ai/roamkey/issues).
+Das Kopieren und Ziehen von Dateien unter Windows ist neu. Die Übertragung selbst wurde zwischen einem Mac und einem Windows-Computer getestet, aber Kopieren, Ziehen und Einfügen wurden noch nicht von Anfang bis Ende auf einem echten Windows-Desktop durchgespielt. Rechnen Sie mit Ecken und Kanten und [melden Sie bitte, was Ihnen auffällt](https://github.com/xanto-ai/roamkey/issues).
 
 Wählen Sie unter Windows Dateien oder Ordner im Datei-Explorer oder auf dem Desktop aus, halten Sie die linke Taste gedrückt und überqueren Sie den eingestellten Bildschirmrand. Ein kleines Symbol mit Name und Anzahl folgt dem Zeiger auf dem anderen Computer. Lassen Sie über einem Datei-Explorer-Fenster oder dem Desktop los, und die Dateien werden dorthin kopiert. Drücken Sie vor dem Loslassen Esc, um abzubrechen. Die Quelldateien bleiben, wo sie sind, und die Zwischenablage wird nicht angetastet.
 

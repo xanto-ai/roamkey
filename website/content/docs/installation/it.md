@@ -11,7 +11,7 @@ guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgr
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
 ---
 
-Scarica l’installer per macOS o Windows dalla [pagina di download](/download/) ed eseguilo. Su Linux non esiste ancora un pacchetto, quindi compili RoamKey dal codice sorgente. RoamKey non si aggiorna da solo: per aggiornare, chiudilo e installa la nuova versione sopra la vecchia, su ogni computer. Impostazioni, connessioni e autorizzazioni vengono conservate.
+Scarica l’installer per macOS o Windows dalla [pagina di download](/download/) ed eseguilo. Su Linux non esiste ancora un pacchetto, quindi compili RoamKey dal codice sorgente. RoamKey non si aggiorna da solo: per aggiornare, esci da RoamKey e installa la nuova versione sopra la vecchia, su ogni computer. Impostazioni, connessioni e autorizzazioni vengono conservate.
 
 ## macOS
 
@@ -27,7 +27,7 @@ Sui permessi:
 - Se Accessibilità è attiva ma Monitoraggio input dice ancora “Non consentito” dopo circa dieci secondi, la finestra offre un pulsante **Riavvia RoamKey**. La sola Accessibilità basta a RoamKey per funzionare.
 - Chiudere la finestra in anticipo va bene. L’avvio successivo controlla di nuovo e mostra di nuovo la finestra finché manca Accessibilità.
 - La prima volta che incolli nel Finder file copiati su un altro computer, macOS chiede anche se RoamKey può controllare il Finder; vedi [Copiare e trascinare i file](/docs/copying-files/#copy-and-paste).
-- Una versione di sviluppo, che non viene eseguita da un bundle `.app`, ti chiede di chiuderla e riaprirla invece di riavviarsi da sola.
+- Una versione di sviluppo, che non viene eseguita da un bundle `.app`, ti chiede di uscirne e riaprirla invece di riavviarsi da sola.
 
 L’app installata funziona come app della barra dei menu e non tiene visibile un’icona nel Dock. Usa la voce nella barra dei menu per aprire la finestra di RoamKey o per uscire da RoamKey.
 
@@ -44,7 +44,7 @@ Se il Mac si blocca comunque dopo che un computer controllato va in stop o si di
 
 Eseguire un installer più recente sostituisce la versione installata e prima chiude RoamKey. La disinstallazione conserva le impostazioni.
 
-**Area di notifica.** Chiudere la finestra di RoamKey non chiude RoamKey. Si nasconde nell’area di notifica (la “system tray”) e continua a condividere gli input.
+**Area di notifica.** Chiudere la finestra di RoamKey non equivale a uscire da RoamKey. Si nasconde nell’area di notifica (la “system tray”) e continua a condividere gli input.
 
 - Fai clic con il tasto sinistro sull’icona nell’area di notifica per mostrare o nascondere la finestra di RoamKey.
 - Fai clic con il tasto destro per **Apri RoamKey** e **Esci da RoamKey**. Uscire da quel menu è l’unica cosa che ferma la condivisione degli input.
@@ -105,7 +105,7 @@ Limiti:
 
 ## Aggiornare a una nuova versione
 
-RoamKey non si aggiorna da solo. Chiudilo, installa la nuova versione sopra la vecchia e fai lo stesso sugli altri computer. Usa la stessa versione su tutti i computer.
+RoamKey non si aggiorna da solo. Esci da RoamKey, installa la nuova versione sopra la vecchia e fai lo stesso sugli altri computer. Usa la stessa versione su tutti i computer.
 
 ### Da una versione con connessioni impostate a mano
 

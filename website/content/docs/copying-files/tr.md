@@ -66,7 +66,7 @@ Dosyaları kabul edemeyen bir bilgisayara doğru sürüklerseniz bir bildirim al
 
 ## Dosyaları ekran kenarından sürükleme
 
-Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması gerekir. Pürüzler bekleyin ve lütfen [bulduklarınızı bildirin](https://github.com/xanto-ai/roamkey/issues).
+Windows’ta dosya kopyalama ve sürükleme yenidir. Aktarımın kendisi bir Mac ile bir Windows bilgisayar arasında sınandı; ancak kopyalama, sürükleme ve yapıştırma gerçek bir Windows masaüstünde henüz baştan sona sınanmadı. Pürüzler bekleyin ve lütfen [bulduklarınızı bildirin](https://github.com/xanto-ai/roamkey/issues).
 
 Windows’ta Dosya Gezgini’nde veya masaüstünde dosya ya da klasörleri seçin, sol düğmeyi basılı tutun ve ayarlanan ekran kenarından geçin. Diğer bilgisayarda, adı ve sayıyı gösteren küçük bir simge imleci izler. Bir Dosya Gezgini penceresinin veya masaüstünün üzerinde bırakırsanız dosyalar oraya kopyalanır. İptal etmek için bırakmadan önce Esc tuşuna basın. Kaynak dosyalar olduğu yerde kalır ve pano değişmez.
 

@@ -65,7 +65,7 @@ Rinciannya ada di [Mengetik lewat koneksi yang buruk](/docs/arranging-computers/
 
 ## Batasan yang diketahui
 
-- Menyalin file dari dan ke Windows masih baru dan perlu diuji lebih lanjut.
+- Menyalin file dari dan ke Windows masih baru. Fitur ini belum diuji dari awal sampai akhir di desktop Windows sungguhan.
 - Di Windows, perintah yang dikirim dengan `roamkey cli` dapat hilang.
 
 ## Memperbarui

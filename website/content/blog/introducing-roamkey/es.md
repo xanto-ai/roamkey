@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta entrada junto al logotipo de RoamKey
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0 se publicó el 22/12/2026. Es la primera versión pública. Esta entrada explica qué es RoamKey, de dónde procede, qué contiene y qué falta todavía. Las listas se mantienen al día: describen RoamKey tal como es hoy, no solo la primera versión.
@@ -42,7 +42,7 @@ Si antes usabas Mousehop, RoamKey copia su configuración y su certificado la pr
 
 ![Clic en “Usar como equipo principal” y arrastre de las tarjetas de dos equipos a la disposición, donde se convierten en fichas conectadas](/media/setup.en.webp)
 
-Lo que cambió en la 0.19.0 está en su [página del registro de cambios](/changelog/0-19-0/).
+Lo que ha cambiado desde la primera versión está en las [páginas del registro de cambios](/changelog/).
 
 ## Qué todavía no incluye
 

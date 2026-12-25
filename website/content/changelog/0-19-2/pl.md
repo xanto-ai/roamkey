@@ -65,7 +65,7 @@ Szczegóły są w sekcji [Pisanie przy słabym połączeniu](/docs/arranging-com
 
 ## Znane ograniczenia
 
-- Kopiowanie plików do i z Windows jest nadal nowe i wymaga dalszych testów.
+- Kopiowanie plików do i z Windows jest nadal nowe. Nie przetestowano go jeszcze od początku do końca na prawdziwym pulpicie Windows.
 - W Windows polecenie wysłane przez `roamkey cli` może zginąć.
 
 ## Aktualizacja

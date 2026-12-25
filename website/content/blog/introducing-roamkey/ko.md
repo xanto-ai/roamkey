@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 이 글의 제목과 RoamKey 로고
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0은 2026년 12월 22일에 릴리스되었습니다. 첫 공개 릴리스입니다. 이 글은 RoamKey가 무엇인지, 어디서 왔는지, 무엇이 들어 있는지, 아직 무엇이 없는지를 설명합니다. 아래 목록은 계속 최신으로 유지합니다. 첫 릴리스만이 아니라 지금의 RoamKey를 설명합니다.
@@ -42,7 +42,7 @@ RoamKey는 Jon Kinney와 기여자들의 [Mousehop](https://github.com/jondkinne
 
 ![‘이 PC를 메인 PC로 설정’을 클릭한 다음 PC 두 대의 카드를 배치로 드래그하면, 두 PC가 연결된 타일이 되는 화면](/media/setup.en.webp)
 
-0.19.0에서 바뀐 점은 [변경 내역 페이지](/changelog/0-19-0/)에 있습니다.
+첫 릴리스 이후 바뀐 점은 [변경 내역 페이지](/changelog/)에 있습니다.
 
 ## 아직 없는 것
 

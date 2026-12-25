@@ -66,7 +66,7 @@ Jika Anda menyeret file ke komputer yang tidak dapat menerimanya, Anda mendapat 
 
 ## Menyeret file melewati tepi layar
 
-Menyalin dan menyeret file di Windows masih baru dan perlu diuji lebih lanjut. Harap maklum jika masih ada kekurangan, dan mohon [laporkan temuan Anda](https://github.com/xanto-ai/roamkey/issues).
+Menyalin dan menyeret file di Windows masih baru. Transfernya sendiri sudah diuji antara Mac dan komputer Windows, tetapi menyalin, menyeret, dan menempel belum diuji dari awal sampai akhir di desktop Windows sungguhan. Harap maklum jika masih ada kekurangan, dan mohon [laporkan temuan Anda](https://github.com/xanto-ai/roamkey/issues).
 
 Di Windows, pilih file atau folder di File Explorer atau di desktop, tahan tombol kiri, lalu seberangi tepi layar yang dikonfigurasi. Ikon kecil dengan nama dan jumlah mengikuti kursor di komputer lain. Lepaskan di atas jendela File Explorer atau desktop dan file disalin ke sana. Tekan Esc sebelum melepaskan untuk membatalkan. File sumber tetap di tempatnya, dan papan klip tidak disentuh.
 

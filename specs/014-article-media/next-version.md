@@ -2,9 +2,9 @@
 
 **依据**：用户 2026-12-24 原话：“现在 主控端的新设备交互已经换成了卡片提示拖拽……所以你要更新下相关的素材”“另外对文件共享体验，复制文字大小，都有变化，都根据最新源码更新一下”。
 
-**来源（以此为准，有出入时看代码）**：工作区的 `docs/GUIDE.md`、`roamkey/CHANGELOG.md` 的 `[Unreleased]`、`roamkey-i18n/locales/`（界面用语逐字照抄）、`specs/013-drag-in-to-allow`、`specs/006-large-clipboard-text`、`roamkey/src/file_transfer/`。
+**来源（以此为准，有出入时看代码）**：工作区的 `docs/GUIDE.md`、`roamkey/CHANGELOG.md` 的 0.19.2 一节（写稿时还是 `[Unreleased]`）、`roamkey-i18n/locales/`（界面用语逐字照抄）、`specs/013-drag-in-to-allow`、`specs/006-large-clipboard-text`、`roamkey/src/file_transfer/`。
 
-**现状**：公开下载的仍是 0.19.0，下面的变化都还没有公开发布。更新稿的文章把 `product` 写成 `0.19.2`（暂定，发布时按实际版本号替换）；用户 2026-12-24 决定（D13）：“线上先官网，然后再开始打包发正式服”。所以官网先上线，`facts.json` 的 `versions` 在上线时加入 `0.19.2`；下载页仍指向 0.19.0，新版公开后立刻更新。文章页头写明“适用于 0.19.2”。
+**结果**：更新稿 2026-12-25 02:21 UTC 上线（用户决定 D13：“线上先官网，然后再开始打包发正式服”）；0.19.2 于同日 03:19 UTC 正式发布，下载页与更新日志 03:24 UTC 跟上。
 
 ## 变了什么
 

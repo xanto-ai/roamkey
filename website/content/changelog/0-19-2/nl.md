@@ -65,7 +65,7 @@ De details staan in [Typen over een slechte verbinding](/docs/arranging-computer
 
 ## Bekende beperkingen
 
-- Het kopiëren van bestanden van en naar Windows is nog nieuw en moet nog beter getest worden.
+- Het kopiëren van bestanden van en naar Windows is nog nieuw. Het is nog niet van begin tot eind getest op een echt Windows-bureaublad.
 - Op Windows kan een opdracht die met `roamkey cli` wordt verstuurd, verloren gaan.
 
 ## Bijwerken

@@ -66,7 +66,7 @@ Se trascini file verso un computer che non può riceverli, ricevi una notifica (
 
 ## Trascinare i file oltre il bordo dello schermo
 
-La copia e il trascinamento di file su Windows sono una novità e richiedono ulteriori test. Aspettati qualche imperfezione e [segnala ciò che trovi](https://github.com/xanto-ai/roamkey/issues).
+La copia e il trascinamento di file su Windows sono una novità. Il trasferimento in sé è stato testato tra un Mac e un computer Windows, ma copiare, trascinare e incollare non è ancora stato testato dall’inizio alla fine su un vero desktop Windows. Aspettati qualche imperfezione e [segnala ciò che trovi](https://github.com/xanto-ai/roamkey/issues).
 
 Su Windows, seleziona file o cartelle in Esplora file o sul desktop, tieni premuto il pulsante sinistro e supera il bordo dello schermo configurato. Una piccola icona con il nome e il numero segue il puntatore sull’altro computer. Rilascia sopra una finestra di Esplora file o sul desktop e i file vengono copiati lì. Premi Esc prima di rilasciare per annullare. I file di origine restano dove sono e gli appunti non vengono toccati.
 

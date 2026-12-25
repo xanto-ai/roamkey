@@ -66,7 +66,7 @@ Nếu bạn kéo tệp tới một máy tính không nhận được chúng, b�
 
 ## Kéo tệp qua cạnh màn hình
 
-Sao chép và kéo tệp trên Windows còn mới và cần được thử nghiệm thêm. Hãy chuẩn bị gặp những chỗ chưa mượt, và xin [báo lại những gì bạn gặp](https://github.com/xanto-ai/roamkey/issues).
+Sao chép và kéo tệp trên Windows còn mới. Bản thân việc truyền tệp đã được kiểm tra giữa một máy Mac và một máy tính Windows, nhưng việc sao chép, kéo và dán chưa được kiểm tra từ đầu đến cuối trên màn hình nền Windows thật. Hãy chuẩn bị gặp những chỗ chưa mượt, và xin [báo lại những gì bạn gặp](https://github.com/xanto-ai/roamkey/issues).
 
 Trên Windows, hãy chọn tệp hoặc thư mục trong File Explorer hoặc trên màn hình nền, giữ nút trái và vượt qua cạnh màn hình đã cấu hình. Một biểu tượng nhỏ kèm tên và số lượng đi theo con trỏ trên máy tính kia. Thả trên cửa sổ File Explorer hoặc màn hình nền thì các tệp được sao chép vào đó. Nhấn Esc trước khi thả để hủy. Các tệp nguồn ở nguyên chỗ, và bảng nhớ tạm không bị động tới.
 

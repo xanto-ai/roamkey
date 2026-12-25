@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bu yazının başlığı, RoamKey logosunun yanında
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0, 2026-12-22 tarihinde yayımlandı. İlk herkese açık sürümdür. Bu yazı RoamKey’in ne olduğunu, nereden geldiğini, neleri içerdiğini ve nelerin hâlâ eksik olduğunu anlatır. Listeler güncel tutulur: yalnızca ilk sürümü değil, RoamKey’in bugünkü halini anlatırlar.
@@ -42,7 +42,7 @@ Daha önce Mousehop kullandıysanız RoamKey ilk açılışında ayarlarını ve
 
 ![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından iki bilgisayarın kartlarını yerleşime sürükleme; bilgisayarlar orada bağlı kutucuklara dönüşür](/media/setup.en.webp)
 
-0.19.0’da nelerin değiştiği, o sürümün [değişiklik günlüğü sayfasındadır](/changelog/0-19-0/).
+İlk sürümden bu yana nelerin değiştiği, [değişiklik günlüğü sayfalarındadır](/changelog/).
 
 ## Henüz olmayanlar
 

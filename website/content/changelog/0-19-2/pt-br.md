@@ -65,7 +65,7 @@ Os detalhes estão em [Digitar com uma conexão ruim](/docs/arranging-computers/
 
 ## Limites conhecidos
 
-- Copiar arquivos de e para o Windows ainda é novo e precisa de mais testes.
+- Copiar arquivos de e para o Windows ainda é novo. Isso ainda não foi testado do início ao fim em uma área de trabalho real do Windows.
 - No Windows, um comando enviado com `roamkey cli` pode se perder.
 
 ## Atualização

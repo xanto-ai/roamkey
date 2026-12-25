@@ -66,7 +66,7 @@ Se você arrastar arquivos para um computador que não pode recebê-los, você r
 
 ## Arrastar arquivos pela borda da tela
 
-Copiar e arrastar arquivos no Windows é novo e precisa de mais testes. Espere arestas por aparar e [conte o que encontrar](https://github.com/xanto-ai/roamkey/issues).
+Copiar e arrastar arquivos no Windows é novo. A transferência em si foi testada entre um Mac e um computador Windows, mas copiar, arrastar e colar ainda não foi testado do início ao fim em uma área de trabalho real do Windows. Espere arestas por aparar e [conte o que encontrar](https://github.com/xanto-ai/roamkey/issues).
 
 No Windows, selecione arquivos ou pastas no Explorador de Arquivos ou na área de trabalho, mantenha o botão esquerdo pressionado e atravesse a borda de tela configurada. Um pequeno ícone com o nome e a quantidade acompanha o cursor no outro computador. Solte sobre uma janela do Explorador de Arquivos ou sobre a área de trabalho e os arquivos são copiados ali. Pressione Esc antes de soltar para cancelar. Os arquivos de origem continuam onde estão, e a área de transferência não é tocada.
 

@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của bài viết này cạnh logo RoamKey"
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0 được phát hành ngày 22 tháng 12 năm 2026. Đây là bản phát hành công khai đầu tiên. Bài viết này nói RoamKey là gì, xuất phát từ đâu, có gì và còn thiếu gì. Các danh sách luôn được cập nhật: chúng mô tả RoamKey như hiện nay, không chỉ bản phát hành đầu tiên.
@@ -42,7 +42,7 @@ Nếu trước đây bạn đã dùng Mousehop, RoamKey sao chép cài đặt v�
 
 ![Bấm “Đặt làm máy tính chính”, rồi kéo thẻ của hai máy tính vào phần sắp xếp; hai máy đó trở thành các ô đã kết nối](/media/setup.en.webp)
 
-Những gì thay đổi trong 0.19.0 nằm trên [trang nhật ký thay đổi](/changelog/0-19-0/) của bản đó.
+Những gì thay đổi kể từ bản phát hành đầu tiên nằm trên [các trang nhật ký thay đổi](/changelog/).
 
 ## Còn thiếu gì
 

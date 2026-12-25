@@ -70,7 +70,7 @@ El programa queda en `~/.cargo/bin`. Los nombres de los paquetes para Debian y U
 - **Archivos.** Un equipo con Linux no participa en la copia ni en el arrastre de archivos. El teclado, el ratón y el texto del portapapeles funcionan como de costumbre. En la configuración de los otros equipos, **Enviar archivos** y **Recibir archivos** no se pueden usar con un equipo con Linux: aparecen atenuados.
 - **Texto largo, todavía sin probar.** Copiar texto de más de unos pocos kilobytes es nuevo y todavía no se ha probado en Linux. También tiene algunos límites que solo se aplican a Linux. Están enumerados en [Sincronización del portapapeles](/docs/clipboard-sync/#long-text).
 - **Ser el equipo principal con X11.** Consulta más arriba.
-- **Un paquete.** Todavía no hay paquete para Linux y RoamKey no se actualiza solo. Para actualizar, cierra RoamKey, compila la nueva versión e instálala sobre la anterior. Usa la misma versión en todos los equipos.
+- **Un paquete.** Todavía no hay paquete para Linux y RoamKey no se actualiza solo. Para actualizar, sal de RoamKey, compila la nueva versión e instálala sobre la anterior. Usa la misma versión en todos los equipos.
 - **Algunos textos en tu idioma.** La entrada de escritorio existe solo en inglés, alemán y chino simplificado.
 
 Varias partes de RoamKey todavía no se han probado en Linux. Si algo no funciona en tu escritorio, [abre una incidencia en GitHub](https://github.com/xanto-ai/roamkey/issues) e indica tu distribución, tu escritorio y si la sesión es Wayland o X11. Ahora mismo, los informes desde escritorios Linux son los que más ayudan.

@@ -66,7 +66,7 @@ Als je bestanden sleept naar een andere computer die ze niet kan ontvangen, krij
 
 ## Bestanden over de schermrand slepen
 
-Het kopiëren en slepen van bestanden op Windows is nieuw en moet nog beter getest worden. Reken op ruwe kantjes en [meld wat je tegenkomt](https://github.com/xanto-ai/roamkey/issues).
+Het kopiëren en slepen van bestanden op Windows is nieuw. De overdracht zelf is getest tussen een Mac en een Windows-computer, maar kopiëren, slepen en plakken zijn nog niet van begin tot eind getest op een echt Windows-bureaublad. Reken op ruwe kantjes en [meld wat je tegenkomt](https://github.com/xanto-ai/roamkey/issues).
 
 Selecteer op Windows bestanden of mappen in Verkenner of op het bureaublad, houd de linkermuisknop ingedrukt en steek de ingestelde schermrand over. Een klein pictogram met de naam en het aantal volgt de aanwijzer op de andere computer. Laat los boven een Verkenner-venster of het bureaublad en de bestanden worden daar gekopieerd. Druk op Esc voordat je loslaat om te annuleren. De bronbestanden blijven waar ze zijn en het klembord wordt niet aangeraakt.
 

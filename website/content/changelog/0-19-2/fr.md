@@ -65,7 +65,7 @@ Les détails sont dans [Taper avec une mauvaise connexion](/docs/arranging-compu
 
 ## Limites connues
 
-- La copie de fichiers depuis et vers Windows est encore nouvelle et demande davantage de tests.
+- La copie de fichiers depuis et vers Windows est encore nouvelle. Elle n’a pas encore été testée du début à la fin sur un vrai bureau Windows.
 - Sous Windows, une commande envoyée avec `roamkey cli` peut se perdre.
 
 ## Mise à jour

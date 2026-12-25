@@ -65,7 +65,7 @@ related: [docs/adding-a-computer, docs/clipboard-sync, docs/copying-files]
 
 ## 已知的限制
 
-- 在 Windows 上复制文件仍是新功能，还需要更多测试。
+- 在 Windows 上复制文件仍是新功能，还没有在真实的 Windows 桌面上从头到尾测试过。
 - 在 Windows 上，用 `roamkey cli` 发送的命令可能丢失。
 
 ## 升级

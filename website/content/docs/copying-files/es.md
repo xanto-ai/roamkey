@@ -66,7 +66,7 @@ Si arrastras archivos hacia un equipo que no puede recibirlos, recibes una notif
 
 ## Arrastrar archivos por el borde de la pantalla
 
-Copiar y arrastrar archivos en Windows es nuevo y necesita más pruebas. Espera algunos fallos y, por favor, [cuéntanos lo que encuentres](https://github.com/xanto-ai/roamkey/issues).
+Copiar y arrastrar archivos en Windows es nuevo. La transferencia en sí se ha probado entre un Mac y un equipo con Windows, pero copiar, arrastrar y pegar todavía no se ha probado de principio a fin en un escritorio de Windows real. Espera algunos fallos y, por favor, [cuéntanos lo que encuentres](https://github.com/xanto-ai/roamkey/issues).
 
 En Windows, selecciona archivos o carpetas en el Explorador de archivos o en el escritorio, mantén presionado el botón izquierdo y cruza el borde de pantalla configurado. Un icono pequeño con el nombre y el número de archivos sigue al puntero en el otro equipo. Suelta sobre una ventana del Explorador de archivos o sobre el escritorio y los archivos se copian allí. Presiona Esc antes de soltar para cancelar. Los archivos de origen se quedan donde estaban y el portapapeles no se toca.
 

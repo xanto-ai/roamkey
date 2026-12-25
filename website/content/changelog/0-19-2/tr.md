@@ -65,7 +65,7 @@ Ayrıntılar [Kötü bir bağlantıda yazma](/docs/arranging-computers/#typing-o
 
 ## Bilinen sınırlar
 
-- Windows’a ve Windows’tan dosya kopyalama hâlâ yenidir ve daha fazla sınanması gerekir.
+- Windows’a ve Windows’tan dosya kopyalama hâlâ yenidir. Gerçek bir Windows masaüstünde henüz baştan sona sınanmadı.
 - Windows’ta `roamkey cli` ile gönderilen bir komut kaybolabilir.
 
 ## Yükseltme

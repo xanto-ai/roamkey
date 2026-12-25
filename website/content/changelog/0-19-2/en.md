@@ -65,7 +65,7 @@ The details are in [Typing over a poor connection](/docs/arranging-computers/#ty
 
 ## Known limits
 
-- Copying files to and from Windows is still new and needs more testing.
+- Copying files to and from Windows is still new. It has not yet been run from start to finish on a real Windows desktop.
 - On Windows, a command sent with `roamkey cli` can get lost.
 
 ## Upgrading

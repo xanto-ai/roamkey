@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul tulisan ini di samping logo RoamKey
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0 dirilis pada 2026-12-22. Ini adalah rilis publik pertama. Tulisan ini menjelaskan apa itu RoamKey, dari mana asalnya, apa isinya, dan apa yang masih kurang. Daftar-daftarnya terus diperbarui: daftar itu menggambarkan RoamKey seperti saat ini, bukan hanya rilis pertama.
@@ -42,7 +42,7 @@ Jika sebelumnya Anda memakai Mousehop, RoamKey menyalin pengaturan dan sertifika
 
 ![Mengklik “Jadikan ini komputer utama”, lalu menyeret kartu dua komputer ke susunan, tempat keduanya menjadi ubin yang terhubung](/media/setup.en.webp)
 
-Apa yang berubah di 0.19.0 ada di [halaman changelog](/changelog/0-19-0/)-nya.
+Apa yang berubah sejak rilis pertama ada di [halaman changelog](/changelog/).
 
 ## Yang belum ada
 

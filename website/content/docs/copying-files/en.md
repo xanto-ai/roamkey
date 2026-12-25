@@ -66,7 +66,7 @@ If you drag files towards a peer that cannot take them, you get a notification (
 
 ## Drag files across the screen edge
 
-Copying and dragging files on Windows is new and needs more testing. Expect rough edges, and please [report what you find](https://github.com/xanto-ai/roamkey/issues).
+Copying and dragging files on Windows is new. The transfer itself has been tested between a Mac and a Windows computer, but copying, dragging and pasting have not yet been run from start to finish on a real Windows desktop. Expect rough edges, and please [report what you find](https://github.com/xanto-ai/roamkey/issues).
 
 On Windows, select files or folders in File Explorer or on the desktop, hold the left button and cross the configured screen edge. A small icon with the name and count follows the pointer on the other computer. Let go over a File Explorer window or the desktop and the files are copied there. Press Esc before letting go to cancel. The source files stay where they are, and the clipboard is not touched.
 

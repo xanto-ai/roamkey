@@ -39,7 +39,7 @@ RoamKey se ejecuta en la barra de menús y no tiene icono en el Dock. Usa el ele
 2. Inicia RoamKey desde la última página del instalador o desde el menú Inicio.
 3. En el primer inicio, RoamKey pide una sola vez confirmación de administrador para poder añadir una regla al Firewall de Windows. Confírmala. Sin la regla, puede que los dos equipos no se alcancen.
 
-Cerrar la ventana no cierra RoamKey. Sigue en el área de notificaciones. Windows 11 coloca los iconos nuevos en el área de desbordamiento, tras la flecha pequeña; puedes arrastrar el icono de RoamKey a la barra de tareas.
+Cerrar la ventana no significa salir de RoamKey. Sigue en el área de notificaciones. Windows 11 coloca los iconos nuevos en el área de desbordamiento, tras la flecha pequeña; puedes arrastrar el icono de RoamKey a la barra de tareas.
 
 ## Paso 3: Elige el equipo principal
 

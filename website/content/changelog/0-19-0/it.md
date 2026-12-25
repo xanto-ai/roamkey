@@ -34,7 +34,7 @@ RoamKey 0.19.0 è stato rilasciato il 22/12/2026. È la prima versione pubblica 
 
 ## Aggiornamento
 
-RoamKey non si aggiorna ancora da solo. Chiudi RoamKey, installa questa versione sopra la vecchia e fai lo stesso sugli altri computer. Impostazioni e connessioni vengono conservate.
+RoamKey non si aggiorna ancora da solo. Esci da RoamKey, installa questa versione sopra la vecchia e fai lo stesso sugli altri computer. Impostazioni e connessioni vengono conservate.
 
 ## Download
 

@@ -34,7 +34,7 @@ RoamKey 0.19.0 se publicó el 22/12/2026. Es la primera versión pública de Roa
 
 ## Actualización
 
-RoamKey todavía no se actualiza solo. Cierra RoamKey, instala esta versión sobre la anterior y haz lo mismo en tus otros equipos. Se conservan la configuración y las conexiones.
+RoamKey todavía no se actualiza solo. Sal de RoamKey, instala esta versión sobre la anterior y haz lo mismo en tus otros equipos. Se conservan la configuración y las conexiones.
 
 ## Descarga
 

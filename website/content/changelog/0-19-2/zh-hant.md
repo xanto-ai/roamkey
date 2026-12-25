@@ -65,7 +65,7 @@ related: [docs/adding-a-computer, docs/clipboard-sync, docs/copying-files]
 
 ## 已知限制
 
-- 複製檔案到 Windows 或從 Windows 複製仍是新功能，還需要更多測試。
+- 複製檔案到 Windows 或從 Windows 複製仍是新功能，尚未在實際的 Windows 桌面上從頭到尾測試過。
 - 在 Windows 上，用 `roamkey cli` 送出的指令可能會遺失。
 
 ## 升級

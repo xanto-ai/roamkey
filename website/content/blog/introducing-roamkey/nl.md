@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van dit bericht naast het RoamKey-logo
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 RoamKey 0.19.0 is uitgebracht op 2026-12-22. Het is de eerste openbare release. Dit bericht zegt wat RoamKey is, waar het vandaan komt, wat het bevat en wat er nog ontbreekt. De lijsten worden bijgehouden: ze beschrijven RoamKey zoals het nu is, niet alleen de eerste release.
@@ -42,7 +42,7 @@ Als je eerder Mousehop gebruikte, kopieert RoamKey bij de eerste start de instel
 
 ![Klikken op “Instellen als hoofdcomputer” en daarna de kaarten van twee computers naar de opstelling slepen, waar ze verbonden tegels worden](/media/setup.en.webp)
 
-Wat er in 0.19.0 is veranderd, staat op de bijbehorende [pagina met de versiegeschiedenis](/changelog/0-19-0/).
+Wat er sinds de eerste release is veranderd, staat op de [pagina’s met de versiegeschiedenis](/changelog/).
 
 ## Wat er nog niet is
 

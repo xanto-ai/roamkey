@@ -76,11 +76,16 @@
 
 ## 按最新源码更新（D12，清单见 `next-version.md`）
 
-- [ ] T034 `docs/tour/shots.mjs`、`website/media/windows/`：窗口截图改为最新界面，新增拖卡片与传输小窗，18 种语言
-- [ ] T035 `docs/assets/tour/`：`setup` 改为拖卡片；文件在后台到达的动画；其余真实窗口动画核对后按需重出
-- [ ] T036 英文正文、`website/src/i18n/strings/en.json`、`website/content/facts.json` 按新版本改写
-- [ ] T037 独立事实核对（对照源码与使用说明）
-- [ ] T038 17 种语言译文与图注
+- [X] T034 `docs/tour/shots.mjs`、`website/media/windows/`：窗口截图改为最新界面，新增拖卡片与传输小窗，18 种语言
+  - 状态（2026-12-25 UTC）：18 种语言重出；见 `acceptance.md` 第三节
+- [X] T035 `docs/assets/tour/`：`setup` 改为拖卡片；文件在后台到达的动画；其余真实窗口动画核对后按需重出
+  - 状态（2026-12-25 UTC）：`setup`、`languages`、`check-connection` 重出，新增 `files-background`
+- [X] T036 英文正文、`website/src/i18n/strings/en.json`、`website/content/facts.json` 按新版本改写
+  - 状态（2026-12-25 UTC）：31 篇英文、`en.json`、`facts.json` 已改；另加更新日志 `changelog/0-19-2`
+- [X] T037 独立事实核对（对照源码与使用说明）
+  - 状态（2026-12-25 UTC）：核对者指出 12 条，全部改好；`docs/GUIDE.md` 里同类错误一并更正
+- [X] T038 17 种语言译文与图注
+  - 状态（2026-12-25 UTC）：17 种语言各 31 篇与图注，另加更新日志
 - [ ] T039 检查、本机验收、上线与线上回读（时机：新版本公开时，待用户决定）
 
 ## 第二期（等用户准备好环境）

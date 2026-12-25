@@ -65,7 +65,7 @@ Chi tiết có trong [Gõ phím khi kết nối kém](/docs/arranging-computers/
 
 ## Giới hạn đã biết
 
-- Việc sao chép tệp đến và đi từ Windows vẫn còn mới và cần được thử nghiệm thêm.
+- Việc sao chép tệp đến và đi từ Windows vẫn còn mới. Tính năng này chưa được kiểm tra từ đầu đến cuối trên màn hình nền Windows thật.
 - Trên Windows, lệnh gửi bằng `roamkey cli` có thể bị mất.
 
 ## Nâng cấp

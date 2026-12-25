@@ -66,7 +66,7 @@ Si vous glissez des fichiers vers un ordinateur qui ne peut pas les recevoir, vo
 
 ## Glisser des fichiers au-delà du bord de l’écran
 
-La copie et le glissement de fichiers sous Windows sont nouveaux et demandent davantage de tests. Attendez-vous à des aspérités, et [signalez ce que vous trouvez](https://github.com/xanto-ai/roamkey/issues).
+La copie et le glissement de fichiers sous Windows sont nouveaux. Le transfert lui-même a été testé entre un Mac et un ordinateur Windows, mais la copie, le glissement et le collage n’ont pas encore été testés du début à la fin sur un vrai bureau Windows. Attendez-vous à des aspérités, et [signalez ce que vous trouvez](https://github.com/xanto-ai/roamkey/issues).
 
 Sous Windows, sélectionnez des fichiers ou des dossiers dans l’Explorateur de fichiers ou sur le bureau, maintenez le bouton gauche et franchissez le bord d’écran configuré. Une petite icône avec le nom et le nombre suit le pointeur sur l’autre ordinateur. Relâchez au-dessus d’une fenêtre de l’Explorateur de fichiers ou du bureau et les fichiers y sont copiés. Appuyez sur Échap avant de relâcher pour annuler. Les fichiers sources restent où ils sont, et le presse-papiers n’est pas touché.
 

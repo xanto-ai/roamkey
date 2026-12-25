@@ -65,11 +65,11 @@ I dettagli sono in [Digitare con una connessione scadente](/docs/arranging-compu
 
 ## Limiti noti
 
-- La copia dei file da e verso Windows è ancora una novità e richiede ulteriori test.
+- La copia dei file da e verso Windows è ancora una novità. Non è ancora stata testata dall’inizio alla fine su un vero desktop Windows.
 - Su Windows, un comando inviato con `roamkey cli` può andare perso.
 
 ## Aggiornamento
 
 Aggiorna tutti i tuoi computer insieme. La copia di testi lunghi e la ripetizione dei tasti persi funzionano solo quando entrambi i computer hanno la 0.19.2.
 
-RoamKey non controlla se ci sono nuove versioni e non si aggiorna da solo. Scarica l’installer dalla [pagina di download](/download/), chiudi RoamKey, installa questa versione sopra la vecchia e fai lo stesso sugli altri computer. Impostazioni e connessioni vengono conservate. Su Linux e sui Mac Intel, compilalo dal codice sorgente; vedi [Compilare dal codice sorgente](/docs/building-from-source/).
+RoamKey non controlla se ci sono nuove versioni e non si aggiorna da solo. Scarica l’installer dalla [pagina di download](/download/), esci da RoamKey, installa questa versione sopra la vecchia e fai lo stesso sugli altri computer. Impostazioni e connessioni vengono conservate. Su Linux e sui Mac Intel, compilalo dal codice sorgente; vedi [Compilare dal codice sorgente](/docs/building-from-source/).

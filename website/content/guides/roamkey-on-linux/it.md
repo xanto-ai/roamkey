@@ -70,7 +70,7 @@ Il programma finisce in `~/.cargo/bin`. I nomi dei pacchetti per Debian e Ubuntu
 - **File.** Un computer Linux non partecipa alla copia o al trascinamento dei file. Tastiera, mouse e testo degli appunti funzionano come al solito. Nelle impostazioni degli altri computer, **Invia file** e **Ricevi file** non si possono usare per un computer Linux: sono in grigio.
 - **Testi lunghi, non ancora testati.** La copia di testi più lunghi di pochi kilobyte è una novità e non è ancora stata testata su Linux. Ha anche alcuni limiti che valgono solo per Linux. Sono elencati in [Sincronizzazione degli appunti](/docs/clipboard-sync/#long-text).
 - **Essere il computer principale sotto X11.** Vedi sopra.
-- **Un pacchetto.** Non esiste ancora un pacchetto Linux, e RoamKey non si aggiorna da solo. Per aggiornare, chiudi RoamKey, compila la nuova versione e installala sopra la vecchia. Usa la stessa versione su tutti i computer.
+- **Un pacchetto.** Non esiste ancora un pacchetto Linux, e RoamKey non si aggiorna da solo. Per aggiornare, esci da RoamKey, compila la nuova versione e installala sopra la vecchia. Usa la stessa versione su tutti i computer.
 - **Alcuni testi nella tua lingua.** La voce del desktop esiste solo in inglese, tedesco e cinese semplificato.
 
 Diverse parti di RoamKey non sono ancora state testate su Linux. Se qualcosa non funziona sul tuo desktop, [apri una segnalazione su GitHub](https://github.com/xanto-ai/roamkey/issues) e indica la tua distribuzione, il tuo desktop e se la sessione è Wayland o X11. Le segnalazioni dai desktop Linux sono ora le più utili.

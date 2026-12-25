@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇文章的标题，旁边是漫键图标
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 漫键 0.19.0 于 2026 年 12 月 22 日发布，是第一个公开版本。本文介绍漫键是什么、它从哪里来、包含什么，以及还缺什么。文中的列表会持续更新：它们描述的是漫键现在的样子，而不只是第一个版本。
@@ -42,7 +42,7 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 
 ![点击“设为主控端”，再把两台电脑的卡片拖进排列里，它们就变成已连接的方块](/media/setup.en.webp)
 
-0.19.0 的变化见它的[更新日志页面](/changelog/0-19-0/)。
+第一个版本之后的变化见[更新日志页面](/changelog/)。
 
 ## 还缺什么
 

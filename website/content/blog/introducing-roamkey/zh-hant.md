@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這篇文章的標題，旁邊是漫鍵標誌
 topic: t007
-related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
+related: [changelog/0-19-2, docs/getting-started, compare/software-kvm-overview]
 ---
 
 漫鍵 0.19.0 已於 2026 年 12 月 22 日發布，是第一個公開版本。這篇文章說明漫鍵是什麼、從哪裡來、包含什麼，以及還缺少什麼。文中的清單會持續更新：它們描述的是漫鍵現在的樣子，而不只是第一個版本。
@@ -42,7 +42,7 @@ related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 
 ![點選「設為主控端」，再把兩台電腦的卡片拖進排列裡，它們就變成已連線的圖塊](/media/setup.en.webp)
 
-0.19.0 的變動列在它的[更新紀錄頁面](/changelog/0-19-0/)。
+第一個版本之後的變動列在[更新紀錄頁面](/changelog/)。
 
 ## 還缺少什麼
 
