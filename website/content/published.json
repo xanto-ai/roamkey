@@ -20,6 +20,11 @@
       "updated": "2026-12-24",
       "hash": "54026baafa12b845d377322b44dc185f47de0189443a1113bb306d3c0078ae03"
     },
+    "changelog/0-19-2": {
+      "published": "2026-12-25",
+      "updated": "2026-12-25",
+      "hash": "ccea21b0fc4c18eecb99feef7a6b51c8370b0e807d0ab25948ad92bfc8b53ae4"
+    },
     "compare/apple-universal-control": {
       "published": "2026-12-24",
       "updated": "2026-12-24",
@@ -42,8 +47,8 @@
     },
     "compare/lan-mouse": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "1c5f8ffaa9b5779391689efbee51b1742ba54aabdc21f6b0474499ffbcf1d6f8"
+      "updated": "2026-12-25",
+      "hash": "9cd8fa693ca3805e4c3cdfc40e839ef18085bb51836130236b89c8bbcdf78387"
     },
     "compare/logitech-flow": {
       "published": "2026-12-24",
@@ -82,8 +87,8 @@
     },
     "docs/building-from-source": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "86c7054d1fccb821a1104cc413357b56cce2ef067a30ed88b7a624d47b57b8a5"
+      "updated": "2026-12-25",
+      "hash": "018dee12a6f452abf170d1ab0814c9f4d6b9dec394c43e948b62e76731deec38"
     },
     "docs/changing-the-host": {
       "published": "2026-12-24",
@@ -132,8 +137,8 @@
     },
     "docs/settings-and-language": {
       "published": "2026-12-24",
-      "updated": "2026-12-24",
-      "hash": "6363f80b9a2336b3d19699e4305b747fbdc0c0bb7c7494c29426aeea4546a46a"
+      "updated": "2026-12-25",
+      "hash": "86f00c383c19c5e8710e82c6092db60db3a97e7612c2a02c7a8dcc522c76fda1"
     },
     "docs/who-may-control": {
       "published": "2026-12-24",
