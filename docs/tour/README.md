@@ -8,7 +8,8 @@ node docs/tour/build.mjs
 ```
 
 Each one is written as `<name>.<en|zh>.webp`, with one still picture next to it
-as `<name>.<en|zh>.jpg`. `languages` exists only once, without a language.
+as `<name>.<en|zh>.jpg`. `languages` and the animations for the articles exist
+only once, without a language.
 
 | Name | Shows | Picture |
 |---|---|---|
@@ -19,6 +20,25 @@ as `<name>.<en|zh>.jpg`. `languages` exists only once, without a language.
 | `files` | Files copied on a Mac, pasted on another Mac | Illustration |
 | `handover` | A controlled computer becomes the host | Real window |
 | `languages` | The host window in eight languages, then dark | Real window |
+
+For the articles of the website, 960×540. There are no words in the picture,
+so each exists only once, as `<name>.webp` and `<name>.jpg`. All of them are
+illustrations.
+
+| Name | Shows |
+|---|---|
+| `grid-nine` | Three computers become five and then nine; the pointer crosses their shared edges |
+| `mac-windows` | One keyboard and mouse on a Mac and a PC |
+| `three-systems` | A laptop, a PC and a Linux computer; the one in the middle has the keyboard and mouse |
+| `switch-box` | Two computers on a switch box, then on RoamKey |
+| `any-mouse` | An ordinary mouse, a vertical one and a touchpad take turns |
+| `one-desk` | Three sets of keyboard and mouse become one |
+| `local-only` | The links between the computers are locked and stay in the house |
+| `clipboard-direction` | One direction of the clipboard is switched off, the other goes on |
+| `drag-file` | A file is dragged into a folder of the computer next to it |
+| `check-connection` | Four things to check when two computers do not connect |
+| `terminal-commands` | Three commands typed into a terminal (command names only) |
+| `config-file` | A changed `position` in the configuration moves a computer (the file's own text only) |
 
 ## Options
 
@@ -53,7 +73,8 @@ end.
 2. `stage.html` shows one scene of `scenes/`. A scene is a function of time:
    `render(seconds)` always draws the same picture for the same value.
    `lib.js` has the shared parts (pointer, captions, keycaps, the recorded
-   window) and `pair.js` the two desktops of `clipboard` and `files`.
+   window), `pair.js` the two desktops of `clipboard` and `files`, and `desk.js`
+   and `marks.js` the computers, keyboards and signs of the article animations.
 3. `build.mjs` takes a picture of every frame with Chrome and lets the last
    ones dissolve into the first.
 4. `encode.mjs` stores, for each frame, every block that differs at all from
@@ -65,6 +86,24 @@ end.
 
 The desktops, their programs and the wallpapers in `wallpapers/` are drawn for
 these animations; nothing is taken from Apple or Microsoft.
+
+## Window pictures for the articles
+
+`shots.mjs` makes the still pictures of the RoamKey window,
+`website/media/windows/<name>.<language>.webp`, in all 18 languages. The
+website describes the public version, so it needs the sources of the public
+tag in a directory of their own, not this working copy:
+
+```sh
+gh api repos/xanto-ai/roamkey/tarball/v0.19.0 > src.tgz
+mkdir src && tar xzf src.tgz -C src --strip-components 1
+node docs/tour/shots.mjs --source src
+```
+
+`--only window-allow,window-nine`, `--lang en,ar` and `--out <dir>` work as
+above. The script edits `ui_snapshot.rs` in that directory to give the sample
+computers names and wallpapers. The pictures are twice as large as they are
+shown, and none may exceed 120 KB.
 
 ## Changing the text
 

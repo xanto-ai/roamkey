@@ -26,6 +26,20 @@ const TOURS = {
   files: {},
   handover: { ui: "handover" },
   languages: { ui: "languages", langs: ["all"], quality: 84 },
+  // For the articles of the website: no words in the picture, so one file
+  // serves every language.
+  "grid-nine": { size: [960, 540], langs: ["all"] },
+  "mac-windows": { size: [960, 540], langs: ["all"] },
+  "three-systems": { size: [960, 540], langs: ["all"] },
+  "switch-box": { size: [960, 540], langs: ["all"] },
+  "any-mouse": { size: [960, 540], langs: ["all"] },
+  "one-desk": { size: [960, 540], langs: ["all"] },
+  "local-only": { size: [960, 540], langs: ["all"] },
+  "clipboard-direction": { size: [960, 540], langs: ["all"] },
+  "drag-file": { size: [960, 540], langs: ["all"] },
+  "check-connection": { size: [960, 540], langs: ["all"] },
+  "terminal-commands": { size: [960, 540], langs: ["all"] },
+  "config-file": { size: [960, 540], langs: ["all"] },
 };
 const UI_LANG = { en: "en", zh: "zh-Hans", all: "en" };
 
