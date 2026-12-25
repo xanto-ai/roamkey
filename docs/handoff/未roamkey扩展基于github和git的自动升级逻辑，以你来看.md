@@ -37,7 +37,7 @@
 
 ## 改动范围
 
-- 仓库 `mousehop`，分支 `fix/macos-stale-modifiers-double-click`，只有本地提交：
+- 仓库 `mousehop`，分支 `fix/macos-stale-modifiers-double-click`，只有本地提交 `e6d4505`（代码与文档）及其后一个只改验收记录、任务清单和本说明的提交：
   - 升级逻辑：`roamkey/src/update.rs`、`roamkey/src/update/`；接线在 `roamkey/src/` 的 `service.rs`、`main.rs`、`config.rs`、`connect.rs`、`listen.rs`、`capture.rs`、`emulation.rs`、`notify.rs`、`group.rs`，以及 `roamkey/src/file_transfer/mod.rs`。
   - 电脑之间的消息：`roamkey-proto/src/update.rs`、`roamkey-ipc/src/update.rs` 和各自的 `lib.rs`。新增能力位 `CAP_UPDATE_V1` 与事件 41、42；旧版电脑不认识它们，会显示为“需要手动升级”，键鼠照常能用。
   - 界面：`roamkey-gtk/`（升级卡片、设置里的开关与按钮）；18 种语言各新增 `roamkey-i18n/locales/<语言>/update.ftl`。
@@ -163,7 +163,7 @@
 ## 证据
 
 - 逐条验收、实测数字和复核结论：`specs/015-group-auto-update/acceptance.md`。
-- 全工作区测试 1843 项通过、0 失败；格式检查、全工作区静态检查、不含图形界面的 Windows 编译检查都以 0 退出。
+- 只含提交内容的副本里，全工作区测试 1839 项通过、0 失败；工作区里还有别的任务没提交的 4 项测试，合计 1843 项也都通过；格式检查、全工作区静态检查、不含图形界面的 Windows 编译检查都以 0 退出。
 - 原始输出在本机的 `target/rk015-evidence/`，不在 git 里，换电脑或清理编译目录后就没有了。
 - 发版脚本 33 项测试通过；界面自检 284 项通过；18 种语言共 2160 个画面都放得下。
 - 真实升级演练：11 个场景全部通过。
