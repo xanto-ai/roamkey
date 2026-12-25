@@ -1,16 +1,16 @@
 ---
 title: Eén toetsenbord en muis delen tussen een Mac en een Windows-pc
-description: Stap voor stap, van de download tot de eerste overgang. Installeer RoamKey op de Mac en de Windows-pc, kies de hoofdcomputer, klik op Toestaan en steek over.
+description: Stap voor stap, van de download tot de eerste overgang. Installeer RoamKey op de Mac en de Windows-pc, kies de hoofdcomputer, sleep de andere erin en steek over.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Installeer RoamKey op beide computers en open het op beide. Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**. Als de andere computer verschijnt, klik je op **Toestaan**. Duw dan de aanwijzer over de rand van het scherm: hij gaat verder op de andere computer en het toetsenbord volgt. RoamKey is gratis.
+Installeer RoamKey op beide computers en open het op beide. Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**. Als de andere computer verschijnt, sleep je hem naar de opstelling. Duw dan de aanwijzer over de rand van het scherm: hij gaat verder op de andere computer en het toetsenbord volgt. RoamKey is gratis.
 
 ![De aanwijzer gaat van een Mac naar een Windows-computer, daar wordt met hetzelfde toetsenbord tekst getypt, en de aanwijzer gaat terug](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Beide computers tonen nu hetzelfde kleine venster: de naam van de computer, zijn
 
 De hoofdcomputer is de computer met het toetsenbord en de muis. De Mac of de Windows-pc kan de hoofdcomputer zijn. Klik op die computer op **Instellen als hoofdcomputer**. Zijn venster wordt groter en begint te zoeken naar computers in de buurt.
 
-## Stap 4: De andere computer toestaan
+## Stap 4: De andere computer erin slepen
 
-De andere computer verschijnt in het venster van de hoofdcomputer onder **Nieuwe computers gevonden**. Je typt geen adres in. Klik op **Toestaan**. De hoofdcomputer maakt verbinding en zet zijn tegel op het canvas naast de tegel van de hoofdcomputer. Vanaf nu maakt hij vanzelf verbinding en wordt het je niet opnieuw gevraagd.
+De andere computer verschijnt in het venster van de hoofdcomputer als kaart onder **Computers die wachten om toegevoegd te worden**. Je typt geen adres in. Sleep de kaart naar de opstelling erboven en laat los aan de kant van de hoofdcomputer waar die computer op je bureau staat. De hoofdcomputer maakt verbinding en zet zijn tegel daar neer. Vanaf nu maakt hij vanzelf verbinding en wordt het je niet opnieuw gevraagd.
 
-![Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
+![Klikken op “Instellen als hoofdcomputer” en daarna de kaarten van twee computers naar de opstelling slepen, waar ze verbonden tegels worden](/media/setup.en.webp)
 
-Sta alleen computers toe die je herkent. Een computer die je toestaat, ontvangt je toetsenbord- en muisinvoer en deelt het klembord en bestanden met de hoofdcomputer.
+Voeg alleen computers toe die je herkent. Een computer die je toevoegt, ontvangt je toetsenbord- en muisinvoer en deelt het klembord en bestanden met de hoofdcomputer.
 
-## Stap 5: De tegel aan de juiste kant zetten
+## Stap 5: Controleer de kant
 
-De eerste computer die je toestaat, komt rechts van de hoofdcomputer te staan. Staat de andere computer op je bureau links, sleep zijn tegel dan naar links van de tegel van de hoofdcomputer en laat los. Een stippellijn laat zien waar hij terechtkomt. De wijziging werkt meteen en wordt bewaard.
+Staat de tegel niet aan de kant waar de andere computer staat, sleep hem dan naar de juiste kant van de tegel van de hoofdcomputer en laat los. Een stippellijn laat zien waar hij terechtkomt. De wijziging werkt meteen en wordt bewaard.
 
 ![Een tegel van een computer naar een andere zijde van het canvas slepen; een stippellijn laat zien waar hij terechtkomt](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Blijft de aanwijzer ooit op de andere computer staan, gebruik dan de toetscombin
 
 - **Command en Control.** Als de Mac de hoofdcomputer is, kun je **Command als Control gebruiken** aanzetten voor de Windows-pc. Command+C, V, A en Z komen op Windows dan aan als Ctrl+C, V, A en Z. De Control-toets blijft als Control werken. Open op de tegel van de Windows-pc het menu en kies **Details…** om de schakelaar te vinden. Standaard staat hij uit.
 - **Een onzichtbare aanwijzer op Windows.** Is er geen echte muis op de Windows-pc aangesloten, dan is de aanwijzer daar onzichtbaar terwijl een andere computer hem bestuurt. Dit is een bekend probleem.
-- **Kopiëren en plakken.** Tekst die je op de ene computer kopieert, kan op de andere worden geplakt, tot 4 KiB per keer kopiëren. Zie [Kopiëren en plakken tussen computers](/guides/copy-and-paste-between-computers/).
-- **Bestanden.** Kopieer bestanden in Finder en plak ze in Verkenner met Ctrl+V, of andersom met Command+V. Het kopiëren van bestanden van en naar Windows is nieuw en moet nog beter getest worden. Zie [Bestanden kopiëren](/docs/copying-files/).
+- **Kopiëren en plakken.** Tekst die je op de ene computer kopieert, kan op de andere worden geplakt, tot 100 MiB per keer kopiëren. Het kopiëren van lange tekst is nieuw en nog niet op Windows getest. Zie [Kopiëren en plakken tussen computers](/guides/copy-and-paste-between-computers/).
+- **Bestanden.** Kopieer bestanden in Finder en plak ze in Verkenner met Ctrl+V, of andersom met Command+V. De Mac ontvangt ze op de achtergrond, zodat je met iets anders verder kunt. Het kopiëren van bestanden van en naar Windows is nieuw en moet nog beter getest worden. Zie [Bestanden kopiëren](/docs/copying-files/).
 
 ## Als de andere computer niet verschijnt
 

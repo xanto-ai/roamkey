@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over het wisselen van hoofdcomputer, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ De oude hoofdcomputer meldt het aan de andere computers via zijn versleutelde ve
 
 ## Welke computers als toegestaan gelden
 
-De computers die al in de opstelling stonden, worden op de nieuwe hoofdcomputer behandeld als toegestaan. Ze tonen niet “Wacht op je toestemming”, maken meteen verbinding en nemen hun oude cellen in.
+De computers die al in de opstelling stonden, worden op de nieuwe hoofdcomputer behandeld als toegestaan. Ze tonen niet “Wacht op toevoeging”, maken meteen verbinding en nemen hun oude cellen in.
 
-Computers die na de overdracht verschijnen, krijgen de gebruikelijke vraag en hebben **Toestaan** nodig. Zie [Een computer toevoegen](/docs/adding-a-computer/).
+Computers die na de overdracht verschijnen, wachten zoals gewoonlijk om toegevoegd te worden, en je sleept ze erin. Zie [Een computer toevoegen](/docs/adding-a-computer/).
 
 ## Als de oude hoofdcomputer offline is
 
@@ -39,7 +39,7 @@ Als de oude hoofdcomputer offline is, is de knop uitgeschakeld en staat erop “
 
 ![Het venster van een bestuurde computer waarvan de hoofdcomputer offline is](/media/window-host-offline.en.webp)
 
-Dit is geen overdracht, dus de andere computers moeten op de nieuwe hoofdcomputer opnieuw worden toegestaan.
+Dit is geen overdracht, dus de andere computers moeten op de nieuwe hoofdcomputer opnieuw worden toegevoegd.
 
 ## Andere meldingen
 

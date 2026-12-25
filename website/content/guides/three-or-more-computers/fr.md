@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de ce guide à côté du logo RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Désignez un ordinateur comme ordinateur principal et cliquez sur **Autoriser** pour chacun des autres. Chaque ordinateur devient une vignette sur une grille dans la fenêtre de l’ordinateur principal, et vous faites glisser les vignettes jusqu’à ce qu’elles correspondent à votre bureau. Le pointeur passe partout où deux vignettes partagent un bord, et il peut traverser plusieurs ordinateurs de suite. Le nombre n’est pas limité.
+Désignez un ordinateur comme ordinateur principal et faites glisser chacun des autres dans la disposition. Chaque ordinateur devient une vignette sur une grille, et vous placez les vignettes de façon qu’elles correspondent à votre bureau. Le pointeur passe partout où deux vignettes partagent un bord, et il peut traverser plusieurs ordinateurs de suite. Le nombre n’est pas limité.
 
 ## Ajouter les ordinateurs
 
 1. Ouvrez RoamKey sur chaque ordinateur.
 2. Sur l’ordinateur qui a le clavier et la souris, cliquez sur **Devenir l’ordinateur principal**.
-3. Les autres apparaissent sous **Nouveaux ordinateurs trouvés**. Cliquez sur **Autoriser** pour chacun de ceux que vous reconnaissez.
+3. Les autres apparaissent sous forme de cartes sous **Ordinateurs en attente d’ajout**. Faites glisser dans la disposition chacun de ceux que vous reconnaissez et relâchez à la place qu’il occupe sur votre bureau. Un contour en pointillés montre où il se placera ; ce peut aussi être entre deux ordinateurs.
 
-Chaque ordinateur que vous autorisez reçoit la cellule libre la plus proche de l’ordinateur principal. Le premier se place à droite de l’ordinateur principal, le deuxième à gauche, le troisième dessous et le quatrième au-dessus. Les suivants remplissent les coins, puis l’anneau suivant. L’ordre dans lequel vous cliquez sur **Autoriser** décide donc de la première disposition, et vous pouvez la modifier ensuite.
+Si vous choisissez **Ajouter** dans le menu d’une carte, l’ordinateur reçoit la cellule libre la plus proche de l’ordinateur principal. Le premier ajouté de cette façon se place à droite de l’ordinateur principal, le deuxième à gauche, le troisième dessous et le quatrième au-dessus. Les suivants remplissent les coins, puis l’anneau suivant. Vous pouvez modifier la disposition à tout moment.
 
 ![Une disposition passe de trois ordinateurs alignés à cinq, puis à neuf autour de l’ordinateur principal, et le pointeur les parcourt en franchissant les bords qu’ils partagent](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Les ordinateurs peuvent aussi être au-dessus et en dessous. Un portable posé s
 ## Déplacer une vignette
 
 - Faites glisser une vignette et relâchez. Un contour en pointillés montre où elle se placera. Cela fonctionne aussi pour la vignette de l’ordinateur principal.
-- Déposez une vignette sur une autre vignette, et les deux échangent leur place.
+- Déposez une vignette au milieu d’une autre vignette, et les deux échangent leur place.
+- Déposez une vignette entre deux autres, près du bord qu’elles partagent, et elle s’insère entre elles. Les vignettes d’un côté font de la place.
 - Ou sélectionnez une vignette et appuyez sur une touche fléchée, ou ouvrez le menu de la vignette et choisissez **Déplacer vers la gauche**, **Déplacer vers la droite**, **Déplacer vers le haut** ou **Déplacer vers le bas**. Quand aucune place n’est libre dans cette direction, RoamKey indique « Il n’y a pas de place de ce côté ».
 - Avec beaucoup de vignettes, **Adapter à la fenêtre** redimensionne la zone de disposition.
+
+![Une vignette est glissée entre deux ordinateurs, et les vignettes d’un côté lui font de la place](/media/window-insert.en.webp)
 
 La nouvelle disposition agit aussitôt et est enregistrée. Elle est toujours là après un redémarrage, et après qu’un ordinateur s’est déconnecté puis est revenu.
 
@@ -82,7 +85,7 @@ Les fichiers peuvent être copiés et collés de la même façon entre Mac et or
 Pour travailler avec le clavier et la souris d’un autre ordinateur, cliquez sur **Prendre le rôle d’ordinateur principal** dans sa fenêtre RoamKey.
 
 - La disposition reste. Tous les ordinateurs gardent leurs positions les uns par rapport aux autres.
-- Les autres ordinateurs suivent d’eux-mêmes le nouvel ordinateur principal, et vous ne cliquez pas de nouveau sur **Autoriser** pour eux. Un ordinateur pour lequel **Demander avant de rejoindre un ordinateur principal** est activé demande d’abord, et un ordinateur sur lequel vous avez cliqué sur **Déconnecter** ne suit pas.
-- Si l’ancien ordinateur principal est hors ligne, le bouton est désactivé. Cliquez sur **Déconnecter**, puis sur **Devenir l’ordinateur principal**. C’est un nouveau départ, et les autres ordinateurs doivent être autorisés de nouveau.
+- Les autres ordinateurs suivent d’eux-mêmes le nouvel ordinateur principal, et vous n’avez pas à les ajouter de nouveau. Un ordinateur pour lequel **Demander avant de rejoindre un ordinateur principal** est activé demande d’abord, et un ordinateur sur lequel vous avez cliqué sur **Déconnecter** ne suit pas.
+- Si l’ancien ordinateur principal est hors ligne, le bouton est désactivé. Cliquez sur **Déconnecter**, puis sur **Devenir l’ordinateur principal**. C’est un nouveau départ, et les autres ordinateurs doivent être ajoutés de nouveau.
 
 Les détails et les messages que vous pouvez voir sont dans [Changer d’ordinateur principal](/docs/changing-the-host/).

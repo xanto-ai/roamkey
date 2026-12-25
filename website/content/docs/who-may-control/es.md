@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre unirse a un equipo principal, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ La tabla describe el equipo que sería controlado. En los mensajes, NAME represe
 
 ## Preguntar antes de unirse a un equipo principal
 
-El interruptor **Preguntar antes de unirse a un equipo principal** está en **Configuración**, en el grupo Conexiones entrantes. Actívalo si un equipo nunca debe unirse a un equipo principal nuevo sin tu respuesta.
+El interruptor **Preguntar antes de unirse a un equipo principal** está en **Configuración**, en el grupo Conexiones entrantes. Actívalo si un equipo nunca debe unirse a un equipo principal nuevo sin tu respuesta. Hasta que respondas, el equipo no se muestra en la ventana de ese equipo principal.
 
 ![El interruptor “Preguntar antes de unirse a un equipo principal” en la ventana “Configuración”, activado](/media/window-ask-before.en.webp)
 

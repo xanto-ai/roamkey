@@ -19,7 +19,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 | Программа | Цена и лицензия | Операционные системы | Учётная запись или особое оборудование | Буфер обмена и файлы | Шифрование | Настройка | Сопровождение |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Бесплатно; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; под X11 только управляемый) | Без учётной записи | Текст до 4 КиБ за одно копирование; файлы в macOS и Windows; без изображений | Всегда включено | Находится автоматически, затем **Разрешить** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Бесплатно; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; под X11 только управляемый) | Без учётной записи | Текст до 100 МиБ за одно копирование; файлы в macOS и Windows; без изображений | Всегда включено | Находится автоматически, затем перетаскивается на своё место | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Платно, по продуктам и тарифам; Synergy 3 от $49 до $69, один раз, в долларах США, как показано 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Личная лицензия активируется при первом запуске программы[^spurchase]; без активации в Synergy 4 Dragon во время раннего доступа[^sfeatures] | Текст и изображения; передача файлов только в Synergy 4 Dragon Plus и Max[^sfeatures] | TLS зависит от тарифа; нет в Synergy 1 Basic и Synergy 3 Lite[^sfeatures] | Автоматическое обнаружение в Synergy 3 и Synergy 4 Dragon; IP-адрес в Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Бесплатно; GPL-2.0 с исключением для OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Не проверено | Общий буфер обмена[^dreadme]; файлы: Не проверено | TLS, включён по умолчанию[^dreadme] | Адрес сервера вводится на клиенте[^dconfig]; автоматического обнаружения нет[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Бесплатно; GNU GPL версии 2 с исключением для OpenSSL[^illicense] | Windows 10 и 11, macOS 10.12 и новее, Linux, FreeBSD, OpenBSD[^ilreadme] | Не проверено | Общий буфер обмена, не в Linux с Wayland[^ilreadme] | Не проверено | Экраны перетаскиваются на сетку; адрес сервера на клиенте[^ilreadme] | Репозиторий заархивирован 26 июля 2026 года[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 RoamKey подходит не для каждого стола, и лучше узнать об этом до установки.
 
 - Версии для телефонов и планшетов нет.
-- Изображения и форматированный текст не синхронизируются, а текст буфера обмена ограничен 4 КиБ за одно копирование.
+- Изображения и форматированный текст не синхронизируются; буфер обмена переносит обычный текст и файлы.
 - Под X11 компьютером с Linux можно управлять, но он не может быть основным.
 - Пакета для Linux и установщика для Mac с процессором Intel пока нет; оба варианта собираются из исходного кода.
 - Копирование файлов в Linux пока не поддерживается, а в Windows оно новое и требует больше проверок.
@@ -59,7 +59,7 @@ RoamKey подходит не для каждого стола, и лучше у
 
 Полный список — в статье [Поддержка систем](/docs/os-support/). Если сама идея вам нова, начните с материала [Что такое программный KVM?](/guides/what-is-a-software-kvm/). Чтобы попробовать RoamKey, перейдите на [страницу загрузки](/download/).
 
-[^rk]: README RoamKey для версии 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; дата выпуска указана на странице выпуска, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README RoamKey для версии 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; дата выпуска указана на странице выпуска, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Сайт Synergy, страница покупки, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Сайт Synergy, возможности по продуктам и тарифам, <https://symless.com/synergy/features>.
 [^sdownload]: Сайт Synergy, страница загрузки, <https://symless.com/synergy/download>.

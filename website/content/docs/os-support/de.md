@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über unterstützte Systeme neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey läuft unter macOS, Windows und Linux. Für macOS und Windows gibt es In
 | Dateien kopieren und ziehen | Ja | Neu, braucht Tests | Noch nicht |
 | Mehrere Computer anordnen | Ja | Ja | Noch nicht getestet |
 
-Die Zwischenablage-Synchronisierung umfasst reinen Text bis 4 KiB pro Kopiervorgang und Dateien. Bilder und formatierter Text werden nicht synchronisiert.
+Die Zwischenablage-Synchronisierung umfasst reinen Text bis 100 MiB pro Kopiervorgang und Dateien. Bilder und formatierter Text werden nicht synchronisiert.
 
 ![Eine Tastatur und eine Maus am Windows-Computer in der Mitte steuern auch einen Mac-Laptop und einen Linux-Computer; eine Anordnung mehrerer Computer mit Linux ist noch nicht getestet](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Die Installation ist unter [RoamKey installieren](/docs/installation/) beschrieb
 - **Wayfire.** Verwenden Sie eine aktuelle Version von [Wayfire](https://github.com/WayfireWM/wayfire) (sie muss neuer als der 23. Oktober sein) und fügen Sie `shortcuts-inhibit` zur Plugin-Liste in Ihrer Wayfire-Konfiguration hinzu. Sonst funktioniert die Eingabeerfassung nicht.
 - **Windows.** Der Mauszeiger ist unsichtbar, wenn Eingaben an ein Windows-System gesendet werden und an diesem Rechner keine echte Maus angeschlossen ist.
 - **Computer anordnen.** Die Anordnungsfläche, der Wechsel über mehrere Computer und die Hintergrundkacheln wurden unter Linux noch nicht getestet und funktionieren dort möglicherweise nicht wie beschrieben. Die übrigen Grenzen der Anordnung stehen unter [Computer anordnen](/docs/arranging-computers/#limits).
+- **Lange Texte.** Das Kopieren von Text, der länger als ein paar Kilobyte ist, ist neu. Bisher wurde es nur auf macOS getestet, noch nicht unter Windows oder Linux, und unter Linux gelten einige eigene Grenzen; siehe [Lange Texte](/docs/clipboard-sync/#long-text).
 - **Dateien.** Die Grenzen beim Kopieren und Ziehen von Dateien stehen unter [Dateien kopieren und ziehen](/docs/copying-files/).
 
 ## Smartphones und Tablets

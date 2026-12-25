@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Dosya kopyalamayla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ macOS’ta Finder’da ya da Windows’ta Dosya Gezgini’nde dosya veya klasör
 
 Bir veya çok sayıda, her boyutta dosya ve klasör başka bir bilgisayara yapıştırılabilir. Kopyalama yalnızca dosya listesini duyurur. Baytlar, alan bilgisayarda **⌘V** (macOS) veya **Ctrl+V** (Windows) tuşlarına bastığınızda taşınır.
 
-macOS’ta:
+macOS’ta bir Finder penceresinde veya masaüstünde ⌘V tuşuna bir kez basın ve başka bir işe geçin. RoamKey, Finder’a o anda hangi klasörün açık olduğunu sorar, arka planda indirir ve ne kadar sürerse sürsün dosyaları oraya koyar. İlk seferinde macOS, RoamKey’in Finder’ı denetleyip denetleyemeyeceğini sorar. İzin vermezseniz Finder’da yapıştırma, aşağıda anlatılan diğer uygulamalardaki gibi çalışır; yalnızca bu ilk seferde ⌘V tuşuna bir kez daha basarsınız. Bunu sonradan Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünde değiştirebilirsiniz. Son Kullanılanlar, arama sonuçları veya bir etiket gibi gerçek bir klasör göstermeyen bir Finder penceresi dosyaları doğrudan alamaz: orada yapıştırma da diğer uygulamalardaki gibi çalışır.
+
+macOS’ta diğer tüm uygulamalarda:
 
 1. RoamKey ⌘V tuşunu tutar ve dosyaları `~/Library/Caches/RoamKey/received/` içine indirir.
-2. Onları panoya normal dosya URL’leri olarak koyar ve ardından ⌘V tuşunu uygulamaya iletir. Finder veya yapıştırılan dosyaları kabul eden herhangi bir uygulama onları hedefe kopyalar.
-3. İndirme 15 saniyeden uzun sürerse RoamKey kendiliğinden yapıştırmaz. Bir bildirim gösterir; yapıştırmak için ⌘V tuşuna yeniden basın.
+2. Onları panoya normal dosya URL’leri olarak koyar ve ardından ⌘V tuşunu uygulamaya iletir.
+3. İndirme 15 saniyeden uzun sürerse RoamKey kendiliğinden yapıştırmaz, çünkü o sırada başka bir şey yapıyor olabilirsiniz. Dosyalar hazır olduğunda size haber verir; yapıştırmak için ⌘V tuşuna yeniden basın.
 
 Windows aynı şekilde Ctrl+V ile çalışır. Dosyalar `%LOCALAPPDATA%\RoamKey\Cache\received\` içine indirilir, panoya bir dosya listesi olarak konur ve ardından Ctrl+V programa iletilir.
 
-50 MB’tan büyük bir indirme başladığında bir bildirim gösterir. Hatalar da bildirim gösterir ve günlüğe yazılır.
+Windows’ta 50 MB’tan büyük bir indirme başladığında bir bildirim gösterilir, bir hata olduğunda da öyle. macOS’ta ikisini de küçük bir pencere gösterir; bu pencere sonraki bölümde anlatılır. Hatalar ayrıca günlüğe yazılır.
+
+## Mac’teki aktarım penceresi
+
+Bir saniyeden uzun süren bir aktarım, alan Mac’in ekranının sağ üst köşesindeki küçük bir pencerede görünür: ne geldiği, hangi bilgisayardan geldiği, ne kadarının ulaştığı ve bir iptal düğmesi. Aynı anda birkaç aktarım sürebilir, her birinin kendi satırı olur; sürenler başta olmak üzere en fazla beş satır gösterilir. Pencere dosyaların nereye gittiğini söyler ve birkaç saniye sonra kaybolur; bir hata ise siz kapatana kadar kalır. Pencere RoamKey’in kendisine aittir; bu yüzden Mac’in bildirim ayarlarına bağlı değildir.
+
+![Bir Mac’in köşesindeki küçük pencere: ilerleme çubuğuyla süren bir aktarım ve tamamlanmış bir aktarım](/media/window-transfer.en.webp)
+
+Klasörde hiçbir zaman yarım bir dosya olmaz. Dosyalar önce RoamKey’in kendi önbelleğinde toplanır ve ancak ondan sonra klasöre taşınır; bu yüzden iptal edilen veya kesilen bir aktarım orada hiçbir şey bırakmaz. Klasör bu arada silinir veya yeniden adlandırılırsa ya da diski dolu veya çıkarılmışsa dosyalar bir gün boyunca `~/Library/Caches/RoamKey/drops/` içinde tutulur ve pencere bunu söyler. Başka bir diskteki bir klasör için başlangıç diskinde de yeterli boş yer gerekir ve dosyalar sonunda bir kez daha kopyalanır.
 
 ## Dosyalar için anahtarlar
 
@@ -43,7 +53,7 @@ Dosyalar metinle aynı yolu izler. Buna, denetlenen iki bilgisayar arasında akt
 - **Taşıma.** Dosyalar, UDP girdi trafiğiyle aynı bağlantı noktası numarasında (varsayılan olarak `4252`) TCP üzerinden TLS ile gider. Girdi bağlantısını arayan bilgisayar TCP bağlantısını da açar; bu yüzden ek bir eşleştirme gerekmez. Bağlantının kimliği aynı sertifikalarla doğrulanır; sunucu sertifikası, canlı girdi oturumunda görülenle eşleşmelidir.
 - **Aktarma.** Aradaki bir bilgisayar dosyaları doğrudan akıtır ve diskine yazmaz.
 - **Boyut.** Dosyalar parçalar halinde akıtılır; bu yüzden boyutları bellek kullanımını etkilemez. Aktarımlar kendi iş parçacıklarında çalışır; bu yüzden büyük bir kopyalama sırasında girdi duyarlı kalır.
-- **Alınan dosyalar.** Son iki indirme yeniden başlatmaya kadar önbellekte kalır; bu yüzden aynı dosyaları yeniden yapıştırmak ikinci bir indirme olmadan çalışır.
+- **Alınan dosyalar.** Son iki indirme yeniden başlatmaya kadar önbellekte kalır; bu yüzden aynı dosyaları yeniden yapıştırmak ikinci bir indirme olmadan çalışır. macOS’ta Finder’da yapıştırma önbellekte hiçbir şey bırakmaz ve bir sonraki sefer dosyalar yeniden indirilir.
 - **Kullanılabilirlik.** Yapıştırdığınızda kaynak bilgisayar hâlâ bağlı olmalı ve kopyalanan dosyaları hâlâ tutmalıdır.
 
 ## Hangi bilgisayarlar katılabilir
@@ -60,15 +70,19 @@ Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması ge
 
 Windows’ta Dosya Gezgini’nde veya masaüstünde dosya ya da klasörleri seçin, sol düğmeyi basılı tutun ve ayarlanan ekran kenarından geçin. Diğer bilgisayarda, adı ve sayıyı gösteren küçük bir simge imleci izler. Bir Dosya Gezgini penceresinin veya masaüstünün üzerinde bırakırsanız dosyalar oraya kopyalanır. İptal etmek için bırakmadan önce Esc tuşuna basın. Kaynak dosyalar olduğu yerde kalır ve pano değişmez.
 
-![İki Mac arasında: bir dosya bir klasörden ekranın kenarının ötesine sürüklenip diğer bilgisayardaki bir klasöre bırakılır; asıl dosya olduğu yerde kalır](/media/drag-file.webp)
+Mac’te sürükleme aynı şekilde çalışır. Bir Finder penceresinin, bir klasör simgesinin veya masaüstünün üzerinde bırakın ve işinize devam edin. Tıklamanız, yazmanız, kaydırmanız, uygulama değiştirmeniz veya pencereyi kapatmanız fark etmez: dosyalar tamamlandıklarında orada görünür. Zaten var olan bir ada numara eklenir. Son Kullanılanlar, arama sonuçları veya bir etiket gibi gerçek bir klasör göstermeyen bir Finder penceresine bırakılamaz: bu durumda dosyalar bir gün boyunca alma klasöründe (`~/Library/Caches/RoamKey/drops/`) kalır.
+
+![Dosyalar bir klasöre bırakılıyor, iş başka bir yerde sürüyor ve dosyalar tamamlandıklarında klasörde görünüyor](/media/files-background.webp)
 
 Sürükleme her iki yönde de çalışır: Windows ile macOS arasında ve iki Windows bilgisayar arasında.
 
-## Windows’ta bir program penceresine bırakma
+![İki Mac arasında: bir dosya bir klasörden ekranın kenarının ötesine sürüklenip diğer bilgisayardaki bir klasöre bırakılır; asıl dosya olduğu yerde kalır](/media/drag-file.webp)
 
-Bir tarayıcının yükleme alanı veya bir sohbet penceresi gibi bir program penceresine bırakmak **deneyseldir**. RoamKey dosyaları, hepsi geldikten sonra teslim eder. Pencereyi ve imleci bıraktığınız yerde, birkaç piksel içinde tutun. Yeni bir tıklama, tuşa basma veya kaydırma, önde farklı bir pencere ya da uzaklaşmış bir imleç teslimi iptal eder. macOS’ta imleç bıraktıktan sonra uzaklaştırılabilir; Windows’ta uzaklaştırılamaz.
+## Bir program penceresine bırakma
 
-Teslim iptal edilirse dosyalar `%LOCALAPPDATA%\RoamKey\Cache\drops\` içinde tutulur ve Dosya Gezgini’nde gösterilir. Oradaki klasörler bir gün sonra temizlenir. Aynısı görev çubuğunun veya dosya kabul edemeyen başka bir yerin üzerinde bıraktığınızda da olur. Yönetici olarak çalışan programlara da bırakılamaz.
+Bir tarayıcının yükleme alanı veya bir sohbet penceresi gibi bir program penceresine bırakmak hem macOS’ta hem Windows’ta **deneyseldir**. Programın dosyaların tamamına ihtiyacı vardır; bu yüzden RoamKey onları, hepsi geldikten sonra teslim eder. Bundan önceki yeni bir tıklama, tuşa basma veya kaydırma teslimi iptal eder. Windows’ta önde farklı bir pencere olması ya da imlecin birkaç pikselden fazla uzaklaşması da teslimi iptal eder; bu yüzden pencereyi ve imleci bıraktığınız yerde tutun. macOS’ta imleç bıraktıktan sonra uzaklaştırılabilir, ama bıraktığınız yer görünür kalmalıdır: dosyalar geldiğinde orayı başka bir pencere örtüyorsa teslim yine iptal edilir.
+
+Teslim iptal edilirse dosyalar bir gün saklanır. macOS’ta `~/Library/Caches/RoamKey/drops/` içindedirler ve aktarım penceresi onları Finder’da göstermeyi önerir. Windows’ta `%LOCALAPPDATA%\RoamKey\Cache\drops\` içindedirler ve Dosya Gezgini’nde gösterilirler. Windows’ta aynısı, görev çubuğunun veya dosya kabul edemeyen başka bir yerin üzerinde bıraktığınızda da olur. Yönetici olarak çalışan programlara da bırakılamaz.
 
 ## Windows’ta dosya adları ve bağlantılar
 

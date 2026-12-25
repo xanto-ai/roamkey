@@ -136,13 +136,13 @@
     },
     "steps": {
       "title": "Drei Schritte bis zum ersten Wechsel",
-      "lead": "Klicken, erlauben, loslegen.",
+      "lead": "Klicken, ziehen, loslegen.",
       "s1": "Öffnen Sie RoamKey auf jedem Computer.",
       "s2": "Klicken Sie auf dem Computer mit Tastatur und Maus auf <strong>Als Hauptcomputer festlegen</strong>.",
-      "s3": "Die anderen erscheinen von selbst. Klicken Sie bei jedem, den Sie kennen, auf <strong>Erlauben</strong>.",
+      "s3": "Die anderen erscheinen von selbst. Ziehen Sie jeden, den Sie kennen, in die Anordnung.",
       "note": "Keine IP-Adressen, keine Konfigurationsdateien, kein Konto.",
       "link": "Erste Schritte",
-      "imageAlt": "Ein Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen"
+      "imageAlt": "Ein Klick auf „Als Hauptcomputer festlegen“, dann werden die Karten von zwei Computern in die Anordnung gezogen, wo sie zu verbundenen Kacheln werden"
     },
     "features": {
       "title": "Was Sie damit tun können",
@@ -160,7 +160,7 @@
       },
       "files": {
         "title": "Dateien reisen per Einfügen mit",
-        "text": "Kopieren Sie Dateien oder ganze Ordner, wechseln Sie hinüber und fügen Sie sie ein. Sie werden erst beim Einfügen gesendet, verschlüsselt, und sie bleiben in Ihrem lokalen Netzwerk.",
+        "text": "Kopieren Sie Dateien oder ganze Ordner, wechseln Sie hinüber und fügen Sie sie ein. Sie werden erst beim Einfügen gesendet, verschlüsselt, und sie bleiben in Ihrem lokalen Netzwerk. Ein Mac empfängt sie im Hintergrund, während Sie weiterarbeiten.",
         "link": "Dateien kopieren",
         "imageAlt": "Zwei auf einem Mac kopierte Dateien erscheinen nach dem Einfügen in einem Ordner auf einem anderen Mac"
       },
@@ -186,7 +186,7 @@
       },
       "allow": {
         "title": "Sie entscheiden, wer dazukommt",
-        "text": "Ein Computer, der Ihrem Hauptcomputer beitreten möchte, erhält nichts, bis Sie auf <strong>Erlauben</strong> klicken."
+        "text": "Ein neuer Computer erhält nichts, bis Sie ihn in die Anordnung ziehen."
       },
       "login": {
         "title": "Immer bereit",
@@ -245,7 +245,7 @@
         "notYet": "Noch nicht",
         "notTested": "Noch nicht getestet"
       },
-      "note": "Die Synchronisierung der Zwischenablage umfasst reinen Text bis 4 KiB pro Kopiervorgang sowie Dateien. Bilder und formatierter Text werden nicht synchronisiert.",
+      "note": "Die Synchronisierung der Zwischenablage umfasst reinen Text bis 100 MiB pro Kopiervorgang sowie Dateien. Bilder und formatierter Text werden nicht synchronisiert.",
       "link": "Betriebssystem-Unterstützung in der Anleitung"
     },
     "faq": {
@@ -317,9 +317,9 @@
     },
     "start": {
       "title": "Nach der Installation",
-      "text": "Öffnen Sie RoamKey auf jedem Computer, klicken Sie auf dem Computer mit Tastatur und Maus auf <strong>Als Hauptcomputer festlegen</strong> und bei jedem Computer, den Sie kennen, auf <strong>Erlauben</strong>. <a href=\"{homeUrl}#start\">Die drei Schritte ansehen</a>.",
+      "text": "Öffnen Sie RoamKey auf jedem Computer, klicken Sie auf dem Computer mit Tastatur und Maus auf <strong>Als Hauptcomputer festlegen</strong> und ziehen Sie jeden Computer, den Sie kennen, in die Anordnung. <a href=\"{homeUrl}#start\">Die drei Schritte ansehen</a>.",
       "sameVersion": "Verwenden Sie auf allen Computern dieselbe Version. RoamKey verbindet sich nicht mit Mousehop oder lan-mouse.",
-      "warning": "Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen, und erlauben Sie nur Computer, die Sie kennen.",
+      "warning": "Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen, und fügen Sie nur Computer hinzu, die Sie kennen.",
       "warningLink": "Wovor es schützt und wovor nicht"
     },
     "upgrade": {
@@ -328,7 +328,7 @@
     },
     "network": {
       "title": "Netzwerk und Firewall",
-      "text": "Die Computer finden sich im lokalen Netzwerk von selbst, über mDNS. RoamKey verwendet UDP-Port 4252 für Tastatur und Maus und dieselbe Portnummer über TCP für Dateien. Wenn ein Computer nicht erscheint, prüfen Sie, ob Ihre Firewall diese durchlässt."
+      "text": "Die Computer finden sich im lokalen Netzwerk von selbst, über mDNS. RoamKey verwendet UDP-Port 4252 für Tastatur und Maus und dieselbe Portnummer über TCP für Dateien und lange Texte. Wenn ein Computer nicht erscheint, prüfen Sie, ob Ihre Firewall diese durchlässt."
     },
     "verify": {
       "title": "Prüfsummen und frühere Versionen",
@@ -354,7 +354,7 @@
       "label": "Bekannte Einschränkungen",
       "x11": "Unter Linux mit X11 kann ein Computer gesteuert werden, aber keine anderen Computer steuern.",
       "files": "Das Kopieren und Ziehen von Dateien funktioniert unter macOS und Windows. Unter Windows ist es neu und braucht weitere Tests, und Linux unterstützt es noch nicht.",
-      "clipboard": "Die Synchronisierung der Zwischenablage umfasst reinen Text bis 4 KiB pro Kopiervorgang sowie Dateien. Längerer Text wird nicht gesendet. Bilder und formatierter Text werden nicht synchronisiert.",
+      "clipboard": "Die Synchronisierung der Zwischenablage umfasst reinen Text bis 100 MiB pro Kopiervorgang sowie Dateien. Längerer Text wird nicht gesendet. Das Kopieren von Text, der länger als ein paar Kilobyte ist, ist neu und wurde bisher nur auf macOS getestet. Bilder und formatierter Text werden nicht synchronisiert.",
       "arrange": "Das Anordnen mehrerer Computer wurde unter Linux noch nicht getestet.",
       "update": "RoamKey aktualisiert sich nicht selbst. Neue Versionen werden von Hand installiert.",
       "connect": "Auf allen Computern sollte dieselbe Version laufen. RoamKey verbindet sich nicht mit Mousehop oder lan-mouse.",
@@ -374,11 +374,11 @@
     },
     "security": {
       "label": "Sicherheit",
-      "text": "Tastatur- und Mauseingaben werden mit DTLS und Dateien mit TLS verschlüsselt, und jeder Computer hat sein eigenes Zertifikat. Ein neu gefundener Computer erhält nichts, bis Sie auf dem Hauptcomputer auf <strong>Erlauben</strong> klicken; bei Computern, die Sie per IP-Adresse hinzufügen, wird nicht nachgefragt. Ein Computer, der noch nie einem Hauptcomputer beigetreten ist, tritt dem einzigen Hauptcomputer, den er sieht, von selbst bei. Ankündigungen im lokalen Netzwerk werden nicht authentifiziert, daher sollte RoamKey nur in einem Netzwerk verwendet werden, dem Sie vertrauen."
+      "text": "Tastatur- und Mauseingaben werden mit DTLS und Dateien mit TLS verschlüsselt, und jeder Computer hat sein eigenes Zertifikat. Ein neu gefundener Computer erhält nichts, bis Sie ihn auf dem Hauptcomputer in die Anordnung ziehen; Computer, die Sie per IP-Adresse hinzufügen, verbinden sich ohne diesen Schritt. Ein Computer, der noch nie einem Hauptcomputer beigetreten ist, tritt dem einzigen Hauptcomputer, den er sieht, von selbst bei. Ankündigungen im lokalen Netzwerk werden nicht authentifiziert, daher sollte RoamKey nur in einem Netzwerk verwendet werden, dem Sie vertrauen."
     },
     "network": {
       "label": "Netzwerk",
-      "text": "Nur lokales Netzwerk, ohne zwischengeschalteten Server. Die Computer finden sich per mDNS, und der Hauptcomputer und jeder von ihm gesteuerte Computer verbinden sich direkt, standardmäßig über Port 4252: UDP für Eingaben und TCP für Dateien."
+      "text": "Nur lokales Netzwerk, ohne zwischengeschalteten Server. Die Computer finden sich per mDNS, und der Hauptcomputer und jeder von ihm gesteuerte Computer verbinden sich direkt, standardmäßig über Port 4252: UDP für Eingaben und TCP für Dateien und lange Texte."
     },
     "languages": {
       "label": "Oberflächensprachen",
@@ -406,7 +406,7 @@
     "items": {
       "network": {
         "q": "Funktioniert es über WLAN, und merke ich eine Verzögerung?",
-        "a": "RoamKey funktioniert in jedem lokalen Netzwerk, ob per Kabel oder WLAN. Wie flott es sich anfühlt, hängt von Ihrem Netzwerk ab, deshalb nennen wir keine Zahl. Wenn ein Computer sowohl per Kabel als auch per WLAN erreichbar ist, verwendet RoamKey standardmäßig die Adresse mit der geringsten Verzögerung, und die Einstellungen zeigen unter <strong>Verbindungsadresse</strong> die gemessene Verzögerung jeder Adresse."
+        "a": "RoamKey funktioniert in jedem lokalen Netzwerk, ob per Kabel oder WLAN. Wie flott es sich anfühlt, hängt von Ihrem Netzwerk ab, deshalb nennen wir keine Zahl. Setzt die Verbindung beim Tippen kurz aus, wiederholt RoamKey die Tastendrücke, bis sie ankommen, sodass keiner verloren geht oder doppelt erscheint. Bleibt sie länger als 5 Sekunden weg, kommen Tastatur und Maus zum Hauptcomputer zurück, und eine Mitteilung sagt, wie viele Tastendrücke nicht angekommen sind. Wenn ein Computer sowohl per Kabel als auch per WLAN erreichbar ist, verwendet RoamKey standardmäßig die Adresse mit der geringsten Verzögerung, und die Einstellungen zeigen unter <strong>Verbindungsadresse</strong> die gemessene Verzögerung jeder Adresse."
       },
       "encryption": {
         "q": "Ist die Verbindung verschlüsselt?",
@@ -422,7 +422,7 @@
       },
       "sleep": {
         "q": "Was passiert, wenn ein Computer in den Ruhezustand geht oder neu startet?",
-        "a": "Ein Computer, den Sie erlaubt haben, verbindet sich von selbst wieder. Wenn der Hauptcomputer beendet wird oder in den Ruhezustand geht, zeigen die gesteuerten Computer <strong>Der Hauptcomputer ist offline</strong> und erholen sich von allein, sobald er zurück ist. RoamKey startet bei der Anmeldung im Hintergrund, ein nur gesteuerter Computer ist also nach einem Neustart wieder bereit, ohne dass jemand die App öffnet. Solange ein Mac einen anderen Computer steuert, verhindert RoamKey, dass macOS den Bildschirmschoner startet oder den Bildschirm ausschaltet. Eine Ausnahme in der aktuellen Version: Wenn ein Computer in ein anderes Netzwerk wechselt oder aus einem zurückkehrt, verbindet er sich möglicherweise nicht von selbst wieder. Beenden Sie dann RoamKey auf diesem Computer und öffnen Sie es erneut."
+        "a": "Ein Computer, den Sie hinzugefügt haben, verbindet sich von selbst wieder. War er in einem anderen Netzwerk, tut er das, sobald er zurück im selben lokalen Netzwerk wie der Hauptcomputer ist. In Version 0.19.0 musste RoamKey dafür manchmal neu gestartet werden; das ist inzwischen behoben. Passiert es trotzdem noch, beenden Sie RoamKey auf diesem Computer und öffnen Sie es erneut. Wenn der Hauptcomputer beendet wird oder in den Ruhezustand geht, zeigen die gesteuerten Computer <strong>Der Hauptcomputer ist offline</strong> und erholen sich von allein, sobald er zurück ist. RoamKey startet bei der Anmeldung im Hintergrund, ein nur gesteuerter Computer ist also nach einem Neustart wieder bereit, ohne dass jemand die App öffnet. Solange ein Mac einen anderen Computer steuert, verhindert RoamKey, dass macOS den Bildschirmschoner startet oder den Bildschirm ausschaltet."
       },
       "modifiers": {
         "q": "Wie werden Zusatztasten zwischen einem Mac und Windows oder Linux behandelt?",
@@ -442,11 +442,11 @@
       },
       "clipboard": {
         "q": "Was kopiert die Synchronisierung der Zwischenablage, und kann ich Passwörter ausnehmen?",
-        "a": "Sie synchronisiert reinen Text bis 4 KiB pro Kopiervorgang und unter macOS und Windows auch Dateien und Ordner, die erst beim Einfügen gesendet werden. Längerer Text, Bilder und formatierter Text werden nicht synchronisiert. Jede Richtung hat für jeden Computer einen eigenen Schalter. Unter <strong>Datenschutz der Zwischenablage</strong> können Sie Apps auflisten, deren Kopien nie geteilt werden, und unter macOS werden Kopien, die ein Passwortmanager als verborgen kennzeichnet, automatisch ausgelassen."
+        "a": "Sie synchronisiert reinen Text bis 100 MiB pro Kopiervorgang und unter macOS und Windows auch Dateien und Ordner, die erst beim Einfügen gesendet werden. Längerer Text, Bilder und formatierter Text werden nicht synchronisiert. Jede Richtung hat für jeden Computer einen eigenen Schalter. Unter <strong>Datenschutz der Zwischenablage</strong> können Sie Apps auflisten, deren Kopien nie geteilt werden, und unter macOS werden Kopien, die ein Passwortmanager als verborgen kennzeichnet, automatisch ausgelassen."
       },
       "discovery": {
         "q": "Ein Computer erscheint nicht. Was kann ich prüfen?",
-        "a": "Stellen Sie sicher, dass die Computer im selben Netzwerk sind und RoamKey auf jedem geöffnet ist, und klicken Sie dann auf dem Hauptcomputer auf <strong>Suchen</strong>. Die automatische Erkennung braucht mDNS (Multicast) im Netzwerk, und RoamKey braucht in der Firewall den offenen UDP-Port 4252 sowie denselben Port über TCP für Dateien. In einem Netzwerk, in dem sich Geräte nicht sehen können, etwa in manchen Gast-WLANs, fügen Sie den Computer in den <strong>Einstellungen</strong> per IP-Adresse hinzu."
+        "a": "Stellen Sie sicher, dass die Computer im selben Netzwerk sind und RoamKey auf jedem geöffnet ist, und klicken Sie dann auf dem Hauptcomputer auf <strong>Suchen</strong>. Die automatische Erkennung braucht mDNS (Multicast) im Netzwerk, und RoamKey braucht in der Firewall den offenen UDP-Port 4252 sowie denselben Port über TCP für Dateien und lange Texte. In einem Netzwerk, in dem sich Geräte nicht sehen können, etwa in manchen Gast-WLANs, fügen Sie den Computer in den <strong>Einstellungen</strong> per IP-Adresse hinzu."
       },
       "update": {
         "q": "Wie aktualisiere ich RoamKey?",
@@ -454,7 +454,7 @@
       },
       "trust": {
         "q": "Ist es in einem öffentlichen oder Gastnetzwerk sicher?",
-        "a": "Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen. Die Erkennung beruht auf Ankündigungen, die jedes Gerät im lokalen Netzwerk senden kann; RoamKey begrenzt, was ein solches Gerät tun kann, beseitigt das Risiko aber nicht. Ein neuer Computer erhält keine Eingaben, keinen Text aus der Zwischenablage und keine Dateien, bis Sie auf <strong>Erlauben</strong> klicken. Erlauben Sie also nur Computer, die Sie kennen: Der in der Abfrage angezeigte Name kann gefälscht sein. Wenn sich ein nicht vertrauenswürdiges Netzwerk nicht vermeiden lässt, schalten Sie <strong>Vor dem Verbinden nachfragen</strong> ein und klicken Sie bei unbekannten Computern auf <strong>Ignorieren</strong>."
+        "a": "Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen. Die Erkennung beruht auf Ankündigungen, die jedes Gerät im lokalen Netzwerk senden kann; RoamKey begrenzt, was ein solches Gerät tun kann, beseitigt das Risiko aber nicht. Ein neuer Computer erhält keine Eingaben, keinen Text aus der Zwischenablage und keine Dateien, bis Sie ihn in die Anordnung ziehen. Fügen Sie also nur Computer hinzu, die Sie kennen: Der auf der Karte angezeigte Name kann gefälscht sein. Wenn sich ein nicht vertrauenswürdiges Netzwerk nicht vermeiden lässt, schalten Sie <strong>Vor dem Verbinden nachfragen</strong> ein und schließen Sie die Karten unbekannter Computer (<strong>Nicht hinzufügen</strong>)."
       },
       "compare": {
         "q": "Wie unterscheidet sich RoamKey von Synergy, Deskflow oder Mouse Without Borders?",
@@ -466,7 +466,7 @@
       },
       "files": {
         "q": "Kann ich Dateien zwischen Computern kopieren?",
-        "a": "Ja, zwischen Macs und Windows-Computern, in jeder Kombination. Kopieren Sie Dateien oder Ordner im Finder oder Datei-Explorer, wechseln Sie zum anderen Computer und fügen Sie ein; sie werden verschlüsselt gesendet, erst wenn Sie einfügen. Sie können Dateien auch über den Bildschirmrand ziehen, nicht aber von einem gesteuerten Computer zu einem anderen. Unter Windows ist das Kopieren und Ziehen von Dateien neu und braucht mehr Tests, und Linux unterstützt es noch nicht. Mit <strong>Dateien senden</strong> und <strong>Dateien empfangen</strong> in den Einstellungen schalten Sie es für einen Computer ab."
+        "a": "Ja, zwischen Macs und Windows-Computern, in jeder Kombination. Kopieren Sie Dateien oder Ordner im Finder oder Datei-Explorer, wechseln Sie zum anderen Computer und fügen Sie ein; sie werden verschlüsselt gesendet, erst wenn Sie einfügen. Ein Mac empfängt sie im Hintergrund, sodass Sie mit etwas anderem weitermachen können. Sie können Dateien auch über den Bildschirmrand ziehen, nicht aber von einem gesteuerten Computer zu einem anderen. Unter Windows ist das Kopieren und Ziehen von Dateien neu und braucht mehr Tests, und Linux unterstützt es noch nicht. Mit <strong>Dateien senden</strong> und <strong>Dateien empfangen</strong> in den Einstellungen schalten Sie es für einen Computer ab."
       }
     },
     "contact": "Ihre Frage fehlt? <a href=\"{issuesUrl}\">Eröffnen Sie ein Issue auf GitHub</a> oder schreiben Sie an <a href=\"mailto:{email}\">{email}</a>."

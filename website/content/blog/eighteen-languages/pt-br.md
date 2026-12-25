@@ -37,7 +37,7 @@ O árabe é exibido da direita para a esquerda. A área de disposição não é 
 
 As páginas deste site existem nos 18 idiomas, cada uma no próprio endereço. O site não envia você para outro idioma por conta própria. Se você abre uma página em inglês e o seu navegador prefere um dos outros idiomas, um pequeno aviso diz que a página está disponível no seu idioma e leva até ela. Você pode fechar o aviso, e o seu navegador se lembra disso. O menu de idiomas no alto de cada página muda o idioma a qualquer momento.
 
-Os artigos traduzidos devem usar as mesmas palavras da interface. Um botão que se chama **Allow** no app em inglês deve ter, em um artigo em alemão, o nome que tem no app em alemão.
+Os artigos traduzidos devem usar as mesmas palavras da interface. Um botão que se chama **Discover** no app em inglês deve ter, em um artigo em alemão, o nome que tem no app em alemão.
 
 ## Como as traduções foram feitas
 

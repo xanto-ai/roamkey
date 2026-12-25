@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang sistem yang didukung ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey berjalan di macOS, Windows, dan Linux. macOS dan Windows memiliki pengin
 | Menyalin dan menyeret file | Ya | Baru, perlu diuji | Belum |
 | Menyusun beberapa komputer | Ya | Ya | Belum diuji |
 
-Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, dan file. Gambar dan teks berformat tidak disinkronkan.
+Sinkronisasi papan klip mencakup teks biasa hingga 100 MiB per salinan, dan file. Gambar dan teks berformat tidak disinkronkan.
 
 ![Satu keyboard dan mouse yang terpasang pada komputer Windows di tengah juga mengendalikan laptop Mac dan komputer Linux; susunan beberapa komputer yang menyertakan Linux belum diuji](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Instalasi dijelaskan di [Instal RoamKey](/docs/installation/).
 - **Wayfire.** Gunakan [Wayfire](https://github.com/WayfireWM/wayfire) versi terbaru (harus lebih baru dari 23 Oktober) dan tambahkan `shortcuts-inhibit` ke daftar plugin di konfigurasi Wayfire Anda. Jika tidak, penangkapan input tidak berfungsi.
 - **Windows.** Kursor mouse tidak terlihat saat mengirim input ke sistem Windows jika tidak ada mouse sungguhan yang terhubung ke mesin itu.
 - **Menyusun komputer.** Kanvas, penyeberangan beberapa komputer, dan ubin wallpaper belum diuji di Linux dan mungkin tidak berfungsi di sana seperti yang dijelaskan. Batasan susunan lainnya ada di [Menyusun komputer Anda](/docs/arranging-computers/#limits).
+- **Teks panjang.** Menyalin teks yang lebih panjang dari beberapa kilobyte masih baru. Sejauh ini fitur ini baru diuji di macOS, belum di Windows atau Linux, dan memiliki beberapa batasan sendiri di Linux; lihat [Teks panjang](/docs/clipboard-sync/#long-text).
 - **File.** Batasan menyalin dan menyeret file ada di [Menyalin dan menyeret file](/docs/copying-files/).
 
 ## Ponsel dan tablet

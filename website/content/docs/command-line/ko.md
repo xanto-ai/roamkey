@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 명령줄을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 
 ## 창 열기
 
-기본적으로 `roamkey`를 실행하면 GTK 프런트엔드가 열립니다. 그다음 절차는 [RoamKey 설정 방법](/docs/getting-started/)에 있습니다. 모든 PC에서 RoamKey를 열고, 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 누르고, **새 PC를 찾았습니다** 영역에서 아는 PC마다 **허용**을 누르세요.
+기본적으로 `roamkey`를 실행하면 GTK 프런트엔드가 열립니다. 그다음 절차는 [RoamKey 설정 방법](/docs/getting-started/)에 있습니다. 모든 PC에서 RoamKey를 열고, 키보드와 마우스가 있는 PC에서 **이 PC를 메인 PC로 설정**을 누르고, **추가를 기다리는 PC** 영역에서 아는 PC를 하나씩 배치로 드래그하세요.
 
 탐색으로 PC를 찾지 못하면 **설정**에서 IP 주소로 추가하세요. [PC 추가하기](/docs/adding-a-computer/#add-a-computer-by-ip-address)를 참고하세요. 승인된 지문은 설정 파일에 보관할 수 있습니다. [설정 파일](/docs/configuration/)을 참고하세요.
 
@@ -37,9 +37,9 @@ roamkey cli help
 roamkey cli <cmd> help
 ```
 
-**허용**과 **무시**에 해당하는 명령줄은 없습니다. 새 PC는 메인 PC 창에서 허용합니다.
+새 PC를 추가하거나 제외하는 것에 해당하는 명령줄은 없습니다. 이 작업은 메인 PC 창에서 합니다.
 
-버전 0.19.0의 알려진 제한 사항이 있습니다. Windows에서 `roamkey cli`로 보낸 명령이 유실될 수 있습니다.
+알려진 제한 사항이 있습니다. Windows에서 `roamkey cli`로 보낸 명령이 유실될 수 있습니다.
 
 ## 데몬 모드
 
@@ -59,13 +59,13 @@ roamkey daemon
 
 ## 방화벽과 포트
 
-PC가 여전히 나타나지 않으면 방화벽에서 UDP 포트 `4252`(또는 직접 선택한 포트)가 열려 있는지 확인하세요. PC 사이에서 파일을 복사하려면 같은 포트 번호의 TCP도 열려 있어야 합니다. 자동 탐색에는 로컬 네트워크에서 멀티캐스트(mDNS)가 통과해야 한다는 조건도 있습니다.
+PC가 여전히 나타나지 않으면 방화벽에서 UDP 포트 `4252`(또는 직접 선택한 포트)가 열려 있는지 확인하세요. PC 사이에서 파일과 긴 텍스트를 복사하려면 같은 포트 번호의 TCP도 열려 있어야 합니다. 자동 탐색에는 로컬 네트워크에서 멀티캐스트(mDNS)가 통과해야 한다는 조건도 있습니다.
 
-Windows에서는 RoamKey가 방화벽 규칙을 스스로 추가합니다. [RoamKey 설치](/docs/installation/#windows)를 참고하세요. Linux에서는 `roamkey firewall`이 감지한 방화벽에 규칙을 추가합니다.
+Windows에서는 RoamKey가 방화벽 규칙을 스스로 추가합니다. [RoamKey 설치](/docs/installation/#windows)를 참고하세요. Linux에서는 `sudo roamkey firewall`을 실행하세요. ufw나 firewalld에서는 규칙을 직접 추가하고, nftables나 iptables에서는 명령만 출력하므로 직접 실행해야 합니다. 이 명령은 UDP만 엽니다. 긴 텍스트를 쓰려면 같은 포트 번호의 TCP도 직접 허용하세요.
 
 ## Systemd 서비스
 
-그래픽 세션과 함께 RoamKey를 자동으로 시작하려면 소스에 있는 [systemd 서비스 파일](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service)을 사용하세요. 이 파일을 `~/.config/systemd/user/`에 복사하고 서비스를 활성화합니다.
+그래픽 세션과 함께 RoamKey를 자동으로 시작하려면 소스에 있는 [systemd 서비스 파일](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)을 사용하세요. 이 파일을 `~/.config/systemd/user/`에 복사하고 서비스를 활성화합니다.
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

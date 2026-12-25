@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 지원하는 시스템을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey는 macOS, Windows, Linux에서 실행됩니다. macOS와 Windows에는 �
 | 파일 복사와 드래그 | 가능 | 새 기능, 테스트 필요 | 아직 안 됨 |
 | 여러 PC 배치 | 가능 | 가능 | 아직 테스트되지 않음 |
 
-클립보드 동기화는 한 번에 4 KiB까지의 일반 텍스트와 파일을 지원합니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다.
+클립보드 동기화는 한 번에 100 MiB까지의 일반 텍스트와 파일을 지원합니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다.
 
 ![가운데 Windows PC에 연결된 키보드와 마우스 하나로 Mac 노트북과 Linux PC까지 제어하는 모습. Linux가 포함된 여러 PC의 배치는 아직 테스트되지 않았습니다](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ RoamKey는 macOS, Windows, Linux에서 실행됩니다. macOS와 Windows에는 �
 - **Wayfire.** 최신 버전의 [Wayfire](https://github.com/WayfireWM/wayfire)를 사용하고(10월 23일보다 새로워야 합니다) Wayfire 설정의 플러그인 목록에 `shortcuts-inhibit`을 추가하세요. 그러지 않으면 입력 읽기가 동작하지 않습니다.
 - **Windows.** 실제 마우스가 연결되어 있지 않은 Windows 시스템에 입력을 보내면 마우스 커서가 보이지 않습니다.
 - **PC 배치.** 캔버스, 여러 PC 건너가기, 바탕화면 타일은 Linux에서 아직 테스트되지 않았으며 설명과 다르게 동작할 수 있습니다. 배치의 다른 제한 사항은 [PC 배치하기](/docs/arranging-computers/#limits)에 있습니다.
+- **긴 텍스트.** 몇 킬로바이트보다 긴 텍스트를 복사하는 것은 새 기능입니다. 지금까지는 macOS에서만 테스트되었고 Windows나 Linux에서는 아직 테스트되지 않았으며, Linux에서는 몇 가지 제한이 더 있습니다. [긴 텍스트](/docs/clipboard-sync/#long-text)를 참고하세요.
 - **파일.** 파일 복사와 드래그의 제한 사항은 [파일 복사와 드래그](/docs/copying-files/)에 있습니다.
 
 ## 휴대폰과 태블릿

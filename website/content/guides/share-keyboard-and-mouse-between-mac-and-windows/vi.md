@@ -1,16 +1,16 @@
 ---
 title: "Cách dùng chung một bàn phím và chuột giữa Mac và PC Windows"
-description: "Từng bước, từ lúc tải về đến lần chuyển đầu tiên. Cài RoamKey trên Mac và PC Windows, chọn máy tính chính, bấm Cho phép rồi chuyển sang."
+description: "Từng bước, từ lúc tải về đến lần chuyển đầu tiên. Cài RoamKey trên Mac và PC Windows, chọn máy tính chính, kéo máy kia vào rồi chuyển sang."
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Cài RoamKey trên cả hai máy tính và mở nó trên cả hai. Trên máy có bàn phím và chuột, bấm **Đặt làm máy tính chính**. Khi máy tính kia xuất hiện, bấm **Cho phép**. Sau đó đẩy con trỏ qua cạnh màn hình: nó tiếp tục trên máy tính kia, và bàn phím đi theo. RoamKey miễn phí.
+Cài RoamKey trên cả hai máy tính và mở nó trên cả hai. Trên máy có bàn phím và chuột, bấm **Đặt làm máy tính chính**. Khi máy tính kia xuất hiện, hãy kéo nó vào phần sắp xếp. Sau đó đẩy con trỏ qua cạnh màn hình: nó tiếp tục trên máy tính kia, và bàn phím đi theo. RoamKey miễn phí.
 
 ![Con trỏ di chuyển từ một chiếc Mac sang một máy tính Windows, văn bản được gõ ở đó bằng cùng một bàn phím, rồi con trỏ quay trở lại](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Cả hai máy tính giờ hiện cùng một cửa sổ nhỏ: tên máy tính, 
 
 Máy tính chính là máy tính có bàn phím và chuột. Mac hay PC Windows đều có thể làm máy tính chính. Hãy bấm **Đặt làm máy tính chính** trên máy đó. Cửa sổ của nó lớn ra và bắt đầu tìm các máy tính ở gần.
 
-## Bước 4: Cho phép máy tính kia
+## Bước 4: Kéo máy tính kia vào
 
-Máy tính kia xuất hiện trong cửa sổ máy tính chính ở mục **Tìm thấy máy tính mới**. Bạn không phải nhập địa chỉ. Hãy bấm **Cho phép**. Máy tính chính kết nối với nó và đặt ô của nó lên khung sắp xếp cạnh ô của máy tính chính. Từ đó nó tự kết nối, và bạn không bị hỏi lại.
+Máy tính kia xuất hiện trong cửa sổ máy tính chính dưới dạng một thẻ ở mục **Máy tính đang chờ được thêm**. Bạn không phải nhập địa chỉ. Hãy kéo thẻ vào phần sắp xếp ở phía trên và thả ở phía của máy tính chính mà máy tính kia đang đứng trên bàn của bạn. Máy tính chính kết nối với nó và đặt ô của nó ở đó. Từ đó nó tự kết nối, và bạn không bị hỏi lại.
 
-![Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
+![Bấm “Đặt làm máy tính chính”, rồi kéo thẻ của hai máy tính vào phần sắp xếp; hai máy đó trở thành các ô đã kết nối](/media/setup.en.webp)
 
-Chỉ cho phép những máy tính bạn nhận ra. Một máy tính bạn cho phép nhận thao tác bàn phím và chuột của bạn và chia sẻ bảng nhớ tạm và tệp với máy tính chính.
+Chỉ thêm những máy tính bạn nhận ra. Một máy tính bạn thêm sẽ nhận thao tác bàn phím và chuột của bạn và chia sẻ bảng nhớ tạm và tệp với máy tính chính.
 
-## Bước 5: Đặt ô vào đúng phía
+## Bước 5: Kiểm tra phía
 
-Máy tính đầu tiên bạn cho phép được đặt ở bên phải máy tính chính. Nếu máy tính kia đứng ở bên trái bàn của bạn, hãy kéo ô của nó sang bên trái ô máy tính chính rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Thay đổi có hiệu lực ngay và được lưu.
+Nếu ô không nằm ở phía mà máy tính kia đang đứng, hãy kéo nó sang đúng phía của ô máy tính chính rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Thay đổi có hiệu lực ngay và được lưu.
 
 ![Kéo ô của một máy tính sang phía khác trên khung sắp xếp; đường viền nét đứt cho thấy vị trí nó sẽ nằm](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Nếu con trỏ cứ ở lại máy tính kia, hãy nhấn phím tắt nhả. M�
 
 - **Command và Control.** Nếu Mac là máy tính chính, bạn có thể bật **Dùng Command làm Control** cho PC Windows. Khi đó Command+C, V, A và Z đến Windows thành Ctrl+C, V, A và Z. Phím Control vẫn hoạt động như Control. Trên ô của PC Windows, hãy mở menu và chọn **Chi tiết…** để tìm công tắc. Mặc định nó tắt.
 - **Con trỏ vô hình trên Windows.** Nếu PC Windows không có chuột thật nào được gắn, con trỏ ở đó vô hình khi một máy tính khác điều khiển nó. Đây là vấn đề đã biết.
-- **Sao chép và dán.** Văn bản bạn sao chép trên một máy tính có thể được dán trên máy kia, tối đa 4 KiB mỗi lần sao chép. Xem [Sao chép và dán giữa các máy tính](/guides/copy-and-paste-between-computers/).
-- **Tệp.** Hãy sao chép tệp trong Finder và dán trong File Explorer bằng Ctrl+V, hoặc ngược lại bằng Command+V. Việc sao chép tệp đến và đi từ Windows còn mới và cần được thử nghiệm thêm. Xem [Sao chép tệp](/docs/copying-files/).
+- **Sao chép và dán.** Văn bản bạn sao chép trên một máy tính có thể được dán trên máy kia, tối đa 100 MiB mỗi lần sao chép. Việc sao chép văn bản dài còn mới và chưa được kiểm tra trên Windows. Xem [Sao chép và dán giữa các máy tính](/guides/copy-and-paste-between-computers/).
+- **Tệp.** Hãy sao chép tệp trong Finder và dán trong File Explorer bằng Ctrl+V, hoặc ngược lại bằng Command+V. Máy Mac nhận chúng ở chế độ nền, nên bạn có thể tiếp tục làm việc khác. Việc sao chép tệp đến và đi từ Windows còn mới và cần được thử nghiệm thêm. Xem [Sao chép tệp](/docs/copying-files/).
 
 ## Nếu máy tính kia không xuất hiện
 

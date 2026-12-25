@@ -37,7 +37,7 @@ Bahasa Arab ditampilkan dari kanan ke kiri. Kanvas susunan tidak dicerminkan: ko
 
 Halaman situs ini tersedia dalam ke-18 bahasa, masing-masing di alamatnya sendiri. Situs tidak mengarahkan Anda ke bahasa lain secara otomatis. Jika Anda membuka halaman berbahasa Inggris dan browser Anda lebih memilih salah satu bahasa lain, sebuah pemberitahuan kecil menyatakan bahwa halaman tersedia dalam bahasa Anda dan menautkannya. Anda dapat menutup pemberitahuan itu, dan browser Anda mengingatnya. Menu bahasa di bagian atas setiap halaman berganti kapan saja.
 
-Artikel terjemahan dimaksudkan memakai kata yang sama dengan antarmuka. Tombol yang bernama **Allow** di aplikasi berbahasa Inggris seharusnya, di artikel bahasa Jerman, memakai nama yang dimilikinya di aplikasi bahasa Jerman.
+Artikel terjemahan dimaksudkan memakai kata yang sama dengan antarmuka. Tombol yang bernama **Discover** di aplikasi berbahasa Inggris seharusnya, di artikel bahasa Jerman, memakai nama yang dimilikinya di aplikasi bahasa Jerman.
 
 ## Cara terjemahan dibuat
 

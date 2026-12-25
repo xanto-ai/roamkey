@@ -5,9 +5,9 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sulla disposizione dei computer, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 4
-guide: [arranging-computers]
+guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
@@ -23,16 +23,18 @@ Il riquadro del computer principale stesso è contrassegnato con **Computer prin
 
 I riquadri stanno su una griglia di celle uguali, una per computer. Non c’è un limite al numero di computer che puoi disporre.
 
-Un computer che consenti prende la cella libera più vicina al computer principale che tocca un computer già presente nell’area di disposizione. I computer consentiti uno dopo l’altro finiscono quindi nell’ordine in cui premi **Consenti**. I primi quattro finiscono a destra, poi a sinistra, poi sotto, poi sopra il computer principale. I successivi riempiono gli angoli e l’anello più esterno successivo.
+Un computer che trascini finisce dove rilasci la sua scheda. Un computer che aggiungi con **Aggiungi** nel menu della sua scheda prende la cella libera più vicina al computer principale che tocca un computer già presente nell’area di disposizione. I computer aggiunti in questo modo uno dopo l’altro finiscono quindi nell’ordine in cui li aggiungi. I primi quattro finiscono a destra, poi a sinistra, poi sotto, poi sopra il computer principale. I successivi riempiono gli angoli e l’anello più esterno successivo.
 
 ![Una disposizione cresce da tre computer in fila a cinque e poi a nove intorno al computer principale, e il puntatore li visita attraversando i bordi che condividono](/media/grid-nine.webp)
 
 ## Spostare un riquadro
 
-- Trascina un riquadro (anche quello del computer principale) e rilascia. Un contorno tratteggiato mostra dove andrà a finire. Rilascialo su un altro riquadro e i due si scambiano di posto. Rilascialo nello spazio vuoto e finisce nel punto più vicino che tocca un altro computer.
+- Trascina un riquadro (anche quello del computer principale) e rilascia. Un contorno tratteggiato mostra dove andrà a finire. Rilascialo al centro di un altro riquadro e i due si scambiano di posto. Rilascialo tra due riquadri vicini, affiancati o uno sopra l’altro, vicino al bordo che condividono, e si inserisce tra i due: i riquadri di un lato si spostano di una cella verso l’esterno e tutto mantiene il proprio ordine. Rilascialo nello spazio vuoto e finisce nel punto più vicino che tocca un altro computer.
 - Oppure seleziona un riquadro e premi un tasto freccia, oppure apri il menu del riquadro e scegli **Sposta a sinistra**, **Sposta a destra**, **Sposta in alto** o **Sposta in basso**. Il riquadro si sposta di una cella, o si scambia con il computer in quella cella. Se quella cella non può essere usata, il riquadro va nel posto utilizzabile più vicino in quella direzione. Se non ce n’è nessuno, vedi “Non c’è spazio su quel lato”.
 - I computer restano sempre in un unico blocco connesso. Quando uno spostamento lascerebbe un computer da solo, viene riportato contro gli altri. Il contorno tratteggiato mostra il punto finale.
 - La nuova disposizione ha effetto subito sul puntatore e viene salvata automaticamente. Resta uguale dopo un riavvio e quando un computer va offline e torna.
+
+![Un riquadro viene trascinato tra due computer, e i riquadri di un lato gli fanno spazio](/media/window-insert.en.webp)
 
 ## Spostare il puntatore tra i computer
 
@@ -50,7 +52,7 @@ Se un computer lungo il percorso è offline, il puntatore lo supera in linea ret
 
 - **Identifica** fa mostrare a quel computer il proprio nome sul suo schermo per qualche secondo. È offerto solo per i computer con una versione che ha questa funzione.
 - **Dettagli…** apre le **Impostazioni** con la riga di quel computer espansa.
-- **Rimuovi** chiede conferma, poi toglie il computer dall’area di disposizione e ritira il tuo **Consenti**. Il computer torna alla sua schermata iniziale, e gli altri chiudono il vuoto. Non torna da solo: dopo il prossimo **Cerca** compare di nuovo sotto **Nuovi computer trovati**, e devi premere di nuovo **Consenti**. Viene poi collocato da capo, non nella sua vecchia cella. Il computer principale non può essere rimosso, e nemmeno un computer che hai aggiunto tramite indirizzo IP (eliminalo nelle **Impostazioni**).
+- **Rimuovi** chiede conferma, poi toglie il computer dall’area di disposizione; non è più aggiunto su questo computer principale. Il computer torna alla sua schermata iniziale, e gli altri chiudono il vuoto. Non torna da solo: dopo il prossimo **Cerca** compare di nuovo sotto **Computer in attesa di essere aggiunti**, e devi aggiungerlo di nuovo. Viene poi collocato da capo, non nella sua vecchia cella. Il computer principale non può essere rimosso, e nemmeno un computer che hai aggiunto tramite indirizzo IP (eliminalo nelle **Impostazioni**).
 
 ![Il menu aperto di un riquadro con i quattro spostamenti, “Identifica”, “Dettagli” e “Rimuovi”](/media/window-menu.en.webp)
 
@@ -62,7 +64,7 @@ L’opzione **Posizione** di una connessione (nelle **Impostazioni** e sulla rig
 
 Un riquadro può mostrare due cose, che viaggiano in modo diverso.
 
-- **Lo sfondo nitido.** Ogni computer crea una versione ridotta del proprio sfondo, di al massimo 640 pixel sul lato più lungo. Il computer principale la ottiene tramite la connessione cifrata, e solo da un computer a cui è connesso in quel momento. Non viene mai inserita nell’annuncio sulla rete locale e non viene mai offerta a un computer che aspetta ancora il tuo **Consenti** né a nessun altro computer. Viene tenuta solo in memoria, non su disco né nel registro. Il file dello sfondo in sé non lascia mai il computer. Il computer principale la ottiene quando un computer si connette e quando cambiano i suoi colori, e la richiede di nuovo ogni 30 secondi; senza nessuna finestra aperta non ottiene nulla. Servono questa versione su entrambi i computer: con una versione più vecchia il riquadro mantiene i blocchi di colore.
+- **Lo sfondo nitido.** Ogni computer crea una versione ridotta del proprio sfondo, di al massimo 640 pixel sul lato più lungo. Il computer principale la ottiene tramite la connessione cifrata, e solo da un computer a cui è connesso in quel momento. Non viene mai inserita nell’annuncio sulla rete locale e non viene mai offerta a un computer ancora in attesa di essere aggiunto né a nessun altro computer. Viene tenuta solo in memoria, non su disco né nel registro. Il file dello sfondo in sé non lascia mai il computer. Il computer principale la ottiene quando un computer si connette e quando cambiano i suoi colori, e la richiede di nuovo ogni 30 secondi; senza nessuna finestra aperta non ottiene nulla. Servono questa versione su entrambi i computer: con una versione più vecchia il riquadro mantiene i blocchi di colore.
 - **I blocchi di colore.** Ogni computer calcola anche 40 blocchi di colore (8 in orizzontale, 5 in verticale; ognuno è il colore medio della sua parte di sfondo) e li inserisce nel proprio annuncio sulla rete locale. Solo questi 40 colori sono pubblici. Nulla in 40 blocchi può essere letto come testo o come un volto, ma qualsiasi altro dispositivo sulla stessa rete può vederli.
 
 Finché la versione nitida non è arrivata, il riquadro mostra una versione sfocata fatta con i 40 blocchi di colore. Quando non è disponibile nessuno sfondo, il riquadro ha un colore tutto suo che non cambia mai per quel computer.
@@ -72,6 +74,15 @@ Quando uno sfondo ha una versione chiara e una scura, il riquadro mostra quella 
 Uno sfondo non può essere letto se è un colore tinta unita, uno sfondo video o uno di pochi formati di file. Non viene letto nemmeno quando il file si trova in un posto che farebbe chiedere un permesso a macOS: dischi esterni o di rete, le cartelle Scrivania, Documenti o Download e iCloud. RoamKey non legge da lì, così non compare nessuna richiesta di permesso. Il riquadro mostra un colore tutto suo finché non sposti il file altrove.
 
 Nell’interfaccia non c’è un interruttore per questo. La variabile d’ambiente `ROAMKEY_NO_WALLPAPER`, pensata per i test, fa comportare un computer come se non avesse uno sfondo leggibile: non invia nessuna delle due forme.
+
+## Digitare con una connessione scadente
+
+Mentre controlli un altro computer, ogni pressione di tasto e ogni clic viene numerato e ripetuto finché quel computer non lo conferma. Una breve interruzione della rete quindi non fa perdere né raddoppiare un tasto: ciò che hai digitato viene eseguito in ordine, appena il collegamento si ristabilisce.
+
+- Se la connessione resta interrotta per più di 5 secondi, il mouse e la tastiera tornano al computer principale. Una notifica dice quante pressioni di tasti non sono arrivate e a quale computer, mai quali tasti. Non vengono digitate da sole più tardi, perché a quel punto potresti già lavorare altrove. Guarda cosa c’è su quel computer e digita di nuovo ciò che manca.
+- La scorciatoia che riporta indietro il mouse funziona sempre, anche mentre la connessione è interrotta.
+- Entrambi i computer hanno bisogno di una versione con questa funzione. Con una versione più vecchia da una delle due parti, i tasti si comportano come prima.
+- È stato testato tra Mac, non ancora su un vero computer Windows o Linux.
 
 ## Limiti
 

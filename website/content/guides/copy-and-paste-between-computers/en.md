@@ -1,16 +1,16 @@
 ---
 title: How to copy and paste between two computers with RoamKey
-description: What RoamKey's clipboard sync does, where its limits are (plain text up to 4 KiB, files on macOS and Windows), and how to turn it off for one computer.
+description: What RoamKey's clipboard sync does, where its limits are (plain text up to 100 MiB, files on macOS and Windows), and how to turn it off for one computer.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Copy text on one computer, move the pointer to another and paste: RoamKey sends the text along. It handles plain text up to 4 KiB per copy, and on macOS and Windows also files and folders. Sharing is on for new connections, and every direction has its own switch for every computer, so you can turn it off.
+Copy text on one computer, move the pointer to another and paste: RoamKey sends the text along. It handles plain text up to 100 MiB per copy, and on macOS and Windows also files and folders. Sharing is on for new connections, and every direction has its own switch for every computer, so you can turn it off.
 
 ## Copy text
 
@@ -22,7 +22,7 @@ Copy text on one computer, move the pointer to another and paste: RoamKey sends 
 
 It works in both directions, and between different systems. It also works with a computer that is not next to the host. Between two controlled computers, the text passes through the host.
 
-Sharing starts when a computer connects. You do not have to move the pointer onto it first. One detail: text you copied before you clicked **Allow** for a computer is not sent afterwards. Copy it again.
+Sharing starts when a computer connects. You do not have to move the pointer onto it first. One detail: text you copied before you added a computer is not sent afterwards. Copy it again.
 
 ## Copy files on macOS and Windows
 
@@ -34,16 +34,20 @@ Copying only announces the list of files. The files themselves are sent, encrypt
 
 ![Two files copied on one Mac appear in a folder on another Mac after pasting](/media/files.en.webp)
 
-- If a download takes longer than 15 seconds on macOS, RoamKey does not paste by itself. It shows a notification, and you press Command+V again.
-- A download over 50 MB shows a notification when it starts.
+- On a Mac, paste once in a Finder window or on the desktop and carry on with something else. The files appear in that folder when they are complete. The first time, macOS asks whether RoamKey may control Finder.
+- In any other app on a Mac, RoamKey does not paste by itself if the download takes longer than 15 seconds. It tells you when the files are ready, and you press Command+V again.
+- On a Mac, a small window in the top right corner shows what is arriving, with a button to cancel. On Windows, a download over 50 MB shows a notice when it starts.
 - Only the plain paste shortcut is handled this way. Paste from a menu behaves as usual.
+
+![The small window in the corner of a Mac: one transfer in progress with its progress bar, and one that is complete](/media/window-transfer.en.webp)
 
 Copying files to and from Windows is new and needs more testing. Linux does not support copying files yet. The details are in [Copying files](/docs/copying-files/).
 
 ## The limits
 
 - **Plain text only.** Formatting is not kept. Images are not synced, and neither is rich text.
-- **Up to 4 KiB per copy.** The limit counts bytes in UTF-8, not characters, and a small part is used by RoamKey itself. An English letter takes one byte and most Chinese characters take three, so the limit is reached sooner in some languages. Longer text is not sent. It stays on the clipboard of the computer where you copied it.
+- **Up to 100 MiB per copy.** The limit counts bytes in UTF-8, not characters: an English letter takes one byte and most Chinese characters take three. Longer text is not sent, and a notification says so. It stays on the clipboard of the computer where you copied it.
+- **Long text needs a little more.** Copying text longer than a few kilobytes is new and has been tested on macOS only, not yet on Windows or Linux. Both computers need a version with long-text support, and the TCP port of RoamKey has to be open. On Linux it has some limits of its own. See [Long text](/docs/clipboard-sync/#long-text).
 - **The other computer must be connected.** A copy made on a controlled computer while the host is not connected is not kept for later.
 - **Very quick copies.** RoamKey looks at the clipboard at short intervals. Two copies made almost at the same moment may arrive as one.
 

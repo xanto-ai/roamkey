@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta guía junto al logotipo de RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Elige un equipo como principal y haz clic en **Permitir** para cada uno de los demás. Cada equipo se convierte en una ficha de una cuadrícula en la ventana del equipo principal, y arrastras las fichas hasta que coincidan con tu mesa. El puntero cruza por donde dos fichas comparten un borde y puede cruzar varios equipos seguidos. No hay límite de equipos.
+Elige un equipo como principal y arrastra cada uno de los demás a la disposición. Cada equipo se convierte en una ficha de una cuadrícula, y colocas las fichas de modo que coincidan con tu mesa. El puntero cruza por donde dos fichas comparten un borde y puede cruzar varios equipos seguidos. No hay límite de equipos.
 
 ## Añade los equipos
 
 1. Abre RoamKey en todos los equipos.
 2. En el equipo con el teclado y el ratón, haz clic en **Usar como equipo principal**.
-3. Los demás aparecen en **Equipos nuevos encontrados**. Haz clic en **Permitir** en cada uno que reconozcas.
+3. Los demás aparecen como tarjetas en **Equipos pendientes de añadir**. Arrastra a la disposición cada uno que reconozcas y suéltalo en el lugar que ocupa en tu mesa. Un contorno discontinuo muestra dónde quedará; también puede ser entre dos equipos.
 
-Cada equipo que permites recibe la celda libre más cercana al equipo principal. El primero queda a la derecha del equipo principal, el segundo a la izquierda, el tercero debajo y el cuarto encima. Los siguientes ocupan las esquinas y después el siguiente anillo. Así, el orden en que haces clic en **Permitir** decide la primera disposición, y después puedes cambiarla.
+Si eliges **Añadir** en el menú de una tarjeta, el equipo recibe la celda libre más cercana al equipo principal. El primero que añades así queda a la derecha del equipo principal, el segundo a la izquierda, el tercero debajo y el cuarto encima. Los siguientes ocupan las esquinas y después el siguiente anillo. Puedes cambiar la disposición en cualquier momento.
 
 ![Una disposición crece de tres equipos en fila a cinco y luego a nueve alrededor del equipo principal, y el puntero los visita cruzando los bordes que comparten](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Los equipos también pueden estar encima y debajo. Un portátil que está bajo u
 ## Mover una ficha
 
 - Arrastra una ficha y suéltala. Un contorno discontinuo muestra dónde quedará. Esto también vale para la ficha del equipo principal.
-- Suelta una ficha sobre otra y las dos intercambian su lugar.
+- Suelta una ficha en el centro de otra y las dos intercambian su lugar.
+- Suelta una ficha entre otras dos, cerca del borde que comparten, y se coloca entre ellas. Las fichas de un lado le hacen sitio.
 - O selecciona una ficha y presiona una tecla de flecha, o abre el menú de la ficha y elige **Mover a la izquierda**, **Mover a la derecha**, **Subir** o **Bajar**. Cuando no hay sitio libre en esa dirección, RoamKey dice «No hay espacio en ese lado».
 - Con muchas fichas, **Ajustar a la ventana** cambia la escala del lienzo.
+
+![Una ficha se arrastra entre dos equipos, y las fichas de un lado le hacen sitio](/media/window-insert.en.webp)
 
 La nueva disposición surte efecto al instante y se guarda. Sigue ahí después de reiniciar y después de que un equipo se desconecte y vuelva.
 
@@ -82,7 +85,7 @@ Los archivos se pueden copiar y pegar entre Mac y equipos con Windows de la mism
 Para trabajar con el teclado y el ratón de otro equipo, haz clic en **Convertir este equipo en el principal** en su ventana de RoamKey.
 
 - La disposición se conserva. Todos los equipos mantienen sus posiciones relativas.
-- Los demás equipos siguen solos al nuevo equipo principal y no tienes que hacer clic de nuevo en **Permitir** para ellos. Un equipo que tiene activado **Preguntar antes de unirse a un equipo principal** pregunta primero, y un equipo en el que pulsaste **Desconectar** no lo sigue.
-- Si el equipo principal anterior está sin conexión, el botón está desactivado. Haz clic en **Desconectar** y después en **Usar como equipo principal**. Es un nuevo comienzo y hay que volver a permitir los demás equipos.
+- Los demás equipos siguen solos al nuevo equipo principal y no tienes que añadirlos de nuevo. Un equipo que tiene activado **Preguntar antes de unirse a un equipo principal** pregunta primero, y un equipo en el que pulsaste **Desconectar** no lo sigue.
+- Si el equipo principal anterior está sin conexión, el botón está desactivado. Haz clic en **Desconectar** y después en **Usar como equipo principal**. Es un nuevo comienzo y hay que volver a añadir los demás equipos.
 
 Los detalles y los mensajes que puedes ver están en [Cambiar el equipo principal](/docs/changing-the-host/).

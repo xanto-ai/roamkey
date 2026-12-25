@@ -1,16 +1,16 @@
 ---
 title: Jak współdzielić jedną klawiaturę i mysz między Makiem a komputerem z Windows
-description: Krok po kroku, od pobrania do pierwszego przejścia. Zainstaluj RoamKey na Macu i komputerze z Windows, wybierz komputer główny, kliknij Zezwól i przejdź na drugi komputer.
+description: Krok po kroku, od pobrania do pierwszego przejścia. Zainstaluj RoamKey na Macu i komputerze z Windows, wybierz komputer główny, przeciągnij drugi do układu i przejdź na niego.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Zainstaluj RoamKey na obu komputerach i otwórz go na obu. Na tym, do którego podłączono klawiaturę i mysz, kliknij **Ustaw jako komputer główny**. Gdy drugi komputer się pojawi, kliknij **Zezwól**. Potem przesuń wskaźnik za krawędź ekranu: kontynuuje on na drugim komputerze, a klawiatura idzie za nim. RoamKey jest darmowy.
+Zainstaluj RoamKey na obu komputerach i otwórz go na obu. Na tym, do którego podłączono klawiaturę i mysz, kliknij **Ustaw jako komputer główny**. Gdy drugi komputer się pojawi, przeciągnij go do układu. Potem przesuń wskaźnik za krawędź ekranu: kontynuuje on na drugim komputerze, a klawiatura idzie za nim. RoamKey jest darmowy.
 
 ![Wskaźnik przechodzi z komputera Mac na komputer z Windows, tam wpisywany jest tekst na tej samej klawiaturze, a potem wskaźnik wraca](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Oba komputery pokazują teraz to samo małe okno: nazwę komputera, jego adres w
 
 Komputer główny to komputer z klawiaturą i myszą. Może nim być zarówno Mac, jak i komputer z Windows. Kliknij **Ustaw jako komputer główny** na tym, który ma nim być. Jego okno się powiększa i zaczyna szukać komputerów w pobliżu.
 
-## Krok 4: Zezwól drugiemu komputerowi
+## Krok 4: Przeciągnij drugi komputer do układu
 
-Drugi komputer pojawia się w oknie komputera głównego w sekcji **Znaleziono nowe komputery**. Nie wpisujesz żadnego adresu. Kliknij **Zezwól**. Komputer główny łączy się z nim i umieszcza jego kafelek na planszy obok kafelka komputera głównego. Od tej pory łączy się sam i nie jesteś już pytany.
+Drugi komputer pojawia się w oknie komputera głównego jako karta w sekcji **Komputery czekające na dodanie**. Nie wpisujesz żadnego adresu. Przeciągnij kartę do układu powyżej i puść po tej stronie komputera głównego, po której ten komputer stoi na Twoim biurku. Komputer główny łączy się z nim i umieszcza tam jego kafelek. Od tej pory łączy się sam i nie jesteś już pytany.
 
-![Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
+![Kliknięcie „Ustaw jako komputer główny”, a potem przeciągnięcie kart dwóch komputerów do układu, gdzie stają się połączonymi kafelkami](/media/setup.en.webp)
 
-Zezwalaj tylko komputerom, które rozpoznajesz. Komputer, któremu zezwolisz, dostaje dane z Twojej klawiatury i myszy oraz współdzieli z komputerem głównym schowek i pliki.
+Dodawaj tylko komputery, które rozpoznajesz. Komputer, który dodasz, dostaje dane z Twojej klawiatury i myszy oraz współdzieli z komputerem głównym schowek i pliki.
 
-## Krok 5: Ustaw kafelek po właściwej stronie
+## Krok 5: Sprawdź stronę
 
-Pierwszy komputer, któremu zezwolisz, ląduje po prawej stronie komputera głównego. Jeśli drugi komputer stoi na Twoim biurku po lewej, przeciągnij jego kafelek na lewo od kafelka komputera głównego i puść. Linia przerywana pokazuje, gdzie wyląduje. Zmiana działa od razu i jest zapisywana.
+Jeśli kafelek nie jest po tej stronie, po której stoi drugi komputer, przeciągnij go na właściwą stronę kafelka komputera głównego i puść. Linia przerywana pokazuje, gdzie wyląduje. Zmiana działa od razu i jest zapisywana.
 
 ![Przeciąganie kafelka komputera na inną stronę planszy; przerywany obrys pokazuje, gdzie wyląduje](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Jeśli wskaźnik kiedykolwiek zostanie na drugim komputerze, naciśnij skrót zw
 
 - **Command i Control.** Jeśli komputerem głównym jest Mac, możesz włączyć **Używaj Command jako Control** dla komputera z Windows. Command+C, V, A i Z docierają wtedy do Windows jako Ctrl+C, V, A i Z. Klawisz Control nadal działa jako Control. Przełącznik znajdziesz, otwierając menu na kafelku komputera z Windows i wybierając **Szczegóły…**. Domyślnie jest wyłączony.
 - **Niewidoczny wskaźnik w Windows.** Jeśli do komputera z Windows nie jest podłączona prawdziwa mysz, wskaźnik jest tam niewidoczny, gdy steruje nim inny komputer. To znany problem.
-- **Kopiowanie i wklejanie.** Tekst skopiowany na jednym komputerze można wkleić na drugim, do 4 KiB na jedno skopiowanie. Zobacz [Kopiowanie i wklejanie między komputerami](/guides/copy-and-paste-between-computers/).
-- **Pliki.** Skopiuj pliki w Finderze i wklej je w Eksploratorze plików przez Ctrl+V albo odwrotnie przez Command+V. Kopiowanie plików do Windows i z niego jest nowe i wymaga dalszych testów. Zobacz [Kopiowanie plików](/docs/copying-files/).
+- **Kopiowanie i wklejanie.** Tekst skopiowany na jednym komputerze można wkleić na drugim, do 100 MiB na jedno skopiowanie. Kopiowanie długich tekstów jest nowe i nie zostało jeszcze przetestowane w Windows. Zobacz [Kopiowanie i wklejanie między komputerami](/guides/copy-and-paste-between-computers/).
+- **Pliki.** Skopiuj pliki w Finderze i wklej je w Eksploratorze plików przez Ctrl+V albo odwrotnie przez Command+V. Mac odbiera je w tle, więc możesz zająć się czymś innym. Kopiowanie plików do Windows i z niego jest nowe i wymaga dalszych testów. Zobacz [Kopiowanie plików](/docs/copying-files/).
 
 ## Jeśli drugi komputer się nie pojawia
 

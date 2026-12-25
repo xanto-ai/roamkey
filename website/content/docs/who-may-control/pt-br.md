@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre entrar em um computador principal, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ A tabela descreve o computador que seria controlado. Nas mensagens, NOME represe
 
 ## Perguntar antes de se conectar a um computador principal
 
-A chave **Perguntar antes de se conectar a um computador principal** está nas **Configurações**, no grupo Conexões de entrada. Ative-a se um computador nunca deve entrar em um computador principal novo sem a sua resposta.
+A chave **Perguntar antes de se conectar a um computador principal** está nas **Configurações**, no grupo Conexões de entrada. Ative-a se um computador nunca deve entrar em um computador principal novo sem a sua resposta. Enquanto você não responder, o computador não é mostrado na janela desse computador principal.
 
 ![A chave “Perguntar antes de se conectar a um computador principal” na janela “Configurações”, ativada](/media/window-ask-before.en.webp)
 

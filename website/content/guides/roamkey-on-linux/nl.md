@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Het programma komt in `~/.cargo/bin` terecht. De pakketnamen voor Debian en Ubun
 ## Na het bouwen
 
 - **Starten.** Voer `roamkey` uit. Het venster opent en de stappen zijn dezelfde als op de andere systemen: zie [Aan de slag](/docs/getting-started/).
-- **Firewall.** Voer `roamkey firewall` uit. Het voegt een regel toe voor de firewall die het herkent. RoamKey gebruikt UDP-poort 4252 tenzij je een andere hebt gekozen.
+- **Firewall.** RoamKey gebruikt UDP-poort 4252 tenzij je een andere hebt gekozen, en hetzelfde poortnummer via TCP voor lange tekst. Voer `sudo roamkey firewall` uit. Bij ufw of firewalld voegt het de regel zelf toe; bij nftables of iptables toont het alleen de opdracht en voer je die zelf uit. Het opent alleen UDP. Sta voor lange tekst ook zelf hetzelfde poortnummer via TCP toe.
 - **Starten bij het inloggen.** RoamKey registreert zichzelf om te starten als je inlogt, met een bestand in `~/.config/autostart/`. Een exemplaar dat draait vanuit de map `target` van een uitgecheckte broncode, wordt nooit geregistreerd.
 - **Zonder venster.** `roamkey daemon` laat RoamKey op de achtergrond draaien, bijvoorbeeld als systemd-gebruikersservice. Zie [Opdrachtregel](/docs/command-line/).
 - **Instellingen en logboeken.** Het configuratiebestand is `~/.config/roamkey/config.toml` en het logboek staat in `~/.local/state/roamkey/`. Zie [Configuratie](/docs/configuration/).
@@ -68,6 +68,7 @@ Het programma komt in `~/.cargo/bin` terecht. De pakketnamen voor Debian en Ubun
 ## Wat nog niet werkt
 
 - **Bestanden.** Een Linux-computer doet niet mee met het kopiëren of slepen van bestanden. Toetsenbord, muis en klembordtekst werken zoals gewoonlijk. In de instellingen van de andere computers kunnen **Bestanden verzenden** en **Bestanden ontvangen** niet worden gebruikt voor een Linux-computer: ze zijn grijs.
+- **Lange tekst, nog niet getest.** Het kopiëren van tekst die langer is dan een paar kilobyte, is nieuw en nog niet op Linux getest. Het heeft ook enkele beperkingen die alleen voor Linux gelden. Ze staan in [Klembordsynchronisatie](/docs/clipboard-sync/#long-text).
 - **Hoofdcomputer zijn onder X11.** Zie hierboven.
 - **Een pakket.** Er is nog geen Linux-pakket, en RoamKey werkt zichzelf niet bij. Om bij te werken stop je RoamKey, bouw je de nieuwe versie en installeer je hem over de oude heen. Gebruik op alle computers dezelfde versie.
 - **Sommige teksten in jouw taal.** Het bureaubladbestand bestaat alleen in het Engels, Duits en Vereenvoudigd Chinees.

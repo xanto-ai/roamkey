@@ -19,7 +19,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 | प्रोग्राम | कीमत और लाइसेंस | ऑपरेटिंग सिस्टम | अकाउंट या ख़ास हार्डवेयर | क्लिपबोर्ड और फ़ाइलें | एन्क्रिप्शन | सेटअप | मेंटेनेंस |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | मुफ़्त; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; X11 में सिर्फ़ कंट्रोल होने वाला) | कोई अकाउंट नहीं | हर कॉपी में 4 KiB तक टेक्स्ट; macOS और Windows पर फ़ाइलें; इमेज नहीं | हमेशा चालू | अपने आप मिलता है, फिर **अनुमति दें** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | मुफ़्त; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; X11 में सिर्फ़ कंट्रोल होने वाला) | कोई अकाउंट नहीं | हर कॉपी में 100 MiB तक टेक्स्ट; macOS और Windows पर फ़ाइलें; इमेज नहीं | हमेशा चालू | अपने आप मिलता है, फिर खींचकर जगह पर रखा जाता है | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | पेड, प्रोडक्ट और टियर के हिसाब से; Synergy 3 $49 से $69 तक, एक बार का भुगतान, अमेरिकी डॉलर में, जैसा 2026-12-24 को दिखा[^spurchase] | Windows, macOS, Linux[^sfeatures] | निजी लाइसेंस प्रोग्राम के पहली बार शुरू होने पर सक्रिय होता है[^spurchase]; Synergy 4 Dragon में अर्ली एक्सेस के दौरान कोई एक्टिवेशन नहीं[^sfeatures] | टेक्स्ट और इमेज; फ़ाइल ट्रांसफ़र सिर्फ़ Synergy 4 Dragon Plus और Max में[^sfeatures] | TLS टियर पर निर्भर है; Synergy 1 Basic और Synergy 3 Lite में नहीं[^sfeatures] | Synergy 3 और Synergy 4 Dragon में अपने आप खोज; Synergy 1 में IP पता[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | मुफ़्त; OpenSSL अपवाद के साथ GPL-2.0[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | सत्यापित नहीं | क्लिपबोर्ड शेयरिंग[^dreadme]; फ़ाइलें: सत्यापित नहीं | TLS, डिफ़ॉल्ट रूप से चालू[^dreadme] | क्लाइंट पर सर्वर का पता लिखा जाता है[^dconfig]; अपने आप खोज नहीं[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | मुफ़्त; OpenSSL छूट के साथ GNU GPL version 2[^illicense] | Windows 10 और 11, macOS 10.12 और नए, Linux, FreeBSD, OpenBSD[^ilreadme] | सत्यापित नहीं | क्लिपबोर्ड शेयरिंग, Wayland वाले Linux पर नहीं[^ilreadme] | सत्यापित नहीं | स्क्रीनें ग्रिड पर खींची जाती हैं; क्लाइंट पर सर्वर का पता[^ilreadme] | रिपॉज़िटरी 26 जुलाई 2026 को आर्काइव हुई[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 RoamKey हर डेस्क पर फ़िट नहीं बैठता, और इंस्टॉल करने से पहले यह जान लेना बेहतर है।
 
 - फ़ोन या टैबलेट के लिए कोई वर्शन नहीं है।
-- इमेज और रिच टेक्स्ट सिंक नहीं होते, और क्लिपबोर्ड टेक्स्ट हर कॉपी में 4 KiB पर रुक जाता है।
+- इमेज और रिच टेक्स्ट सिंक नहीं होते; क्लिपबोर्ड सादा टेक्स्ट और फ़ाइलें ले जाता है।
 - X11 में Linux कंप्यूटर कंट्रोल हो सकता है पर मुख्य कंप्यूटर नहीं बन सकता।
 - अभी कोई Linux पैकेज और Intel Mac के लिए इंस्टॉलर नहीं है; दोनों सोर्स से बिल्ड होते हैं।
 - Linux पर फ़ाइलें कॉपी करना अभी सपोर्ट नहीं है, और Windows पर वह नया है और उसे और टेस्टिंग चाहिए।
@@ -59,7 +59,7 @@ RoamKey हर डेस्क पर फ़िट नहीं बैठता,
 
 [OS सपोर्ट](/docs/os-support/) में पूरी सूची है। अगर यह विचार ही आपके लिए नया है, तो [सॉफ़्टवेयर KVM क्या है?](/guides/what-is-a-software-kvm/) से शुरू करें। RoamKey आज़माने के लिए [डाउनलोड पन्ने](/download/) पर जाएँ।
 
-[^rk]: संस्करण 0.19.0 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; रिलीज़ की तारीख़ रिलीज़ पेज पर है, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>।
+[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; रिलीज़ की तारीख़ रिलीज़ पेज पर है, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>।
 [^spurchase]: Synergy वेबसाइट, ख़रीद पेज, <https://symless.com/synergy/purchase>।
 [^sfeatures]: Synergy वेबसाइट, प्रोडक्ट और टियर के हिसाब से फ़ीचर, <https://symless.com/synergy/features>।
 [^sdownload]: Synergy वेबसाइट, डाउनलोड पेज, <https://symless.com/synergy/download>।

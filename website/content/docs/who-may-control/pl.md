@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o dołączaniu do komputera głównego obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Tabela opisuje komputer, który byłby sterowany. W komunikatach NAME oznacza na
 
 ## Pytaj przed dołączeniem do komputera głównego
 
-Przełącznik **Pytaj przed dołączeniem do komputera głównego** jest w **Ustawieniach**, w grupie Połączenia przychodzące. Włącz go, jeśli komputer nigdy nie ma dołączać do nowego komputera głównego bez Twojej odpowiedzi.
+Przełącznik **Pytaj przed dołączeniem do komputera głównego** jest w **Ustawieniach**, w grupie Połączenia przychodzące. Włącz go, jeśli komputer nigdy nie ma dołączać do nowego komputera głównego bez Twojej odpowiedzi. Dopóki nie odpowiesz, komputer nie jest pokazywany w oknie tamtego komputera głównego.
 
 ![Przełącznik „Pytaj przed dołączeniem do komputera głównego” w oknie Ustawień, włączony](/media/window-ask-before.en.webp)
 

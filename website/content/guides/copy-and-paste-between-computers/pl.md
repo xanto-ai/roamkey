@@ -1,16 +1,16 @@
 ---
 title: Jak kopiować i wklejać między dwoma komputerami w RoamKey
-description: Co robi synchronizacja schowka w RoamKey, jakie ma ograniczenia (zwykły tekst do 4 KiB, pliki na macOS i Windows) i jak ją wyłączyć dla jednego komputera.
+description: Co robi synchronizacja schowka w RoamKey, jakie ma ograniczenia (zwykły tekst do 100 MiB, pliki na macOS i Windows) i jak ją wyłączyć dla jednego komputera.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Skopiuj tekst na jednym komputerze, przesuń wskaźnik na drugi i wklej: RoamKey przesyła tekst razem z Tobą. Obsługuje zwykły tekst do 4 KiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery. Udostępnianie jest włączone dla nowych połączeń, a każdy kierunek ma osobny przełącznik dla każdego komputera, więc można je wyłączyć.
+Skopiuj tekst na jednym komputerze, przesuń wskaźnik na drugi i wklej: RoamKey przesyła tekst razem z Tobą. Obsługuje zwykły tekst do 100 MiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery. Udostępnianie jest włączone dla nowych połączeń, a każdy kierunek ma osobny przełącznik dla każdego komputera, więc można je wyłączyć.
 
 ## Kopiowanie tekstu
 
@@ -22,7 +22,7 @@ Skopiuj tekst na jednym komputerze, przesuń wskaźnik na drugi i wklej: RoamKey
 
 Działa w obu kierunkach i między różnymi systemami. Działa też z komputerem, który nie stoi obok komputera głównego. Między dwoma sterowanymi komputerami tekst przechodzi przez komputer główny.
 
-Udostępnianie zaczyna się, gdy komputer się połączy. Nie trzeba wcześniej przesuwać na niego wskaźnika. Jeden szczegół: tekst skopiowany, zanim kliknięto **Zezwól** dla komputera, nie jest wysyłany później. Skopiuj go ponownie.
+Udostępnianie zaczyna się, gdy komputer się połączy. Nie trzeba wcześniej przesuwać na niego wskaźnika. Jeden szczegół: tekst skopiowany, zanim dodano komputer, nie jest wysyłany później. Skopiuj go ponownie.
 
 ## Kopiowanie plików na macOS i Windows
 
@@ -34,16 +34,20 @@ Kopiowanie tylko ogłasza listę plików. Same pliki są wysyłane, w postaci za
 
 ![Dwa pliki skopiowane na jednym Macu pojawiają się po wklejeniu w folderze na innym Macu](/media/files.en.webp)
 
-- Jeśli pobieranie na macOS trwa dłużej niż 15 sekund, RoamKey nie wkleja sam. Pokazuje powiadomienie, a Ty ponownie naciskasz Command+V.
-- Pobieranie powyżej 50 MB pokazuje powiadomienie na początku.
+- Na Macu wklej raz w oknie Findera lub na biurku i zajmij się czymś innym. Pliki pojawią się w tym folderze, gdy będą kompletne. Za pierwszym razem macOS pyta, czy RoamKey może sterować Finderem.
+- W każdej innej aplikacji na Macu RoamKey nie wkleja sam, jeśli pobieranie trwa dłużej niż 15 sekund. Informuje, gdy pliki są gotowe, a Ty ponownie naciskasz Command+V.
+- Na Macu małe okno w prawym górnym rogu pokazuje, co przychodzi, i ma przycisk anulowania. W Windows pobieranie powyżej 50 MB pokazuje komunikat na początku.
 - W ten sposób obsługiwany jest tylko zwykły skrót wklejania. Wklejanie z menu działa jak zwykle.
+
+![Małe okno w rogu ekranu Maca: jedno przesyłanie w toku z paskiem postępu i jedno zakończone](/media/window-transfer.en.webp)
 
 Kopiowanie plików do Windows i z niego jest nowe i wymaga dalszych testów. Linux nie obsługuje jeszcze kopiowania plików. Szczegóły są w [Kopiowanie plików](/docs/copying-files/).
 
 ## Ograniczenia
 
 - **Tylko zwykły tekst.** Formatowanie nie jest zachowywane. Obrazy nie są synchronizowane, tekst sformatowany też nie.
-- **Do 4 KiB na jedno skopiowanie.** Limit liczy bajty w UTF-8, a nie znaki, a niewielką część zajmuje sam RoamKey. Angielska litera zajmuje jeden bajt, a większość znaków chińskich trzy, więc w niektórych językach limit osiąga się szybciej. Dłuższy tekst nie jest wysyłany. Zostaje w schowku komputera, na którym go skopiowano.
+- **Do 100 MiB na jedno skopiowanie.** Limit liczy bajty w UTF-8, a nie znaki: angielska litera zajmuje jeden bajt, a większość znaków chińskich trzy. Dłuższy tekst nie jest wysyłany, a powiadomienie o tym informuje. Zostaje w schowku komputera, na którym go skopiowano.
+- **Długie teksty wymagają trochę więcej.** Kopiowanie tekstu dłuższego niż kilka kilobajtów jest nowe i zostało przetestowane tylko na macOS, jeszcze nie w Windows ani na Linuksie. Oba komputery potrzebują wersji z obsługą długich tekstów, a port TCP RoamKey musi być otwarty. Na Linuksie jest kilka własnych ograniczeń. Zobacz [Długie teksty](/docs/clipboard-sync/#long-text).
 - **Drugi komputer musi być połączony.** Kopia zrobiona na sterowanym komputerze, gdy komputer główny nie jest połączony, nie jest zachowywana na później.
 - **Bardzo szybkie kopiowania.** RoamKey sprawdza schowek w krótkich odstępach. Dwa skopiowania wykonane niemal w tej samej chwili mogą dotrzeć jako jedno.
 

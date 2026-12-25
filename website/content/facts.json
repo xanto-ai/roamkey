@@ -1,6 +1,6 @@
 {
   "versionsSource": "roamkey/CHANGELOG.md (public versions) and website/src/data/release.json (the current one)",
-  "versions": ["0.19.0", "0.18.1", "0.18.0"],
+  "versions": ["0.19.2", "0.19.0", "0.18.1", "0.18.0"],
   "numbers": [
     {
       "id": "default-port",
@@ -10,15 +10,15 @@
     },
     {
       "id": "clipboard-text-limit",
-      "pattern": "\\b(?:text|clipboard|cop(?:y|ies|ied))\\b[^.]{0,80}?\\b(\\d+(?:\\.\\d+)?)\\s?(?:KiB|KB|kB|kilobytes?)\\b|\\b(\\d+(?:\\.\\d+)?)\\s?(?:KiB|KB|kB|kilobytes?)\\b[^.]{0,40}\\b(?:text|per copy|clipboard)\\b",
-      "value": "4",
-      "message": "clipboard sync covers plain text up to 4 KiB per copy"
+      "pattern": "\\b(?:text|clipboard)\\b(?:(?!\\bfiles?\\b)[^.]){0,80}?\\b(\\d+(?:\\.\\d+)?)\\s?(?:MiB|MB|megabytes?)\\b|\\b(\\d+(?:\\.\\d+)?)\\s?(?:MiB|MB|megabytes?)\\b(?:(?!\\bfiles?\\b)[^.]){0,40}\\b(?:text|per copy|clipboard)\\b",
+      "value": "100",
+      "message": "clipboard sync covers plain text up to 100 MiB per copy"
     },
     {
       "id": "clipboard-text-limit-bytes",
       "pattern": "\\b(?:text|clipboard)\\b[^.]{0,80}?\\b(?:up to|at most|limit\\w*|maximum|max|more than|longer than|larger than|over|exceed\\w*|under|below|within)\\b[^.\\d]{0,20}?(?<![\\d.,])(\\d+)\\s?bytes\\b|(?<![\\d.,])(\\d+)\\s?bytes\\b[^.]{0,40}\\b(?:of text|of plain text|per copy|clipboard)\\b",
-      "value": "4096",
-      "message": "clipboard sync covers plain text up to 4 KiB (4096 bytes) per copy"
+      "value": "104857600",
+      "message": "clipboard sync covers plain text up to 100 MiB (104857600 bytes) per copy"
     },
     {
       "id": "current-version",
@@ -78,9 +78,9 @@
     },
     {
       "id": "clipboard-text-limit-unit",
-      "pattern": "\\b(?:text|clipboard)\\b[^.]{0,80}?\\b\\d+(?:[.,]\\d+)*\\s?(?:MB|MiB|GB|GiB|megabytes?|gigabytes?)\\b|\\b\\d+(?:[.,]\\d+)*\\s?(?:MB|MiB|GB|GiB|megabytes?|gigabytes?)\\b[^.]{0,40}\\b(?:text|per copy|clipboard)\\b",
-      "unless": "\\b(?:not|no|never|cannot|without|except|neither|nor|files?|folders?|logs?)\\b|n't\\b",
-      "message": "clipboard sync covers plain text up to 4 KiB per copy, not megabytes"
+      "pattern": "\\b(?:text|clipboard|cop(?:y|ies|ied))\\b(?:(?!\\bfiles?\\b)[^.]){0,80}?\\b\\d+(?:[.,]\\d+)*\\s?(?:KiB|KB|kB|kilobytes?)\\b|\\b\\d+(?:[.,]\\d+)*\\s?(?:KiB|KB|kB|kilobytes?)\\b(?:(?!\\bfiles?\\b)[^.]){0,40}\\b(?:text|per copy|clipboard)\\b|\\b(?:text|clipboard)\\b(?:(?!\\bfiles?\\b)[^.]){0,80}?\\b\\d+(?:[.,]\\d+)*\\s?(?:GiB|GB|gigabytes?)\\b|\\b\\d+(?:[.,]\\d+)*\\s?(?:GiB|GB|gigabytes?)\\b(?:(?!\\bfiles?\\b)[^.]){0,40}\\b(?:text|per copy|clipboard)\\b",
+      "unless": "\\bmore than about 4 KB\\b|\\b(?:version|RoamKey) 0\\.(?:18|19)\\.[01]\\b",
+      "message": "clipboard sync covers plain text up to 100 MiB per copy, not kilobytes or gigabytes; the 4 KiB limit is that of versions before 0.19.2 (a sentence that names such a version passes)"
     },
     {
       "id": "linux-files",

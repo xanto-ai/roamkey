@@ -22,10 +22,10 @@ Synergy 是在电脑之间共享一套键盘和鼠标的商业程序。它作为
 | 价格与许可证 | 免费。GPL-3.0-or-later。没有付费档次，电脑台数没有上限。 | 付费。个人许可证是一次性付款[^purchase]。2026-12-24 向来自美国的访问者显示的价格，以美元计：Synergy 3 Lite $49，Plus $59，Max $69；Synergy 1 Basic $29，Pro $39[^purchase]。Synergy 4 Dragon 的价格：未核实。该页面按访问者所在的国家选择货币，所以各地区价格不同[^purchase]。档次决定电脑台数：Synergy 1 Basic 3 台，Pro 15 台；Synergy 3 Lite 3 台，Plus 5 台，Max 15 台；Synergy 4 Dragon Lite 2 台，Plus 5 台，Max 15 台[^features]。许可证：Synergy 声明，Synergy 1，以及 Synergy 3 和 Synergy 4 里的 Core，采用 GPL 2.0[^sdeskflow]；Deskflow wiki 在一份标注截至 2024 年 10 月仍然准确的列表里，把 Synergy 3 列为专有软件[^forks]。 |
 | 操作系统 | 有面向 Apple 芯片、macOS 15 或更高版本的 macOS 安装包，以及 64 位 Windows 10 或更高版本的安装包。Linux 需要从源码构建：GNOME 45 或更高版本、KDE Plasma 6.1 或更高版本，以及大多数基于 wlroots 的合成器。在 X11 下，Linux 电脑可以被控制，但不能控制其他电脑。 | Windows 10 及更高版本：Synergy 1 支持 x64 和 Arm，Synergy 3 和 Synergy 4 Dragon 支持 x64。三个产品都支持 Apple 芯片和 Intel 上的 macOS 12 及更高版本。Linux：Synergy 1 列出的范围最广，包括 Rocky 8 和 Ubuntu 22.04，支持 x64 和 Arm；Synergy 3 列出 deb、rpm、Arch 和 Flatpak，支持 x64 和 Arm；Synergy 4 Dragon 列出 Debian 13、Fedora 43 及更高版本、Ubuntu 26.04 和 Arch，支持 x64[^features]。三个产品在 Wayland 和 X11 上都能用[^sdeskflow]。购买页面还提到了 Raspberry Pi OS[^purchase]。 |
 | 账户或特殊硬件 | 不需要账户，也不需要许可证密钥。主控端就是接着键盘和鼠标的那台电脑，电脑都在同一个局域网里。 | 购买页面上的系统要求：电脑在同一个网络里，并且各有自己的屏幕。使用时不要求联网。个人许可证在程序第一次作为服务端或客户端启动时激活；对于离线网络，账户里提供离线序列号[^purchase]。Synergy 4 Dragon 处于抢先体验阶段，在此期间不需要激活[^features]。下载页面有一个登录入口，用来查看你拥有哪个产品[^sdownload]。运行程序是否必须登录：未核实。 |
-| 剪贴板与文件 | 纯文字，每次最多 4 KiB。macOS 和 Windows 上的文件和文件夹（Windows 上是新功能，需要更多测试；Linux 暂不支持）。图片和富文本不同步。 | 三个产品的每个档次都能复制粘贴文字和图片。文件传输：Synergy 1 和 Synergy 3 没有；Synergy 4 Dragon 只有 Plus 和 Max 档次有[^features]。 |
+| 剪贴板与文件 | 纯文字，每次最多 100 MiB。macOS 和 Windows 上的文件和文件夹（Windows 上是新功能，需要更多测试；Linux 暂不支持）。图片和富文本不同步。 | 三个产品的每个档次都能复制粘贴文字和图片。文件传输：Synergy 1 和 Synergy 3 没有；Synergy 4 Dragon 只有 Plus 和 Max 档次有[^features]。 |
 | 加密 | 始终开启：键盘和鼠标操作用 DTLS，文件用 TLS。每台电脑有自己的证书。 | 取决于产品和档次。TLS 在 Synergy 1 Pro、Synergy 3 Plus 和 Max，以及 Synergy 4 Dragon 的每个档次里，其中 Synergy 4 Dragon 默认开启。Synergy 1 Basic 和 Synergy 3 Lite 不含 TLS[^features]。 |
-| 设置 | 在每台电脑上打开漫键，在接着键盘和鼠标的那台上点**设为主控端**。其他电脑会自己被找到；对每台点**允许**，再拖动方块，摆成和你桌面一致的位置。 | Synergy 1 没有自动发现：你要输入 IP 地址。Synergy 3 和 Synergy 4 Dragon 会自动找到电脑[^features]。电脑是否在界面里通过拖动来排列：未核实。 |
-| 维护 | 0.19.0 版于 2026-12-22 发布，是第一个公开版本。漫键不会自动更新：新版本需要手动安装。 | 2026-12-24 的下载页面显示：Synergy 1 v1.22.5（2026 年 12 月 16 日）、Synergy 3 v3.9.1（2026 年 10 月 29 日）、Synergy 4 Dragon Beta v4.2.0（2026 年 12 月 21 日）[^sdownload]。Synergy 声明这三个产品都在开发，并持续获得新功能和修复[^sdeskflow]。 |
+| 设置 | 在每台电脑上打开漫键，在接着键盘和鼠标的那台上点**设为主控端**。其他电脑会自己被找到；把每台拖进排列里，放到它在你桌上的位置。 | Synergy 1 没有自动发现：你要输入 IP 地址。Synergy 3 和 Synergy 4 Dragon 会自动找到电脑[^features]。电脑是否在界面里通过拖动来排列：未核实。 |
+| 维护 | 0.19.2 版于 2026-12-25 发布。第一个公开版本是 0.19.0，于 2026-12-22 发布。漫键不会自动更新：新版本需要手动安装。 | 2026-12-24 的下载页面显示：Synergy 1 v1.22.5（2026 年 12 月 16 日）、Synergy 3 v3.9.1（2026 年 10 月 29 日）、Synergy 4 Dragon Beta v4.2.0（2026 年 12 月 21 日）[^sdownload]。Synergy 声明这三个产品都在开发，并持续获得新功能和修复[^sdeskflow]。 |
 
 ## Synergy 更合适的情况
 
@@ -44,15 +44,15 @@ Synergy 是在电脑之间共享一套键盘和鼠标的商业程序。它作为
 - **你不想要账户，也不想激活。** 漫键没有需要登录的账户，也没有需要激活的东西。Synergy 1 或 Synergy 3 的个人许可证在程序第一次启动时激活[^purchase]；Synergy 4 Dragon 在抢先体验期间不需要激活[^features]。
 - **软件由你的公司出钱。** 漫键对所有人只有一种许可证，没有单独的商业版。对于 Synergy，购买页面说，公司付款、报销、部署或管理 Synergy 时需要 Business 许可证；如果你用自己的钱购买，即使用 Synergy 来工作，个人许可证也是合适的[^purchase]。
 
-漫键也有在这里值得一提的限制。0.19.0 版是它的第一个公开版本，剪贴板文字每次最多 4 KiB，在 Linux 上还没有安装包，也还不能复制文件。完整列表见[系统支持](/docs/os-support/)。
+漫键也有在这里值得一提的限制。0.19.0 版是它的第一个公开版本，图片和富文本不同步，在 Linux 上还没有安装包，也还不能复制文件。完整列表见[系统支持](/docs/os-support/)。
 
 ## 如何切换
 
 1. 在每台共享键盘和鼠标的电脑上安装漫键。安装包在[下载页](/download/)上；细节见[安装](/docs/installation/)。
-2. 在每台电脑上打开漫键，在接着键盘和鼠标的那台上点**设为主控端**。对每台你认识的电脑点**允许**。每一步见[开始使用](/docs/getting-started/)。
+2. 在每台电脑上打开漫键，在接着键盘和鼠标的那台上点**设为主控端**。把每台你认识的电脑拖进排列里。每一步见[开始使用](/docs/getting-started/)。
 3. 拖动方块，直到它们和你的桌面一致。
 
-![漫键：点击“设为主控端”，再对找到的两台电脑点击“允许”，它们就变成已连接的方块](/media/setup.en.webp)
+![漫键：点击“设为主控端”，再把两台电脑的卡片拖进排列里，它们就变成已连接的方块](/media/setup.en.webp)
 
 漫键不需要许可证密钥和账户，所以没有别的要设置的。要与其他程序比较，见[软件 KVM 程序总览](/compare/software-kvm-overview/)。
 

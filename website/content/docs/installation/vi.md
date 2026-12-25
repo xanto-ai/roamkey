@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về cài đặt và nâng cấp, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Về các quyền:
 
 - Nếu Trợ năng đã bật nhưng Giám sát đầu vào vẫn báo “không được phép” sau khoảng mười giây, cửa sổ sẽ hiện nút **Khởi động lại RoamKey**. Chỉ cần Trợ năng là RoamKey đã hoạt động được.
 - Đóng cửa sổ sớm cũng không sao. Lần khởi chạy tiếp theo sẽ kiểm tra lại và hiện lại cửa sổ nếu vẫn còn thiếu quyền Trợ năng.
+- Lần đầu bạn dán trong Finder các tệp đã sao chép trên một máy tính khác, macOS còn hỏi có cho phép RoamKey điều khiển Finder hay không; xem [Sao chép và kéo tệp](/docs/copying-files/#copy-and-paste).
 - Bản dùng cho phát triển, không chạy từ một gói `.app`, sẽ yêu cầu bạn tự thoát và mở lại thay vì tự khởi động lại.
 
 Ứng dụng đã cài chạy như một ứng dụng trên thanh menu và không giữ biểu tượng hiển thị trong Dock. Hãy dùng mục trên thanh menu để mở cửa sổ RoamKey hoặc thoát RoamKey.
@@ -55,9 +56,9 @@ Chạy bộ cài mới hơn sẽ thay thế phiên bản đã cài và đóng Ro
 
 ## Linux
 
-RoamKey chưa được đóng gói trong kho phần mềm của các bản phân phối (Arch, Fedora, nixpkgs). Hãy dựng từ mã nguồn, hoặc dùng Nix flake, được mô tả trong [README của flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Các bước nằm trong [Dựng RoamKey từ mã nguồn](/docs/building-from-source/).
+RoamKey chưa được đóng gói trong kho phần mềm của các bản phân phối (Arch, Fedora, nixpkgs). Hãy dựng từ mã nguồn, hoặc dùng Nix flake, được mô tả trong [README của flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Các bước nằm trong [Dựng RoamKey từ mã nguồn](/docs/building-from-source/).
 
-Sau khi dựng xong, các lệnh tùy chọn dưới đây cài chương trình, biểu tượng ứng dụng, mục desktop entry và một quy tắc cho firewalld:
+Sau khi dựng xong, các lệnh tùy chọn dưới đây cài chương trình, biểu tượng ứng dụng, mục desktop entry và một quy tắc cho firewalld. Quy tắc này chỉ áp dụng cho UDP; để dùng văn bản dài, hãy tự cho phép thêm cùng số cổng đó qua TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Một máy tính đã được cấp quyền được tính là máy tính chín
 
 Giờ đây máy tính chính chủ động giữ kết nối tới mọi kết nối đang bật, kể cả những kết nối bạn đã thêm bằng tay. Trước đây, kết nối chỉ được tạo khi con trỏ lần đầu di chuyển sang phía đó. Vì vậy mỗi ô hiện đúng trạng thái đã kết nối hay ngoại tuyến. Máy tính không phải máy tính chính hoạt động như trước.
 
-Có thể quay lại phiên bản cũ hơn. Phiên bản cũ bỏ qua các khóa cấu hình mới và đọc tệp như bình thường, nhưng ngay khi nó lưu cấu hình thì các khóa đó bị mất. Nếu sau đó bạn nâng cấp lại, vai trò sẽ được tính lại từ nội dung, và các dấu vân tay đã ghi trên kết nối sẽ được học lại. Các khóa này được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Có thể quay lại phiên bản cũ hơn. Phiên bản cũ bỏ qua các khóa cấu hình mới và đọc tệp như bình thường, nhưng ngay khi nó lưu cấu hình thì các khóa đó bị mất. Nếu sau đó bạn nâng cấp lại, vai trò sẽ được tính lại từ nội dung, và các dấu vân tay đã ghi trên kết nối sẽ được học lại. Các khóa này được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Từ phiên bản chưa có khung sắp xếp
 
 Không phải thiết lập lại gì cả. Lần đầu một máy tính chính khởi động, RoamKey dựng phần sắp xếp từ những gì đang có: máy tính chính nằm ở giữa, và mỗi kết nối đi vào ô ở phía mà nó từng có (`position`). Nếu hai kết nối cùng một phía, kết nối thứ hai được đặt tự động. Phần sắp xếp được lưu ngay.
 
-Các kết nối đã có được tính là đã cho phép, nên chúng kết nối mà không cần **Cho phép**. Các máy tính bạn từng bỏ qua nhưng chưa cho phép sẽ được hỏi lại một lần, vì trước đây lựa chọn đó chỉ được giữ khi RoamKey còn chạy.
+Các kết nối đã có được tính là đã thêm, nên chúng kết nối mà không cần được kéo vào. Các máy tính bạn từng loại ra và chưa thêm sẽ được hỏi lại một lần, vì trước đây lựa chọn đó chỉ được giữ khi RoamKey còn chạy.
 
 RoamKey tiếp tục ghi `position` là phía cạnh máy tính chính, và giữ nguyên giá trị đó với máy tính không nằm cạnh máy tính chính. Nhờ vậy phiên bản chưa có khung sắp xếp vẫn tìm thấy các máy tính chạm vào máy tính chính ở đúng những phía chúng từng ở. Quay lại một phiên bản như vậy có những hệ quả sau:
 
 - Các máy tính không chạm vào máy tính chính không thể được đặt ở đó. Mỗi máy hiện ở phía mà lần cuối nó chạm vào máy tính chính, có thể chồng lên một máy khác, và chỉ một trong hai máy cùng một phía được bật.
 - Bảng `[arrangement]` và các khóa mới khác bị bỏ qua, và mất ngay khi phiên bản cũ lưu cấu hình. Khi bạn nâng cấp lại, phần sắp xếp được dựng lại từ `position` như trên, nên các máy tính ở xa hơn phải được di chuyển lại.
-- Nếu bạn quay lại một phiên bản đã có **Cho phép** và **Bỏ qua** nhưng chưa có khung sắp xếp, các máy tính bạn đã bỏ qua sẽ được hỏi lại sau khi khởi động lại. Các máy tính đi theo trong một lần đổi máy tính chính và chưa kết nối sẽ hiện “Đang chờ bạn cho phép”.
+- Nếu bạn quay lại một phiên bản hỏi về máy tính mới bằng **Cho phép** và **Bỏ qua** nhưng chưa có khung sắp xếp, các máy tính bạn đã chọn không thêm sẽ được hỏi lại sau khi khởi động lại. Các máy tính đi theo trong một lần đổi máy tính chính và chưa kết nối sẽ hiện “Đang chờ bạn cho phép” ở đó.
 
 ## Nâng cấp từ Mousehop
 

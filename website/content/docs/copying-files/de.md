@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über das Kopieren von Dateien neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ Kopieren Sie Dateien oder Ordner im Finder auf macOS oder im Datei-Explorer auf 
 
 Dateien und Ordner, einzeln oder viele und von beliebiger Größe, lassen sich auf einem anderen Computer einfügen. Beim Kopieren wird nur die Liste der Dateien angekündigt. Die Bytes wandern, wenn Sie auf dem empfangenden Computer **⌘V** (macOS) oder **Strg+V** (Windows) drücken.
 
-Auf macOS:
+Drücken Sie auf macOS in einem Finder-Fenster oder auf dem Schreibtisch einmal ⌘V und machen Sie mit etwas anderem weiter. RoamKey fragt den Finder, welcher Ordner in diesem Moment geöffnet ist, lädt im Hintergrund und legt die Dateien dort ab, egal wie lange es dauert. Beim ersten Mal fragt macOS, ob RoamKey den Finder steuern darf. Erlauben Sie es nicht, funktioniert das Einfügen im Finder wie in anderen Apps, unten beschrieben, nur dass Sie bei diesem ersten Mal noch einmal ⌘V drücken. Ändern können Sie das später unter Systemeinstellungen → Datenschutz & Sicherheit → Automation. Ein Finder-Fenster, das keinen echten Ordner zeigt, etwa „Zuletzt benutzt“, Suchergebnisse oder einen Tag, kann die Dateien nicht direkt aufnehmen: Auch dort funktioniert das Einfügen wie in anderen Apps.
+
+In jeder anderen App auf macOS:
 
 1. RoamKey hält das ⌘V zurück und lädt die Dateien nach `~/Library/Caches/RoamKey/received/`.
-2. Es legt sie als normale Datei-URLs in die Zwischenablage und reicht das ⌘V dann an die App weiter. Der Finder oder jede App, die eingefügte Dateien annimmt, kopiert sie ans Ziel.
-3. Dauert der Download länger als 15 Sekunden, fügt RoamKey nicht automatisch ein. Es zeigt eine Mitteilung; drücken Sie ⌘V erneut, um einzufügen.
+2. Es legt sie als normale Datei-URLs in die Zwischenablage und reicht das ⌘V dann an die App weiter.
+3. Dauert der Download länger als 15 Sekunden, fügt RoamKey nicht automatisch ein, weil Sie dann vielleicht schon etwas anderes tun. Es sagt Ihnen, wenn die Dateien bereit sind; drücken Sie ⌘V erneut, um einzufügen.
 
 Unter Windows läuft es genauso mit Strg+V. Die Dateien werden nach `%LOCALAPPDATA%\RoamKey\Cache\received\` geladen, als Dateiliste in die Zwischenablage gelegt, und dann wird Strg+V an das Programm weitergereicht.
 
-Bei einem Download über 50 MB erscheint beim Start eine Mitteilung. Auch Fehler zeigen eine Mitteilung und werden ins Protokoll geschrieben.
+Unter Windows erscheint bei einem Download über 50 MB beim Start ein Hinweis, ebenso bei einem Fehler. Auf macOS zeigt beides ein kleines Fenster, das im nächsten Abschnitt beschrieben ist. Fehler werden außerdem ins Protokoll geschrieben.
+
+## Das Übertragungsfenster auf einem Mac
+
+Eine Übertragung, die länger als eine Sekunde dauert, erscheint auf dem empfangenden Mac in einem kleinen Fenster in der oberen rechten Ecke des Bildschirms: was kommt, von welchem Computer, wie viel schon da ist, und eine Schaltfläche zum Abbrechen. Mehrere Übertragungen können gleichzeitig laufen, jede mit eigener Zeile; bis zu fünf Zeilen werden angezeigt, die laufenden zuerst. Das Fenster sagt, wohin die Dateien gelegt wurden, und verschwindet nach ein paar Sekunden; ein Fehler bleibt stehen, bis Sie ihn schließen. Es gehört zu RoamKey selbst und hängt daher nicht von den Mitteilungseinstellungen des Mac ab.
+
+![Das kleine Fenster in der Ecke eines Mac: eine laufende Übertragung mit Fortschrittsbalken und eine abgeschlossene](/media/window-transfer.en.webp)
+
+Im Ordner liegt nie eine halbe Datei. Dateien werden zuerst im eigenen Cache von RoamKey gesammelt und erst dann in den Ordner verschoben, sodass eine abgebrochene oder gescheiterte Übertragung dort nichts hinterlässt. Wird der Ordner in der Zwischenzeit gelöscht oder umbenannt oder ist sein Datenträger voll oder nicht mehr angeschlossen, bleiben die Dateien einen Tag lang in `~/Library/Caches/RoamKey/drops/`, und das Fenster sagt das. Bei einem Ordner auf einem anderen Datenträger braucht auch das Startvolume genug freien Platz, und die Dateien werden am Ende noch einmal kopiert.
 
 ## Die Schalter für Dateien
 
@@ -43,7 +53,7 @@ Dateien nehmen denselben Weg wie Text. Das gilt auch für einen Hauptcomputer, d
 - **Transport.** Dateien laufen über TLS auf TCP, auf derselben Portnummer wie der UDP-Verkehr der Eingaben (standardmäßig `4252`). Der Computer, der die Eingabeverbindung aufbaut, öffnet auch die TCP-Verbindung, sodass keine zusätzliche Kopplung nötig ist. Die Verbindung wird mit denselben Zertifikaten authentifiziert; das Serverzertifikat muss dem entsprechen, das in der laufenden Eingabesitzung zu sehen war.
 - **Weiterleitung.** Ein Computer in der Mitte leitet die Dateien direkt durch und schreibt sie nicht auf seinen Datenträger.
 - **Größe.** Dateien werden in Blöcken gestreamt, ihre Größe wirkt sich also nicht auf den Speicherbedarf aus. Übertragungen laufen in eigenen Threads, sodass die Eingabe bei einer großen Kopie reaktionsfähig bleibt.
-- **Empfangene Dateien.** Die letzten zwei Downloads bleiben bis zu einem Neustart im Cache, sodass ein erneutes Einfügen derselben Dateien ohne zweiten Download funktioniert.
+- **Empfangene Dateien.** Die letzten zwei Downloads bleiben bis zu einem Neustart im Cache, sodass ein erneutes Einfügen derselben Dateien ohne zweiten Download funktioniert. Das Einfügen im Finder auf macOS hinterlässt nichts im Cache und lädt beim nächsten Mal erneut.
 - **Verfügbarkeit.** Der Quellcomputer muss beim Einfügen noch verbunden sein und die kopierten Dateien noch halten.
 
 ## Welche Computer teilnehmen können
@@ -60,15 +70,19 @@ Das Kopieren und Ziehen von Dateien unter Windows ist neu und braucht mehr Tests
 
 Wählen Sie unter Windows Dateien oder Ordner im Datei-Explorer oder auf dem Desktop aus, halten Sie die linke Taste gedrückt und überqueren Sie den eingestellten Bildschirmrand. Ein kleines Symbol mit Name und Anzahl folgt dem Zeiger auf dem anderen Computer. Lassen Sie über einem Datei-Explorer-Fenster oder dem Desktop los, und die Dateien werden dorthin kopiert. Drücken Sie vor dem Loslassen Esc, um abzubrechen. Die Quelldateien bleiben, wo sie sind, und die Zwischenablage wird nicht angetastet.
 
-![Zwischen zwei Macs: Eine Datei wird aus einem Ordner über die Bildschirmkante gezogen und in einem Ordner auf dem anderen Computer abgelegt; das Original bleibt, wo es ist](/media/drag-file.webp)
+Auf einem Mac funktioniert das Ziehen genauso. Lassen Sie über einem Finder-Fenster, einem Ordnersymbol oder dem Schreibtisch los und machen Sie weiter. Klicken, Tippen, Scrollen, ein App-Wechsel oder das Schließen des Fensters spielen keine Rolle: Die Dateien erscheinen dort, sobald sie vollständig sind. Gibt es einen Namen schon, wird eine Nummer angehängt. Ein Finder-Fenster, das keinen echten Ordner zeigt, etwa „Zuletzt benutzt“, Suchergebnisse oder einen Tag, kann nichts aufnehmen: Die Dateien bleiben dann einen Tag lang im Empfangsordner (`~/Library/Caches/RoamKey/drops/`).
+
+![Dateien werden in einem Ordner abgelegt, die Arbeit geht woanders weiter, und die Dateien erscheinen im Ordner, sobald sie vollständig sind](/media/files-background.webp)
 
 Das Ziehen funktioniert in beide Richtungen, zwischen Windows und macOS und zwischen zwei Windows-Computern.
 
-## In ein Programmfenster unter Windows ablegen
+![Zwischen zwei Macs: Eine Datei wird aus einem Ordner über die Bildschirmkante gezogen und in einem Ordner auf dem anderen Computer abgelegt; das Original bleibt, wo es ist](/media/drag-file.webp)
 
-Das Ablegen in ein Programmfenster, etwa einen Upload-Bereich im Browser oder ein Chatfenster, ist **experimentell**. RoamKey übergibt die Dateien, sobald alle angekommen sind. Lassen Sie Fenster und Zeiger dort, wo Sie losgelassen haben, innerhalb weniger Pixel. Ein neuer Klick, ein Tastendruck oder Scrollen, ein anderes Fenster im Vordergrund oder ein weggewanderter Zeiger bricht die Übergabe ab. Unter macOS darf der Zeiger nach dem Loslassen weggeführt werden; unter Windows nicht.
+## In ein Programmfenster ablegen
 
-Nach einer abgebrochenen Übergabe bleiben die Dateien in `%LOCALAPPDATA%\RoamKey\Cache\drops\` und werden im Datei-Explorer angezeigt. Ordner dort werden nach einem Tag bereinigt. Dasselbe passiert, wenn Sie über der Taskleiste oder einer anderen Stelle loslassen, die keine Dateien annehmen kann. Auch in Programme, die als Administrator laufen, lässt sich nicht ablegen.
+Das Ablegen in ein Programmfenster, etwa einen Upload-Bereich im Browser oder ein Chatfenster, ist **experimentell**, auf macOS und unter Windows. Das Programm braucht die vollständigen Dateien, deshalb übergibt RoamKey sie, sobald alle angekommen sind. Ein neuer Klick, ein Tastendruck oder Scrollen davor bricht die Übergabe ab. Unter Windows brechen auch ein anderes Fenster im Vordergrund oder ein Zeiger, der sich um mehr als ein paar Pixel entfernt hat, die Übergabe ab; lassen Sie Fenster und Zeiger also dort, wo Sie losgelassen haben. Auf macOS darf der Zeiger nach dem Loslassen weggeführt werden, aber die Stelle, an der Sie losgelassen haben, muss sichtbar bleiben: Verdeckt sie ein anderes Fenster, wenn die Dateien angekommen sind, wird die Übergabe ebenfalls abgebrochen.
+
+Nach einer abgebrochenen Übergabe werden die Dateien einen Tag lang aufbewahrt. Auf macOS liegen sie in `~/Library/Caches/RoamKey/drops/`, und das Übertragungsfenster bietet an, sie im Finder zu zeigen. Unter Windows liegen sie in `%LOCALAPPDATA%\RoamKey\Cache\drops\` und werden im Datei-Explorer angezeigt. Unter Windows passiert dasselbe, wenn Sie über der Taskleiste oder einer anderen Stelle loslassen, die keine Dateien annehmen kann. Auch in Programme, die als Administrator laufen, lässt sich nicht ablegen.
 
 ## Dateinamen und Verknüpfungen unter Windows
 

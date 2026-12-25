@@ -37,7 +37,7 @@ Arabisch wird von rechts nach links angezeigt. Die Anordnungsfläche wird nicht 
 
 Die Seiten dieser Website gibt es in allen 18 Sprachen, jeweils unter einer eigenen Adresse. Die Website leitet Sie nicht von selbst in eine andere Sprache um. Öffnen Sie eine englische Seite und Ihr Browser bevorzugt eine der anderen Sprachen, weist ein kleiner Hinweis darauf hin, dass die Seite in Ihrer Sprache verfügbar ist, und verlinkt sie. Sie können den Hinweis schließen, und Ihr Browser merkt sich das. Das Sprachmenü oben auf jeder Seite wechselt jederzeit.
 
-Die übersetzten Artikel sollen dieselben Wörter wie die Oberfläche verwenden. Eine Schaltfläche, die in der englischen App **Allow** heißt, soll in einem deutschen Artikel den Namen tragen, den sie in der deutschen App hat.
+Die übersetzten Artikel sollen dieselben Wörter wie die Oberfläche verwenden. Eine Schaltfläche, die in der englischen App **Discover** heißt, soll in einem deutschen Artikel den Namen tragen, den sie in der deutschen App hat.
 
 ## Wie die Übersetzungen entstanden sind
 

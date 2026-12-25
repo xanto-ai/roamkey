@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: このチュートリアルのタイトルと、RoamKeyのロゴ
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ RoamKeyはソフトウェアKVMなので、ここでは例として使います�
 
 PCどうしが通信するので、ソフトウェアKVMは、ケーブルの付いた箱にはたいていできないことができます。
 
-- 1台のPCでコピーしたテキストを、別のPCでペーストできます。RoamKeyでは、1回のコピーにつき4 KiBまでのプレーンテキストです。[クリップボード同期](/docs/clipboard-sync/)を参照してください。
+- 1台のPCでコピーしたテキストを、別のPCでペーストできます。RoamKeyでは、1回のコピーにつき100 MiBまでのプレーンテキストです。[クリップボード同期](/docs/clipboard-sync/)を参照してください。
 - 1台のPCでコピーしたファイルやフォルダを、別のPCでペーストできます。RoamKeyでは、macOSとWindowsで動作し、Linuxはまだ対応していません。[ファイルのコピー](/docs/copying-files/)を参照してください。
 - 配置は机の上に合わせられます。PCの台数は任意で、どの側にも置けます。[PCの配置](/docs/arranging-computers/)を参照してください。
 - RoamKeyは無料のオープンソースで、PCの間の接続は暗号化されています。

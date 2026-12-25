@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sui sistemi supportati, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey funziona su macOS, Windows e Linux. macOS e Windows hanno gli installer;
 | Copiare e trascinare file | Sì | Novità, da testare | Non ancora |
 | Disporre più computer | Sì | Sì | Non ancora testato |
 
-La sincronizzazione degli appunti copre il testo semplice fino a 4 KiB per copia e i file. Immagini e testo formattato non vengono sincronizzati.
+La sincronizzazione degli appunti copre il testo semplice fino a 100 MiB per copia e i file. Immagini e testo formattato non vengono sincronizzati.
 
 ![Una sola tastiera e un solo mouse, collegati al computer Windows al centro, controllano anche un Mac portatile e un computer Linux; una disposizione di più computer con Linux non è ancora stata provata](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ L’installazione è descritta in [Installare RoamKey](/docs/installation/).
 - **Wayfire.** Usa una versione recente di [Wayfire](https://github.com/WayfireWM/wayfire) (deve essere successiva al 23 ottobre) e aggiungi `shortcuts-inhibit` all’elenco dei plugin nella configurazione di Wayfire. Altrimenti l’acquisizione degli input non funziona.
 - **Windows.** Il cursore del mouse è invisibile quando si inviano input a un sistema Windows se a quella macchina non è collegato un mouse reale.
 - **Disposizione dei computer.** L’area di disposizione, il passaggio tra più computer e i riquadri con lo sfondo non sono ancora stati testati su Linux e potrebbero non funzionare lì come descritto. Gli altri limiti della disposizione sono in [Disporre i computer](/docs/arranging-computers/#limits).
+- **Testi lunghi.** La copia di testi più lunghi di pochi kilobyte è una novità. Finora è stata testata solo su macOS, non ancora su Windows o Linux, e su Linux ha alcuni limiti propri; vedi [Testi lunghi](/docs/clipboard-sync/#long-text).
 - **File.** I limiti della copia e del trascinamento dei file sono in [Copiare e trascinare i file](/docs/copying-files/).
 
 ## Telefoni e tablet

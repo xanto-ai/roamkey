@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about supported systems, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey runs on macOS, Windows and Linux. macOS and Windows have installers; Lin
 | Copy and drag files | Yes | New, needs testing | Not yet |
 | Arranging several computers | Yes | Yes | Not tested yet |
 
-Clipboard sync covers plain text up to 4 KiB per copy, and files. Images and rich text are not synced.
+Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and rich text are not synced.
 
 ![One keyboard and mouse, attached to the Windows computer in the middle, also control a Mac laptop and a Linux computer; an arrangement of several computers with Linux among them has not been tested yet](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Installing is described in [Install RoamKey](/docs/installation/).
 - **Wayfire.** Use a recent version of [Wayfire](https://github.com/WayfireWM/wayfire) (it must be newer than October 23rd) and add `shortcuts-inhibit` to the list of plugins in your Wayfire configuration. Otherwise input capture does not work.
 - **Windows.** The mouse cursor is invisible when sending input to a Windows system if there is no real mouse connected to that machine.
 - **Arranging computers.** The canvas, crossing several computers and the wallpaper tiles have not been tested on Linux yet and may not work there as described. The other limits of the arrangement are in [Arrange your computers](/docs/arranging-computers/#limits).
+- **Long text.** Copying text longer than a few kilobytes is new. So far it has been tested on macOS only, not yet on Windows or Linux, and it has some limits of its own on Linux; see [Long text](/docs/clipboard-sync/#long-text).
 - **Files.** The limits of copying and dragging files are in [Copy and drag files](/docs/copying-files/).
 
 ## Phones and tablets

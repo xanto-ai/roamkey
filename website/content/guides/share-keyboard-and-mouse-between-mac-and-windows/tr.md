@@ -1,16 +1,16 @@
 ---
 title: Bir Mac ile bir Windows PC arasında tek klavye ve fare nasıl paylaşılır
-description: İndirmeden ilk geçişe kadar adım adım. RoamKey’i Mac’e ve Windows PC’ye kurun, ana bilgisayarı seçin, İzin ver düğmesine tıklayın ve geçin.
+description: İndirmeden ilk geçişe kadar adım adım. RoamKey’i Mac’e ve Windows PC’ye kurun, ana bilgisayarı seçin, diğerini yerleşime sürükleyin ve geçin.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-RoamKey’i iki bilgisayara da kurun ve ikisinde de açın. Klavye ve farenin bağlı olduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğer bilgisayar göründüğünde **İzin ver** düğmesine tıklayın. Ardından imleci ekran kenarından geçirin: diğer bilgisayarda devam eder ve klavye onu izler. RoamKey ücretsizdir.
+RoamKey’i iki bilgisayara da kurun ve ikisinde de açın. Klavye ve farenin bağlı olduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğer bilgisayar göründüğünde onu yerleşime sürükleyin. Ardından imleci ekran kenarından geçirin: diğer bilgisayarda devam eder ve klavye onu izler. RoamKey ücretsizdir.
 
 ![İmleç bir Mac’ten bir Windows bilgisayara geçer, orada aynı klavyeyle metin yazılır ve imleç geri döner](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Pencereyi kapatmak RoamKey’den çıkmaz. Bildirim alanında kalır. Windows 11
 
 Ana bilgisayar, klavye ve farenin bağlı olduğu bilgisayardır. Mac de Windows PC de ana bilgisayar olabilir. Onda **Bunu ana bilgisayar yap** düğmesine tıklayın. Penceresi büyür ve yakındaki bilgisayarları aramaya başlar.
 
-## 4. adım: Diğer bilgisayara izin verin
+## 4. adım: Diğer bilgisayarı yerleşime sürükleyin
 
-Diğer bilgisayar ana bilgisayar penceresinde **Yeni bilgisayarlar bulundu** altında görünür. Adres yazmazsınız. **İzin ver** düğmesine tıklayın. Ana bilgisayar ona bağlanır ve kutucuğunu yerleşim tuvaline ana bilgisayarın kutucuğunun yanına koyar. Bundan sonra kendiliğinden bağlanır ve bir daha sorulmaz.
+Diğer bilgisayar ana bilgisayar penceresinde **Eklenmeyi bekleyen bilgisayarlar** altında bir kart olarak görünür. Adres yazmazsınız. Kartı, bu bölümün üstündeki yerleşime sürükleyin ve o bilgisayar masanızda ana bilgisayarın hangi yanındaysa o yanda bırakın. Ana bilgisayar ona bağlanır ve kutucuğunu oraya koyar. Bundan sonra kendiliğinden bağlanır ve bir daha sorulmaz.
 
-![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından bulunan iki bilgisayarda “İzin ver” düğmesine tıklama; bilgisayarlar bağlı kutucuklar olarak görünür](/media/setup.en.webp)
+![“Bunu ana bilgisayar yap” düğmesine tıklama, ardından iki bilgisayarın kartlarını yerleşime sürükleme; bilgisayarlar orada bağlı kutucuklara dönüşür](/media/setup.en.webp)
 
-Yalnızca tanıdığınız bilgisayarlara izin verin. İzin verdiğiniz bir bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları ana bilgisayarla paylaşır.
+Yalnızca tanıdığınız bilgisayarları ekleyin. Eklediğiniz bir bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları ana bilgisayarla paylaşır.
 
-## 5. adım: Kutucuğu doğru yana koyun
+## 5. adım: Yanı kontrol edin
 
-İzin verdiğiniz ilk bilgisayar ana bilgisayarın sağına yerleşir. Diğer bilgisayar masanızın solundaysa kutucuğunu ana bilgisayarın kutucuğunun soluna sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Değişiklik hemen çalışır ve kaydedilir.
+Kutucuk, diğer bilgisayarın durduğu yanda değilse onu ana bilgisayarın kutucuğunun doğru yanına sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Değişiklik hemen çalışır ve kaydedilir.
 
 ![Bir bilgisayarın kutucuğunu tuvalde başka bir yana sürükleme; kesikli bir çerçeve kutucuğun nereye yerleşeceğini gösterir](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Yalnızca tanıdığınız bilgisayarlara izin verin. İzin verdiğiniz bir bilg
 
 - **Komut ve Kontrol.** Ana bilgisayar Mac ise Windows PC için **Komut tuşunu Kontrol olarak kullan** seçeneğini açabilirsiniz. Komut+C, V, A ve Z, Windows’a Ctrl+C, V, A ve Z olarak ulaşır. Control tuşu Control olarak çalışmayı sürdürür. Anahtarı bulmak için Windows PC’nin kutucuğunda menüyü açın ve **Ayrıntılar…** seçeneğini seçin. Varsayılan olarak kapalıdır.
 - **Windows’ta görünmeyen imleç.** Windows PC’ye gerçek bir fare bağlı değilse, başka bir bilgisayar onu denetlerken imleç orada görünmez. Bu bilinen bir sorundur.
-- **Kopyala ve yapıştır.** Bir bilgisayarda kopyaladığınız metin diğerine, kopya başına 4 KiB’a kadar yapıştırılabilir. Bkz. [Bilgisayarlar arasında kopyala ve yapıştır](/guides/copy-and-paste-between-computers/).
-- **Dosyalar.** Dosyaları Finder’da kopyalayın ve Dosya Gezgini’nde Ctrl+V ile yapıştırın ya da tersini Komut+V ile yapın. Windows’a ve Windows’tan dosya kopyalama yenidir ve daha fazla sınanması gerekir. Bkz. [Dosyaları kopyalama](/docs/copying-files/).
+- **Kopyala ve yapıştır.** Bir bilgisayarda kopyaladığınız metin diğerine, kopya başına 100 MiB’a kadar yapıştırılabilir. Uzun metin kopyalama yenidir ve Windows’ta henüz sınanmadı. Bkz. [Bilgisayarlar arasında kopyala ve yapıştır](/guides/copy-and-paste-between-computers/).
+- **Dosyalar.** Dosyaları Finder’da kopyalayın ve Dosya Gezgini’nde Ctrl+V ile yapıştırın ya da tersini Komut+V ile yapın. Mac onları arka planda alır; bu sırada başka bir işe geçebilirsiniz. Windows’a ve Windows’tan dosya kopyalama yenidir ve daha fazla sınanması gerekir. Bkz. [Dosyaları kopyalama](/docs/copying-files/).
 
 ## Diğer bilgisayar görünmezse
 

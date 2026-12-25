@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ Hiçbir şey değiştirilmez. Tüm ekranlar açık kalır ve klavye imleci izler
 
 Bilgisayarlar birbiriyle konuştuğu için bir yazılım KVM, kablolu bir kutunun genellikle yapamadığı şeyleri yapabilir.
 
-- Bir bilgisayarda kopyaladığınız metin başka birinde yapıştırılabilir. RoamKey’de bu, kopya başına 4 KiB’a kadar düz metindir. Bkz. [Pano eşitleme](/docs/clipboard-sync/).
+- Bir bilgisayarda kopyaladığınız metin başka birinde yapıştırılabilir. RoamKey’de bu, kopya başına 100 MiB’a kadar düz metindir. Bkz. [Pano eşitleme](/docs/clipboard-sync/).
 - Dosya ve klasörler bir bilgisayarda kopyalanıp başka birinde yapıştırılabilir. RoamKey’de bu macOS ve Windows’ta çalışır; Linux henüz desteklemiyor. Bkz. [Dosyaları kopyalama](/docs/copying-files/).
 - Yerleşim masanızı izler: istediğiniz sayıda bilgisayar, istediğiniz yanda. Bkz. [Bilgisayarları yerleştirme](/docs/arranging-computers/).
 - RoamKey ücretsiz ve açık kaynaklıdır; bilgisayarlar arasındaki bağlantı şifrelidir.

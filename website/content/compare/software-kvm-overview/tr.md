@@ -19,7 +19,7 @@ Her ad, tam karşılaştırmanın bulunduğu bir sayfaya götürür.
 
 | Program | Fiyat ve lisans | İşletim sistemleri | Hesap veya özel donanım | Pano ve dosyalar | Şifreleme | Kurulum | Bakım |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Ücretsiz; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; X11 altında yalnızca denetlenen) | Hesap yok | Kopya başına 4 KiB’a kadar metin; macOS ve Windows’ta dosyalar; görsel yok | Her zaman açık | Kendiliğinden bulunur, ardından **İzin ver** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Ücretsiz; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; X11 altında yalnızca denetlenen) | Hesap yok | Kopya başına 100 MiB’a kadar metin; macOS ve Windows’ta dosyalar; görsel yok | Her zaman açık | Kendiliğinden bulunur, ardından yerine sürüklenir | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Ücretli, ürüne ve kademeye göre; Synergy 3 için $49 ile $69 arası, bir kez ödenir, 2026-12-24 tarihinde gösterildiği gibi ABD doları cinsinden[^spurchase] | Windows, macOS, Linux[^sfeatures] | Programın ilk başlatılışında etkinleştirilen kişisel lisans[^spurchase]; Synergy 4 Dragon’da erken erişim süresince etkinleştirme yok[^sfeatures] | Metin ve görseller; dosya aktarımı yalnızca Synergy 4 Dragon Plus ve Max’te[^sfeatures] | TLS kademeye bağlıdır; Synergy 1 Basic ve Synergy 3 Lite’ta yok[^sfeatures] | Synergy 3 ve Synergy 4 Dragon’da otomatik bulma; Synergy 1’de bir IP adresi[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Ücretsiz; OpenSSL istisnasıyla GPL-2.0[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Doğrulanmadı | Pano paylaşımı[^dreadme]; dosyalar: Doğrulanmadı | TLS, varsayılan olarak açık[^dreadme] | İstemcide girilen sunucu adresi[^dconfig]; otomatik bulma yok[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Ücretsiz; OpenSSL muafiyetiyle GNU GPL sürüm 2[^illicense] | Windows 10 ve 11, macOS 10.12 ve daha yenisi, Linux, FreeBSD, OpenBSD[^ilreadme] | Doğrulanmadı | Pano paylaşımı, Wayland’li Linux’ta yok[^ilreadme] | Doğrulanmadı | Ekranlar bir ızgaraya sürüklenir; istemcide sunucunun adresi[^ilreadme] | Depo Jul 26, 2026 tarihinde arşivlendi[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Fiyatlar Amerika Birleşik Devletleri’ndeki bir ağdan okundu ve diğer bölge
 RoamKey her masaya uymaz ve bunu kurmadan önce bilmek daha iyidir.
 
 - Telefonlar veya tabletler için bir sürüm yoktur.
-- Görseller ve biçimli metin eşitlenmez ve pano metni kopya başına 4 KiB’ta durur.
+- Görseller ve biçimli metin eşitlenmez; pano düz metin ve dosya taşır.
 - X11 altında bir Linux bilgisayar denetlenebilir ama ana bilgisayar olamaz.
 - Henüz Linux paketi ve Intel işlemcili Mac’ler için yükleyici yoktur; ikisi de kaynaktan derlenir.
 - Dosya kopyalama Linux’ta henüz desteklenmiyor ve Windows’ta yenidir, daha fazla sınanması gerekir.
@@ -59,7 +59,7 @@ RoamKey her masaya uymaz ve bunu kurmadan önce bilmek daha iyidir.
 
 [Sistem desteği](/docs/os-support/) sayfasında tam liste vardır. Fikrin kendisi size yeniyse [Yazılım KVM nedir?](/guides/what-is-a-software-kvm/) yazısıyla başlayın. RoamKey’i denemek için [indirme sayfasına](/download/) gidin.
 
-[^rk]: RoamKey README for version 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Synergy website, purchase page, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Synergy website, features by product and tier, <https://symless.com/synergy/features>.
 [^sdownload]: Synergy website, download page, <https://symless.com/synergy/download>.

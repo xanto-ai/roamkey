@@ -1,37 +1,37 @@
 ---
 title: Come RoamKey cifra la connessione
-description: Cosa cifra RoamKey, cosa verifica il computer principale prima di connettersi, da cosa protegge Consenti e i rischi che restano su una rete di cui non ti fidi.
+description: Cosa cifra RoamKey, cosa verifica il computer principale prima di connettersi, perché aggiungi tu stesso ogni nuovo computer e i rischi che restano su una rete non fidata.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sulla cifratura, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 9
 guide: [encryption, security-of-automatic-joining]
 related: [docs/who-may-control, docs/adding-a-computer, docs/clipboard-sync]
 ---
 
-RoamKey cifra gli input di tastiera e mouse con DTLS e i file con TLS, e ogni computer ha il proprio certificato. Ogni connessione è cifrata. Un computer appena trovato non riceve nulla finché non fai clic su **Consenti** sul computer principale. Gli annunci sulla rete locale non sono autenticati, quindi usa RoamKey solo su una rete di cui ti fidi.
+RoamKey cifra gli input di tastiera e mouse con DTLS e i file con TLS, e ogni computer ha il proprio certificato. Ogni connessione è cifrata. Un computer appena trovato non riceve nulla finché non lo aggiungi sul computer principale. Gli annunci sulla rete locale non sono autenticati, quindi usa RoamKey solo su una rete di cui ti fidi.
 
 ## Cosa viene cifrato
 
 RoamKey usa l’implementazione DTLS di [WebRTC.rs](https://github.com/webrtc-rs/webrtc). Al momento non esistono contromisure contro gli attacchi side-channel basati sui tempi.
 
-Un computer che si è unito automaticamente a un computer principale è protetto esattamente come uno che hai autorizzato a mano: la stessa cifratura DTLS per tastiera e mouse e lo stesso TLS per i file. L’unione decide solo quale impronta digitale viene scritta nell’elenco degli autorizzati. Le impostazioni di cifratura sono le stesse.
+Un computer che si è unito automaticamente a un computer principale è protetto esattamente come uno che hai autorizzato a mano: la stessa cifratura DTLS per tastiera, mouse e testi brevi degli appunti, e lo stesso TLS per i file e i testi più lunghi. L’unione decide solo quale impronta digitale viene scritta nell’elenco degli autorizzati. Le impostazioni di cifratura sono le stesse.
 
 ![Le sequenze di tasti e il contenuto degli appunti viaggiano tra il computer principale e gli altri computer su connessioni cifrate all’interno della rete locale; nessuna linea porta al cloud all’esterno](/media/local-only.webp)
 
 Quando il computer principale si connette a un computer che si è unito a lui, verifica che l’impronta del certificato del computer sia quella annunciata da quel computer. Se non corrisponde, la connessione viene chiusa, il riquadro mostra Offline e viene registrato un avviso. Le connessioni senza un’impronta registrata, cioè quelle aggiunte tramite indirizzo IP, non vengono controllate.
 
-## Cosa protegge Consenti
+## Perché aggiungi tu stesso ogni nuovo computer
 
-Il computer principale non si connette da solo a un nuovo computer. Un computer che annuncia “Appartengo a te” resta solo elencato sotto **Nuovi computer trovati** finché non premi **Consenti**. Prima di allora il computer principale non si connette a lui, non gli dà un lato, non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e non gli lascia modificare gli appunti del computer principale. È la protezione principale contro un dispositivo che si limita a dichiarare di appartenere al computer principale.
+Il computer principale non si connette da solo a un nuovo computer. Un computer che annuncia “Appartengo a te” viene solo mostrato come scheda sotto **Computer in attesa di essere aggiunti** finché non lo trascini nella disposizione o non scegli **Aggiungi** nel suo menu. Prima di allora il computer principale non si connette a lui, non gli dà un lato, non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e non gli lascia modificare gli appunti del computer principale. È la protezione principale contro un dispositivo che si limita a dichiarare di appartenere al computer principale.
 
-**Consenti** significa consenso alla condivisione. Un computer su cui premi **Consenti** viene connesso subito e condivide testo degli appunti e file secondo i consueti interruttori fin dal primo momento; il computer principale non aspetta che il puntatore vi entri. Questo viene ricordato nella configurazione del computer principale (`entered = true`). L’inoltro di tastiera e mouse e il trascinamento dei file tra Mac non ne sono toccati.
+Aggiungere un computer significa consenso alla condivisione. Un computer che aggiungi viene connesso subito e condivide testo degli appunti e file secondo i consueti interruttori fin dal primo momento; il computer principale non aspetta che il puntatore vi entri. Questo viene ricordato nella configurazione del computer principale (`entered = true`). L’inoltro di tastiera e mouse e il trascinamento dei file tra Mac non ne sono toccati.
 
-**Ignora**, come **Rimuovi**, viene salvato nella configurazione, quindi la richiesta resta assente anche dopo un riavvio. **Cerca** o il diventare di nuovo il computer principale la riporta. La finestra del computer principale non dà nessuna notifica quando non è visibile, quindi una richiesta in attesa può passare inosservata. I passi sono in [Aggiungere un computer](/docs/adding-a-computer/).
+**Non aggiungere**, come **Rimuovi**, viene salvato nella configurazione, quindi la scheda resta assente anche dopo un riavvio. **Cerca** o il diventare di nuovo il computer principale la riporta. La finestra del computer principale non dà nessuna notifica quando non è visibile, quindi una scheda in attesa può passare inosservata. I passi sono in [Aggiungere un computer](/docs/adding-a-computer/).
 
-![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
+![La finestra del computer principale con un computer connesso nell’area di disposizione e, sotto, le schede di due nuovi computer in attesa di essere aggiunti](/media/window-allow.en.webp)
 
 ## Come un computer decide di unirsi
 
@@ -49,13 +49,13 @@ Questo protegge solo da interferenze maldestre. Un dispositivo che copia esattam
 
 ## Connessioni di versioni precedenti
 
-Le connessioni che il computer principale ha creato automaticamente in una versione precedente all’esistenza di **Consenti** vengono trattate come già consentite e non chiedono nulla. Mantengono la regola più vecchia: un computer del genere non riceve testo degli appunti né file finché non hai spostato il puntatore su di esso almeno una volta, con la connessione attiva e lo scambio delle versioni completato. Il primo spostamento su di esso apre entrambe le direzioni, e il computer principale gli invia una volta il testo degli appunti che aveva registrato per ultimo.
+Le connessioni che il computer principale ha creato automaticamente in una versione che non chiedeva ancora dei nuovi computer vengono trattate come già consentite e non chiedono nulla. Mantengono la regola più vecchia: un computer del genere non riceve testo degli appunti né file finché non hai spostato il puntatore su di esso almeno una volta, con la connessione attiva e lo scambio delle versioni completato. Il primo spostamento su di esso apre entrambe le direzioni, e il computer principale gli invia una volta il testo degli appunti che aveva registrato per ultimo.
 
 I computer che hai aggiunto tramite indirizzo IP, e le connessioni manuali precedenti che il computer principale ha rilevato quando il computer si è annunciato, non vengono trattenuti. La regola è applicata dal computer principale; il computer controllato non la verifica.
 
 ## Cambiare il computer principale
 
-Il passaggio del ruolo di computer principale viene annunciato dal vecchio computer principale sulla sua connessione cifrata, e solo ai computer che gli appartengono. Un computer controllato segue solo un nuovo computer principale che è nella disposizione che ha salvato, e non dopo che hai premuto **Disconnetti**. I computer che erano nella disposizione ceduta contano come consentiti sul nuovo computer principale. I computer che compaiono dopo richiedono comunque **Consenti**, e lo stesso vale per ogni computer dopo un **Disconnetti** seguito da **Usa come computer principale**. Vedi [Rendere un altro computer il computer principale](/docs/changing-the-host/).
+Il passaggio del ruolo di computer principale viene annunciato dal vecchio computer principale sulla sua connessione cifrata, e solo ai computer che gli appartengono. Un computer controllato segue solo un nuovo computer principale che è nella disposizione che ha salvato, e non dopo che hai premuto **Disconnetti**. I computer che erano nella disposizione ceduta contano come consentiti sul nuovo computer principale. I computer che compaiono dopo devono comunque essere aggiunti, e lo stesso vale per ogni computer dopo un **Disconnetti** seguito da **Usa come computer principale**. Vedi [Rendere un altro computer il computer principale](/docs/changing-the-host/).
 
 ## Lo sfondo e l’elenco degli autorizzati
 
@@ -67,9 +67,9 @@ Rimuovere un computer dall’elenco degli autorizzati, nelle **Impostazioni** (C
 
 L’unione è automatica sul lato controllato, e il rilevamento si basa su annunci che qualsiasi dispositivo della rete locale può inviare. RoamKey limita ciò che un dispositivo del genere può fare, ma non elimina il rischio.
 
-- **Su un computer principale.** Un computer principale crede ancora a un annuncio che dice “Appartengo a te”, quindi un dispositivo non fidato può comparire nella sezione **Nuovi computer trovati**. Finché non premi **Consenti** non riceve nulla. Il rischio che resta è premere **Consenti** su un impostore. Il nome e l’indirizzo nella richiesta possono essere falsificati: un impostore può usare lo stesso nome di uno dei tuoi computer. L’impronta del certificato non si può falsificare, ma la richiesta non la mostra. Dopo **Consenti** il dispositivo viene trattato come qualsiasi computer controllato: riceve subito i tuoi input di tastiera e mouse e condivide appunti e file, e può lasciare il tuo puntatore bloccato su di sé finché non premi la combinazione di tasti di rilascio o non spingi indietro. Consenti solo i computer che riconosci.
-- **Connessioni che saltano la richiesta.** Le connessioni aggiunte tramite indirizzo IP in una versione precedente non passano da questa richiesta. Non ci passano nemmeno una connessione manuale precedente che il rilevamento rileva la prima volta che il computer si annuncia, né una connessione che il computer principale ha creato prima dell’esistenza di **Consenti**. Un computer a cui questo si è unito in precedenza come al suo computer principale è un caso a parte; vedi [Computer su cui non viene chiesto nulla](/docs/adding-a-computer/#computers-that-are-not-asked-about).
+- **Su un computer principale.** Un computer principale crede ancora a un annuncio che dice “Appartengo a te”, quindi un dispositivo non fidato può comparire nella sezione **Computer in attesa di essere aggiunti**. Finché non lo aggiungi non riceve nulla. Il rischio che resta è aggiungere un impostore. Il nome e l’indirizzo sulla scheda possono essere falsificati: un impostore può usare lo stesso nome di uno dei tuoi computer. L’impronta del certificato non si può falsificare, ma la scheda non la mostra. Una volta aggiunto, il dispositivo viene trattato come qualsiasi computer controllato: riceve subito i tuoi input di tastiera e mouse e condivide appunti e file, e può lasciare il tuo puntatore bloccato su di sé finché non premi la combinazione di tasti di rilascio o non spingi indietro. Aggiungi solo i computer che riconosci.
+- **Connessioni che saltano questo passo.** Le connessioni aggiunte tramite indirizzo IP in una versione precedente non aspettano di essere aggiunte. Non lo fanno nemmeno una connessione manuale precedente che il rilevamento prende in carico la prima volta che il computer si annuncia, né una connessione che il computer principale ha creato in una versione che non chiedeva ancora dei nuovi computer. Un computer a cui questo si è unito in precedenza come al suo computer principale è un caso a parte; vedi [Computer su cui non viene chiesto nulla](/docs/adding-a-computer/#computers-that-are-not-asked-about).
 - **Su un computer che non appartiene a nessun computer principale.** Un computer che non si è mai unito a un computer principale si unisce all’unico computer principale che vede dopo l’avvio. Se compare per primo il computer principale di un attaccante, o se si impedisce al vero computer principale di comparire, quel computer si unisce a quello dell’attaccante. Vedere due o più computer principali lo porta a chiedere invece, ma questo protegge solo se noti la domanda. Attiva **Chiedi prima di unirti a un computer principale** (**Impostazioni**, Connessioni in entrata) su quel computer per chiudere questa falla.
-- **Su una rete non fidata**, come un Wi-Fi per ospiti o una rete pubblica. I controlli descritti sopra riducono i danni; non rendono sicure queste reti. Un dispositivo può comunque interferire con il rilevamento, per esempio facendo apparire offline un computer o inondando la sezione **Nuovi computer trovati** di richieste. È un attacco di negazione del servizio, non di controllo. Usa RoamKey solo su una rete di cui ti fidi. Dove non puoi, attiva **Chiedi prima di unirti a un computer principale**, premi **Ignora** sui computer che non riconosci ed elimina un computer nelle **Impostazioni** (Connessioni in uscita) se è stato consentito per errore.
+- **Su una rete non fidata**, come un Wi-Fi per ospiti o una rete pubblica. I controlli descritti sopra riducono i danni; non rendono sicure queste reti. Un dispositivo può comunque interferire con il rilevamento, per esempio facendo apparire offline un computer o inondando la sezione **Computer in attesa di essere aggiunti** di schede. È un attacco di negazione del servizio, non di controllo. Usa RoamKey solo su una rete di cui ti fidi. Dove non puoi, attiva **Chiedi prima di unirti a un computer principale**, chiudi le schede dei computer che non riconosci (**Non aggiungere**) ed elimina un computer nelle **Impostazioni** (Connessioni in uscita) se è stato aggiunto per errore.
 
-L’eliminazione non è permanente e ritira il **Consenti**. Il computer principale dimentica che hai eliminato un computer quando premi **Cerca**, quando rendi di nuovo questo computer il computer principale e quando RoamKey si riavvia. Se quel dispositivo continua ad annunciare di appartenerti, compare di nuovo sotto **Nuovi computer trovati** e va consentito di nuovo.
+L’eliminazione non è permanente. Significa che il computer non è più aggiunto. Il computer principale dimentica che hai eliminato un computer quando premi **Cerca** o rendi di nuovo questo computer il computer principale; un riavvio non lo riporta. Se a quel punto quel dispositivo continua ad annunciare di appartenerti, compare di nuovo sotto **Computer in attesa di essere aggiunti** e va aggiunto di nuovo.

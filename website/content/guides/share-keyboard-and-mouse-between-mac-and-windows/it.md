@@ -1,16 +1,16 @@
 ---
 title: Come condividere una tastiera e un mouse tra un Mac e un PC Windows
-description: Passo dopo passo, dal download al primo passaggio. Installa RoamKey sul Mac e sul PC Windows, scegli il computer principale, fai clic su Consenti e passa all’altro computer.
+description: Passo dopo passo, dal download al primo passaggio. Installa RoamKey sul Mac e sul PC Windows, scegli il computer principale, trascina l’altro nella disposizione e passa al suo schermo.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa guida accanto al logo di RoamKey
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Installa RoamKey su entrambi i computer e aprilo su entrambi. Su quello con la tastiera e il mouse, fai clic su **Usa come computer principale**. Quando compare l’altro computer, fai clic su **Consenti**. Poi spingi il puntatore oltre il bordo dello schermo: continua sull’altro computer, e la tastiera lo segue. RoamKey è gratuito.
+Installa RoamKey su entrambi i computer e aprilo su entrambi. Su quello con la tastiera e il mouse, fai clic su **Usa come computer principale**. Quando compare l’altro computer, trascinalo nella disposizione. Poi spingi il puntatore oltre il bordo dello schermo: continua sull’altro computer, e la tastiera lo segue. RoamKey è gratuito.
 
 ![Il puntatore passa da un Mac a un computer Windows, lì si digita del testo con la stessa tastiera e il puntatore torna indietro](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Entrambi i computer mostrano ora la stessa piccola finestra: il nome del compute
 
 Il computer principale è quello con la tastiera e il mouse. Può esserlo sia il Mac sia il PC Windows. Fai clic su **Usa come computer principale** su quello. La sua finestra si ingrandisce e inizia a cercare i computer nelle vicinanze.
 
-## Passo 4: Consenti l’altro computer
+## Passo 4: Trascina l’altro computer nella disposizione
 
-L’altro computer compare nella finestra del computer principale sotto **Nuovi computer trovati**. Non digiti nessun indirizzo. Fai clic su **Consenti**. Il computer principale si connette e mette il suo riquadro sull’area di disposizione accanto al riquadro del computer principale. Da quel momento si connette da solo e non ti viene più chiesto nulla.
+L’altro computer compare nella finestra del computer principale come scheda sotto **Computer in attesa di essere aggiunti**. Non digiti nessun indirizzo. Trascina la scheda nella disposizione che si trova sopra e rilasciala dal lato del computer principale in cui quel computer si trova sulla tua scrivania. Il computer principale si connette e mette lì il suo riquadro. Da quel momento si connette da solo e non ti viene più chiesto nulla.
 
-![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+![Clic su “Usa come computer principale”, poi trascinamento delle schede di due computer nella disposizione, dove diventano riquadri connessi](/media/setup.en.webp)
 
-Consenti solo i computer che riconosci. Un computer che consenti riceve i tuoi input di tastiera e mouse e condivide gli appunti e i file con il computer principale.
+Aggiungi solo i computer che riconosci. Un computer che aggiungi riceve i tuoi input di tastiera e mouse e condivide gli appunti e i file con il computer principale.
 
-## Passo 5: Metti il riquadro dal lato giusto
+## Passo 5: Controlla il lato
 
-Il primo computer che consenti finisce a destra del computer principale. Se l’altro computer sta a sinistra sulla tua scrivania, trascina il suo riquadro a sinistra del riquadro del computer principale e rilascia. Un contorno tratteggiato mostra dove andrà a finire. La modifica ha effetto subito e viene salvata.
+Se il riquadro non è dal lato in cui si trova l’altro computer, trascinalo dal lato giusto del riquadro del computer principale e rilascia. Un contorno tratteggiato mostra dove andrà a finire. La modifica ha effetto subito e viene salvata.
 
 ![Trascinamento del riquadro di un computer su un altro lato dell’area di disposizione; un contorno tratteggiato mostra dove andrà a finire](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Se il puntatore dovesse restare sull’altro computer, premi la scorciatoia di r
 
 - **Comando e Control.** Se il Mac è il computer principale, puoi attivare **Usa Comando come Control** per il PC Windows. Comando+C, V, A e Z arrivano allora su Windows come Ctrl+C, V, A e Z. Il tasto Control continua a funzionare come Control. Sul riquadro del PC Windows, apri il menu e scegli **Dettagli…** per trovare l’interruttore. È disattivato per impostazione predefinita.
 - **Un puntatore invisibile su Windows.** Se al PC Windows non è collegato un mouse reale, il puntatore è invisibile lì mentre un altro computer lo controlla. È un problema noto.
-- **Copia e incolla.** Il testo che copi su un computer si può incollare sull’altro, fino a 4 KiB per copia. Vedi [Copiare e incollare tra computer](/guides/copy-and-paste-between-computers/).
-- **File.** Copia i file nel Finder e incollali in Esplora file con Ctrl+V, o viceversa con Comando+V. La copia dei file da e verso Windows è una novità e richiede ulteriori test. Vedi [Copiare i file](/docs/copying-files/).
+- **Copia e incolla.** Il testo che copi su un computer si può incollare sull’altro, fino a 100 MiB per copia. La copia di testi lunghi è una novità e non è ancora stata testata su Windows. Vedi [Copiare e incollare tra computer](/guides/copy-and-paste-between-computers/).
+- **File.** Copia i file nel Finder e incollali in Esplora file con Ctrl+V, o viceversa con Comando+V. Il Mac li riceve in background, quindi puoi passare ad altro. La copia dei file da e verso Windows è una novità e richiede ulteriori test. Vedi [Copiare i file](/docs/copying-files/).
 
 ## Se l’altro computer non compare
 

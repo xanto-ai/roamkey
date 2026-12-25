@@ -20,10 +20,10 @@ Universal Control to ustawienie wbudowane w macOS i iPadOS. Dzięki niemu klawia
 | Cena i licencja | Za darmo. GPL-3.0-or-later. | Część systemu: włącza się je w Ustawieniach systemowych > Wyświetlacze, a kroki konfiguracji na stronie pomocy nie zawierają żadnej instalacji. Strona pomocy nie wspomina o cenie[^uc]. Warunki licencji: Niezweryfikowane. |
 | Systemy operacyjne | Instalatory dla macOS 15 lub nowszego na Apple silicon i dla 64-bitowego Windows 10 lub nowszego. Linuksa buduje się ze źródeł, dla pulpitów z Waylandem; w X11 komputer z Linuksem można sterować, ale nie może on sterować innych komputerów. Brak wersji na telefony i tablety. | macOS Monterey 12.4 lub nowszy i iPadOS 15.4 lub nowszy. Maki: iMac i iMac Pro z 2017 roku lub nowsze oraz iMac (Retina 5K, 27 cali, koniec 2015); pozostałe Maki z 2016 roku lub nowsze, z wyjątkiem MacBooka Air (13 cali, 2017). iPady: każdy iPad Pro, iPad (6. generacji) lub nowszy, iPad Air (3. generacji) lub nowszy, iPad mini (5. generacji) lub nowszy. Strona wymienia tylko Maki i iPady, nie Windows ani Linuksa[^uc]. |
 | Konto lub specjalny sprzęt | Bez konta. Komputerem głównym jest komputer z podłączoną klawiaturą i myszą. Komputery są w tej samej sieci lokalnej, przewodowej lub Wi-Fi. Bez limitu liczby komputerów. | Każde urządzenie jest zalogowane na to samo konto Apple, z uwierzytelnianiem dwuskładnikowym. Urządzenia są w odległości do 10 metrów (30 stóp) od siebie, z włączonymi Bluetooth, Wi-Fi i Handoff. iPad nie może udostępniać połączenia komórkowego, a Mac nie może udostępniać połączenia z internetem. Jeden Mac i do dwóch innych Maków lub iPadów, razem trzy urządzenia[^uc]. |
-| Schowek i pliki | Zwykły tekst, do 4 KiB na jedno skopiowanie. Pliki i foldery na macOS i Windows (w Windows nowość, wymaga dalszych testów; w Linuksie jeszcze nie). Obrazy i tekst sformatowany nie są synchronizowane. | Zawartość można kopiować między urządzeniami. Obsługiwane jest przeciąganie i upuszczanie między urządzeniami, na przykład plików między Makami albo pliku do aplikacji Pliki na iPadzie; gdy przeciąganie nie działa, można użyć Command-C i Command-V[^uc]. Co dokładnie przenosi schowek, na przykład obrazy i pliki: Niezweryfikowane. |
+| Schowek i pliki | Zwykły tekst, do 100 MiB na jedno skopiowanie. Pliki i foldery na macOS i Windows (w Windows nowość, wymaga dalszych testów; w Linuksie jeszcze nie). Obrazy i tekst sformatowany nie są synchronizowane. | Zawartość można kopiować między urządzeniami. Obsługiwane jest przeciąganie i upuszczanie między urządzeniami, na przykład plików między Makami albo pliku do aplikacji Pliki na iPadzie; gdy przeciąganie nie działa, można użyć Command-C i Command-V[^uc]. Co dokładnie przenosi schowek, na przykład obrazy i pliki: Niezweryfikowane. |
 | Szyfrowanie | Zawsze włączone: DTLS dla danych z klawiatury i myszy, TLS dla plików. | Niezweryfikowane. Strona pomocy nie wspomina o szyfrowaniu[^uc]. |
-| Konfiguracja | Zainstaluj RoamKey na każdym komputerze i kliknij **Ustaw jako komputer główny** na tym z klawiaturą i myszą. Pozostałe zostaną znalezione same; kliknij **Zezwól** przy każdym, a potem przeciągnij kafelki tak, aby odpowiadały Twojemu biurku. | Przesuń wskaźnik za krawędź ekranu, aby połączyć się z urządzeniem w pobliżu; później może łączyć się ponownie automatycznie. W ustawieniach Wyświetlaczy przeciągnij obrazki urządzeń, aby je ułożyć; iPad lub inny Mac może stać po lewej, po prawej albo poniżej, a wyświetlacz Maca może też stać powyżej[^uc]. |
-| Utrzymanie | Wersja 0.19.0, wydana 2026-12-22, jest pierwszym wydaniem publicznym. RoamKey nie aktualizuje się sam. | Funkcja macOS i iPadOS; strona pomocy nie podaje dla niej osobnego numeru wersji i pokazuje datę publikacji 15 lipca 2026[^uc]. |
+| Konfiguracja | Zainstaluj RoamKey na każdym komputerze i kliknij **Ustaw jako komputer główny** na tym z klawiaturą i myszą. Pozostałe zostaną znalezione same; przeciągnij każdy z nich do układu, w miejsce, w którym stoi na Twoim biurku. | Przesuń wskaźnik za krawędź ekranu, aby połączyć się z urządzeniem w pobliżu; później może łączyć się ponownie automatycznie. W ustawieniach Wyświetlaczy przeciągnij obrazki urządzeń, aby je ułożyć; iPad lub inny Mac może stać po lewej, po prawej albo poniżej, a wyświetlacz Maca może też stać powyżej[^uc]. |
+| Utrzymanie | Wersja 0.19.2, wydana 2026-12-25. Pierwszym wydaniem publicznym była wersja 0.19.0 z 2026-12-22. RoamKey nie aktualizuje się sam. | Funkcja macOS i iPadOS; strona pomocy nie podaje dla niej osobnego numeru wersji i pokazuje datę publikacji 15 lipca 2026[^uc]. |
 
 ## Kiedy lepszy jest Universal Control
 
@@ -44,7 +44,7 @@ Universal Control to ustawienie wbudowane w macOS i iPadOS. Dzięki niemu klawia
 
 ![RoamKey: Okno komputera głównego z komputerem Mac pośrodku i czterema połączonymi komputerami wokół: dwoma z systemem Windows, jednym z systemem Linux i jeszcze jednym komputerem Mac](/media/window-cross.en.webp)
 
-RoamKey ma własne ograniczenia: tekst ze schowka kończy się na 4 KiB na jedno skopiowanie, obrazy nie są synchronizowane, a aplikację trzeba zainstalować na każdym komputerze.
+RoamKey ma własne ograniczenia: obrazy i tekst sformatowany nie są synchronizowane, a aplikację trzeba zainstalować na każdym komputerze.
 
 ## Jak przejść na RoamKey
 
@@ -52,7 +52,7 @@ Universal Control to ustawienie systemowe, które znajdziesz w Ustawieniach syst
 
 1. Zainstaluj RoamKey na każdym komputerze ze [strony pobierania](/download/). Na każdym Macu macOS przy pierwszym uruchomieniu prosi o zezwolenie na Dostępność i Monitorowanie wprowadzania, a okno **Konfiguracja RoamKey** przeprowadza Cię przez ten proces.
 2. Kliknij **Ustaw jako komputer główny** na komputerze z klawiaturą i myszą.
-3. Kliknij **Zezwól** przy każdym komputerze, który rozpoznajesz, a potem przeciągnij kafelki tak, aby odpowiadały Twojemu biurku.
+3. Przeciągnij każdy komputer, który rozpoznajesz, do układu, w miejsce, w którym stoi na Twoim biurku.
 
 [Pierwsze kroki](/docs/getting-started/) zawierają szczegóły, a [Obsługa systemów](/docs/os-support/) wymienia, co działa w którym systemie. Pozostałe programy opisano w [przeglądzie](/compare/software-kvm-overview/).
 

@@ -1,16 +1,16 @@
 ---
 title: Kopiëren en plakken tussen twee computers met RoamKey
-description: Wat de klembordsynchronisatie van RoamKey doet, waar de grenzen liggen (platte tekst tot 4 KiB, bestanden op macOS en Windows) en hoe je haar voor één computer uitzet.
+description: Wat de klembordsynchronisatie van RoamKey doet, waar de grenzen liggen (platte tekst tot 100 MiB, bestanden op macOS en Windows) en hoe je haar voor één computer uitzet.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Kopieer tekst op de ene computer, beweeg de aanwijzer naar een andere en plak: RoamKey stuurt de tekst mee. Het verwerkt platte tekst tot 4 KiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen. Delen staat aan voor nieuwe verbindingen, en elke richting heeft voor elke computer een eigen schakelaar, dus je kunt het uitzetten.
+Kopieer tekst op de ene computer, beweeg de aanwijzer naar een andere en plak: RoamKey stuurt de tekst mee. Het verwerkt platte tekst tot 100 MiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen. Delen staat aan voor nieuwe verbindingen, en elke richting heeft voor elke computer een eigen schakelaar, dus je kunt het uitzetten.
 
 ## Tekst kopiëren
 
@@ -22,7 +22,7 @@ Kopieer tekst op de ene computer, beweeg de aanwijzer naar een andere en plak: R
 
 Het werkt in beide richtingen en tussen verschillende systemen. Het werkt ook met een computer die niet naast de hoofdcomputer staat. Tussen twee bestuurde computers loopt de tekst via de hoofdcomputer.
 
-Het delen begint zodra een computer verbinding maakt. Je hoeft de aanwijzer er niet eerst naartoe te bewegen. Eén detail: tekst die je hebt gekopieerd voordat je voor een computer op **Toestaan** klikte, wordt achteraf niet verstuurd. Kopieer hem opnieuw.
+Het delen begint zodra een computer verbinding maakt. Je hoeft de aanwijzer er niet eerst naartoe te bewegen. Eén detail: tekst die je hebt gekopieerd voordat je een computer toevoegde, wordt achteraf niet verstuurd. Kopieer hem opnieuw.
 
 ## Bestanden kopiëren op macOS en Windows
 
@@ -34,16 +34,20 @@ Bij het kopiëren wordt alleen de lijst met bestanden aangekondigd. De bestanden
 
 ![Twee bestanden die op een Mac zijn gekopieerd, verschijnen na het plakken in een map op een andere Mac](/media/files.en.webp)
 
-- Duurt een download op macOS langer dan 15 seconden, dan plakt RoamKey niet zelf. Het toont een melding en je drukt nogmaals op Command+V.
-- Een download van meer dan 50 MB toont bij het begin een melding.
+- Plak op een Mac één keer in een Finder-venster of op het bureaublad en ga verder met iets anders. De bestanden verschijnen in die map als ze compleet zijn. De eerste keer vraagt macOS of RoamKey Finder mag besturen.
+- In elke andere app op een Mac plakt RoamKey niet zelf als het downloaden langer dan 15 seconden duurt. Het laat je weten wanneer de bestanden klaar zijn, en je drukt nogmaals op Command+V.
+- Op een Mac toont een klein venster in de rechterbovenhoek wat er binnenkomt, met een knop om te annuleren. Op Windows toont een download van meer dan 50 MB bij het begin een bericht.
 - Alleen de gewone plaksneltoets wordt zo afgehandeld. Plakken via een menu werkt zoals gewoonlijk.
+
+![Het kleine venster in de hoek van een Mac: één lopende overdracht met voortgangsbalk en één die klaar is](/media/window-transfer.en.webp)
 
 Het kopiëren van bestanden van en naar Windows is nieuw en moet nog beter getest worden. Linux ondersteunt het kopiëren van bestanden nog niet. De details staan in [Bestanden kopiëren](/docs/copying-files/).
 
 ## De beperkingen
 
 - **Alleen platte tekst.** Opmaak blijft niet behouden. Afbeeldingen worden niet gesynchroniseerd, en opgemaakte tekst ook niet.
-- **Tot 4 KiB per keer kopiëren.** De limiet telt bytes in UTF-8, niet tekens, en een klein deel wordt door RoamKey zelf gebruikt. Een Engelse letter neemt één byte in en de meeste Chinese tekens nemen er drie in, dus in sommige talen wordt de limiet eerder bereikt. Langere tekst wordt niet verstuurd. Hij blijft op het klembord van de computer waarop je hem hebt gekopieerd.
+- **Tot 100 MiB per keer kopiëren.** De limiet telt bytes in UTF-8, niet tekens: een Engelse letter neemt één byte in en de meeste Chinese tekens nemen er drie in. Langere tekst wordt niet verstuurd, en een melding zegt dat. Hij blijft op het klembord van de computer waarop je hem hebt gekopieerd.
+- **Lange tekst vraagt iets meer.** Het kopiëren van tekst die langer is dan een paar kilobyte, is nieuw en alleen op macOS getest, nog niet op Windows of Linux. Beide computers hebben een versie nodig die lange tekst ondersteunt, en de TCP-poort van RoamKey moet openstaan. Op Linux heeft het enkele eigen beperkingen. Zie [Lange tekst](/docs/clipboard-sync/#long-text).
 - **De andere computer moet verbonden zijn.** Een kopie die op een bestuurde computer is gemaakt terwijl de hoofdcomputer niet verbonden is, wordt niet bewaard voor later.
 - **Zeer snelle kopieën.** RoamKey kijkt met korte tussenpozen naar het klembord. Twee kopieën die vrijwel op hetzelfde moment worden gemaakt, kunnen als één aankomen.
 

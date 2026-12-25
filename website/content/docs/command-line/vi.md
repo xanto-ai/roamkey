@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về dòng lệnh, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Chạy `roamkey` sẽ mở cửa sổ. `roamkey cli` cho phép dùng các lệnh
 
 ## Mở cửa sổ
 
-Theo mặc định, giao diện GTK mở ra khi bạn chạy `roamkey`. Các bước tiếp theo nằm trong [Cách thiết lập RoamKey](/docs/getting-started/): mở RoamKey trên mọi máy tính, bấm **Đặt làm máy tính chính** trên máy có bàn phím và chuột, rồi bấm **Cho phép** với từng máy tính bạn nhận ra trong mục **Tìm thấy máy tính mới**.
+Theo mặc định, giao diện GTK mở ra khi bạn chạy `roamkey`. Các bước tiếp theo nằm trong [Cách thiết lập RoamKey](/docs/getting-started/): mở RoamKey trên mọi máy tính, bấm **Đặt làm máy tính chính** trên máy có bàn phím và chuột, rồi kéo từng máy tính bạn nhận ra từ mục **Máy tính đang chờ được thêm** vào phần sắp xếp.
 
 Nếu tính năng tự tìm không thấy một máy tính, hãy thêm nó bằng địa chỉ IP trong **Cài đặt**; xem [Thêm một máy tính](/docs/adding-a-computer/#add-a-computer-by-ip-address). Các dấu vân tay đã cấp quyền có thể được giữ trong tệp cấu hình; xem [Tệp cấu hình](/docs/configuration/).
 
@@ -37,9 +37,9 @@ roamkey cli help
 roamkey cli <cmd> help
 ```
 
-Không có lệnh dòng lệnh nào tương đương **Cho phép** và **Bỏ qua**; một máy tính mới được cho phép trong cửa sổ máy tính chính.
+Không có lệnh dòng lệnh nào tương đương với việc thêm hoặc loại ra một máy tính mới; việc đó được làm trong cửa sổ máy tính chính.
 
-Một giới hạn đã biết của phiên bản 0.19.0: trên Windows, lệnh gửi bằng `roamkey cli` có thể bị mất.
+Một giới hạn đã biết: trên Windows, lệnh gửi bằng `roamkey cli` có thể bị mất.
 
 ## Chế độ daemon
 
@@ -59,13 +59,13 @@ Khi chỉ có `roamkey daemon` đang chạy, các thông báo của Windows khô
 
 ## Tường lửa và cổng
 
-Nếu một máy tính vẫn không hiện ra, hãy chắc rằng cổng UDP `4252` (hoặc cổng bạn đã chọn) đang mở trong tường lửa. Sao chép tệp giữa các máy tính cũng cần cùng số cổng đó được mở cho TCP. Ngoài ra, tính năng tự tìm cần multicast (mDNS) đi qua được trong mạng cục bộ.
+Nếu một máy tính vẫn không hiện ra, hãy chắc rằng cổng UDP `4252` (hoặc cổng bạn đã chọn) đang mở trong tường lửa. Sao chép tệp và văn bản dài giữa các máy tính cũng cần cùng số cổng đó được mở cho TCP. Ngoài ra, tính năng tự tìm cần multicast (mDNS) đi qua được trong mạng cục bộ.
 
-Trên Windows, RoamKey tự thêm quy tắc tường lửa; xem [Cài đặt RoamKey](/docs/installation/#windows). Trên Linux, `roamkey firewall` thêm một quy tắc cho tường lửa mà nó phát hiện được.
+Trên Windows, RoamKey tự thêm quy tắc tường lửa; xem [Cài đặt RoamKey](/docs/installation/#windows). Trên Linux, hãy chạy `sudo roamkey firewall`. Với ufw hoặc firewalld, lệnh này tự thêm quy tắc; với nftables hoặc iptables, nó chỉ in ra lệnh và bạn tự chạy lệnh đó. Nó chỉ mở UDP. Để dùng văn bản dài, hãy tự cho phép thêm cùng số cổng đó qua TCP.
 
 ## Dịch vụ systemd
 
-Để khởi động RoamKey tự động cùng một phiên đồ họa, hãy dùng [tệp dịch vụ systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) có trong mã nguồn. Chép tệp vào `~/.config/systemd/user/` và bật dịch vụ:
+Để khởi động RoamKey tự động cùng một phiên đồ họa, hãy dùng [tệp dịch vụ systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) có trong mã nguồn. Chép tệp vào `~/.config/systemd/user/` và bật dịch vụ:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

@@ -1,16 +1,16 @@
 ---
 title: "Cách sao chép và dán giữa hai máy tính bằng RoamKey"
-description: "Đồng bộ bảng nhớ tạm của RoamKey làm gì, giới hạn của nó (văn bản thuần tới 4 KiB, tệp trên macOS và Windows), và cách tắt nó cho một máy tính."
+description: "Đồng bộ bảng nhớ tạm của RoamKey làm gì, giới hạn của nó (văn bản thuần tới 100 MiB, tệp trên macOS và Windows), và cách tắt nó cho một máy tính."
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Sao chép văn bản trên một máy tính, di chuyển con trỏ sang máy khác rồi dán: RoamKey gửi văn bản đi cùng. Nó xử lý văn bản thuần tối đa 4 KiB mỗi lần sao chép, và trên macOS và Windows còn cả tệp và thư mục. Việc chia sẻ được bật sẵn cho các kết nối mới, và mỗi chiều có công tắc riêng cho từng máy tính, nên bạn có thể tắt nó.
+Sao chép văn bản trên một máy tính, di chuyển con trỏ sang máy khác rồi dán: RoamKey gửi văn bản đi cùng. Nó xử lý văn bản thuần tối đa 100 MiB mỗi lần sao chép, và trên macOS và Windows còn cả tệp và thư mục. Việc chia sẻ được bật sẵn cho các kết nối mới, và mỗi chiều có công tắc riêng cho từng máy tính, nên bạn có thể tắt nó.
 
 ## Sao chép văn bản
 
@@ -22,7 +22,7 @@ Sao chép văn bản trên một máy tính, di chuyển con trỏ sang máy kh�
 
 Nó hoạt động theo cả hai chiều, và giữa các hệ điều hành khác nhau. Nó cũng hoạt động với một máy tính không nằm cạnh máy tính chính. Giữa hai máy tính được điều khiển, văn bản đi qua máy tính chính.
 
-Việc chia sẻ bắt đầu khi một máy tính kết nối. Bạn không phải đưa con trỏ sang đó trước. Một chi tiết: văn bản bạn đã sao chép trước khi bấm **Cho phép** cho một máy tính sẽ không được gửi sau đó. Hãy sao chép lại.
+Việc chia sẻ bắt đầu khi một máy tính kết nối. Bạn không phải đưa con trỏ sang đó trước. Một chi tiết: văn bản bạn đã sao chép trước khi thêm một máy tính sẽ không được gửi sau đó. Hãy sao chép lại.
 
 ## Sao chép tệp trên macOS và Windows
 
@@ -34,16 +34,20 @@ Việc sao chép chỉ thông báo danh sách tệp. Bản thân các tệp đư
 
 ![Hai tệp sao chép trên một chiếc Mac xuất hiện trong thư mục trên một chiếc Mac khác sau khi dán](/media/files.en.webp)
 
-- Nếu một lần tải mất hơn 15 giây trên macOS, RoamKey không tự dán. Nó hiện một thông báo, và bạn nhấn Command+V lần nữa.
-- Một lần tải trên 50 MB hiện thông báo khi bắt đầu.
+- Trên máy Mac, hãy dán một lần trong cửa sổ Finder hoặc trên màn hình nền rồi tiếp tục làm việc khác. Các tệp hiện ra trong thư mục đó khi đã nhận đủ. Lần đầu tiên, macOS hỏi có cho phép RoamKey điều khiển Finder hay không.
+- Trong mọi ứng dụng khác trên máy Mac, RoamKey không tự dán nếu việc tải mất hơn 15 giây. Nó báo cho bạn khi các tệp đã sẵn sàng, và bạn nhấn Command+V lần nữa.
+- Trên máy Mac, một cửa sổ nhỏ ở góc trên bên phải cho thấy thứ gì đang đến, kèm một nút để hủy. Trên Windows, một lần tải trên 50 MB hiện thông báo khi bắt đầu.
 - Chỉ phím tắt dán thuần được xử lý theo cách này. Dán từ menu hoạt động như bình thường.
+
+![Cửa sổ nhỏ ở góc màn hình máy Mac: một lượt truyền đang chạy kèm thanh tiến trình, và một lượt đã xong](/media/window-transfer.en.webp)
 
 Việc sao chép tệp đến và đi từ Windows còn mới và cần được thử nghiệm thêm. Linux chưa hỗ trợ sao chép tệp. Chi tiết nằm trong [Sao chép tệp](/docs/copying-files/).
 
 ## Các giới hạn
 
 - **Chỉ văn bản thuần.** Định dạng không được giữ. Hình ảnh không được đồng bộ, văn bản có định dạng cũng vậy.
-- **Tối đa 4 KiB mỗi lần sao chép.** Giới hạn tính theo byte UTF-8, không phải ký tự, và một phần nhỏ do chính RoamKey dùng. Một chữ cái tiếng Anh chiếm một byte và hầu hết chữ Hán chiếm ba byte, nên với một số ngôn ngữ thì chạm giới hạn sớm hơn. Văn bản dài hơn không được gửi. Nó vẫn nằm trong bảng nhớ tạm của máy tính nơi bạn sao chép.
+- **Tối đa 100 MiB mỗi lần sao chép.** Giới hạn tính theo byte UTF-8, không phải ký tự: một chữ cái tiếng Anh chiếm một byte và hầu hết chữ Hán chiếm ba byte. Văn bản dài hơn không được gửi, và một thông báo cho biết điều đó. Nó vẫn nằm trong bảng nhớ tạm của máy tính nơi bạn sao chép.
+- **Văn bản dài cần thêm vài điều kiện.** Việc sao chép văn bản dài hơn vài kilobyte còn mới và chỉ được kiểm tra trên macOS, chưa được kiểm tra trên Windows hay Linux. Cả hai máy tính đều cần phiên bản hỗ trợ văn bản dài, và cổng TCP của RoamKey phải được mở. Trên Linux nó có một số giới hạn riêng. Xem [Văn bản dài](/docs/clipboard-sync/#long-text).
 - **Máy tính kia phải đang kết nối.** Một lần sao chép trên máy tính được điều khiển lúc máy tính chính không kết nối sẽ không được giữ lại cho sau.
 - **Các lần sao chép rất nhanh.** RoamKey xem bảng nhớ tạm theo từng khoảng thời gian ngắn. Hai lần sao chép gần như cùng lúc có thể đến như một.
 

@@ -14,7 +14,7 @@ Klavye paylaşan bir program, parolalar dahil yazdığınız her şeyi bir bilgi
 ## Neler şifrelenir
 
 - **Klavye ve fare girdisi** DTLS ile iletilir. RoamKey, [WebRTC.rs](https://github.com/webrtc-rs/webrtc) projesinin DTLS uygulamasını kullanır.
-- **Dosyalar** TLS ile iletilir.
+- **Dosyalar** TLS ile iletilir. Pano metni, klavye ve fareyle aynı bağlantıyı, uzunsa dosyalarla aynı bağlantıyı kullanır.
 - **Kutucuktaki duvar kâğıdı.** Ana bilgisayar, her bilgisayarın duvar kâğıdının küçültülmüş bir kopyasını şifreli bağlantı üzerinden ve yalnızca bağlı olduğu bir bilgisayardan alır.
 
 Her bilgisayarın kendi sertifikası vardır ve sertifikanın parmak izi, bilgisayarların birbirini tanıma yoludur.
@@ -33,9 +33,9 @@ Bir duyuru, bilgisayarın adını ve adreslerini, sistemini ve rolünü, sertifi
 
 RoamKey, adres yazmadan kendini kurar. İki kural bunun nelere izin verdiğini sınırlar.
 
-**Ana bilgisayar yeni bir bilgisayara kendiliğinden bağlanmaz.** Ana bilgisayarınıza ait olduğunu duyuran bir bilgisayar yalnızca **Yeni bilgisayarlar bulundu** altında listelenir. Siz **İzin ver** düğmesine tıklayana kadar ana bilgisayar ona bağlanmaz, ona klavye veya fare girdisi, pano metni ya da dosya bildirimi göndermez ve onun ana bilgisayarın panosunu değiştirmesine izin vermez.
+**Ana bilgisayar yeni bir bilgisayara kendiliğinden bağlanmaz.** Ana bilgisayarınıza ait olduğunu duyuran bir bilgisayar yalnızca **Eklenmeyi bekleyen bilgisayarlar** altında bir kart olarak gösterilir. Siz onu yerleşime sürükleyene kadar ana bilgisayar ona bağlanmaz, ona klavye veya fare girdisi, pano metni ya da dosya bildirimi göndermez ve onun ana bilgisayarın panosunu değiştirmesine izin vermez.
 
-![Ana bilgisayar penceresi: bağlı bir bilgisayar ve aşağıdaki listede iki yeni bilgisayar, her birinde “Yoksay” ve “İzin ver” düğmesi](/media/window-allow.en.webp)
+![Ana bilgisayar penceresi: tuvalde bağlı bir bilgisayar ve altında, eklenmeyi bekleyen iki yeni bilgisayarın kartları](/media/window-allow.en.webp)
 
 **Denetlenen bir bilgisayar yalnızca tek bir durumda kendiliğinden katılır.** Hiç ana bilgisayara katılmamıştır ve RoamKey başladığından beri tam olarak bir ana bilgisayar görmüştür. Diğer her durumda size sorar veya hiçbir şey yapmaz. Zaten bir ana bilgisayara ait olan bir bilgisayar, o bilgisayarda siz yanıt vermeden başka bir ana bilgisayarın kendisini denetlemesine asla izin vermez. Ana bilgisayar değişikliği ayrıca ele alınır: eski ana bilgisayar bunu şifreli bağlantısı üzerinden, yalnızca kendisine ait bilgisayarlara duyurur ve denetlenen bir bilgisayar yalnızca kaydettiği yerleşimde bulunan yeni bir ana bilgisayarı izler.
 
@@ -43,17 +43,17 @@ Ana bilgisayar kendisine katılmış bir bilgisayara bağlanırken sertifika par
 
 ## Neye karşı korumaz
 
-- **Yanlış bilgisayarda İzin ver düğmesine tıklamak.** İstemdeki ad ve adres sahte olabilir. Parmak izi sahte olamaz ama istem onu göstermez. **İzin ver** düğmesinden sonra o bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları hemen paylaşır ve siz bırakma kısayoluna basana veya imleci geri itene kadar imlecinizi üzerinde sıkıştırabilir.
+- **Yanlış bilgisayarı eklemek.** Karttaki ad ve adres sahte olabilir. Parmak izi sahte olamaz ama kart onu göstermez. Eklediğiniz anda o bilgisayar klavye ve fare girdinizi alır, panoyu ve dosyaları hemen paylaşır ve siz bırakma kısayoluna basana veya imleci geri itene kadar imlecinizi üzerinde sıkıştırabilir.
 - **Önce görünen sahte bir ana bilgisayar.** Hiç ana bilgisayara katılmamış bir bilgisayar, gördüğü tek ana bilgisayara katılır. Bir saldırganın ana bilgisayarı sizinkinden önce görünürse veya sizinkinin görünmesi engellenirse bilgisayar saldırganın ana bilgisayarına katılır. İki veya daha fazla ana bilgisayar görmesi onu bunun yerine sormaya iter, ama bu yalnızca soruyu fark ettiğinizde korur.
-- **Güvenilmeyen bir ağdaki müdahale.** Bir cihaz bir bilgisayarı çevrimdışı gösterebilir veya **Yeni bilgisayarlar bulundu** bölümünü istemlerle doldurabilir. Bu bir hizmet engelleme saldırısıdır, denetimi ele geçirme değil. RoamKey’deki denetimler zararı azaltır; böyle bir ağı güvenli yapmaz.
-- **IP adresiyle eklenen bilgisayarlar.** Böyle bir bağlantının kayıtlı parmak izi yoktur; bu yüzden ana bilgisayar hangi bilgisayarın yanıt verdiğini denetlemez ve onun için **İzin ver** istemini göstermez.
+- **Güvenilmeyen bir ağdaki müdahale.** Bir cihaz bir bilgisayarı çevrimdışı gösterebilir veya **Eklenmeyi bekleyen bilgisayarlar** bölümünü kartlarla doldurabilir. Bu bir hizmet engelleme saldırısıdır, denetimi ele geçirme değil. RoamKey’deki denetimler zararı azaltır; böyle bir ağı güvenli yapmaz.
+- **IP adresiyle eklenen bilgisayarlar.** Böyle bir bağlantının kayıtlı parmak izi yoktur; bu yüzden ana bilgisayar hangi bilgisayarın yanıt verdiğini denetlemez ve bağlantı, sizin bilgisayarı eklemeniz beklenmeden kurulur.
 - **Zamanlama saldırıları.** Zamanlama yan kanal saldırılarına karşı şu anda herhangi bir önlem yoktur.
 
 ## Neler yapabilirsiniz
 
 - RoamKey’i yalnızca güvendiğiniz bir ağda kullanın.
-- Yalnızca tanıdığınız bilgisayarlara izin verin. Emin değilseniz **Yoksay** düğmesine tıklayın.
+- Yalnızca tanıdığınız bilgisayarları ekleyin. Emin değilseniz kartı kapatın (**Ekleme**).
 - Hiçbir zaman kendiliğinden bir ana bilgisayara katılmaması gereken bir bilgisayarda Ayarlar’da, Gelen bağlantılar altında **Bir ana bilgisayara katılmadan önce sor** seçeneğini açın. Bu durumda her yeni ana bilgisayar için önce sorulur.
-- Bir bilgisayara yanlışlıkla izin verdiyseniz onu Ayarlar’da, Giden bağlantılar altında silin. Silme kalıcı değildir: o cihaz hâlâ size ait olduğunu duyuruyorsa bir sonraki **Bul** düğmesinden veya yeniden başlatmadan sonra **Yeni bilgisayarlar bulundu** altında yeniden görünür ve yeniden izin verilmesi gerekir. Denetlenen bir bilgisayarda bir ana bilgisayarı yetkili bilgisayarlar listesinden kaldırmak bağlantısını hemen kapatır.
+- Bir bilgisayarı yanlışlıkla eklediyseniz onu Ayarlar’da, Giden bağlantılar altında silin. Silme kalıcı değildir: o cihaz hâlâ size ait olduğunu duyuruyorsa **Bul** düğmesine bastığınızda veya bu bilgisayarı yeniden ana bilgisayar yaptığınızda **Eklenmeyi bekleyen bilgisayarlar** altında yeniden görünür ve yeniden eklenmesi gerekir. Yeniden başlatma onu geri getirmez. Denetlenen bir bilgisayarda bir ana bilgisayarı yetkili bilgisayarlar listesinden kaldırmak bağlantısını hemen kapatır.
 
 Tüm kurallar belgelerdedir: [Şifreleme](/docs/encryption/) ve [Bir bilgisayarı kim denetleyebilir](/docs/who-may-control/). Sık sorulan soruların kısa yanıtları [SSS](/faq/) sayfasındadır.

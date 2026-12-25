@@ -37,7 +37,7 @@ Arapça sağdan sola gösterilir. Yerleşim tuvali yansıtılmaz: masanızın sa
 
 Bu sitenin sayfaları 18 dilin hepsinde, her biri kendi adresinde bulunur. Site sizi kendiliğinden başka bir dile yönlendirmez. Bir İngilizce sayfa açarsanız ve tarayıcınız diğer dillerden birini tercih ediyorsa küçük bir bildirim sayfanın sizin dilinizde de olduğunu söyler ve ona bağlantı verir. Bildirimi kapatabilirsiniz ve tarayıcınız bunu hatırlar. Her sayfanın üstündeki dil menüsü istediğiniz zaman geçiş yapar.
 
-Çevrilmiş makalelerin arayüzle aynı sözcükleri kullanması amaçlanır. İngilizce uygulamada **Allow** adı verilen bir düğme, bir Almanca makalede Almanca uygulamadaki adıyla geçmelidir.
+Çevrilmiş makalelerin arayüzle aynı sözcükleri kullanması amaçlanır. İngilizce uygulamada **Discover** adı verilen bir düğme, bir Almanca makalede Almanca uygulamadaki adıyla geçmelidir.
 
 ## Çeviriler nasıl yapıldı
 

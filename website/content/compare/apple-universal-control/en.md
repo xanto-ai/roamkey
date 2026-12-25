@@ -20,10 +20,10 @@ Universal Control is a setting that is built into macOS and iPadOS. With it, the
 | Price and license | Free. GPL-3.0-or-later. | Part of the system: it is turned on in System Settings > Displays, and the setup steps on the support page contain no installation. The support page does not mention a price[^uc]. License terms: Not verified. |
 | Operating systems | Installers for macOS 15 or later on Apple silicon and for 64-bit Windows 10 or later. Linux is built from source, for Wayland desktops; under X11 a Linux computer can be controlled but cannot control other computers. No version for phones or tablets. | macOS Monterey 12.4 or later and iPadOS 15.4 or later. Macs: iMac and iMac Pro from 2017 or later, and the iMac (Retina 5K, 27-inch, Late 2015); other Macs from 2016 or later, except the MacBook Air (13-inch, 2017). iPads: every iPad Pro, iPad (6th generation) or later, iPad Air (3rd generation) or later, iPad mini (5th generation) or later. The page lists Macs and iPads only, not Windows or Linux[^uc]. |
 | Account or special hardware | No account. The host is the computer with the keyboard and mouse attached. The computers are on the same local network, wired or Wi-Fi. No limit on the number of computers. | Every device is signed in with the same Apple Account, with two-factor authentication. The devices are within 10 meters (30 feet) of each other, with Bluetooth, Wi-Fi and Handoff turned on. The iPad must not be sharing its cellular connection, and the Mac must not be sharing its internet connection. One Mac and up to two other Macs or iPads, three devices in all[^uc]. |
-| Clipboard and files | Plain text, up to 4 KiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | Content can be copied between the devices. Drag and drop between devices is supported, for example files between Macs, or a file into the Files app on an iPad; where dragging does not work, Command-C and Command-V can be used[^uc]. What exactly the clipboard carries, such as pictures and files: Not verified. |
+| Clipboard and files | Plain text, up to 100 MiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | Content can be copied between the devices. Drag and drop between devices is supported, for example files between Macs, or a file into the Files app on an iPad; where dragging does not work, Command-C and Command-V can be used[^uc]. What exactly the clipboard carries, such as pictures and files: Not verified. |
 | Encryption | Always on: DTLS for keyboard and mouse input, TLS for files. | Not verified. The support page does not mention encryption[^uc]. |
-| Setup | Install RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; click **Allow** on each, then drag the tiles to match your desk. | Push the pointer past the edge of the screen to connect to a device nearby; later it can reconnect automatically. In the Displays settings, drag the pictures of the devices to arrange them; an iPad or another Mac can go on the left, on the right or below, and the display of a Mac can also go above[^uc]. |
-| Maintenance | Version 0.19.0, released on 2026-12-22, is the first public release. RoamKey does not update itself. | A feature of macOS and iPadOS; the support page gives it no version number of its own and shows the published date July 15, 2026[^uc]. |
+| Setup | Install RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; drag each one into the arrangement, to the place where it stands on your desk. | Push the pointer past the edge of the screen to connect to a device nearby; later it can reconnect automatically. In the Displays settings, drag the pictures of the devices to arrange them; an iPad or another Mac can go on the left, on the right or below, and the display of a Mac can also go above[^uc]. |
+| Maintenance | Version 0.19.2, released on 2026-12-25. The first public release was 0.19.0, on 2026-12-22. RoamKey does not update itself. | A feature of macOS and iPadOS; the support page gives it no version number of its own and shows the published date July 15, 2026[^uc]. |
 
 ## When Universal Control is the better choice
 
@@ -44,7 +44,7 @@ Universal Control is a setting that is built into macOS and iPadOS. With it, the
 
 ![The RoamKey host window with a Mac in the middle and four connected computers around it: two with Windows, one with Linux and one more Mac](/media/window-cross.en.webp)
 
-RoamKey has limits of its own: clipboard text stops at 4 KiB per copy, pictures are not synced, and the app has to be installed on every computer.
+RoamKey has limits of its own: pictures and formatted text are not synced, and the app has to be installed on every computer.
 
 ## How to switch
 
@@ -52,7 +52,7 @@ Universal Control is a system setting, found in System Settings > Displays[^uc].
 
 1. Install RoamKey on every computer from the [download page](/download/). On each Mac, macOS asks you to allow Accessibility and Input Monitoring on first start, and a **Set Up RoamKey** window leads you through it.
 2. Click **Make This the Host** on the computer with the keyboard and mouse.
-3. Click **Allow** on each computer you recognize, then drag the tiles to match your desk.
+3. Drag each computer you recognize into the arrangement, to the place where it stands on your desk.
 
 [Getting started](/docs/getting-started/) has the details, and [OS support](/docs/os-support/) lists what works on each system. The other programs are in the [overview](/compare/software-kvm-overview/).
 

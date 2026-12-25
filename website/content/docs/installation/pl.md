@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o instalacji i aktualizacji obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ O uprawnieniach:
 
 - Jeśli „Dostępność” jest włączona, ale „Monitorowanie wprowadzania” po około dziesięciu sekundach nadal pokazuje „Niedozwolone”, okno oferuje przycisk **Uruchom ponownie RoamKey**. Samo „Dostępność” wystarcza, aby RoamKey działał.
 - Zamknięcie okna wcześniej nie szkodzi. Następne uruchomienie sprawdza ponownie i pokazuje okno znowu, dopóki brakuje „Dostępności”.
+- Gdy po raz pierwszy wklejasz w Finderze pliki skopiowane na innym komputerze, macOS pyta też, czy RoamKey może sterować Finderem; zobacz [Kopiowanie i przeciąganie plików](/docs/copying-files/#copy-and-paste).
 - Wersja deweloperska, która nie działa z pakietu `.app`, prosi o zakończenie i ponowne otwarcie zamiast uruchomić się ponownie sama.
 
 Zainstalowana aplikacja działa jako aplikacja paska menu i nie pokazuje ikony w Docku. Użyj pozycji na pasku menu, aby otworzyć okno RoamKey lub zakończyć RoamKey.
@@ -55,9 +56,9 @@ Uruchomienie nowszego instalatora zastępuje zainstalowaną wersję i najpierw z
 
 ## Linux
 
-RoamKey nie jest jeszcze spakowany w repozytoriach dystrybucji (Arch, Fedora, nixpkgs). Zbuduj go ze źródeł albo użyj Nix flake, opisanego w [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Kroki opisano w [Zbuduj RoamKey ze źródeł](/docs/building-from-source/).
+RoamKey nie jest jeszcze spakowany w repozytoriach dystrybucji (Arch, Fedora, nixpkgs). Zbuduj go ze źródeł albo użyj Nix flake, opisanego w [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Kroki opisano w [Zbuduj RoamKey ze źródeł](/docs/building-from-source/).
 
-Po zbudowaniu te opcjonalne polecenia instalują program, ikonę aplikacji, wpis pulpitu i regułę dla firewalld:
+Po zbudowaniu poniższe opcjonalne polecenia instalują program, ikonę aplikacji, wpis pulpitu i regułę dla firewalld. Reguła obejmuje tylko UDP; dla długich tekstów zezwól też samodzielnie na ten sam numer portu przez TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Autoryzowany komputer liczy się jako komputer główny, do którego ten kompute
 
 Komputer główny aktywnie utrzymuje teraz połączenie z każdym włączonym połączeniem, także tymi dodanymi ręcznie. Wcześniej połączenie nawiązywano, gdy wskaźnik po raz pierwszy przeszedł na tamtą stronę. Dzięki temu każdy kafelek pokazuje dokładny stan połączony lub offline. Komputer, który nie jest komputerem głównym, zachowuje się jak dotąd.
 
-Powrót do starszej wersji jest możliwy. Starsza wersja ignoruje nowe klucze konfiguracji i czyta plik jak zwykle, ale gdy tylko zapisze konfigurację, je usuwa. Jeśli potem zaktualizujesz ponownie, rola jest ustalana na nowo z zawartości, a zapisane odciski przy połączeniach są poznawane od nowa. Klucze opisano w [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Powrót do starszej wersji jest możliwy. Starsza wersja ignoruje nowe klucze konfiguracji i czyta plik jak zwykle, ale gdy tylko zapisze konfigurację, je usuwa. Jeśli potem zaktualizujesz ponownie, rola jest ustalana na nowo z zawartości, a zapisane odciski przy połączeniach są poznawane od nowa. Klucze opisano w [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Z wersji bez planszy układu
 
 Nic nie trzeba ustawiać od nowa. Gdy komputer główny uruchamia się po raz pierwszy, RoamKey buduje układ z tego, co jest: komputer główny stoi pośrodku, a każde połączenie trafia do komórki po stronie, którą miało (`position`). Jeśli dwa połączenia miały tę samą stronę, drugie jest umieszczane automatycznie. Układ jest zapisywany od razu.
 
-Istniejące połączenia liczą się jako dozwolone, więc łączą się bez **Zezwól**. O komputery, które zignorowano, ale nie zezwolono im, pytamy ponownie raz, ponieważ ten wybór był wcześniej pamiętany tylko podczas działania RoamKey.
+Istniejące połączenia liczą się jako dodane, więc łączą się bez przeciągania do układu. O komputery, które odrzucono, ale nie dodano, pytamy ponownie raz, ponieważ ten wybór był wcześniej pamiętany tylko podczas działania RoamKey.
 
 RoamKey nadal zapisuje `position` jako stronę obok komputera głównego i zostawia ją bez zmian dla komputera, który nie sąsiaduje z komputerem głównym. Wersja bez planszy nadal więc znajduje komputery, które dotykają komputera głównego, po stronach, na których były. Powrót do takiej wersji ma następujące skutki:
 
 - Komputerów, które nie dotykają komputera głównego, nie można tam ustawić. Każdy pokazuje się po stronie, po której ostatnio dotykał komputera głównego, być może na wierzchu innego komputera, a tylko jeden z dwóch komputerów po tej samej stronie jest włączony.
 - Tabela `[arrangement]` i pozostałe nowe klucze są ignorowane i giną, gdy tylko starsza wersja zapisze konfigurację. Gdy zaktualizujesz ponownie, układ jest budowany od nowa z `position`, jak wyżej, więc komputery, które były dalej, trzeba przesunąć ponownie.
-- Jeśli wrócisz do wersji, która miała już **Zezwól** i **Ignoruj**, ale nie miała planszy, komputery zignorowane są po restarcie pytane ponownie. Komputery, które przyszły wraz ze zmianą komputera głównego i jeszcze się nie połączyły, pokazują „Czeka na Twoje zezwolenie”.
+- Jeśli wrócisz do wersji, która pytała o nowe komputery przyciskami **Zezwól** i **Ignoruj**, ale nie miała planszy, po restarcie zapyta ona ponownie o komputery, które odrzucono. Komputery, które przyszły wraz ze zmianą komputera głównego i jeszcze się nie połączyły, pokazują tam „Czeka na Twoje zezwolenie”.
 
 ## Aktualizacja z Mousehop
 

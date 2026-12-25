@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre trocar o computador principal, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ O antigo computador principal avisa os outros computadores pelas suas conexões 
 
 ## Quais computadores contam como permitidos
 
-Os computadores que já estavam na disposição são tratados como permitidos no novo computador principal. Eles não mostram “Aguardando sua permissão”, se conectam na hora e ocupam as células antigas.
+Os computadores que já estavam na disposição são tratados como adicionados no novo computador principal. Eles não mostram “Aguardando adição”, se conectam na hora e ocupam as células antigas.
 
-Os computadores que aparecem depois da troca são tratados como de costume e precisam de **Permitir**. Veja [Adicionar um computador](/docs/adding-a-computer/).
+Os computadores que aparecem depois da troca aguardam para ser adicionados, como de costume, e você os arrasta para a disposição. Veja [Adicionar um computador](/docs/adding-a-computer/).
 
 ## Quando o antigo computador principal está off-line
 
@@ -39,7 +39,7 @@ Quando o antigo computador principal está off-line, o botão fica desativado e 
 
 ![A janela de um computador controlado cujo computador principal está off-line](/media/window-host-offline.en.webp)
 
-Isso não é uma troca, então os outros computadores precisam ser permitidos de novo no novo computador principal.
+Isso não é uma troca, então os outros computadores precisam ser adicionados de novo no novo computador principal.
 
 ## Outras mensagens
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang bergabung dengan komputer utama ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Tabel menjelaskan komputer yang akan dikendalikan. Dalam pesan, NAME adalah nama
 
 ## Tanya sebelum bergabung dengan komputer utama
 
-Sakelar **Tanya sebelum bergabung dengan komputer utama** ada di **Pengaturan**, di grup Koneksi masuk. Aktifkan jika sebuah komputer tidak boleh bergabung dengan komputer utama baru tanpa jawaban Anda.
+Sakelar **Tanya sebelum bergabung dengan komputer utama** ada di **Pengaturan**, di grup Koneksi masuk. Aktifkan jika sebuah komputer tidak boleh bergabung dengan komputer utama baru tanpa jawaban Anda. Sampai Anda menjawab, komputer itu tidak ditampilkan di jendela komputer utama tersebut.
 
 ![Sakelar “Tanya sebelum bergabung dengan komputer utama” di jendela Pengaturan, dalam keadaan aktif](/media/window-ask-before.en.webp)
 

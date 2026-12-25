@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sulla copia dei file, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ Copia file o cartelle nel Finder su macOS o in Esplora file su Windows, passa a 
 
 File e cartelle, uno o molti e di qualsiasi dimensione, si possono incollare su un altro computer. Copiare annuncia soltanto l’elenco dei file. I byte si spostano quando premi **⌘V** (macOS) o **Ctrl+V** (Windows) sul computer che riceve.
 
-Su macOS:
+Su macOS, premi ⌘V una volta in una finestra del Finder o sulla scrivania e passa ad altro. RoamKey chiede al Finder quale cartella è aperta in quel momento, scarica in background e mette lì i file, per quanto tempo ci voglia. La prima volta macOS chiede se RoamKey può controllare il Finder. Se non lo consenti, incollare nel Finder funziona come nelle altre app, come descritto sotto, tranne che questa prima volta premi ⌘V una volta in più. Puoi cambiarlo più tardi in Impostazioni di Sistema → Privacy e sicurezza → Automazione. Una finestra del Finder che non mostra una cartella vera, come Recenti, i risultati di una ricerca o un tag, non può ricevere direttamente i file: anche lì incollare funziona come nelle altre app.
+
+In qualsiasi altra app su macOS:
 
 1. RoamKey trattiene il ⌘V e scarica i file in `~/Library/Caches/RoamKey/received/`.
-2. Li mette negli appunti di sistema come normali URL di file, poi inoltra il ⌘V all’app. Il Finder, o qualsiasi app che accetta file incollati, li copia nella destinazione.
-3. Se il download richiede più di 15 secondi, RoamKey non incolla automaticamente. Mostra una notifica; premi di nuovo ⌘V per incollare.
+2. Li mette negli appunti di sistema come normali URL di file, poi inoltra il ⌘V all’app.
+3. Se il download richiede più di 15 secondi, RoamKey non incolla automaticamente, perché a quel punto potresti già fare altro. Ti avvisa quando i file sono pronti; premi di nuovo ⌘V per incollare.
 
 Windows funziona allo stesso modo con Ctrl+V. I file vengono scaricati in `%LOCALAPPDATA%\RoamKey\Cache\received\`, messi negli appunti come elenco di file, e poi Ctrl+V viene inoltrato al programma.
 
-Un download di oltre 50 MB mostra una notifica quando inizia. Anche gli errori mostrano una notifica e vengono scritti nel registro.
+Su Windows, un download di oltre 50 MB mostra un avviso quando inizia, e così anche un errore. Su macOS, una piccola finestra mostra entrambi; è descritta nella prossima sezione. Gli errori vengono anche scritti nel registro.
+
+## La finestra dei trasferimenti su un Mac
+
+Un trasferimento che dura più di un secondo compare in una piccola finestra nell’angolo in alto a destra dello schermo del Mac che riceve: cosa sta arrivando, da quale computer, quanto è arrivato e un pulsante per annullare. Più trasferimenti possono essere in corso insieme, ciascuno con la propria riga; vengono mostrate al massimo cinque righe, prima quelle in corso. La finestra dice dove sono finiti i file e scompare dopo qualche secondo; un errore resta finché non lo chiudi. Appartiene a RoamKey stesso, quindi non dipende dalle impostazioni delle notifiche del Mac.
+
+![La piccola finestra nell’angolo di un Mac: un trasferimento in corso con la sua barra di avanzamento e uno completato](/media/window-transfer.en.webp)
+
+Nella cartella non c’è mai un file a metà. I file vengono raccolti prima nella cache di RoamKey e solo dopo spostati nella cartella, quindi un trasferimento annullato o interrotto non vi lascia nulla. Se nel frattempo la cartella viene eliminata o rinominata, o il suo disco è pieno o scollegato, i file vengono conservati per un giorno in `~/Library/Caches/RoamKey/drops/`, e la finestra lo segnala. Per una cartella su un altro disco, anche il disco di avvio deve avere abbastanza spazio libero, e alla fine i file vengono copiati un’altra volta.
 
 ## Gli interruttori per i file
 
@@ -43,7 +53,7 @@ I file seguono lo stesso percorso del testo. Questo include un computer principa
 - **Trasporto.** I file viaggiano su TLS su TCP, sullo stesso numero di porta del traffico di input UDP (`4252` per impostazione predefinita). Il computer che avvia la connessione di input apre anche la connessione TCP, quindi non serve nessun abbinamento aggiuntivo. La connessione è autenticata con gli stessi certificati; il certificato del server deve corrispondere a quello visto nella sessione di input attiva.
 - **Inoltro.** Un computer intermedio fa passare i file direttamente e non li scrive sul proprio disco.
 - **Dimensione.** I file vengono trasmessi a blocchi, quindi la loro dimensione non incide sull’uso della memoria. I trasferimenti vengono eseguiti su thread propri, quindi l’input resta reattivo durante una copia grande.
-- **File ricevuti.** Gli ultimi due download restano nella cache fino al riavvio, quindi incollare di nuovo gli stessi file funziona senza un secondo download.
+- **File ricevuti.** Gli ultimi due download restano nella cache fino al riavvio, quindi incollare di nuovo gli stessi file funziona senza un secondo download. Incollare nel Finder su macOS non lascia nulla nella cache e la volta successiva scarica di nuovo.
 - **Disponibilità.** Il computer di origine deve essere ancora connesso e avere ancora i file copiati quando incolli.
 
 ## Quali computer possono partecipare
@@ -60,15 +70,19 @@ La copia e il trascinamento di file su Windows sono una novità e richiedono ult
 
 Su Windows, seleziona file o cartelle in Esplora file o sul desktop, tieni premuto il pulsante sinistro e supera il bordo dello schermo configurato. Una piccola icona con il nome e il numero segue il puntatore sull’altro computer. Rilascia sopra una finestra di Esplora file o sul desktop e i file vengono copiati lì. Premi Esc prima di rilasciare per annullare. I file di origine restano dove sono e gli appunti non vengono toccati.
 
-![Tra due Mac: un file viene trascinato da una cartella oltre il bordo dello schermo e rilasciato in una cartella dell’altro computer; l’originale resta dov’è](/media/drag-file.webp)
+Su un Mac il trascinamento funziona allo stesso modo. Rilascia sopra una finestra del Finder, l’icona di una cartella o la scrivania e continua il tuo lavoro. Fare clic, digitare, scorrere, cambiare app o chiudere la finestra non importa: i file compaiono lì quando sono completi. Un nome che esiste già riceve un numero. Una finestra del Finder che non mostra una cartella vera, come Recenti, i risultati di una ricerca o un tag, non può ricevere un rilascio: i file restano allora per un giorno nella cartella di ricezione (`~/Library/Caches/RoamKey/drops/`).
+
+![Dei file vengono rilasciati in una cartella, il lavoro continua altrove e i file compaiono nella cartella quando sono completi](/media/files-background.webp)
 
 Il trascinamento funziona in entrambe le direzioni, tra Windows e macOS e tra due computer Windows.
 
-## Rilasciare in una finestra di un programma su Windows
+![Tra due Mac: un file viene trascinato da una cartella oltre il bordo dello schermo e rilasciato in una cartella dell’altro computer; l’originale resta dov’è](/media/drag-file.webp)
 
-Rilasciare in una finestra di un programma, come l’area di caricamento di un browser o una finestra di chat, è **sperimentale**. RoamKey consegna i file quando sono arrivati tutti. Tieni la finestra e il puntatore dove hai rilasciato, entro pochi pixel. Un nuovo clic, la pressione di un tasto o uno scorrimento, un’altra finestra in primo piano, o un puntatore che si è allontanato annullano la consegna. Su macOS il puntatore può essere spostato dopo il rilascio; su Windows no.
+## Rilasciare in una finestra di un programma
 
-Dopo una consegna annullata i file vengono conservati in `%LOCALAPPDATA%\RoamKey\Cache\drops\` e mostrati in Esplora file. Le cartelle lì vengono ripulite dopo un giorno. Lo stesso accade quando rilasci sopra la barra delle applicazioni o un altro punto che non può ricevere file. Nemmeno i programmi eseguiti come amministratore possono ricevere un rilascio.
+Rilasciare in una finestra di un programma, come l’area di caricamento di un browser o una finestra di chat, è **sperimentale**, sia su macOS sia su Windows. Il programma ha bisogno dei file completi, quindi RoamKey li consegna quando sono arrivati tutti. Un nuovo clic, la pressione di un tasto o uno scorrimento prima di allora annullano la consegna. Su Windows la annullano anche un’altra finestra in primo piano o un puntatore che si è allontanato di più di qualche pixel, quindi tieni la finestra e il puntatore dove hai rilasciato. Su macOS il puntatore può essere spostato dopo il rilascio, ma il punto in cui hai rilasciato deve restare visibile: se un’altra finestra lo copre quando i file sono arrivati, anche in quel caso la consegna viene annullata.
+
+Dopo una consegna annullata i file vengono conservati per un giorno. Su macOS sono in `~/Library/Caches/RoamKey/drops/`, e la finestra dei trasferimenti propone di mostrarli nel Finder. Su Windows sono in `%LOCALAPPDATA%\RoamKey\Cache\drops\` e vengono mostrati in Esplora file. Su Windows lo stesso accade quando rilasci sopra la barra delle applicazioni o un altro punto che non può ricevere file. Nemmeno i programmi eseguiti come amministratore possono ricevere un rilascio.
 
 ## Nomi dei file e collegamenti su Windows
 

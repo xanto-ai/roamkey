@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Das Programm landet in `~/.cargo/bin`. Die Paketnamen für Debian und Ubuntu, Ar
 ## Nach dem Bauen
 
 - **Starten.** Führen Sie `roamkey` aus. Das Fenster öffnet sich, und die Schritte sind dieselben wie auf den anderen Systemen: siehe [Erste Schritte](/docs/getting-started/).
-- **Firewall.** Führen Sie `roamkey firewall` aus. Es fügt eine Regel für die erkannte Firewall hinzu. RoamKey verwendet den UDP-Port 4252, es sei denn, Sie haben einen anderen gewählt.
+- **Firewall.** RoamKey verwendet den UDP-Port 4252, es sei denn, Sie haben einen anderen gewählt, und für lange Texte dieselbe Portnummer über TCP. Führen Sie `sudo roamkey firewall` aus. Bei ufw oder firewalld fügt der Befehl die Regel selbst hinzu; bei nftables oder iptables gibt er den nötigen Befehl nur aus, und Sie führen ihn selbst aus. Er öffnet nur UDP. Geben Sie für lange Texte dieselbe Portnummer auch über TCP selbst frei.
 - **Beim Anmelden starten.** RoamKey trägt sich selbst für den Start beim Anmelden ein, mit einer Datei in `~/.config/autostart/`. Eine Kopie, die aus dem Verzeichnis `target` eines Quellcode-Checkouts läuft, wird nie eingetragen.
 - **Ohne Fenster.** `roamkey daemon` führt RoamKey im Hintergrund aus, zum Beispiel als systemd-Benutzerdienst. Siehe [Befehlszeile](/docs/command-line/).
 - **Einstellungen und Protokolle.** Die Konfigurationsdatei ist `~/.config/roamkey/config.toml`, und das Protokoll liegt in `~/.local/state/roamkey/`. Siehe [Konfiguration](/docs/configuration/).
@@ -68,6 +68,7 @@ Das Programm landet in `~/.cargo/bin`. Die Paketnamen für Debian und Ubuntu, Ar
 ## Was noch nicht funktioniert
 
 - **Dateien.** Ein Linux-Computer nimmt nicht am Kopieren oder Ziehen von Dateien teil. Tastatur, Maus und Text aus der Zwischenablage funktionieren wie gewohnt. In den Einstellungen der anderen Computer lassen sich **Dateien senden** und **Dateien empfangen** für einen Linux-Computer nicht verwenden: Sie sind ausgegraut.
+- **Lange Texte, noch nicht getestet.** Das Kopieren von Text, der länger als ein paar Kilobyte ist, ist neu und wurde unter Linux noch nicht getestet. Außerdem gelten einige Grenzen nur unter Linux. Sie stehen unter [Zwischenablage-Synchronisierung](/docs/clipboard-sync/#long-text).
 - **Hauptcomputer unter X11 sein.** Siehe oben.
 - **Ein Paket.** Es gibt noch kein Linux-Paket, und RoamKey aktualisiert sich nicht selbst. Zum Aktualisieren beenden Sie RoamKey, bauen die neue Version und installieren sie über die alte. Verwenden Sie auf allen Computern dieselbe Version.
 - **Einige Texte in Ihrer Sprache.** Der Desktop-Eintrag existiert nur auf Englisch, Deutsch und vereinfachtem Chinesisch.

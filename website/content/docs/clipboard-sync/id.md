@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang sinkronisasi papan klip ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Salin teks di satu komputer dan tempel di komputer lain: RoamKey menyinkronkan papan klip ke dua arah antarkomputer yang terhubung. Yang dicakup adalah teks biasa hingga 4 KiB per salinan, dan di macOS serta Windows juga file dan folder. Koneksi baru mengaktifkannya, dan setiap arah dapat dimatikan untuk setiap pasangan komputer.
+Salin teks di satu komputer dan tempel di komputer lain: RoamKey menyinkronkan papan klip ke dua arah antarkomputer yang terhubung. Yang dicakup adalah teks biasa hingga 100 MiB per salinan, dan di macOS serta Windows juga file dan folder. Koneksi baru mengaktifkannya, dan setiap arah dapat dimatikan untuk setiap pasangan komputer.
 
 ![Teks yang disalin di Mac ditempel ke jendela di komputer Windows](/media/clipboard.en.webp)
 
 ## Yang disinkronkan
 
-- **Teks** di macOS, Windows, dan Linux.
+- **Teks** di macOS, Windows, dan Linux. Teks dikirim begitu Anda menyalinnya.
 - **File dan folder** di macOS dan Windows. File dan folder hanya dikirim saat Anda menempel; lihat [Menyalin dan menyeret file](/docs/copying-files/).
 
-Teks papan klip juga sampai ke komputer yang tidak bersebelahan dengan komputer utama di susunan. Komputer yang menunggu **Izinkan** Anda tidak menerima apa pun; lihat [Menambahkan komputer](/docs/adding-a-computer/).
+Teks papan klip juga sampai ke komputer yang tidak bersebelahan dengan komputer utama di susunan. Komputer yang masih menunggu ditambahkan tidak menerima apa pun; lihat [Menambahkan komputer](/docs/adding-a-computer/).
 
 ## Satu sakelar untuk setiap arah
 
@@ -95,10 +95,29 @@ Selain daftar Anda, RoamKey di macOS tidak menyertakan isi papan klip yang memba
 
 Setiap salinan yang dikirim RoamKey membawa sidik jari sertifikat komputer asalnya. RoamKey mengingat asal dan isi setiap salinan selama 1 detik dan tidak meneruskan salinan yang sama lagi. Dengan tiga komputer atau lebih, salinan karena itu tidak kembali ke tempat asalnya: A ke B ke C tidak kembali ke A.
 
+## Teks panjang
+
+Menyalin teks panjang masih baru. Sejauh ini fitur ini baru diuji di macOS, belum di Windows atau Linux.
+
+Teks pendek dikirim bersama pengumuman penyalinannya. Teks yang lebih panjang dari beberapa kilobyte langsung diambil oleh komputer lain, lewat koneksi TCP terenkripsi yang sama dengan yang dipakai file. Ini berfungsi dengan syarat berikut:
+
+- **Kedua komputer memerlukan versi dengan dukungan teks panjang.** Komputer dengan versi yang lebih lama tetap menerima teks pendek.
+- **Port TCP harus dapat dijangkau.** Nomornya sama dengan port UDP untuk input, secara default `4252`; lihat [Firewall dan port](/docs/command-line/#firewall-and-ports).
+- **Hanya sakelar papan klip yang berlaku.** Teks panjang mengikuti `clipboard_send` dan `clipboard_receive`, bukan sakelar untuk file.
+
+Notifikasi memberi tahu Anda saat sebuah teks melebihi batas, saat komputer yang terhubung menjalankan versi yang terlalu lama untuk teks panjang, dan saat sebuah teks panjang tidak sampai. Selama transfer yang lambat berjalan, satu notifikasi menyatakan bahwa teks sedang diterima dan notifikasi berikutnya bahwa Anda sudah dapat menempelkannya. Di Windows dan Linux, notifikasi ini memerlukan proses jendela RoamKey yang sedang berjalan; jika hanya layanan latar belakang yang berjalan, notifikasi tidak ditampilkan, dan log hanya mencatat bahwa sebuah pemberitahuan tidak ditampilkan, tanpa isinya.
+
+Di Linux, teks panjang juga memiliki beberapa batasan sendiri:
+
+- Papan klip dibaca seluruhnya dua kali per detik selama berisi teks panjang, karena Linux tidak menyediakan cara yang ringan untuk mengetahui perubahan.
+- Menyalin teks panjang yang sama lagi tidak mengirimkannya lagi. Salin sesuatu yang lain di antaranya.
+- Daftar pengecualian diperiksa setelah teks dibaca, jadi jangan beralih dari aplikasi dalam daftar tepat setelah menyalin teks panjang.
+- Di X11, sebagian program mungkin tidak dapat menempelkan teks yang sangat panjang. Yang menentukan adalah ukuran permintaan maksimum server X, sering kali sekitar 16 MiB.
+
 ## Batasan
 
 - **Hanya teks dan file**, dan file hanya di macOS dan Windows. Gambar dan teks berformat (RTF, HTML) tidak disinkronkan, begitu pula papan klip yang menyimpan beberapa format sekaligus.
-- **Teks hingga 4 KiB per salinan.** Teks yang lebih panjang tidak dikirim. Papan klip komputer tempat Anda menyalin tidak terpengaruh.
+- **Teks hingga 100 MiB per salinan.** Teks yang lebih panjang tidak dikirim, dan sebuah notifikasi memberitahukannya. Papan klip komputer tempat Anda menyalin tidak terpengaruh.
 - **Hanya UTF-8.** Urutan byte yang tidak valid ditolak.
 - **Salinan yang sangat cepat dapat dianggap satu.** RoamKey mengetahui perubahan dengan memeriksa papan klip secara berkala, karena macOS tidak punya peristiwa bawaan untuk itu. Dua salinan yang dibuat berturut-turut dengan sangat cepat, dalam satu pemeriksaan, dapat digabung.
-- **Koneksi dari versi sebelumnya.** Koneksi yang dibuat komputer utama secara otomatis pada versi sebelum **Izinkan** ada tidak menerima teks papan klip sampai kursor pernah berpindah ke komputer itu satu kali. Lihat [Cara RoamKey mengenkripsi koneksi](/docs/encryption/#connections-from-earlier-versions).
+- **Koneksi dari versi sebelumnya.** Koneksi yang dibuat komputer utama secara otomatis pada versi yang belum bertanya tentang komputer baru tidak menerima teks papan klip sampai kursor pernah berpindah ke komputer itu satu kali. Lihat [Cara RoamKey mengenkripsi koneksi](/docs/encryption/#connections-from-earlier-versions).

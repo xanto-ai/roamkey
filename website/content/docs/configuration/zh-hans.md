@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇配置文件说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -80,7 +80,7 @@ file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
 # when true: clipboard and file sharing with this computer is open. Set when
-# you press Allow, or, on a connection created before Allow existed, once the
+# you add the computer, or, on a connection created before adding existed, once the
 # pointer has entered this computer. While it is absent on such an older
 # connection, nothing is shared. Connections you add by hand have no such key
 # and are never held back.
@@ -91,7 +91,7 @@ file_receive = true
 
 ![config.toml 里的 position 说明一台电脑在主控端的哪一侧：把 right 写成 left，它的方块就在另一侧](/media/config-file.webp)
 
-`release_bind` 里的按键符号，命名方式与 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs) 里相同。这些名称随时可能改变。
+`release_bind` 里的按键符号，命名方式与 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs) 里相同。这些名称随时可能改变。
 
 ## 漫键自己写入的配置项
 
@@ -102,7 +102,7 @@ file_receive = true
 - 在顶层：`role`、`owner`、`owner_name`、`require_join_confirm`、`suspended`、`dismissed`、`discover_round`、`declined_rounds`、`handover_to`、`handover_approved` 和 `[arrangement]` 表；
 - 在它自己创建的连接上：`fingerprint`、`managed`、`entered` 和 `cell`。
 
-通常不需要手动写这些。它们在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md#roles-and-joining-configuration-keys) 里有说明。
+通常不需要手动写这些。它们在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys) 里有说明。
 
 ## 共享的默认设置
 

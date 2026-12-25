@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về các hệ điều hành được hỗ trợ, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey chạy trên macOS, Windows và Linux. macOS và Windows có bộ cài; 
 | Sao chép và kéo tệp | Có | Mới, cần thử nghiệm | Chưa |
 | Sắp xếp nhiều máy tính | Có | Có | Chưa được kiểm tra |
 
-Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 4 KiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.
+Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 100 MiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.
 
 ![Một bộ bàn phím và chuột gắn vào máy tính Windows ở giữa điều khiển cả một chiếc Mac xách tay và một máy tính Linux; cách sắp xếp nhiều máy tính có Linux chưa được thử nghiệm](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Việc cài đặt được mô tả trong [Cài đặt RoamKey](/docs/installat
 - **Wayfire.** Hãy dùng phiên bản mới của [Wayfire](https://github.com/WayfireWM/wayfire) (phải mới hơn ngày 23 tháng 10) và thêm `shortcuts-inhibit` vào danh sách plugin trong cấu hình Wayfire của bạn. Nếu không, việc đọc thao tác nhập không hoạt động.
 - **Windows.** Con trỏ chuột không hiện khi gửi thao tác nhập tới một hệ thống Windows nếu máy đó không có chuột thật nào được gắn.
 - **Sắp xếp máy tính.** Khung sắp xếp, việc chuyển qua nhiều máy tính và các ô hình nền chưa được kiểm tra trên Linux và có thể không hoạt động ở đó như mô tả. Các giới hạn khác của phần sắp xếp nằm trong [Sắp xếp các máy tính](/docs/arranging-computers/#limits).
+- **Văn bản dài.** Việc sao chép văn bản dài hơn vài kilobyte còn mới. Đến nay nó chỉ được kiểm tra trên macOS, chưa được kiểm tra trên Windows hay Linux, và trên Linux nó có một số giới hạn riêng; xem [Văn bản dài](/docs/clipboard-sync/#long-text).
 - **Tệp.** Các giới hạn của việc sao chép và kéo tệp nằm trong [Sao chép và kéo tệp](/docs/copying-files/).
 
 ## Điện thoại và máy tính bảng

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về việc tham gia máy tính chính, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Bảng mô tả máy tính sẽ bị điều khiển. Trong các thông báo, NA
 
 ## Hỏi trước khi kết nối với máy tính chính
 
-Công tắc **Hỏi trước khi kết nối với máy tính chính** nằm trong **Cài đặt**, ở nhóm Kết nối đến. Hãy bật nó nếu một máy tính không bao giờ được tham gia một máy tính chính mới mà không có câu trả lời của bạn.
+Công tắc **Hỏi trước khi kết nối với máy tính chính** nằm trong **Cài đặt**, ở nhóm Kết nối đến. Hãy bật nó nếu một máy tính không bao giờ được tham gia một máy tính chính mới mà không có câu trả lời của bạn. Cho đến khi bạn trả lời, máy tính đó không hiện trong cửa sổ của máy tính chính ấy.
 
 ![Công tắc “Hỏi trước khi kết nối với máy tính chính” trong cửa sổ Cài đặt, đã được bật](/media/window-ask-before.en.webp)
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 설치와 업그레이드를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 - 손쉬운 사용이 켜져 있는데 약 10초가 지나도 입력 모니터링이 여전히 "허용되지 않음"으로 표시되면, 창에 **RoamKey 재시작** 버튼이 나타납니다. RoamKey가 작동하려면 손쉬운 사용만으로 충분합니다.
 - 창을 일찍 닫아도 괜찮습니다. 다음에 실행하면 다시 확인하며, 손쉬운 사용이 여전히 없으면 창을 다시 표시합니다.
+- 다른 PC에서 복사한 파일을 Finder에 처음 붙여넣을 때, macOS는 RoamKey의 Finder 제어를 허용할지도 묻습니다. [파일 복사와 드래그](/docs/copying-files/#copy-and-paste)를 참고하세요.
 - `.app` 번들에서 실행되지 않는 개발 빌드는 스스로 재시작하는 대신 종료한 다음 다시 열라고 안내합니다.
 
 설치된 앱은 메뉴 막대 앱으로 실행되며 Dock에 아이콘을 계속 표시하지 않습니다. 메뉴 막대 항목을 사용해 RoamKey 창을 열거나 RoamKey를 종료하세요.
@@ -55,9 +56,9 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-RoamKey는 아직 배포판 저장소(Arch, Fedora, nixpkgs)에 패키지로 올라 있지 않습니다. 소스에서 빌드하거나 Nix flake를 사용하세요. Nix flake는 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md)에 설명되어 있습니다. 절차는 [소스에서 RoamKey 빌드하기](/docs/building-from-source/)에 있습니다.
+RoamKey는 아직 배포판 저장소(Arch, Fedora, nixpkgs)에 패키지로 올라 있지 않습니다. 소스에서 빌드하거나 Nix flake를 사용하세요. Nix flake는 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md)에 설명되어 있습니다. 절차는 [소스에서 RoamKey 빌드하기](/docs/building-from-source/)에 있습니다.
 
-빌드한 뒤에는 다음 선택 명령으로 프로그램, 앱 아이콘, 데스크톱 항목, firewalld용 규칙을 설치할 수 있습니다.
+빌드한 뒤에는 아래의 선택 명령으로 프로그램, 앱 아이콘, 데스크톱 항목, firewalld용 규칙을 설치할 수 있습니다. 이 규칙은 UDP에만 적용됩니다. 긴 텍스트를 쓰려면 같은 포트 번호의 TCP도 직접 허용하세요.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ RoamKey는 스스로 업데이트하지 않습니다. RoamKey를 종료하고 �
 
 이제 메인 PC는 직접 추가한 연결을 포함해 사용하도록 설정된 모든 연결을 적극적으로 유지합니다. 전에는 포인터가 그쪽으로 처음 움직일 때 연결했습니다. 그래서 모든 타일에 연결됨 또는 오프라인 상태가 정확히 표시됩니다. 메인 PC가 아닌 PC는 전과 똑같이 동작합니다.
 
-이전 버전으로 돌아갈 수도 있습니다. 이전 버전은 새 설정 키를 무시하고 파일을 평소처럼 읽지만, 설정을 저장하는 즉시 그 키들을 버립니다. 그 뒤에 다시 업그레이드하면 역할은 내용으로부터 다시 정해지고, 연결에 기록된 지문도 다시 학습됩니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md)에 설명되어 있습니다.
+이전 버전으로 돌아갈 수도 있습니다. 이전 버전은 새 설정 키를 무시하고 파일을 평소처럼 읽지만, 설정을 저장하는 즉시 그 키들을 버립니다. 그 뒤에 다시 업그레이드하면 역할은 내용으로부터 다시 정해지고, 연결에 기록된 지문도 다시 학습됩니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md)에 설명되어 있습니다.
 
 ### 배치 캔버스가 없는 버전에서
 
 다시 설정할 것은 없습니다. 메인 PC가 처음 시작될 때 RoamKey는 있는 내용으로 배치를 만듭니다. 메인 PC는 가운데에 놓이고, 각 연결은 그것이 가지고 있던 쪽(`position`)의 칸으로 갑니다. 두 연결의 쪽이 같았으면 두 번째 연결은 자동으로 배치됩니다. 배치는 바로 저장됩니다.
 
-이미 있는 연결은 허용된 것으로 간주되므로 **허용** 없이 연결됩니다. 무시했지만 허용하지는 않은 PC는 한 번 다시 묻습니다. 그 선택은 예전에는 RoamKey가 실행되는 동안에만 유지되었기 때문입니다.
+이미 있는 연결은 추가된 것으로 간주되므로 드래그해 넣지 않아도 연결됩니다. 제외했지만 추가하지는 않은 PC는 한 번 다시 묻습니다. 그 선택은 예전에는 RoamKey가 실행되는 동안에만 유지되었기 때문입니다.
 
 RoamKey는 `position`을 메인 PC 옆의 쪽으로 계속 기록하며, 메인 PC 옆에 있지 않은 PC에 대해서는 바꾸지 않습니다. 그래서 캔버스가 없는 버전도 메인 PC에 맞닿은 PC를 그 PC가 있던 쪽에서 계속 찾습니다. 그런 버전으로 돌아가면 다음과 같은 결과가 따릅니다.
 
 - 메인 PC에 맞닿지 않은 PC는 그곳에 배치할 수 없습니다. 각 PC는 메인 PC에 마지막으로 맞닿았던 쪽에 나타나며 다른 PC 위에 겹칠 수도 있고, 같은 쪽의 PC 두 대 중 하나만 켜집니다.
 - `[arrangement]` 테이블과 다른 새 키는 무시되며, 이전 버전이 설정을 저장하는 즉시 사라집니다. 다시 업그레이드하면 배치는 위와 같이 `position`으로부터 다시 만들어지므로, 더 멀리 있던 PC는 다시 옮겨야 합니다.
-- **허용**과 **무시**가 있지만 캔버스는 없는 버전으로 돌아가면, 무시한 PC는 재시작 후 다시 묻습니다. 메인 PC 변경 때 함께 와서 아직 연결되지 않은 PC에는 "허용 대기 중"이 표시됩니다.
+- 새 PC에 대해 **허용**과 **무시**로 묻지만 캔버스는 없던 버전으로 돌아가면, 추가하지 않기로 한 PC는 재시작 후 다시 묻습니다. 메인 PC 변경 때 함께 와서 아직 연결되지 않은 PC에는 그 버전에서 "허용 대기 중"이 표시됩니다.
 
 ## Mousehop에서 업그레이드
 

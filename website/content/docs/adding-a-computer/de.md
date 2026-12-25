@@ -1,48 +1,64 @@
 ---
-title: Computer mit Erlauben, Suchen oder IP-Adresse hinzufügen
-description: Wie ein neuer Computer zum Hauptcomputer kommt. Was Erlauben und Ignorieren bewirken, wann Sie Suchen drücken und wie Sie einen Computer per IP-Adresse hinzufügen.
+title: "Computer hinzufügen: hineinziehen, Suchen verwenden oder IP-Adresse eingeben"
+description: Wie Sie einen neuen Computer auf dem Hauptcomputer in die Anordnung ziehen oder auslassen, wann Sie Suchen drücken und wie Sie einen Computer, der nicht gefunden wird, per IP-Adresse hinzufügen.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über das Hinzufügen eines Computers neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 2
-guide: [allowing-a-new-computer, discover, adding-a-computer-by-ip-address]
+guide: [adding-a-new-computer, discover, adding-a-computer-by-ip-address]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 ---
 
-Ein neuer Computer erscheint auf dem Hauptcomputer unter **Neue Computer gefunden**. Klicken Sie auf **Erlauben**, um ihn zu verbinden, oder auf **Ignorieren**, um ihn auszulassen. Fehlt ein Computer, drücken Sie **Suchen**, um erneut zu suchen. Findet die Suche ihn nicht, fügen Sie ihn in den **Einstellungen** per IP-Adresse hinzu.
+Ein neuer Computer erscheint auf dem Hauptcomputer als Karte unter **Computer, die aufs Hinzufügen warten**. Ziehen Sie die Karte in die Anordnung, um ihn zu verbinden, oder schließen Sie sie (**Nicht hinzufügen**), um ihn auszulassen. Fehlt ein Computer, drücken Sie **Suchen**, um erneut zu suchen. Findet die Suche ihn nicht, fügen Sie ihn in den **Einstellungen** per IP-Adresse hinzu.
 
-![Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
+![Klick auf „Als Hauptcomputer festlegen“, dann werden die Karten von zwei Computern in die Anordnung gezogen, wo sie zu verbundenen Kacheln werden](/media/setup.en.webp)
 
-## Neuen Computer erlauben oder ignorieren
+## Einen neuen Computer in die Anordnung ziehen
 
-Ein Computer, der auf diesem Hauptcomputer noch nie erlaubt wurde und „Ich gehöre zu dir“ meldet, wird nicht verbunden. Er steht im Fenster des Hauptcomputers im Abschnitt **Neue Computer gefunden**. Der Abschnitt erklärt: „Sobald Sie einen Computer erlauben, erhält er Ihre Tastatur- und Mauseingaben und teilt die Zwischenablage und Dateien mit diesem Computer. Erlauben Sie nur Computer, die Sie kennen.“ Jede Zeile zeigt Name und Adresse des Computers und zwei Schaltflächen.
+Ein Computer, der auf diesem Hauptcomputer noch nie hinzugefügt wurde und „Ich gehöre zu dir“ meldet, wird nicht verbunden. Er erscheint als Karte im Abschnitt **Computer, die aufs Hinzufügen warten** im Fenster des Hauptcomputers, unterhalb der Anordnungsfläche. Eine Karte sieht aus wie eine Kachel: Sie zeigt das Hintergrundbild des Computers, unscharf, bis der Computer hinzugefügt ist, seinen Namen, sein System und seine Adresse sowie den Status „Wartet aufs Hinzufügen“. Solange Sie noch keinen Computer hineingezogen haben, zeigt eine kurze Animation, wie es geht.
 
-- **Erlauben** verbindet sofort mit dem Computer, legt ihn in der Anordnung ab und merkt ihn sich. Der Eintrag ist die Verbindung selbst in der Konfiguration des Hauptcomputers. Startet dieser Computer neu oder ändert er seine Adresse, oder hören Sie auf, Hauptcomputer zu sein, und werden es wieder, verbindet er sich ohne Nachfrage erneut. Zwischenablage und Dateien werden ab der Verbindung nach den üblichen Schaltern geteilt (siehe [Voreinstellungen zum Teilen](/docs/configuration/#sharing-defaults)); Sie müssen den Zeiger nicht erst auf ihn bewegen. Was Sie vor dem Drücken von **Erlauben** kopiert haben, wird danach nicht gesendet; kopieren Sie es erneut. Wo die Kachel landet, steht unter [Computer anordnen](/docs/arranging-computers/).
-- **Ignorieren** verbindet nicht und entfernt die Abfrage. Ein ignorierter Computer bleibt still, auch wenn er offline geht und wiederkommt oder seine Adresse ändert, bis Sie **Suchen** drücken oder diesen Computer erneut zum Hauptcomputer machen. Die Wahl wird in der Konfiguration gespeichert und gilt daher auch nach einem Neustart von RoamKey.
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer auf der Anordnungsfläche und darunter den Karten von zwei neuen, die aufs Hinzufügen warten](/media/window-allow.en.webp)
 
-Mehrere Computer können gleichzeitig warten, und jeder wird für sich erlaubt oder ignoriert. Für **Erlauben** und **Ignorieren** gibt es keine Entsprechung in der Befehlszeile.
+Ziehen Sie die Karte in die Anordnung und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo der Computer landet; das kann auch zwischen zwei Computern sein. Lassen Sie ihn auf einem Computer los, der schon da ist, kommt er an die nächste freie Stelle und verschiebt sonst nichts. Lassen Sie außerhalb der Anordnung los oder drücken Sie Esc, wird nichts hinzugefügt, und die Karte bleibt.
 
-![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
+![Eine Karte wird an eine freie Stelle auf der Anordnungsfläche gezogen; eine gestrichelte Umrandung zeigt, wo der Computer landet](/media/window-drag-card.en.webp)
 
-## Bevor Sie auf Erlauben klicken
+Der Hauptcomputer verbindet sich sofort mit dem Computer, legt ihn dort ab, wo Sie losgelassen haben, und merkt ihn sich. Der Eintrag ist die Verbindung selbst in der Konfiguration des Hauptcomputers. Startet dieser Computer neu oder ändert er seine Adresse, oder hören Sie auf, Hauptcomputer zu sein, und werden es wieder, verbindet er sich ohne Nachfrage erneut. Zwischenablage und Dateien werden ab der Verbindung nach den üblichen Schaltern geteilt (siehe [Voreinstellungen zum Teilen](/docs/configuration/#sharing-defaults)); Sie müssen den Zeiger nicht erst auf ihn bewegen. Was Sie vor dem Hinzufügen kopiert haben, wird danach nicht gesendet; kopieren Sie es erneut.
 
-Solange Sie **Erlauben** nicht gedrückt haben, verbindet sich der Hauptcomputer nicht mit dem Computer und gibt ihm keinen Platz in der Anordnung. Er sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise, und er ignoriert jede Änderung der Zwischenablage, die dieser Computer versucht.
+Einen Computer hinzuzufügen bedeutet, dass er Ihre Tastatur- und Mauseingaben erhält und die Zwischenablage und Dateien mit diesem Computer teilt. Fügen Sie nur Computer hinzu, die Sie kennen.
 
-Die Abfrage bleibt, bis Sie handeln; sie läuft nicht ab. Sie verschwindet, wenn der Computer das Netzwerk verlässt (etwa zehn Sekunden nachdem seine Ankündigungen aufhören), und kommt wieder, wenn der Computer noch wartet. Ein Fenster des Hauptcomputers, das nicht zu sehen ist, springt nicht auf und sendet keine Benachrichtigung; die Abfrage ist da, wenn Sie das Fenster öffnen. Wenn Sie nicht mehr Hauptcomputer sind, werden alle Abfragen gelöscht. Ignorierte Computer bleiben bis zum nächsten **Suchen** ignoriert.
+## Über das Menü hinzufügen oder auslassen
 
-Auf dem Computer, der erlaubt werden soll und diesem Hauptcomputer bereits beigetreten ist, steht im Fenster „Warten auf die Verbindung des Hauptcomputers“. Darunter steht eine Zeile mit dem Namen des Hauptcomputers zwischen den Anführungszeichen: „Falls ‚…‘ eine Rückfrage anzeigt, klicken Sie dort auf ‚Erlauben‘“. Derselbe Text erscheint auch, wenn der Hauptcomputer noch keine Verbindung aufgebaut hat. Er bedeutet also nicht immer, dass eine Abfrage wartet.
+Das Menü einer Karte öffnet sich mit einem Rechtsklick oder mit der Eingabetaste, wenn die Karte über die Tastatur ausgewählt ist.
 
-![Das Fenster eines Computers, der einen Hauptcomputer gewählt hat und wartet, bis dort auf „Erlauben“ geklickt wird](/media/window-member-waiting.en.webp)
+- **Hinzufügen** bewirkt dasselbe ohne Ziehen. Der Computer kommt an die automatisch bestimmte Stelle, die unter [Computer anordnen](/docs/arranging-computers/#where-a-new-computer-lands) beschrieben ist.
+- **Nicht hinzufügen** verbindet nicht und entfernt die Karte. Dasselbe bewirkt die Schaltfläche zum Schließen, die in der Ecke der Karte erscheint, solange der Zeiger darauf steht. Ein abgelehnter Computer bleibt still, auch wenn er offline geht und wiederkommt oder seine Adresse ändert, bis Sie **Suchen** drücken oder diesen Computer erneut zum Hauptcomputer machen. Die Wahl wird in der Konfiguration gespeichert und gilt daher auch nach einem Neustart von RoamKey.
+
+![Das geöffnete Menü einer Karte mit den Einträgen „Hinzufügen“ und „Nicht hinzufügen“](/media/window-card-menu.en.webp)
+
+Mehrere Computer können gleichzeitig warten, und jeder wird für sich hinzugefügt oder abgelehnt. Für das Hinzufügen und Ablehnen gibt es keine Entsprechung in der Befehlszeile.
+
+## Bevor Sie ihn hinzufügen
+
+Solange Sie ihn nicht hinzugefügt haben, verbindet sich der Hauptcomputer nicht mit dem Computer und gibt ihm keinen Platz in der Anordnung. Er sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise, und er ignoriert jede Änderung der Zwischenablage, die dieser Computer versucht.
+
+Die Karte bleibt, bis Sie handeln; sie läuft nicht ab. Sie verschwindet, wenn der Computer das Netzwerk verlässt (etwa zehn Sekunden nachdem seine Ankündigungen aufhören), und kommt wieder, wenn der Computer noch wartet. Ein Fenster des Hauptcomputers, das nicht zu sehen ist, springt nicht auf und sendet keine Benachrichtigung; die Karte ist da, wenn Sie das Fenster öffnen. Wenn Sie nicht mehr Hauptcomputer sind, werden alle Karten gelöscht. Abgelehnte Computer bleiben bis zum nächsten **Suchen** abgelehnt.
+
+Auf dem Computer, der aufs Hinzufügen wartet und diesem Hauptcomputer bereits beigetreten ist, steht im Fenster „Warten auf die Verbindung des Hauptcomputers“. Darunter steht eine Zeile mit dem Namen des Hauptcomputers zwischen den Anführungszeichen: „Ziehen Sie auf ‚…‘ diesen Computer in die Anordnung“. Derselbe Text erscheint auch, wenn der Hauptcomputer noch keine Verbindung aufgebaut hat. Er bedeutet also nicht immer, dass eine Karte wartet.
+
+![Das Fenster eines Computers, der einem Hauptcomputer beigetreten ist und darauf wartet, dort in die Anordnung gezogen zu werden](/media/window-member-waiting.en.webp)
+
+Ein Computer, der dem Beitritt zu diesem Hauptcomputer noch nicht zugestimmt hat, weil seine eigene Frage dazu noch offen ist, erscheint nicht im Fenster des Hauptcomputers. Seine Karte erscheint, sobald er zustimmt.
 
 ## Computer, bei denen nicht nachgefragt wird
 
-Computer, mit denen sich dieser Hauptcomputer in einer Version vor **Erlauben** verbunden hat, und Computer, die Sie per IP-Adresse hinzugefügt haben, werden nicht abgefragt. Siehe [So verschlüsselt RoamKey die Verbindung](/docs/encryption/#known-risks).
+Computer, mit denen sich dieser Hauptcomputer in einer Version verbunden hat, die bei neuen Computern noch nicht nachfragte, und Computer, die Sie per IP-Adresse hinzugefügt haben, verbinden sich ohne eine solche Karte. Siehe [So verschlüsselt RoamKey die Verbindung](/docs/encryption/#known-risks).
 
-**Erlauben** schützt vor Computern, denen der Hauptcomputer nie vertraut hat. Es nimmt kein Vertrauen zurück, das dieser Computer früher gegeben hat. Ein Computer, dem dieser Computer einmal als Hauptcomputer beigetreten ist, bleibt in der Liste der autorisierten Computer dieses Computers (**Einstellungen**, Verbindungen von anderen Computern), bis Sie die Verbindung zu ihm trennen oder einem anderen Hauptcomputer beitreten. Wenn Sie diesen Computer zum Hauptcomputer machen, wird er nicht entfernt; jener ältere Hauptcomputer kann sich also weiterhin ohne **Erlauben** verbinden. Entfernen Sie ihn aus dieser Liste, wenn er das nicht mehr können soll.
+Dass Sie einen Computer erst hinzufügen müssen, schützt vor Computern, denen der Hauptcomputer nie vertraut hat. Es nimmt kein Vertrauen zurück, das dieser Computer früher gegeben hat. Ein Computer, dem dieser Computer einmal als Hauptcomputer beigetreten ist, bleibt in der Liste der autorisierten Computer dieses Computers (**Einstellungen**, Verbindungen von anderen Computern), bis Sie die Verbindung zu ihm trennen oder einem anderen Hauptcomputer beitreten. Wenn Sie diesen Computer zum Hauptcomputer machen, wird er nicht entfernt; jener ältere Hauptcomputer kann sich also weiterhin verbinden, ohne erneut hinzugefügt zu werden. Entfernen Sie ihn aus dieser Liste, wenn er das nicht mehr können soll.
 
-## Eine Erlaubnis zurücknehmen
+## Das Hinzufügen rückgängig machen
 
 Wählen Sie **Entfernen** auf der Kachel des Computers oder löschen Sie den Computer in den **Einstellungen** unter Verbindungen zu anderen Computern. Danach wird nach dem nächsten **Suchen** wieder gefragt, oder wenn dieser Computer das nächste Mal Hauptcomputer wird.
 
@@ -50,12 +66,12 @@ Wählen Sie **Entfernen** auf der Kachel des Computers oder löschen Sie den Com
 
 **Suchen** sucht erneut und zeigt „Suche nach Computern in der Nähe…“. Die Suche endet nach 15 Sekunden oder früher, wenn neue Computer gefunden wurden und 4 Sekunden lang nichts Neues erschienen ist. Dann meldet sie eines dieser Ergebnisse:
 
-- „N Computer gefunden“ oder „Keine neuen Computer in der Nähe“. Die zweite Meldung erscheint nicht, solange noch Computer auf Ihr **Erlauben** warten, damit sie nie neben deren Abfragen steht.
-- „N neue Computer gefunden, warten auf Ihre Erlaubnis“, wenn die neuen Computer auf Ihr **Erlauben** warten, oder „N neue Computer gefunden, M warten auf Ihre Erlaubnis“, wenn nur ein Teil von ihnen wartet. Haben Sie alle erlaubt oder ignoriert, ändert sich die Zeile zu „N Computer gefunden“.
+- „N Computer gefunden“ oder „Keine neuen Computer in der Nähe“. Die zweite Meldung erscheint nicht, solange noch Computer aufs Hinzufügen warten, damit sie nie neben deren Karten steht.
+- „N neue Computer gefunden; ziehen Sie sie in die Anordnung, um sie hinzuzufügen“, wenn alle neuen Computer aufs Hinzufügen warten, oder „N neue Computer gefunden, M warten aufs Hinzufügen“, wenn nur ein Teil von ihnen wartet. Haben Sie alle hinzugefügt oder abgelehnt, ändert sich die Zeile zu „N Computer gefunden“.
 
-Computer, die schon im Fenster sind, behalten Position und Verbindung. Ein Computer, den Sie aus der Anordnung entfernt oder in den **Einstellungen** gelöscht haben, wird nicht von selbst neu angelegt. Er kommt wieder, wenn Sie das nächste Mal **Suchen** drücken oder den Computer zum Hauptcomputer machen, und muss erneut erlaubt werden. **Suchen** bringt auch die Abfragen für ignorierte Computer zurück.
+Computer, die schon im Fenster sind, behalten Position und Verbindung. Ein Computer, den Sie aus der Anordnung entfernt oder in den **Einstellungen** gelöscht haben, wird nicht von selbst neu angelegt. Er kommt wieder, wenn Sie das nächste Mal **Suchen** drücken oder den Computer zum Hauptcomputer machen, und muss erneut hinzugefügt werden. **Suchen** bringt auch die Karten abgelehnter Computer zurück.
 
-Wenn nach dem Drücken einer Schaltfläche fünf Sekunden lang nichts passiert, lassen sich die Schaltflächen wieder anklicken, damit Sie die Wahl wiederholen können.
+Eine Karte wird ausgegraut, gleich nachdem Sie sie losgelassen haben. Wurde der Computer nicht hinzugefügt, lässt sich die Karte nach fünf Sekunden wieder verwenden.
 
 ## Wenn kein Computer gefunden wird
 

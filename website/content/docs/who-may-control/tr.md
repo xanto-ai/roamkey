@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bir ana bilgisayara katılmayla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Tablo, denetlenecek bilgisayarı anlatır. İletilerde NAME, ana bilgisayarın a
 
 ## Bir ana bilgisayara katılmadan önce sor
 
-**Bir ana bilgisayara katılmadan önce sor** anahtarı **Ayarlar**’da, Gelen bağlantılar grubundadır. Bir bilgisayarın sizin yanıtınız olmadan yeni bir ana bilgisayara asla katılmaması gerekiyorsa açın.
+**Bir ana bilgisayara katılmadan önce sor** anahtarı **Ayarlar**’da, Gelen bağlantılar grubundadır. Bir bilgisayarın sizin yanıtınız olmadan yeni bir ana bilgisayara asla katılmaması gerekiyorsa açın. Siz yanıtlayana kadar bilgisayar o ana bilgisayarın penceresinde gösterilmez.
 
 ![Ayarlar penceresinde “Bir ana bilgisayara katılmadan önce sor” anahtarı, açık](/media/window-ask-before.en.webp)
 

@@ -1,6 +1,6 @@
 ---
 title: "Presentiamo RoamKey: una tastiera e un mouse per tutti i tuoi computer"
-description: RoamKey 0.19.0 è la prima versione pubblica. Cosa fa il programma, da dove viene, cosa contiene questa versione e cosa non c’è ancora.
+description: Cosa fa RoamKey, da dove viene, cosa contiene oggi e cosa non c’è ancora. La prima versione pubblica, la 0.19.0, è uscita a dicembre 2026.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
@@ -9,7 +9,7 @@ topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 
-RoamKey 0.19.0 è stato rilasciato il 22/12/2026. È la prima versione pubblica. Questo articolo dice cos’è, da dove viene, cosa contiene il rilascio e cosa manca ancora.
+RoamKey 0.19.0 è stato rilasciato il 22/12/2026. È la prima versione pubblica. Questo articolo dice cos’è RoamKey, da dove viene, cosa contiene e cosa manca ancora. Gli elenchi vengono tenuti aggiornati: descrivono RoamKey com’è oggi, non solo la prima versione.
 
 ## Cos’è RoamKey
 
@@ -29,33 +29,33 @@ RoamKey è una versione modificata di [Mousehop](https://github.com/jondkinney/m
 
 Se hai usato Mousehop in precedenza, RoamKey copia le sue impostazioni e il suo certificato la prima volta che si avvia, così le tue connessioni continuano a funzionare.
 
-## Cosa contiene la 0.19.0
+## Cosa contiene RoamKey
 
-- **Una configurazione senza indirizzi.** Fai clic su **Usa come computer principale** sul computer con la tastiera e il mouse. Trova gli altri sulla rete locale, e fai clic su **Consenti** per ciascuno che riconosci. Vedi [Per iniziare](/docs/getting-started/).
-- **Una disposizione come la tua scrivania.** Ogni computer è un riquadro su un’area di disposizione. Trascina i riquadri su qualsiasi lato; il puntatore può attraversare più computer di seguito. Ogni riquadro mostra lo sfondo reale del suo computer.
+- **Una configurazione senza indirizzi.** Fai clic su **Usa come computer principale** sul computer con la tastiera e il mouse. Trova gli altri sulla rete locale, e tu trascini nella disposizione ciascuno che riconosci. Vedi [Per iniziare](/docs/getting-started/).
+- **Una disposizione come la tua scrivania.** Ogni computer è un riquadro su un’area di disposizione. Trascina i riquadri su qualsiasi lato o tra altri due; il puntatore può attraversare più computer di seguito. Ogni riquadro mostra lo sfondo reale del suo computer.
 - **Un computer principale che puoi cambiare.** Fai clic su **Rendi questo il computer principale** su un altro computer, e subentra con la stessa disposizione.
-- **Testo degli appunti.** Copia su un computer e incolla su un altro, come testo semplice fino a 4 KiB per copia.
-- **File su macOS e Windows.** Copia file o cartelle, passa all’altro computer e incolla. Vengono inviati quando incolli.
+- **Testo degli appunti.** Copia su un computer e incolla su un altro, come testo semplice fino a 100 MiB per copia. La copia di testi lunghi è una novità ed è stata testata finora solo su macOS.
+- **File su macOS e Windows.** Copia file o cartelle, passa all’altro computer e incolla. Vengono inviati quando incolli. Un Mac li riceve in background, e una piccola finestra mostra a che punto sono.
 - **Cifratura.** Gli input di tastiera e mouse viaggiano su DTLS e i file su TLS. Vedi [Cifratura per impostazione predefinita](/blog/encryption-by-default/).
 - **18 lingue.** L’intera interfaccia. Vedi [RoamKey in 18 lingue](/blog/eighteen-languages/).
 - **Installer firmati.** Per macOS su Apple silicon, macOS 15 o successivo, e per Windows 10 o successivo a 64 bit. L’app per macOS è notarizzata da Apple. Su Linux, RoamKey si compila dal codice sorgente.
 
-![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+![Clic su “Usa come computer principale”, poi trascinamento delle schede di due computer nella disposizione, dove diventano riquadri connessi](/media/setup.en.webp)
 
-L’elenco completo per questa versione è nella [pagina del registro delle modifiche](/changelog/0-19-0/).
+Cosa è cambiato nella 0.19.0 è nella sua [pagina del registro delle modifiche](/changelog/0-19-0/).
 
 ## Cosa non c’è ancora
 
 - **Pacchetti Linux.** Non esistono un pacchetto Linux né un installer per i Mac Intel. Entrambi si compilano dal codice sorgente.
 - **File su Linux.** La copia e il trascinamento dei file non sono ancora supportati su Linux, e la copia dei file da e verso Windows è una novità e richiede ulteriori test.
 - **Un computer principale Linux sotto X11.** Sotto X11, un computer Linux può essere controllato ma non può controllare altri computer. La disposizione di più computer non è stata testata su Linux.
-- **Più del solo testo semplice negli appunti.** Immagini e testo formattato non vengono sincronizzati, e il testo più lungo di 4 KiB non viene inviato.
+- **Più del solo testo semplice negli appunti.** Immagini e testo formattato non vengono sincronizzati.
 - **Aggiornamenti automatici.** RoamKey non si aggiorna da solo. Le nuove versioni si installano a mano.
 - **Telefoni e tablet.** Non esiste una versione per telefoni o tablet.
 - **Uso fuori dalla rete locale.** RoamKey funziona solo sulla rete locale.
 
-Un problema noto di questa versione: su Windows, un comando inviato con `roamkey cli` può andare perso.
+Un problema noto: su Windows, un comando inviato con `roamkey cli` può andare perso.
 
 ## Provalo
 
-[Scarica RoamKey](/download/), installalo su due computer e spingi il puntatore oltre il bordo. Usalo solo su una rete di cui ti fidi e consenti solo i computer che riconosci. Se qualcosa non funziona, [apri una segnalazione su GitHub](https://github.com/xanto-ai/roamkey/issues). Le segnalazioni dai desktop Windows e Linux sono ora le più utili.
+[Scarica RoamKey](/download/), installalo su due computer e spingi il puntatore oltre il bordo. Usalo solo su una rete di cui ti fidi e aggiungi solo i computer che riconosci. Se qualcosa non funziona, [apri una segnalazione su GitHub](https://github.com/xanto-ai/roamkey/issues). Le segnalazioni dai desktop Windows e Linux sono ora le più utili.

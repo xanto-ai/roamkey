@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Program berakhir di `~/.cargo/bin`. Nama paket untuk Debian dan Ubuntu, Arch, Fe
 ## Setelah build
 
 - **Memulainya.** Jalankan `roamkey`. Jendela terbuka, dan langkahnya sama seperti di sistem lain: lihat [Memulai](/docs/getting-started/).
-- **Firewall.** Jalankan `roamkey firewall`. Perintah itu menambahkan aturan untuk firewall yang terdeteksi. RoamKey memakai port UDP 4252 kecuali Anda memilih port lain.
+- **Firewall.** RoamKey memakai port UDP 4252 kecuali Anda memilih port lain, dan nomor port yang sama lewat TCP untuk teks panjang. Jalankan `sudo roamkey firewall`. Dengan ufw atau firewalld, perintah itu menambahkan aturannya sendiri; dengan nftables atau iptables, perintah itu hanya mencetak perintahnya, dan Anda menjalankannya sendiri. Perintah itu hanya membuka UDP. Untuk teks panjang, izinkan juga nomor port yang sama lewat TCP secara manual.
 - **Mulai saat login.** RoamKey mendaftarkan dirinya untuk dimulai saat Anda login, dengan sebuah file di `~/.config/autostart/`. Salinan yang berjalan dari direktori `target` pada checkout kode sumber tidak pernah didaftarkan.
 - **Tanpa jendela.** `roamkey daemon` menjalankan RoamKey di latar belakang, misalnya sebagai layanan pengguna systemd. Lihat [Command line](/docs/command-line/).
 - **Pengaturan dan log.** File konfigurasi adalah `~/.config/roamkey/config.toml`, dan log ada di `~/.local/state/roamkey/`. Lihat [Konfigurasi](/docs/configuration/).
@@ -68,6 +68,7 @@ Program berakhir di `~/.cargo/bin`. Nama paket untuk Debian dan Ubuntu, Arch, Fe
 ## Yang belum berfungsi
 
 - **File.** Komputer Linux tidak ikut dalam penyalinan atau penyeretan file. Keyboard, mouse, dan teks papan klip berfungsi seperti biasa. Di pengaturan komputer lain, **Kirim file** dan **Terima file** tidak dapat dipakai untuk komputer Linux: keduanya tampak abu-abu.
+- **Teks panjang, belum diuji.** Menyalin teks yang lebih panjang dari beberapa kilobyte masih baru dan belum diuji di Linux. Ada juga beberapa batasan yang hanya berlaku di Linux. Batasan itu tercantum di [Sinkronisasi papan klip](/docs/clipboard-sync/#long-text).
 - **Menjadi komputer utama di X11.** Lihat di atas.
 - **Paket.** Belum ada paket Linux, dan RoamKey tidak memperbarui dirinya sendiri. Untuk memperbarui, tutup RoamKey, build versi baru, dan instal di atas versi lama. Gunakan versi yang sama di semua komputer.
 - **Sebagian teks dalam bahasa Anda.** Entri desktop hanya tersedia dalam bahasa Inggris, Jerman, dan Tionghoa Sederhana.

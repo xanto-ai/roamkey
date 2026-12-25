@@ -20,7 +20,7 @@ Tabel hanya melihat hal yang penting untuk satu Mac dan satu PC Windows di meja 
 
 | Program | Arti gratis | Di Mac | Di PC | Salin dan tempel | Enkripsi |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | Semuanya, berlisensi GPL-3.0-or-later, di rumah maupun di tempat kerja | macOS 15 atau lebih baru di Apple silicon; penginstal bertanda tangan dan dinotarisasi | Windows 10 64-bit atau lebih baru; penginstal bertanda tangan | Teks biasa hingga 4 KiB per salinan, dan file; tanpa gambar | Selalu aktif[^rk] |
+| RoamKey | Semuanya, berlisensi GPL-3.0-or-later, di rumah maupun di tempat kerja | macOS 15 atau lebih baru di Apple silicon; penginstal bertanda tangan dan dinotarisasi | Windows 10 64-bit atau lebih baru; penginstal bertanda tangan | Teks biasa hingga 100 MiB per salinan, dan file; tanpa gambar | Selalu aktif[^rk] |
 | [Deskflow](/compare/deskflow/) | Semuanya, berlisensi GPL-2.0 dengan pengecualian OpenSSL[^dreadme] | macOS 13 ke atas di Apple silicon, macOS 12 ke atas di Intel; aplikasinya tidak dinotarisasi[^dreadme] | Windows 10 v1809 ke atas, ditambah Visual C++ Redistributable[^dreadme] | Berbagi papan klip[^dreadme]; file: Belum diverifikasi | TLS, aktif secara default[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | Semuanya, berlisensi GNU GPL versi 3[^lmlicense] | Paket untuk Intel dan ARM; aplikasinya tidak dinotarisasi[^lmreadme]; versi macOS terendah: Belum diverifikasi | Penginstal, atau `winget install lan-mouse`[^lmreadme]; versi Windows terendah: Belum diverifikasi | Belum[^lmreadme] | Semua lalu lintas, dengan DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/), edisi Gratis | Penggunaan pribadi, 2 komputer dengan satu layar masing-masing[^smshop] | macOS 14-15 dan 26-27[^smdl] | Windows 10 dan 11[^smdl] | Tidak ada di edisi Gratis[^smshop] | Tidak ada di edisi Gratis: enkripsi aktif setelah kata sandi ditetapkan[^smnet], dan hanya edisi berbayar yang memiliki perlindungan kata sandi[^smshop] |
@@ -40,7 +40,7 @@ Anda mungkin menemukan keempat nama ini dalam pencarian yang sama. Masing-masing
 
 - **Mac Apple silicon, dan Anda menyalin file di antara keduanya:** RoamKey. Ia menyalin file dan folder ke dua arah dengan salin dan tempel yang biasa. Ini baru di Windows dan perlu diuji lebih lanjut.
 - **Mac Intel, atau macOS yang lebih lama dari 15:** Deskflow, mulai macOS 12 di Intel dan macOS 13 di Apple silicon[^dreadme]. RoamKey tidak punya penginstal untuk Mac ini. Lan Mouse juga punya paket untuk Mac Intel[^lmreadme].
-- **Anda sering menyalin teks panjang:** Deskflow. Batas papan klipnya adalah pengaturan yang dihitung dalam megabyte[^dconfig], sedangkan RoamKey berhenti di 4 KiB per salinan.
+- **Anda sering menyalin teks panjang:** Deskflow. Batas papan klipnya adalah pengaturan yang dihitung dalam megabyte[^dconfig]. RoamKey menerima teks biasa hingga 100 MiB per salinan, tetapi menyalin teks panjang masih baru di sana dan belum diuji di Windows.
 - **Hanya penunjuk dan tombol yang penting:** Lan Mouse melakukannya tanpa papan klip[^lmreadme], begitu juga edisi Gratis ShareMouse, untuk penggunaan pribadi[^smshop].
 - **Komputer kerja:** RoamKey, Deskflow, atau Lan Mouse. ShareMouse gratis tidak dimaksudkan untuk dipakai di perusahaan atau untuk pekerjaan yang menghasilkan uang bagi Anda[^smfreeware].
 
@@ -48,13 +48,13 @@ Anda mungkin menemukan keempat nama ini dalam pencarian yang sama. Masing-masing
 
 RoamKey adalah program kami sendiri. Ia adalah versi modifikasi dari Mousehop, yang sendiri adalah fork dari lan-mouse[^rk]. Berikut batasannya untuk pasangan ini. Gambar dan teks berformat tidak disinkronkan. Ia tidak memperbarui dirinya sendiri: Anda mengunduh setiap versi baru. Versi 0.19.0 dari 2026-12-22 adalah rilis publik pertamanya, sehingga riwayatnya jauh lebih pendek daripada Deskflow, yang sudah ada sejak 2001[^dreadme].
 
-Sebagai gantinya, hampir tidak ada yang perlu diatur. Anda membukanya di kedua komputer, memilih komputer yang memegang keyboard dan mouse sebagai host, lalu mengeklik **Izinkan** untuk komputer yang lain. Biasanya tidak ada alamat yang perlu diketik, tidak ada akun, dan tidak ada tingkat berbayar.
+Sebagai gantinya, hampir tidak ada yang perlu diatur. Anda membukanya di kedua komputer, memilih komputer yang memegang keyboard dan mouse sebagai host, lalu menyeret komputer yang lain ke susunan. Biasanya tidak ada alamat yang perlu diketik, tidak ada akun, dan tidak ada tingkat berbayar.
 
-![RoamKey: Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+![RoamKey: Mengklik “Jadikan ini komputer utama”, lalu menyeret kartu dua komputer ke susunan, tempat keduanya menjadi ubin yang terhubung](/media/setup.en.webp)
 
 [Membagi keyboard dan mouse antara Mac dan PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) membahas langkah-langkahnya, termasuk izin yang diminta macOS. Penginstal ada di [halaman unduhan](/download/).
 
-[^rk]: README RoamKey untuk versi 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; enkripsi dijelaskan di panduan, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; enkripsi dijelaskan di panduan, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: Repositori Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repositori Deskflow, dokumentasi konfigurasi, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repositori Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

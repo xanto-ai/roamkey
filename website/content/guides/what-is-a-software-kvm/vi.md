@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ Không có gì bị chuyển mạch. Mọi màn hình vẫn bật, và bàn phí
 
 Vì các máy tính nói chuyện với nhau, một KVM phần mềm có thể làm những việc mà một chiếc hộp có dây cáp thường không làm được.
 
-- Văn bản bạn sao chép trên một máy tính có thể được dán trên máy khác. Trong RoamKey đó là văn bản thuần, tối đa 4 KiB mỗi lần sao chép. Xem [Đồng bộ bảng nhớ tạm](/docs/clipboard-sync/).
+- Văn bản bạn sao chép trên một máy tính có thể được dán trên máy khác. Trong RoamKey đó là văn bản thuần, tối đa 100 MiB mỗi lần sao chép. Xem [Đồng bộ bảng nhớ tạm](/docs/clipboard-sync/).
 - Tệp và thư mục có thể được sao chép trên một máy tính và dán trên máy khác. Trong RoamKey điều này hoạt động trên macOS và Windows; Linux chưa hỗ trợ. Xem [Sao chép tệp](/docs/copying-files/).
 - Bố cục theo bàn của bạn: bao nhiêu máy tính cũng được, ở phía nào cũng được. Xem [Sắp xếp các máy tính](/docs/arranging-computers/).
 - RoamKey miễn phí và mã nguồn mở, và kết nối giữa các máy tính được mã hóa.

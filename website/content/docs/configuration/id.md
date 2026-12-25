@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang file konfigurasi ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -80,7 +80,7 @@ file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
 # when true: clipboard and file sharing with this computer is open. Set when
-# you press Allow, or, on a connection created before Allow existed, once the
+# you add the computer, or, on a connection created before adding existed, once the
 # pointer has entered this computer. While it is absent on such an older
 # connection, nothing is shared. Connections you add by hand have no such key
 # and are never held back.
@@ -91,7 +91,7 @@ file_receive = true
 
 ![Di config.toml, position menentukan di sisi mana dari komputer utama sebuah komputer berada: dengan left alih-alih right, ubinnya ada di sisi lain](/media/config-file.webp)
 
-Simbol tombol di `release_bind` dinamai seperti di [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Nama-nama ini dapat berubah.
+Simbol tombol di `release_bind` dinamai seperti di [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). Nama-nama ini dapat berubah.
 
 ## Kunci yang ditulis RoamKey sendiri
 
@@ -102,7 +102,7 @@ RoamKey juga menulis beberapa kunci sendiri setelah Anda memakai fitur komputer 
 - di tingkat atas: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved`, dan tabel `[arrangement]`;
 - pada koneksi yang dibuatnya: `fingerprint`, `managed`, `entered`, dan `cell`.
 
-Biasanya Anda tidak menulisnya secara manual. Kunci-kunci ini dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md#roles-and-joining-configuration-keys).
+Biasanya Anda tidak menulisnya secara manual. Kunci-kunci ini dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
 
 ## Pengaturan berbagi bawaan
 

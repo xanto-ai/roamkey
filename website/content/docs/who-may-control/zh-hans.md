@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇加入主控端说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 ## 加入主控端前先询问
 
-开关**加入前需要我确认**在**设置**的“别的电脑控制这台的连接”组里。如果希望电脑在你没有回答之前绝不加入新的主控端，就把它打开。
+开关**加入前需要我确认**在**设置**的“别的电脑控制这台的连接”组里。如果希望电脑在你没有回答之前绝不加入新的主控端，就把它打开。在你回答之前，这台电脑不会显示在那个主控端的窗口里。
 
 ![设置窗口里的“加入前需要我确认”开关，已开启](/media/window-ask-before.en.webp)
 

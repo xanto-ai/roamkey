@@ -5,9 +5,9 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about arranging computers, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 4
-guide: [arranging-computers]
+guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
@@ -23,16 +23,18 @@ The tile of the host itself is marked **Host**. Every tile shows the computer's 
 
 The tiles sit on a grid of equal cells, one per computer. There is no limit on how many computers you can arrange.
 
-A computer you allow takes the free cell nearest to the host that touches a computer already on the canvas. Computers allowed one after another therefore land in the order in which you press **Allow**. The first four land on the right, then left, then below, then above the host. Later ones fill the corners and the next ring outward.
+A computer you drag in lands where you let go of its card. A computer you add with **Add** in the menu of its card takes the free cell nearest to the host that touches a computer already on the canvas, so computers added this way one after another land in the order in which you add them. The first four land on the right, then left, then below, then above the host. Later ones fill the corners and the next ring outward.
 
 ![An arrangement grows from three computers in a row to five and then to nine around the host, and the pointer visits them across the edges they share](/media/grid-nine.webp)
 
 ## Move a tile
 
-- Drag a tile (the host's own tile included) and let go. A dashed outline shows where it will land. Drop it on another tile and the two swap places. Drop it in empty space and it lands in the nearest spot that touches another computer.
+- Drag a tile (the host's own tile included) and let go. A dashed outline shows where it will land. Drop it on the middle of another tile and the two swap places. Drop it between two tiles that are next to each other, side by side or one above the other, near the edge they share, and it goes in between them: the tiles on one side move a cell outwards, and everything keeps its order. Drop it in empty space and it lands in the nearest spot that touches another computer.
 - Or select a tile and press an arrow key, or open the menu on the tile and choose **Move Left**, **Move Right**, **Move Up** or **Move Down**. The tile moves one cell, or swaps with the computer in that cell. If that cell cannot be used, the tile goes to the nearest usable place in that direction. When there is none you see "There's no room on that side".
 - The computers always stay in one connected block. When a move would leave a computer on its own, it is pulled back against the others. The dashed outline shows the final spot.
 - The new arrangement takes effect for the pointer at once and is saved automatically. It stays the same after a restart, and when a computer goes offline and comes back.
+
+![A tile is dragged between two computers, and the tiles on one side make room for it](/media/window-insert.en.webp)
 
 ## Move the pointer between computers
 
@@ -50,7 +52,7 @@ If a computer on the way is offline, the pointer passes over it in a straight li
 
 - **Identify** makes that computer show its name on its own screen for a few seconds. It is offered only for computers running a version that has this function.
 - **Details…** opens **Settings** with that computer's row expanded.
-- **Remove** asks you to confirm and then takes the computer off the canvas and withdraws your **Allow**. The computer goes back to its home screen, and the others close up the gap. It does not come back by itself: after the next **Discover** it appears again under **New computers found**, and you have to press **Allow** again. It is then placed afresh, not in its old cell. The host cannot be removed, and neither can a computer you added by IP address (delete that one in **Settings**).
+- **Remove** asks you to confirm and then takes the computer off the canvas; it is no longer added on this host. The computer goes back to its home screen, and the others close up the gap. It does not come back by itself: after the next **Discover** it appears again under **Computers waiting to be added**, and you have to add it again. It is then placed afresh, not in its old cell. The host cannot be removed, and neither can a computer you added by IP address (delete that one in **Settings**).
 
 ![The open menu of a tile with the four moves, Identify, Details and Remove](/media/window-menu.en.webp)
 
@@ -62,7 +64,7 @@ The **Position** option of a connection (in **Settings** and on the command line
 
 A tile can show two things, and they travel differently.
 
-- **The sharp wallpaper.** Each computer makes a reduced version of its wallpaper, at most 640 pixels on the longest side. The host fetches it over the encrypted connection, and only from a computer it is connected to at that moment. It is never put in the local network announcement and never offered to a computer that is still waiting for your **Allow** or to any other computer. It is kept in memory only, not on disk and not in the log. The wallpaper file itself never leaves the computer. The host fetches it when a computer connects and when its colours change, and asks again every 30 seconds; with no window open it fetches nothing. Both computers need this version: against an older one the tile keeps the colour blocks.
+- **The sharp wallpaper.** Each computer makes a reduced version of its wallpaper, at most 640 pixels on the longest side. The host fetches it over the encrypted connection, and only from a computer it is connected to at that moment. It is never put in the local network announcement and never offered to a computer that is still waiting to be added or to any other computer. It is kept in memory only, not on disk and not in the log. The wallpaper file itself never leaves the computer. The host fetches it when a computer connects and when its colours change, and asks again every 30 seconds; with no window open it fetches nothing. Both computers need this version: against an older one the tile keeps the colour blocks.
 - **The colour blocks.** Each computer also works out 40 colour blocks (8 across, 5 down; each is the average colour of its part of the wallpaper) and puts them in its announcement on the local network. Only these 40 colours are public. Nothing in 40 blocks can be read as text or a face, but any other device on the same network can see them.
 
 Until the sharp version has arrived, the tile shows a blurred version made of the 40 colour blocks. When no wallpaper is available at all, the tile gets a colour of its own that never changes for that computer.
@@ -72,6 +74,15 @@ When a wallpaper comes in a light and a dark version, the tile shows the one on 
 A wallpaper cannot be read when it is a plain colour, a video wallpaper or one of a few file formats. It is also not read when the file lies in a place that would make macOS ask for permission: external or network disks, the Desktop, Documents or Downloads folders, and iCloud. RoamKey does not read from there, so that no permission prompt appears. The tile shows the colour of its own until you move the file elsewhere.
 
 There is no switch for this in the interface. The environment variable `ROAMKEY_NO_WALLPAPER`, meant for testing, makes a computer behave as if it had no readable wallpaper: it sends neither form.
+
+## Typing over a poor connection
+
+While you control another computer, every key press and click is numbered and repeated until that computer confirms it. A short drop-out on the network therefore does not lose or double a key: what you typed is carried out in order, as soon as the link recovers.
+
+- If the connection stays down for more than 5 seconds, the mouse and keyboard come back to the host. A notification says how many key presses did not arrive and for which computer, never which keys. They are not typed later by themselves, because by then you may be working somewhere else. Look at what is on that computer and type again what is missing.
+- The shortcut that takes the mouse back always works, also while the connection is down.
+- Both computers need a version with this feature. With an older version on either side, keys behave as before.
+- This has been tested between Macs, not yet on a real Windows or Linux computer.
 
 ## Limits
 

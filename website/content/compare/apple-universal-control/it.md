@@ -20,10 +20,10 @@ Universal Control è un’impostazione integrata in macOS e iPadOS. Con essa, la
 | Prezzo e licenza | Gratuito. GPL-3.0-or-later. | Parte del sistema: si attiva in Impostazioni di Sistema > Schermi, e i passi di configurazione nella pagina di supporto non contengono nessuna installazione. La pagina di supporto non menziona un prezzo[^uc]. Condizioni di licenza: Non verificato. |
 | Sistemi operativi | Installer per macOS 15 o successivo su Apple silicon e per Windows 10 o successivo a 64 bit. Linux si compila dal codice sorgente, per i desktop Wayland; sotto X11 un computer Linux può essere controllato ma non può controllare altri computer. Nessuna versione per telefoni o tablet. | macOS Monterey 12.4 o successivo e iPadOS 15.4 o successivo. Mac: iMac e iMac Pro del 2017 o successivi, e l’iMac (Retina 5K, 27 pollici, fine 2015); altri Mac del 2016 o successivi, tranne il MacBook Air (13 pollici, 2017). iPad: ogni iPad Pro, iPad (6ª generazione) o successivo, iPad Air (3ª generazione) o successivo, iPad mini (5ª generazione) o successivo. La pagina elenca solo Mac e iPad, non Windows o Linux[^uc]. |
 | Account o hardware speciale | Nessun account. Il computer principale è quello con la tastiera e il mouse collegati. I computer sono sulla stessa rete locale, via cavo o Wi-Fi. Nessun limite al numero di computer. | Ogni dispositivo ha effettuato l’accesso con lo stesso Apple Account, con autenticazione a due fattori. I dispositivi si trovano a meno di 10 metri (30 piedi) l’uno dall’altro, con Bluetooth, Wi-Fi e Handoff attivi. L’iPad non deve condividere la propria connessione cellulare e il Mac non deve condividere la propria connessione a internet. Un Mac e fino ad altri due Mac o iPad, tre dispositivi in tutto[^uc]. |
-| Appunti e file | Testo semplice, fino a 4 KiB per copia. File e cartelle su macOS e Windows (una novità su Windows, richiede ulteriori test; non ancora su Linux). Immagini e testo formattato non vengono sincronizzati. | I contenuti si possono copiare tra i dispositivi. Il trascinamento tra dispositivi è supportato, per esempio file tra Mac, o un file nell’app File su un iPad; dove il trascinamento non funziona, si possono usare Comando-C e Comando-V[^uc]. Cosa trasportino esattamente gli appunti, come immagini e file: Non verificato. |
+| Appunti e file | Testo semplice, fino a 100 MiB per copia. File e cartelle su macOS e Windows (una novità su Windows, richiede ulteriori test; non ancora su Linux). Immagini e testo formattato non vengono sincronizzati. | I contenuti si possono copiare tra i dispositivi. Il trascinamento tra dispositivi è supportato, per esempio file tra Mac, o un file nell’app File su un iPad; dove il trascinamento non funziona, si possono usare Comando-C e Comando-V[^uc]. Cosa trasportino esattamente gli appunti, come immagini e file: Non verificato. |
 | Cifratura | Sempre attiva: DTLS per gli input di tastiera e mouse, TLS per i file. | Non verificato. La pagina di supporto non menziona la cifratura[^uc]. |
-| Configurazione | Installa RoamKey su ogni computer e fai clic su **Usa come computer principale** su quello con la tastiera e il mouse. Gli altri vengono trovati da soli; fai clic su **Consenti** su ciascuno, poi trascina i riquadri in modo che corrispondano alla tua scrivania. | Spingi il puntatore oltre il bordo dello schermo per connetterti a un dispositivo vicino; in seguito può riconnettersi automaticamente. Nelle impostazioni Schermi, trascina le immagini dei dispositivi per disporli; un iPad o un altro Mac può stare a sinistra, a destra o sotto, e lo schermo di un Mac può stare anche sopra[^uc]. |
-| Manutenzione | La versione 0.19.0, rilasciata il 22/12/2026, è la prima versione pubblica. RoamKey non si aggiorna da solo. | Una funzione di macOS e iPadOS; la pagina di supporto non le dà un numero di versione proprio e mostra la data di pubblicazione 15/07/2026[^uc]. |
+| Configurazione | Installa RoamKey su ogni computer e fai clic su **Usa come computer principale** su quello con la tastiera e il mouse. Gli altri vengono trovati da soli; trascina ciascuno nella disposizione, nel punto in cui si trova sulla tua scrivania. | Spingi il puntatore oltre il bordo dello schermo per connetterti a un dispositivo vicino; in seguito può riconnettersi automaticamente. Nelle impostazioni Schermi, trascina le immagini dei dispositivi per disporli; un iPad o un altro Mac può stare a sinistra, a destra o sotto, e lo schermo di un Mac può stare anche sopra[^uc]. |
+| Manutenzione | Versione 0.19.2, rilasciata il 25/12/2026. La prima versione pubblica è stata la 0.19.0, il 22/12/2026. RoamKey non si aggiorna da solo. | Una funzione di macOS e iPadOS; la pagina di supporto non le dà un numero di versione proprio e mostra la data di pubblicazione 15/07/2026[^uc]. |
 
 ## Quando Universal Control è la scelta migliore
 
@@ -44,7 +44,7 @@ Universal Control è un’impostazione integrata in macOS e iPadOS. Con essa, la
 
 ![RoamKey: La finestra del computer principale con un Mac al centro e quattro computer connessi intorno: due con Windows, uno con Linux e un altro Mac](/media/window-cross.en.webp)
 
-RoamKey ha limiti propri: il testo degli appunti si ferma a 4 KiB per copia, le immagini non vengono sincronizzate e l’app va installata su ogni computer.
+RoamKey ha limiti propri: immagini e testo formattato non vengono sincronizzati, e l’app va installata su ogni computer.
 
 ## Come passare
 
@@ -52,7 +52,7 @@ Universal Control è un’impostazione di sistema, che si trova in Impostazioni 
 
 1. Installa RoamKey su ogni computer dalla [pagina di download](/download/). Su ogni Mac, macOS ti chiede di consentire Accessibilità e Monitoraggio input al primo avvio, e una finestra **Configura RoamKey** ti guida.
 2. Fai clic su **Usa come computer principale** sul computer con la tastiera e il mouse.
-3. Fai clic su **Consenti** su ogni computer che riconosci, poi trascina i riquadri in modo che corrispondano alla tua scrivania.
+3. Trascina ogni computer che riconosci nella disposizione, nel punto in cui si trova sulla tua scrivania.
 
 [Per iniziare](/docs/getting-started/) ha i dettagli, e [Supporto dei sistemi operativi](/docs/os-support/) elenca cosa funziona su ogni sistema. Gli altri programmi sono nella [panoramica](/compare/software-kvm-overview/).
 

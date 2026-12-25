@@ -20,7 +20,7 @@ De tabel kijkt alleen naar wat telt bij één Mac en één Windows-pc op hetzelf
 
 | Programma | Wat gratis betekent | Op de Mac | Op de pc | Kopiëren en plakken | Versleuteling |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | Alles, onder GPL-3.0-or-later, thuis en op het werk | macOS 15 of hoger op Apple silicon; ondertekend en genotariseerd installatieprogramma | 64-bits Windows 10 of hoger; ondertekend installatieprogramma | Platte tekst tot 4 KiB per keer kopiëren, en bestanden; geen afbeeldingen | Altijd aan[^rk] |
+| RoamKey | Alles, onder GPL-3.0-or-later, thuis en op het werk | macOS 15 of hoger op Apple silicon; ondertekend en genotariseerd installatieprogramma | 64-bits Windows 10 of hoger; ondertekend installatieprogramma | Platte tekst tot 100 MiB per keer kopiëren, en bestanden; geen afbeeldingen | Altijd aan[^rk] |
 | [Deskflow](/compare/deskflow/) | Alles, onder GPL-2.0 met een OpenSSL-uitzondering[^dreadme] | macOS 13 of hoger op Apple silicon, macOS 12 of hoger op Intel; de app is niet genotariseerd[^dreadme] | Windows 10 v1809 of hoger, plus de Visual C++ Redistributable[^dreadme] | Klembord delen[^dreadme]; bestanden: Niet geverifieerd | TLS, standaard aan[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | Alles, onder GNU GPL versie 3[^lmlicense] | Pakketten voor Intel en ARM; de app is niet genotariseerd[^lmreadme]; laagste macOS-versie: Niet geverifieerd | Installatieprogramma, of `winget install lan-mouse`[^lmreadme]; laagste Windows-versie: Niet geverifieerd | Nog niet[^lmreadme] | Al het verkeer, met DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/), uitgave Free | Persoonlijk gebruik, 2 computers met elk één scherm[^smshop] | macOS 14-15 en 26-27[^smdl] | Windows 10 en 11[^smdl] | Niet in de uitgave Free[^smshop] | Niet in de uitgave Free: een wachtwoord schakelt de versleuteling in[^smnet], en alleen de betaalde uitgaven hebben wachtwoordbeveiliging[^smshop] |
@@ -40,7 +40,7 @@ Je kunt deze vier namen in dezelfde zoekopdracht tegenkomen. Elk doet zijn eigen
 
 - **Een Mac met Apple silicon, en je kopieert bestanden tussen de twee:** RoamKey. Het kopieert bestanden en mappen in beide richtingen met het gebruikelijke kopiëren en plakken. Dit is nieuw op Windows en moet nog meer worden getest.
 - **Een Mac met Intel, of macOS ouder dan 15:** Deskflow, vanaf macOS 12 op Intel en macOS 13 op Apple silicon[^dreadme]. RoamKey heeft voor deze Macs geen installatieprogramma. Lan Mouse heeft ook een pakket voor Macs met Intel[^lmreadme].
-- **Je kopieert vaak lange stukken tekst:** Deskflow. De klembordlimiet is daar een instelling in megabytes[^dconfig], terwijl RoamKey stopt bij 4 KiB per keer kopiëren.
+- **Je kopieert vaak lange stukken tekst:** Deskflow. De klembordlimiet is daar een instelling in megabytes[^dconfig]. RoamKey neemt platte tekst tot 100 MiB per keer kopiëren, maar het kopiëren van lange tekst is daar nieuw en nog niet op Windows getest.
 - **Alleen de aanwijzer en de toetsen tellen:** Lan Mouse doet dat zonder klembord[^lmreadme], en de uitgave Free van ShareMouse ook, voor persoonlijk gebruik[^smshop].
 - **Een werkcomputer:** RoamKey, Deskflow of Lan Mouse. De gratis ShareMouse is niet bedoeld voor gebruik in een bedrijf of voor werk waarmee je geld verdient[^smfreeware].
 
@@ -48,13 +48,13 @@ Je kunt deze vier namen in dezelfde zoekopdracht tegenkomen. Elk doet zijn eigen
 
 RoamKey is ons eigen programma. Het is een aangepaste versie van Mousehop, dat zelf een fork van lan-mouse is[^rk]. Dit zijn de beperkingen voor dit paar. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd. Het werkt zichzelf niet bij: je downloadt elke nieuwe versie. Versie 0.19.0 van 2026-12-22 is de eerste openbare uitgave, dus het heeft een veel kortere geschiedenis dan Deskflow, dat teruggaat tot 2001[^dreadme].
 
-Daar staat tegenover dat er weinig in te stellen is. Je opent het op beide computers, kiest de computer met het toetsenbord en de muis als host en klikt voor de andere op **Toestaan**. Normaal hoef je geen adressen in te typen, en er is geen account en geen betaalde variant.
+Daar staat tegenover dat er weinig in te stellen is. Je opent het op beide computers, kiest de computer met het toetsenbord en de muis als hoofdcomputer en sleept de andere naar de opstelling. Normaal hoef je geen adressen in te typen, en er is geen account en geen betaalde variant.
 
-![RoamKey: Klikken op “Instellen als hoofdcomputer” en daarna op “Toestaan” bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen](/media/setup.en.webp)
+![RoamKey: Klikken op “Instellen als hoofdcomputer” en daarna de kaarten van twee computers naar de opstelling slepen, waar ze verbonden tegels worden](/media/setup.en.webp)
 
 [Een toetsenbord en muis delen tussen een Mac en een Windows-pc](/guides/share-keyboard-and-mouse-between-mac-and-windows/) loopt de stappen door, inclusief de rechten waar macOS om vraagt. De installatieprogramma’s staan op de [downloadpagina](/download/).
 
-[^rk]: README van RoamKey voor versie 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; de versleuteling wordt beschreven in de handleiding, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: README van RoamKey voor versie 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; de versleuteling wordt beschreven in de handleiding, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: Repository van Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repository van Deskflow, configuratiedocumentatie, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repository van Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

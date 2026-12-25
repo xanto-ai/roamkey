@@ -20,10 +20,10 @@ Logitech Flow adalah fitur aplikasi Logi Options+. Fitur ini memindahkan mouse L
 | Harga dan lisensi | Gratis. GPL-3.0-or-later. | Harga: Belum diverifikasi. Halaman produk menawarkan unduhan dan tidak menyebut harganya. Mouse Logitech yang kompatibel dengan Flow diperlukan[^flow]. Ketentuan lisensi: Belum diverifikasi. |
 | Sistem operasi | Penginstal untuk macOS 15 atau lebih baru di Apple silicon dan untuk Windows 10 64-bit atau lebih baru. Linux dibuild dari kode sumber, untuk desktop Wayland; di X11 komputer Linux dapat dikendalikan tetapi tidak dapat mengendalikan komputer lain. | Halaman Flow mencantumkan Windows 10 ke atas dan macOS 14 ke atas[^flow]. Logi Options+ tidak memiliki build Linux: "There is currently no native Linux build."[^lplus] |
 | Akun atau perangkat keras khusus | Tanpa akun. RoamKey membagikan keyboard dan mouse yang terpasang di komputer utama. Tanpa batas jumlah komputer. | Mouse Logitech yang didukung Flow, dipasangkan dengan setiap komputer pada salurannya sendiri; agar keyboard ikut berpindah, keyboard Logitech yang didukung Flow; Logi Options+ di setiap komputer, semuanya di jaringan yang sama[^flow]. Hingga tiga komputer[^lplus]: dua atau tiga, tergantung berapa banyak perangkat Easy-Switch yang didukung mouse[^lold], dan halaman produk menyebut dua[^flow]. Login dengan Logi ID disarankan untuk mencadangkan pengaturan, dan penginstal offline tidak memuat Flow, yang oleh Logitech dihitung sebagai fitur yang bergantung pada cloud[^lplus]. Apakah Flow mengharuskan login: Belum diverifikasi. |
-| Papan klip dan file | Teks biasa, hingga 4 KiB per salinan. File dan folder di macOS dan Windows (baru di Windows, perlu diuji lebih lanjut; belum di Linux). Gambar dan teks berformat tidak disinkronkan. | Teks, gambar, dan file dapat ditransfer antarkomputer lewat salin dan tempel[^flow]. Menyeret file dari satu komputer ke komputer lain tidak didukung, menurut artikel tentang perangkat lunak Logitech Options sebelumnya yang terakhir diedit pada Oktober 2022[^lold]. Apakah ini masih berlaku untuk Logi Options+: Belum diverifikasi. |
+| Papan klip dan file | Teks biasa, hingga 100 MiB per salinan. File dan folder di macOS dan Windows (baru di Windows, perlu diuji lebih lanjut; belum di Linux). Gambar dan teks berformat tidak disinkronkan. | Teks, gambar, dan file dapat ditransfer antarkomputer lewat salin dan tempel[^flow]. Menyeret file dari satu komputer ke komputer lain tidak didukung, menurut artikel tentang perangkat lunak Logitech Options sebelumnya yang terakhir diedit pada Oktober 2022[^lold]. Apakah ini masih berlaku untuk Logi Options+: Belum diverifikasi. |
 | Enkripsi | Selalu aktif: DTLS untuk input keyboard dan mouse, TLS untuk file. | Artikel tentang perangkat lunak Logitech Options sebelumnya menyatakan bahwa komputer membentuk jaringan peer aman di port TCP 59866 dan bahwa semua lalu lintas yang dikirim lewatnya dienkripsi[^lold]. Apakah pernyataan ini juga mencakup Logi Options+: Belum diverifikasi. |
-| Penyiapan | Buka RoamKey di setiap komputer dan klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Yang lain ditemukan sendiri; klik **Izinkan** pada masing-masing, lalu seret ubin agar sesuai dengan meja Anda. | Menurut artikel tentang perangkat lunak Logitech Options sebelumnya: komputer yang dipasangkan dengan mouse yang sama ditemukan otomatis, layanan cloud Logitech membantu menemukan komputer di balik router atau firewall, koneksi pertama memerlukan akses internet, dan komputer diseret ke posisinya di antarmuka[^lold]. Artikel Logi Options+ meminta subnet jaringan Wi-Fi atau kabel yang persis sama, dan menyatakan bahwa Flow berhenti sementara saat komputer tidur atau menampilkan layar kunci[^lplus]. |
-| Pemeliharaan | Versi 0.19.0, dirilis pada 2026-12-22, adalah rilis publik pertama. | Artikel dukungan tentang Logi Options+ terakhir diedit pada 2026-11-26[^lplusapi]. Versi dan tanggal rilis terkini Logi Options+: Belum diverifikasi. |
+| Penyiapan | Buka RoamKey di setiap komputer dan klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Yang lain ditemukan sendiri; seret masing-masing ke susunan, ke posisi yang sesuai dengan letaknya di meja Anda. | Menurut artikel tentang perangkat lunak Logitech Options sebelumnya: komputer yang dipasangkan dengan mouse yang sama ditemukan otomatis, layanan cloud Logitech membantu menemukan komputer di balik router atau firewall, koneksi pertama memerlukan akses internet, dan komputer diseret ke posisinya di antarmuka[^lold]. Artikel Logi Options+ meminta subnet jaringan Wi-Fi atau kabel yang persis sama, dan menyatakan bahwa Flow berhenti sementara saat komputer tidur atau menampilkan layar kunci[^lplus]. |
+| Pemeliharaan | Versi 0.19.2, dirilis pada 2026-12-25. Rilis publik pertama adalah 0.19.0, pada 2026-12-22. | Artikel dukungan tentang Logi Options+ terakhir diedit pada 2026-11-26[^lplusapi]. Versi dan tanggal rilis terkini Logi Options+: Belum diverifikasi. |
 
 ## Kapan Logitech Flow adalah pilihan yang lebih baik
 
@@ -40,7 +40,7 @@ Logitech Flow adalah fitur aplikasi Logi Options+. Fitur ini memindahkan mouse L
 - **Anda ingin semuanya tetap di jaringan lokal.** RoamKey tidak memiliki akun dan hanya bekerja di jaringan lokal, tanpa server di antaranya.
 - **Anda ingin membaca kode sumbernya.** RoamKey adalah perangkat lunak bebas dengan lisensi GPL-3.0-or-later, dan kodenya terbuka untuk umum.
 
-RoamKey memiliki batasan sendiri: teks papan klip berhenti di 4 KiB per salinan, dan gambar tidak disinkronkan.
+RoamKey memiliki batasan sendiri: gambar dan teks berformat tidak disinkronkan, dan menyalin file dari dan ke Windows masih baru.
 
 ## Cara beralih
 
@@ -48,7 +48,7 @@ Dengan RoamKey, keyboard dan mouse tetap tersambung ke satu komputer, yaitu komp
 
 1. Instal RoamKey di setiap komputer dari [halaman unduhan](/download/).
 2. Biarkan keyboard dan mouse tersambung ke komputer yang paling sering Anda duduki. Klik **Jadikan ini komputer utama** di sana.
-3. Klik **Izinkan** di setiap komputer lainnya, lalu seret ubin agar sesuai dengan meja Anda.
+3. Seret setiap komputer lainnya ke susunan, ke posisi yang sesuai dengan letaknya di meja Anda.
 
 ![Jendela RoamKey sebelum ada yang terhubung: nama dan alamat komputer, serta tombol “Jadikan ini komputer utama”](/media/window-home.en.webp)
 

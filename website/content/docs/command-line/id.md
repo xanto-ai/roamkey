@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang command line ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Menjalankan `roamkey` membuka jendela. `roamkey cli` memberi akses ke perintah a
 
 ## Membuka jendela
 
-Secara default, frontend GTK terbuka saat Anda menjalankan `roamkey`. Langkah selanjutnya ada di [Cara menyiapkan RoamKey](/docs/getting-started/): buka RoamKey di setiap komputer, tekan **Jadikan ini komputer utama** di komputer yang memiliki keyboard dan mouse, lalu tekan **Izinkan** pada setiap komputer yang Anda kenali di bagian **Komputer baru ditemukan**.
+Secara default, frontend GTK terbuka saat Anda menjalankan `roamkey`. Langkah selanjutnya ada di [Cara menyiapkan RoamKey](/docs/getting-started/): buka RoamKey di setiap komputer, tekan **Jadikan ini komputer utama** di komputer yang memiliki keyboard dan mouse, lalu seret setiap komputer yang Anda kenali dari bagian **Komputer yang menunggu ditambahkan** ke susunan.
 
 Jika penemuan otomatis tidak dapat menemukan komputer, tambahkan lewat alamat IP di **Pengaturan**; lihat [Menambahkan komputer](/docs/adding-a-computer/#add-a-computer-by-ip-address). Sidik jari yang diotorisasi dapat disimpan di file konfigurasi; lihat [File konfigurasi](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Untuk informasi cara memakai perintah tertentu:
 roamkey cli <cmd> help
 ```
 
-Tidak ada padanan **Izinkan** dan **Abaikan** di command line; komputer baru diizinkan di jendela komputer utama.
+Tidak ada padanan untuk menambahkan atau menolak komputer baru di command line; itu dilakukan di jendela komputer utama.
 
-Batasan yang diketahui pada versi 0.19.0: di Windows, perintah yang dikirim dengan `roamkey cli` dapat hilang.
+Batasan yang diketahui: di Windows, perintah yang dikirim dengan `roamkey cli` dapat hilang.
 
 ## Mode daemon
 
@@ -59,13 +59,13 @@ Jika hanya `roamkey daemon` yang berjalan, notifikasi Windows tidak ditampilkan,
 
 ## Firewall dan port
 
-Jika sebuah komputer masih tidak muncul, pastikan port UDP `4252` (atau port yang Anda pilih) terbuka di firewall Anda. Menyalin file antarkomputer juga memerlukan nomor port yang sama terbuka untuk TCP. Penemuan otomatis juga memerlukan multicast (mDNS) dapat lewat di jaringan lokal.
+Jika sebuah komputer masih tidak muncul, pastikan port UDP `4252` (atau port yang Anda pilih) terbuka di firewall Anda. Menyalin file dan teks panjang antarkomputer juga memerlukan nomor port yang sama terbuka untuk TCP. Penemuan otomatis juga memerlukan multicast (mDNS) dapat lewat di jaringan lokal.
 
-Di Windows, RoamKey menambahkan aturan firewall sendiri; lihat [Instal RoamKey](/docs/installation/#windows). Di Linux, `roamkey firewall` menambahkan aturan untuk firewall yang terdeteksi.
+Di Windows, RoamKey menambahkan aturan firewall sendiri; lihat [Instal RoamKey](/docs/installation/#windows). Di Linux, jalankan `sudo roamkey firewall`. Dengan ufw atau firewalld, perintah itu menambahkan aturannya sendiri; dengan nftables atau iptables, perintah itu hanya mencetak perintahnya, dan Anda menjalankannya sendiri. Perintah itu hanya membuka UDP. Untuk teks panjang, izinkan juga nomor port yang sama lewat TCP secara manual.
 
 ## Layanan systemd
 
-Untuk memulai RoamKey secara otomatis bersama sesi grafis, gunakan [file layanan systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) dari kode sumber. Salin file ke `~/.config/systemd/user/` lalu aktifkan layanannya:
+Untuk memulai RoamKey secara otomatis bersama sesi grafis, gunakan [file layanan systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) dari kode sumber. Salin file ke `~/.config/systemd/user/` lalu aktifkan layanannya:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

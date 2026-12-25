@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 対応OSについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKeyは、macOS、Windows、Linuxで動作します。macOSとWindowsには�
 | ファイルのコピーとドラッグ | 対応 | 新機能、検証が必要 | まだ非対応 |
 | 複数のPCの配置 | 対応 | 対応 | まだ検証していません |
 
-クリップボードの同期の対象は、1回のコピーにつき4 KiBまでのプレーンテキストと、ファイルです。画像とリッチテキストは同期されません。
+クリップボードの同期の対象は、1回のコピーにつき100 MiBまでのプレーンテキストと、ファイルです。画像とリッチテキストは同期されません。
 
 ![中央のWindowsのPCにつないだ一組のキーボードとマウスで、MacのノートPCとLinuxのPCも操作する様子。Linuxを含む複数のPCの配置はまだテストされていません](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ RoamKeyは、macOS、Windows、Linuxで動作します。macOSとWindowsには�
 - **Wayfire。** 新しいバージョンの[Wayfire](https://github.com/WayfireWM/wayfire)（10月23日より新しいものである必要があります）を使い、Wayfireの設定のプラグインの一覧に`shortcuts-inhibit`を追加してください。そうしないと、入力のキャプチャが動作しません。
 - **Windows。** 実際のマウスが接続されていないWindowsに入力を送ると、マウスカーソルが表示されません。
 - **PCの配置。** キャンバス、複数のPCをまたぐ移動、壁紙のタイルは、Linuxではまだ検証していないため、説明どおりに動作しない可能性があります。配置のそのほかの制限は、[PCを並べる](/docs/arranging-computers/#limits)にあります。
+- **長いテキスト。** 数キロバイトより長いテキストのコピーは新しい機能です。これまでに検証したのはmacOSだけで、WindowsとLinuxではまだ検証していません。Linuxには固有の制限もあります。[長いテキスト](/docs/clipboard-sync/#long-text)を参照してください。
 - **ファイル。** ファイルのコピーとドラッグの制限は、[ファイルをコピー、ドラッグする](/docs/copying-files/)にあります。
 
 ## スマートフォンとタブレット

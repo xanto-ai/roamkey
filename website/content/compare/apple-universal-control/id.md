@@ -20,10 +20,10 @@ Universal Control adalah pengaturan yang tertanam di macOS dan iPadOS. Dengannya
 | Harga dan lisensi | Gratis. GPL-3.0-or-later. | Bagian dari sistem: diaktifkan di System Settings > Displays, dan langkah penyiapan di halaman dukungan tidak memuat instalasi. Halaman dukungan tidak menyebut harga[^uc]. Ketentuan lisensi: Belum diverifikasi. |
 | Sistem operasi | Penginstal untuk macOS 15 atau lebih baru di Apple silicon dan untuk Windows 10 64-bit atau lebih baru. Linux dibuild dari kode sumber, untuk desktop Wayland; di X11 komputer Linux dapat dikendalikan tetapi tidak dapat mengendalikan komputer lain. Tidak ada versi untuk ponsel atau tablet. | macOS Monterey 12.4 atau lebih baru dan iPadOS 15.4 atau lebih baru. Mac: iMac dan iMac Pro dari 2017 atau lebih baru, dan iMac (Retina 5K, 27-inch, Late 2015); Mac lain dari 2016 atau lebih baru, kecuali MacBook Air (13-inch, 2017). iPad: setiap iPad Pro, iPad (generasi ke-6) atau lebih baru, iPad Air (generasi ke-3) atau lebih baru, iPad mini (generasi ke-5) atau lebih baru. Halaman hanya mencantumkan Mac dan iPad, bukan Windows atau Linux[^uc]. |
 | Akun atau perangkat keras khusus | Tanpa akun. Komputer utama adalah komputer yang terpasang keyboard dan mouse. Komputer berada di jaringan lokal yang sama, berkabel atau Wi-Fi. Tanpa batas jumlah komputer. | Setiap perangkat login dengan Apple Account yang sama, dengan autentikasi dua faktor. Perangkat berada dalam jarak 10 meter (30 kaki) satu sama lain, dengan Bluetooth, Wi-Fi, dan Handoff aktif. iPad tidak boleh sedang berbagi koneksi seluler, dan Mac tidak boleh sedang berbagi koneksi internet. Satu Mac dan hingga dua Mac atau iPad lain, tiga perangkat seluruhnya[^uc]. |
-| Papan klip dan file | Teks biasa, hingga 4 KiB per salinan. File dan folder di macOS dan Windows (baru di Windows, perlu diuji lebih lanjut; belum di Linux). Gambar dan teks berformat tidak disinkronkan. | Konten dapat disalin antarperangkat. Seret dan lepas antarperangkat didukung, misalnya file antar-Mac, atau file ke aplikasi Files di iPad; jika penyeretan tidak berfungsi, Command-C dan Command-V dapat dipakai[^uc]. Apa persisnya yang dibawa papan klip, seperti gambar dan file: Belum diverifikasi. |
+| Papan klip dan file | Teks biasa, hingga 100 MiB per salinan. File dan folder di macOS dan Windows (baru di Windows, perlu diuji lebih lanjut; belum di Linux). Gambar dan teks berformat tidak disinkronkan. | Konten dapat disalin antarperangkat. Seret dan lepas antarperangkat didukung, misalnya file antar-Mac, atau file ke aplikasi Files di iPad; jika penyeretan tidak berfungsi, Command-C dan Command-V dapat dipakai[^uc]. Apa persisnya yang dibawa papan klip, seperti gambar dan file: Belum diverifikasi. |
 | Enkripsi | Selalu aktif: DTLS untuk input keyboard dan mouse, TLS untuk file. | Belum diverifikasi. Halaman dukungan tidak menyebut enkripsi[^uc]. |
-| Penyiapan | Instal RoamKey di setiap komputer dan klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Yang lain ditemukan sendiri; klik **Izinkan** pada masing-masing, lalu seret ubin agar sesuai dengan meja Anda. | Dorong kursor melewati tepi layar untuk terhubung ke perangkat di dekat; kemudian dapat tersambung kembali secara otomatis. Di pengaturan Displays, seret gambar perangkat untuk menyusunnya; iPad atau Mac lain dapat berada di kiri, kanan, atau bawah, dan layar Mac juga dapat berada di atas[^uc]. |
-| Pemeliharaan | Versi 0.19.0, dirilis pada 2026-12-22, adalah rilis publik pertama. RoamKey tidak memperbarui dirinya sendiri. | Fitur macOS dan iPadOS; halaman dukungan tidak memberinya nomor versi tersendiri dan menunjukkan tanggal terbit 15 Juli 2026[^uc]. |
+| Penyiapan | Instal RoamKey di setiap komputer dan klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Yang lain ditemukan sendiri; seret masing-masing ke susunan, ke posisi yang sesuai dengan letaknya di meja Anda. | Dorong kursor melewati tepi layar untuk terhubung ke perangkat di dekat; kemudian dapat tersambung kembali secara otomatis. Di pengaturan Displays, seret gambar perangkat untuk menyusunnya; iPad atau Mac lain dapat berada di kiri, kanan, atau bawah, dan layar Mac juga dapat berada di atas[^uc]. |
+| Pemeliharaan | Versi 0.19.2, dirilis pada 2026-12-25. Rilis publik pertama adalah 0.19.0, pada 2026-12-22. RoamKey tidak memperbarui dirinya sendiri. | Fitur macOS dan iPadOS; halaman dukungan tidak memberinya nomor versi tersendiri dan menunjukkan tanggal terbit 15 Juli 2026[^uc]. |
 
 ## Kapan Universal Control adalah pilihan yang lebih baik
 
@@ -44,7 +44,7 @@ Universal Control adalah pengaturan yang tertanam di macOS dan iPadOS. Dengannya
 
 ![RoamKey: Jendela komputer utama dengan sebuah Mac di tengah dan empat komputer terhubung di sekelilingnya: dua dengan Windows, satu dengan Linux, dan satu Mac lagi](/media/window-cross.en.webp)
 
-RoamKey memiliki batasan sendiri: teks papan klip berhenti di 4 KiB per salinan, gambar tidak disinkronkan, dan aplikasi harus diinstal di setiap komputer.
+RoamKey memiliki batasan sendiri: gambar dan teks berformat tidak disinkronkan, dan aplikasi harus diinstal di setiap komputer.
 
 ## Cara beralih
 
@@ -52,7 +52,7 @@ Universal Control adalah pengaturan sistem, ada di System Settings > Displays[^u
 
 1. Instal RoamKey di setiap komputer dari [halaman unduhan](/download/). Di setiap Mac, macOS meminta Anda mengizinkan Aksesibilitas dan Pengawasan Input pada awal pertama, dan jendela **Siapkan RoamKey** memandu Anda.
 2. Klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse.
-3. Klik **Izinkan** pada setiap komputer yang Anda kenali, lalu seret ubin agar sesuai dengan meja Anda.
+3. Seret setiap komputer yang Anda kenali ke susunan, ke posisi yang sesuai dengan letaknya di meja Anda.
 
 [Memulai](/docs/getting-started/) memiliki detailnya, dan [Dukungan sistem operasi](/docs/os-support/) mencantumkan apa yang berfungsi di setiap sistem. Program lain ada di [ringkasan](/compare/software-kvm-overview/).
 

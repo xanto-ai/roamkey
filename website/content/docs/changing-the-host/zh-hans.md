@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇更换主控端说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ## 哪些电脑算已允许
 
-原来就在排列里的电脑，在新的主控端上被视为已允许。它们不会显示“等待你允许”，会立即连接，并占据原来的格子。
+原来就在排列里的电脑，在新的主控端上被视为已允许。它们不会显示“待接入”，会立即连接，并占据原来的格子。
 
-交接之后才出现的电脑，仍照常询问，需要**允许**。见[添加电脑](/docs/adding-a-computer/)。
+交接之后才出现的电脑，仍照常待接入，由你把它们拖进来。见[添加电脑](/docs/adding-a-computer/)。
 
 ## 原来的主控端离线时
 
@@ -39,7 +39,7 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ![被控电脑的窗口，它的主控端已离线](/media/window-host-offline.en.webp)
 
-这不是交接，所以其他电脑需要在新的主控端上重新允许。
+这不是交接，所以其他电脑需要在新的主控端上重新接入。
 
 ## 其他提示
 

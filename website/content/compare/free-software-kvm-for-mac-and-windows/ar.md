@@ -20,7 +20,7 @@ RoamKey وDeskflow[^dreadme] وLan Mouse[^lmreadme] برامج مجانية وم
 
 | البرنامج | معنى «مجاني» | على Mac | على الكمبيوتر | النسخ واللصق | التشفير |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | كل شيء، بترخيص GPL-3.0-or-later، في البيت وفي العمل | macOS 15 أو أحدث على شريحة Apple؛ مثبّت موقّع وموثَّق (notarized) | Windows 10 أو أحدث بنظام 64 بت؛ مثبّت موقّع | نص عادي حتى 4 KiB في كل نسخة، وملفات؛ ولا صور | مفعّل دائمًا[^rk] |
+| RoamKey | كل شيء، بترخيص GPL-3.0-or-later، في البيت وفي العمل | macOS 15 أو أحدث على شريحة Apple؛ مثبّت موقّع وموثَّق (notarized) | Windows 10 أو أحدث بنظام 64 بت؛ مثبّت موقّع | نص عادي حتى 100 MiB في كل نسخة، وملفات؛ ولا صور | مفعّل دائمًا[^rk] |
 | [Deskflow](/compare/deskflow/) | كل شيء، بترخيص GPL-2.0 مع استثناء OpenSSL[^dreadme] | macOS 13 أو أعلى على شريحة Apple، وmacOS 12 أو أعلى على Intel؛ والتطبيق غير موثَّق (notarized)[^dreadme] | Windows 10 الإصدار 1809 أو أعلى، مع Visual C++ Redistributable[^dreadme] | مشاركة الحافظة[^dreadme]؛ والملفات: لم يتم التحقق | TLS، مفعّل افتراضيًا[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | كل شيء، بترخيص GNU GPL الإصدار 3[^lmlicense] | حزم لـ Intel وARM؛ والتطبيق غير موثَّق (notarized)[^lmreadme]؛ أدنى إصدار من macOS: لم يتم التحقق | مثبّت، أو `winget install lan-mouse`[^lmreadme]؛ أدنى إصدار من Windows: لم يتم التحقق | ليس بعد[^lmreadme] | كل حركة الشبكة، بـ DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/)، الإصدار المجاني | استخدام شخصي، و2 من أجهزة الكمبيوتر لكل منها شاشة واحدة[^smshop] | macOS 14-15 و26-27[^smdl] | Windows 10 و11[^smdl] | غير موجودة في الإصدار المجاني[^smshop] | غير موجود في الإصدار المجاني: يُفعَّل التشفير عند تعيين كلمة سر[^smnet]، والحماية بكلمة سر موجودة في الإصدارات المدفوعة فقط[^smshop] |
@@ -40,7 +40,7 @@ Input Leap وBarrier مجانيان[^illicense][^blicense] ويذكران الن
 
 - **جهاز Mac بشريحة Apple، وتنسخ ملفات بين الكمبيوترين:** RoamKey. ينسخ الملفات والمجلدات في الاتجاهين بالنسخ واللصق المعتاد. وهذا جديد على Windows ويحتاج إلى مزيد من الاختبار.
 - **جهاز Mac بمعالج Intel، أو macOS أقدم من 15:** Deskflow، من macOS 12 فما فوق على Intel ومن macOS 13 فما فوق على شريحة Apple[^dreadme]. ليس لدى RoamKey مثبّت لهذه الأجهزة. ولدى Lan Mouse أيضًا حزمة لأجهزة Mac بمعالجات Intel[^lmreadme].
-- **تنسخ كثيرًا مقاطع نصية طويلة:** Deskflow. حدّ الحافظة فيه إعداد يُحسب بالميغابايت[^dconfig]، بينما يتوقف RoamKey عند 4 KiB في كل نسخة.
+- **تنسخ كثيرًا مقاطع نصية طويلة:** Deskflow. حدّ الحافظة فيه إعداد يُحسب بالميغابايت[^dconfig]. ويقبل RoamKey النص العادي حتى 100 MiB في كل نسخة، لكن نسخ النصوص الطويلة جديد فيه ولم يُختبر على Windows بعد.
 - **المؤشر والمفاتيح فقط هما المهمان:** يفعل Lan Mouse ذلك دون حافظة[^lmreadme]، وكذلك الإصدار المجاني من ShareMouse، للاستخدام الشخصي[^smshop].
 - **كمبيوتر عمل:** RoamKey أو Deskflow أو Lan Mouse. أما ShareMouse المجاني فليس مخصصًا للاستخدام في شركة ولا للعمل الذي يدرّ عليك دخلًا[^smfreeware].
 
@@ -48,13 +48,13 @@ Input Leap وBarrier مجانيان[^illicense][^blicense] ويذكران الن
 
 RoamKey برنامجنا نحن. وهو نسخة معدّلة من Mousehop، الذي هو بدوره تفرّع (fork) من lan-mouse[^rk]. وهذه حدوده لهذا الزوج. لا تُزامَن الصور ولا النص المنسّق. ولا يحدّث نفسه: تنزّل كل إصدار جديد بنفسك. والإصدار 0.19.0 المؤرخ في 2026-12-22 هو أول إصدار عام له، فتاريخه أقصر بكثير من تاريخ Deskflow الذي يعود إلى 2001[^dreadme].
 
-في المقابل لا يحتاج إلى إعداد يُذكر. تفتحه على الكمبيوترين، وتختار الكمبيوتر المتصل بلوحة المفاتيح والماوس ليكون الكمبيوتر الرئيسي، وتنقر **السماح** للكمبيوتر الآخر. في الحالة المعتادة لا عناوين تُكتب، ولا حساب، ولا فئة مدفوعة.
+في المقابل لا يحتاج إلى إعداد يُذكر. تفتحه على الكمبيوترين، وتختار الكمبيوتر المتصل بلوحة المفاتيح والماوس ليكون الكمبيوتر الرئيسي، وتسحب الكمبيوتر الآخر إلى الترتيب. في الحالة المعتادة لا عناوين تُكتب، ولا حساب، ولا فئة مدفوعة.
 
-![RoamKey: النقر على «جعل هذا الكمبيوتر رئيسيًا»، ثم على «السماح» لكمبيوترين تم العثور عليهما، فيظهران بعد ذلك كبطاقتين متصلتين](/media/setup.en.webp)
+![RoamKey: النقر على «جعل هذا الكمبيوتر رئيسيًا»، ثم سحب بطاقتي كمبيوترين إلى الترتيب، فتصبحان فيه بطاقتين متصلتين](/media/setup.en.webp)
 
 يشرح دليل [مشاركة لوحة مفاتيح وماوس بين Mac وكمبيوتر Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) الخطوات، بما فيها الأذونات التي يطلبها macOS. وتجد المثبّتات في [صفحة التنزيل](/download/).
 
-[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.0، <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>؛ ويوصف التشفير في الدليل، <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>؛ ويوصف التشفير في الدليل، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: مستودع Deskflow، ملف README، <https://github.com/deskflow/deskflow>.
 [^dconfig]: مستودع Deskflow، وثائق الإعدادات، <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: مستودع Lan Mouse، ملف README، <https://github.com/feschber/lan-mouse>.

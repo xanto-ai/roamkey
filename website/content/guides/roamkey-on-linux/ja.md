@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: このチュートリアルのタイトルと、RoamKeyのロゴ
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ## ビルドしたあと
 
 - **起動する。** `roamkey`を実行します。ウインドウが開き、手順はほかのOSと同じです。[はじめに](/docs/getting-started/)を参照してください。
-- **ファイアウォール。** `roamkey firewall`を実行します。検出したファイアウォール向けの規則が追加されます。RoamKeyは、別のポートを選んでいない限り、UDPポート4252を使います。
+- **ファイアウォール。** RoamKeyは、別のポートを選んでいない限りUDPポート4252を使い、長いテキストには同じ番号のポートをTCPで使います。`sudo roamkey firewall`を実行します。ufwまたはfirewalldでは、規則が自動的に追加されます。nftablesまたはiptablesでは、コマンドが表示されるだけなので、自分で実行してください。開くのはUDPだけです。長いテキストのためには、同じ番号のポートをTCPでも自分で許可してください。
 - **ログイン時の起動。** RoamKeyは、サインインしたときに起動するよう、`~/.config/autostart/`のファイルで自分を登録します。ソースのチェックアウトの`target`ディレクトリから動かしているものは、登録されません。
 - **ウインドウなしで。** `roamkey daemon`は、RoamKeyをバックグラウンドで動かします。たとえばsystemdのユーザーサービスとして使います。[コマンドライン](/docs/command-line/)を参照してください。
 - **設定とログ。** 設定ファイルは`~/.config/roamkey/config.toml`で、ログは`~/.local/state/roamkey/`にあります。[設定](/docs/configuration/)を参照してください。
@@ -68,6 +68,7 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ## まだ動作しないもの
 
 - **ファイル。** LinuxのPCは、ファイルのコピーやドラッグに参加しません。キーボード、マウス、クリップボードのテキストは通常どおり使えます。ほかのPCの設定では、LinuxのPCに対して**ファイルを送信**と**ファイルを受信**は使えず、グレーになります。
+- **長いテキスト（未検証）。** 数キロバイトより長いテキストのコピーは新しい機能で、Linuxではまだ検証していません。Linuxだけに当てはまる制限もあります。[クリップボード同期](/docs/clipboard-sync/#long-text)に一覧があります。
 - **X11でメインPCになること。** 上を参照してください。
 - **パッケージ。** Linux用のパッケージはまだなく、RoamKeyは自動では更新されません。アップグレードするには、RoamKeyを終了し、新しいバージョンをビルドして、古いバージョンの上にインストールします。すべてのPCで同じバージョンを使ってください。
 - **お使いの言語の一部のテキスト。** デスクトップエントリは、英語、ドイツ語、簡体字中国語にしかありません。

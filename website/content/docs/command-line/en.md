@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about the command line, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Running `roamkey` opens the window. `roamkey cli` gives access to the commands o
 
 ## Open the window
 
-By default the GTK frontend opens when you run `roamkey`. The steps from there are in [How to set up RoamKey](/docs/getting-started/): open RoamKey on every computer, press **Make This the Host** on the one with the keyboard and mouse, and press **Allow** on each computer you recognize in the **New computers found** section.
+By default the GTK frontend opens when you run `roamkey`. The steps from there are in [How to set up RoamKey](/docs/getting-started/): open RoamKey on every computer, press **Make This the Host** on the one with the keyboard and mouse, and drag each computer you recognize from the **Computers waiting to be added** section into the arrangement.
 
 If discovery cannot find a computer, add it by IP address in **Settings**; see [Add a computer](/docs/adding-a-computer/#add-a-computer-by-ip-address). Authorized fingerprints can be kept in the configuration file; see [The configuration file](/docs/configuration/).
 
@@ -37,9 +37,9 @@ For information on how to use a specific command:
 roamkey cli <cmd> help
 ```
 
-There is no command-line equivalent of **Allow** and **Ignore**; a new computer is allowed in the host window.
+There is no command-line equivalent of adding or dismissing a new computer; that is done in the host window.
 
-A known limit of version 0.19.0: on Windows, a command sent with `roamkey cli` can get lost.
+A known limit: on Windows, a command sent with `roamkey cli` can get lost.
 
 ## Daemon mode
 
@@ -59,13 +59,13 @@ With only `roamkey daemon` running, Windows notices are not shown, because they 
 
 ## Firewall and ports
 
-If a computer still does not show up, make sure that UDP port `4252` (or the one you selected) is open in your firewall. Copying files between computers also needs the same port number open for TCP. Automatic discovery additionally needs multicast (mDNS) to pass on the local network.
+If a computer still does not show up, make sure that UDP port `4252` (or the one you selected) is open in your firewall. Copying files and long text between computers also needs the same port number open for TCP. Automatic discovery additionally needs multicast (mDNS) to pass on the local network.
 
-On Windows, RoamKey adds the firewall rule itself; see [Install RoamKey](/docs/installation/#windows). On Linux, `roamkey firewall` adds a rule for the firewall it detects.
+On Windows, RoamKey adds the firewall rule itself; see [Install RoamKey](/docs/installation/#windows). On Linux, run `sudo roamkey firewall`. With ufw or firewalld it adds the rule itself; with nftables or iptables it only prints the command, and you run it yourself. It opens UDP only. For long text, also allow the same port number over TCP yourself.
 
 ## Systemd service
 
-To start RoamKey automatically with a graphical session, use the [systemd service file](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) from the source. Copy the file to `~/.config/systemd/user/` and enable the service:
+To start RoamKey automatically with a graphical session, use the [systemd service file](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) from the source. Copy the file to `~/.config/systemd/user/` and enable the service:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

@@ -20,10 +20,10 @@ Logitech Flow is a feature of the Logi Options+ app. It moves a Flow-supported L
 | Price and license | Free. GPL-3.0-or-later. | Price: Not verified. The product page offers the download and states no price for it. A Flow-compatible Logitech mouse is needed[^flow]. License terms: Not verified. |
 | Operating systems | Installers for macOS 15 or later on Apple silicon and for 64-bit Windows 10 or later. Linux is built from source, for Wayland desktops; under X11 a Linux computer can be controlled but cannot control other computers. | The Flow page lists Windows 10 and higher and macOS 14 and higher[^flow]. Logi Options+ has no Linux build: "There is currently no native Linux build."[^lplus] |
 | Account or special hardware | No account. RoamKey shares the keyboard and mouse that are attached to the host. No limit on the number of computers. | A Flow-supported Logitech mouse, paired with each computer on a channel of its own; for the keyboard to follow, a Flow-supported Logitech keyboard; Logi Options+ on every computer, all on the same network[^flow]. Up to three computers[^lplus]: two or three, depending on how many Easy-Switch devices the mouse supports[^lold], and the product page speaks of two[^flow]. Signing in with a Logi ID is recommended for backing up settings, and the offline installer does not contain Flow, which Logitech counts among the features that depend on the cloud[^lplus]. Whether Flow requires signing in: Not verified. |
-| Clipboard and files | Plain text, up to 4 KiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | Text, images and files can be transferred between the computers by copy and paste[^flow]. Dragging files from one computer to another is not supported, according to an article about the earlier Logitech Options software that was last edited in October 2022[^lold]. Whether this still holds for Logi Options+: Not verified. |
+| Clipboard and files | Plain text, up to 100 MiB per copy. Files and folders on macOS and Windows (new on Windows, needs more testing; not on Linux yet). Images and rich text are not synced. | Text, images and files can be transferred between the computers by copy and paste[^flow]. Dragging files from one computer to another is not supported, according to an article about the earlier Logitech Options software that was last edited in October 2022[^lold]. Whether this still holds for Logi Options+: Not verified. |
 | Encryption | Always on: DTLS for keyboard and mouse input, TLS for files. | The article about the earlier Logitech Options software says that the computers set up a secure peer network on TCP port 59866 and that all traffic sent across it is encrypted[^lold]. Whether this statement also covers Logi Options+: Not verified. |
-| Setup | Open RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; click **Allow** on each, then drag the tiles to match your desk. | According to the article about the earlier Logitech Options software: computers paired with the same mouse are found automatically, a Logitech cloud service helps to discover computers behind a router or firewall, the first connection needs internet access, and the computers are dragged into position in the interface[^lold]. The Logi Options+ article asks for the exact same Wi-Fi or wired network subnet, and says that Flow pauses while a computer sleeps or shows the lock screen[^lplus]. |
-| Maintenance | Version 0.19.0, released on 2026-12-22, is the first public release. | The support article about Logi Options+ was last edited on 2026-11-26[^lplusapi]. Current version and release date of Logi Options+: Not verified. |
+| Setup | Open RoamKey on every computer and click **Make This the Host** on the one with the keyboard and mouse. The others are found by themselves; drag each one into the arrangement, to the place where it stands on your desk. | According to the article about the earlier Logitech Options software: computers paired with the same mouse are found automatically, a Logitech cloud service helps to discover computers behind a router or firewall, the first connection needs internet access, and the computers are dragged into position in the interface[^lold]. The Logi Options+ article asks for the exact same Wi-Fi or wired network subnet, and says that Flow pauses while a computer sleeps or shows the lock screen[^lplus]. |
+| Maintenance | Version 0.19.2, released on 2026-12-25. The first public release was 0.19.0, on 2026-12-22. | The support article about Logi Options+ was last edited on 2026-11-26[^lplusapi]. Current version and release date of Logi Options+: Not verified. |
 
 ## When Logitech Flow is the better choice
 
@@ -40,7 +40,7 @@ Logitech Flow is a feature of the Logi Options+ app. It moves a Flow-supported L
 - **You want everything to stay on the local network.** RoamKey has no account and works only on the local network, with no server in between.
 - **You want to read the source code.** RoamKey is free software under the GPL-3.0-or-later license, and its code is public.
 
-RoamKey has limits of its own: clipboard text stops at 4 KiB per copy, and pictures are not synced.
+RoamKey has limits of its own: pictures and formatted text are not synced, and copying files to and from Windows is new.
 
 ## How to switch
 
@@ -48,7 +48,7 @@ With RoamKey the keyboard and mouse stay connected to one computer, the host, an
 
 1. Install RoamKey on every computer from the [download page](/download/).
 2. Leave the keyboard and mouse connected to the computer you sit at most. Click **Make This the Host** there.
-3. Click **Allow** on each of the other computers, then drag the tiles to match your desk.
+3. Drag each of the other computers into the arrangement, to the place where it stands on your desk.
 
 ![The RoamKey window before anything is connected: the name and address of the computer and the button Make This the Host](/media/window-home.en.webp)
 

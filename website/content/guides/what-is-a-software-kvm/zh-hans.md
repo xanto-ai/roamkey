@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇指南的标题，旁边是漫键图标
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ KVM 是键盘（keyboard）、视频（video）和鼠标（mouse）的缩写。�
 
 因为电脑之间会互相通信，软件 KVM 能做到带线缆的盒子通常做不到的事。
 
-- 在一台电脑上复制的文字，可以粘贴到另一台上。在漫键里，这是每次最多 4 KiB 的纯文字。见[剪贴板同步](/docs/clipboard-sync/)。
+- 在一台电脑上复制的文字，可以粘贴到另一台上。在漫键里，这是每次最多 100 MiB 的纯文字。见[剪贴板同步](/docs/clipboard-sync/)。
 - 文件和文件夹可以在一台电脑上复制，在另一台上粘贴。在漫键里，这在 macOS 和 Windows 上可用，Linux 暂不支持。见[复制文件](/docs/copying-files/)。
 - 布局跟着你的桌面走：电脑台数不限，四面都能放。见[排列电脑](/docs/arranging-computers/)。
 - 漫键免费、开源，电脑之间的连接是加密的。

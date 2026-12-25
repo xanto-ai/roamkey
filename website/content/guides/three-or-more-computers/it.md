@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa guida accanto al logo di RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Rendi un computer il computer principale e fai clic su **Consenti** per ciascuno degli altri. Ogni computer diventa un riquadro su una griglia nella finestra del computer principale, e tu trascini i riquadri finché non corrispondono alla tua scrivania. Il puntatore passa ovunque due riquadri condividano un bordo, e può attraversare più computer di seguito. Non c’è un limite al numero.
+Rendi un computer il computer principale e trascina ciascuno degli altri nella disposizione. Ogni computer diventa un riquadro su una griglia, e tu collochi i riquadri in modo che corrispondano alla tua scrivania. Il puntatore passa ovunque due riquadri condividano un bordo, e può attraversare più computer di seguito. Non c’è un limite al numero.
 
 ## Aggiungere i computer
 
 1. Apri RoamKey su ogni computer.
 2. Sul computer con la tastiera e il mouse, fai clic su **Usa come computer principale**.
-3. Gli altri compaiono sotto **Nuovi computer trovati**. Fai clic su **Consenti** su ciascuno che riconosci.
+3. Gli altri compaiono come schede sotto **Computer in attesa di essere aggiunti**. Trascina nella disposizione ciascuno che riconosci e rilascia nel punto in cui si trova sulla tua scrivania. Un contorno tratteggiato mostra dove andrà a finire; può essere anche tra due computer.
 
-Ogni computer che consenti prende la cella libera più vicina al computer principale. Il primo finisce a destra del computer principale, il secondo a sinistra, il terzo sotto e il quarto sopra. I successivi riempiono gli angoli, poi l’anello seguente. Quindi l’ordine in cui fai clic su **Consenti** decide la prima disposizione, e puoi cambiarla in seguito.
+Se scegli **Aggiungi** nel menu di una scheda, il computer prende la cella libera più vicina al computer principale. Il primo aggiunto in questo modo finisce a destra del computer principale, il secondo a sinistra, il terzo sotto e il quarto sopra. I successivi riempiono gli angoli, poi l’anello seguente. Puoi cambiare la disposizione in qualsiasi momento.
 
 ![Una disposizione cresce da tre computer in fila a cinque e poi a nove intorno al computer principale, e il puntatore li visita attraversando i bordi che condividono](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ I computer possono stare anche sopra e sotto. Un portatile che sta sotto un moni
 ## Spostare un riquadro
 
 - Trascina un riquadro e rilascia. Un contorno tratteggiato mostra dove andrà a finire. Vale anche per il riquadro del computer principale.
-- Rilascia un riquadro su un altro riquadro e i due si scambiano di posto.
+- Rilascia un riquadro al centro di un altro riquadro e i due si scambiano di posto.
+- Rilascia un riquadro tra altri due, vicino al bordo che condividono, e si inserisce tra i due. I riquadri di un lato fanno spazio.
 - Oppure seleziona un riquadro e premi un tasto freccia, oppure apri il menu del riquadro e scegli **Sposta a sinistra**, **Sposta a destra**, **Sposta in alto** o **Sposta in basso**. Quando in quella direzione non c’è posto libero, RoamKey dice “Non c’è spazio su quel lato”.
 - Con molti riquadri, **Adatta alla finestra** ridimensiona l’area di disposizione.
+
+![Un riquadro viene trascinato tra due computer, e i riquadri di un lato gli fanno spazio](/media/window-insert.en.webp)
 
 La nuova disposizione ha effetto subito e viene salvata. C’è ancora dopo un riavvio e dopo che un computer è andato offline ed è tornato.
 
@@ -82,7 +85,7 @@ I file si possono copiare e incollare tra Mac e computer Windows allo stesso mod
 Per lavorare con la tastiera e il mouse di un altro computer, fai clic su **Rendi questo il computer principale** nella sua finestra di RoamKey.
 
 - La disposizione resta. Tutti i computer mantengono le loro posizioni reciproche.
-- Gli altri computer seguono da soli il nuovo computer principale, e non fai di nuovo clic su **Consenti** per loro. Un computer con **Chiedi prima di unirti a un computer principale** attivo chiede prima, e un computer su cui hai premuto **Disconnetti** non lo segue.
-- Se il vecchio computer principale è offline, il pulsante è disattivato. Fai clic su **Disconnetti**, poi su **Usa come computer principale**. È un nuovo inizio, e gli altri computer vanno consentiti di nuovo.
+- Gli altri computer seguono da soli il nuovo computer principale, e non devi aggiungerli di nuovo. Un computer con **Chiedi prima di unirti a un computer principale** attivo chiede prima, e un computer su cui hai premuto **Disconnetti** non lo segue.
+- Se il vecchio computer principale è offline, il pulsante è disattivato. Fai clic su **Disconnetti**, poi su **Usa come computer principale**. È un nuovo inizio, e gli altri computer vanno aggiunti di nuovo.
 
 I dettagli e i messaggi che potresti vedere sono in [Cambiare il computer principale](/docs/changing-the-host/).

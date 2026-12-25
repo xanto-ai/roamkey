@@ -24,22 +24,22 @@ RoamKeyとLan Mouseは、根を同じくしています。RoamKeyはMousehopを�
 | 価格とライセンス | 無料。GPL-3.0-or-later。 | 無料のオープンソース。ライセンスファイルはGNU GPLバージョン3で[^lmlicense]、`Cargo.toml`には`GPL-3.0-or-later`と書かれています[^lmcargo]。 |
 | 対応OS | Apple silicon搭載のmacOS 15以降と、64ビット版Windows 10以降のインストーラー。Linuxはソースからビルドします。GNOME 45以降、KDE Plasma 6.1以降、wlrootsベースのほとんどのコンポジター。X11では、LinuxのPCは操作されることはできますが、ほかのPCを操作することはできません。 | GNOME >= 45、KDE Plasma >= 6.1、Sway (>= 1.8)、Hyprland、Wayfireを含む、wlrootsベースのほとんどのコンポジター、Windows、macOS。X11は入力のエミュレーションだけなので、受ける側にしかなれません。READMEには、macOSのアプリがAppleによる公証を受けていないと書かれています。また、別の作者によるAndroidとiOS向けの概念実証アプリにも触れており、リモコンとして使えます[^lmreadme]。WindowsとmacOSの最低バージョン：未確認。 |
 | アカウントや特別なハードウェア | アカウントは不要。メインPCは、キーボードとマウスをつないでいるPCです。 | アカウントが必要かどうか：未確認。接続は、相手のPCの証明書のフィンガープリントを、画面の**Authorize**で承認して設定します[^lmreadme]。 |
-| クリップボードとファイル | プレーンテキスト（1回のコピーにつき4 KiBまで）。macOSとWindowsでのファイルとフォルダ（Windowsでは新機能でさらなる検証が必要、Linuxはまだ非対応）。画像とリッチテキストは同期されません。 | クリップボードにはまだ対応していません。READMEのロードマップでは、「Clipboard support」が未完了の項目です[^lmreadme]。ファイル転送：未確認。READMEには記載がありません。 |
+| クリップボードとファイル | プレーンテキスト（1回のコピーにつき100 MiBまで）。macOSとWindowsでのファイルとフォルダ（Windowsでは新機能でさらなる検証が必要、Linuxはまだ非対応）。画像とリッチテキストは同期されません。 | クリップボードにはまだ対応していません。READMEのロードマップでは、「Clipboard support」が未完了の項目です[^lmreadme]。ファイル転送：未確認。READMEには記載がありません。 |
 | 暗号化 | 常にオン：キーボードとマウスの入力はDTLS、ファイルはTLS。 | すべてのネットワーク通信が、WebRTC.rsのDTLS実装で暗号化されています[^lmreadme]。 |
-| セットアップ | キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックします。ほかのPCは自動的に見つかるので、それぞれで**許可**をクリックします。タイルはどの側へも、何台でもドラッグできます。IPアドレスでPCを追加するのは、代替手段です。 | 画面で**Add**をクリックし、相手のPCのホスト名を入力します。受ける側のPCがフィンガープリントを承認します。設定ファイル`$XDG_CONFIG_HOME/lan-mouse/config.toml`には、左、右、上、下の位置があります。コマンドラインインターフェースと、バックグラウンドモード`lan-mouse daemon`があります。UDPポート4242（または選んだポート）を、ファイアウォールで開く必要があります[^lmreadme]。自動検出：未確認。 |
-| メンテナンス | バージョン0.19.0は2026-12-22にリリースされた、最初の公開リリースです。 | 最新のリリースはv0.12.0で、2026-12-24に公開されました[^lmlatest]。その前の安定版v0.11.0は2026-06-12です[^lmreleases]。リポジトリはアーカイブされておらず、最後のプッシュは2026-12-24です[^lmrepo]。 |
+| セットアップ | キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックします。ほかのPCは自動的に見つかるので、それぞれを並びにドラッグします。どの側へも、何台でも置けます。IPアドレスでPCを追加するのは、代替手段です。 | 画面で**Add**をクリックし、相手のPCのホスト名を入力します。受ける側のPCがフィンガープリントを承認します。設定ファイル`$XDG_CONFIG_HOME/lan-mouse/config.toml`には、左、右、上、下の位置があります。コマンドラインインターフェースと、バックグラウンドモード`lan-mouse daemon`があります。UDPポート4242（または選んだポート）を、ファイアウォールで開く必要があります[^lmreadme]。自動検出：未確認。 |
+| メンテナンス | バージョン0.19.2は2026-12-25にリリースされました。最初の公開リリースは0.19.0で、2026-12-22にリリースされました。 | 最新のリリースはv0.12.0で、2026-12-24に公開されました[^lmlatest]。その前の安定版v0.11.0は2026-06-12です[^lmreleases]。リポジトリはアーカイブされておらず、最後のプッシュは2026-12-24です[^lmrepo]。 |
 
 ## Lan Mouseのほうが向いている場合
 
 - **Linux用のパッケージがほしい。** Lan Mouseは、Archの公式リポジトリ、nixpkgs、Fedora用のTerraリポジトリにあり、Windowsではwingetでインストールできます[^lmreadme]。v0.12.0のファイルには、`.deb`パッケージとAppImageが含まれています[^lmlatest]。RoamKeyには、Linux用のパッケージがまだなく、ソースからビルドします。
-- **Linuxが主なOSである。** Lan Mouseは、多くのLinuxのデスクトップ、とくにSwayやHyprlandのようなwlrootsベースのコンポジターに対応しており、READMEにはsystemdサービスが説明されています[^lmreadme]。RoamKeyも同じデスクトップを挙げていますが、新しい部分には制限があります。Linuxではファイルのコピーにまだ対応しておらず、複数のPCの配置もLinuxでは検証していません。
+- **Linuxが主なOSである。** Lan Mouseは、多くのLinuxのデスクトップ、とくにSwayやHyprlandのようなwlrootsベースのコンポジターに対応しており、READMEにはsystemdサービスが説明されています[^lmreadme]。RoamKeyも同じデスクトップを挙げていますが、新しい部分には制限があります。Linuxではファイルのコピーにまだ対応しておらず、長いテキストも、複数のPCの配置も、Linuxでは検証していません。
 - **元のプロジェクトを使いたい。** Lan Mouseは、このコードの出発点で、最新のリリースv0.12.0は、確認した日に公開されました[^lmlatest]。RoamKeyは、その仕事のおかげで存在しています。
 - **共有のクリップボードが不要。** ポインタの移動と入力だけがほしいなら、Lan Mouseは、すべての通信を暗号化したうえで、それを実現します[^lmreadme]。
 
 ## RoamKeyのほうが向いている場合
 
-- **PCの間でコピー＆ペーストがしたい。** RoamKeyは、1回のコピーにつき4 KiBまでのクリップボードのテキストを同期し、macOSとWindowsの間でファイルとフォルダをコピーします。Lan Mouseでは、クリップボードへの対応は、まだロードマップの未完了の項目です[^lmreadme]。
-- **ホスト名を入力したくない。** RoamKeyでは、メインPCがローカルネットワーク上のほかのPCを自分で見つけ、新しいPCには、**許可**をクリックするまで何も送られません。
+- **PCの間でコピー＆ペーストがしたい。** RoamKeyは、1回のコピーにつき100 MiBまでのクリップボードのテキストを同期し、macOSとWindowsの間でファイルとフォルダをコピーします。Lan Mouseでは、クリップボードへの対応は、まだロードマップの未完了の項目です[^lmreadme]。
+- **ホスト名を入力したくない。** RoamKeyでは、メインPCがローカルネットワーク上のほかのPCを自分で見つけ、新しいPCには、並びにドラッグするまで何も送られません。
 - **PCを自由に配置したい。** RoamKeyには、タイルをどの側へでもドラッグできるキャンバスがあり、ポインタは複数のPCを続けてまたげます。Lan Mouseの設定ファイルにある位置は、左、右、上、下の4つです[^lmreadme]。
 - **Macを使っている。** macOS用のRoamKeyのアプリは、Developer IDで署名され、Appleによる公証を受けています。Lan MouseのREADMEには、そのmacOSのアプリは公証を受けていないと書かれています[^lmreadme]。
 - **自分の言語で画面を使いたい。** RoamKeyは18の言語に対応し、再起動なしで切り替えられます。
@@ -51,11 +51,11 @@ RoamKeyとLan Mouseは、根を同じくしています。RoamKeyはMousehopを�
 RoamKeyはlan-mouseに接続できないため、すべてのPCを同時に切り替えます[^roamkey]。
 
 1. すべてのPCにRoamKeyをインストールします。インストーラーは[ダウンロードページ](/download/)にあり、Linuxについては[ソースからのビルド](/docs/building-from-source/)で説明しています。
-2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCそれぞれで**許可**をクリックします。[はじめに](/docs/getting-started/)を参照してください。
+2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCをそれぞれ並びにドラッグします。[はじめに](/docs/getting-started/)を参照してください。
 
-![RoamKey：接続済みのPCが一台あるメインPCのウインドウ。下のリストに新しいPCが二台あり、それぞれに「無視」と「許可」のボタンが付いています](/media/window-allow.en.webp)
+![RoamKey：メインPCのウインドウ。キャンバスに接続済みのPCが一台あり、その下に、追加を待つ新しいPCのカードが二枚並んでいます](/media/window-allow.en.webp)
 
-RoamKeyは独自のポートを使い、既定は4252です。入力にはUDP、ファイルには同じ番号のTCPを使います。ファイアウォールの規則を手動で作った場合は、確認してください。Linuxについては[LinuxでのRoamKey](/guides/roamkey-on-linux/)で詳しく説明しており、ほかのプログラムは[概要](/compare/software-kvm-overview/)にあります。
+RoamKeyは独自のポートを使い、既定は4252です。入力にはUDP、ファイルと長いテキストには同じ番号のTCPを使います。ファイアウォールの規則を手動で作った場合は、確認してください。Linuxについては[LinuxでのRoamKey](/guides/roamkey-on-linux/)で詳しく説明しており、ほかのプログラムは[概要](/compare/software-kvm-overview/)にあります。
 
 [^roamkey]: RoamKey 0.19.0のREADME、「Credits and license」のセクション、<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。
 [^lmreadme]: Lan Mouseのリポジトリ、README、<https://github.com/feschber/lan-mouse>。

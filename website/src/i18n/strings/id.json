@@ -135,13 +135,13 @@
     },
     "steps": {
       "title": "Tiga langkah menuju perpindahan pertama",
-      "lead": "Klik, izinkan, selesai.",
+      "lead": "Klik, seret, selesai.",
       "s1": "Buka RoamKey di setiap komputer.",
       "s2": "Di komputer yang memiliki keyboard dan mouse, klik <strong>Jadikan ini komputer utama</strong>.",
-      "s3": "Komputer lain muncul dengan sendirinya. Klik <strong>Izinkan</strong> pada setiap komputer yang Anda kenali.",
+      "s3": "Komputer lain muncul dengan sendirinya. Seret setiap komputer yang Anda kenali ke susunan.",
       "note": "Tanpa alamat IP, tanpa file konfigurasi, tanpa akun.",
       "link": "Memulai",
-      "imageAlt": "Mengklik Jadikan ini komputer utama, lalu Izinkan pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung"
+      "imageAlt": "Mengklik Jadikan ini komputer utama, lalu menyeret kartu dua komputer ke susunan, tempat keduanya menjadi ubin yang terhubung"
     },
     "features": {
       "title": "Yang bisa Anda lakukan",
@@ -159,7 +159,7 @@
       },
       "files": {
         "title": "File ikut saat Anda menempel",
-        "text": "Salin file atau seluruh folder, pindah ke komputer lain, lalu tempel. File baru dikirim saat Anda menempel, terenkripsi, dan tetap berada di jaringan lokal Anda.",
+        "text": "Salin file atau seluruh folder, pindah ke komputer lain, lalu tempel. File baru dikirim saat Anda menempel, terenkripsi, dan tetap berada di jaringan lokal Anda. Mac menerimanya di latar belakang selagi Anda terus bekerja.",
         "link": "Menyalin file",
         "imageAlt": "Dua file yang disalin di satu Mac muncul di sebuah folder pada Mac lain setelah ditempel"
       },
@@ -185,7 +185,7 @@
       },
       "allow": {
         "title": "Anda yang menentukan siapa yang bergabung",
-        "text": "Komputer yang ingin bergabung ke komputer utama Anda tidak menerima apa pun sampai Anda mengklik <strong>Izinkan</strong>."
+        "text": "Komputer baru tidak menerima apa pun sampai Anda menyeretnya ke susunan."
       },
       "login": {
         "title": "Selalu siap",
@@ -244,7 +244,7 @@
         "notYet": "Belum",
         "notTested": "Belum diuji"
       },
-      "note": "Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, serta file. Gambar dan teks berformat tidak disinkronkan.",
+      "note": "Sinkronisasi papan klip mencakup teks biasa hingga 100 MiB per salinan, serta file. Gambar dan teks berformat tidak disinkronkan.",
       "link": "Dukungan OS di panduan"
     },
     "faq": {
@@ -316,9 +316,9 @@
     },
     "start": {
       "title": "Setelah instalasi",
-      "text": "Buka RoamKey di setiap komputer, klik <strong>Jadikan ini komputer utama</strong> di komputer yang memiliki keyboard dan mouse, lalu klik <strong>Izinkan</strong> pada setiap komputer yang Anda kenali. <a href=\"{homeUrl}#start\">Lihat tiga langkahnya</a>.",
+      "text": "Buka RoamKey di setiap komputer, klik <strong>Jadikan ini komputer utama</strong> di komputer yang memiliki keyboard dan mouse, lalu seret setiap komputer yang Anda kenali ke susunan. <a href=\"{homeUrl}#start\">Lihat tiga langkahnya</a>.",
       "sameVersion": "Gunakan versi yang sama di semua komputer. RoamKey tidak terhubung ke Mousehop maupun lan-mouse.",
-      "warning": "Gunakan RoamKey hanya di jaringan yang Anda percayai, dan izinkan hanya komputer yang Anda kenali.",
+      "warning": "Gunakan RoamKey hanya di jaringan yang Anda percayai, dan tambahkan hanya komputer yang Anda kenali.",
       "warningLink": "Apa yang dilindungi, dan apa yang tidak"
     },
     "upgrade": {
@@ -327,7 +327,7 @@
     },
     "network": {
       "title": "Jaringan dan firewall",
-      "text": "Komputer saling menemukan di jaringan lokal secara otomatis dengan mDNS. RoamKey memakai port UDP 4252 untuk keyboard dan mouse, dan nomor port yang sama lewat TCP untuk file. Jika sebuah komputer tidak muncul, pastikan firewall Anda mengizinkan keduanya."
+      "text": "Komputer saling menemukan di jaringan lokal secara otomatis dengan mDNS. RoamKey memakai port UDP 4252 untuk keyboard dan mouse, dan nomor port yang sama lewat TCP untuk file dan teks panjang. Jika sebuah komputer tidak muncul, pastikan firewall Anda mengizinkan keduanya."
     },
     "verify": {
       "title": "Checksum dan versi sebelumnya",
@@ -353,7 +353,7 @@
       "label": "Batasan yang diketahui",
       "x11": "Di Linux dengan X11, komputer dapat dikendalikan tetapi tidak dapat mengendalikan komputer lain.",
       "files": "Menyalin dan menyeret file berfungsi di macOS dan Windows. Di Windows fitur ini masih baru dan perlu lebih banyak pengujian, sedangkan Linux belum mendukungnya.",
-      "clipboard": "Sinkronisasi papan klip mencakup teks biasa hingga 4 KiB per salinan, serta file. Teks yang lebih panjang tidak dikirim. Gambar dan teks berformat tidak disinkronkan.",
+      "clipboard": "Sinkronisasi papan klip mencakup teks biasa hingga 100 MiB per salinan, serta file. Teks yang lebih panjang tidak dikirim. Menyalin teks yang lebih panjang dari beberapa kilobyte masih baru dan sejauh ini baru diuji di macOS. Gambar dan teks berformat tidak disinkronkan.",
       "arrange": "Menyusun beberapa komputer belum diuji di Linux.",
       "update": "RoamKey tidak memperbarui dirinya sendiri. Versi baru dipasang secara manual.",
       "connect": "Semua komputer sebaiknya menjalankan versi yang sama. RoamKey tidak terhubung ke Mousehop maupun lan-mouse.",
@@ -373,11 +373,11 @@
     },
     "security": {
       "label": "Keamanan",
-      "text": "Input keyboard dan mouse dienkripsi dengan DTLS dan file dengan TLS, dan setiap komputer memiliki sertifikatnya sendiri. Komputer yang baru ditemukan tidak menerima apa pun sampai Anda mengklik <strong>Izinkan</strong> di komputer utama; komputer yang Anda tambahkan lewat alamat IP tidak ditanyakan. Komputer yang belum pernah bergabung ke komputer utama mana pun bergabung sendiri ke satu-satunya komputer utama yang dilihatnya. Pengumuman di jaringan lokal tidak diautentikasi, sehingga RoamKey sebaiknya hanya digunakan di jaringan yang Anda percayai."
+      "text": "Input keyboard dan mouse dienkripsi dengan DTLS dan file dengan TLS, dan setiap komputer memiliki sertifikatnya sendiri. Komputer yang baru ditemukan tidak menerima apa pun sampai Anda menyeretnya ke susunan di komputer utama; komputer yang Anda tambahkan lewat alamat IP terhubung tanpa langkah itu. Komputer yang belum pernah bergabung ke komputer utama mana pun bergabung sendiri ke satu-satunya komputer utama yang dilihatnya. Pengumuman di jaringan lokal tidak diautentikasi, sehingga RoamKey sebaiknya hanya digunakan di jaringan yang Anda percayai."
     },
     "network": {
       "label": "Jaringan",
-      "text": "Hanya jaringan lokal, tanpa server perantara. Komputer saling menemukan dengan mDNS, dan komputer utama terhubung langsung ke setiap komputer yang dikendalikannya, secara default di port 4252: UDP untuk input dan TCP untuk file."
+      "text": "Hanya jaringan lokal, tanpa server perantara. Komputer saling menemukan dengan mDNS, dan komputer utama terhubung langsung ke setiap komputer yang dikendalikannya, secara default di port 4252: UDP untuk input dan TCP untuk file dan teks panjang."
     },
     "languages": {
       "label": "Bahasa antarmuka",
@@ -405,7 +405,7 @@
     "items": {
       "network": {
         "q": "Apakah berfungsi lewat Wi-Fi, dan apakah akan terasa ada jeda?",
-        "a": "RoamKey berfungsi di jaringan lokal apa pun, berkabel maupun Wi-Fi. Seberapa lancar rasanya bergantung pada jaringan Anda, jadi kami tidak menyebut angka. Jika sebuah komputer dapat dijangkau lewat kabel maupun Wi-Fi, RoamKey secara default memakai alamat dengan latensi terendah, dan Pengaturan menampilkan latensi terukur setiap alamat di bawah <strong>Alamat koneksi</strong>."
+        "a": "RoamKey berfungsi di jaringan lokal apa pun, berkabel maupun Wi-Fi. Seberapa lancar rasanya bergantung pada jaringan Anda, jadi kami tidak menyebut angka. Jika koneksi terputus sejenak saat Anda mengetik, RoamKey mengulang penekanan tombol sampai semuanya tiba, jadi tidak ada yang hilang atau ganda. Jika terputus lebih dari 5 detik, keyboard dan mouse kembali ke komputer utama, dan sebuah notifikasi menyebutkan berapa penekanan tombol yang tidak sampai. Jika sebuah komputer dapat dijangkau lewat kabel maupun Wi-Fi, RoamKey secara default memakai alamat dengan latensi terendah, dan Pengaturan menampilkan latensi terukur setiap alamat di bawah <strong>Alamat koneksi</strong>."
       },
       "encryption": {
         "q": "Apakah koneksinya terenkripsi?",
@@ -421,7 +421,7 @@
       },
       "sleep": {
         "q": "Apa yang terjadi saat komputer masuk mode tidur atau dimulai ulang?",
-        "a": "Komputer yang sudah Anda izinkan tersambung kembali dengan sendirinya. Jika komputer utama ditutup atau masuk mode tidur, komputer yang dikendalikan menampilkan <strong>Komputer utama sedang offline</strong> dan pulih sendiri saat komputer utama kembali. RoamKey mulai di latar belakang saat Anda login, jadi komputer yang hanya dikendalikan siap lagi setelah dimulai ulang tanpa ada yang perlu membuka aplikasinya. Selama sebuah Mac mengendalikan komputer lain, RoamKey mencegah macOS menjalankan screen saver atau mematikan layar. Satu pengecualian di versi saat ini: setelah komputer berpindah ke jaringan lain atau kembali dari jaringan lain, komputer itu mungkin tidak tersambung kembali sendiri. Tutup RoamKey di komputer itu lalu buka lagi."
+        "a": "Komputer yang sudah Anda tambahkan tersambung kembali dengan sendirinya. Setelah berada di jaringan lain, komputer itu tersambung kembali begitu berada lagi di jaringan lokal yang sama dengan komputer utama. Di versi 0.19.0, RoamKey kadang harus dimulai ulang untuk ini; hal itu sudah diperbaiki sejak saat itu. Jika masih terjadi, tutup RoamKey di komputer itu lalu buka lagi. Jika komputer utama ditutup atau masuk mode tidur, komputer yang dikendalikan menampilkan <strong>Komputer utama sedang offline</strong> dan pulih sendiri saat komputer utama kembali. RoamKey mulai di latar belakang saat Anda login, jadi komputer yang hanya dikendalikan siap lagi setelah dimulai ulang tanpa ada yang perlu membuka aplikasinya. Selama sebuah Mac mengendalikan komputer lain, RoamKey mencegah macOS menjalankan screen saver atau mematikan layar."
       },
       "modifiers": {
         "q": "Bagaimana tombol pengubah ditangani antara Mac dan Windows atau Linux?",
@@ -441,11 +441,11 @@
       },
       "clipboard": {
         "q": "Apa yang disalin sinkronisasi papan klip, dan bisakah saya mengecualikan kata sandi?",
-        "a": "Yang disinkronkan adalah teks biasa hingga 4 KiB per salinan, dan di macOS serta Windows juga file dan folder, yang baru dikirim saat Anda menempel. Teks yang lebih panjang, gambar, dan teks berformat tidak disinkronkan. Setiap arah punya sakelar sendiri untuk setiap komputer. Di bawah <strong>Privasi papan klip</strong> Anda dapat mencantumkan aplikasi yang salinannya tidak pernah dibagikan, dan di macOS, salinan yang ditandai tersembunyi oleh pengelola kata sandi otomatis dikecualikan."
+        "a": "Yang disinkronkan adalah teks biasa hingga 100 MiB per salinan, dan di macOS serta Windows juga file dan folder, yang baru dikirim saat Anda menempel. Teks yang lebih panjang, gambar, dan teks berformat tidak disinkronkan. Setiap arah punya sakelar sendiri untuk setiap komputer. Di bawah <strong>Privasi papan klip</strong> Anda dapat mencantumkan aplikasi yang salinannya tidak pernah dibagikan, dan di macOS, salinan yang ditandai tersembunyi oleh pengelola kata sandi otomatis dikecualikan."
       },
       "discovery": {
         "q": "Sebuah komputer tidak muncul. Apa yang bisa saya periksa?",
-        "a": "Pastikan komputer berada di jaringan yang sama dan RoamKey terbuka di masing-masing komputer, lalu klik <strong>Temukan</strong> di komputer utama. Penemuan otomatis memerlukan mDNS (multicast) yang dapat melewati jaringan, dan RoamKey memerlukan port UDP 4252 terbuka di firewall, serta port yang sama lewat TCP untuk file. Di jaringan yang mencegah perangkat saling melihat, seperti sebagian Wi-Fi tamu, tambahkan komputer lewat alamat IP-nya di <strong>Pengaturan</strong>."
+        "a": "Pastikan komputer berada di jaringan yang sama dan RoamKey terbuka di masing-masing komputer, lalu klik <strong>Temukan</strong> di komputer utama. Penemuan otomatis memerlukan mDNS (multicast) yang dapat melewati jaringan, dan RoamKey memerlukan port UDP 4252 terbuka di firewall, serta port yang sama lewat TCP untuk file dan teks panjang. Di jaringan yang mencegah perangkat saling melihat, seperti sebagian Wi-Fi tamu, tambahkan komputer lewat alamat IP-nya di <strong>Pengaturan</strong>."
       },
       "update": {
         "q": "Bagaimana cara memperbarui RoamKey?",
@@ -453,7 +453,7 @@
       },
       "trust": {
         "q": "Apakah aman di jaringan publik atau jaringan tamu?",
-        "a": "Gunakan RoamKey hanya di jaringan yang Anda percayai. Penemuan komputer bergantung pada pengumuman yang dapat dikirim perangkat mana pun di jaringan lokal; RoamKey membatasi apa yang dapat dilakukan perangkat semacam itu, tetapi tidak menghilangkan risikonya. Komputer baru tidak mendapat input, teks papan klip, maupun file sampai Anda mengklik <strong>Izinkan</strong>, jadi izinkan hanya komputer yang Anda kenali: nama yang tampil di permintaan bisa dipalsukan. Jika Anda tidak bisa menghindari jaringan yang tidak tepercaya, aktifkan <strong>Tanya sebelum bergabung dengan komputer utama</strong> dan klik <strong>Abaikan</strong> pada komputer yang tidak Anda kenal."
+        "a": "Gunakan RoamKey hanya di jaringan yang Anda percayai. Penemuan komputer bergantung pada pengumuman yang dapat dikirim perangkat mana pun di jaringan lokal; RoamKey membatasi apa yang dapat dilakukan perangkat semacam itu, tetapi tidak menghilangkan risikonya. Komputer baru tidak mendapat input, teks papan klip, maupun file sampai Anda menyeretnya ke susunan, jadi tambahkan hanya komputer yang Anda kenali: nama yang tampil di kartunya bisa dipalsukan. Jika Anda tidak bisa menghindari jaringan yang tidak tepercaya, aktifkan <strong>Tanya sebelum bergabung dengan komputer utama</strong> dan tutup kartu komputer yang tidak Anda kenal (<strong>Jangan tambahkan</strong>)."
       },
       "compare": {
         "q": "Apa bedanya RoamKey dengan Synergy, Deskflow, atau Mouse Without Borders?",
@@ -465,7 +465,7 @@
       },
       "files": {
         "q": "Bisakah saya menyalin file antarkomputer?",
-        "a": "Ya, antara Mac dan komputer Windows, dalam semua kombinasi. Salin file atau folder di Finder atau File Explorer, pindah ke komputer lain, lalu tempel; file dikirim dengan terenkripsi, hanya saat Anda menempel. Anda juga bisa menyeret file melewati tepi layar, tetapi tidak dari satu komputer yang dikendalikan ke komputer lain. Di Windows, menyalin dan menyeret file masih baru dan perlu diuji lebih lanjut, dan Linux belum mendukungnya. <strong>Kirim file</strong> dan <strong>Terima file</strong> di Pengaturan menonaktifkannya untuk satu komputer."
+        "a": "Ya, antara Mac dan komputer Windows, dalam semua kombinasi. Salin file atau folder di Finder atau File Explorer, pindah ke komputer lain, lalu tempel; file dikirim dengan terenkripsi, hanya saat Anda menempel. Mac menerimanya di latar belakang, jadi Anda dapat melanjutkan dengan hal lain. Anda juga bisa menyeret file melewati tepi layar, tetapi tidak dari satu komputer yang dikendalikan ke komputer lain. Di Windows, menyalin dan menyeret file masih baru dan perlu diuji lebih lanjut, dan Linux belum mendukungnya. <strong>Kirim file</strong> dan <strong>Terima file</strong> di Pengaturan menonaktifkannya untuk satu komputer."
       }
     },
     "contact": "Pertanyaan Anda belum terjawab? <a href=\"{issuesUrl}\">Buka issue di GitHub</a> atau tulis ke <a href=\"mailto:{email}\">{email}</a>."

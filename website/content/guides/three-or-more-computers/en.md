@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Make one computer the host and click **Allow** for each of the others. Every computer becomes a tile on a grid in the host window, and you drag the tiles until they match your desk. The pointer crosses wherever two tiles share an edge, and it can cross several computers in a row. There is no limit on the number.
+Make one computer the host and drag each of the others into the arrangement. Every computer becomes a tile on a grid, and you place the tiles so that they match your desk. The pointer crosses wherever two tiles share an edge, and it can cross several computers in a row. There is no limit on the number.
 
 ## Add the computers
 
 1. Open RoamKey on every computer.
 2. On the computer with the keyboard and mouse, click **Make This the Host**.
-3. The others appear under **New computers found**. Click **Allow** on each one you recognize.
+3. The others appear as cards under **Computers waiting to be added**. Drag each one you recognize into the arrangement and let go where it stands on your desk. A dashed outline shows where it will land; this can also be between two computers.
 
-Each computer you allow gets the free cell nearest to the host. The first lands on the right of the host, the second on the left, the third below and the fourth above. Later ones fill the corners, then the next ring. So the order in which you click **Allow** decides the first layout, and you can change it afterwards.
+If you choose **Add** in the menu of a card, the computer gets the free cell nearest to the host. The first one added this way lands on the right of the host, the second on the left, the third below and the fourth above. Later ones fill the corners, then the next ring. You can change the layout at any time.
 
 ![An arrangement grows from three computers in a row to five and then to nine around the host, and the pointer visits them across the edges they share](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Computers can also be above and below. A laptop that sits under a monitor gets t
 ## Move a tile
 
 - Drag a tile and let go. A dashed outline shows where it will land. This works for the tile of the host too.
-- Drop a tile on another tile, and the two change places.
+- Drop a tile on the middle of another tile, and the two change places.
+- Drop a tile between two others, near the edge they share, and it goes in between them. The tiles on one side make room.
 - Or select a tile and press an arrow key, or open the menu on the tile and choose **Move Left**, **Move Right**, **Move Up** or **Move Down**. When no place is free in that direction, RoamKey says "There's no room on that side".
 - With many tiles, **Fit to Window** rescales the canvas.
+
+![A tile is dragged between two computers, and the tiles on one side make room for it](/media/window-insert.en.webp)
 
 The new arrangement works at once and is saved. It is still there after a restart, and after a computer went offline and came back.
 
@@ -82,7 +85,7 @@ Files can be copied and pasted between Macs and Windows computers in the same wa
 To work from the keyboard and mouse of another computer, click **Make This the Host Instead** in its RoamKey window.
 
 - The arrangement stays. All computers keep their positions relative to each other.
-- The other computers follow the new host by themselves, and you do not click **Allow** again for them. A computer that has **Ask before joining a host** turned on asks first, and a computer on which you pressed **Disconnect** does not follow.
-- If the old host is offline, the button is disabled. Click **Disconnect**, then **Make This the Host**. This is a new start, and the other computers have to be allowed again.
+- The other computers follow the new host by themselves, and you do not have to add them again. A computer that has **Ask before joining a host** turned on asks first, and a computer on which you pressed **Disconnect** does not follow.
+- If the old host is offline, the button is disabled. Click **Disconnect**, then **Make This the Host**. This is a new start, and the other computers have to be added again.
 
 The details and the messages you may see are in [Changing the host](/docs/changing-the-host/).

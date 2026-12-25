@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這一頁關於加入主控端的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
 
 ## 加入前需要我確認
 
-**加入前需要我確認**開關位於**設定**中的「別的電腦控制這台的連線」群組。如果某台電腦在你沒有回答之前絕不該加入新的主控端，請開啟它。
+**加入前需要我確認**開關位於**設定**中的「別的電腦控制這台的連線」群組。如果某台電腦在你沒有回答之前絕不該加入新的主控端，請開啟它。在你回答之前，這台電腦不會顯示在那個主控端的視窗中。
 
 ![設定視窗中的「加入前需要我確認」開關，已開啟](/media/window-ask-before.en.webp)
 

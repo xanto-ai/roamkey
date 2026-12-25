@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: メインPCへの参加についてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ PCが自分でメインPCに参加するのは、1つの場合だけです。一
 
 ## メインPCへの接続前に確認する
 
-スイッチ**メインPCへの接続前に確認する**は、**設定**のほかのPCから操作される接続のグループにあります。あなたの返答なしに、PCが新しいメインPCに参加することが決してないようにしたいときは、オンにしてください。
+スイッチ**メインPCへの接続前に確認する**は、**設定**のほかのPCから操作される接続のグループにあります。あなたの返答なしに、PCが新しいメインPCに参加することが決してないようにしたいときは、オンにしてください。返答するまで、このPCはそのメインPCのウインドウに表示されません。
 
 ![設定ウインドウの「メインPCへの接続前に確認する」スイッチ。オンになっています](/media/window-ask-before.en.webp)
 

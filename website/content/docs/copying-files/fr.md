@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur la copie de fichiers, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ Copiez des fichiers ou des dossiers dans le Finder sous macOS ou dans l’Explor
 
 Des fichiers et des dossiers, un ou plusieurs et de n’importe quelle taille, peuvent être collés sur un autre ordinateur. Copier ne fait qu’annoncer la liste des fichiers. Les octets circulent quand vous appuyez sur **⌘V** (macOS) ou **Ctrl+V** (Windows) sur l’ordinateur qui reçoit.
 
-Sous macOS :
+Sous macOS, appuyez une fois sur ⌘V dans une fenêtre du Finder ou sur le bureau et passez à autre chose. RoamKey demande au Finder quel dossier est ouvert à ce moment-là, télécharge en arrière-plan et y place les fichiers, quel que soit le temps nécessaire. La première fois, macOS demande si RoamKey peut contrôler le Finder. Si vous ne l’autorisez pas, le collage dans le Finder fonctionne comme dans les autres applications, décrit ci-dessous, sauf que cette première fois vous appuyez une fois de plus sur ⌘V. Vous pouvez le changer plus tard dans Réglages Système → Confidentialité et sécurité → Automatisation. Une fenêtre du Finder qui ne montre pas un vrai dossier, comme Récents, des résultats de recherche ou un tag, ne peut pas recevoir directement les fichiers : le collage y fonctionne aussi comme dans les autres applications.
+
+Dans toute autre application sous macOS :
 
 1. RoamKey retient le ⌘V et télécharge les fichiers dans `~/Library/Caches/RoamKey/received/`.
-2. Il les place dans le presse-papiers sous forme d’URL de fichiers ordinaires, puis transmet le ⌘V à l’application. Le Finder, ou toute application qui accepte les fichiers collés, les copie vers la destination.
-3. Si le téléchargement dure plus de 15 secondes, RoamKey ne colle pas automatiquement. Il affiche une notification ; appuyez de nouveau sur ⌘V pour coller.
+2. Il les place dans le presse-papiers sous forme d’URL de fichiers ordinaires, puis transmet le ⌘V à l’application.
+3. Si le téléchargement dure plus de 15 secondes, RoamKey ne colle pas automatiquement, car vous faites peut-être déjà autre chose. Il vous prévient quand les fichiers sont prêts ; appuyez de nouveau sur ⌘V pour coller.
 
 Windows fonctionne de la même façon avec Ctrl+V. Les fichiers sont téléchargés dans `%LOCALAPPDATA%\RoamKey\Cache\received\`, placés dans le presse-papiers comme liste de fichiers, puis Ctrl+V est transmis au programme.
 
-Un téléchargement de plus de 50 Mo affiche une notification quand il commence. Les échecs affichent aussi une notification et sont écrits dans le journal.
+Sous Windows, un téléchargement de plus de 50 Mo affiche un avis quand il commence, et un échec aussi. Sous macOS, une petite fenêtre montre les deux ; elle est décrite dans la section suivante. Les échecs sont aussi écrits dans le journal.
+
+## La fenêtre de transfert sur un Mac
+
+Un transfert qui dure plus d’une seconde s’affiche dans une petite fenêtre en haut à droite de l’écran du Mac qui reçoit : ce qui arrive, de quel ordinateur, la quantité déjà reçue et un bouton pour annuler. Plusieurs transferts peuvent se dérouler en même temps, chacun sur sa propre ligne ; cinq lignes au plus sont affichées, les transferts en cours d’abord. La fenêtre indique où sont allés les fichiers et disparaît au bout de quelques secondes ; un échec reste affiché jusqu’à ce que vous le fermiez. Elle appartient à RoamKey lui-même : elle ne dépend donc pas des réglages de notifications du Mac.
+
+![La petite fenêtre dans le coin d’un Mac : un transfert en cours avec sa barre de progression, et un autre terminé](/media/window-transfer.en.webp)
+
+Il n’y a jamais une moitié de fichier dans le dossier. Les fichiers sont d’abord rassemblés dans le cache de RoamKey, puis seulement déplacés dans le dossier : un transfert annulé ou interrompu n’y laisse donc rien. Si le dossier est supprimé ou renommé entre-temps, ou si son disque est plein ou débranché, les fichiers sont conservés un jour dans `~/Library/Caches/RoamKey/drops/`, et la fenêtre l’indique. Pour un dossier situé sur un autre disque, le disque de démarrage doit lui aussi avoir assez d’espace libre, et les fichiers sont copiés une fois de plus à la fin.
 
 ## Les interrupteurs pour les fichiers
 
@@ -43,7 +53,7 @@ Les fichiers suivent le même chemin que le texte. Cela inclut un ordinateur pri
 - **Transport.** Les fichiers passent par TLS sur TCP, sur le même numéro de port que le trafic de saisie UDP (`4252` par défaut). L’ordinateur qui établit la connexion de saisie ouvre aussi la connexion TCP : aucun appairage supplémentaire n’est nécessaire. La connexion est authentifiée avec les mêmes certificats ; le certificat du serveur doit correspondre à celui vu sur la session de saisie en cours.
 - **Relais.** Un ordinateur au milieu fait passer les fichiers en flux continu et ne les écrit pas sur son disque.
 - **Taille.** Les fichiers sont transmis par morceaux : leur taille n’influe donc pas sur l’utilisation de la mémoire. Les transferts s’exécutent dans leurs propres threads, de sorte que la saisie reste réactive pendant une grosse copie.
-- **Fichiers reçus.** Les deux derniers téléchargements restent dans le cache jusqu’à un redémarrage : coller de nouveau les mêmes fichiers fonctionne donc sans second téléchargement.
+- **Fichiers reçus.** Les deux derniers téléchargements restent dans le cache jusqu’à un redémarrage : coller de nouveau les mêmes fichiers fonctionne donc sans second téléchargement. Coller dans le Finder sous macOS ne laisse rien dans le cache et télécharge de nouveau la fois suivante.
 - **Disponibilité.** L’ordinateur source doit toujours être connecté et détenir toujours les fichiers copiés au moment du collage.
 
 ## Quels ordinateurs peuvent participer
@@ -60,15 +70,19 @@ La copie et le glissement de fichiers sous Windows sont nouveaux et demandent da
 
 Sous Windows, sélectionnez des fichiers ou des dossiers dans l’Explorateur de fichiers ou sur le bureau, maintenez le bouton gauche et franchissez le bord d’écran configuré. Une petite icône avec le nom et le nombre suit le pointeur sur l’autre ordinateur. Relâchez au-dessus d’une fenêtre de l’Explorateur de fichiers ou du bureau et les fichiers y sont copiés. Appuyez sur Échap avant de relâcher pour annuler. Les fichiers sources restent où ils sont, et le presse-papiers n’est pas touché.
 
-![Entre deux Mac : un fichier est glissé depuis un dossier au-delà du bord de l’écran et déposé dans un dossier de l’autre ordinateur ; l’original reste en place](/media/drag-file.webp)
+Sur un Mac, le glissement fonctionne de la même façon. Relâchez au-dessus d’une fenêtre du Finder, d’une icône de dossier ou du bureau et passez à autre chose. Cliquer, taper, faire défiler, changer d’application ou fermer la fenêtre n’a pas d’importance : les fichiers y apparaissent une fois complets. Un nom qui existe déjà reçoit un numéro. Une fenêtre du Finder qui ne montre pas un vrai dossier, comme Récents, des résultats de recherche ou un tag, ne peut pas recevoir de dépôt : les fichiers restent alors un jour dans le dossier de réception (`~/Library/Caches/RoamKey/drops/`).
+
+![Des fichiers sont déposés dans un dossier, le travail continue ailleurs, et les fichiers apparaissent dans le dossier une fois complets](/media/files-background.webp)
 
 Le glissement fonctionne dans les deux sens, entre Windows et macOS et entre deux ordinateurs Windows.
 
-## Déposer dans la fenêtre d’un programme sous Windows
+![Entre deux Mac : un fichier est glissé depuis un dossier au-delà du bord de l’écran et déposé dans un dossier de l’autre ordinateur ; l’original reste en place](/media/drag-file.webp)
 
-Déposer dans la fenêtre d’un programme, comme une zone de téléversement d’un navigateur ou une fenêtre de conversation, est **expérimental**. RoamKey remet les fichiers une fois qu’ils sont tous arrivés. Gardez la fenêtre et le pointeur là où vous avez relâché, à quelques pixels près. Un nouveau clic, une touche pressée, un défilement, une autre fenêtre au premier plan ou un pointeur éloigné annulent la remise. Sous macOS, le pointeur peut être éloigné après le relâchement ; sous Windows, non.
+## Déposer dans la fenêtre d’un programme
 
-Après une remise annulée, les fichiers sont conservés dans `%LOCALAPPDATA%\RoamKey\Cache\drops\` et affichés dans l’Explorateur de fichiers. Les dossiers qui s’y trouvent sont nettoyés au bout d’un jour. Il en va de même quand vous relâchez au-dessus de la barre des tâches ou d’un autre endroit qui ne peut pas recevoir de fichiers. On ne peut pas non plus déposer dans les programmes exécutés en administrateur.
+Déposer dans la fenêtre d’un programme, comme une zone de téléversement d’un navigateur ou une fenêtre de conversation, est **expérimental**, sous macOS comme sous Windows. Le programme a besoin des fichiers complets : RoamKey les remet donc une fois qu’ils sont tous arrivés. Un nouveau clic, une touche pressée ou un défilement avant ce moment annule la remise. Sous Windows, une autre fenêtre au premier plan ou un pointeur éloigné de plus de quelques pixels l’annule aussi : gardez donc la fenêtre et le pointeur là où vous avez relâché. Sous macOS, le pointeur peut être éloigné après le relâchement, mais l’endroit où vous avez relâché doit rester visible : si une autre fenêtre le recouvre au moment où les fichiers sont arrivés, la remise est annulée aussi.
+
+Après une remise annulée, les fichiers sont conservés un jour. Sous macOS, ils sont dans `~/Library/Caches/RoamKey/drops/`, et la fenêtre de transfert propose de les afficher dans le Finder. Sous Windows, ils sont dans `%LOCALAPPDATA%\RoamKey\Cache\drops\` et affichés dans l’Explorateur de fichiers. Sous Windows, il en va de même quand vous relâchez au-dessus de la barre des tâches ou d’un autre endroit qui ne peut pas recevoir de fichiers. On ne peut pas non plus déposer dans les programmes exécutés en administrateur.
 
 ## Noms de fichiers et liens sous Windows
 

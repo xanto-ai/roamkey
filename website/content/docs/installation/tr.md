@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Kurulum ve yükseltmeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ macOS veya Windows yükleyicisini [indirme sayfasından](/download/) edinin ve �
 
 - Erişilebilirlik açıksa ama Giriş İzleme yaklaşık on saniye sonra hâlâ “İzin verilmedi” yazıyorsa pencere bir **RoamKey’i yeniden başlat** düğmesi sunar. RoamKey’in çalışması için tek başına Erişilebilirlik yeterlidir.
 - Pencereyi erken kapatmakta sakınca yoktur. Sonraki açılışta yeniden denetlenir ve Erişilebilirlik hâlâ eksikse pencere yeniden gösterilir.
+- Başka bir bilgisayarda kopyalanmış dosyaları Finder’da ilk kez yapıştırdığınızda macOS, RoamKey’in Finder’ı denetleyip denetleyemeyeceğini de sorar; bkz. [Dosyaları kopyalama ve sürükleme](/docs/copying-files/#copy-and-paste).
 - Bir `.app` paketinden çalışmayan geliştirme derlemesi, kendiliğinden yeniden başlamak yerine çıkıp yeniden açmanızı ister.
 
 Kurulu uygulama bir menü çubuğu uygulaması olarak çalışır ve Dock’ta görünür bir simge tutmaz. RoamKey penceresini açmak veya RoamKey’den çıkmak için menü çubuğu öğesini kullanın.
@@ -55,9 +56,9 @@ Daha yeni bir yükleyici çalıştırmak kurulu sürümün yerini alır ve önce
 
 ## Linux
 
-RoamKey henüz dağıtım depolarında (Arch, Fedora, nixpkgs) paketlenmedi. Kaynaktan derleyin ya da [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md) dosyasında anlatılan Nix flake’i kullanın. Adımlar [RoamKey’i kaynaktan derleyin](/docs/building-from-source/) sayfasındadır.
+RoamKey henüz dağıtım depolarında (Arch, Fedora, nixpkgs) paketlenmedi. Kaynaktan derleyin ya da [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md) dosyasında anlatılan Nix flake’i kullanın. Adımlar [RoamKey’i kaynaktan derleyin](/docs/building-from-source/) sayfasındadır.
 
-Derlemeden sonra şu isteğe bağlı komutlar programı, uygulama simgesini, masaüstü girdisini ve firewalld için bir kuralı kurar:
+Derlemeden sonra aşağıdaki isteğe bağlı komutlar programı, uygulama simgesini, masaüstü girdisini ve firewalld için bir kuralı kurar. Kural yalnızca UDP’yi kapsar; uzun metin için aynı bağlantı noktası numarasına TCP üzerinden de kendiniz izin verin.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Yetkili bir bilgisayar, bu bilgisayarın zaten ait olduğu bir ana bilgisayar sa
 
 Bir ana bilgisayar artık, elle eklediğiniz bağlantılar dahil, etkin her bağlantıya etkin olarak bir bağlantı tutar. Önceden bağlantı, imleç o yana ilk kez geçtiğinde kurulurdu. Bu yüzden her kutucuk doğru bir bağlı veya çevrimdışı durumu gösterir. Ana bilgisayar olmayan bir bilgisayar eskisi gibi davranır.
 
-Eski bir sürüme dönmek mümkündür. Eski sürüm yeni yapılandırma anahtarlarını yok sayar ve dosyayı her zamanki gibi okur, ama yapılandırmayı kaydeder kaydetmez onları siler. Sonradan yeniden yükseltirseniz rol yeniden içerikten belirlenir ve bağlantılardaki kayıtlı parmak izleri yeniden öğrenilir. Anahtarlar [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md) dosyasında anlatılır.
+Eski bir sürüme dönmek mümkündür. Eski sürüm yeni yapılandırma anahtarlarını yok sayar ve dosyayı her zamanki gibi okur, ama yapılandırmayı kaydeder kaydetmez onları siler. Sonradan yeniden yükseltirseniz rol yeniden içerikten belirlenir ve bağlantılardaki kayıtlı parmak izleri yeniden öğrenilir. Anahtarlar [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) dosyasında anlatılır.
 
 ### Yerleşim tuvali olmayan bir sürümden
 
 Yeniden kurulması gereken bir şey yoktur. Bir ana bilgisayar ilk kez başladığında RoamKey yerleşimi mevcut olandan oluşturur: ana bilgisayar ortada yer alır ve her bağlantı sahip olduğu yandaki (`position`) hücreye gider. İki bağlantının yanı aynıysa ikincisi kendiliğinden yerleştirilir. Yerleşim hemen kaydedilir.
 
-Zaten var olan bağlantılar izinli sayılır; bu yüzden **İzin ver** gerekmeden bağlanır. Yoksaydığınız ama izin vermediğiniz bilgisayarlar bir kez daha sorulur; çünkü bu seçim eskiden yalnızca RoamKey çalışırken tutuluyordu.
+Zaten var olan bağlantılar eklenmiş sayılır; bu yüzden sürüklenmeleri gerekmeden bağlanır. Dışarıda bıraktığınız ama eklemediğiniz bilgisayarlar bir kez daha sorulur; çünkü bu seçim eskiden yalnızca RoamKey çalışırken tutuluyordu.
 
 RoamKey `position` değerini ana bilgisayarın yanındaki yan olarak yazmayı sürdürür ve ana bilgisayarın yanında olmayan bir bilgisayar için değiştirmeden bırakır. Bu yüzden tuvali olmayan bir sürüm, ana bilgisayara değen bilgisayarları yine bulundukları yanlarda bulur. Böyle bir sürüme dönmenin sonuçları şunlardır:
 
 - Ana bilgisayara değmeyen bilgisayarlar orada yerleştirilemez. Her biri ana bilgisayara en son değdiği yanda, belki başka bir bilgisayarın üzerinde görünür ve aynı yandaki iki bilgisayardan yalnızca biri açıktır.
 - `[arrangement]` tablosu ve diğer yeni anahtarlar yok sayılır ve eski sürüm yapılandırmayı kaydettiği anda kaybolur. Yeniden yükselttiğinizde yerleşim yukarıdaki gibi `position` değerinden yeniden oluşturulur; bu yüzden daha uzakta olan bilgisayarların yeniden taşınması gerekir.
-- **İzin ver** ve **Yoksay** özelliği olan ama tuvali olmayan bir sürüme dönerseniz yoksaydığınız bilgisayarlar yeniden başlatmadan sonra yeniden sorulur. Ana bilgisayar değişikliğiyle gelen ve henüz bağlanmamış bilgisayarlar “İzninizi bekliyor” gösterir.
+- Yeni bilgisayarları **İzin ver** ve **Yoksay** ile soran ama tuvali olmayan bir sürüme dönerseniz dışarıda bıraktığınız bilgisayarlar yeniden başlatmadan sonra yeniden sorulur. Ana bilgisayar değişikliğiyle gelen ve henüz bağlanmamış bilgisayarlar orada “İzninizi bekliyor” gösterir.
 
 ## Mousehop’tan yükseltme
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre la línea de comandos, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Al ejecutar `roamkey` se abre la ventana. `roamkey cli` da acceso a los comandos
 
 ## Abrir la ventana
 
-De forma predeterminada se abre la interfaz GTK al ejecutar `roamkey`. Los pasos a partir de ahí están en [Cómo configurar RoamKey](/docs/getting-started/): abre RoamKey en cada equipo, pulsa **Usar como equipo principal** en el que tiene el teclado y el ratón, y pulsa **Permitir** en cada equipo que reconozcas en la sección **Equipos nuevos encontrados**.
+De forma predeterminada se abre la interfaz GTK al ejecutar `roamkey`. Los pasos a partir de ahí están en [Cómo configurar RoamKey](/docs/getting-started/): abre RoamKey en cada equipo, pulsa **Usar como equipo principal** en el que tiene el teclado y el ratón, y arrastra cada equipo que reconozcas de la sección **Equipos pendientes de añadir** a la disposición.
 
 Si la detección no encuentra un equipo, añádelo por su dirección IP en **Configuración**; consulta [Añadir un equipo](/docs/adding-a-computer/#add-a-computer-by-ip-address). Las huellas digitales autorizadas se pueden guardar en el archivo de configuración; consulta [El archivo de configuración](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Para ver cómo se usa un comando concreto:
 roamkey cli <cmd> help
 ```
 
-No existe un equivalente de **Permitir** e **Ignorar** en la línea de comandos; un equipo nuevo se permite en la ventana del equipo principal.
+No hay ningún equivalente en la línea de comandos para añadir o descartar un equipo nuevo; eso se hace en la ventana del equipo principal.
 
-Un límite conocido de la versión 0.19.0: en Windows, un comando enviado con `roamkey cli` puede perderse.
+Un límite conocido: en Windows, un comando enviado con `roamkey cli` puede perderse.
 
 ## Modo demonio
 
@@ -59,13 +59,13 @@ Con solo `roamkey daemon` en ejecución, no se muestran los avisos de Windows, p
 
 ## Firewall y puertos
 
-Si un equipo sigue sin aparecer, comprueba que el puerto UDP `4252` (o el que hayas elegido) esté abierto en tu firewall. Copiar archivos entre equipos también necesita abierto el mismo número de puerto para TCP. La detección automática necesita además que el multicast (mDNS) circule por la red local.
+Si un equipo sigue sin aparecer, comprueba que el puerto UDP `4252` (o el que hayas elegido) esté abierto en tu firewall. Copiar archivos y texto largo entre equipos también necesita abierto el mismo número de puerto para TCP. La detección automática necesita además que el multicast (mDNS) circule por la red local.
 
-En Windows, RoamKey añade la regla del firewall por sí mismo; consulta [Instalar RoamKey](/docs/installation/#windows). En Linux, `roamkey firewall` añade una regla para el firewall que detecta.
+En Windows, RoamKey añade la regla del firewall por sí mismo; consulta [Instalar RoamKey](/docs/installation/#windows). En Linux, ejecuta `sudo roamkey firewall`. Con ufw o firewalld añade la regla por sí mismo; con nftables o iptables solo muestra el comando, y lo ejecutas tú. Abre solo UDP. Para el texto largo, permite también tú mismo el mismo número de puerto por TCP.
 
 ## Servicio de systemd
 
-Para iniciar RoamKey automáticamente con una sesión gráfica, usa el [archivo de servicio de systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) del código fuente. Copia el archivo en `~/.config/systemd/user/` y activa el servicio:
+Para iniciar RoamKey automáticamente con una sesión gráfica, usa el [archivo de servicio de systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) del código fuente. Copia el archivo en `~/.config/systemd/user/` y activa el servicio:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Wybierz jeden komputer jako główny i kliknij **Zezwól** dla każdego z pozostałych. Każdy komputer staje się kafelkiem na siatce w oknie komputera głównego, a Ty przeciągasz kafelki, aż odpowiadają Twojemu biurku. Wskaźnik przechodzi wszędzie tam, gdzie dwa kafelki mają wspólną krawędź, i może przejść przez kilka komputerów po kolei. Nie ma limitu liczby.
+Wybierz jeden komputer jako główny i przeciągnij każdy z pozostałych do układu. Każdy komputer staje się kafelkiem na siatce, a Ty ustawiasz kafelki tak, aby odpowiadały Twojemu biurku. Wskaźnik przechodzi wszędzie tam, gdzie dwa kafelki mają wspólną krawędź, i może przejść przez kilka komputerów po kolei. Nie ma limitu liczby.
 
 ## Dodaj komputery
 
 1. Otwórz RoamKey na każdym komputerze.
 2. Na komputerze z klawiaturą i myszą kliknij **Ustaw jako komputer główny**.
-3. Pozostałe pojawiają się w sekcji **Znaleziono nowe komputery**. Kliknij **Zezwól** przy każdym, który rozpoznajesz.
+3. Pozostałe pojawiają się jako karty w sekcji **Komputery czekające na dodanie**. Przeciągnij każdy, który rozpoznajesz, do układu i puść tam, gdzie stoi na Twoim biurku. Linia przerywana pokazuje, gdzie wyląduje; może to być też miejsce między dwoma komputerami.
 
-Każdy komputer, któremu zezwolisz, dostaje wolną komórkę najbliższą komputerowi głównemu. Pierwszy ląduje po prawej stronie komputera głównego, drugi po lewej, trzeci poniżej, a czwarty powyżej. Kolejne wypełniają rogi, potem następny pierścień. Kolejność klikania **Zezwól** decyduje więc o pierwszym układzie, a później możesz go zmienić.
+Jeśli wybierzesz **Dodaj** w menu karty, komputer dostaje wolną komórkę najbliższą komputerowi głównemu. Pierwszy dodany w ten sposób ląduje po prawej stronie komputera głównego, drugi po lewej, trzeci poniżej, a czwarty powyżej. Kolejne wypełniają rogi, potem następny pierścień. Układ możesz zmienić w każdej chwili.
 
 ![Układ rośnie od trzech komputerów w rzędzie do pięciu, a potem do dziewięciu wokół komputera głównego, a wskaźnik odwiedza je, przechodząc przez wspólne krawędzie](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Komputery mogą być też powyżej i poniżej. Laptop stojący pod monitorem dos
 ## Przesuń kafelek
 
 - Przeciągnij kafelek i puść. Linia przerywana pokazuje, gdzie wyląduje. Działa to także dla kafelka komputera głównego.
-- Upuść kafelek na inny kafelek, a oba zamienią się miejscami.
+- Upuść kafelek na środek innego kafelka, a oba zamienią się miejscami.
+- Upuść kafelek między dwa inne, blisko ich wspólnej krawędzi, a wejdzie między nie. Kafelki po jednej stronie robią mu miejsce.
 - Albo zaznacz kafelek i naciśnij klawisz strzałki, albo otwórz menu na kafelku i wybierz **Przesuń w lewo**, **Przesuń w prawo**, **Przesuń w górę** lub **Przesuń w dół**. Gdy w tym kierunku nie ma wolnego miejsca, RoamKey mówi „Po tej stronie nie ma miejsca”.
 - Przy wielu kafelkach **Dopasuj do okna** zmienia skalę płótna.
+
+![Kafelek jest przeciągany między dwa komputery, a kafelki po jednej stronie robią mu miejsce](/media/window-insert.en.webp)
 
 Nowy układ działa od razu i jest zapisywany. Zostaje po restarcie i po tym, jak komputer przeszedł w tryb offline i wrócił.
 
@@ -82,7 +85,7 @@ Pliki można kopiować i wklejać między Makami i komputerami z Windows w ten s
 Aby pracować z klawiatury i myszy innego komputera, kliknij **Ustaw ten komputer jako główny** w jego oknie RoamKey.
 
 - Układ zostaje. Wszystkie komputery zachowują swoje położenie względem siebie.
-- Pozostałe komputery same podążają za nowym komputerem głównym i nie klikasz dla nich ponownie **Zezwól**. Komputer z włączonym **Pytaj przed dołączeniem do komputera głównego** najpierw pyta, a komputer, na którym naciśnięto **Rozłącz**, nie podąża.
-- Jeśli stary komputer główny jest offline, przycisk jest wyłączony. Kliknij **Rozłącz**, a potem **Ustaw jako komputer główny**. To nowy start i pozostałe komputery trzeba ponownie dodać przez zezwolenie.
+- Pozostałe komputery same podążają za nowym komputerem głównym i nie musisz ich ponownie dodawać. Komputer z włączonym **Pytaj przed dołączeniem do komputera głównego** najpierw pyta, a komputer, na którym naciśnięto **Rozłącz**, nie podąża.
+- Jeśli stary komputer główny jest offline, przycisk jest wyłączony. Kliknij **Rozłącz**, a potem **Ustaw jako komputer główny**. To nowy start i pozostałe komputery trzeba ponownie dodać.
 
 Szczegóły i komunikaty, które możesz zobaczyć, są w [Zmiana komputera głównego](/docs/changing-the-host/).

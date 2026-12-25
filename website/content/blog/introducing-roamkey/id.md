@@ -1,6 +1,6 @@
 ---
 title: "Memperkenalkan RoamKey: satu keyboard dan mouse untuk semua komputer Anda"
-description: RoamKey 0.19.0 adalah rilis publik pertama. Apa yang dilakukan program ini, dari mana asalnya, isi versi ini, dan apa yang belum ada.
+description: Apa yang dilakukan RoamKey, dari mana asalnya, apa isinya saat ini, dan apa yang belum ada. Rilis publik pertama, 0.19.0, terbit pada Desember 2026.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
@@ -9,7 +9,7 @@ topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 
-RoamKey 0.19.0 dirilis pada 2026-12-22. Ini adalah rilis publik pertama. Tulisan ini menjelaskan apa itu RoamKey, dari mana asalnya, isi rilis ini, dan apa yang masih kurang.
+RoamKey 0.19.0 dirilis pada 2026-12-22. Ini adalah rilis publik pertama. Tulisan ini menjelaskan apa itu RoamKey, dari mana asalnya, apa isinya, dan apa yang masih kurang. Daftar-daftarnya terus diperbarui: daftar itu menggambarkan RoamKey seperti saat ini, bukan hanya rilis pertama.
 
 ## Apa itu RoamKey
 
@@ -29,33 +29,33 @@ RoamKey adalah versi modifikasi dari [Mousehop](https://github.com/jondkinney/mo
 
 Jika sebelumnya Anda memakai Mousehop, RoamKey menyalin pengaturan dan sertifikatnya saat pertama kali dijalankan, sehingga koneksi Anda tetap berfungsi.
 
-## Isi 0.19.0
+## Isi RoamKey
 
-- **Penyiapan tanpa alamat.** Klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Komputer itu menemukan yang lain di jaringan lokal, dan Anda mengklik **Izinkan** untuk setiap yang Anda kenali. Lihat [Memulai](/docs/getting-started/).
-- **Susunan seperti meja Anda.** Setiap komputer adalah ubin di kanvas. Seret ubin ke sisi mana pun; kursor dapat melintasi beberapa komputer berturut-turut. Setiap ubin menampilkan wallpaper asli komputernya.
+- **Penyiapan tanpa alamat.** Klik **Jadikan ini komputer utama** di komputer dengan keyboard dan mouse. Komputer itu menemukan yang lain di jaringan lokal, dan Anda menyeret setiap komputer yang Anda kenali ke susunan. Lihat [Memulai](/docs/getting-started/).
+- **Susunan seperti meja Anda.** Setiap komputer adalah ubin di kanvas. Seret ubin ke sisi mana pun atau ke antara dua ubin lain; kursor dapat melintasi beberapa komputer berturut-turut. Setiap ubin menampilkan wallpaper asli komputernya.
 - **Komputer utama yang dapat diganti.** Klik **Ambil alih sebagai komputer utama** di komputer lain, dan komputer itu mengambil alih dengan susunan yang sama.
-- **Teks papan klip.** Salin di satu komputer dan tempel di komputer lain, sebagai teks biasa hingga 4 KiB per salinan.
-- **File di macOS dan Windows.** Salin file atau folder, pindah, lalu tempel. File dikirim saat Anda menempel.
+- **Teks papan klip.** Salin di satu komputer dan tempel di komputer lain, sebagai teks biasa hingga 100 MiB per salinan. Menyalin teks panjang masih baru dan sejauh ini baru diuji di macOS.
+- **File di macOS dan Windows.** Salin file atau folder, pindah, lalu tempel. File dikirim saat Anda menempel. Mac menerimanya di latar belakang, dan sebuah jendela kecil menunjukkan sudah sejauh mana.
 - **Enkripsi.** Input keyboard dan mouse dikirim lewat DTLS dan file lewat TLS. Lihat [Enkripsi secara default](/blog/encryption-by-default/).
 - **18 bahasa.** Seluruh antarmuka. Lihat [RoamKey dalam 18 bahasa](/blog/eighteen-languages/).
 - **Penginstal bertanda tangan.** Untuk macOS di Apple silicon, macOS 15 atau lebih baru, dan untuk Windows 10 64-bit atau lebih baru. Aplikasi macOS dinotarisasi oleh Apple. Di Linux, RoamKey dibuild dari kode sumber.
 
-![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+![Mengklik “Jadikan ini komputer utama”, lalu menyeret kartu dua komputer ke susunan, tempat keduanya menjadi ubin yang terhubung](/media/setup.en.webp)
 
-Daftar lengkap untuk versi ini ada di [halaman changelog](/changelog/0-19-0/).
+Apa yang berubah di 0.19.0 ada di [halaman changelog](/changelog/0-19-0/)-nya.
 
 ## Yang belum ada
 
 - **Paket Linux.** Belum ada paket Linux dan belum ada penginstal untuk Mac Intel. Keduanya dibuild dari kode sumber.
 - **File di Linux.** Menyalin dan menyeret file belum didukung di Linux, dan menyalin file dari dan ke Windows masih baru dan perlu diuji lebih lanjut.
 - **Komputer utama Linux di X11.** Di X11, komputer Linux dapat dikendalikan tetapi tidak dapat mengendalikan komputer lain. Penyusunan beberapa komputer belum diuji di Linux.
-- **Lebih dari teks biasa di papan klip.** Gambar dan teks berformat tidak disinkronkan, dan teks yang lebih panjang dari 4 KiB tidak dikirim.
+- **Lebih dari teks biasa di papan klip.** Gambar dan teks berformat tidak disinkronkan.
 - **Pembaruan otomatis.** RoamKey tidak memperbarui dirinya sendiri. Versi baru diinstal secara manual.
 - **Ponsel dan tablet.** Tidak ada versi untuk ponsel atau tablet.
 - **Pemakaian di luar jaringan lokal.** RoamKey hanya berfungsi di jaringan lokal.
 
-Satu masalah yang diketahui pada rilis ini: di Windows, perintah yang dikirim dengan `roamkey cli` dapat hilang.
+Satu masalah yang diketahui: di Windows, perintah yang dikirim dengan `roamkey cli` dapat hilang.
 
 ## Cobalah
 
-[Unduh RoamKey](/download/), instal di dua komputer, lalu dorong kursor melewati tepi layar. Gunakan hanya di jaringan yang Anda percayai, dan izinkan hanya komputer yang Anda kenali. Jika ada yang tidak berfungsi, [buka issue di GitHub](https://github.com/xanto-ai/roamkey/issues). Laporan dari desktop Windows dan Linux paling membantu saat ini.
+[Unduh RoamKey](/download/), instal di dua komputer, lalu dorong kursor melewati tepi layar. Gunakan hanya di jaringan yang Anda percayai, dan tambahkan hanya komputer yang Anda kenali. Jika ada yang tidak berfungsi, [buka issue di GitHub](https://github.com/xanto-ai/roamkey/issues). Laporan dari desktop Windows dan Linux paling membantu saat ini.

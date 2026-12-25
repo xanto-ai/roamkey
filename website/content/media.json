@@ -11,9 +11,9 @@
     {
       "name": "setup", "address": "/media/setup.en.webp", "kind": "window",
       "animated": true, "languages": "en-zh", "scale": 1,
-      "shows": "The window of a Mac: Make This the Host is clicked, the computers found nearby are listed with Ignore and Allow, a Windows computer and a MacBook are allowed one after the other, and both end up as connected tiles beside the host",
-      "topics": ["getting started", "adding a computer", "choosing the host", "allowing a computer", "Mac and Windows"],
-      "product": "0.19.0", "made": "2026-12-22",
+      "shows": "The window of a Mac: Make This the Host is clicked, and the host looks for computers nearby. The card of a Windows computer appears under the arrangement and is dragged to the free place right of the host, then the card of a MacBook to the place left of it, with a dashed outline where each will land. Both end up as connected tiles beside the host",
+      "topics": ["getting started", "adding a computer", "choosing the host", "dragging a new computer into the arrangement", "Mac and Windows"],
+      "product": "0.19.2", "made": "2026-12-24",
       "source": "docs/tour/build.mjs, scene setup: a recording of the real window", "license": "own work"
     },
     {
@@ -51,9 +51,9 @@
     {
       "name": "languages", "address": "/media/languages.webp", "kind": "window",
       "animated": true, "languages": "none", "scale": 1,
-      "shows": "The window of the host in English, Simplified Chinese, Spanish, Japanese, German, Korean, Arabic (mirrored) and French, one after the other, and then in the dark appearance",
+      "shows": "The window of the host with one connected computer and the card of another one waiting to be added, in English, Simplified Chinese, Spanish, Japanese, German, Korean, Arabic (mirrored) and French, one after the other, and then in the dark appearance",
       "topics": ["interface languages", "settings", "dark appearance"],
-      "product": "0.19.0", "made": "2026-12-22",
+      "product": "0.19.2", "made": "2026-12-24",
       "source": "docs/tour/build.mjs, scene languages: a recording of the real window", "license": "own work"
     },
     {
@@ -129,11 +129,19 @@
       "source": "docs/tour/build.mjs, scene drag-file: drawn", "license": "own work"
     },
     {
+      "name": "files-background", "address": "/media/files-background.webp", "kind": "drawing",
+      "animated": true, "languages": "none", "scale": 1,
+      "shows": "A file is dragged from a folder on one computer across the edge of the screen and dropped into a folder on the larger one next to it. While the file is on its way, the pointer moves on to another window there and something is typed; a small window in the top right corner shows the progress. When it is full, the file appears in the folder. Both computers have a macOS look",
+      "topics": ["dragging files", "copying files", "receiving files on a Mac", "carrying on while files arrive"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/build.mjs, scene files-background: drawn", "license": "own work"
+    },
+    {
       "name": "check-connection", "address": "/media/check-connection.webp", "kind": "drawing",
       "animated": true, "languages": "none", "scale": 1,
-      "shows": "Two computers with an unplugged line between them, and four things ticked off in turn: RoamKey is open, the computer is allowed, both are on the same network, the firewall lets it through. Then the line joins and the pointer goes across",
+      "shows": "Two computers with an unplugged line between them, and four things ticked off in turn: RoamKey is open, the card of the computer is dragged into the arrangement beside the host, both are on the same network, the firewall lets it through. Then the line joins and the pointer goes across",
       "topics": ["computers do not connect", "troubleshooting", "network and firewall"],
-      "product": "0.19.0", "made": "2026-12-24",
+      "product": "0.19.2", "made": "2026-12-24",
       "source": "docs/tour/build.mjs, scene check-connection: drawn", "license": "own work"
     },
     {
@@ -163,10 +171,26 @@
     {
       "name": "window-allow", "address": "/media/window-allow.en.webp", "kind": "window",
       "animated": false, "languages": "all", "scale": 2,
-      "shows": "The host window with one connected computer and two new ones in the list below, each with an Ignore and an Allow button",
-      "topics": ["adding a computer", "allowing a computer", "security"],
-      "product": "0.19.0", "made": "2026-12-24",
-      "source": "docs/tour/shots.mjs, screen host-approval-two: the real window with made-up computers", "license": "own work"
+      "shows": "The host window: the host, a Mac, with one connected Windows computer on the canvas, and below it, under Computers waiting to be added, the cards of two new ones, a Windows computer and a MacBook",
+      "topics": ["adding a computer", "computers waiting to be added", "security"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-pending-two: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-drag-card", "address": "/media/window-drag-card.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window while the card of a new Windows computer is dragged from below into the canvas: a dashed outline left of the host shows where it will land, the place of the card below is faded, and a second new computer, a MacBook, still waits there. A Windows computer is already connected right of the host",
+      "topics": ["adding a computer", "dragging a new computer into the arrangement", "arranging computers"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-pending-dragging: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-card-menu", "address": "/media/window-card-menu.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The host window with the menu of a new computer's card open: Add and Don’t Add. A second card waits next to it, and one computer is already connected",
+      "topics": ["adding a computer", "adding without dragging", "not adding a computer"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-pending-menu: the real window with made-up computers", "license": "own work"
     },
     {
       "name": "window-three", "address": "/media/window-three.en.webp", "kind": "window",
@@ -175,6 +199,14 @@
       "topics": ["arranging computers", "three computers", "names of computers"],
       "product": "0.19.0", "made": "2026-12-24",
       "source": "docs/tour/shots.mjs, screen host-three: the real window with made-up computers", "license": "own work"
+    },
+    {
+      "name": "window-insert", "address": "/media/window-insert.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The canvas of the host while the tile of a Linux computer is dragged between two others in a row: a dashed outline between the Windows computer and the host, a Mac, shows where it will land, and the Windows computer has moved aside to make room. A MacBook is right of the host",
+      "topics": ["arranging computers", "putting a computer between two others", "three or more computers"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, screen host-dragging-insert: the real window with made-up computers", "license": "own work"
     },
     {
       "name": "window-cross", "address": "/media/window-cross.en.webp", "kind": "window",
@@ -227,9 +259,9 @@
     {
       "name": "window-member-waiting", "address": "/media/window-member-waiting.en.webp", "kind": "window",
       "animated": false, "languages": "all", "scale": 2,
-      "shows": "The window of a computer that has joined a host and waits until Allow is clicked there",
-      "topics": ["adding a computer", "waiting for Allow"],
-      "product": "0.19.0", "made": "2026-12-24",
+      "shows": "The window of a computer that has joined a host and waits for it to connect, with the hint to drag this computer into the arrangement on the host",
+      "topics": ["adding a computer", "waiting for the host"],
+      "product": "0.19.2", "made": "2026-12-24",
       "source": "docs/tour/shots.mjs, screen member-waiting-for-host: the real window with made-up computers", "license": "own work"
     },
     {
@@ -305,20 +337,20 @@
       "source": "docs/tour/shots.mjs, screen file-gates: the real window with made-up computers", "license": "own work"
     },
     {
+      "name": "window-transfer", "address": "/media/window-transfer.en.webp", "kind": "window",
+      "animated": false, "languages": "all", "scale": 2,
+      "shows": "The small window a Mac shows in the corner of the screen while files arrive: a video from the MacBook on its way, with how much of it has been received, a progress bar and Cancel, and under it a file that was just put into its folder, with Show in Finder",
+      "topics": ["copying files", "dragging files", "progress of a transfer", "receiving files on a Mac"],
+      "product": "0.19.2", "made": "2026-12-24",
+      "source": "docs/tour/shots.mjs, drawn by docs/tour/transfer.m: the real rows of the window with made-up files, on a drawn wallpaper", "license": "own work"
+    },
+    {
       "name": "window-offline", "address": "/media/window-offline.en.webp", "kind": "window",
       "animated": false, "languages": "all", "scale": 2,
       "shows": "The host window with four computers: one connected, one connecting, one disconnected and one offline",
       "topics": ["computer offline", "states of a computer"],
       "product": "0.19.0", "made": "2026-12-24",
       "source": "docs/tour/shots.mjs, screen host-offline-device: the real window with made-up computers", "license": "own work"
-    },
-    {
-      "name": "window-waiting", "address": "/media/window-waiting.en.webp", "kind": "window",
-      "animated": false, "languages": "all", "scale": 2,
-      "shows": "The host window with two connected computers and one below the canvas that still has to accept",
-      "topics": ["ask before joining", "waiting for the other computer"],
-      "product": "0.19.0", "made": "2026-12-24",
-      "source": "docs/tour/shots.mjs, screen host-waiting-confirm: the real window with made-up computers", "license": "own work"
     }
   ]
 }

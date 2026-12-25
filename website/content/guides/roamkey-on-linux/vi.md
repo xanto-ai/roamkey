@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Chương trình nằm trong `~/.cargo/bin`. Tên các gói cho Debian và Ubuntu
 ## Sau khi dựng
 
 - **Khởi động.** Chạy `roamkey`. Cửa sổ mở ra, và các bước giống như trên các hệ điều hành khác: xem [Bắt đầu](/docs/getting-started/).
-- **Tường lửa.** Chạy `roamkey firewall`. Lệnh này thêm một quy tắc cho tường lửa mà nó phát hiện được. RoamKey dùng cổng UDP 4252 trừ khi bạn chọn cổng khác.
+- **Tường lửa.** RoamKey dùng cổng UDP 4252 trừ khi bạn chọn cổng khác, và cùng số cổng đó qua TCP cho văn bản dài. Chạy `sudo roamkey firewall`. Với ufw hoặc firewalld, lệnh này tự thêm quy tắc; với nftables hoặc iptables, nó chỉ in ra lệnh và bạn tự chạy lệnh đó. Nó chỉ mở UDP. Để dùng văn bản dài, hãy tự cho phép thêm cùng số cổng đó qua TCP.
 - **Khởi động khi đăng nhập.** RoamKey tự đăng ký để khởi động khi bạn đăng nhập, bằng một tệp trong `~/.config/autostart/`. Bản chạy từ thư mục `target` của một bản mã nguồn đã tải về không bao giờ được đăng ký.
 - **Không có cửa sổ.** `roamkey daemon` chạy RoamKey ở chế độ nền, chẳng hạn như một dịch vụ người dùng systemd. Xem [Dòng lệnh](/docs/command-line/).
 - **Cài đặt và nhật ký.** Tệp cấu hình là `~/.config/roamkey/config.toml`, và nhật ký nằm trong `~/.local/state/roamkey/`. Xem [Cấu hình](/docs/configuration/).
@@ -68,6 +68,7 @@ Chương trình nằm trong `~/.cargo/bin`. Tên các gói cho Debian và Ubuntu
 ## Cái gì chưa hoạt động
 
 - **Tệp.** Một máy tính Linux không tham gia việc sao chép hay kéo tệp. Bàn phím, chuột và văn bản bảng nhớ tạm hoạt động như thường. Trong cài đặt của các máy tính khác, **Gửi tệp** và **Nhận tệp** không dùng được cho một máy tính Linux: chúng bị làm xám.
+- **Văn bản dài, chưa được kiểm tra.** Việc sao chép văn bản dài hơn vài kilobyte còn mới và chưa được kiểm tra trên Linux. Nó còn có một số giới hạn chỉ áp dụng cho Linux. Chúng được liệt kê trong [Đồng bộ bảng nhớ tạm](/docs/clipboard-sync/#long-text).
 - **Làm máy tính chính dưới X11.** Xem phần trên.
 - **Một gói cài sẵn.** Chưa có gói cho Linux, và RoamKey không tự cập nhật. Để nâng cấp, hãy thoát RoamKey, dựng phiên bản mới và cài đè lên bản cũ. Dùng cùng một phiên bản trên mọi máy tính.
 - **Một số đoạn chữ bằng ngôn ngữ của bạn.** Desktop entry chỉ có bằng tiếng Anh, tiếng Đức và tiếng Trung giản thể.

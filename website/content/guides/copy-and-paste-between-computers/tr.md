@@ -1,16 +1,16 @@
 ---
 title: RoamKey ile iki bilgisayar arasında kopyalayıp yapıştırma
-description: RoamKey’in pano eşitlemesinin ne yaptığı, sınırlarının nerede olduğu (4 KiB’a kadar düz metin, macOS ve Windows’ta dosyalar) ve tek bir bilgisayar için nasıl kapatılacağı.
+description: RoamKey’in pano eşitlemesinin ne yaptığı, sınırlarının nerede olduğu (100 MiB’a kadar düz metin, macOS ve Windows’ta dosyalar) ve tek bir bilgisayar için nasıl kapatılacağı.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Bir bilgisayarda metni kopyalayın, imleci diğerine taşıyın ve yapıştırın: RoamKey metni birlikte gönderir. Kopya başına 4 KiB’a kadar düz metni, macOS ve Windows’ta ayrıca dosya ve klasörleri işler. Paylaşım yeni bağlantılarda açıktır ve her yönün, her bilgisayar için kendi anahtarı vardır; böylece kapatabilirsiniz.
+Bir bilgisayarda metni kopyalayın, imleci diğerine taşıyın ve yapıştırın: RoamKey metni birlikte gönderir. Kopya başına 100 MiB’a kadar düz metni, macOS ve Windows’ta ayrıca dosya ve klasörleri işler. Paylaşım yeni bağlantılarda açıktır ve her yönün, her bilgisayar için kendi anahtarı vardır; böylece kapatabilirsiniz.
 
 ## Metin kopyalama
 
@@ -22,7 +22,7 @@ Bir bilgisayarda metni kopyalayın, imleci diğerine taşıyın ve yapıştırı
 
 Her iki yönde ve farklı sistemler arasında çalışır. Ana bilgisayarın yanında olmayan bir bilgisayarla da çalışır. Denetlenen iki bilgisayar arasında metin ana bilgisayardan geçer.
 
-Paylaşım, bir bilgisayar bağlandığında başlar. İmleci önce onun üzerine taşımanız gerekmez. Bir ayrıntı: bir bilgisayar için **İzin ver** düğmesine tıklamadan önce kopyaladığınız metin sonradan gönderilmez. Yeniden kopyalayın.
+Paylaşım, bir bilgisayar bağlandığında başlar. İmleci önce onun üzerine taşımanız gerekmez. Bir ayrıntı: bir bilgisayarı eklemeden önce kopyaladığınız metin sonradan gönderilmez. Yeniden kopyalayın.
 
 ## macOS ve Windows’ta dosya kopyalama
 
@@ -34,16 +34,20 @@ Kopyalama yalnızca dosya listesini duyurur. Dosyaların kendisi, yapıştırdı
 
 ![Bir Mac’te kopyalanan iki dosya, yapıştırdıktan sonra başka bir Mac’teki bir klasörde görünür](/media/files.en.webp)
 
-- macOS’ta bir indirme 15 saniyeden uzun sürerse RoamKey kendiliğinden yapıştırmaz. Bir bildirim gösterir ve siz Komut+V tuşuna yeniden basarsınız.
-- 50 MB’tan büyük bir indirme başladığında bir bildirim gösterir.
+- Mac’te bir Finder penceresinde veya masaüstünde bir kez yapıştırın ve başka bir işe geçin. Dosyalar tamamlandıklarında o klasörde görünür. İlk seferinde macOS, RoamKey’in Finder’ı denetleyip denetleyemeyeceğini sorar.
+- Mac’teki diğer tüm uygulamalarda, indirme 15 saniyeden uzun sürerse RoamKey kendiliğinden yapıştırmaz. Dosyalar hazır olduğunda size haber verir ve siz Komut+V tuşuna yeniden basarsınız.
+- Mac’te sağ üst köşedeki küçük bir pencere neyin geldiğini gösterir ve bir iptal düğmesi içerir. Windows’ta 50 MB’tan büyük bir indirme başladığında bir bildirim gösterilir.
 - Bu şekilde yalnızca sade yapıştırma kısayolu işlenir. Bir menüden yapıştırma her zamanki gibi davranır.
+
+![Bir Mac’in köşesindeki küçük pencere: ilerleme çubuğuyla süren bir aktarım ve tamamlanmış bir aktarım](/media/window-transfer.en.webp)
 
 Windows’a ve Windows’tan dosya kopyalama yenidir ve daha fazla sınanması gerekir. Linux henüz dosya kopyalamayı desteklemiyor. Ayrıntılar [Dosyaları kopyalama](/docs/copying-files/) sayfasındadır.
 
 ## Sınırlar
 
 - **Yalnızca düz metin.** Biçimlendirme korunmaz. Görseller eşitlenmez, biçimli metin de eşitlenmez.
-- **Kopya başına en fazla 4 KiB.** Sınır karakterleri değil, UTF-8 bayt sayısını sayar ve küçük bir kısmını RoamKey’in kendisi kullanır. Bir İngilizce harf bir bayt, çoğu Çince karakter üç bayt tutar; bu yüzden sınıra bazı dillerde daha erken ulaşılır. Daha uzun metin gönderilmez. Kopyaladığınız bilgisayarın panosunda kalır.
+- **Kopya başına en fazla 100 MiB.** Sınır karakterleri değil, UTF-8 bayt sayısını sayar: bir İngilizce harf bir bayt, çoğu Çince karakter üç bayt tutar. Daha uzun metin gönderilmez ve bir bildirim bunu söyler. Kopyaladığınız bilgisayarın panosunda kalır.
+- **Uzun metin biraz daha fazlasını ister.** Birkaç kilobayttan uzun metin kopyalama yenidir ve yalnızca macOS’ta sınandı; Windows’ta ve Linux’ta henüz sınanmadı. İki bilgisayarda da uzun metni destekleyen bir sürüm gerekir ve RoamKey’in TCP bağlantı noktası açık olmalıdır. Linux’ta kendine özgü bazı sınırları vardır. Bkz. [Uzun metin](/docs/clipboard-sync/#long-text).
 - **Diğer bilgisayar bağlı olmalıdır.** Ana bilgisayar bağlı değilken denetlenen bir bilgisayarda yapılan kopya sonrası için saklanmaz.
 - **Çok hızlı kopyalar.** RoamKey panoya kısa aralıklarla bakar. Neredeyse aynı anda yapılan iki kopya tek olarak ulaşabilir.
 

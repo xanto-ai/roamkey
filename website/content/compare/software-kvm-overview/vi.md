@@ -19,7 +19,7 @@ Mỗi tên dẫn tới một trang có bản so sánh đầy đủ.
 
 | Chương trình | Giá và giấy phép | Hệ điều hành | Tài khoản hoặc phần cứng đặc biệt | Bảng nhớ tạm và tệp | Mã hóa | Thiết lập | Bảo trì |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Miễn phí; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; dưới X11 chỉ được điều khiển) | Không tài khoản | Văn bản tối đa 4 KiB mỗi lần sao chép; tệp trên macOS và Windows; không có hình ảnh | Luôn bật | Tự tìm thấy, rồi **Cho phép** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Miễn phí; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; dưới X11 chỉ được điều khiển) | Không tài khoản | Văn bản tối đa 100 MiB mỗi lần sao chép; tệp trên macOS và Windows; không có hình ảnh | Luôn bật | Tự tìm thấy, rồi kéo vào vị trí | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Trả phí, theo sản phẩm và gói; Synergy 3 từ $49 đến $69, trả một lần, bằng đô la Mỹ như hiển thị ngày 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Giấy phép cá nhân được kích hoạt khi chương trình khởi động lần đầu[^spurchase]; Synergy 4 Dragon không có kích hoạt trong giai đoạn truy cập sớm[^sfeatures] | Văn bản và hình ảnh; truyền tệp chỉ có ở Synergy 4 Dragon Plus và Max[^sfeatures] | TLS tùy gói; không có ở Synergy 1 Basic và Synergy 3 Lite[^sfeatures] | Tự tìm ở Synergy 3 và Synergy 4 Dragon; địa chỉ IP ở Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Miễn phí; GPL-2.0 kèm ngoại lệ OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Chưa xác minh | Chia sẻ bảng nhớ tạm[^dreadme]; tệp: Chưa xác minh | TLS, bật theo mặc định[^dreadme] | Địa chỉ của máy chủ được nhập trên máy khách[^dconfig]; không có tự tìm[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Miễn phí; GNU GPL phiên bản 2 kèm một ngoại lệ OpenSSL[^illicense] | Windows 10 và 11, macOS 10.12 trở lên, Linux, FreeBSD, OpenBSD[^ilreadme] | Chưa xác minh | Chia sẻ bảng nhớ tạm, không có trên Linux với Wayland[^ilreadme] | Chưa xác minh | Màn hình được kéo vào một lưới; địa chỉ của máy chủ trên máy khách[^ilreadme] | Kho mã bị lưu trữ (archive) ngày 26 tháng 7 năm 2026[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Giá được đọc từ một mạng ở Hoa Kỳ và có thể khác ở các
 RoamKey không hợp với mọi bàn làm việc, và tốt hơn là biết điều đó trước khi cài.
 
 - Không có phiên bản cho điện thoại hay máy tính bảng.
-- Hình ảnh và văn bản có định dạng không được đồng bộ, và văn bản bảng nhớ tạm dừng ở 4 KiB mỗi lần sao chép.
+- Hình ảnh và văn bản có định dạng không được đồng bộ; bảng nhớ tạm mang văn bản thuần và tệp.
 - Dưới X11, một máy tính Linux có thể được điều khiển nhưng không thể làm máy tính chính.
 - Chưa có gói cho Linux và chưa có bộ cài cho Mac dùng chip Intel; cả hai được dựng từ mã nguồn.
 - Linux chưa hỗ trợ sao chép tệp, và trên Windows nó còn mới và cần thử nghiệm thêm.
@@ -59,7 +59,7 @@ RoamKey không hợp với mọi bàn làm việc, và tốt hơn là biết đi
 
 [Hỗ trợ hệ điều hành](/docs/os-support/) có danh sách đầy đủ. Nếu bản thân ý tưởng còn mới với bạn, hãy bắt đầu với [KVM phần mềm là gì?](/guides/what-is-a-software-kvm/). Để thử RoamKey, hãy đến [trang tải xuống](/download/).
 
-[^rk]: README của RoamKey cho phiên bản 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; ngày phát hành nằm trên trang phát hành, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; ngày phát hành nằm trên trang phát hành, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Trang web Synergy, trang mua hàng, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Trang web Synergy, tính năng theo sản phẩm và gói, <https://symless.com/synergy/features>.
 [^sdownload]: Trang web Synergy, trang tải xuống, <https://symless.com/synergy/download>.

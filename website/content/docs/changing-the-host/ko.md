@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 메인 PC 변경을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ## 허용된 것으로 간주되는 PC
 
-이미 배치에 있던 PC는 새 메인 PC에서 허용된 것으로 취급됩니다. "허용 대기 중"이 표시되지 않고 바로 연결되며 이전 칸을 차지합니다.
+이미 배치에 있던 PC는 새 메인 PC에서 허용된 것으로 취급됩니다. "추가 대기 중"이 표시되지 않고 바로 연결되며 이전 칸을 차지합니다.
 
-메인 PC 변경 뒤에 나타나는 PC는 평소처럼 묻고 **허용**이 필요합니다. [PC 추가하기](/docs/adding-a-computer/)를 참고하세요.
+메인 PC 변경 뒤에 나타나는 PC는 평소처럼 추가를 기다리며, 직접 드래그해 넣어야 합니다. [PC 추가하기](/docs/adding-a-computer/)를 참고하세요.
 
 ## 이전 메인 PC가 오프라인일 때
 
@@ -39,7 +39,7 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ![메인 PC가 오프라인인 제어받는 PC의 창](/media/window-host-offline.en.webp)
 
-이것은 넘겨받기가 아니므로 다른 PC들을 새 메인 PC에서 다시 허용해야 합니다.
+이것은 넘겨받기가 아니므로 다른 PC들을 새 메인 PC에서 다시 추가해야 합니다.
 
 ## 그 밖의 메시지
 

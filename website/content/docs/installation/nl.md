@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over installeren en bijwerken, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Over de toestemmingen:
 
 - Staat Toegankelijkheid aan maar zegt Invoer vastleggen na ongeveer tien seconden nog steeds “Niet toegestaan”, dan biedt het venster een knop **RoamKey opnieuw starten**. Toegankelijkheid alleen is genoeg om RoamKey te laten werken.
 - Het venster eerder sluiten is prima. Bij de volgende start wordt opnieuw gecontroleerd en verschijnt het venster weer zolang Toegankelijkheid nog ontbreekt.
+- De eerste keer dat je in Finder bestanden plakt die op een andere computer zijn gekopieerd, vraagt macOS ook of RoamKey Finder mag besturen; zie [Bestanden kopiëren en slepen](/docs/copying-files/#copy-and-paste).
 - Een ontwikkelbuild, die niet vanuit een `.app`-bundel draait, vraagt je om te stoppen en opnieuw te openen in plaats van zelf opnieuw te starten.
 
 De geïnstalleerde app draait als app in de menubalk en houdt geen pictogram in het Dock zichtbaar. Gebruik het onderdeel in de menubalk om het RoamKey-venster te openen of om RoamKey te stoppen.
@@ -55,9 +56,9 @@ Een nieuwer installatieprogramma uitvoeren vervangt de geïnstalleerde versie en
 
 ## Linux
 
-RoamKey is nog niet verpakt in de repositories van distributies (Arch, Fedora, nixpkgs). Bouw het vanuit de broncode, of gebruik de Nix-flake, die is beschreven in de [README van de flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). De stappen staan in [RoamKey bouwen vanuit de broncode](/docs/building-from-source/).
+RoamKey is nog niet verpakt in de repositories van distributies (Arch, Fedora, nixpkgs). Bouw het vanuit de broncode, of gebruik de Nix-flake, die is beschreven in de [README van de flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). De stappen staan in [RoamKey bouwen vanuit de broncode](/docs/building-from-source/).
 
-Na het bouwen installeren deze optionele opdrachten het programma, het app-pictogram, het bureaubladbestand en een regel voor firewalld:
+Na het bouwen installeren de optionele opdrachten hieronder het programma, het app-pictogram, het bureaubladbestand en een regel voor firewalld. De regel dekt alleen UDP; sta voor lange tekst ook zelf hetzelfde poortnummer via TCP toe.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Een geautoriseerde computer geldt als een hoofdcomputer waar deze computer al bi
 
 Een hoofdcomputer houdt nu actief een verbinding met elke ingeschakelde verbinding, ook met die je met de hand hebt toegevoegd. Eerder werd de verbinding gemaakt toen de aanwijzer voor het eerst naar die kant ging. Elke tegel toont daardoor een juiste status verbonden of offline. Een computer die niet de hoofdcomputer is, gedraagt zich zoals voorheen.
 
-Terug naar een oudere versie is mogelijk. De oudere versie negeert de nieuwe configuratiesleutels en leest het bestand zoals gewoonlijk, maar zodra hij de configuratie bewaart, laat hij ze vallen. Als je daarna opnieuw bijwerkt, wordt de rol opnieuw uit de inhoud bepaald en worden de vastgelegde vingerafdrukken bij verbindingen opnieuw geleerd. De sleutels worden beschreven in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Terug naar een oudere versie is mogelijk. De oudere versie negeert de nieuwe configuratiesleutels en leest het bestand zoals gewoonlijk, maar zodra hij de configuratie bewaart, laat hij ze vallen. Als je daarna opnieuw bijwerkt, wordt de rol opnieuw uit de inhoud bepaald en worden de vastgelegde vingerafdrukken bij verbindingen opnieuw geleerd. De sleutels worden beschreven in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Vanaf een versie zonder het opstellingscanvas
 
 Er hoeft niets opnieuw te worden ingesteld. De eerste keer dat een hoofdcomputer start, bouwt RoamKey de opstelling op uit wat er is: de hoofdcomputer staat in het midden en elke verbinding gaat naar de cel aan de kant die ze had (`position`). Hadden twee verbindingen dezelfde kant, dan wordt de tweede automatisch geplaatst. De opstelling wordt meteen bewaard.
 
-Verbindingen die al bestaan, gelden als toegestaan, dus ze verbinden zonder **Toestaan**. Computers die je had genegeerd maar niet toegestaan, worden eenmalig opnieuw gevraagd, omdat die keuze vroeger alleen werd bewaard zolang RoamKey draaide.
+Verbindingen die al bestaan, gelden als toegevoegd, dus ze verbinden zonder dat je ze erin sleept. Over computers die je had afgewezen maar niet toegevoegd, wordt eenmalig opnieuw gevraagd, omdat die keuze vroeger alleen werd bewaard zolang RoamKey draaide.
 
 RoamKey blijft `position` schrijven als de kant naast de hoofdcomputer en laat het ongewijzigd voor een computer die niet naast de hoofdcomputer staat. Een versie zonder het canvas vindt de computers die de hoofdcomputer raken dus nog steeds aan de kant waar ze stonden. Teruggaan naar zo’n versie heeft deze gevolgen:
 
 - Computers die de hoofdcomputer niet raken, kunnen daar niet worden geplaatst. Elk verschijnt aan de kant waar het de hoofdcomputer het laatst raakte, mogelijk bovenop een andere computer, en van twee computers aan dezelfde kant wordt er maar één ingeschakeld.
 - De tabel `[arrangement]` en de andere nieuwe sleutels worden genegeerd en gaan verloren zodra de oudere versie de configuratie bewaart. Als je daarna opnieuw bijwerkt, wordt de opstelling opnieuw opgebouwd uit `position`, zoals hierboven, dus computers die verder weg stonden, moeten opnieuw worden verplaatst.
-- Ga je terug naar een versie die al **Toestaan** en **Negeren** had maar nog niet het canvas, dan worden computers die je negeerde na een herstart opnieuw gevraagd. Computers die bij een wissel van hoofdcomputer waren meegekomen en nog niet verbonden waren, tonen “Wacht op je toestemming”.
+- Ga je terug naar een versie die bij nieuwe computers met **Toestaan** en **Negeren** om een keuze vroeg maar nog geen canvas had, dan wordt over computers die je had afgewezen na een herstart opnieuw gevraagd. Computers die bij een wissel van hoofdcomputer waren meegekomen en nog niet verbonden waren, tonen daar “Wacht op je toestemming”.
 
 ## Bijwerken vanaf Mousehop
 

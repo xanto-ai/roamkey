@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這一頁關於安裝與升級的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 - 如果「輔助使用」已開啟，但「輸入監控」在約 10 秒後仍顯示「尚未允許」，視窗會提供一個**重新啟動漫鍵**按鈕。只有「輔助使用」，漫鍵就能運作。
 - 提早關閉視窗沒有關係。下次啟動時會再檢查，只要「輔助使用」仍然缺少，就會再次顯示這個視窗。
+- 第一次在 Finder 中貼上從另一台電腦複製的檔案時，macOS 還會詢問是否允許漫鍵控制 Finder；見[複製和拖曳檔案](/docs/copying-files/#copy-and-paste)。
 - 不是從 `.app` 套件執行的開發版本，會請你結束後再重新打開，而不是自己重新啟動。
 
 安裝好的 App 以選單列 App 的形式執行，不會顯示 Dock 圖示。請從選單列的項目開啟漫鍵視窗或結束漫鍵。
@@ -55,9 +56,9 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-漫鍵尚未被收錄到各發行版的套件庫（Arch、Fedora、nixpkgs）。請從原始碼建置，或使用 Nix flake，說明在 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md) 中。步驟見[從原始碼建置漫鍵](/docs/building-from-source/)。
+漫鍵尚未被收錄到各發行版的套件庫（Arch、Fedora、nixpkgs）。請從原始碼建置，或使用 Nix flake，說明在 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md) 中。步驟見[從原始碼建置漫鍵](/docs/building-from-source/)。
 
-建置之後，下面這些選用的指令會安裝程式、App 圖示、桌面項目，以及 firewalld 的規則：
+建置之後，下面的選用指令會安裝程式、App 圖示、桌面項目，以及 firewalld 的規則。這條規則只涵蓋 UDP；要傳長文字，請自行再開放相同編號的 TCP 連接埠。
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 
 現在，主控端會主動對每一個已啟用的連線保持連線，包括你手動新增的。以前，連線是在游標第一次移向那一側時才建立的。因此每個圖塊都會準確顯示已連線或離線的狀態。不是主控端的電腦，行為和以前一樣。
 
-可以回到舊版本。舊版本會忽略新的設定鍵，照常讀取檔案，但它一儲存設定就會丟掉這些鍵。如果之後再次升級，角色會根據內容重新判斷，連線上記錄的指紋也會重新學習。這些鍵的說明在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md) 中。
+可以回到舊版本。舊版本會忽略新的設定鍵，照常讀取檔案，但它一儲存設定就會丟掉這些鍵。如果之後再次升級，角色會根據內容重新判斷，連線上記錄的指紋也會重新學習。這些鍵的說明在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) 中。
 
 ### 從沒有排列畫布的版本升級
 
 不需要重新設定任何東西。主控端第一次啟動時，漫鍵會依現有的內容建立排列：主控端位於中間，每個連線則放在它原本所在那一側的格子（`position`）。如果兩個連線原本在同一側，第二個會自動放置。排列會立即儲存。
 
-已經存在的連線視為已允許，所以不需要**允許**就會連線。你曾經忽略、但沒有允許的電腦，會再被詢問一次，因為過去這個選擇只在漫鍵執行期間保留。
+已經存在的連線視為已接入，所以不必拖進來就會連線。你曾經選了不接入、之後也沒有接入的電腦，會再被詢問一次，因為過去這個選擇只在漫鍵執行期間保留。
 
 漫鍵會繼續把 `position` 寫成緊鄰主控端的那一側，對於沒有緊鄰主控端的電腦則保持不變。因此沒有畫布的版本，仍然能在原來的那些側找到緊鄰主控端的電腦。回到這樣的版本會有這些後果：
 
 - 沒有緊鄰主控端的電腦，在那裡無法擺放。每一台都會出現在它最後一次緊鄰主控端的那一側，可能疊在另一台電腦上，而且同一側的兩台電腦中，只有一台會被啟用。
 - `[arrangement]` 表格和其他新的鍵會被忽略，並且在舊版本一儲存設定時就會遺失。當你再次升級時，排列會如上所述依 `position` 重新建立，所以更外圍的電腦必須重新移動。
-- 如果你回到已有**允許**和**忽略**、但沒有畫布的版本，你忽略過的電腦在重新啟動後會再被詢問。在更換主控端時一起過來、但還沒有連線的電腦，會顯示「等待你允許」。
+- 如果你回到用**允許**和**忽略**來詢問新電腦、但還沒有畫布的版本，你選了不接入的電腦在重新啟動後會再被詢問。在更換主控端時一起過來、但還沒有連線的電腦，在那裡會顯示「等待你允許」。
 
 ## 從 Mousehop 升級
 

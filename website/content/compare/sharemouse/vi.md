@@ -20,10 +20,10 @@ ShareMouse là phần mềm thương mại cho Windows và macOS, có các phiê
 | Giá và giấy phép | Miễn phí. GPL-3.0-or-later. Không có gói trả phí và không giới hạn số máy tính. | Phần mềm thương mại với ba phiên bản: Free, Standard và Professional. Các phiên bản trả phí là thanh toán một lần cho một giấy phép có giá trị trọn đời và gồm 12 tháng bảo trì; không có chính sách hoàn tiền[^shop]. Giá của Standard và Professional: Chưa xác minh. Phiên bản Free dành cho dùng cá nhân[^home]. Số máy tính: Free 2, Standard 2, Professional tối đa 9[^shop]. Bản tải xuống cho dùng thử mọi tính năng trong 30 phút, và thêm 30 phút nữa sau khi khởi động lại[^dl]. |
 | Hệ điều hành | Bộ cài cho macOS 15 trở lên trên chip Apple và cho Windows 10 trở lên bản 64-bit. Linux được dựng từ mã nguồn, cho desktop Wayland; dưới X11, một máy tính Linux có thể được điều khiển nhưng không điều khiển được máy tính khác. | "ShareMouse works with any mix of Microsoft Windows 10/11 and/or Apple macOS 14-15, 26-27"[^dl]. Không tương thích với Linux, hiện chưa có kế hoạch; không có iPhone, iPad hay Android[^faq]. |
 | Tài khoản hoặc phần cứng đặc biệt | Không tài khoản và không khóa cấp phép. Máy tính chính là máy tính có gắn bàn phím và chuột. | Có cần tài khoản hay không: Chưa xác minh; các trang chúng tôi đã đọc không nhắc đến. Các phiên bản trả phí cần kết nối internet trong thời gian ngắn khi kích hoạt giấy phép. ShareMouse dành cho mạng cục bộ và không dùng được qua internet[^faq]. |
-| Bảng nhớ tạm và tệp | Văn bản thuần, tối đa 4 KiB mỗi lần sao chép. Tệp và thư mục trên macOS và Windows (mới trên Windows, cần thử nghiệm thêm; chưa có trên Linux). Hình ảnh và văn bản có định dạng không được đồng bộ. | Ở các phiên bản trả phí, bảng nhớ tạm mang "formatted text, bitmaps, files and folders containing multiple files"[^features]. Tệp và thư mục có thể được kéo và thả[^drag], cả giữa Mac và Windows[^shop]. Bảng nhớ tạm được chuyển khi bạn nhấn một phím tắt dán riêng trên máy tính đích, không phải vào lúc sao chép[^clip]. Phiên bản Free không có chia sẻ bảng nhớ tạm và không có kéo và thả tệp[^shop]. |
+| Bảng nhớ tạm và tệp | Văn bản thuần, tối đa 100 MiB mỗi lần sao chép. Tệp và thư mục trên macOS và Windows (mới trên Windows, cần thử nghiệm thêm; chưa có trên Linux). Hình ảnh và văn bản có định dạng không được đồng bộ. | Ở các phiên bản trả phí, bảng nhớ tạm mang "formatted text, bitmaps, files and folders containing multiple files"[^features]. Tệp và thư mục có thể được kéo và thả[^drag], cả giữa Mac và Windows[^shop]. Bảng nhớ tạm được chuyển khi bạn nhấn một phím tắt dán riêng trên máy tính đích, không phải vào lúc sao chép[^clip]. Phiên bản Free không có chia sẻ bảng nhớ tạm và không có kéo và thả tệp[^shop]. |
 | Mã hóa | Luôn bật: DTLS cho thao tác bàn phím và chuột, TLS cho tệp. | Mã hóa đi kèm với tính năng bảo vệ bằng mật khẩu tùy chọn[^features]. Đặt mật khẩu sẽ bật mã hóa AES 128 (chế độ CBC) cho dữ liệu mạng: thao tác bàn phím, tọa độ chuột, việc chuyển bảng nhớ tạm và truyền tệp[^net]. Bảo vệ bằng mật khẩu chỉ có ở Standard và Professional[^shop]. |
-| Thiết lập | Mở RoamKey trên mọi máy tính và bấm **Đặt làm máy tính chính** trên máy có bàn phím và chuột. Các máy còn lại tự được tìm thấy; bấm **Cho phép** với từng máy, rồi kéo các ô cho khớp với bàn của bạn. | Theo mặc định, ShareMouse tự thêm mọi bản cài ShareMouse khác trong mạng cục bộ vào thiết lập[^net]. Nó tự mô tả là "Zero configuration" và tự tính vị trí các màn hình. Không có máy tính chính cố định: máy tính nào cũng điều khiển được các máy khác[^features]. Sắp xếp các màn hình bằng tay: Chưa xác minh. |
-| Bảo trì | Phiên bản 0.19.0, phát hành ngày 2026-12-22, là bản phát hành công khai đầu tiên. RoamKey không tự cập nhật. | Trang tải xuống hiển thị phiên bản 7.0.33 cho Windows và cho Mac, cả hai phát hành ngày 12/15/2026[^dl]. |
+| Thiết lập | Mở RoamKey trên mọi máy tính và bấm **Đặt làm máy tính chính** trên máy có bàn phím và chuột. Các máy còn lại tự được tìm thấy; hãy kéo từng máy vào phần sắp xếp, đúng vị trí của nó trên bàn của bạn. | Theo mặc định, ShareMouse tự thêm mọi bản cài ShareMouse khác trong mạng cục bộ vào thiết lập[^net]. Nó tự mô tả là "Zero configuration" và tự tính vị trí các màn hình. Không có máy tính chính cố định: máy tính nào cũng điều khiển được các máy khác[^features]. Sắp xếp các màn hình bằng tay: Chưa xác minh. |
+| Bảo trì | Phiên bản 0.19.2, phát hành ngày 2026-12-25. Bản phát hành công khai đầu tiên là 0.19.0, ngày 2026-12-22. RoamKey không tự cập nhật. | Trang tải xuống hiển thị phiên bản 7.0.33 cho Windows và cho Mac, cả hai phát hành ngày 12/15/2026[^dl]. |
 
 ## Khi nào ShareMouse là lựa chọn tốt hơn
 
@@ -42,7 +42,7 @@ ShareMouse là phần mềm thương mại cho Windows và macOS, có các phiê
 - **Bạn có nhiều máy tính.** RoamKey không giới hạn số máy tính. ShareMouse Professional cho phép tối đa 9, và hai phiên bản còn lại 2[^shop].
 - **Bạn muốn đọc mã nguồn.** RoamKey là phần mềm tự do theo giấy phép GPL-3.0-or-later, và mã của nó là công khai.
 
-RoamKey có giới hạn riêng: văn bản bảng nhớ tạm dừng ở 4 KiB mỗi lần sao chép, và việc sao chép tệp đến và đi từ Windows còn mới.
+RoamKey có giới hạn riêng: hình ảnh và văn bản có định dạng không được đồng bộ, và việc sao chép tệp đến và đi từ Windows còn mới.
 
 ## Cách chuyển sang
 
@@ -50,7 +50,7 @@ RoamKey có một máy tính chính, nên hãy quyết định trước máy tí
 
 1. Cài RoamKey trên mọi máy tính từ [trang tải xuống](/download/).
 2. Bấm **Đặt làm máy tính chính** trên máy tính có bàn phím và chuột.
-3. Bấm **Cho phép** trên từng máy tính bạn nhận ra. Một máy tính mới không nhận được gì trước khi bạn bấm.
+3. Kéo thẻ của từng máy tính bạn nhận ra vào phần sắp xếp. Một máy tính mới không nhận được gì trước khi bạn làm vậy.
 4. Kéo các ô cho đến khi chúng khớp với bàn của bạn.
 
 Để làm việc từ một bàn phím khác về sau, hãy bấm **Tiếp quản làm máy tính chính** ở đó; phần sắp xếp được giữ nguyên. Xem [Đổi máy tính chính](/docs/changing-the-host/) và [Đồng bộ bảng nhớ tạm](/docs/clipboard-sync/). Các chương trình khác nằm trong [tổng quan](/compare/software-kvm-overview/).

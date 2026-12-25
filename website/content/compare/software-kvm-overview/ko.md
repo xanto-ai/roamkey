@@ -19,7 +19,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 | 프로그램 | 가격과 라이선스 | 운영 체제 | 계정 또는 특수 하드웨어 | 클립보드와 파일 | 암호화 | 설정 | 유지 관리 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | 무료. GPL-3.0-or-later | macOS, Windows, Linux(Wayland. X11에서는 제어받기만 가능) | 계정 없음 | 한 번에 4 KiB까지의 텍스트. macOS와 Windows의 파일. 이미지 없음 | 항상 켜짐 | 자동으로 찾은 뒤 **허용** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | 무료. GPL-3.0-or-later | macOS, Windows, Linux(Wayland. X11에서는 제어받기만 가능) | 계정 없음 | 한 번에 100 MiB까지의 텍스트. macOS와 Windows의 파일. 이미지 없음 | 항상 켜짐 | 자동으로 찾은 뒤 제자리로 드래그 | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | 유료이며 제품과 등급에 따름. Synergy 3은 $49에서 $69까지, 한 번 결제, 2026-12-24에 표시된 미국 달러 기준[^spurchase] | Windows, macOS, Linux[^sfeatures] | 개인 라이선스는 프로그램이 처음 시작될 때 활성화[^spurchase]; Synergy 4 Dragon은 얼리 액세스 동안 활성화 없음[^sfeatures] | 텍스트와 이미지. 파일 전송은 Synergy 4 Dragon Plus와 Max에만 있음[^sfeatures] | TLS는 등급에 따름. Synergy 1 Basic과 Synergy 3 Lite에는 없음[^sfeatures] | Synergy 3과 Synergy 4 Dragon은 자동 탐색, Synergy 1은 IP 주소[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | 무료. OpenSSL 예외가 있는 GPL-2.0[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | 확인하지 않음 | 클립보드 공유[^dreadme]. 파일: 확인하지 않음 | TLS, 기본으로 켜져 있음[^dreadme] | 클라이언트에 서버의 주소를 입력[^dconfig]. 자동 탐색 없음[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | 무료. OpenSSL 예외가 있는 GNU GPL 버전 2[^illicense] | Windows 10과 11, macOS 10.12 이상, Linux, FreeBSD, OpenBSD[^ilreadme] | 확인하지 않음 | 클립보드 공유. Wayland의 Linux에서는 안 됨[^ilreadme] | 확인하지 않음 | 화면을 격자로 드래그. 클라이언트에 서버의 주소 입력[^ilreadme] | 저장소가 2026년 7월 26일에 보관됨[^ilreadme]. v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 RoamKey가 모든 책상에 맞는 것은 아니며, 설치하기 전에 아는 편이 낫습니다.
 
 - 휴대폰이나 태블릿용 버전은 없습니다.
-- 이미지와 서식 있는 텍스트는 동기화되지 않으며, 클립보드 텍스트는 한 번에 4 KiB까지입니다.
+- 이미지와 서식 있는 텍스트는 동기화되지 않으며, 클립보드는 일반 텍스트와 파일을 전달합니다.
 - X11에서 Linux PC는 제어받을 수는 있지만 메인 PC가 될 수는 없습니다.
 - 아직 Linux 패키지도 Intel Mac용 설치 파일도 없습니다. 둘 다 소스에서 빌드합니다.
 - Linux에서는 파일 복사를 아직 지원하지 않으며, Windows에서는 새 기능이라 더 많은 테스트가 필요합니다.
@@ -59,7 +59,7 @@ RoamKey가 모든 책상에 맞는 것은 아니며, 설치하기 전에 아는 
 
 전체 목록은 [OS 지원](/docs/os-support/)에 있습니다. 개념 자체가 낯설다면 [소프트웨어 KVM이란 무엇인가요?](/guides/what-is-a-software-kvm/)부터 시작하세요. RoamKey를 써 보려면 [다운로드 페이지](/download/)로 가세요.
 
-[^rk]: RoamKey 0.19.0 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>. 릴리스 날짜는 릴리스 페이지에 있습니다, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: RoamKey 0.19.2 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>. 릴리스 날짜는 릴리스 페이지에 있습니다, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Synergy 웹사이트, 구매 페이지, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Synergy 웹사이트, 제품과 등급별 기능, <https://symless.com/synergy/features>.
 [^sdownload]: Synergy 웹사이트, 다운로드 페이지, <https://symless.com/synergy/download>.

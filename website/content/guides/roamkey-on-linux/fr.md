@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de ce guide à côté du logo RoamKey
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Le programme se retrouve dans `~/.cargo/bin`. Les noms de paquets pour Debian et
 ## Après la compilation
 
 - **Le lancer.** Exécutez `roamkey`. La fenêtre s’ouvre, et les étapes sont les mêmes que sur les autres systèmes : voir [Premiers pas](/docs/getting-started/).
-- **Pare-feu.** Exécutez `roamkey firewall`. Il ajoute une règle pour le pare-feu qu’il détecte. RoamKey utilise le port UDP 4252, sauf si vous en avez choisi un autre.
+- **Pare-feu.** RoamKey utilise le port UDP 4252, sauf si vous en avez choisi un autre, et le même numéro de port en TCP pour les longs textes. Exécutez `sudo roamkey firewall`. Avec ufw ou firewalld, la commande ajoute la règle elle-même ; avec nftables ou iptables, elle affiche seulement la commande à exécuter, et vous la lancez vous-même. Elle n’ouvre que l’UDP. Pour les longs textes, autorisez aussi vous-même le même numéro de port en TCP.
 - **Démarrage à l’ouverture de session.** RoamKey s’enregistre pour démarrer à l’ouverture de session, avec un fichier dans `~/.config/autostart/`. Une copie lancée depuis le répertoire `target` d’une copie des sources n’est jamais enregistrée.
 - **Sans fenêtre.** `roamkey daemon` fait tourner RoamKey en arrière-plan, par exemple comme service utilisateur systemd. Voir [Ligne de commande](/docs/command-line/).
 - **Réglages et journaux.** Le fichier de configuration est `~/.config/roamkey/config.toml`, et le journal est dans `~/.local/state/roamkey/`. Voir [Configuration](/docs/configuration/).
@@ -68,6 +68,7 @@ Le programme se retrouve dans `~/.cargo/bin`. Les noms de paquets pour Debian et
 ## Ce qui ne fonctionne pas encore
 
 - **Fichiers.** Un ordinateur Linux ne participe pas à la copie ni au glissement de fichiers. Le clavier, la souris et le texte du presse-papiers fonctionnent comme d’habitude. Dans les réglages des autres ordinateurs, **Envoyer des fichiers** et **Recevoir des fichiers** ne sont pas utilisables pour un ordinateur Linux : ils sont grisés.
+- **Longs textes, pas encore testés.** La copie de textes de plus de quelques kilo-octets est nouvelle et n’a pas encore été testée sous Linux. Elle a aussi quelques limites qui ne concernent que Linux. Elles sont listées dans [Synchronisation du presse-papiers](/docs/clipboard-sync/#long-text).
 - **Être l’ordinateur principal sous X11.** Voir plus haut.
 - **Un paquet.** Il n’existe pas encore de paquet Linux, et RoamKey ne se met pas à jour tout seul. Pour mettre à jour, quittez RoamKey, compilez la nouvelle version et installez-la par-dessus l’ancienne. Utilisez la même version sur tous les ordinateurs.
 - **Certains textes dans votre langue.** L’entrée de bureau n’existe qu’en anglais, en allemand et en chinois simplifié.

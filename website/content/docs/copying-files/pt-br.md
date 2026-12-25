@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre copiar arquivos, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ Copie arquivos ou pastas no Finder, no macOS, ou no Explorador de Arquivos, no W
 
 Arquivos e pastas, um ou vários e de qualquer tamanho, podem ser colados em outro computador. Copiar apenas anuncia a lista de arquivos. Os bytes se movem quando você pressiona **⌘V** (macOS) ou **Ctrl+V** (Windows) no computador que recebe.
 
-No macOS:
+No macOS, pressione ⌘V uma vez em uma janela do Finder ou na mesa e continue com outra coisa. O RoamKey pergunta ao Finder qual pasta está aberta naquele momento, baixa em segundo plano e coloca os arquivos ali, demore o que demorar. Na primeira vez, o macOS pergunta se o RoamKey pode controlar o Finder. Se você não permitir, colar no Finder funciona como nos outros apps, descritos abaixo, com a diferença de que nessa primeira vez você pressiona ⌘V mais uma vez. Você pode mudar isso depois em Ajustes do Sistema → Privacidade e Segurança → Automação. Uma janela do Finder que não mostra uma pasta real, como Recentes, resultados de busca ou uma etiqueta, não pode receber os arquivos diretamente: colar ali também funciona como nos outros apps.
+
+Em qualquer outro app no macOS:
 
 1. O RoamKey segura o ⌘V e baixa os arquivos para `~/Library/Caches/RoamKey/received/`.
-2. Ele os coloca na área de transferência como URLs de arquivo comuns e depois envia o ⌘V ao app. O Finder, ou qualquer app que aceite arquivos colados, os copia para o destino.
-3. Se o download levar mais de 15 segundos, o RoamKey não cola automaticamente. Ele mostra uma notificação; pressione ⌘V de novo para colar.
+2. Ele os coloca na área de transferência como URLs de arquivo comuns e depois envia o ⌘V ao app.
+3. Se o download levar mais de 15 segundos, o RoamKey não cola automaticamente, porque a essa altura você pode estar fazendo outra coisa. Ele avisa quando os arquivos estão prontos; pressione ⌘V de novo para colar.
 
 O Windows funciona do mesmo modo com Ctrl+V. Os arquivos são baixados para `%LOCALAPPDATA%\RoamKey\Cache\received\`, colocados na área de transferência como uma lista de arquivos, e depois o Ctrl+V é enviado ao programa.
 
-Um download com mais de 50 MB mostra uma notificação quando começa. As falhas também mostram uma notificação e são gravadas no log.
+No Windows, um download com mais de 50 MB mostra um aviso quando começa, e uma falha também. No macOS, uma pequena janela mostra as duas coisas; ela é descrita na próxima seção. As falhas também são gravadas no log.
+
+## A janela de transferência em um Mac
+
+Uma transferência que leva mais de um segundo aparece em uma pequena janela no canto superior direito da tela do Mac que recebe: o que está chegando, de qual computador, quanto já chegou e um botão para cancelar. Várias transferências podem ocorrer ao mesmo tempo, cada uma com a própria linha; são mostradas até cinco linhas, com as que estão em andamento primeiro. A janela diz para onde os arquivos foram e desaparece depois de alguns segundos; uma falha fica até você fechá-la. A janela é do próprio RoamKey, então não depende dos ajustes de notificações do Mac.
+
+![A pequena janela no canto de um Mac: uma transferência em andamento com a barra de progresso e uma já concluída](/media/window-transfer.en.webp)
+
+Nunca há meio arquivo na pasta. Os arquivos são reunidos primeiro no cache do próprio RoamKey e só depois movidos para a pasta, então uma transferência cancelada ou interrompida não deixa nada ali. Se nesse meio-tempo a pasta for excluída ou renomeada, ou se o disco dela estiver cheio ou for desconectado, os arquivos ficam em `~/Library/Caches/RoamKey/drops/` por um dia, e a janela avisa isso. Para uma pasta em outro disco, o disco de inicialização também precisa de espaço livre suficiente, e os arquivos são copiados mais uma vez no final.
 
 ## As chaves dos arquivos
 
@@ -43,7 +53,7 @@ Os arquivos seguem o mesmo caminho que o texto. Isso inclui um computador princi
 - **Transporte.** Os arquivos vão por TLS sobre TCP, no mesmo número de porta do tráfego de entrada em UDP (`4252` por padrão). O computador que disca a conexão de entrada também abre a conexão TCP, então nenhum pareamento extra é necessário. A conexão é autenticada com os mesmos certificados; o certificado do servidor precisa ser igual ao visto na sessão de entrada ativa.
 - **Repasse.** Um computador no meio passa os arquivos direto adiante e não os grava no disco dele.
 - **Tamanho.** Os arquivos são transmitidos em partes, então o tamanho deles não afeta o uso de memória. As transferências rodam em threads próprias, de modo que a entrada continua responsiva durante uma cópia grande.
-- **Arquivos recebidos.** Os dois últimos downloads ficam no cache até uma reinicialização, então colar os mesmos arquivos de novo funciona sem um segundo download.
+- **Arquivos recebidos.** Os dois últimos downloads ficam no cache até uma reinicialização, então colar os mesmos arquivos de novo funciona sem um segundo download. Colar no Finder no macOS não deixa nada no cache, e da próxima vez os arquivos são baixados de novo.
 - **Disponibilidade.** O computador de origem precisa continuar conectado e ainda ter os arquivos copiados quando você cola.
 
 ## Quais computadores podem participar
@@ -60,15 +70,19 @@ Copiar e arrastar arquivos no Windows é novo e precisa de mais testes. Espere a
 
 No Windows, selecione arquivos ou pastas no Explorador de Arquivos ou na área de trabalho, mantenha o botão esquerdo pressionado e atravesse a borda de tela configurada. Um pequeno ícone com o nome e a quantidade acompanha o cursor no outro computador. Solte sobre uma janela do Explorador de Arquivos ou sobre a área de trabalho e os arquivos são copiados ali. Pressione Esc antes de soltar para cancelar. Os arquivos de origem continuam onde estão, e a área de transferência não é tocada.
 
-![Entre dois Macs: um arquivo é arrastado de uma pasta, atravessa a borda da tela e é solto em uma pasta do outro computador; o original continua onde está](/media/drag-file.webp)
+Em um Mac, arrastar funciona do mesmo modo. Solte sobre uma janela do Finder, um ícone de pasta ou a mesa e siga em frente. Clicar, digitar, rolar, trocar de app ou fechar a janela não faz diferença: os arquivos aparecem ali assim que estão completos. Um nome que já existe ganha um número. Uma janela do Finder que não mostra uma pasta real, como Recentes, resultados de busca ou uma etiqueta, não pode receber itens soltos: nesse caso, os arquivos ficam na pasta de recebidos (`~/Library/Caches/RoamKey/drops/`) por um dia.
+
+![Arquivos são soltos em uma pasta, o trabalho continua em outro lugar e os arquivos aparecem na pasta assim que estão completos](/media/files-background.webp)
 
 O arrastar funciona nos dois sentidos, entre Windows e macOS e entre dois computadores Windows.
 
-## Soltar na janela de um programa no Windows
+![Entre dois Macs: um arquivo é arrastado de uma pasta, atravessa a borda da tela e é solto em uma pasta do outro computador; o original continua onde está](/media/drag-file.webp)
 
-Soltar na janela de um programa, como uma área de envio de um navegador ou uma janela de bate-papo, é **experimental**. O RoamKey entrega os arquivos quando todos já chegaram. Mantenha a janela e o cursor onde você soltou, com diferença de poucos pixels. Um novo clique, uma tecla pressionada ou rolagem, outra janela em primeiro plano ou um cursor que se afastou cancelam a entrega. No macOS o cursor pode ser afastado depois de soltar; no Windows, não.
+## Soltar na janela de um programa
 
-Depois de uma entrega cancelada, os arquivos ficam em `%LOCALAPPDATA%\RoamKey\Cache\drops\` e são mostrados no Explorador de Arquivos. As pastas ali são limpas depois de um dia. O mesmo acontece quando você solta sobre a barra de tarefas ou outro lugar que não pode receber arquivos. Também não é possível soltar em programas executados como administrador.
+Soltar na janela de um programa, como uma área de envio de um navegador ou uma janela de bate-papo, é **experimental**, no macOS e no Windows. O programa precisa dos arquivos completos, então o RoamKey os entrega quando todos já chegaram. Um novo clique, uma tecla pressionada ou uma rolagem antes disso cancela a entrega. No Windows, outra janela em primeiro plano ou um cursor que se afastou mais que alguns pixels também a cancela, então mantenha a janela e o cursor onde você soltou. No macOS, o cursor pode ser afastado depois de soltar, mas o lugar onde você soltou precisa continuar visível: se outra janela o cobrir quando os arquivos chegarem, a entrega também é cancelada.
+
+Depois de uma entrega cancelada, os arquivos são guardados por um dia. No macOS, eles ficam em `~/Library/Caches/RoamKey/drops/`, e a janela de transferência oferece mostrá-los no Finder. No Windows, eles ficam em `%LOCALAPPDATA%\RoamKey\Cache\drops\` e são mostrados no Explorador de Arquivos. No Windows, o mesmo acontece quando você solta sobre a barra de tarefas ou outro lugar que não pode receber arquivos. Também não é possível soltar em programas executados como administrador.
 
 ## Nomes de arquivo e links no Windows
 

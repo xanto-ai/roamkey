@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über Installation und Aktualisierung neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Zu den Berechtigungen:
 
 - Ist „Bedienungshilfen“ aktiviert, aber „Eingabeüberwachung“ steht nach etwa zehn Sekunden noch auf „Nicht erlaubt“, bietet das Fenster eine Schaltfläche **RoamKey neu starten** an. „Bedienungshilfen“ allein genügt, damit RoamKey funktioniert.
 - Das Fenster vorzeitig zu schließen ist in Ordnung. Der nächste Start prüft erneut und zeigt das Fenster wieder, solange „Bedienungshilfen“ fehlt.
+- Wenn Sie zum ersten Mal im Finder Dateien einfügen, die auf einem anderen Computer kopiert wurden, fragt macOS außerdem, ob RoamKey den Finder steuern darf; siehe [Dateien kopieren und ziehen](/docs/copying-files/#copy-and-paste).
 - Ein Entwicklungs-Build, der nicht aus einem `.app`-Bundle läuft, bittet Sie, ihn zu beenden und wieder zu öffnen, statt selbst neu zu starten.
 
 Die installierte App läuft als Menüleisten-App und zeigt kein Dock-Symbol an. Über den Eintrag in der Menüleiste öffnen Sie das RoamKey-Fenster oder beenden RoamKey.
@@ -55,9 +56,9 @@ Ein neuerer Installer ersetzt die installierte Version und schließt vorher Roam
 
 ## Linux
 
-RoamKey ist noch nicht in den Paketquellen der Distributionen (Arch, Fedora, nixpkgs) enthalten. Bauen Sie es aus dem Quellcode oder verwenden Sie den Nix-Flake, der in der [Flake-README](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md) beschrieben ist. Die Schritte stehen unter [RoamKey aus dem Quellcode bauen](/docs/building-from-source/).
+RoamKey ist noch nicht in den Paketquellen der Distributionen (Arch, Fedora, nixpkgs) enthalten. Bauen Sie es aus dem Quellcode oder verwenden Sie den Nix-Flake, der in der [Flake-README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md) beschrieben ist. Die Schritte stehen unter [RoamKey aus dem Quellcode bauen](/docs/building-from-source/).
 
-Nach dem Bauen installieren diese optionalen Befehle das Programm, das App-Symbol, den Desktop-Eintrag und eine Regel für firewalld:
+Nach dem Bauen installieren die folgenden optionalen Befehle das Programm, das App-Symbol, den Desktop-Eintrag und eine Regel für firewalld. Die Regel umfasst nur UDP; geben Sie für lange Texte dieselbe Portnummer auch über TCP selbst frei.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Ein autorisierter Computer gilt als Hauptcomputer, dem dieser Computer bereits a
 
 Ein Hauptcomputer hält jetzt aktiv eine Verbindung zu jeder aktivierten Verbindung, auch zu denen, die Sie von Hand hinzugefügt haben. Früher wurde die Verbindung aufgebaut, wenn der Zeiger zum ersten Mal auf diese Seite wechselte. Jede Kachel zeigt daher einen genauen Zustand, verbunden oder offline. Ein Computer, der nicht der Hauptcomputer ist, verhält sich wie zuvor.
 
-Ein Zurückgehen auf eine ältere Version ist möglich. Die ältere Version ignoriert die neuen Konfigurationsschlüssel und liest die Datei wie gewohnt, entfernt sie aber, sobald sie die Konfiguration speichert. Aktualisieren Sie danach erneut, wird die Rolle wieder aus dem Inhalt ermittelt, und die gespeicherten Fingerabdrücke der Verbindungen werden neu gelernt. Die Schlüssel sind in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md) beschrieben.
+Ein Zurückgehen auf eine ältere Version ist möglich. Die ältere Version ignoriert die neuen Konfigurationsschlüssel und liest die Datei wie gewohnt, entfernt sie aber, sobald sie die Konfiguration speichert. Aktualisieren Sie danach erneut, wird die Rolle wieder aus dem Inhalt ermittelt, und die gespeicherten Fingerabdrücke der Verbindungen werden neu gelernt. Die Schlüssel sind in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) beschrieben.
 
 ### Von einer Version ohne Anordnungsfläche
 
 Nichts muss neu eingerichtet werden. Beim ersten Start eines Hauptcomputers baut RoamKey die Anordnung aus dem Vorhandenen auf: Der Hauptcomputer sitzt in der Mitte, und jede Verbindung kommt in die Zelle auf der Seite, die sie hatte (`position`). Hatten zwei Verbindungen dieselbe Seite, wird die zweite automatisch platziert. Die Anordnung wird sofort gespeichert.
 
-Bereits bestehende Verbindungen gelten als erlaubt und verbinden sich daher ohne **Erlauben**. Computer, die Sie ignoriert, aber nicht erlaubt hatten, werden einmal erneut abgefragt, weil diese Entscheidung früher nur gespeichert wurde, solange RoamKey lief.
+Bereits bestehende Verbindungen gelten als hinzugefügt und verbinden sich daher, ohne hineingezogen zu werden. Bei Computern, die Sie abgelehnt, aber nicht hinzugefügt hatten, wird einmal erneut nachgefragt, weil diese Entscheidung früher nur gespeichert wurde, solange RoamKey lief.
 
 RoamKey schreibt `position` weiterhin als die Seite neben dem Hauptcomputer und lässt sie bei einem Computer unverändert, der nicht neben dem Hauptcomputer liegt. Eine Version ohne Anordnungsfläche findet daher die Computer, die den Hauptcomputer berühren, weiterhin auf den Seiten, auf denen sie waren. Das Zurückgehen auf eine solche Version hat diese Folgen:
 
 - Computer, die den Hauptcomputer nicht berühren, lassen sich dort nicht platzieren. Jeder erscheint auf der Seite, auf der er den Hauptcomputer zuletzt berührt hat, möglicherweise über einem anderen Computer, und nur einer von zwei Computern auf derselben Seite ist eingeschaltet.
 - Die Tabelle `[arrangement]` und die anderen neuen Schlüssel werden ignoriert und gehen verloren, sobald die ältere Version die Konfiguration speichert. Aktualisieren Sie erneut, wird die Anordnung wie oben aus `position` neu aufgebaut, sodass Computer, die weiter außen lagen, erneut verschoben werden müssen.
-- Gehen Sie auf eine Version zurück, die **Erlauben** und **Ignorieren** schon hatte, aber noch keine Anordnungsfläche, werden ignorierte Computer nach einem Neustart erneut abgefragt. Computer, die bei einem Wechsel des Hauptcomputers mitgekommen sind und sich noch nicht verbunden hatten, zeigen „Wartet auf Ihre Erlaubnis“.
+- Gehen Sie auf eine Version zurück, die bei neuen Computern mit **Erlauben** und **Ignorieren** nachfragte, aber noch keine Anordnungsfläche hatte, wird bei Computern, die Sie abgelehnt haben, nach einem Neustart erneut nachgefragt. Computer, die bei einem Wechsel des Hauptcomputers mitgekommen sind und sich noch nicht verbunden hatten, zeigen dort „Wartet auf Ihre Erlaubnis“.
 
 ## Von Mousehop aktualisieren
 

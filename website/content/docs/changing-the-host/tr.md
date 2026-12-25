@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Ana bilgisayarı değiştirmeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Eski ana bilgisayar bunu diğer bilgisayarlara şifreli bağlantıları üzerind
 
 ## Hangi bilgisayarlar izinli sayılır
 
-Yerleşimde zaten bulunan bilgisayarlar, yeni ana bilgisayarda izinli sayılır. “İzninizi bekliyor” yazmazlar, hemen bağlanırlar ve eski hücrelerini alırlar.
+Yerleşimde zaten bulunan bilgisayarlar, yeni ana bilgisayarda eklenmiş sayılır. “Eklenmeyi bekliyor” yazmazlar, hemen bağlanırlar ve eski hücrelerini alırlar.
 
-Devirden sonra görünen bilgisayarlar için her zamanki gibi sorulur ve **İzin ver** gerekir. Bkz. [Bilgisayar ekleyin](/docs/adding-a-computer/).
+Devirden sonra görünen bilgisayarlar her zamanki gibi eklenmeyi bekler ve onları yerleşime siz sürüklersiniz. Bkz. [Bilgisayar ekleyin](/docs/adding-a-computer/).
 
 ## Eski ana bilgisayar çevrimdışıyken
 
@@ -39,7 +39,7 @@ Eski ana bilgisayar çevrimdışıyken düğme devre dışıdır ve “Ana bilgi
 
 ![Ana bilgisayarı çevrimdışı olan denetlenen bir bilgisayarın penceresi](/media/window-host-offline.en.webp)
 
-Bu bir devir değildir; bu yüzden diğer bilgisayarlara yeni ana bilgisayarda yeniden izin verilmesi gerekir.
+Bu bir devir değildir; bu yüzden diğer bilgisayarların yeni ana bilgisayarda yeniden eklenmesi gerekir.
 
 ## Diğer iletiler
 

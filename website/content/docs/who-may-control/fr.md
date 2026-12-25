@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur le rattachement à un ordinateur principal, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Le tableau décrit l’ordinateur qui serait contrôlé. Dans les messages, NOM 
 
 ## Demander avant de rejoindre un ordinateur principal
 
-L’interrupteur **Demander avant de rejoindre un ordinateur principal** se trouve dans les **Réglages**, dans le groupe Connexions entrantes. Activez-le si un ordinateur ne doit jamais rejoindre un nouvel ordinateur principal sans votre réponse.
+L’interrupteur **Demander avant de rejoindre un ordinateur principal** se trouve dans les **Réglages**, dans le groupe Connexions entrantes. Activez-le si un ordinateur ne doit jamais rejoindre un nouvel ordinateur principal sans votre réponse. Tant que vous n’avez pas répondu, l’ordinateur n’apparaît pas dans la fenêtre de cet ordinateur principal.
 
 ![L’interrupteur « Demander avant de rejoindre un ordinateur principal » dans la fenêtre « Réglages », activé](/media/window-ask-before.en.webp)
 

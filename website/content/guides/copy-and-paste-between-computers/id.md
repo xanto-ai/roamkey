@@ -1,16 +1,16 @@
 ---
 title: Cara menyalin dan menempel antara dua komputer dengan RoamKey
-description: Apa yang dilakukan sinkronisasi papan klip RoamKey, batasannya (teks biasa hingga 4 KiB, file di macOS dan Windows), dan cara mematikannya untuk satu komputer.
+description: Apa yang dilakukan sinkronisasi papan klip RoamKey, batasannya (teks biasa hingga 100 MiB, file di macOS dan Windows), dan cara mematikannya untuk satu komputer.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Salin teks di satu komputer, gerakkan kursor ke komputer lain, lalu tempel: RoamKey ikut mengirim teksnya. Yang ditangani adalah teks biasa hingga 4 KiB per salinan, dan di macOS serta Windows juga file dan folder. Berbagi aktif untuk koneksi baru, dan setiap arah memiliki sakelarnya sendiri untuk setiap komputer, jadi Anda dapat mematikannya.
+Salin teks di satu komputer, gerakkan kursor ke komputer lain, lalu tempel: RoamKey ikut mengirim teksnya. Yang ditangani adalah teks biasa hingga 100 MiB per salinan, dan di macOS serta Windows juga file dan folder. Berbagi aktif untuk koneksi baru, dan setiap arah memiliki sakelarnya sendiri untuk setiap komputer, jadi Anda dapat mematikannya.
 
 ## Menyalin teks
 
@@ -22,7 +22,7 @@ Salin teks di satu komputer, gerakkan kursor ke komputer lain, lalu tempel: Roam
 
 Ini berfungsi di kedua arah, dan antara sistem yang berbeda. Ini juga berfungsi dengan komputer yang tidak bersebelahan dengan komputer utama. Antara dua komputer yang dikendalikan, teks melewati komputer utama.
 
-Berbagi dimulai saat komputer terhubung. Anda tidak perlu menggerakkan kursor ke sana lebih dulu. Satu hal kecil: teks yang Anda salin sebelum mengklik **Izinkan** untuk sebuah komputer tidak dikirim sesudahnya. Salin lagi.
+Berbagi dimulai saat komputer terhubung. Anda tidak perlu menggerakkan kursor ke sana lebih dulu. Satu hal kecil: teks yang Anda salin sebelum menambahkan sebuah komputer tidak dikirim sesudahnya. Salin lagi.
 
 ## Menyalin file di macOS dan Windows
 
@@ -34,16 +34,20 @@ Menyalin hanya mengumumkan daftar file. File itu sendiri dikirim, dengan terenkr
 
 ![Dua file yang disalin di satu Mac muncul di folder pada Mac lain setelah ditempel](/media/files.en.webp)
 
-- Jika pengunduhan memakan waktu lebih dari 15 detik di macOS, RoamKey tidak menempel sendiri. RoamKey menampilkan notifikasi, dan Anda menekan Command+V lagi.
-- Pengunduhan di atas 50 MB menampilkan notifikasi saat dimulai.
+- Di Mac, tempel sekali di jendela Finder atau di desktop, lalu lanjutkan dengan hal lain. File muncul di folder itu setelah lengkap. Pada kali pertama, macOS menanyakan apakah RoamKey boleh mengendalikan Finder.
+- Di aplikasi lain mana pun di Mac, RoamKey tidak menempel sendiri jika pengunduhan memakan waktu lebih dari 15 detik. RoamKey memberi tahu Anda saat file sudah siap, dan Anda menekan Command+V lagi.
+- Di Mac, sebuah jendela kecil di sudut kanan atas menunjukkan apa yang sedang datang, dengan tombol untuk membatalkan. Di Windows, pengunduhan di atas 50 MB menampilkan pemberitahuan saat dimulai.
 - Hanya pintasan tempel biasa yang ditangani dengan cara ini. Tempel dari menu berperilaku seperti biasa.
+
+![Jendela kecil di sudut layar Mac: satu transfer sedang berjalan dengan bilah kemajuannya, dan satu transfer yang sudah selesai](/media/window-transfer.en.webp)
 
 Menyalin file dari dan ke Windows masih baru dan perlu diuji lebih lanjut. Linux belum mendukung penyalinan file. Detailnya ada di [Menyalin file](/docs/copying-files/).
 
 ## Batasan
 
 - **Hanya teks biasa.** Format tidak dipertahankan. Gambar tidak disinkronkan, begitu pula teks berformat.
-- **Hingga 4 KiB per salinan.** Batas ini menghitung byte dalam UTF-8, bukan karakter, dan sebagian kecil dipakai oleh RoamKey sendiri. Huruf Inggris memakai satu byte dan sebagian besar karakter Mandarin memakai tiga, jadi batas lebih cepat tercapai dalam sebagian bahasa. Teks yang lebih panjang tidak dikirim. Teks itu tetap berada di papan klip komputer tempat Anda menyalinnya.
+- **Hingga 100 MiB per salinan.** Batas ini menghitung byte dalam UTF-8, bukan karakter: huruf Inggris memakai satu byte dan sebagian besar karakter Mandarin memakai tiga. Teks yang lebih panjang tidak dikirim, dan sebuah notifikasi memberitahukannya. Teks itu tetap berada di papan klip komputer tempat Anda menyalinnya.
+- **Teks panjang memerlukan sedikit syarat tambahan.** Menyalin teks yang lebih panjang dari beberapa kilobyte masih baru dan baru diuji di macOS, belum di Windows atau Linux. Kedua komputer memerlukan versi dengan dukungan teks panjang, dan port TCP RoamKey harus terbuka. Di Linux ada beberapa batasan tersendiri. Lihat [Teks panjang](/docs/clipboard-sync/#long-text).
 - **Komputer lain harus terhubung.** Salinan yang dibuat di komputer yang dikendalikan saat komputer utama tidak terhubung tidak disimpan untuk nanti.
 - **Salinan yang sangat cepat.** RoamKey memeriksa papan klip pada interval singkat. Dua salinan yang dibuat hampir pada saat yang sama dapat tiba sebagai satu.
 

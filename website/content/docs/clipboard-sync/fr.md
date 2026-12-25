@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur la synchronisation du presse-papiers, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Copiez du texte sur un ordinateur et collez-le sur un autre : RoamKey synchronise le presse-papiers dans les deux sens entre les ordinateurs connectés. Elle couvre le texte brut jusqu’à 4 Kio par copie et, sous macOS et Windows, aussi les fichiers et les dossiers. Les nouvelles connexions l’ont activée, et chaque sens peut être désactivé pour chaque paire d’ordinateurs.
+Copiez du texte sur un ordinateur et collez-le sur un autre : RoamKey synchronise le presse-papiers dans les deux sens entre les ordinateurs connectés. Elle couvre le texte brut jusqu’à 100 Mio par copie et, sous macOS et Windows, aussi les fichiers et les dossiers. Les nouvelles connexions l’ont activée, et chaque sens peut être désactivé pour chaque paire d’ordinateurs.
 
 ![Du texte copié sur un Mac est collé dans une fenêtre d’un ordinateur Windows](/media/clipboard.en.webp)
 
 ## Ce qui est synchronisé
 
-- **Le texte** sous macOS, Windows et Linux.
+- **Le texte** sous macOS, Windows et Linux. Il est envoyé dès que vous le copiez.
 - **Les fichiers et les dossiers** sous macOS et Windows. Ils ne sont envoyés qu’au moment du collage ; voir [Copier et glisser des fichiers](/docs/copying-files/).
 
-Le texte du presse-papiers parvient aussi aux ordinateurs qui ne sont pas à côté de l’ordinateur principal dans la disposition. Un ordinateur qui attend votre **Autoriser** ne reçoit rien ; voir [Ajouter un ordinateur](/docs/adding-a-computer/).
+Le texte du presse-papiers parvient aussi aux ordinateurs qui ne sont pas à côté de l’ordinateur principal dans la disposition. Un ordinateur encore en attente d’ajout ne reçoit rien ; voir [Ajouter un ordinateur](/docs/adding-a-computer/).
 
 ## Un interrupteur pour chaque sens
 
@@ -95,10 +95,29 @@ En plus de votre liste, RoamKey sous macOS écarte les contenus du presse-papier
 
 Chaque copie envoyée par RoamKey porte l’empreinte du certificat de l’ordinateur d’où elle vient. RoamKey mémorise l’origine et le contenu de chaque copie pendant 1 seconde et ne retransmet pas la même. Avec trois ordinateurs ou plus, une copie ne revient donc pas à son point de départ : de A vers B puis C, elle ne revient pas à A.
 
+## Longs textes
+
+La copie de longs textes est nouvelle. Jusqu’ici, elle n’a été testée que sous macOS, pas encore sous Windows ni sous Linux.
+
+Un texte court voyage avec l’annonce de la copie. Un texte de plus de quelques kilo-octets est récupéré aussitôt par l’autre ordinateur, par la même connexion TCP chiffrée que celle des fichiers. Cela fonctionne aux conditions suivantes :
+
+- **Les deux ordinateurs ont besoin d’une version qui prend en charge les longs textes.** Un ordinateur avec une version plus ancienne reçoit toujours les textes courts.
+- **Le port TCP doit être joignable.** Il a le même numéro que le port UDP de la saisie, `4252` par défaut ; voir [Pare-feu et ports](/docs/command-line/#firewall-and-ports).
+- **Seuls les interrupteurs du presse-papiers comptent.** Les longs textes suivent `clipboard_send` et `clipboard_receive`, pas les interrupteurs pour les fichiers.
+
+Une notification vous prévient quand un texte dépasse la limite, quand un ordinateur connecté a une version trop ancienne pour les longs textes et quand un long texte n’est pas arrivé. Pendant un transfert lent, une première notification indique que le texte est en cours de réception, et la suivante que vous pouvez maintenant le coller. Sous Windows et Linux, ces notifications exigent que le processus de la fenêtre de RoamKey soit en cours d’exécution ; quand seul le service en arrière-plan tourne, elles ne s’affichent pas, et le journal indique seulement qu’un avis n’a pas été affiché, sans son texte.
+
+Sous Linux, les longs textes ont aussi quelques limites propres :
+
+- Le presse-papiers est lu en entier deux fois par seconde tant qu’il contient un long texte, car Linux n’offre aucun moyen peu coûteux de remarquer un changement.
+- Copier de nouveau le même long texte ne l’envoie pas une seconde fois. Copiez autre chose entre-temps.
+- La liste d’exclusion est vérifiée après la lecture du texte : ne quittez donc pas une application de la liste juste après y avoir copié un long texte.
+- Sous X11, certains programmes peuvent être incapables de coller un très long texte. Ce qui compte est la taille maximale des requêtes du serveur X, souvent d’environ 16 Mio.
+
 ## Limites
 
 - **Texte et fichiers uniquement**, et les fichiers seulement sous macOS et Windows. Les images et le texte enrichi (RTF, HTML) ne sont pas synchronisés, ni un presse-papiers qui contient plusieurs formats à la fois.
-- **Texte jusqu’à 4 Kio par copie.** Un texte plus long n’est pas envoyé. Le presse-papiers de l’ordinateur où vous avez copié n’est pas affecté.
+- **Texte jusqu’à 100 Mio par copie.** Un texte plus long n’est pas envoyé, et une notification l’indique. Le presse-papiers de l’ordinateur où vous avez copié n’est pas affecté.
 - **UTF-8 uniquement.** Les séquences d’octets invalides sont rejetées.
 - **Des copies très rapprochées peuvent compter pour une seule.** RoamKey détecte un changement en vérifiant le presse-papiers à intervalles réguliers, parce que macOS n’a pas d’événement natif pour cela. Deux copies faites en succession très rapide, dans une même vérification, peuvent être fusionnées.
-- **Connexions d’une version antérieure.** Une connexion que l’ordinateur principal a créée automatiquement dans une version antérieure à **Autoriser** ne reçoit aucun texte du presse-papiers tant que le pointeur n’est pas passé une fois sur cet ordinateur. Voir [Comment RoamKey chiffre la connexion](/docs/encryption/#connections-from-earlier-versions).
+- **Connexions d’une version antérieure.** Une connexion que l’ordinateur principal a créée automatiquement dans une version qui ne posait pas encore de question sur les nouveaux ordinateurs ne reçoit aucun texte du presse-papiers tant que le pointeur n’est pas passé une fois sur cet ordinateur. Voir [Comment RoamKey chiffre la connexion](/docs/encryption/#connections-from-earlier-versions).

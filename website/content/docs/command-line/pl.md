@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o wierszu poleceń obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Uruchomienie `roamkey` otwiera okno. `roamkey cli` daje dostęp do poleceń inte
 
 ## Otwórz okno
 
-Domyślnie po uruchomieniu `roamkey` otwiera się interfejs GTK. Dalsze kroki opisuje strona [Jak skonfigurować RoamKey](/docs/getting-started/): otwórz RoamKey na każdym komputerze, naciśnij **Ustaw jako komputer główny** na tym z klawiaturą i myszą, a na każdym komputerze, który rozpoznajesz, w sekcji **Znaleziono nowe komputery** naciśnij **Zezwól**.
+Domyślnie po uruchomieniu `roamkey` otwiera się interfejs GTK. Dalsze kroki opisuje strona [Jak skonfigurować RoamKey](/docs/getting-started/): otwórz RoamKey na każdym komputerze, naciśnij **Ustaw jako komputer główny** na tym z klawiaturą i myszą, a każdy komputer, który rozpoznajesz, przeciągnij z sekcji **Komputery czekające na dodanie** do układu.
 
 Jeśli wykrywanie nie znajdzie komputera, dodaj go po adresie IP w **Ustawieniach**; zobacz [Dodaj komputer](/docs/adding-a-computer/#add-a-computer-by-ip-address). Autoryzowane odciski można trzymać w pliku konfiguracji; zobacz [Plik konfiguracji](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Aby dowiedzieć się, jak użyć konkretnego polecenia:
 roamkey cli <cmd> help
 ```
 
-Nie ma odpowiednika **Zezwól** i **Ignoruj** w wierszu poleceń; nowemu komputerowi zezwala się w oknie komputera głównego.
+Nie ma odpowiednika dodawania ani odrzucania nowego komputera w wierszu poleceń; robi się to w oknie komputera głównego.
 
-Znane ograniczenie wersji 0.19.0: w Windows polecenie wysłane przez `roamkey cli` może zginąć.
+Znane ograniczenie: w Windows polecenie wysłane przez `roamkey cli` może zginąć.
 
 ## Tryb demona
 
@@ -59,13 +59,13 @@ Gdy działa samo `roamkey daemon`, powiadomienia Windows nie są pokazywane, pon
 
 ## Zapora i porty
 
-Jeśli komputer nadal się nie pojawia, upewnij się, że port UDP `4252` (lub wybrany przez Ciebie) jest otwarty w zaporze. Kopiowanie plików między komputerami wymaga też otwarcia tego samego numeru portu dla TCP. Automatyczne wykrywanie dodatkowo wymaga, aby multicast (mDNS) przechodził w sieci lokalnej.
+Jeśli komputer nadal się nie pojawia, upewnij się, że port UDP `4252` (lub wybrany przez Ciebie) jest otwarty w zaporze. Kopiowanie plików i długich tekstów między komputerami wymaga też otwarcia tego samego numeru portu dla TCP. Automatyczne wykrywanie dodatkowo wymaga, aby multicast (mDNS) przechodził w sieci lokalnej.
 
-W Windows RoamKey sam dodaje regułę zapory; zobacz [Zainstaluj RoamKey](/docs/installation/#windows). Na Linuksie `roamkey firewall` dodaje regułę dla wykrytej zapory.
+W Windows RoamKey sam dodaje regułę zapory; zobacz [Zainstaluj RoamKey](/docs/installation/#windows). Na Linuksie uruchom `sudo roamkey firewall`. Przy ufw lub firewalld polecenie samo dodaje regułę; przy nftables lub iptables tylko wypisuje potrzebne polecenie, które uruchamiasz samodzielnie. Otwiera tylko UDP. Dla długich tekstów zezwól też samodzielnie na ten sam numer portu przez TCP.
 
 ## Usługa systemd
 
-Aby uruchamiać RoamKey automatycznie z sesją graficzną, użyj [pliku usługi systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) ze źródeł. Skopiuj plik do `~/.config/systemd/user/` i włącz usługę:
+Aby uruchamiać RoamKey automatycznie z sesją graficzną, użyj [pliku usługi systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) ze źródeł. Skopiuj plik do `~/.config/systemd/user/` i włącz usługę:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

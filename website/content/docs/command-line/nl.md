@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over de opdrachtregel, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Met `roamkey` open je het venster. `roamkey cli` geeft toegang tot de opdrachten
 
 ## Het venster openen
 
-Standaard opent de GTK-frontend als je `roamkey` uitvoert. De stappen vanaf dat punt staan in [RoamKey instellen](/docs/getting-started/): open RoamKey op elke computer, klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer** en klik op **Toestaan** bij elke computer die je herkent in het gedeelte **Nieuwe computers gevonden**.
+Standaard opent de GTK-frontend als je `roamkey` uitvoert. De stappen vanaf dat punt staan in [RoamKey instellen](/docs/getting-started/): open RoamKey op elke computer, klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer** en sleep elke computer die je herkent vanuit het gedeelte **Computers die wachten om toegevoegd te worden** naar de opstelling.
 
 Kan het zoeken een computer niet vinden, voeg hem dan toe via het IP-adres in **Instellingen**; zie [Een computer toevoegen](/docs/adding-a-computer/#add-a-computer-by-ip-address). Geautoriseerde vingerafdrukken kunnen in het configuratiebestand worden bewaard; zie [Het configuratiebestand](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Zo vraag je hoe je een bepaalde opdracht gebruikt:
 roamkey cli <cmd> help
 ```
 
-Voor **Toestaan** en **Negeren** is er geen equivalent op de opdrachtregel; een nieuwe computer sta je toe in het venster van de hoofdcomputer.
+Voor het toevoegen of afwijzen van een nieuwe computer is er geen equivalent op de opdrachtregel; dat doe je in het venster van de hoofdcomputer.
 
-Een bekende beperking van versie 0.19.0: op Windows kan een opdracht die met `roamkey cli` wordt verstuurd, verloren gaan.
+Een bekende beperking: op Windows kan een opdracht die met `roamkey cli` wordt verstuurd, verloren gaan.
 
 ## Daemonmodus
 
@@ -59,13 +59,13 @@ Als alleen `roamkey daemon` draait, worden Windows-meldingen niet getoond, omdat
 
 ## Firewall en poorten
 
-Verschijnt een computer nog steeds niet, controleer dan of UDP-poort `4252` (of de poort die je hebt gekozen) in je firewall openstaat. Voor het kopiëren van bestanden tussen computers moet hetzelfde poortnummer ook voor TCP openstaan. Voor automatisch zoeken moet bovendien multicast (mDNS) over het lokale netwerk kunnen gaan.
+Verschijnt een computer nog steeds niet, controleer dan of UDP-poort `4252` (of de poort die je hebt gekozen) in je firewall openstaat. Voor het kopiëren van bestanden en lange tekst tussen computers moet hetzelfde poortnummer ook voor TCP openstaan. Voor automatisch zoeken moet bovendien multicast (mDNS) over het lokale netwerk kunnen gaan.
 
-Op Windows voegt RoamKey de firewallregel zelf toe; zie [RoamKey installeren](/docs/installation/#windows). Op Linux voegt `roamkey firewall` een regel toe voor de firewall die het herkent.
+Op Windows voegt RoamKey de firewallregel zelf toe; zie [RoamKey installeren](/docs/installation/#windows). Voer op Linux `sudo roamkey firewall` uit. Bij ufw of firewalld voegt het de regel zelf toe; bij nftables of iptables toont het alleen de opdracht en voer je die zelf uit. Het opent alleen UDP. Sta voor lange tekst ook zelf hetzelfde poortnummer via TCP toe.
 
 ## Systemd-service
 
-Om RoamKey automatisch met een grafische sessie te starten, gebruik je het [servicebestand voor systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) uit de broncode. Kopieer het bestand naar `~/.config/systemd/user/` en schakel de service in:
+Om RoamKey automatisch met een grafische sessie te starten, gebruik je het [servicebestand voor systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) uit de broncode. Kopieer het bestand naar `~/.config/systemd/user/` en schakel de service in:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

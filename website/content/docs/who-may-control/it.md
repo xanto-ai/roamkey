@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sull’unione a un computer principale, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ La tabella descrive il computer che verrebbe controllato. Nei messaggi, NAME sta
 
 ## Chiedere prima di unirsi a un computer principale
 
-L’interruttore **Chiedi prima di unirti a un computer principale** si trova nelle **Impostazioni**, nel gruppo Connessioni in entrata. Attivalo se un computer non deve mai unirsi a un nuovo computer principale senza la tua risposta.
+L’interruttore **Chiedi prima di unirti a un computer principale** si trova nelle **Impostazioni**, nel gruppo Connessioni in entrata. Attivalo se un computer non deve mai unirsi a un nuovo computer principale senza la tua risposta. Finché non hai risposto, il computer non viene mostrato nella finestra di quel computer principale.
 
 ![L’interruttore “Chiedi prima di unirti a un computer principale” nella finestra “Impostazioni”, attivato](/media/window-ask-before.en.webp)
 

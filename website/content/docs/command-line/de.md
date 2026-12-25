@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über die Befehlszeile neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ Mit `roamkey` öffnen Sie das Fenster. `roamkey cli` gibt Zugriff auf die Befehl
 
 ## Das Fenster öffnen
 
-Standardmäßig öffnet sich die GTK-Oberfläche, wenn Sie `roamkey` ausführen. Die weiteren Schritte stehen unter [So richten Sie RoamKey ein](/docs/getting-started/): RoamKey auf jedem Computer öffnen, auf dem Computer mit Tastatur und Maus **Als Hauptcomputer festlegen** drücken und im Abschnitt **Neue Computer gefunden** auf jedem Computer, den Sie kennen, **Erlauben** drücken.
+Standardmäßig öffnet sich die GTK-Oberfläche, wenn Sie `roamkey` ausführen. Die weiteren Schritte stehen unter [So richten Sie RoamKey ein](/docs/getting-started/): RoamKey auf jedem Computer öffnen, auf dem Computer mit Tastatur und Maus **Als Hauptcomputer festlegen** drücken und jeden Computer, den Sie kennen, aus dem Abschnitt **Computer, die aufs Hinzufügen warten** in die Anordnung ziehen.
 
 Findet die Suche einen Computer nicht, fügen Sie ihn in den **Einstellungen** per IP-Adresse hinzu; siehe [Computer hinzufügen](/docs/adding-a-computer/#add-a-computer-by-ip-address). Autorisierte Fingerabdrücke lassen sich in der Konfigurationsdatei speichern; siehe [Die Konfigurationsdatei](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Hinweise zur Verwendung eines bestimmten Befehls erhalten Sie so:
 roamkey cli <cmd> help
 ```
 
-Für **Erlauben** und **Ignorieren** gibt es keine Entsprechung in der Befehlszeile; ein neuer Computer wird im Fenster des Hauptcomputers erlaubt.
+Für das Hinzufügen oder Ablehnen eines neuen Computers gibt es keine Entsprechung in der Befehlszeile; das geschieht im Fenster des Hauptcomputers.
 
-Eine bekannte Einschränkung der Version 0.19.0: Unter Windows kann ein mit `roamkey cli` gesendeter Befehl verloren gehen.
+Eine bekannte Einschränkung: Unter Windows kann ein mit `roamkey cli` gesendeter Befehl verloren gehen.
 
 ## Daemon-Modus
 
@@ -59,13 +59,13 @@ Läuft nur `roamkey daemon`, werden keine Windows-Hinweise angezeigt, denn sie s
 
 ## Firewall und Ports
 
-Wenn ein Computer trotzdem nicht erscheint, stellen Sie sicher, dass der UDP-Port `4252` (oder der von Ihnen gewählte) in Ihrer Firewall offen ist. Für das Kopieren von Dateien zwischen Computern muss dieselbe Portnummer auch für TCP offen sein. Die automatische Erkennung braucht zusätzlich, dass Multicast (mDNS) im lokalen Netzwerk durchkommt.
+Wenn ein Computer trotzdem nicht erscheint, stellen Sie sicher, dass der UDP-Port `4252` (oder der von Ihnen gewählte) in Ihrer Firewall offen ist. Für das Kopieren von Dateien und langen Texten zwischen Computern muss dieselbe Portnummer auch für TCP offen sein. Die automatische Erkennung braucht zusätzlich, dass Multicast (mDNS) im lokalen Netzwerk durchkommt.
 
-Unter Windows legt RoamKey die Firewall-Regel selbst an; siehe [RoamKey installieren](/docs/installation/#windows). Unter Linux fügt `roamkey firewall` eine Regel für die erkannte Firewall hinzu.
+Unter Windows legt RoamKey die Firewall-Regel selbst an; siehe [RoamKey installieren](/docs/installation/#windows). Unter Linux führen Sie `sudo roamkey firewall` aus. Bei ufw oder firewalld fügt der Befehl die Regel selbst hinzu; bei nftables oder iptables gibt er den nötigen Befehl nur aus, und Sie führen ihn selbst aus. Er öffnet nur UDP. Geben Sie für lange Texte dieselbe Portnummer auch über TCP selbst frei.
 
 ## Systemd-Dienst
 
-Um RoamKey automatisch mit einer grafischen Sitzung zu starten, verwenden Sie die [systemd-Dienstdatei](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) aus dem Quellcode. Kopieren Sie die Datei nach `~/.config/systemd/user/` und aktivieren Sie den Dienst:
+Um RoamKey automatisch mit einer grafischen Sitzung zu starten, verwenden Sie die [systemd-Dienstdatei](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) aus dem Quellcode. Kopieren Sie die Datei nach `~/.config/systemd/user/` und aktivieren Sie den Dienst:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur les systèmes pris en charge, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey fonctionne sous macOS, Windows et Linux. macOS et Windows ont des instal
 | Copier et glisser des fichiers | Oui | Nouveau, à tester | Pas encore |
 | Disposer plusieurs ordinateurs | Oui | Oui | Pas encore testé |
 
-La synchronisation du presse-papiers couvre le texte brut jusqu’à 4 Kio par copie, et les fichiers. Les images et le texte enrichi ne sont pas synchronisés.
+La synchronisation du presse-papiers couvre le texte brut jusqu’à 100 Mio par copie, et les fichiers. Les images et le texte enrichi ne sont pas synchronisés.
 
 ![Un seul clavier et une seule souris, branchés sur l’ordinateur Windows au milieu, contrôlent aussi un Mac portable et un ordinateur Linux ; une disposition de plusieurs ordinateurs avec Linux n’a pas encore été testée](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ L’installation est décrite dans [Installer RoamKey](/docs/installation/).
 - **Wayfire.** Utilisez une version récente de [Wayfire](https://github.com/WayfireWM/wayfire) (elle doit être postérieure au 23 octobre) et ajoutez `shortcuts-inhibit` à la liste des modules de votre configuration Wayfire. Sinon, la capture de la saisie ne fonctionne pas.
 - **Windows.** Le curseur de la souris est invisible quand on envoie la saisie vers un système Windows s’il n’y a pas de vraie souris branchée à cette machine.
 - **Disposition des ordinateurs.** La zone de disposition, le passage par plusieurs ordinateurs et les vignettes avec fond d’écran n’ont pas encore été testés sous Linux et peuvent ne pas y fonctionner comme décrit. Les autres limites de la disposition sont dans [Disposer vos ordinateurs](/docs/arranging-computers/#limits).
+- **Longs textes.** La copie de textes de plus de quelques kilo-octets est nouvelle. Jusqu’ici, elle n’a été testée que sous macOS, pas encore sous Windows ni sous Linux, et elle a quelques limites propres sous Linux ; voir [Longs textes](/docs/clipboard-sync/#long-text).
 - **Fichiers.** Les limites de la copie et du glissement de fichiers sont dans [Copier et glisser des fichiers](/docs/copying-files/).
 
 ## Téléphones et tablettes

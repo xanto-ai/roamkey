@@ -14,7 +14,7 @@ Un programme qui partage un clavier transporte tout ce que vous tapez d’un ord
 ## Ce qui est chiffré
 
 - **La saisie du clavier et de la souris** passe par DTLS. RoamKey utilise l’implémentation DTLS de [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
-- **Les fichiers** passent par TLS.
+- **Les fichiers** passent par TLS. Le texte du presse-papiers utilise la même connexion que le clavier et la souris ou, quand il est long, la même que les fichiers.
 - **Le fond d’écran d’une vignette.** L’ordinateur principal récupère une copie réduite du fond d’écran de chaque ordinateur par la connexion chiffrée, et seulement auprès d’un ordinateur auquel il est connecté.
 
 Chaque ordinateur a son propre certificat, et l’empreinte du certificat est la façon dont les ordinateurs se reconnaissent.
@@ -33,9 +33,9 @@ Une annonce contient le nom et les adresses de l’ordinateur, son système et s
 
 RoamKey se configure sans adresses à saisir. Deux règles limitent ce que cela permet.
 
-**L’ordinateur principal ne se connecte pas de lui-même à un nouvel ordinateur.** Un ordinateur qui annonce qu’il appartient à votre ordinateur principal est seulement listé sous **Nouveaux ordinateurs trouvés**. Tant que vous n’avez pas cliqué sur **Autoriser**, l’ordinateur principal ne s’y connecte pas, ne lui envoie ni saisie du clavier ou de la souris, ni texte du presse-papiers, ni avis de fichiers, et ne le laisse pas modifier le presse-papiers de l’ordinateur principal.
+**L’ordinateur principal ne se connecte pas de lui-même à un nouvel ordinateur.** Un ordinateur qui annonce qu’il appartient à votre ordinateur principal est seulement affiché sous forme de carte sous **Ordinateurs en attente d’ajout**. Tant que vous ne l’avez pas fait glisser dans la disposition, l’ordinateur principal ne s’y connecte pas, ne lui envoie ni saisie du clavier ou de la souris, ni texte du presse-papiers, ni avis de fichiers, et ne le laisse pas modifier le presse-papiers de l’ordinateur principal.
 
-![La fenêtre de l’ordinateur principal avec un ordinateur connecté et deux nouveaux dans la liste en dessous, chacun avec un bouton « Ignorer » et un bouton « Autoriser »](/media/window-allow.en.webp)
+![La fenêtre de l’ordinateur principal avec un ordinateur connecté dans la zone de disposition et, en dessous, les cartes de deux nouveaux ordinateurs en attente d’ajout](/media/window-allow.en.webp)
 
 **Un ordinateur contrôlé ne se rattache de lui-même que dans un seul cas.** Il n’a jamais rejoint d’ordinateur principal, et il a vu exactement un ordinateur principal depuis le démarrage de RoamKey. Dans tous les autres cas, il vous demande, ou ne fait rien. Un ordinateur qui appartient déjà à un ordinateur principal ne laisse jamais un autre ordinateur principal le contrôler sans votre réponse sur cet ordinateur. Un changement d’ordinateur principal est traité à part : l’ancien ordinateur principal l’annonce par sa connexion chiffrée, seulement aux ordinateurs qui lui appartiennent, et un ordinateur contrôlé ne suit qu’un nouvel ordinateur principal figurant dans la disposition qu’il a enregistrée.
 
@@ -43,17 +43,17 @@ Quand l’ordinateur principal se connecte à un ordinateur qui l’a rejoint, i
 
 ## Ce contre quoi il ne protège pas
 
-- **Cliquer sur Autoriser pour le mauvais ordinateur.** Le nom et l’adresse affichés dans la demande peuvent être falsifiés. L’empreinte ne peut pas l’être, mais la demande ne l’affiche pas. Après **Autoriser**, cet ordinateur reçoit votre saisie du clavier et de la souris et partage aussitôt le presse-papiers et les fichiers, et il peut laisser votre pointeur bloqué sur lui jusqu’à ce que vous appuyiez sur le raccourci de libération ou que vous poussiez en sens inverse.
+- **Ajouter le mauvais ordinateur.** Le nom et l’adresse affichés sur la carte peuvent être falsifiés. L’empreinte ne peut pas l’être, mais la carte ne l’affiche pas. Une fois que vous l’avez ajouté, cet ordinateur reçoit votre saisie du clavier et de la souris et partage aussitôt le presse-papiers et les fichiers, et il peut laisser votre pointeur bloqué sur lui jusqu’à ce que vous appuyiez sur le raccourci de libération ou que vous poussiez en sens inverse.
 - **Un faux ordinateur principal qui apparaît en premier.** Un ordinateur qui n’a jamais rejoint d’ordinateur principal rejoint le seul qu’il voit. Si l’ordinateur principal d’un attaquant apparaît avant le vôtre, ou si le vôtre est empêché d’apparaître, l’ordinateur rejoint celui de l’attaquant. Voir deux ordinateurs principaux ou plus le fait demander à la place, mais cela ne protège que si vous remarquez la question.
-- **Les perturbations sur un réseau auquel on ne fait pas confiance.** Un appareil peut faire paraître un ordinateur hors ligne, ou remplir la section **Nouveaux ordinateurs trouvés** de demandes. C’est un déni de service, pas une prise de contrôle. Les vérifications de RoamKey réduisent les dégâts ; elles ne rendent pas un tel réseau sûr.
-- **Les ordinateurs ajoutés par adresse IP.** Une telle connexion n’a pas d’empreinte enregistrée : l’ordinateur principal ne vérifie donc pas quel ordinateur répond, et il n’affiche pas la demande **Autoriser** pour elle.
+- **Les perturbations sur un réseau auquel on ne fait pas confiance.** Un appareil peut faire paraître un ordinateur hors ligne, ou remplir la section **Ordinateurs en attente d’ajout** de cartes. C’est un déni de service, pas une prise de contrôle. Les vérifications de RoamKey réduisent les dégâts ; elles ne rendent pas un tel réseau sûr.
+- **Les ordinateurs ajoutés par adresse IP.** Une telle connexion n’a pas d’empreinte enregistrée : l’ordinateur principal ne vérifie donc pas quel ordinateur répond, et elle s’établit sans attendre que vous l’ajoutiez.
 - **Les attaques temporelles.** Il n’existe actuellement aucune parade contre les attaques par canal auxiliaire temporel.
 
 ## Ce que vous pouvez faire
 
 - N’utilisez RoamKey que sur un réseau de confiance.
-- N’autorisez que des ordinateurs que vous reconnaissez. En cas de doute, cliquez sur **Ignorer**.
+- N’ajoutez que des ordinateurs que vous reconnaissez. En cas de doute, fermez la carte (**Ne pas ajouter**).
 - Sur un ordinateur qui ne doit jamais rejoindre un ordinateur principal de lui-même, activez **Demander avant de rejoindre un ordinateur principal** dans les Réglages, sous Connexions entrantes. Chaque nouvel ordinateur principal fait alors d’abord l’objet d’une demande.
-- Si vous avez autorisé un ordinateur par erreur, supprimez-le dans les Réglages, sous Connexions sortantes. La suppression n’est pas définitive : si cet appareil continue d’annoncer qu’il vous appartient, il réapparaît sous **Nouveaux ordinateurs trouvés** après le prochain **Rechercher** ou redémarrage, et doit être autorisé de nouveau. Sur un ordinateur contrôlé, retirer un ordinateur principal de la liste des ordinateurs autorisés ferme aussitôt sa connexion.
+- Si vous avez ajouté un ordinateur par erreur, supprimez-le dans les Réglages, sous Connexions sortantes. La suppression n’est pas définitive : si cet appareil continue d’annoncer qu’il vous appartient, il réapparaît sous **Ordinateurs en attente d’ajout** quand vous cliquez sur **Rechercher** ou que vous refaites de cet ordinateur l’ordinateur principal, et doit être ajouté de nouveau. Un redémarrage ne le fait pas revenir. Sur un ordinateur contrôlé, retirer un ordinateur principal de la liste des ordinateurs autorisés ferme aussitôt sa connexion.
 
 Les règles complètes sont dans la documentation : [Chiffrement](/docs/encryption/) et [Qui peut contrôler un ordinateur](/docs/who-may-control/). Des réponses courtes aux questions courantes figurent dans la [FAQ](/faq/).

@@ -20,10 +20,10 @@ ShareMouse, Free, Standard ve Professional sürümleriyle gelen, Windows ve macO
 | Fiyat ve lisans | Ücretsiz. GPL-3.0-or-later. Ücretli kademe yok ve bilgisayar sayısında sınır yok. | Üç sürümlü ticari yazılım: Free, Standard ve Professional. Ücretli sürümler, ömür boyu geçerli ve 12 ay bakım içeren bir lisans için tek seferlik ödemedir; geri ödeme politikası yoktur[^shop]. Standard ve Professional fiyatları: Doğrulanmadı. Free sürümü kişisel kullanım içindir[^home]. Bilgisayar sayısı: Free 2, Standard 2, Professional en fazla 9[^shop]. İndirme tüm özellikleri 30 dakika, yeniden başlatmadan sonra bir 30 dakika daha deneyebilir[^dl]. |
 | İşletim sistemleri | Apple silicon’lı macOS 15 veya üzeri ve 64 bit Windows 10 veya üzeri için yükleyiciler. Linux, Wayland masaüstleri için kaynaktan derlenir; X11 altında bir Linux bilgisayar denetlenebilir ama diğer bilgisayarları denetleyemez. | “ShareMouse works with any mix of Microsoft Windows 10/11 and/or Apple macOS 14-15, 26-27”[^dl]. Linux ile uyumlu değil, şu anda bunun için plan yok; iPhone, iPad veya Android yok[^faq]. |
 | Hesap veya özel donanım | Hesap ve lisans anahtarı yok. Ana bilgisayar, klavye ve farenin bağlı olduğu bilgisayardır. | Bir hesap gerekip gerekmediği: Doğrulanmadı; okuduğumuz sayfalar bundan söz etmiyor. Ücretli sürümler, lisans etkinleştirilirken kısa bir internet bağlantısı gerektirir. ShareMouse yerel ağ içindir ve internet üzerinden kullanılamaz[^faq]. |
-| Pano ve dosyalar | Kopya başına 4 KiB’a kadar düz metin. macOS ve Windows’ta dosya ve klasörler (Windows’ta yeni, daha fazla sınanması gerekiyor; Linux’ta henüz yok). Görseller ve biçimli metin eşitlenmez. | Ücretli sürümlerde pano “formatted text, bitmaps, files and folders containing multiple files” taşır[^features]. Dosyalar ve klasörler sürüklenip bırakılabilir[^drag], Mac ile Windows arasında da[^shop]. Pano, kopyalama anında değil, hedef bilgisayarda ayrılmış bir yapıştırma kısayoluna bastığınızda aktarılır[^clip]. Free sürümünde pano paylaşımı ve dosya sürükle ve bırak yoktur[^shop]. |
+| Pano ve dosyalar | Kopya başına 100 MiB’a kadar düz metin. macOS ve Windows’ta dosya ve klasörler (Windows’ta yeni, daha fazla sınanması gerekiyor; Linux’ta henüz yok). Görseller ve biçimli metin eşitlenmez. | Ücretli sürümlerde pano “formatted text, bitmaps, files and folders containing multiple files” taşır[^features]. Dosyalar ve klasörler sürüklenip bırakılabilir[^drag], Mac ile Windows arasında da[^shop]. Pano, kopyalama anında değil, hedef bilgisayarda ayrılmış bir yapıştırma kısayoluna bastığınızda aktarılır[^clip]. Free sürümünde pano paylaşımı ve dosya sürükle ve bırak yoktur[^shop]. |
 | Şifreleme | Her zaman açık: klavye ve fare girdisi için DTLS, dosyalar için TLS. | Şifreleme isteğe bağlı parola korumasıyla birlikte gelir[^features]. Bir parola ayarlamak, ağ verisinin AES 128 (CBC mode) şifrelemesini açar: klavye girdisi, fare koordinatları, pano aktarımı ve dosya iletimi[^net]. Parola koruması yalnızca Standard ve Professional’dadır[^shop]. |
-| Kurulum | RoamKey’i her bilgisayarda açın ve klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğerleri kendiliğinden bulunur; her birinde **İzin ver** düğmesine tıklayın, ardından kutucukları masanıza uyacak şekilde sürükleyin. | Varsayılan olarak ShareMouse, yerel ağdaki diğer her ShareMouse kurulumunu kendiliğinden kuruluma ekler[^net]. Kendini “Zero configuration” olarak tanımlar ve monitör konumlarını kendisi bulur. Sabit bir ana bilgisayar yoktur: her bilgisayar diğerlerini denetleyebilir[^features]. Monitörleri elle yerleştirme: Doğrulanmadı. |
-| Bakım | 0.19.0 sürümü, 2026-12-22 tarihinde yayımlandı ve ilk herkese açık sürümdür. RoamKey kendini güncellemez. | İndirme sayfası Windows ve Mac için, ikisi de 12/15/2026 tarihinde yayımlanan 7.0.33 sürümünü gösterir[^dl]. |
+| Kurulum | RoamKey’i her bilgisayarda açın ve klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın. Diğerleri kendiliğinden bulunur; her birini yerleşimde, masanızda durduğu yere sürükleyin. | Varsayılan olarak ShareMouse, yerel ağdaki diğer her ShareMouse kurulumunu kendiliğinden kuruluma ekler[^net]. Kendini “Zero configuration” olarak tanımlar ve monitör konumlarını kendisi bulur. Sabit bir ana bilgisayar yoktur: her bilgisayar diğerlerini denetleyebilir[^features]. Monitörleri elle yerleştirme: Doğrulanmadı. |
+| Bakım | 0.19.2 sürümü, 2026-12-25 tarihinde yayımlandı. Herkese açık ilk sürüm, 2026-12-22 tarihli 0.19.0 sürümüydü. RoamKey kendini güncellemez. | İndirme sayfası Windows ve Mac için, ikisi de 12/15/2026 tarihinde yayımlanan 7.0.33 sürümünü gösterir[^dl]. |
 
 ## ShareMouse’un daha iyi seçim olduğu durumlar
 
@@ -42,7 +42,7 @@ ShareMouse, Free, Standard ve Professional sürümleriyle gelen, Windows ve macO
 - **Çok sayıda bilgisayarınız var.** RoamKey’de bilgisayar sayısında sınır yoktur. ShareMouse Professional en fazla 9’a, diğer iki sürüm 2’ye izin verir[^shop].
 - **Kaynak kodunu okumak istiyorsunuz.** RoamKey, GPL-3.0-or-later lisansı altında özgür yazılımdır ve kodu herkese açıktır.
 
-RoamKey’in kendi sınırları da vardır: pano metni kopya başına 4 KiB’ta durur ve Windows’a ve Windows’tan dosya kopyalama yenidir.
+RoamKey’in kendi sınırları da vardır: resimler ve biçimli metin eşitlenmez ve Windows’a ve Windows’tan dosya kopyalama yenidir.
 
 ## Nasıl geçilir
 
@@ -50,7 +50,7 @@ RoamKey’in bir ana bilgisayarı vardır; bu yüzden önce klavye ve farenin ha
 
 1. RoamKey’i her bilgisayara [indirme sayfasından](/download/) kurun.
 2. Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın.
-3. Tanıdığınız her bilgisayarda **İzin ver** düğmesine tıklayın. Yeni bir bilgisayar bu tıklamadan önce hiçbir şey almaz.
+3. Tanıdığınız her bilgisayarın kartını yerleşime sürükleyin. Yeni bir bilgisayar bundan önce hiçbir şey almaz.
 4. Kutucukları masanıza uyana kadar sürükleyin.
 
 Sonradan başka bir klavyeden çalışmak için orada **Bu bilgisayarı ana bilgisayar yap** düğmesine tıklayın; yerleşim aynı kalır. Bkz. [Ana bilgisayarı değiştirme](/docs/changing-the-host/) ve [Pano eşitleme](/docs/clipboard-sync/). Diğer programlar [genel bakıştadır](/compare/software-kvm-overview/).

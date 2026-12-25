@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這一頁關於支援系統的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 | 複製與拖曳檔案 | 支援 | 新功能，仍需測試 | 尚未支援 |
 | 排列多台電腦 | 支援 | 支援 | 尚未測試 |
 
-剪貼簿同步涵蓋單次最多 4 KiB 的純文字，以及檔案。圖片和格式化文字不會同步。
+剪貼簿同步涵蓋單次最多 100 MiB 的純文字，以及檔案。圖片和格式化文字不會同步。
 
 ![接在中間那台 Windows 電腦上的一組鍵盤和滑鼠，同時控制一台 Mac 筆記型電腦和一台 Linux 電腦；含 Linux 的多台排列尚未測試](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 - **Wayfire。** 請使用較新版本的 [Wayfire](https://github.com/WayfireWM/wayfire)（必須比 10 月 23 日更新），並在你的 Wayfire 設定中，把 `shortcuts-inhibit` 加入外掛清單。否則輸入擷取無法運作。
 - **Windows。** 如果那台機器沒有接上真正的滑鼠，在向 Windows 系統傳送輸入時，滑鼠游標是看不見的。
 - **排列電腦。** 畫布、連續越過多台電腦和桌布圖塊，在 Linux 上尚未測試，可能無法如這裡所述運作。排列的其他限制見[排列你的電腦](/docs/arranging-computers/#limits)。
+- **長文字。** 複製超過幾 KB 的文字是新功能。目前只在 macOS 上測試過，尚未在 Windows 或 Linux 上測試，在 Linux 上還有一些自己的限制；見[長文字](/docs/clipboard-sync/#long-text)。
 - **檔案。** 複製和拖曳檔案的限制見[複製與拖曳檔案](/docs/copying-files/)。
 
 ## 手機與平板

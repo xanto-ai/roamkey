@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur le changement d’ordinateur principal, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ L’ancien ordinateur principal prévient les autres ordinateurs par ses connexi
 
 ## Quels ordinateurs comptent comme autorisés
 
-Les ordinateurs qui figuraient déjà dans la disposition sont traités comme autorisés sur le nouvel ordinateur principal. Ils n’affichent pas « Attend votre autorisation », se connectent aussitôt et reprennent leurs anciennes cellules.
+Les ordinateurs qui figuraient déjà dans la disposition sont traités comme ajoutés sur le nouvel ordinateur principal. Ils n’affichent pas « En attente d’ajout », se connectent aussitôt et reprennent leurs anciennes cellules.
 
-Pour les ordinateurs qui apparaissent après le transfert, la demande se fait comme d’habitude et il faut **Autoriser**. Voir [Ajouter un ordinateur](/docs/adding-a-computer/).
+Les ordinateurs qui apparaissent après le transfert attendent d’être ajoutés, comme d’habitude, et vous les faites glisser dans la disposition. Voir [Ajouter un ordinateur](/docs/adding-a-computer/).
 
 ## Quand l’ancien ordinateur principal est hors ligne
 
@@ -39,7 +39,7 @@ Quand l’ancien ordinateur principal est hors ligne, le bouton est désactivé 
 
 ![La fenêtre d’un ordinateur contrôlé dont l’ordinateur principal est hors ligne](/media/window-host-offline.en.webp)
 
-Ce n’est pas un transfert : les autres ordinateurs doivent donc être autorisés de nouveau sur le nouvel ordinateur principal.
+Ce n’est pas un transfert : les autres ordinateurs doivent donc être ajoutés de nouveau sur le nouvel ordinateur principal.
 
 ## Autres messages
 

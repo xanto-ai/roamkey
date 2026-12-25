@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذه الصفحة عن الأنظمة المدعومة، بجانب شعار RoamKey على خلفية داكنة
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 | نسخ الملفات وسحبها | نعم | جديد، يحتاج إلى اختبار | ليس بعد |
 | ترتيب عدة أجهزة كمبيوتر | نعم | نعم | لم يُختبر بعد |
 
-تشمل مزامنة الحافظة النص العادي حتى 4 KiB في كل نسخة، والملفات. ولا تُزامَن الصور ولا النص المنسّق.
+تشمل مزامنة الحافظة النص العادي حتى 100 MiB في كل نسخة، والملفات. ولا تُزامَن الصور ولا النص المنسّق.
 
 ![لوحة مفاتيح وماوس واحد، متصلان بكمبيوتر Windows في الوسط، يتحكمان أيضًا في كمبيوتر Mac محمول وكمبيوتر Linux؛ لم يُختبر بعد ترتيب من عدة أجهزة يضم Linux](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 - **Wayfire.** استخدم إصدارًا حديثًا من [Wayfire](https://github.com/WayfireWM/wayfire) (يجب أن يكون أحدث من 23 أكتوبر) وأضف `shortcuts-inhibit` إلى قائمة الإضافات في إعدادات Wayfire. وإلا لم يعمل التقاط الإدخال.
 - **Windows.** مؤشر الماوس غير مرئي عند إرسال الإدخال إلى نظام Windows إذا لم يكن هناك ماوس حقيقي متصل بذلك الجهاز.
 - **ترتيب أجهزة الكمبيوتر.** لم تُختبر لوحة الترتيب وعبور عدة أجهزة وبطاقات الخلفية على Linux بعد، وقد لا تعمل هناك كما هو موصوف. وبقية حدود الترتيب في [ترتيب أجهزة الكمبيوتر](/docs/arranging-computers/#limits).
+- **النص الطويل.** نسخ نص أطول من بضعة كيلوبايتات جديد. ولم يُختبر حتى الآن إلا على macOS، ولم يُختبر بعد على Windows أو Linux، وله على Linux بعض الحدود الخاصة؛ راجع [النص الطويل](/docs/clipboard-sync/#long-text).
 - **الملفات.** حدود نسخ الملفات وسحبها في [نسخ الملفات وسحبها](/docs/copying-files/).
 
 ## الهواتف والأجهزة اللوحية

@@ -19,7 +19,7 @@ Elke naam leidt naar een pagina met de volledige vergelijking.
 
 | Programma | Prijs en licentie | Besturingssystemen | Account of speciale hardware | Klembord en bestanden | Versleuteling | Installatie | Onderhoud |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Gratis; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; onder X11 alleen bestuurd) | Geen account | Tekst tot 4 KiB per keer kopiëren; bestanden op macOS en Windows; geen afbeeldingen | Altijd aan | Automatisch gevonden, daarna **Toestaan** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Gratis; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; onder X11 alleen bestuurd) | Geen account | Tekst tot 100 MiB per keer kopiëren; bestanden op macOS en Windows; geen afbeeldingen | Altijd aan | Automatisch gevonden, daarna op zijn plek gesleept | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Betaald, per product en niveau; Synergy 3 vanaf $49 tot $69, eenmalig betaald, in Amerikaanse dollars zoals getoond op 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Persoonlijke licentie die wordt geactiveerd als het programma voor het eerst start[^spurchase]; geen activering in Synergy 4 Dragon tijdens de vroege toegang[^sfeatures] | Tekst en afbeeldingen; bestandsoverdracht alleen in Synergy 4 Dragon Plus en Max[^sfeatures] | TLS hangt af van het niveau; niet in Synergy 1 Basic en Synergy 3 Lite[^sfeatures] | Automatische detectie in Synergy 3 en Synergy 4 Dragon; een IP-adres in Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Gratis; GPL-2.0 met een OpenSSL-uitzondering[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Niet geverifieerd | Klembord delen[^dreadme]; bestanden: Niet geverifieerd | TLS, standaard aan[^dreadme] | Adres van de server ingevoerd op de client[^dconfig]; geen automatische detectie[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Gratis; GNU GPL versie 2 met een OpenSSL-uitzondering[^illicense] | Windows 10 en 11, macOS 10.12 en nieuwer, Linux, FreeBSD, OpenBSD[^ilreadme] | Niet geverifieerd | Klembord delen, niet op Linux met Wayland[^ilreadme] | Niet geverifieerd | Schermen op een raster gesleept; adres van de server op de client[^ilreadme] | Repository gearchiveerd op 26 juli 2026[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Prijzen zijn gelezen vanaf een netwerk in de Verenigde Staten en kunnen in ander
 RoamKey past niet op elk bureau, en dat weet je beter voordat je het installeert.
 
 - Er is geen versie voor telefoons of tablets.
-- Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd, en klembordtekst stopt bij 4 KiB per keer kopiëren.
+- Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd; het klembord draagt platte tekst en bestanden over.
 - Onder X11 kan een Linux-computer worden bestuurd maar kan hij niet de hoofdcomputer zijn.
 - Er is nog geen Linux-pakket en geen installatieprogramma voor Intel-Macs; beide bouw je vanuit de broncode.
 - Bestanden kopiëren wordt op Linux nog niet ondersteund, en op Windows is het nieuw en moet het nog beter getest worden.
@@ -59,7 +59,7 @@ RoamKey past niet op elk bureau, en dat weet je beter voordat je het installeert
 
 [Ondersteuning per systeem](/docs/os-support/) heeft de volledige lijst. Is het idee zelf nieuw voor je, begin dan met [Wat is een software-KVM?](/guides/what-is-a-software-kvm/). Om RoamKey te proberen, ga je naar de [downloadpagina](/download/).
 
-[^rk]: README van RoamKey voor versie 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; de releasedatum staat op de releasepagina, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README van RoamKey voor versie 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; de releasedatum staat op de releasepagina, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Website van Synergy, aankooppagina, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Website van Synergy, functies per product en niveau, <https://symless.com/synergy/features>.
 [^sdownload]: Website van Synergy, downloadpagina, <https://symless.com/synergy/download>.

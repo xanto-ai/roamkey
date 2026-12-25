@@ -536,17 +536,17 @@ test('K08 passes on the samples', () => assert.deepEqual(run({}, { rule: 'K08-fa
 const fact = (text) => ({ change: sayAll('guides/software-kvm', 'Nothing is plugged in.', text) });
 
 test('K08: a version that is not public', () => {
-  fails(run(fact('RoamKey 0.20.0 does this.')), 'K08-facts', /en\.md:\d+ version 0\.20\.0 is not a public version \(public: 0\.19\.0, 0\.18\.1, 0\.18\.0\)/);
+  fails(run(fact('RoamKey 0.20.0 does this.')), 'K08-facts', /en\.md:\d+ version 0\.20\.0 is not a public version \(public: 0\.19\.0, 0\.19\.2, 0\.18\.1, 0\.18\.0\)/);
   fails(run({ change: editAll('guides/software-kvm', 'product: 0.19.0', 'product: 0.17.0') }), 'K08-facts', /en\.md:8 product: 0\.17\.0 is not a public version/);
   assert.deepEqual(run(fact('RoamKey 0.18.1 did this already.')).errors, []);
 });
 
 test('K08: a number that contradicts the product', () => {
   fails(run(fact('RoamKey listens on the default port 4242.')), 'K08-facts', /"default port 4242": RoamKey's default port is 4252 .*\(default-port: found 4242, expected 4252\)/);
-  fails(run(fact('The clipboard carries text up to 8 KiB.')), 'K08-facts', /clipboard-text-limit: found 8, expected 4/);
+  fails(run(fact('The clipboard carries text up to 80 MiB.')), 'K08-facts', /clipboard-text-limit: found 80, expected 100/);
   fails(run(fact('The interface comes in 20 languages.')), 'K08-facts', /interface-languages: found 20, expected 18/);
   fails(run(fact('It needs macOS 13 or later.')), 'K08-facts', /macos-minimum: found 13, expected 15/);
-  assert.deepEqual(run(fact('It needs macOS 15 or later, Windows 10 or later, and text up to 4 KiB is copied.')).errors, []);
+  assert.deepEqual(run(fact('It needs macOS 15 or later, Windows 10 or later, and text up to 100 MiB is copied.')).errors, []);
 });
 
 test('K08: a claim the product does not support', () => {
@@ -574,10 +574,12 @@ test('K08: a version of Windows or macOS that is too old, named as one that work
 });
 
 test('K08: the limit of clipboard text in another unit', () => {
-  fails(run(fact('The clipboard carries up to 1 MB of text.')), 'K08-facts', /\(clipboard-text-limit-unit\)/);
-  assert.deepEqual(run(fact('The clipboard does not carry 1 MB of text, and a file of 3 GB is copied as a file.')).errors, []);
-  fails(run(fact('The clipboard carries text up to 8192 bytes.')), 'K08-facts', /clipboard-text-limit-bytes: found 8192, expected 4096/);
-  assert.deepEqual(run(fact('The clipboard carries text up to 4096 bytes.')).errors, []);
+  fails(run(fact('The clipboard carries up to 4 KiB of text.')), 'K08-facts', /\(clipboard-text-limit-unit\)/);
+  fails(run(fact('The clipboard carries up to 1 GB of text.')), 'K08-facts', /\(clipboard-text-limit-unit\)/);
+  // The limit of the versions before, said of one of them; and files have none.
+  assert.deepEqual(run(fact('RoamKey 0.19.0 carries up to 4 KiB of text, and a file of 3 GB is copied as a file.')).errors, []);
+  fails(run(fact('The clipboard carries text up to 4096 bytes.')), 'K08-facts', /clipboard-text-limit-bytes: found 4096, expected 104857600/);
+  assert.deepEqual(run(fact('The clipboard carries text up to 104857600 bytes.')).errors, []);
 });
 
 // ---------------------------------------------------------------------- K09

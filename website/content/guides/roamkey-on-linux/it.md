@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa guida accanto al logo di RoamKey
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Il programma finisce in `~/.cargo/bin`. I nomi dei pacchetti per Debian e Ubuntu
 ## Dopo la compilazione
 
 - **Avviarlo.** Esegui `roamkey`. La finestra si apre e i passi sono gli stessi degli altri sistemi: vedi [Per iniziare](/docs/getting-started/).
-- **Firewall.** Esegui `roamkey firewall`. Aggiunge una regola per il firewall che rileva. RoamKey usa la porta UDP 4252 a meno che tu non ne abbia scelta un’altra.
+- **Firewall.** RoamKey usa la porta UDP 4252, a meno che tu non ne abbia scelta un’altra, e lo stesso numero di porta su TCP per i testi lunghi. Esegui `sudo roamkey firewall`. Con ufw o firewalld aggiunge da solo la regola; con nftables o iptables mostra soltanto il comando, e lo esegui tu. Apre solo UDP. Per i testi lunghi, consenti anche tu stesso lo stesso numero di porta su TCP.
 - **Avvio all’accesso.** RoamKey si registra da solo per avviarsi quando accedi, con un file in `~/.config/autostart/`. Una copia eseguita dalla cartella `target` di una copia del codice sorgente non viene mai registrata.
 - **Senza finestra.** `roamkey daemon` esegue RoamKey in background, per esempio come servizio utente systemd. Vedi [Riga di comando](/docs/command-line/).
 - **Impostazioni e registri.** Il file di configurazione è `~/.config/roamkey/config.toml` e il registro si trova in `~/.local/state/roamkey/`. Vedi [Configurazione](/docs/configuration/).
@@ -68,6 +68,7 @@ Il programma finisce in `~/.cargo/bin`. I nomi dei pacchetti per Debian e Ubuntu
 ## Cosa non funziona ancora
 
 - **File.** Un computer Linux non partecipa alla copia o al trascinamento dei file. Tastiera, mouse e testo degli appunti funzionano come al solito. Nelle impostazioni degli altri computer, **Invia file** e **Ricevi file** non si possono usare per un computer Linux: sono in grigio.
+- **Testi lunghi, non ancora testati.** La copia di testi più lunghi di pochi kilobyte è una novità e non è ancora stata testata su Linux. Ha anche alcuni limiti che valgono solo per Linux. Sono elencati in [Sincronizzazione degli appunti](/docs/clipboard-sync/#long-text).
 - **Essere il computer principale sotto X11.** Vedi sopra.
 - **Un pacchetto.** Non esiste ancora un pacchetto Linux, e RoamKey non si aggiorna da solo. Per aggiornare, chiudi RoamKey, compila la nuova versione e installala sopra la vecchia. Usa la stessa versione su tutti i computer.
 - **Alcuni testi nella tua lingua.** La voce del desktop esiste solo in inglese, tedesco e cinese semplificato.

@@ -133,13 +133,13 @@
     },
     "steps": {
       "title": "Trzy kroki do pierwszego przejścia",
-      "lead": "Kliknij, zezwól, działaj.",
+      "lead": "Kliknij, przeciągnij, działaj.",
       "s1": "Otwórz RoamKey na każdym komputerze.",
       "s2": "Na tym, do którego podłączono klawiaturę i mysz, kliknij <strong>Ustaw jako komputer główny</strong>.",
-      "s3": "Pozostałe pojawią się same. Kliknij <strong>Zezwól</strong> przy każdym, który rozpoznajesz.",
+      "s3": "Pozostałe pojawią się same. Przeciągnij do układu każdy, który rozpoznajesz.",
       "note": "Bez adresów IP, bez plików konfiguracyjnych, bez konta.",
       "link": "Pierwsze kroki",
-      "imageAlt": "Kliknięcie Ustaw jako komputer główny, a potem Zezwól przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki"
+      "imageAlt": "Kliknięcie Ustaw jako komputer główny, a potem przeciągnięcie kart dwóch komputerów do układu, gdzie stają się połączonymi kafelkami"
     },
     "features": {
       "title": "Co możesz z nim zrobić",
@@ -157,7 +157,7 @@
       },
       "files": {
         "title": "Pliki wędrują razem z wklejeniem",
-        "text": "Skopiuj pliki lub całe foldery, przejdź na drugi komputer i wklej. Pliki są wysyłane dopiero przy wklejaniu, w postaci zaszyfrowanej, i pozostają w Twojej sieci lokalnej.",
+        "text": "Skopiuj pliki lub całe foldery, przejdź na drugi komputer i wklej. Pliki są wysyłane dopiero przy wklejaniu, w postaci zaszyfrowanej, i pozostają w Twojej sieci lokalnej. Mac odbiera je w tle, a Ty pracujesz dalej.",
         "link": "Kopiowanie plików",
         "imageAlt": "Dwa pliki skopiowane na jednym Macu pojawiają się po wklejeniu w folderze na innym Macu"
       },
@@ -183,7 +183,7 @@
       },
       "allow": {
         "title": "Ty decydujesz, kto dołącza",
-        "text": "Komputer, który chce dołączyć do Twojego komputera głównego, nic nie dostaje, dopóki nie klikniesz <strong>Zezwól</strong>."
+        "text": "Nowy komputer nic nie dostaje, dopóki nie przeciągniesz go do układu."
       },
       "login": {
         "title": "Zawsze gotowy",
@@ -242,7 +242,7 @@
         "notYet": "Jeszcze nie",
         "notTested": "Jeszcze nie testowano"
       },
-      "note": "Synchronizacja schowka obejmuje zwykły tekst do 4 KiB na jedno skopiowanie oraz pliki. Obrazy i tekst sformatowany nie są synchronizowane.",
+      "note": "Synchronizacja schowka obejmuje zwykły tekst do 100 MiB na jedno skopiowanie oraz pliki. Obrazy i tekst sformatowany nie są synchronizowane.",
       "link": "Obsługa systemów w przewodniku"
     },
     "faq": {
@@ -314,9 +314,9 @@
     },
     "start": {
       "title": "Po instalacji",
-      "text": "Otwórz RoamKey na każdym komputerze, kliknij <strong>Ustaw jako komputer główny</strong> na tym, do którego podłączono klawiaturę i mysz, i kliknij <strong>Zezwól</strong> przy każdym komputerze, który rozpoznajesz. <a href=\"{homeUrl}#start\">Zobacz trzy kroki</a>.",
+      "text": "Otwórz RoamKey na każdym komputerze, kliknij <strong>Ustaw jako komputer główny</strong> na tym, do którego podłączono klawiaturę i mysz, i przeciągnij do układu każdy komputer, który rozpoznajesz. <a href=\"{homeUrl}#start\">Zobacz trzy kroki</a>.",
       "sameVersion": "Używaj tej samej wersji na wszystkich komputerach. RoamKey nie łączy się z Mousehop ani lan-mouse.",
-      "warning": "Używaj RoamKey tylko w sieci, której ufasz, i zezwalaj tylko komputerom, które rozpoznajesz.",
+      "warning": "Używaj RoamKey tylko w sieci, której ufasz, i dodawaj tylko komputery, które rozpoznajesz.",
       "warningLink": "Przed czym chroni, a przed czym nie"
     },
     "upgrade": {
@@ -325,7 +325,7 @@
     },
     "network": {
       "title": "Sieć i zapora",
-      "text": "Komputery znajdują się nawzajem w sieci lokalnej samodzielnie, przez mDNS. RoamKey używa portu UDP 4252 dla klawiatury i myszy oraz tego samego numeru portu przez TCP dla plików. Jeśli jakiś komputer się nie pojawia, sprawdź, czy zapora przepuszcza ten ruch."
+      "text": "Komputery znajdują się nawzajem w sieci lokalnej samodzielnie, przez mDNS. RoamKey używa portu UDP 4252 dla klawiatury i myszy oraz tego samego numeru portu przez TCP dla plików i długich tekstów. Jeśli jakiś komputer się nie pojawia, sprawdź, czy zapora przepuszcza ten ruch."
     },
     "verify": {
       "title": "Sumy kontrolne i wcześniejsze wersje",
@@ -351,7 +351,7 @@
       "label": "Znane ograniczenia",
       "x11": "Na Linuksie w X11 komputer może być sterowany, ale nie może sterować innymi komputerami.",
       "files": "Kopiowanie i przeciąganie plików działa na macOS i Windows. Na Windows jest nowością i wymaga więcej testów, a Linux jeszcze go nie obsługuje.",
-      "clipboard": "Synchronizacja schowka obejmuje zwykły tekst do 4 KiB na jedno skopiowanie oraz pliki. Dłuższy tekst nie jest wysyłany. Obrazy i tekst sformatowany nie są synchronizowane.",
+      "clipboard": "Synchronizacja schowka obejmuje zwykły tekst do 100 MiB na jedno skopiowanie oraz pliki. Dłuższy tekst nie jest wysyłany. Kopiowanie tekstu dłuższego niż kilka kilobajtów jest nowe i jak dotąd zostało przetestowane tylko na macOS. Obrazy i tekst sformatowany nie są synchronizowane.",
       "arrange": "Układanie kilku komputerów nie zostało jeszcze przetestowane na Linuksie.",
       "update": "RoamKey nie aktualizuje się sam. Nowe wersje instaluje się ręcznie.",
       "connect": "Wszystkie komputery powinny mieć tę samą wersję. RoamKey nie łączy się z Mousehop ani lan-mouse.",
@@ -371,11 +371,11 @@
     },
     "security": {
       "label": "Bezpieczeństwo",
-      "text": "Dane z klawiatury i myszy są szyfrowane przez DTLS, a pliki przez TLS, i każdy komputer ma własny certyfikat. Nowo znaleziony komputer nic nie otrzymuje, dopóki nie klikniesz <strong>Zezwól</strong> na komputerze głównym; komputerów dodanych po adresie IP to nie dotyczy. Komputer, który nigdy nie dołączył do żadnego komputera głównego, sam dołącza do jedynego, który widzi. Ogłoszenia w sieci lokalnej nie są uwierzytelniane, dlatego RoamKey należy używać tylko w sieci, której ufasz."
+      "text": "Dane z klawiatury i myszy są szyfrowane przez DTLS, a pliki przez TLS, i każdy komputer ma własny certyfikat. Nowo znaleziony komputer nic nie otrzymuje, dopóki nie przeciągniesz go do układu na komputerze głównym; komputery dodane po adresie IP łączą się bez tego kroku. Komputer, który nigdy nie dołączył do żadnego komputera głównego, sam dołącza do jedynego, który widzi. Ogłoszenia w sieci lokalnej nie są uwierzytelniane, dlatego RoamKey należy używać tylko w sieci, której ufasz."
     },
     "network": {
       "label": "Sieć",
-      "text": "Tylko sieć lokalna, bez serwera pośrodku. Komputery znajdują się nawzajem przez mDNS, a komputer główny i każdy komputer, którym steruje, łączą się bezpośrednio, domyślnie na porcie 4252: UDP dla wprowadzania, TCP dla plików."
+      "text": "Tylko sieć lokalna, bez serwera pośrodku. Komputery znajdują się nawzajem przez mDNS, a komputer główny i każdy komputer, którym steruje, łączą się bezpośrednio, domyślnie na porcie 4252: UDP dla wprowadzania, TCP dla plików i długich tekstów."
     },
     "languages": {
       "label": "Języki interfejsu",
@@ -403,7 +403,7 @@
     "items": {
       "network": {
         "q": "Czy działa przez Wi-Fi i czy zauważę opóźnienie?",
-        "a": "RoamKey działa w każdej sieci lokalnej, przewodowej i Wi-Fi. To, jak szybko się to czuje, zależy od Twojej sieci, dlatego nie podajemy żadnej liczby. Gdy komputer jest osiągalny zarówno kablem, jak i przez Wi-Fi, RoamKey domyślnie używa adresu o najmniejszym opóźnieniu, a w Ustawieniach, w sekcji <strong>Adres połączenia</strong>, widać zmierzone opóźnienie każdego adresu."
+        "a": "RoamKey działa w każdej sieci lokalnej, przewodowej i Wi-Fi. To, jak szybko się to czuje, zależy od Twojej sieci, dlatego nie podajemy żadnej liczby. Gdy połączenie na chwilę zaniknie podczas pisania, RoamKey powtarza naciśnięcia klawiszy, aż dotrą, więc żadne nie zginie ani się nie podwoi. Jeśli nie ma go dłużej niż 5 sekund, klawiatura i mysz wracają na komputer główny, a powiadomienie mówi, ile naciśnięć klawiszy nie dotarło. Gdy komputer jest osiągalny zarówno kablem, jak i przez Wi-Fi, RoamKey domyślnie używa adresu o najmniejszym opóźnieniu, a w Ustawieniach, w sekcji <strong>Adres połączenia</strong>, widać zmierzone opóźnienie każdego adresu."
       },
       "encryption": {
         "q": "Czy połączenie jest szyfrowane?",
@@ -419,7 +419,7 @@
       },
       "sleep": {
         "q": "Co się dzieje, gdy komputer zasypia lub się restartuje?",
-        "a": "Komputer, któremu zezwoliłeś, łączy się ponownie sam. Jeśli komputer główny zostanie zamknięty lub uśpiony, sterowane komputery pokazują <strong>Komputer główny jest offline</strong> i same wracają do pracy, gdy on wróci. RoamKey uruchamia się w tle po zalogowaniu, więc komputer, który jest tylko sterowany, po restarcie jest znów gotowy bez otwierania aplikacji. Gdy Mac steruje innym komputerem, RoamKey nie pozwala macOS uruchomić wygaszacza ekranu ani wyłączyć wyświetlacza. Jeden wyjątek w obecnej wersji: gdy komputer przejdzie do innej sieci lub z niej wróci, może nie połączyć się ponownie sam. Zakończ RoamKey na tym komputerze i otwórz go ponownie."
+        "a": "Komputer, który dodano, łączy się ponownie sam. Jeśli był w innej sieci, robi to, gdy wróci do tej samej sieci lokalnej co komputer główny. W wersji 0.19.0 trzeba było czasem w tym celu ponownie uruchomić RoamKey; od tego czasu zostało to naprawione. Jeśli nadal się to zdarza, zakończ RoamKey na tym komputerze i otwórz go ponownie. Jeśli komputer główny zostanie zamknięty lub uśpiony, sterowane komputery pokazują <strong>Komputer główny jest offline</strong> i same wracają do pracy, gdy on wróci. RoamKey uruchamia się w tle po zalogowaniu, więc komputer, który jest tylko sterowany, po restarcie jest znów gotowy bez otwierania aplikacji. Gdy Mac steruje innym komputerem, RoamKey nie pozwala macOS uruchomić wygaszacza ekranu ani wyłączyć wyświetlacza."
       },
       "modifiers": {
         "q": "Jak obsługiwane są klawisze modyfikujące między Makiem a Windows lub Linuksem?",
@@ -439,11 +439,11 @@
       },
       "clipboard": {
         "q": "Co kopiuje synchronizacja schowka i czy mogę wykluczyć hasła?",
-        "a": "Synchronizuje zwykły tekst do 4 KiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery, które są wysyłane dopiero przy wklejaniu. Dłuższy tekst, obrazy i tekst sformatowany nie są synchronizowane. Każdy kierunek ma osobny przełącznik dla każdego komputera. W sekcji <strong>Prywatność schowka</strong> możesz wypisać aplikacje, których kopiowane dane nigdy nie są udostępniane, a na macOS dane skopiowane z menedżera haseł, który oznacza je jako ukryte, są pomijane automatycznie."
+        "a": "Synchronizuje zwykły tekst do 100 MiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery, które są wysyłane dopiero przy wklejaniu. Dłuższy tekst, obrazy i tekst sformatowany nie są synchronizowane. Każdy kierunek ma osobny przełącznik dla każdego komputera. W sekcji <strong>Prywatność schowka</strong> możesz wypisać aplikacje, których kopiowane dane nigdy nie są udostępniane, a na macOS dane skopiowane z menedżera haseł, który oznacza je jako ukryte, są pomijane automatycznie."
       },
       "discovery": {
         "q": "Komputer się nie pojawia. Co mogę sprawdzić?",
-        "a": "Upewnij się, że komputery są w tej samej sieci i że RoamKey jest otwarty na każdym z nich, a potem naciśnij <strong>Wyszukaj</strong> na komputerze głównym. Automatyczne wykrywanie wymaga, aby mDNS (multicast) był przepuszczany w sieci, a RoamKey potrzebuje otwartego w zaporze portu UDP 4252 oraz tego samego portu przez TCP dla plików. W sieci, która uniemożliwia urządzeniom widzenie się nawzajem, na przykład w niektórych sieciach Wi-Fi dla gości, dodaj komputer po jego adresie IP w <strong>Ustawieniach</strong>."
+        "a": "Upewnij się, że komputery są w tej samej sieci i że RoamKey jest otwarty na każdym z nich, a potem naciśnij <strong>Wyszukaj</strong> na komputerze głównym. Automatyczne wykrywanie wymaga, aby mDNS (multicast) był przepuszczany w sieci, a RoamKey potrzebuje otwartego w zaporze portu UDP 4252 oraz tego samego portu przez TCP dla plików i długich tekstów. W sieci, która uniemożliwia urządzeniom widzenie się nawzajem, na przykład w niektórych sieciach Wi-Fi dla gości, dodaj komputer po jego adresie IP w <strong>Ustawieniach</strong>."
       },
       "update": {
         "q": "Jak zaktualizować RoamKey?",
@@ -451,7 +451,7 @@
       },
       "trust": {
         "q": "Czy jest bezpieczny w sieci publicznej lub dla gości?",
-        "a": "Używaj RoamKey tylko w sieci, której ufasz. Wykrywanie opiera się na ogłoszeniach, które może wysłać każde urządzenie w sieci lokalnej; RoamKey ogranicza to, co takie urządzenie może zrobić, ale nie usuwa ryzyka. Nowy komputer nie dostaje żadnych danych z klawiatury i myszy, tekstu ze schowka ani plików, dopóki nie klikniesz <strong>Zezwól</strong>, więc zezwalaj tylko komputerom, które rozpoznajesz: nazwa widoczna w pytaniu może być sfałszowana. Jeśli nie da się uniknąć sieci, której nie ufasz, włącz <strong>Pytaj przed dołączeniem do komputera głównego</strong> i naciśnij <strong>Ignoruj</strong> przy nieznanych komputerach."
+        "a": "Używaj RoamKey tylko w sieci, której ufasz. Wykrywanie opiera się na ogłoszeniach, które może wysłać każde urządzenie w sieci lokalnej; RoamKey ogranicza to, co takie urządzenie może zrobić, ale nie usuwa ryzyka. Nowy komputer nie dostaje żadnych danych z klawiatury i myszy, tekstu ze schowka ani plików, dopóki nie przeciągniesz go do układu, więc dodawaj tylko komputery, które rozpoznajesz: nazwa widoczna na karcie może być sfałszowana. Jeśli nie da się uniknąć sieci, której nie ufasz, włącz <strong>Pytaj przed dołączeniem do komputera głównego</strong> i zamykaj karty nieznanych komputerów (<strong>Nie dodawaj</strong>)."
       },
       "compare": {
         "q": "Czym RoamKey różni się od Synergy, Deskflow i Mouse Without Borders?",
@@ -463,7 +463,7 @@
       },
       "files": {
         "q": "Czy mogę kopiować pliki między komputerami?",
-        "a": "Tak, między Makami i komputerami z Windows, w każdej kombinacji. Skopiuj pliki lub foldery w Finderze albo w Eksploratorze plików, przejdź na drugi komputer i wklej; są wysyłane, w postaci zaszyfrowanej, dopiero przy wklejaniu. Pliki można też przeciągać przez krawędź ekranu, ale nie z jednego sterowanego komputera na drugi. W Windows kopiowanie i przeciąganie plików jest nowe i wymaga dalszych testów, a Linux jeszcze tego nie obsługuje. Opcje <strong>Wysyłaj pliki</strong> i <strong>Odbieraj pliki</strong> w Ustawieniach wyłączają tę funkcję dla jednego komputera."
+        "a": "Tak, między Makami i komputerami z Windows, w każdej kombinacji. Skopiuj pliki lub foldery w Finderze albo w Eksploratorze plików, przejdź na drugi komputer i wklej; są wysyłane, w postaci zaszyfrowanej, dopiero przy wklejaniu. Mac odbiera je w tle, więc możesz zająć się czymś innym. Pliki można też przeciągać przez krawędź ekranu, ale nie z jednego sterowanego komputera na drugi. W Windows kopiowanie i przeciąganie plików jest nowe i wymaga dalszych testów, a Linux jeszcze tego nie obsługuje. Opcje <strong>Wysyłaj pliki</strong> i <strong>Odbieraj pliki</strong> w Ustawieniach wyłączają tę funkcję dla jednego komputera."
       }
     },
     "contact": "Nie ma Twojego pytania? <a href=\"{issuesUrl}\">Otwórz zgłoszenie na GitHubie</a> lub napisz na <a href=\"mailto:{email}\">{email}</a>."

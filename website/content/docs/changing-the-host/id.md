@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang mengganti komputer utama ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Komputer utama yang lama memberi tahu komputer lain lewat koneksi terenkripsinya
 
 ## Komputer mana yang dianggap sudah diizinkan
 
-Komputer yang sudah ada di susunan diperlakukan sebagai sudah diizinkan di komputer utama yang baru. Komputer itu tidak menampilkan "Menunggu izin Anda", langsung terhubung, dan menempati sel lamanya.
+Komputer yang sudah ada di susunan diperlakukan sebagai sudah diizinkan di komputer utama yang baru. Komputer itu tidak menampilkan "Menunggu ditambahkan", langsung terhubung, dan menempati sel lamanya.
 
-Komputer yang muncul setelah serah terima ditanyakan seperti biasa dan memerlukan **Izinkan**. Lihat [Menambahkan komputer](/docs/adding-a-computer/).
+Komputer yang muncul setelah serah terima menunggu ditambahkan seperti biasa, dan Anda menyeretnya masuk. Lihat [Menambahkan komputer](/docs/adding-a-computer/).
 
 ## Jika komputer utama yang lama offline
 
@@ -39,7 +39,7 @@ Saat komputer utama yang lama offline, tombol dinonaktifkan dan bertuliskan "Kom
 
 ![Jendela komputer yang dikendalikan yang komputer utamanya sedang offline](/media/window-host-offline.en.webp)
 
-Ini bukan serah terima, jadi komputer lain harus diizinkan lagi di komputer utama yang baru.
+Ini bukan serah terima, jadi komputer lain harus ditambahkan lagi di komputer utama yang baru.
 
 ## Pesan lainnya
 

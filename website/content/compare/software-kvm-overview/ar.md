@@ -19,7 +19,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 | البرنامج | السعر والترخيص | أنظمة التشغيل | حساب أو عتاد خاص | الحافظة والملفات | التشفير | الإعداد | الصيانة |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | مجاني؛ GPL-3.0-or-later | macOS وWindows وLinux (Wayland؛ وتحت X11 يُتحكَّم فيه فقط) | لا حساب | نص حتى 4 KiB في كل نسخة؛ وملفات على macOS وWindows؛ ولا صور | مفعّل دائمًا | يُكتشف تلقائيًا، ثم **السماح** | 0.19.0، 2026-12-22[^rk] |
+| RoamKey | مجاني؛ GPL-3.0-or-later | macOS وWindows وLinux (Wayland؛ وتحت X11 يُتحكَّم فيه فقط) | لا حساب | نص حتى 100 MiB في كل نسخة؛ وملفات على macOS وWindows؛ ولا صور | مفعّل دائمًا | يُكتشف تلقائيًا، ثم يُسحب إلى مكانه | 0.19.2، 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | مدفوع، بحسب المنتج والفئة؛ Synergy 3 من $49 إلى $69، تُدفع مرة واحدة، بالدولار الأمريكي كما ظهرت في 2026-12-24[^spurchase] | Windows وmacOS وLinux[^sfeatures] | ترخيص شخصي يُفعَّل عند أول بدء للبرنامج[^spurchase]؛ ولا تفعيل في Synergy 4 Dragon خلال الوصول المبكر[^sfeatures] | نص وصور؛ ونقل الملفات فقط في Synergy 4 Dragon Plus وMax[^sfeatures] | يعتمد TLS على الفئة؛ وهو غير موجود في Synergy 1 Basic وSynergy 3 Lite[^sfeatures] | اكتشاف تلقائي في Synergy 3 وSynergy 4 Dragon؛ وعنوان IP في Synergy 1[^sfeatures] | Synergy 1 v1.22.5 وSynergy 3 v3.9.1 وSynergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | مجاني؛ GPL-2.0 مع استثناء OpenSSL[^dreadme] | Windows وmacOS وLinux وFreeBSD[^dreadme] | لم يتم التحقق | مشاركة الحافظة[^dreadme]؛ والملفات: لم يتم التحقق | TLS، مفعّل افتراضيًا[^dreadme] | يُدخل عنوان الخادم على العميل[^dconfig]؛ ولا اكتشاف تلقائي[^dforks] | v1.27.0، 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | مجاني؛ GNU GPL الإصدار 2 مع استثناء OpenSSL[^illicense] | Windows 10 و11، وmacOS 10.12 وما بعده، وLinux، وFreeBSD، وOpenBSD[^ilreadme] | لم يتم التحقق | مشاركة الحافظة، وليس على Linux مع Wayland[^ilreadme] | لم يتم التحقق | شاشات تُسحب إلى شبكة؛ وعنوان الخادم على العميل[^ilreadme] | المستودع مؤرشف في 26 يوليو 2026[^ilreadme]؛ v3.0.3، 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 RoamKey لا يناسب كل مكتب، ومن الأفضل أن تعرف ذلك قبل تثبيته.
 
 - لا توجد نسخة للهواتف أو الأجهزة اللوحية.
-- لا تُزامَن الصور ولا النص المنسّق، ونص الحافظة يتوقف عند 4 KiB في كل نسخة.
+- لا تُزامَن الصور ولا النص المنسّق؛ فالحافظة تنقل النص العادي والملفات.
 - تحت X11 يمكن التحكم في كمبيوتر Linux لكنه لا يمكن أن يكون الكمبيوتر الرئيسي.
 - لا توجد حزمة Linux ولا مثبّت لأجهزة Mac بمعالجات Intel بعد؛ ويُبنى كلاهما من الشفرة المصدرية.
 - نسخ الملفات غير مدعوم على Linux بعد، وهو جديد على Windows ويحتاج إلى مزيد من الاختبار.
@@ -59,7 +59,7 @@ RoamKey لا يناسب كل مكتب، ومن الأفضل أن تعرف ذلك
 
 القائمة الكاملة في [دعم الأنظمة](/docs/os-support/). وإذا كانت الفكرة نفسها جديدة عليك، فابدأ بـ [ما هو KVM البرمجي؟](/guides/what-is-a-software-kvm/). ولتجربة RoamKey، انتقل إلى [صفحة التنزيل](/download/).
 
-[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.0، <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>؛ وتاريخ الإصدار في صفحة الإصدار، <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>؛ وتاريخ الإصدار في صفحة الإصدار، <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: موقع Synergy، صفحة الشراء، <https://symless.com/synergy/purchase>.
 [^sfeatures]: موقع Synergy، الميزات بحسب المنتج والفئة، <https://symless.com/synergy/features>.
 [^sdownload]: موقع Synergy، صفحة التنزيل، <https://symless.com/synergy/download>.

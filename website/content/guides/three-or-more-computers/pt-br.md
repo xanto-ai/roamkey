@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título deste tutorial ao lado do logotipo do RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Torne um computador o principal e clique em **Permitir** para cada um dos outros. Cada computador vira um bloco em uma grade na janela do computador principal, e você arrasta os blocos até que correspondam à sua mesa. O cursor atravessa onde dois blocos compartilham uma borda e pode atravessar vários computadores em sequência. Não há limite de quantidade.
+Torne um computador o principal e arraste cada um dos outros para a disposição. Cada computador vira um bloco em uma grade, e você posiciona os blocos para que correspondam à sua mesa. O cursor atravessa onde dois blocos compartilham uma borda e pode atravessar vários computadores em sequência. Não há limite de quantidade.
 
 ## Adicionar os computadores
 
 1. Abra o RoamKey em todos os computadores.
 2. No computador com o teclado e o mouse, clique em **Usar como computador principal**.
-3. Os outros aparecem em **Novos computadores encontrados**. Clique em **Permitir** em cada um que você reconhecer.
+3. Os outros aparecem como cartões em **Computadores aguardando para serem adicionados**. Arraste cada um que você reconhecer para a disposição e solte-o onde ele está na sua mesa. Um contorno tracejado mostra onde ele vai ficar; pode ser também entre dois computadores.
 
-Cada computador que você permite recebe a célula livre mais próxima do computador principal. O primeiro fica à direita do computador principal, o segundo à esquerda, o terceiro abaixo e o quarto acima. Os seguintes preenchem os cantos e depois o anel seguinte. Assim, a ordem em que você clica em **Permitir** decide a primeira disposição, e você pode mudá-la depois.
+Se você escolher **Adicionar** no menu de um cartão, o computador recebe a célula livre mais próxima do computador principal. O primeiro adicionado assim fica à direita do computador principal, o segundo à esquerda, o terceiro abaixo e o quarto acima. Os seguintes preenchem os cantos e depois o anel seguinte. Você pode mudar a disposição a qualquer momento.
 
 ![Uma disposição cresce de três computadores em fila para cinco e depois para nove ao redor do computador principal, e o cursor os visita cruzando as bordas que eles compartilham](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Os computadores também podem ficar acima e abaixo. Um notebook que fica sob um 
 ## Mover um bloco
 
 - Arraste um bloco e solte. Um contorno tracejado mostra onde ele vai ficar. Isso vale também para o bloco do computador principal.
-- Solte um bloco sobre outro bloco e os dois trocam de lugar.
+- Solte um bloco no meio de outro bloco e os dois trocam de lugar.
+- Solte um bloco entre dois outros, perto da borda que eles compartilham, e ele entra entre os dois. Os blocos de um dos lados abrem espaço.
 - Ou selecione um bloco e pressione uma tecla de seta, ou abra o menu do bloco e escolha **Mover para a esquerda**, **Mover para a direita**, **Mover para cima** ou **Mover para baixo**. Quando não há lugar livre nessa direção, o RoamKey diz “Não há espaço nesse lado”.
 - Com muitos blocos, **Ajustar à janela** redimensiona a área de disposição.
+
+![Um bloco é arrastado para o meio de dois computadores, e os blocos de um dos lados abrem espaço para ele](/media/window-insert.en.webp)
 
 A nova disposição vale na hora e é salva. Ela continua lá depois de reiniciar e depois que um computador ficou off-line e voltou.
 
@@ -82,7 +85,7 @@ Os arquivos podem ser copiados e colados entre Macs e computadores Windows do me
 Para trabalhar com o teclado e o mouse de outro computador, clique em **Tornar este computador o principal** na janela do RoamKey dele.
 
 - A disposição permanece. Todos os computadores mantêm as posições relativas entre si.
-- Os outros computadores seguem o novo computador principal sozinhos, e você não clica em **Permitir** de novo para eles. Um computador que tem **Perguntar antes de se conectar a um computador principal** ativado pergunta primeiro, e um computador em que você clicou em **Desconectar** não segue.
-- Se o antigo computador principal está off-line, o botão fica desativado. Clique em **Desconectar** e depois em **Usar como computador principal**. Isso é um novo começo, e os outros computadores precisam ser permitidos de novo.
+- Os outros computadores seguem o novo computador principal sozinhos, e você não precisa adicioná-los de novo. Um computador que tem **Perguntar antes de se conectar a um computador principal** ativado pergunta primeiro, e um computador em que você clicou em **Desconectar** não segue.
+- Se o antigo computador principal está off-line, o botão fica desativado. Clique em **Desconectar** e depois em **Usar como computador principal**. Isso é um novo começo, e os outros computadores precisam ser adicionados de novo.
 
 Os detalhes e as mensagens que você pode ver estão em [Tornar outro computador o principal](/docs/changing-the-host/).

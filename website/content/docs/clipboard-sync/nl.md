@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over klembordsynchronisatie, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Kopieer tekst op de ene computer en plak hem op een andere: RoamKey synchroniseert het klembord in beide richtingen tussen verbonden computers. Het omvat platte tekst tot 4 KiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen. Nieuwe verbindingen hebben het aan, en elke richting kan per paar computers worden uitgezet.
+Kopieer tekst op de ene computer en plak hem op een andere: RoamKey synchroniseert het klembord in beide richtingen tussen verbonden computers. Het omvat platte tekst tot 100 MiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen. Nieuwe verbindingen hebben het aan, en elke richting kan per paar computers worden uitgezet.
 
 ![Op een Mac gekopieerde tekst wordt geplakt in een venster op een Windows-computer](/media/clipboard.en.webp)
 
 ## Wat wordt gesynchroniseerd
 
-- **Tekst** op macOS, Windows en Linux.
+- **Tekst** op macOS, Windows en Linux. Hij wordt verstuurd zodra je hem kopieert.
 - **Bestanden en mappen** op macOS en Windows. Ze worden alleen verstuurd als je plakt; zie [Bestanden kopiëren en slepen](/docs/copying-files/).
 
-Klembordtekst bereikt ook computers die in de opstelling niet naast de hoofdcomputer staan. Een computer die op je **Toestaan** wacht, krijgt niets; zie [Een computer toevoegen](/docs/adding-a-computer/).
+Klembordtekst bereikt ook computers die in de opstelling niet naast de hoofdcomputer staan. Een computer die nog wacht om toegevoegd te worden, krijgt niets; zie [Een computer toevoegen](/docs/adding-a-computer/).
 
 ## Eén schakelaar per richting
 
@@ -95,10 +95,29 @@ Naast je lijst laat RoamKey op macOS klembordinhoud weg die het type [`org.nspas
 
 Elke kopie die RoamKey verstuurt, draagt de vingerafdruk van het certificaat van de computer waar ze vandaan komt. RoamKey onthoudt de herkomst en inhoud van elke kopie gedurende 1 seconde en geeft dezelfde kopie niet nog eens door. Bij drie of meer computers komt een kopie dus niet terug bij waar ze begon: van A naar B naar C gaat niet terug naar A.
 
+## Lange tekst
+
+Het kopiëren van lange tekst is nieuw. Tot nu toe is het alleen op macOS getest, nog niet op Windows of Linux.
+
+Korte tekst reist mee met de aankondiging van de kopie. Tekst die langer is dan een paar kilobyte, wordt meteen door de andere computer opgehaald, via dezelfde versleutelde TCP-verbinding die bestanden gebruiken. Dit werkt onder deze voorwaarden:
+
+- **Beide computers hebben een versie nodig die lange tekst ondersteunt.** Een computer met een oudere versie krijgt nog wel korte tekst.
+- **De TCP-poort moet bereikbaar zijn.** Hij heeft hetzelfde nummer als de UDP-poort voor invoer, standaard `4252`; zie [Firewall en poorten](/docs/command-line/#firewall-and-ports).
+- **Alleen de klembordschakelaars tellen.** Lange tekst volgt `clipboard_send` en `clipboard_receive`, niet de schakelaars voor bestanden.
+
+Een melding laat je weten wanneer een tekst boven de limiet zit, wanneer een verbonden computer een versie heeft die te oud is voor lange tekst, en wanneer een lange tekst niet is aangekomen. Tijdens een trage overdracht zegt één melding dat de tekst wordt ontvangen en de volgende dat je hem nu kunt plakken. Op Windows en Linux moet voor deze meldingen het vensterproces van RoamKey draaien; draait alleen de achtergrondservice, dan worden ze niet getoond en staat in het logboek alleen dat een bericht niet is getoond, zonder de tekst ervan.
+
+Op Linux heeft lange tekst ook enkele eigen beperkingen:
+
+- Zolang er lange tekst op het klembord staat, wordt het klembord twee keer per seconde volledig gelezen, omdat Linux geen goedkope manier biedt om een wijziging op te merken.
+- Dezelfde lange tekst nog eens kopiëren verstuurt hem niet opnieuw. Kopieer er iets anders tussendoor.
+- De uitsluitingslijst wordt pas gecontroleerd nadat de tekst is gelezen, dus schakel niet weg van een app op de lijst direct nadat je een lange tekst hebt gekopieerd.
+- Onder X11 kunnen sommige programma’s heel lange tekst mogelijk niet plakken. Bepalend is de maximale aanvraaggrootte van de X-server, vaak rond de 16 MiB.
+
 ## Beperkingen
 
 - **Alleen tekst en bestanden**, en bestanden alleen op macOS en Windows. Afbeeldingen en opgemaakte tekst (RTF, HTML) worden niet gesynchroniseerd, en een klembord met meerdere indelingen tegelijk ook niet.
-- **Tekst tot 4 KiB per keer kopiëren.** Langere tekst wordt niet verstuurd. Het klembord van de computer waarop je hebt gekopieerd, wordt daardoor niet beïnvloed.
+- **Tekst tot 100 MiB per keer kopiëren.** Langere tekst wordt niet verstuurd, en een melding zegt dat. Het klembord van de computer waarop je hebt gekopieerd, wordt daardoor niet beïnvloed.
 - **Alleen UTF-8.** Ongeldige bytereeksen worden geweigerd.
 - **Zeer snelle kopieën kunnen als één tellen.** RoamKey merkt een wijziging op door het klembord met tussenpozen te controleren, omdat macOS er geen eigen gebeurtenis voor heeft. Twee kopieën vlak na elkaar, binnen één controle, kunnen samenvallen.
-- **Verbindingen uit een eerdere versie.** Een verbinding die de hoofdcomputer automatisch maakte in een versie van vóór **Toestaan**, krijgt geen klembordtekst totdat de aanwijzer één keer naar die computer is gegaan. Zie [Hoe RoamKey de verbinding versleutelt](/docs/encryption/#connections-from-earlier-versions).
+- **Verbindingen uit een eerdere versie.** Een verbinding die de hoofdcomputer automatisch maakte in een versie die bij nieuwe computers nog niets vroeg, krijgt geen klembordtekst totdat de aanwijzer één keer naar die computer is gegaan. Zie [Hoe RoamKey de verbinding versleutelt](/docs/encryption/#connections-from-earlier-versions).

@@ -138,13 +138,13 @@
     },
     "steps": {
       "title": "Trois étapes jusqu’à votre premier passage",
-      "lead": "Cliquez, autorisez, c’est parti.",
+      "lead": "Cliquez, faites glisser, c’est parti.",
       "s1": "Ouvrez RoamKey sur chaque ordinateur.",
       "s2": "Sur celui qui a le clavier et la souris, cliquez sur <strong>Devenir l’ordinateur principal</strong>.",
-      "s3": "Les autres apparaissent d’eux-mêmes. Cliquez sur <strong>Autoriser</strong> pour chacun de ceux que vous reconnaissez.",
+      "s3": "Les autres apparaissent d’eux-mêmes. Faites glisser dans la disposition chacun de ceux que vous reconnaissez.",
       "note": "Pas d’adresse IP, pas de fichier de configuration, pas de compte.",
       "link": "Premiers pas",
-      "imageAlt": "Clic sur Devenir l’ordinateur principal, puis sur Autoriser pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées"
+      "imageAlt": "Clic sur Devenir l’ordinateur principal, puis glissement des cartes de deux ordinateurs dans la disposition, où elles deviennent des vignettes connectées"
     },
     "features": {
       "title": "Ce que vous pouvez en faire",
@@ -162,7 +162,7 @@
       },
       "files": {
         "title": "Les fichiers voyagent avec un collage",
-        "text": "Copiez des fichiers ou des dossiers entiers, passez sur l’autre ordinateur, collez. Ils ne sont envoyés qu’au moment du collage, chiffrés, et ils restent sur votre réseau local.",
+        "text": "Copiez des fichiers ou des dossiers entiers, passez sur l’autre ordinateur, collez. Ils ne sont envoyés qu’au moment du collage, chiffrés, et ils restent sur votre réseau local. Un Mac les reçoit en arrière-plan pendant que vous continuez.",
         "link": "Copier des fichiers",
         "imageAlt": "Deux fichiers copiés sur un Mac apparaissent dans un dossier d’un autre Mac après le collage"
       },
@@ -188,7 +188,7 @@
       },
       "allow": {
         "title": "Vous décidez qui se joint",
-        "text": "Un ordinateur qui veut rejoindre votre ordinateur principal ne reçoit rien tant que vous n’avez pas cliqué sur <strong>Autoriser</strong>."
+        "text": "Un nouvel ordinateur ne reçoit rien tant que vous ne l’avez pas fait glisser dans la disposition."
       },
       "login": {
         "title": "Toujours prêt",
@@ -247,7 +247,7 @@
         "notYet": "Pas encore",
         "notTested": "Pas encore testé"
       },
-      "note": "La synchronisation du presse-papiers couvre le texte brut jusqu’à 4 Kio par copie, ainsi que les fichiers. Les images et le texte enrichi ne sont pas synchronisés.",
+      "note": "La synchronisation du presse-papiers couvre le texte brut jusqu’à 100 Mio par copie, ainsi que les fichiers. Les images et le texte enrichi ne sont pas synchronisés.",
       "link": "Systèmes pris en charge dans le guide"
     },
     "faq": {
@@ -319,9 +319,9 @@
     },
     "start": {
       "title": "Après l’installation",
-      "text": "Ouvrez RoamKey sur chaque ordinateur, cliquez sur <strong>Devenir l’ordinateur principal</strong> sur celui qui a le clavier et la souris, puis sur <strong>Autoriser</strong> pour chaque ordinateur que vous reconnaissez. <a href=\"{homeUrl}#start\">Voir les trois étapes</a>.",
+      "text": "Ouvrez RoamKey sur chaque ordinateur, cliquez sur <strong>Devenir l’ordinateur principal</strong> sur celui qui a le clavier et la souris, puis faites glisser chaque ordinateur que vous reconnaissez dans la disposition. <a href=\"{homeUrl}#start\">Voir les trois étapes</a>.",
       "sameVersion": "Utilisez la même version sur tous les ordinateurs. RoamKey ne se connecte pas à Mousehop ni à lan-mouse.",
-      "warning": "N’utilisez RoamKey que sur un réseau de confiance, et n’autorisez que des ordinateurs que vous reconnaissez.",
+      "warning": "N’utilisez RoamKey que sur un réseau de confiance, et n’ajoutez que des ordinateurs que vous reconnaissez.",
       "warningLink": "Contre quoi il protège, et contre quoi il ne protège pas"
     },
     "upgrade": {
@@ -330,7 +330,7 @@
     },
     "network": {
       "title": "Réseau et pare-feu",
-      "text": "Les ordinateurs se trouvent d’eux-mêmes sur le réseau local, grâce à mDNS. RoamKey utilise le port UDP 4252 pour le clavier et la souris, et le même numéro de port en TCP pour les fichiers. Si un ordinateur n’apparaît pas, vérifiez que votre pare-feu laisse passer ces flux."
+      "text": "Les ordinateurs se trouvent d’eux-mêmes sur le réseau local, grâce à mDNS. RoamKey utilise le port UDP 4252 pour le clavier et la souris, et le même numéro de port en TCP pour les fichiers et les longs textes. Si un ordinateur n’apparaît pas, vérifiez que votre pare-feu laisse passer ces flux."
     },
     "verify": {
       "title": "Sommes de contrôle et versions précédentes",
@@ -356,7 +356,7 @@
       "label": "Limites connues",
       "x11": "Sous Linux avec X11, un ordinateur peut être contrôlé mais ne peut pas en contrôler d’autres.",
       "files": "La copie et le glisser de fichiers fonctionnent sous macOS et Windows. C’est nouveau sous Windows et cela demande davantage de tests ; Linux ne les prend pas encore en charge.",
-      "clipboard": "La synchronisation du presse-papiers couvre le texte brut, jusqu’à 4 Kio par copie, ainsi que les fichiers. Un texte plus long n’est pas envoyé. Les images et le texte enrichi ne sont pas synchronisés.",
+      "clipboard": "La synchronisation du presse-papiers couvre le texte brut, jusqu’à 100 Mio par copie, ainsi que les fichiers. Un texte plus long n’est pas envoyé. La copie de textes de plus de quelques kilo-octets est nouvelle et n’a été testée jusqu’ici que sous macOS. Les images et le texte enrichi ne sont pas synchronisés.",
       "arrange": "La disposition de plusieurs ordinateurs n’a pas encore été testée sous Linux.",
       "update": "RoamKey ne se met pas à jour tout seul. Les nouvelles versions s’installent à la main.",
       "connect": "Tous les ordinateurs doivent utiliser la même version. RoamKey ne se connecte pas à Mousehop ni à lan-mouse.",
@@ -376,11 +376,11 @@
     },
     "security": {
       "label": "Sécurité",
-      "text": "La saisie au clavier et à la souris est chiffrée avec DTLS et les fichiers avec TLS, et chaque ordinateur a son propre certificat. Un ordinateur nouvellement trouvé ne reçoit rien tant que vous n’avez pas cliqué sur <strong>Autoriser</strong> sur l’ordinateur principal ; les ordinateurs que vous ajoutez par adresse IP ne donnent pas lieu à cette question. Un ordinateur qui n’a encore jamais rejoint d’ordinateur principal rejoint de lui-même le seul qu’il voit. Les annonces sur le réseau local ne sont pas authentifiées : n’utilisez donc RoamKey que sur un réseau de confiance."
+      "text": "La saisie au clavier et à la souris est chiffrée avec DTLS et les fichiers avec TLS, et chaque ordinateur a son propre certificat. Un ordinateur nouvellement trouvé ne reçoit rien tant que vous ne l’avez pas fait glisser dans la disposition sur l’ordinateur principal ; les ordinateurs que vous ajoutez par adresse IP se connectent sans cette étape. Un ordinateur qui n’a encore jamais rejoint d’ordinateur principal rejoint de lui-même le seul qu’il voit. Les annonces sur le réseau local ne sont pas authentifiées : n’utilisez donc RoamKey que sur un réseau de confiance."
     },
     "network": {
       "label": "Réseau",
-      "text": "Réseau local uniquement, sans serveur intermédiaire. Les ordinateurs se trouvent par mDNS, et l’ordinateur principal et chaque ordinateur qu’il contrôle se connectent directement, par défaut sur le port 4252 : UDP pour la saisie, TCP pour les fichiers."
+      "text": "Réseau local uniquement, sans serveur intermédiaire. Les ordinateurs se trouvent par mDNS, et l’ordinateur principal et chaque ordinateur qu’il contrôle se connectent directement, par défaut sur le port 4252 : UDP pour la saisie, TCP pour les fichiers et les longs textes."
     },
     "languages": {
       "label": "Langues de l’interface",
@@ -408,7 +408,7 @@
     "items": {
       "network": {
         "q": "Est-ce que ça marche en Wi-Fi, et vais-je remarquer un décalage ?",
-        "a": "RoamKey fonctionne sur n’importe quel réseau local, filaire ou Wi-Fi. La fluidité dépend de votre réseau, c’est pourquoi nous n’annonçons aucun chiffre. Quand un ordinateur est joignable à la fois par câble et en Wi-Fi, RoamKey utilise par défaut l’adresse dont la latence est la plus faible, et les Réglages affichent la latence mesurée de chaque adresse sous <strong>Adresse de connexion</strong>."
+        "a": "RoamKey fonctionne sur n’importe quel réseau local, filaire ou Wi-Fi. La fluidité dépend de votre réseau, c’est pourquoi nous n’annonçons aucun chiffre. Si la connexion se coupe un instant pendant que vous tapez, RoamKey répète les frappes jusqu’à ce qu’elles arrivent : aucune n’est perdue ni doublée. Si elle reste coupée plus de 5 secondes, le clavier et la souris reviennent à l’ordinateur principal, et une notification indique combien de frappes ne sont pas arrivées. Quand un ordinateur est joignable à la fois par câble et en Wi-Fi, RoamKey utilise par défaut l’adresse dont la latence est la plus faible, et les Réglages affichent la latence mesurée de chaque adresse sous <strong>Adresse de connexion</strong>."
       },
       "encryption": {
         "q": "La connexion est-elle chiffrée ?",
@@ -424,7 +424,7 @@
       },
       "sleep": {
         "q": "Que se passe-t-il quand un ordinateur se met en veille ou redémarre ?",
-        "a": "Un ordinateur que vous avez autorisé se reconnecte tout seul. Si l’ordinateur principal quitte RoamKey ou se met en veille, les ordinateurs contrôlés affichent <strong>L’ordinateur principal est hors ligne</strong> et se rétablissent d’eux-mêmes à son retour. RoamKey se lance en arrière-plan à l’ouverture de session : un ordinateur qui est seulement contrôlé est donc de nouveau prêt après un redémarrage, sans que personne ait à ouvrir l’app. Tant qu’un Mac en contrôle un autre, RoamKey empêche macOS de lancer l’économiseur d’écran ou d’éteindre l’écran. Une exception dans la version actuelle : après le passage d’un ordinateur sur un autre réseau, ou son retour d’un autre réseau, il peut ne pas se reconnecter tout seul. Quittez RoamKey sur cet ordinateur et rouvrez-le."
+        "a": "Un ordinateur que vous avez ajouté se reconnecte tout seul. S’il est passé sur un autre réseau, il le fait une fois revenu sur le même réseau local que l’ordinateur principal. Dans la version 0.19.0, il fallait parfois redémarrer RoamKey pour cela ; c’est corrigé depuis. Si cela se produit encore, quittez RoamKey sur cet ordinateur et rouvrez-le. Si l’ordinateur principal quitte RoamKey ou se met en veille, les ordinateurs contrôlés affichent <strong>L’ordinateur principal est hors ligne</strong> et se rétablissent d’eux-mêmes à son retour. RoamKey se lance en arrière-plan à l’ouverture de session : un ordinateur qui est seulement contrôlé est donc de nouveau prêt après un redémarrage, sans que personne ait à ouvrir l’app. Tant qu’un Mac en contrôle un autre, RoamKey empêche macOS de lancer l’économiseur d’écran ou d’éteindre l’écran."
       },
       "modifiers": {
         "q": "Comment les touches modificatrices sont-elles gérées entre un Mac et Windows ou Linux ?",
@@ -444,11 +444,11 @@
       },
       "clipboard": {
         "q": "Que copie la synchronisation du presse-papiers, et puis-je en exclure les mots de passe ?",
-        "a": "Elle synchronise le texte brut, jusqu’à 4 Kio par copie, et, sous macOS et Windows, aussi les fichiers et les dossiers, qui ne sont envoyés qu’au moment du collage. Les textes plus longs, les images et le texte enrichi ne sont pas synchronisés. Chaque sens a son propre interrupteur pour chaque ordinateur. Sous <strong>Confidentialité du presse-papiers</strong>, vous pouvez lister les applications dont les copies ne sont jamais partagées, et sous macOS, les copies qu’un gestionnaire de mots de passe marque comme masquées sont écartées automatiquement."
+        "a": "Elle synchronise le texte brut, jusqu’à 100 Mio par copie, et, sous macOS et Windows, aussi les fichiers et les dossiers, qui ne sont envoyés qu’au moment du collage. Les textes plus longs, les images et le texte enrichi ne sont pas synchronisés. Chaque sens a son propre interrupteur pour chaque ordinateur. Sous <strong>Confidentialité du presse-papiers</strong>, vous pouvez lister les applications dont les copies ne sont jamais partagées, et sous macOS, les copies qu’un gestionnaire de mots de passe marque comme masquées sont écartées automatiquement."
       },
       "discovery": {
         "q": "Un ordinateur n’apparaît pas. Que puis-je vérifier ?",
-        "a": "Vérifiez que les ordinateurs sont sur le même réseau et que RoamKey est ouvert sur chacun, puis cliquez sur <strong>Rechercher</strong> sur l’ordinateur principal. La détection automatique a besoin que mDNS (multicast) passe sur le réseau, et RoamKey a besoin que le port UDP 4252 soit ouvert dans le pare-feu, ainsi que le même port en TCP pour les fichiers. Sur un réseau qui empêche les appareils de se voir, comme certains Wi-Fi invités, ajoutez l’ordinateur par son adresse IP dans les <strong>Réglages</strong>."
+        "a": "Vérifiez que les ordinateurs sont sur le même réseau et que RoamKey est ouvert sur chacun, puis cliquez sur <strong>Rechercher</strong> sur l’ordinateur principal. La détection automatique a besoin que mDNS (multicast) passe sur le réseau, et RoamKey a besoin que le port UDP 4252 soit ouvert dans le pare-feu, ainsi que le même port en TCP pour les fichiers et les longs textes. Sur un réseau qui empêche les appareils de se voir, comme certains Wi-Fi invités, ajoutez l’ordinateur par son adresse IP dans les <strong>Réglages</strong>."
       },
       "update": {
         "q": "Comment mettre RoamKey à jour ?",
@@ -456,7 +456,7 @@
       },
       "trust": {
         "q": "Est-ce sûr sur un réseau public ou invité ?",
-        "a": "N’utilisez RoamKey que sur un réseau de confiance. La détection repose sur des annonces que n’importe quel appareil du réseau local peut envoyer ; RoamKey limite ce qu’un tel appareil peut faire, mais ne supprime pas le risque. Un nouvel ordinateur ne reçoit ni saisie, ni texte du presse-papiers, ni fichier tant que vous n’avez pas cliqué sur <strong>Autoriser</strong> : n’autorisez donc que des ordinateurs que vous reconnaissez, car le nom affiché dans l’invite peut être falsifié. Si vous ne pouvez pas éviter un réseau non fiable, activez <strong>Demander avant de rejoindre un ordinateur principal</strong> et cliquez sur <strong>Ignorer</strong> pour les ordinateurs que vous ne connaissez pas."
+        "a": "N’utilisez RoamKey que sur un réseau de confiance. La détection repose sur des annonces que n’importe quel appareil du réseau local peut envoyer ; RoamKey limite ce qu’un tel appareil peut faire, mais ne supprime pas le risque. Un nouvel ordinateur ne reçoit ni saisie, ni texte du presse-papiers, ni fichier tant que vous ne l’avez pas fait glisser dans la disposition : n’ajoutez donc que des ordinateurs que vous reconnaissez, car le nom affiché sur sa carte peut être falsifié. Si vous ne pouvez pas éviter un réseau non fiable, activez <strong>Demander avant de rejoindre un ordinateur principal</strong> et fermez les cartes des ordinateurs que vous ne connaissez pas (<strong>Ne pas ajouter</strong>)."
       },
       "compare": {
         "q": "En quoi RoamKey diffère-t-il de Synergy, Deskflow ou Mouse Without Borders ?",
@@ -468,7 +468,7 @@
       },
       "files": {
         "q": "Puis-je copier des fichiers entre ordinateurs ?",
-        "a": "Oui, entre Mac et ordinateurs Windows, dans toutes les combinaisons. Copiez des fichiers ou des dossiers dans le Finder ou l’Explorateur de fichiers, passez à l’autre ordinateur et collez ; ils ne sont envoyés, chiffrés, qu’au moment du collage. Vous pouvez aussi les glisser au-delà du bord de l’écran, mais pas d’un ordinateur contrôlé à un autre. Sous Windows, la copie et le glissement de fichiers sont nouveaux et demandent davantage de tests, et Linux ne les prend pas encore en charge. <strong>Envoyer des fichiers</strong> et <strong>Recevoir des fichiers</strong> dans les Réglages les désactivent pour un ordinateur."
+        "a": "Oui, entre Mac et ordinateurs Windows, dans toutes les combinaisons. Copiez des fichiers ou des dossiers dans le Finder ou l’Explorateur de fichiers, passez à l’autre ordinateur et collez ; ils ne sont envoyés, chiffrés, qu’au moment du collage. Un Mac les reçoit en arrière-plan : vous pouvez donc passer à autre chose. Vous pouvez aussi les glisser au-delà du bord de l’écran, mais pas d’un ordinateur contrôlé à un autre. Sous Windows, la copie et le glissement de fichiers sont nouveaux et demandent davantage de tests, et Linux ne les prend pas encore en charge. <strong>Envoyer des fichiers</strong> et <strong>Recevoir des fichiers</strong> dans les Réglages les désactivent pour un ordinateur."
       }
     },
     "contact": "Votre question n’y est pas ? <a href=\"{issuesUrl}\">Ouvrez un ticket sur GitHub</a> ou écrivez à <a href=\"mailto:{email}\">{email}</a>."

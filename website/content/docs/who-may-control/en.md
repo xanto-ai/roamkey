@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about joining a host, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ The table describes the computer that would be controlled. In the messages, NAME
 
 ## Ask before joining a host
 
-The switch **Ask before joining a host** is in **Settings**, in the Incoming Connections group. Turn it on if a computer should never join a new host without your answer.
+The switch **Ask before joining a host** is in **Settings**, in the Incoming Connections group. Turn it on if a computer should never join a new host without your answer. Until you have answered, the computer is not shown in the window of that host.
 
 ![The switch Ask before joining a host in the Settings window, turned on](/media/window-ask-before.en.webp)
 

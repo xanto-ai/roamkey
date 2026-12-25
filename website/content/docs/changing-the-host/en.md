@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about changing the host, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ The old host tells the other computers over its encrypted connections, and only 
 
 ## Which computers count as allowed
 
-The computers that were already in the arrangement are treated as allowed on the new host. They do not show "Waiting for you to allow it", connect at once, and take their old cells.
+The computers that were already in the arrangement are treated as allowed on the new host. They do not show "Waiting to be added", connect at once, and take their old cells.
 
-Computers that appear after the handover are asked about as usual and need **Allow**. See [Add a computer](/docs/adding-a-computer/).
+Computers that appear after the handover wait to be added as usual, and you drag them in. See [Add a computer](/docs/adding-a-computer/).
 
 ## When the old host is offline
 
@@ -39,7 +39,7 @@ When the old host is offline, the button is disabled and reads "The host is offl
 
 ![The window of a controlled computer whose host is offline](/media/window-host-offline.en.webp)
 
-This is not a handover, so the other computers have to be allowed again on the new host.
+This is not a handover, so the other computers have to be added again on the new host.
 
 ## Other messages
 

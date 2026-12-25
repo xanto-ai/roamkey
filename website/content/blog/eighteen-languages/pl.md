@@ -37,7 +37,7 @@ Arabski jest wyświetlany od prawej do lewej. Kanwa układu nie jest odbijana lu
 
 Strony tego serwisu istnieją we wszystkich 18 językach, każda pod własnym adresem. Serwis sam nie przekierowuje Cię do innego języka. Jeśli otworzysz stronę angielską, a Twoja przeglądarka preferuje jeden z pozostałych języków, małe powiadomienie informuje, że strona jest dostępna w Twoim języku, i prowadzi do niej. Możesz zamknąć to powiadomienie, a przeglądarka to zapamięta. Menu języka u góry każdej strony pozwala przełączyć język w dowolnej chwili.
 
-Przetłumaczone artykuły mają używać tych samych słów co interfejs. Przycisk, który w angielskiej aplikacji nazywa się **Allow**, ma w polskim artykule nosić nazwę, jaką ma w polskiej aplikacji.
+Przetłumaczone artykuły mają używać tych samych słów co interfejs. Przycisk, który w angielskiej aplikacji nazywa się **Discover**, ma w polskim artykule nosić nazwę, jaką ma w polskiej aplikacji.
 
 ## Jak powstały tłumaczenia
 

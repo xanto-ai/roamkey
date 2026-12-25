@@ -37,7 +37,7 @@ Tiếng Ả Rập được hiển thị từ phải sang trái. Khung sắp xế
 
 Các trang của trang web này có đủ cả 18 ngôn ngữ, mỗi ngôn ngữ ở một địa chỉ riêng. Trang web không tự chuyển bạn sang ngôn ngữ khác. Nếu bạn mở một trang tiếng Anh và trình duyệt của bạn ưu tiên một trong các ngôn ngữ còn lại, một thông báo nhỏ cho biết trang này có sẵn bằng ngôn ngữ của bạn và dẫn liên kết tới đó. Bạn có thể đóng thông báo, và trình duyệt của bạn sẽ nhớ điều đó. Menu ngôn ngữ ở đầu mỗi trang chuyển được bất cứ lúc nào.
 
-Các bài viết đã dịch được viết sao cho dùng cùng từ ngữ với giao diện. Một nút có tên **Allow** trong ứng dụng tiếng Anh thì trong một bài viết tiếng Đức phải có tên mà nó có trong ứng dụng tiếng Đức.
+Các bài viết đã dịch được viết sao cho dùng cùng từ ngữ với giao diện. Một nút có tên **Discover** trong ứng dụng tiếng Anh thì trong một bài viết tiếng Đức phải có tên mà nó có trong ứng dụng tiếng Đức.
 
 ## Các bản dịch được tạo ra thế nào
 

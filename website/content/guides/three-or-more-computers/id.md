@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Jadikan satu komputer sebagai komputer utama dan klik **Izinkan** untuk setiap komputer lainnya. Setiap komputer menjadi ubin pada kisi di jendela komputer utama, dan Anda menyeret ubin hingga sesuai dengan meja Anda. Kursor menyeberang di mana pun dua ubin berbagi tepi, dan dapat melintasi beberapa komputer berturut-turut. Tidak ada batas jumlahnya.
+Jadikan satu komputer sebagai komputer utama dan seret setiap komputer lainnya ke susunan. Setiap komputer menjadi ubin pada kisi, dan Anda menempatkan ubin agar sesuai dengan meja Anda. Kursor menyeberang di mana pun dua ubin berbagi tepi, dan dapat melintasi beberapa komputer berturut-turut. Tidak ada batas jumlahnya.
 
 ## Menambahkan komputer
 
 1. Buka RoamKey di setiap komputer.
 2. Di komputer dengan keyboard dan mouse, klik **Jadikan ini komputer utama**.
-3. Yang lain muncul di bawah **Komputer baru ditemukan**. Klik **Izinkan** pada setiap yang Anda kenali.
+3. Yang lain muncul sebagai kartu di bawah **Komputer yang menunggu ditambahkan**. Seret setiap komputer yang Anda kenali ke susunan dan lepaskan di tempat yang sesuai dengan letaknya di meja Anda. Garis putus-putus menunjukkan tempat komputer akan mendarat; tempat ini juga bisa di antara dua komputer.
 
-Setiap komputer yang Anda izinkan mendapat sel kosong terdekat dari komputer utama. Yang pertama mendarat di kanan komputer utama, yang kedua di kiri, yang ketiga di bawah, dan yang keempat di atas. Yang berikutnya mengisi sudut, lalu lingkaran berikutnya. Jadi urutan Anda mengklik **Izinkan** menentukan tata letak awal, dan Anda dapat mengubahnya sesudahnya.
+Jika Anda memilih **Tambahkan** di menu sebuah kartu, komputer itu mendapat sel kosong terdekat dari komputer utama. Yang pertama ditambahkan dengan cara ini mendarat di kanan komputer utama, yang kedua di kiri, yang ketiga di bawah, dan yang keempat di atas. Yang berikutnya mengisi sudut, lalu lingkaran berikutnya. Anda dapat mengubah tata letaknya kapan saja.
 
 ![Susunan berkembang dari tiga komputer dalam satu baris menjadi lima, lalu sembilan di sekitar komputer utama, dan kursor mengunjungi semuanya lewat sisi yang mereka bagi bersama](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Komputer juga dapat berada di atas dan di bawah. Laptop yang berada di bawah mon
 ## Memindahkan ubin
 
 - Seret sebuah ubin lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Ini juga berlaku untuk ubin komputer utama.
-- Jatuhkan sebuah ubin di atas ubin lain, dan keduanya bertukar tempat.
+- Jatuhkan sebuah ubin di tengah ubin lain, dan keduanya bertukar tempat.
+- Jatuhkan sebuah ubin di antara dua ubin lain, di dekat tepi yang sama-sama mereka miliki, dan ubin itu masuk di antara keduanya. Ubin di satu sisi memberi tempat.
 - Atau pilih sebuah ubin lalu tekan tombol panah, atau buka menu pada ubin dan pilih **Pindahkan ke kiri**, **Pindahkan ke kanan**, **Pindahkan ke atas**, atau **Pindahkan ke bawah**. Jika tidak ada tempat kosong ke arah itu, RoamKey menampilkan "Tidak ada ruang di sisi itu".
 - Dengan banyak ubin, **Sesuaikan ke jendela** mengubah skala kanvas.
+
+![Sebuah ubin diseret ke antara dua komputer, dan ubin-ubin di satu sisi bergeser memberi tempat untuknya](/media/window-insert.en.webp)
 
 Susunan baru langsung berfungsi dan disimpan. Susunan tetap ada setelah dimulai ulang, dan setelah komputer offline lalu kembali.
 
@@ -82,7 +85,7 @@ File dapat disalin dan ditempel antara Mac dan komputer Windows dengan cara yang
 Untuk bekerja dari keyboard dan mouse komputer lain, klik **Ambil alih sebagai komputer utama** di jendela RoamKey-nya.
 
 - Susunan tetap. Semua komputer mempertahankan posisinya relatif satu sama lain.
-- Komputer lain mengikuti komputer utama yang baru dengan sendirinya, dan Anda tidak mengklik **Izinkan** lagi untuk mereka. Komputer dengan **Tanya sebelum bergabung dengan komputer utama** yang aktif bertanya lebih dulu, dan komputer yang Anda tekan **Putuskan** tidak ikut.
-- Jika komputer utama yang lama offline, tombol dinonaktifkan. Klik **Putuskan**, lalu **Jadikan ini komputer utama**. Ini awal yang baru, dan komputer lain harus diizinkan lagi.
+- Komputer lain mengikuti komputer utama yang baru dengan sendirinya, dan Anda tidak perlu menambahkannya lagi. Komputer dengan **Tanya sebelum bergabung dengan komputer utama** yang aktif bertanya lebih dulu, dan komputer yang Anda tekan **Putuskan** tidak ikut.
+- Jika komputer utama yang lama offline, tombol dinonaktifkan. Klik **Putuskan**, lalu **Jadikan ini komputer utama**. Ini awal yang baru, dan komputer lain harus ditambahkan lagi.
 
 Detail dan pesan yang mungkin Anda lihat ada di [Mengganti komputer utama](/docs/changing-the-host/).

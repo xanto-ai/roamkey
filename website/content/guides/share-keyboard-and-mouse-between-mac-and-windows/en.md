@@ -1,16 +1,16 @@
 ---
 title: How to share one keyboard and mouse between a Mac and a Windows PC
-description: Step by step, from the download to the first crossing. Install RoamKey on the Mac and the Windows PC, choose the host, click Allow and cross over.
+description: Step by step, from the download to the first crossing. Install RoamKey on the Mac and the Windows PC, choose the host, drag in the other one and cross over.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Install RoamKey on both computers and open it on both. On the one that has the keyboard and mouse, click **Make This the Host**. When the other computer appears, click **Allow**. Then push the pointer over the edge of the screen: it continues on the other computer, and the keyboard follows. RoamKey is free.
+Install RoamKey on both computers and open it on both. On the one that has the keyboard and mouse, click **Make This the Host**. When the other computer appears, drag it into the arrangement. Then push the pointer over the edge of the screen: it continues on the other computer, and the keyboard follows. RoamKey is free.
 
 ![The pointer moves from a Mac to a Windows computer, text is typed there on the same keyboard, and the pointer goes back](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Both computers now show the same small window: the name of the computer, its add
 
 The host is the computer with the keyboard and mouse. Either the Mac or the Windows PC can be the host. Click **Make This the Host** on that one. Its window grows and starts looking for nearby computers.
 
-## Step 4: Allow the other computer
+## Step 4: Drag the other computer in
 
-The other computer appears in the host window under **New computers found**. You do not type an address. Click **Allow**. The host connects to it and puts its tile on the canvas next to the tile of the host. From now on it connects by itself, and you are not asked again.
+The other computer appears in the host window as a card under **Computers waiting to be added**. You do not type an address. Drag the card into the arrangement above it and let go on the side of the host where that computer stands on your desk. The host connects to it and puts its tile there. From now on it connects by itself, and you are not asked again.
 
-![Clicking “Make This the Host”, then “Allow” on two computers that were found, which then appear as connected tiles](/media/setup.en.webp)
+![Clicking “Make This the Host”, then dragging the cards of two computers into the arrangement, where they become connected tiles](/media/setup.en.webp)
 
-Only allow computers you recognize. A computer you allow receives your keyboard and mouse input and shares the clipboard and files with the host.
+Only add computers you recognize. A computer you add receives your keyboard and mouse input and shares the clipboard and files with the host.
 
-## Step 5: Put the tile on the correct side
+## Step 5: Check the side
 
-The first computer you allow lands on the right of the host. If the other computer stands on the left of your desk, drag its tile to the left of the host tile and let go. A dashed outline shows where it will land. The change works at once and is saved.
+If the tile is not on the side where the other computer stands, drag it to the correct side of the host tile and let go. A dashed outline shows where it will land. The change works at once and is saved.
 
 ![Dragging a computer's tile to another side on the canvas; a dashed outline shows where it will land](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ If the pointer ever stays on the other computer, press the release shortcut. By 
 
 - **Command and Control.** If the Mac is the host, you can turn on **Use Command as Control** for the Windows PC. Command+C, V, A and Z then arrive on Windows as Ctrl+C, V, A and Z. The Control key keeps working as Control. On the tile of the Windows PC, open the menu and choose **Details…** to find the switch. It is off by default.
 - **An invisible pointer on Windows.** If no real mouse is connected to the Windows PC, the pointer is invisible there while another computer controls it. This is a known issue.
-- **Copy and paste.** Text you copy on one computer can be pasted on the other, up to 4 KiB per copy. See [Copy and paste between computers](/guides/copy-and-paste-between-computers/).
-- **Files.** Copy files in Finder and paste them in File Explorer with Ctrl+V, or the other way round with Command+V. Copying files to and from Windows is new and needs more testing. See [Copying files](/docs/copying-files/).
+- **Copy and paste.** Text you copy on one computer can be pasted on the other, up to 100 MiB per copy. Copying long text is new and has not been tested on Windows yet. See [Copy and paste between computers](/guides/copy-and-paste-between-computers/).
+- **Files.** Copy files in Finder and paste them in File Explorer with Ctrl+V, or the other way round with Command+V. The Mac receives them in the background, so you can carry on with something else. Copying files to and from Windows is new and needs more testing. See [Copying files](/docs/copying-files/).
 
 ## If the other computer does not appear
 

@@ -1,16 +1,16 @@
 ---
 title: Eine Tastatur und Maus zwischen einem Mac und einem Windows-PC teilen
-description: Schritt für Schritt vom Download bis zum ersten Wechsel. RoamKey auf Mac und Windows-PC installieren, den Hauptcomputer wählen, auf Erlauben klicken und hinüberwechseln.
+description: Schritt für Schritt vom Download bis zum ersten Wechsel. RoamKey auf Mac und Windows-PC installieren, den Hauptcomputer wählen, den anderen hineinziehen und hinüberwechseln.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Installieren Sie RoamKey auf beiden Computern und öffnen Sie es auf beiden. Klicken Sie auf dem Computer mit Tastatur und Maus auf **Als Hauptcomputer festlegen**. Wenn der andere Computer erscheint, klicken Sie auf **Erlauben**. Schieben Sie dann den Zeiger über den Bildschirmrand: Er setzt sich auf dem anderen Computer fort, und die Tastatur folgt. RoamKey ist kostenlos.
+Installieren Sie RoamKey auf beiden Computern und öffnen Sie es auf beiden. Klicken Sie auf dem Computer mit Tastatur und Maus auf **Als Hauptcomputer festlegen**. Wenn der andere Computer erscheint, ziehen Sie ihn in die Anordnung. Schieben Sie dann den Zeiger über den Bildschirmrand: Er setzt sich auf dem anderen Computer fort, und die Tastatur folgt. RoamKey ist kostenlos.
 
 ![Der Zeiger wechselt von einem Mac zu einem Windows-Computer, dort wird mit derselben Tastatur Text getippt, und der Zeiger geht zurück](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Beide Computer zeigen jetzt dasselbe kleine Fenster: den Namen des Computers, se
 
 Der Hauptcomputer ist der Computer mit Tastatur und Maus. Sowohl der Mac als auch der Windows-PC kann der Hauptcomputer sein. Klicken Sie auf diesem auf **Als Hauptcomputer festlegen**. Sein Fenster wächst und beginnt, nach Computern in der Nähe zu suchen.
 
-## Schritt 4: Den anderen Computer erlauben
+## Schritt 4: Den anderen Computer hineinziehen
 
-Der andere Computer erscheint im Fenster des Hauptcomputers unter **Neue Computer gefunden**. Sie geben keine Adresse ein. Klicken Sie auf **Erlauben**. Der Hauptcomputer verbindet sich mit ihm und legt seine Kachel auf der Anordnungsfläche neben der Kachel des Hauptcomputers ab. Von da an verbindet er sich von selbst, und Sie werden nicht mehr gefragt.
+Der andere Computer erscheint im Fenster des Hauptcomputers als Karte unter **Computer, die aufs Hinzufügen warten**. Sie geben keine Adresse ein. Ziehen Sie die Karte in die Anordnung darüber und lassen Sie sie auf der Seite des Hauptcomputers los, auf der dieser Computer auf Ihrem Schreibtisch steht. Der Hauptcomputer verbindet sich mit ihm und legt seine Kachel dort ab. Von da an verbindet er sich von selbst, und Sie werden nicht mehr gefragt.
 
-![Klick auf „Als Hauptcomputer festlegen“, dann auf „Erlauben“ bei zwei gefundenen Computern, die danach als verbundene Kacheln erscheinen](/media/setup.en.webp)
+![Klick auf „Als Hauptcomputer festlegen“, dann werden die Karten von zwei Computern in die Anordnung gezogen, wo sie zu verbundenen Kacheln werden](/media/setup.en.webp)
 
-Erlauben Sie nur Computer, die Sie kennen. Ein Computer, den Sie erlauben, erhält Ihre Tastatur- und Mauseingaben und teilt Zwischenablage und Dateien mit dem Hauptcomputer.
+Fügen Sie nur Computer hinzu, die Sie kennen. Ein Computer, den Sie hinzufügen, erhält Ihre Tastatur- und Mauseingaben und teilt Zwischenablage und Dateien mit dem Hauptcomputer.
 
-## Schritt 5: Die Kachel auf die richtige Seite legen
+## Schritt 5: Die Seite prüfen
 
-Der erste Computer, den Sie erlauben, landet rechts vom Hauptcomputer. Steht der andere Computer auf Ihrem Schreibtisch links, ziehen Sie seine Kachel links neben die Kachel des Hauptcomputers und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Die Änderung wirkt sofort und wird gespeichert.
+Liegt die Kachel nicht auf der Seite, auf der der andere Computer steht, ziehen Sie sie auf die richtige Seite der Kachel des Hauptcomputers und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Die Änderung wirkt sofort und wird gespeichert.
 
 ![Die Kachel eines Computers wird auf der Anordnungsfläche auf eine andere Seite gezogen; eine gestrichelte Umrandung zeigt, wo sie landet](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Bleibt der Zeiger einmal auf dem anderen Computer hängen, drücken Sie die Tast
 
 - **Command und Control.** Ist der Mac der Hauptcomputer, können Sie für den Windows-PC **Command als Control verwenden** aktivieren. Command+C, V, A und Z kommen dann unter Windows als Strg+C, V, A und Z an. Die Control-Taste funktioniert weiterhin als Control. Öffnen Sie auf der Kachel des Windows-PCs das Menü und wählen Sie **Einzelheiten…**, um den Schalter zu finden. Er ist standardmäßig aus.
 - **Ein unsichtbarer Zeiger unter Windows.** Ist am Windows-PC keine echte Maus angeschlossen, ist der Zeiger dort unsichtbar, solange ein anderer Computer ihn steuert. Das ist ein bekanntes Problem.
-- **Kopieren und Einfügen.** Text, den Sie auf einem Computer kopieren, lässt sich auf dem anderen einfügen, bis zu 4 KiB pro Kopiervorgang. Siehe [Zwischen Computern kopieren und einfügen](/guides/copy-and-paste-between-computers/).
-- **Dateien.** Kopieren Sie Dateien im Finder und fügen Sie sie im Datei-Explorer mit Strg+V ein, oder umgekehrt mit Command+V. Das Kopieren von Dateien von und zu Windows ist neu und braucht mehr Tests. Siehe [Dateien kopieren](/docs/copying-files/).
+- **Kopieren und Einfügen.** Text, den Sie auf einem Computer kopieren, lässt sich auf dem anderen einfügen, bis zu 100 MiB pro Kopiervorgang. Das Kopieren langer Texte ist neu und wurde unter Windows noch nicht getestet. Siehe [Zwischen Computern kopieren und einfügen](/guides/copy-and-paste-between-computers/).
+- **Dateien.** Kopieren Sie Dateien im Finder und fügen Sie sie im Datei-Explorer mit Strg+V ein, oder umgekehrt mit Command+V. Der Mac empfängt sie im Hintergrund, sodass Sie mit etwas anderem weitermachen können. Das Kopieren von Dateien von und zu Windows ist neu und braucht mehr Tests. Siehe [Dateien kopieren](/docs/copying-files/).
 
 ## Wenn der andere Computer nicht erscheint
 

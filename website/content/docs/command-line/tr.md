@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Komut satırıyla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 
 ## Pencereyi açma
 
-Varsayılan olarak `roamkey` komutunu çalıştırdığınızda GTK arayüzü açılır. Buradan sonraki adımlar [RoamKey nasıl kurulur](/docs/getting-started/) sayfasındadır: RoamKey’i her bilgisayarda açın, klavye ve farenin bağlı olduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine basın ve **Yeni bilgisayarlar bulundu** bölümünde tanıdığınız her bilgisayarda **İzin ver** düğmesine basın.
+Varsayılan olarak `roamkey` komutunu çalıştırdığınızda GTK arayüzü açılır. Buradan sonraki adımlar [RoamKey nasıl kurulur](/docs/getting-started/) sayfasındadır: RoamKey’i her bilgisayarda açın, klavye ve farenin bağlı olduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine basın ve tanıdığınız her bilgisayarı **Eklenmeyi bekleyen bilgisayarlar** bölümünden yerleşime sürükleyin.
 
 Bulma bir bilgisayarı bulamazsa onu **Ayarlar**’dan IP adresiyle ekleyin; bkz. [Bilgisayar ekleyin](/docs/adding-a-computer/#add-a-computer-by-ip-address). Yetkili parmak izleri yapılandırma dosyasında tutulabilir; bkz. [Yapılandırma dosyası](/docs/configuration/).
 
@@ -37,9 +37,9 @@ Belirli bir komutun nasıl kullanılacağı hakkında bilgi için:
 roamkey cli <cmd> help
 ```
 
-**İzin ver** ve **Yoksay** için komut satırında bir karşılık yoktur; yeni bir bilgisayara ana bilgisayar penceresinde izin verilir.
+Yeni bir bilgisayarı ekleme veya dışarıda bırakma için komut satırında bir karşılık yoktur; bu, ana bilgisayar penceresinde yapılır.
 
-0.19.0 sürümünün bilinen bir sınırı: Windows’ta `roamkey cli` ile gönderilen bir komut kaybolabilir.
+Bilinen bir sınır: Windows’ta `roamkey cli` ile gönderilen bir komut kaybolabilir.
 
 ## Arka plan modu
 
@@ -59,13 +59,13 @@ Yalnızca `roamkey daemon` çalışırken Windows bildirimleri gösterilmez; ç�
 
 ## Güvenlik duvarı ve bağlantı noktaları
 
-Bir bilgisayar hâlâ görünmüyorsa UDP `4252` numaralı bağlantı noktasının (veya seçtiğiniz bağlantı noktasının) güvenlik duvarınızda açık olduğundan emin olun. Bilgisayarlar arasında dosya kopyalamak için aynı bağlantı noktası numarasının TCP için de açık olması gerekir. Otomatik bulma ayrıca çoklu yayının (mDNS) yerel ağdan geçmesini gerektirir.
+Bir bilgisayar hâlâ görünmüyorsa UDP `4252` numaralı bağlantı noktasının (veya seçtiğiniz bağlantı noktasının) güvenlik duvarınızda açık olduğundan emin olun. Bilgisayarlar arasında dosya ve uzun metin kopyalamak için aynı bağlantı noktası numarasının TCP için de açık olması gerekir. Otomatik bulma ayrıca çoklu yayının (mDNS) yerel ağdan geçmesini gerektirir.
 
-Windows’ta RoamKey güvenlik duvarı kuralını kendisi ekler; bkz. [RoamKey’i kurun](/docs/installation/#windows). Linux’ta `roamkey firewall`, algıladığı güvenlik duvarı için bir kural ekler.
+Windows’ta RoamKey güvenlik duvarı kuralını kendisi ekler; bkz. [RoamKey’i kurun](/docs/installation/#windows). Linux’ta `sudo roamkey firewall` komutunu çalıştırın. ufw veya firewalld varsa kuralı kendisi ekler; nftables veya iptables varsa yalnızca komutu yazdırır ve onu siz çalıştırırsınız. Yalnızca UDP’yi açar. Uzun metin için aynı bağlantı noktası numarasına TCP üzerinden de kendiniz izin verin.
 
 ## Systemd hizmeti
 
-RoamKey’i grafik oturumuyla birlikte kendiliğinden başlatmak için kaynaktaki [systemd hizmet dosyasını](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service) kullanın. Dosyayı `~/.config/systemd/user/` dizinine kopyalayın ve hizmeti etkinleştirin:
+RoamKey’i grafik oturumuyla birlikte kendiliğinden başlatmak için kaynaktaki [systemd hizmet dosyasını](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) kullanın. Dosyayı `~/.config/systemd/user/` dizinine kopyalayın ve hizmeti etkinleştirin:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

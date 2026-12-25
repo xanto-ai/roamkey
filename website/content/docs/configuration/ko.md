@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 설정 파일을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -80,7 +80,7 @@ file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
 # when true: clipboard and file sharing with this computer is open. Set when
-# you press Allow, or, on a connection created before Allow existed, once the
+# you add the computer, or, on a connection created before adding existed, once the
 # pointer has entered this computer. While it is absent on such an older
 # connection, nothing is shared. Connections you add by hand have no such key
 # and are never held back.
@@ -91,7 +91,7 @@ file_receive = true
 
 ![config.toml의 position은 PC가 메인 PC의 어느 쪽에 있는지를 나타냅니다. right 대신 left로 쓰면 타일이 반대쪽에 놓입니다](/media/config-file.webp)
 
-`release_bind`의 키 기호는 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs)에 있는 이름을 따릅니다. 이 이름은 바뀔 수 있습니다.
+`release_bind`의 키 기호는 [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs)에 있는 이름을 따릅니다. 이 이름은 바뀔 수 있습니다.
 
 ## RoamKey가 직접 기록하는 키
 
@@ -102,7 +102,7 @@ RoamKey는 메인 PC와 참여 기능을 사용하면 몇 가지 키도 스스�
 - 최상위: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved`, 그리고 `[arrangement]` 테이블.
 - RoamKey가 만든 연결: `fingerprint`, `managed`, `entered`, `cell`.
 
-보통은 이 키를 직접 쓰지 않습니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md#roles-and-joining-configuration-keys)에 설명되어 있습니다.
+보통은 이 키를 직접 쓰지 않습니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys)에 설명되어 있습니다.
 
 ## 공유 기본값
 

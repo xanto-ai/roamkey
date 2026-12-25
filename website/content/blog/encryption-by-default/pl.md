@@ -14,7 +14,7 @@ Program do współdzielenia klawiatury przenosi z jednego komputera na drugi wsz
 ## Co jest szyfrowane
 
 - **Dane z klawiatury i myszy** płyną przez DTLS. RoamKey używa implementacji DTLS z [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
-- **Pliki** płyną przez TLS.
+- **Pliki** płyną przez TLS. Tekst ze schowka korzysta z tego samego połączenia co klawiatura i mysz albo, gdy jest długi, z tego samego co pliki.
 - **Tapeta na kafelku.** Komputer główny pobiera zmniejszoną kopię tapety każdego komputera przez zaszyfrowane połączenie i tylko z komputera, z którym jest połączony.
 
 Każdy komputer ma własny certyfikat, a odcisk certyfikatu to sposób, w jaki komputery się rozpoznają.
@@ -33,9 +33,9 @@ Ogłoszenie zawiera nazwę i adresy komputera, jego system i rolę, odcisk jego 
 
 RoamKey konfiguruje się sam, bez wpisywania adresów. Dwie zasady ograniczają to, na co to pozwala.
 
-**Komputer główny nie łączy się z nowym komputerem sam.** Komputer, który ogłasza, że należy do Twojego komputera głównego, jest tylko wymieniony w sekcji **Znaleziono nowe komputery**. Dopóki nie klikniesz **Zezwól**, komputer główny nie łączy się z nim, nie wysyła mu danych z klawiatury i myszy, tekstu ze schowka ani powiadomień o plikach i nie pozwala mu zmieniać schowka komputera głównego.
+**Komputer główny nie łączy się z nowym komputerem sam.** Komputer, który ogłasza, że należy do Twojego komputera głównego, jest tylko pokazywany jako karta w sekcji **Komputery czekające na dodanie**. Dopóki nie przeciągniesz go do układu, komputer główny nie łączy się z nim, nie wysyła mu danych z klawiatury i myszy, tekstu ze schowka ani powiadomień o plikach i nie pozwala mu zmieniać schowka komputera głównego.
 
-![Okno komputera głównego z jednym połączonym komputerem i dwoma nowymi na liście poniżej, każdy z przyciskami „Ignoruj” i „Zezwól”](/media/window-allow.en.webp)
+![Okno komputera głównego z jednym połączonym komputerem na planszy i kartami dwóch nowych poniżej, czekających na dodanie](/media/window-allow.en.webp)
 
 **Sterowany komputer dołącza sam tylko w jednym przypadku.** Nigdy nie dołączył do żadnego komputera głównego i od uruchomienia RoamKey widział dokładnie jeden komputer główny. We wszystkich innych przypadkach pyta Cię albo nic nie robi. Komputer, który już należy do komputera głównego, nigdy nie pozwala, by sterował nim inny komputer główny, bez Twojej odpowiedzi na tym komputerze. Zmiana komputera głównego jest obsługiwana osobno: stary komputer główny ogłasza ją przez swoje zaszyfrowane połączenie, tylko komputerom, które do niego należą, a sterowany komputer idzie tylko za takim nowym komputerem głównym, który jest w zapisanym przez niego układzie.
 
@@ -43,17 +43,17 @@ Gdy komputer główny łączy się z komputerem, który do niego dołączył, sp
 
 ## Przed czym nie chroni
 
-- **Kliknięcie Zezwól na niewłaściwym komputerze.** Nazwa i adres w pytaniu mogą być sfałszowane. Odcisku sfałszować się nie da, ale pytanie go nie pokazuje. Po **Zezwól** ten komputer od razu dostaje dane z Twojej klawiatury i myszy oraz współdzieli schowek i pliki, a może też zostawić Twój wskaźnik uwięziony u siebie, dopóki nie naciśniesz skrótu zwalniania albo nie odepchniesz wskaźnika z powrotem.
+- **Dodanie niewłaściwego komputera.** Nazwa i adres na karcie mogą być sfałszowane. Odcisku sfałszować się nie da, ale karta go nie pokazuje. Gdy dodasz ten komputer, od razu dostaje on dane z Twojej klawiatury i myszy oraz współdzieli schowek i pliki, a może też zostawić Twój wskaźnik uwięziony u siebie, dopóki nie naciśniesz skrótu zwalniania albo nie odepchniesz wskaźnika z powrotem.
 - **Fałszywy komputer główny, który pojawi się pierwszy.** Komputer, który nigdy nie dołączył do żadnego komputera głównego, dołącza do jedynego, jaki widzi. Jeśli komputer główny atakującego pojawi się przed Twoim albo Twój nie będzie mógł się pojawić, komputer dołączy do komputera atakującego. Gdy widzi dwa lub więcej komputerów głównych, zapyta, ale chroni to tylko wtedy, gdy zauważysz to pytanie.
-- **Zakłócenia w sieci, której nie ufasz.** Urządzenie może sprawić, że komputer będzie wyglądał na offline, albo zapełnić sekcję **Znaleziono nowe komputery** pytaniami. To odmowa usługi, a nie przejęcie kontroli. Kontrole w RoamKey zmniejszają szkody; nie sprawiają, że taka sieć jest bezpieczna.
-- **Komputery dodane po adresie IP.** Takie połączenie nie ma zapisanego odcisku, więc komputer główny nie sprawdza, który komputer odpowiada, i nie pokazuje dla niego pytania **Zezwól**.
+- **Zakłócenia w sieci, której nie ufasz.** Urządzenie może sprawić, że komputer będzie wyglądał na offline, albo zapełnić sekcję **Komputery czekające na dodanie** kartami. To odmowa usługi, a nie przejęcie kontroli. Kontrole w RoamKey zmniejszają szkody; nie sprawiają, że taka sieć jest bezpieczna.
+- **Komputery dodane po adresie IP.** Takie połączenie nie ma zapisanego odcisku, więc komputer główny nie sprawdza, który komputer odpowiada, i łączy się, nie czekając, aż dodasz ten komputer.
 - **Ataki czasowe.** Obecnie nie ma zabezpieczeń przed atakami z kanałów bocznych opartymi na pomiarze czasu.
 
 ## Co możesz zrobić
 
 - Używaj RoamKey tylko w sieci, której ufasz.
-- Zezwalaj tylko komputerom, które rozpoznajesz. Jeśli nie masz pewności, kliknij **Ignoruj**.
+- Dodawaj tylko komputery, które rozpoznajesz. Jeśli nie masz pewności, zamknij kartę (**Nie dodawaj**).
 - Na komputerze, który nigdy nie powinien sam dołączać do komputera głównego, włącz w Ustawieniach, w sekcji Połączenia przychodzące, opcję **Pytaj przed dołączeniem do komputera głównego**. Wtedy aplikacja najpierw pyta o każdy nowy komputer główny.
-- Jeśli omyłkowo zezwolono komputerowi, usuń go w Ustawieniach, w sekcji Połączenia wychodzące. Usunięcie nie jest trwałe: jeśli to urządzenie nadal ogłasza, że należy do Ciebie, po następnym **Wyszukaj** lub restarcie pojawi się ponownie w sekcji **Znaleziono nowe komputery** i trzeba mu znów zezwolić. Na sterowanym komputerze usunięcie komputera głównego z listy autoryzowanych komputerów od razu zamyka jego połączenie.
+- Jeśli omyłkowo dodano komputer, usuń go w Ustawieniach, w sekcji Połączenia wychodzące. Usunięcie nie jest trwałe: jeśli to urządzenie nadal ogłasza, że należy do Ciebie, pojawi się ponownie w sekcji **Komputery czekające na dodanie**, gdy naciśniesz **Wyszukaj** lub znów ustawisz ten komputer jako główny, i trzeba je dodać ponownie. Restart go nie przywraca. Na sterowanym komputerze usunięcie komputera głównego z listy autoryzowanych komputerów od razu zamyka jego połączenie.
 
 Pełne zasady są w dokumentacji: [Szyfrowanie](/docs/encryption/) i [Kto może sterować komputerem](/docs/who-may-control/). Krótkie odpowiedzi na częste pytania są w [FAQ](/faq/).

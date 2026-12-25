@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về đồng bộ bảng nhớ tạm, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Sao chép văn bản trên một máy tính rồi dán trên máy khác: RoamKey đồng bộ bảng nhớ tạm theo cả hai chiều giữa các máy tính đã kết nối. Nó áp dụng cho văn bản thuần tối đa 4 KiB mỗi lần sao chép, và trên macOS và Windows còn cho cả tệp và thư mục. Các kết nối mới được bật sẵn, và mỗi chiều có thể được tắt riêng cho từng cặp máy tính.
+Sao chép văn bản trên một máy tính rồi dán trên máy khác: RoamKey đồng bộ bảng nhớ tạm theo cả hai chiều giữa các máy tính đã kết nối. Nó áp dụng cho văn bản thuần tối đa 100 MiB mỗi lần sao chép, và trên macOS và Windows còn cho cả tệp và thư mục. Các kết nối mới được bật sẵn, và mỗi chiều có thể được tắt riêng cho từng cặp máy tính.
 
 ![Văn bản sao chép trên một chiếc Mac được dán vào một cửa sổ trên máy tính Windows](/media/clipboard.en.webp)
 
 ## Những gì được đồng bộ
 
-- **Văn bản** trên macOS, Windows và Linux.
+- **Văn bản** trên macOS, Windows và Linux. Nó được gửi ngay khi bạn sao chép.
 - **Tệp và thư mục** trên macOS và Windows. Chúng chỉ được gửi khi bạn dán; xem [Sao chép và kéo tệp](/docs/copying-files/).
 
-Văn bản trong bảng nhớ tạm cũng đến được các máy tính không nằm cạnh máy tính chính trong phần sắp xếp. Một máy tính đang chờ bạn bấm **Cho phép** không nhận được gì; xem [Thêm một máy tính](/docs/adding-a-computer/).
+Văn bản trong bảng nhớ tạm cũng đến được các máy tính không nằm cạnh máy tính chính trong phần sắp xếp. Một máy tính vẫn đang chờ được thêm thì không nhận được gì; xem [Thêm một máy tính](/docs/adding-a-computer/).
 
 ## Mỗi chiều một công tắc
 
@@ -95,10 +95,29 @@ Ngoài danh sách của bạn, RoamKey trên macOS bỏ qua nội dung bảng nh
 
 Mỗi lần sao chép mà RoamKey gửi đều mang dấu vân tay chứng chỉ của máy tính nơi nó bắt nguồn. RoamKey nhớ nguồn gốc và nội dung của mỗi lần sao chép trong 1 giây và không chuyển tiếp lại chính nó. Vì vậy với ba máy tính trở lên, một lần sao chép không quay về nơi nó bắt đầu: từ A sang B sang C không quay lại A.
 
+## Văn bản dài
+
+Việc sao chép văn bản dài còn mới. Đến nay nó chỉ được kiểm tra trên macOS, chưa được kiểm tra trên Windows hay Linux.
+
+Văn bản ngắn đi cùng với thông báo về lần sao chép. Văn bản dài hơn vài kilobyte được máy tính kia lấy về ngay, qua chính kết nối TCP được mã hóa mà tệp sử dụng. Điều này hoạt động với các điều kiện sau:
+
+- **Cả hai máy tính đều cần phiên bản hỗ trợ văn bản dài.** Máy tính chạy phiên bản cũ hơn vẫn nhận được văn bản ngắn.
+- **Phải tới được cổng TCP.** Nó có cùng số với cổng UDP cho thao tác nhập, mặc định là `4252`; xem [Tường lửa và cổng](/docs/command-line/#firewall-and-ports).
+- **Chỉ các công tắc bảng nhớ tạm có tác dụng.** Văn bản dài tuân theo `clipboard_send` và `clipboard_receive`, không theo các công tắc cho tệp.
+
+Một thông báo cho bạn biết khi văn bản vượt quá giới hạn, khi một máy tính đã kết nối chạy phiên bản quá cũ so với văn bản dài, và khi một văn bản dài không tới nơi. Trong lúc một lượt truyền chậm đang chạy, một thông báo cho biết văn bản đang được nhận, và thông báo tiếp theo cho biết bạn có thể dán nó. Trên Windows và Linux, các thông báo này cần tiến trình cửa sổ RoamKey đang chạy; nếu chỉ có dịch vụ nền chạy thì chúng không hiện, và nhật ký chỉ ghi rằng một thông báo đã không được hiện, không kèm nội dung của nó.
+
+Trên Linux, văn bản dài còn có một số giới hạn riêng:
+
+- Bảng nhớ tạm được đọc toàn bộ hai lần mỗi giây trong khi nó chứa văn bản dài, vì Linux không có cách ít tốn kém nào để nhận ra thay đổi.
+- Sao chép lại cùng một văn bản dài sẽ không gửi lại nó. Hãy sao chép thứ khác xen vào giữa.
+- Danh sách loại trừ được kiểm tra sau khi văn bản đã được đọc, nên đừng chuyển khỏi một ứng dụng trong danh sách ngay sau khi sao chép văn bản dài.
+- Dưới X11, một số chương trình có thể không dán được văn bản rất dài. Điều quyết định là kích thước yêu cầu tối đa của máy chủ X, thường vào khoảng 16 MiB.
+
 ## Giới hạn
 
 - **Chỉ văn bản và tệp**, và tệp chỉ trên macOS và Windows. Hình ảnh và văn bản có định dạng (RTF, HTML) không được đồng bộ, bảng nhớ tạm chứa nhiều định dạng cùng lúc cũng vậy.
-- **Văn bản tối đa 4 KiB mỗi lần sao chép.** Văn bản dài hơn không được gửi. Bảng nhớ tạm của máy tính nơi bạn sao chép không bị ảnh hưởng.
+- **Văn bản tối đa 100 MiB mỗi lần sao chép.** Văn bản dài hơn không được gửi, và một thông báo cho biết điều đó. Bảng nhớ tạm của máy tính nơi bạn sao chép không bị ảnh hưởng.
 - **Chỉ UTF-8.** Các chuỗi byte không hợp lệ bị từ chối.
 - **Các lần sao chép rất nhanh có thể bị tính là một.** RoamKey nhận ra thay đổi bằng cách kiểm tra bảng nhớ tạm theo từng khoảng thời gian, vì macOS không có sự kiện gốc cho việc này. Hai lần sao chép liên tiếp rất nhanh, trong cùng một lần kiểm tra, có thể bị gộp lại.
-- **Kết nối từ phiên bản trước.** Một kết nối mà máy tính chính tự tạo ở phiên bản trước khi có **Cho phép** sẽ không nhận văn bản bảng nhớ tạm cho đến khi con trỏ đã di chuyển sang máy tính đó một lần. Xem [RoamKey mã hóa kết nối như thế nào](/docs/encryption/#connections-from-earlier-versions).
+- **Kết nối từ phiên bản trước.** Một kết nối mà máy tính chính tự tạo ở phiên bản chưa hỏi về máy tính mới sẽ không nhận văn bản bảng nhớ tạm cho đến khi con trỏ đã di chuyển sang máy tính đó một lần. Xem [RoamKey mã hóa kết nối như thế nào](/docs/encryption/#connections-from-earlier-versions).

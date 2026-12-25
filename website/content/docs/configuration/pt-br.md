@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre o arquivo de configuração, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -80,7 +80,7 @@ file_send = true
 file_receive = true
 # Written by RoamKey only on connections it created itself, and only
 # when true: clipboard and file sharing with this computer is open. Set when
-# you press Allow, or, on a connection created before Allow existed, once the
+# you add the computer, or, on a connection created before adding existed, once the
 # pointer has entered this computer. While it is absent on such an older
 # connection, nothing is shared. Connections you add by hand have no such key
 # and are never held back.
@@ -91,7 +91,7 @@ file_receive = true
 
 ![Em config.toml, position indica de que lado do computador principal um computador está: com left em vez de right, o bloco dele fica do outro lado](/media/config-file.webp)
 
-Os símbolos de tecla em `release_bind` têm os nomes usados em [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.0/input-event/src/scancode.rs). Esses nomes estão sujeitos a mudança.
+Os símbolos de tecla em `release_bind` têm os nomes usados em [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). Esses nomes estão sujeitos a mudança.
 
 ## Chaves que o próprio RoamKey grava
 
@@ -102,7 +102,7 @@ O RoamKey também grava algumas chaves por conta própria depois que você usa o
 - no nível superior: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` e a tabela `[arrangement]`;
 - nas conexões que ele criou: `fingerprint`, `managed`, `entered` e `cell`.
 
-Normalmente você não as escreve à mão. Elas estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md#roles-and-joining-configuration-keys).
+Normalmente você não as escreve à mão. Elas estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
 
 ## Padrões de compartilhamento
 

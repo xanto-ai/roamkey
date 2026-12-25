@@ -19,7 +19,7 @@ Each name leads to a page with the full comparison.
 
 | Program | Price and license | Operating systems | Account or special hardware | Clipboard and files | Encryption | Setup | Maintenance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Free; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; under X11 controlled only) | No account | Text up to 4 KiB per copy; files on macOS and Windows; no images | Always on | Found automatically, then **Allow** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Free; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; under X11 controlled only) | No account | Text up to 100 MiB per copy; files on macOS and Windows; no images | Always on | Found automatically, then dragged into place | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Paid, by product and tier; Synergy 3 from $49 to $69, paid once, in US dollars as shown on 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Personal license activated when the program first starts[^spurchase]; no activation in Synergy 4 Dragon during early access[^sfeatures] | Text and images; file transfer only in Synergy 4 Dragon Plus and Max[^sfeatures] | TLS depends on the tier; not in Synergy 1 Basic and Synergy 3 Lite[^sfeatures] | Automatic discovery in Synergy 3 and Synergy 4 Dragon; an IP address in Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Free; GPL-2.0 with an OpenSSL exception[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Not verified | Clipboard sharing[^dreadme]; files: Not verified | TLS, on by default[^dreadme] | Address of the server entered on the client[^dconfig]; no automatic discovery[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Free; GNU GPL version 2 with an OpenSSL exemption[^illicense] | Windows 10 and 11, macOS 10.12 and newer, Linux, FreeBSD, OpenBSD[^ilreadme] | Not verified | Clipboard sharing, not on Linux with Wayland[^ilreadme] | Not verified | Screens dragged onto a grid; address of the server on the client[^ilreadme] | Repository archived on Jul 26, 2026[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Prices were read from a network in the United States and can differ in other reg
 RoamKey does not fit every desk, and it is better to know that before installing it.
 
 - There is no version for phones or tablets.
-- Images and rich text are not synced, and clipboard text stops at 4 KiB per copy.
+- Images and rich text are not synced; the clipboard carries plain text and files.
 - Under X11, a Linux computer can be controlled but cannot be the host.
 - There is no Linux package and no installer for Intel Macs yet; both build from source.
 - Copying files is not supported on Linux yet, and on Windows it is new and needs more testing.
@@ -59,7 +59,7 @@ RoamKey does not fit every desk, and it is better to know that before installing
 
 [OS support](/docs/os-support/) has the complete list. If the idea itself is new to you, start with [What is a software KVM?](/guides/what-is-a-software-kvm/). To try RoamKey, go to the [download page](/download/).
 
-[^rk]: RoamKey README for version 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Synergy website, purchase page, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Synergy website, features by product and tier, <https://symless.com/synergy/features>.
 [^sdownload]: Synergy website, download page, <https://symless.com/synergy/download>.

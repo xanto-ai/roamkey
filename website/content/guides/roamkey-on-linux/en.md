@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this guide next to the RoamKey logo
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ The program ends up in `~/.cargo/bin`. The package names for Debian and Ubuntu, 
 ## After the build
 
 - **Start it.** Run `roamkey`. The window opens, and the steps are the same as on the other systems: see [Getting started](/docs/getting-started/).
-- **Firewall.** Run `roamkey firewall`. It adds a rule for the firewall it detects. RoamKey uses UDP port 4252 unless you chose another one.
+- **Firewall.** RoamKey uses UDP port 4252 unless you chose another one, and the same port number over TCP for long text. Run `sudo roamkey firewall`. With ufw or firewalld it adds the rule itself; with nftables or iptables it only prints the command, and you run it yourself. It opens UDP only. For long text, also allow the same port number over TCP yourself.
 - **Start at login.** RoamKey registers itself to start when you sign in, with a file in `~/.config/autostart/`. A copy that runs from the `target` directory of a source checkout is never registered.
 - **Without a window.** `roamkey daemon` runs RoamKey in the background, for example as a systemd user service. See [Command line](/docs/command-line/).
 - **Settings and logs.** The configuration file is `~/.config/roamkey/config.toml`, and the log is in `~/.local/state/roamkey/`. See [Configuration](/docs/configuration/).
@@ -68,6 +68,7 @@ The program ends up in `~/.cargo/bin`. The package names for Debian and Ubuntu, 
 ## What does not work yet
 
 - **Files.** A Linux computer does not take part in copying or dragging files. Keyboard, mouse and clipboard text work as usual. In the settings of the other computers, **Send files** and **Receive files** cannot be used for a Linux computer: they are greyed out.
+- **Long text, not tested yet.** Copying text longer than a few kilobytes is new and has not been tested on Linux yet. It also has some limits that apply only to Linux. They are listed in [Clipboard sync](/docs/clipboard-sync/#long-text).
 - **Being the host under X11.** See above.
 - **A package.** There is no Linux package yet, and RoamKey does not update itself. To upgrade, quit RoamKey, build the new version and install it over the old one. Use the same version on all computers.
 - **Some texts in your language.** The desktop entry exists in English, German and Simplified Chinese only.

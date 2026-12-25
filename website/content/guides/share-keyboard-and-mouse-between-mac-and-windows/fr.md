@@ -1,16 +1,16 @@
 ---
 title: Comment partager un clavier et une souris entre un Mac et un PC Windows
-description: Pas à pas, du téléchargement au premier passage. Installez RoamKey sur le Mac et le PC Windows, choisissez l’ordinateur principal, cliquez sur Autoriser et passez de l’un à l’autre.
+description: Pas à pas, du téléchargement au premier passage. Installez RoamKey sur le Mac et le PC Windows, choisissez l’ordinateur principal, faites glisser l’autre dans la disposition et passez dessus.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de ce guide à côté du logo RoamKey
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Installez RoamKey sur les deux ordinateurs et ouvrez-le sur les deux. Sur celui qui a le clavier et la souris, cliquez sur **Devenir l’ordinateur principal**. Quand l’autre ordinateur apparaît, cliquez sur **Autoriser**. Poussez ensuite le pointeur au-delà du bord de l’écran : il continue sur l’autre ordinateur, et le clavier suit. RoamKey est gratuit.
+Installez RoamKey sur les deux ordinateurs et ouvrez-le sur les deux. Sur celui qui a le clavier et la souris, cliquez sur **Devenir l’ordinateur principal**. Quand l’autre ordinateur apparaît, faites-le glisser dans la disposition. Poussez ensuite le pointeur au-delà du bord de l’écran : il continue sur l’autre ordinateur, et le clavier suit. RoamKey est gratuit.
 
 ![Le pointeur passe d’un Mac à un ordinateur Windows, du texte y est saisi avec le même clavier, puis le pointeur revient](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Les deux ordinateurs affichent maintenant la même petite fenêtre : le nom de 
 
 L’ordinateur principal est celui qui a le clavier et la souris. Le Mac comme le PC Windows peut l’être. Cliquez sur **Devenir l’ordinateur principal** sur celui-là. Sa fenêtre s’agrandit et commence à chercher des ordinateurs à proximité.
 
-## Étape 4 : autoriser l’autre ordinateur
+## Étape 4 : faire glisser l’autre ordinateur dans la disposition
 
-L’autre ordinateur apparaît dans la fenêtre de l’ordinateur principal sous **Nouveaux ordinateurs trouvés**. Vous ne saisissez aucune adresse. Cliquez sur **Autoriser**. L’ordinateur principal s’y connecte et place sa vignette dans la zone de disposition à côté de la vignette de l’ordinateur principal. Ensuite, il se connecte tout seul et on ne vous redemande rien.
+L’autre ordinateur apparaît dans la fenêtre de l’ordinateur principal sous forme de carte, sous **Ordinateurs en attente d’ajout**. Vous ne saisissez aucune adresse. Faites glisser la carte dans la disposition au-dessus et relâchez du côté de l’ordinateur principal où cet ordinateur se trouve sur votre bureau. L’ordinateur principal s’y connecte et place sa vignette à cet endroit. Ensuite, il se connecte tout seul et on ne vous redemande rien.
 
-![Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
+![Clic sur « Devenir l’ordinateur principal », puis glissement des cartes de deux ordinateurs dans la disposition, où elles deviennent des vignettes connectées](/media/setup.en.webp)
 
-N’autorisez que des ordinateurs que vous reconnaissez. Un ordinateur que vous autorisez reçoit votre saisie du clavier et de la souris et partage le presse-papiers et les fichiers avec l’ordinateur principal.
+N’ajoutez que des ordinateurs que vous reconnaissez. Un ordinateur que vous ajoutez reçoit votre saisie du clavier et de la souris et partage le presse-papiers et les fichiers avec l’ordinateur principal.
 
-## Étape 5 : placer la vignette du bon côté
+## Étape 5 : vérifier le côté
 
-Le premier ordinateur que vous autorisez se place à droite de l’ordinateur principal. Si l’autre ordinateur se trouve à gauche sur votre bureau, faites glisser sa vignette à gauche de celle de l’ordinateur principal et relâchez. Un contour en pointillés montre où elle se placera. Le changement agit aussitôt et est enregistré.
+Si la vignette n’est pas du côté où se trouve l’autre ordinateur, faites-la glisser du bon côté de la vignette de l’ordinateur principal et relâchez. Un contour en pointillés montre où elle se placera. Le changement agit aussitôt et est enregistré.
 
 ![Glissement de la vignette d’un ordinateur vers un autre côté de la zone de disposition ; un contour en pointillés montre où elle se placera](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Si le pointeur reste un jour sur l’autre ordinateur, appuyez sur le raccourci 
 
 - **Commande et Contrôle.** Si le Mac est l’ordinateur principal, vous pouvez activer **Utiliser Commande comme Contrôle** pour le PC Windows. Commande+C, V, A et Z arrivent alors sous Windows comme Ctrl+C, V, A et Z. La touche Contrôle continue de fonctionner comme Contrôle. Sur la vignette du PC Windows, ouvrez le menu et choisissez **Détails…** pour trouver l’interrupteur. Il est désactivé par défaut.
 - **Un pointeur invisible sous Windows.** Si aucune vraie souris n’est branchée au PC Windows, le pointeur y est invisible tant qu’un autre ordinateur le contrôle. C’est un problème connu.
-- **Copier-coller.** Le texte que vous copiez sur un ordinateur peut être collé sur l’autre, jusqu’à 4 Kio par copie. Voir [Copier-coller entre ordinateurs](/guides/copy-and-paste-between-computers/).
-- **Fichiers.** Copiez des fichiers dans le Finder et collez-les dans l’Explorateur de fichiers avec Ctrl+V, ou dans l’autre sens avec Commande+V. Copier des fichiers depuis et vers Windows est nouveau et demande davantage de tests. Voir [Copier des fichiers](/docs/copying-files/).
+- **Copier-coller.** Le texte que vous copiez sur un ordinateur peut être collé sur l’autre, jusqu’à 100 Mio par copie. La copie de longs textes est nouvelle et n’a pas encore été testée sous Windows. Voir [Copier-coller entre ordinateurs](/guides/copy-and-paste-between-computers/).
+- **Fichiers.** Copiez des fichiers dans le Finder et collez-les dans l’Explorateur de fichiers avec Ctrl+V, ou dans l’autre sens avec Commande+V. Le Mac les reçoit en arrière-plan : vous pouvez donc passer à autre chose. Copier des fichiers depuis et vers Windows est nouveau et demande davantage de tests. Voir [Copier des fichiers](/docs/copying-files/).
 
 ## Si l’autre ordinateur n’apparaît pas
 

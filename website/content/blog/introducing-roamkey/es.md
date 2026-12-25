@@ -1,6 +1,6 @@
 ---
 title: "Presentamos RoamKey: un teclado y un ratón para todos tus equipos"
-description: RoamKey 0.19.0 es la primera versión pública. Qué hace el programa, de dónde procede, qué contiene esta versión y qué todavía no incluye.
+description: Qué hace RoamKey, de dónde procede, qué contiene hoy y qué todavía no incluye. La primera versión pública, la 0.19.0, salió en diciembre de 2026.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
@@ -9,7 +9,7 @@ topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 
-RoamKey 0.19.0 se publicó el 22/12/2026. Es la primera versión pública. Esta entrada explica qué es, de dónde procede, qué incluye la versión y qué falta todavía.
+RoamKey 0.19.0 se publicó el 22/12/2026. Es la primera versión pública. Esta entrada explica qué es RoamKey, de dónde procede, qué contiene y qué falta todavía. Las listas se mantienen al día: describen RoamKey tal como es hoy, no solo la primera versión.
 
 ## Qué es RoamKey
 
@@ -29,33 +29,33 @@ RoamKey es una versión modificada de [Mousehop](https://github.com/jondkinney/m
 
 Si antes usabas Mousehop, RoamKey copia su configuración y su certificado la primera vez que arranca, así que tus conexiones siguen funcionando.
 
-## Qué contiene la 0.19.0
+## Qué contiene RoamKey
 
-- **Una puesta en marcha sin direcciones.** Haz clic en **Usar como equipo principal** en el equipo que tiene el teclado y el ratón. Encuentra a los demás en la red local, y haces clic en **Permitir** en cada uno que reconozcas. Consulta [Primeros pasos](/docs/getting-started/).
-- **Una disposición como tu mesa.** Cada equipo es una ficha en un lienzo. Arrastra las fichas a cualquier lado; el puntero puede cruzar varios equipos seguidos. Cada ficha muestra el fondo de pantalla real de su equipo.
+- **Una puesta en marcha sin direcciones.** Haz clic en **Usar como equipo principal** en el equipo que tiene el teclado y el ratón. Encuentra a los demás en la red local, y arrastras a la disposición cada uno que reconozcas. Consulta [Primeros pasos](/docs/getting-started/).
+- **Una disposición como tu mesa.** Cada equipo es una ficha en un lienzo. Arrastra las fichas a cualquier lado o entre otras dos; el puntero puede cruzar varios equipos seguidos. Cada ficha muestra el fondo de pantalla real de su equipo.
 - **Un equipo principal que puedes cambiar.** Haz clic en **Convertir este equipo en el principal** en otro equipo, y toma el relevo con la misma disposición.
-- **Texto del portapapeles.** Copia en un equipo y pega en otro, como texto sin formato de hasta 4 KiB por copia.
-- **Archivos en macOS y Windows.** Copia archivos o carpetas, pasa al otro equipo y pega. Se envían cuando pegas.
+- **Texto del portapapeles.** Copia en un equipo y pega en otro, como texto sin formato de hasta 100 MiB por copia. Copiar texto largo es nuevo y hasta ahora solo se ha probado en macOS.
+- **Archivos en macOS y Windows.** Copia archivos o carpetas, pasa al otro equipo y pega. Se envían cuando pegas. Un Mac los recibe en segundo plano, y una ventana pequeña muestra por dónde van.
 - **Cifrado.** La entrada del teclado y del ratón viaja por DTLS y los archivos por TLS. Consulta [Cifrado por defecto](/blog/encryption-by-default/).
 - **18 idiomas.** Toda la interfaz. Consulta [RoamKey en 18 idiomas](/blog/eighteen-languages/).
 - **Instaladores firmados.** Para macOS con Apple silicon, macOS 15 o posterior, y para Windows 10 de 64 bits o posterior. La aplicación de macOS está notarizada por Apple. En Linux, RoamKey se compila desde el código fuente.
 
-![Clic en “Usar como equipo principal” y luego en “Permitir” en dos equipos encontrados, que pasan a mostrarse como fichas conectadas](/media/setup.en.webp)
+![Clic en “Usar como equipo principal” y arrastre de las tarjetas de dos equipos a la disposición, donde se convierten en fichas conectadas](/media/setup.en.webp)
 
-La lista completa de esta versión está en la [página del registro de cambios](/changelog/0-19-0/).
+Lo que cambió en la 0.19.0 está en su [página del registro de cambios](/changelog/0-19-0/).
 
 ## Qué todavía no incluye
 
 - **Paquetes para Linux.** No hay paquete para Linux ni instalador para los Mac con Intel. Ambos se compilan desde el código fuente.
 - **Archivos en Linux.** Copiar y arrastrar archivos todavía no se admite en Linux, y copiar archivos desde y hacia Windows es nuevo y necesita más pruebas.
 - **Un equipo principal Linux con X11.** Con X11, un equipo Linux puede ser controlado pero no puede controlar a otros equipos. Todavía no se ha probado organizar varios equipos en Linux.
-- **Más que texto sin formato en el portapapeles.** No se sincronizan imágenes ni texto con formato, y el texto de más de 4 KiB no se envía.
+- **Más que texto sin formato en el portapapeles.** No se sincronizan imágenes ni texto con formato.
 - **Actualizaciones automáticas.** RoamKey no se actualiza solo. Las versiones nuevas se instalan a mano.
 - **Teléfonos y tabletas.** No hay versión para teléfonos ni tabletas.
 - **Uso fuera de la red local.** RoamKey funciona solo en la red local.
 
-Un problema conocido de esta versión: en Windows, un comando enviado con `roamkey cli` puede perderse.
+Un problema conocido: en Windows, un comando enviado con `roamkey cli` puede perderse.
 
 ## Pruébalo
 
-[Descarga RoamKey](/download/), instálalo en dos equipos y cruza el puntero. Úsalo solo en una red de confianza, y permite solo equipos que reconozcas. Si algo no funciona, [abre una incidencia en GitHub](https://github.com/xanto-ai/roamkey/issues). Ahora mismo ayudan más los informes desde escritorios Windows y Linux.
+[Descarga RoamKey](/download/), instálalo en dos equipos y cruza el puntero. Úsalo solo en una red de confianza, y añade solo equipos que reconozcas. Si algo no funciona, [abre una incidencia en GitHub](https://github.com/xanto-ai/roamkey/issues). Ahora mismo ayudan más los informes desde escritorios Windows y Linux.

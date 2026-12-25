@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ Program trafia do `~/.cargo/bin`. Nazwy pakietów dla Debiana i Ubuntu, Arch, Fe
 ## Po zbudowaniu
 
 - **Uruchom.** Wykonaj `roamkey`. Otworzy się okno, a kroki są takie same jak w innych systemach: zobacz [Pierwsze kroki](/docs/getting-started/).
-- **Zapora.** Uruchom `roamkey firewall`. Dodaje regułę dla wykrytej zapory. RoamKey używa portu UDP 4252, chyba że wybrano inny.
+- **Zapora.** RoamKey używa portu UDP 4252, chyba że wybrano inny, a dla długich tekstów tego samego numeru portu przez TCP. Uruchom `sudo roamkey firewall`. Przy ufw lub firewalld polecenie samo dodaje regułę; przy nftables lub iptables tylko wypisuje potrzebne polecenie, które uruchamiasz samodzielnie. Otwiera tylko UDP. Dla długich tekstów zezwól też samodzielnie na ten sam numer portu przez TCP.
 - **Uruchamianie przy logowaniu.** RoamKey rejestruje się, by uruchamiać się po zalogowaniu, za pomocą pliku w `~/.config/autostart/`. Kopia uruchamiana z katalogu `target` w pobranych źródłach nigdy nie jest rejestrowana.
 - **Bez okna.** `roamkey daemon` uruchamia RoamKey w tle, na przykład jako usługę użytkownika systemd. Zobacz [Wiersz poleceń](/docs/command-line/).
 - **Ustawienia i dzienniki.** Plik konfiguracji to `~/.config/roamkey/config.toml`, a dziennik jest w `~/.local/state/roamkey/`. Zobacz [Konfiguracja](/docs/configuration/).
@@ -68,6 +68,7 @@ Program trafia do `~/.cargo/bin`. Nazwy pakietów dla Debiana i Ubuntu, Arch, Fe
 ## Co jeszcze nie działa
 
 - **Pliki.** Komputer z Linuksem nie bierze udziału w kopiowaniu ani przeciąganiu plików. Klawiatura, mysz i tekst ze schowka działają jak zwykle. W ustawieniach pozostałych komputerów **Wysyłaj pliki** i **Odbieraj pliki** nie mogą być używane dla komputera z Linuksem: są wyszarzone.
+- **Długie teksty, jeszcze nieprzetestowane.** Kopiowanie tekstu dłuższego niż kilka kilobajtów jest nowe i nie zostało jeszcze przetestowane na Linuksie. Ma też kilka ograniczeń, które dotyczą tylko Linuksa. Wymienia je [Synchronizacja schowka](/docs/clipboard-sync/#long-text).
 - **Bycie komputerem głównym w X11.** Zobacz wyżej.
 - **Pakiet.** Pakietu dla Linuksa jeszcze nie ma, a RoamKey nie aktualizuje się sam. Aby zaktualizować, zakończ RoamKey, zbuduj nową wersję i zainstaluj ją na starej. Używaj tej samej wersji na wszystkich komputerach.
 - **Niektóre teksty w Twoim języku.** Plik pulpitu (desktop entry) istnieje tylko po angielsku, niemiecku i w chińskim uproszczonym.

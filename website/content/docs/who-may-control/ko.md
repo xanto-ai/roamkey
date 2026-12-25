@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 메인 PC 참여를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ PC가 스스로 메인 PC에 참여하는 경우는 한 가지뿐입니다. 한 
 
 ## 메인 PC에 연결하기 전에 확인
 
-**메인 PC에 연결하기 전에 확인** 스위치는 **설정**의 이 PC를 제어하는 연결 그룹에 있습니다. PC가 사용자의 응답 없이 새 메인 PC에 참여하면 안 된다면 켜세요.
+**메인 PC에 연결하기 전에 확인** 스위치는 **설정**의 이 PC를 제어하는 연결 그룹에 있습니다. PC가 사용자의 응답 없이 새 메인 PC에 참여하면 안 된다면 켜세요. 응답하기 전까지 그 PC는 해당 메인 PC의 창에 표시되지 않습니다.
 
 ![설정 창의 ‘메인 PC에 연결하기 전에 확인’ 스위치. 켜져 있습니다](/media/window-ask-before.en.webp)
 

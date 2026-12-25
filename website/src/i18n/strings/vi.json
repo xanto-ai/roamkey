@@ -133,13 +133,13 @@
     },
     "steps": {
       "title": "Ba bước để chuyển con trỏ lần đầu",
-      "lead": "Bấm, cho phép, dùng ngay.",
+      "lead": "Bấm, kéo, dùng ngay.",
       "s1": "Mở RoamKey trên mọi máy tính.",
       "s2": "Trên máy có bàn phím và chuột, bấm <strong>Đặt làm máy tính chính</strong>.",
-      "s3": "Các máy còn lại tự hiện ra. Bấm <strong>Cho phép</strong> với từng máy mà bạn nhận ra.",
+      "s3": "Các máy còn lại tự hiện ra. Kéo từng máy mà bạn nhận ra vào phần sắp xếp.",
       "note": "Không cần địa chỉ IP, tệp cấu hình hay tài khoản.",
       "link": "Bắt đầu sử dụng",
-      "imageAlt": "Bấm Đặt làm máy tính chính, rồi bấm Cho phép trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối"
+      "imageAlt": "Bấm Đặt làm máy tính chính, rồi kéo thẻ của hai máy tính vào phần sắp xếp; hai máy đó trở thành các ô đã kết nối"
     },
     "features": {
       "title": "Bạn làm được gì với RoamKey",
@@ -157,7 +157,7 @@
       },
       "files": {
         "title": "Tệp đi theo lệnh dán",
-        "text": "Sao chép tệp hoặc cả thư mục, di chuyển sang máy kia, rồi dán. Tệp chỉ được gửi khi bạn dán, được mã hóa, và luôn ở trong mạng cục bộ của bạn.",
+        "text": "Sao chép tệp hoặc cả thư mục, di chuyển sang máy kia, rồi dán. Tệp chỉ được gửi khi bạn dán, được mã hóa, và luôn ở trong mạng cục bộ của bạn. Máy Mac nhận tệp ở chế độ nền trong khi bạn tiếp tục làm việc.",
         "link": "Sao chép tệp",
         "imageAlt": "Hai tệp sao chép trên một chiếc Mac xuất hiện trong thư mục trên một chiếc Mac khác sau khi dán"
       },
@@ -183,7 +183,7 @@
       },
       "allow": {
         "title": "Bạn quyết định ai được tham gia",
-        "text": "Máy tính muốn kết nối với máy tính chính của bạn sẽ không nhận được gì cho đến khi bạn bấm <strong>Cho phép</strong>."
+        "text": "Máy tính mới không nhận được gì cho đến khi bạn kéo nó vào phần sắp xếp."
       },
       "login": {
         "title": "Luôn sẵn sàng",
@@ -242,7 +242,7 @@
         "notYet": "Chưa có",
         "notTested": "Chưa được kiểm tra"
       },
-      "note": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 4 KiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.",
+      "note": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần tối đa 100 MiB mỗi lần sao chép, và cho tệp. Hình ảnh và văn bản có định dạng không được đồng bộ.",
       "link": "Hỗ trợ hệ điều hành trong hướng dẫn"
     },
     "faq": {
@@ -314,9 +314,9 @@
     },
     "start": {
       "title": "Sau khi cài đặt",
-      "text": "Mở RoamKey trên mọi máy tính, bấm <strong>Đặt làm máy tính chính</strong> trên máy có bàn phím và chuột, rồi bấm <strong>Cho phép</strong> với từng máy mà bạn nhận ra. <a href=\"{homeUrl}#start\">Xem ba bước</a>.",
+      "text": "Mở RoamKey trên mọi máy tính, bấm <strong>Đặt làm máy tính chính</strong> trên máy có bàn phím và chuột, rồi kéo từng máy mà bạn nhận ra vào phần sắp xếp. <a href=\"{homeUrl}#start\">Xem ba bước</a>.",
       "sameVersion": "Hãy dùng cùng một phiên bản trên mọi máy tính. RoamKey không kết nối với Mousehop hay lan-mouse.",
-      "warning": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng, và chỉ cho phép những máy tính bạn nhận ra.",
+      "warning": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng, và chỉ thêm những máy tính bạn nhận ra.",
       "warningLink": "RoamKey bảo vệ khỏi điều gì, và không bảo vệ khỏi điều gì"
     },
     "upgrade": {
@@ -325,7 +325,7 @@
     },
     "network": {
       "title": "Mạng và tường lửa",
-      "text": "Các máy tính tự tìm thấy nhau trong mạng cục bộ bằng mDNS. RoamKey dùng cổng UDP 4252 cho bàn phím và chuột, và cùng số cổng đó qua TCP cho tệp. Nếu một máy tính không hiện ra, hãy kiểm tra xem tường lửa có cho các cổng này đi qua không."
+      "text": "Các máy tính tự tìm thấy nhau trong mạng cục bộ bằng mDNS. RoamKey dùng cổng UDP 4252 cho bàn phím và chuột, và cùng số cổng đó qua TCP cho tệp và văn bản dài. Nếu một máy tính không hiện ra, hãy kiểm tra xem tường lửa có cho các cổng này đi qua không."
     },
     "verify": {
       "title": "Mã kiểm tra và các phiên bản cũ",
@@ -351,7 +351,7 @@
       "label": "Giới hạn đã biết",
       "x11": "Trên Linux dưới X11, một máy tính có thể được điều khiển nhưng không thể điều khiển máy tính khác.",
       "files": "Sao chép và kéo tệp hoạt động trên macOS và Windows. Tính năng này còn mới trên Windows và cần thử nghiệm thêm, còn Linux thì chưa hỗ trợ.",
-      "clipboard": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần, tối đa 4 KiB mỗi lần sao chép, và cho tệp. Văn bản dài hơn sẽ không được gửi. Hình ảnh và văn bản có định dạng không được đồng bộ.",
+      "clipboard": "Đồng bộ bảng nhớ tạm áp dụng cho văn bản thuần, tối đa 100 MiB mỗi lần sao chép, và cho tệp. Văn bản dài hơn sẽ không được gửi. Việc sao chép văn bản dài hơn vài kilobyte còn mới và đến nay chỉ được kiểm tra trên macOS. Hình ảnh và văn bản có định dạng không được đồng bộ.",
       "arrange": "Việc sắp xếp nhiều máy tính chưa được kiểm tra trên Linux.",
       "update": "RoamKey không tự cập nhật. Phiên bản mới được cài thủ công.",
       "connect": "Mọi máy tính nên chạy cùng một phiên bản. RoamKey không kết nối với Mousehop hay lan-mouse.",
@@ -371,11 +371,11 @@
     },
     "security": {
       "label": "Bảo mật",
-      "text": "Thao tác bàn phím và chuột được mã hóa bằng DTLS, còn tệp bằng TLS, và mỗi máy tính có chứng chỉ riêng. Máy tính vừa được tìm thấy không nhận được gì cho đến khi bạn bấm <strong>Cho phép</strong> trên máy tính chính; máy tính bạn thêm bằng địa chỉ IP thì không bị hỏi. Máy tính chưa từng kết nối với máy tính chính nào sẽ tự kết nối với máy tính chính duy nhất mà nó thấy. Các thông báo trong mạng cục bộ không được xác thực, vì vậy chỉ nên dùng RoamKey trên mạng mà bạn tin tưởng."
+      "text": "Thao tác bàn phím và chuột được mã hóa bằng DTLS, còn tệp bằng TLS, và mỗi máy tính có chứng chỉ riêng. Máy tính vừa được tìm thấy không nhận được gì cho đến khi bạn kéo nó vào phần sắp xếp trên máy tính chính; máy tính bạn thêm bằng địa chỉ IP thì kết nối mà không cần bước này. Máy tính chưa từng kết nối với máy tính chính nào sẽ tự kết nối với máy tính chính duy nhất mà nó thấy. Các thông báo trong mạng cục bộ không được xác thực, vì vậy chỉ nên dùng RoamKey trên mạng mà bạn tin tưởng."
     },
     "network": {
       "label": "Mạng",
-      "text": "Chỉ trong mạng cục bộ, không có máy chủ trung gian. Các máy tính tìm nhau bằng mDNS, và máy tính chính kết nối trực tiếp với từng máy mà nó điều khiển, mặc định qua cổng 4252: UDP cho thao tác nhập và TCP cho tệp."
+      "text": "Chỉ trong mạng cục bộ, không có máy chủ trung gian. Các máy tính tìm nhau bằng mDNS, và máy tính chính kết nối trực tiếp với từng máy mà nó điều khiển, mặc định qua cổng 4252: UDP cho thao tác nhập và TCP cho tệp và văn bản dài."
     },
     "languages": {
       "label": "Ngôn ngữ giao diện",
@@ -403,7 +403,7 @@
     "items": {
       "network": {
         "q": "RoamKey có chạy qua Wi-Fi không, và tôi có thấy độ trễ không?",
-        "a": "RoamKey chạy trên mọi mạng cục bộ, có dây hay Wi-Fi. Cảm giác nhanh hay chậm tùy thuộc vào mạng của bạn, nên chúng tôi không đưa ra con số cụ thể. Khi một máy tính có thể truy cập được cả qua cáp lẫn Wi-Fi, RoamKey mặc định dùng địa chỉ có độ trễ thấp nhất, và trong Cài đặt, mục <strong>Địa chỉ kết nối</strong> cho thấy độ trễ đo được của từng địa chỉ."
+        "a": "RoamKey chạy trên mọi mạng cục bộ, có dây hay Wi-Fi. Cảm giác nhanh hay chậm tùy thuộc vào mạng của bạn, nên chúng tôi không đưa ra con số cụ thể. Nếu kết nối mất trong chốc lát khi bạn đang gõ, RoamKey gửi lặp lại các lần nhấn phím cho đến khi chúng tới nơi, nên không phím nào bị mất hay bị lặp. Nếu kết nối bị mất quá 5 giây, bàn phím và chuột quay về máy tính chính, và một thông báo cho biết có bao nhiêu lần nhấn phím chưa tới nơi. Khi một máy tính có thể truy cập được cả qua cáp lẫn Wi-Fi, RoamKey mặc định dùng địa chỉ có độ trễ thấp nhất, và trong Cài đặt, mục <strong>Địa chỉ kết nối</strong> cho thấy độ trễ đo được của từng địa chỉ."
       },
       "encryption": {
         "q": "Kết nối có được mã hóa không?",
@@ -419,7 +419,7 @@
       },
       "sleep": {
         "q": "Điều gì xảy ra khi một máy tính ngủ hoặc khởi động lại?",
-        "a": "Máy tính mà bạn đã cho phép sẽ tự kết nối lại. Nếu máy tính chính thoát hoặc chuyển sang chế độ ngủ, các máy được điều khiển sẽ hiện <strong>Máy tính chính đang ngoại tuyến</strong> và tự phục hồi khi nó trở lại. RoamKey khởi động ở chế độ nền khi bạn đăng nhập, nên một máy chỉ được điều khiển sẽ sẵn sàng trở lại sau khi khởi động lại mà không cần ai mở ứng dụng. Khi một chiếc Mac đang điều khiển máy tính khác, RoamKey ngăn macOS bật trình bảo vệ màn hình hoặc tắt màn hình. Có một ngoại lệ trong phiên bản hiện tại: sau khi một máy tính chuyển sang mạng khác hoặc quay lại từ mạng khác, nó có thể không tự kết nối lại. Hãy thoát RoamKey trên máy đó rồi mở lại."
+        "a": "Máy tính mà bạn đã thêm sẽ tự kết nối lại. Sau khi ở một mạng khác, nó tự kết nối lại khi trở về cùng mạng cục bộ với máy tính chính. Ở phiên bản 0.19.0, đôi khi phải khởi động lại RoamKey để được như vậy; điều này đã được sửa kể từ đó. Nếu vẫn xảy ra, hãy thoát RoamKey trên máy đó rồi mở lại. Nếu máy tính chính thoát hoặc chuyển sang chế độ ngủ, các máy được điều khiển sẽ hiện <strong>Máy tính chính đang ngoại tuyến</strong> và tự phục hồi khi nó trở lại. RoamKey khởi động ở chế độ nền khi bạn đăng nhập, nên một máy chỉ được điều khiển sẽ sẵn sàng trở lại sau khi khởi động lại mà không cần ai mở ứng dụng. Khi một chiếc Mac đang điều khiển máy tính khác, RoamKey ngăn macOS bật trình bảo vệ màn hình hoặc tắt màn hình."
       },
       "modifiers": {
         "q": "Phím bổ trợ được xử lý thế nào giữa Mac và Windows hoặc Linux?",
@@ -439,11 +439,11 @@
       },
       "clipboard": {
         "q": "Đồng bộ bảng nhớ tạm sao chép những gì, và tôi có thể loại mật khẩu ra không?",
-        "a": "Nó đồng bộ văn bản thuần, tối đa 4 KiB mỗi lần sao chép, và trên macOS và Windows còn đồng bộ cả tệp và thư mục, vốn chỉ được gửi khi bạn dán. Văn bản dài hơn, hình ảnh và văn bản có định dạng không được đồng bộ. Mỗi chiều có công tắc riêng cho từng máy tính. Trong <strong>Quyền riêng tư của bảng nhớ tạm</strong>, bạn có thể liệt kê các ứng dụng mà nội dung sao chép không bao giờ được chia sẻ, và trên macOS, nội dung sao chép mà trình quản lý mật khẩu đánh dấu là ẩn sẽ tự động bị loại ra."
+        "a": "Nó đồng bộ văn bản thuần, tối đa 100 MiB mỗi lần sao chép, và trên macOS và Windows còn đồng bộ cả tệp và thư mục, vốn chỉ được gửi khi bạn dán. Văn bản dài hơn, hình ảnh và văn bản có định dạng không được đồng bộ. Mỗi chiều có công tắc riêng cho từng máy tính. Trong <strong>Quyền riêng tư của bảng nhớ tạm</strong>, bạn có thể liệt kê các ứng dụng mà nội dung sao chép không bao giờ được chia sẻ, và trên macOS, nội dung sao chép mà trình quản lý mật khẩu đánh dấu là ẩn sẽ tự động bị loại ra."
       },
       "discovery": {
         "q": "Một máy tính không hiện ra. Tôi nên kiểm tra gì?",
-        "a": "Hãy chắc rằng các máy tính ở cùng một mạng và RoamKey đang mở trên từng máy, rồi bấm <strong>Tìm</strong> trên máy tính chính. Tính năng tự tìm cần mDNS (multicast) đi qua được trong mạng, và RoamKey cần mở cổng UDP 4252 trong tường lửa, cùng số cổng đó qua TCP cho tệp. Trên mạng ngăn các thiết bị thấy nhau, chẳng hạn một số mạng Wi-Fi dành cho khách, hãy thêm máy tính theo địa chỉ IP trong <strong>Cài đặt</strong>."
+        "a": "Hãy chắc rằng các máy tính ở cùng một mạng và RoamKey đang mở trên từng máy, rồi bấm <strong>Tìm</strong> trên máy tính chính. Tính năng tự tìm cần mDNS (multicast) đi qua được trong mạng, và RoamKey cần mở cổng UDP 4252 trong tường lửa, cùng số cổng đó qua TCP cho tệp và văn bản dài. Trên mạng ngăn các thiết bị thấy nhau, chẳng hạn một số mạng Wi-Fi dành cho khách, hãy thêm máy tính theo địa chỉ IP trong <strong>Cài đặt</strong>."
       },
       "update": {
         "q": "Làm sao để cập nhật RoamKey?",
@@ -451,7 +451,7 @@
       },
       "trust": {
         "q": "Dùng trên mạng công cộng hoặc mạng dành cho khách có an toàn không?",
-        "a": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng. Việc tự tìm máy dựa vào các thông báo mà bất kỳ thiết bị nào trong mạng cục bộ cũng gửi được; RoamKey hạn chế những gì thiết bị như vậy làm được, nhưng không loại bỏ hoàn toàn rủi ro. Máy tính mới sẽ không nhận được thao tác nhập, văn bản bảng nhớ tạm hay tệp nào cho đến khi bạn bấm <strong>Cho phép</strong>, vì vậy chỉ cho phép những máy tính bạn nhận ra: tên hiển thị trong lời nhắc có thể bị giả mạo. Khi không tránh được mạng không đáng tin, hãy bật <strong>Hỏi trước khi kết nối với máy tính chính</strong> và bấm <strong>Bỏ qua</strong> với những máy tính bạn không biết."
+        "a": "Chỉ dùng RoamKey trên mạng mà bạn tin tưởng. Việc tự tìm máy dựa vào các thông báo mà bất kỳ thiết bị nào trong mạng cục bộ cũng gửi được; RoamKey hạn chế những gì thiết bị như vậy làm được, nhưng không loại bỏ hoàn toàn rủi ro. Máy tính mới sẽ không nhận được thao tác nhập, văn bản bảng nhớ tạm hay tệp nào cho đến khi bạn kéo nó vào phần sắp xếp, vì vậy chỉ thêm những máy tính bạn nhận ra: tên hiển thị trên thẻ của nó có thể bị giả mạo. Khi không tránh được mạng không đáng tin, hãy bật <strong>Hỏi trước khi kết nối với máy tính chính</strong> và đóng thẻ của những máy tính bạn không biết (<strong>Không thêm</strong>)."
       },
       "compare": {
         "q": "RoamKey khác Synergy, Deskflow hay Mouse Without Borders ở điểm nào?",
@@ -463,7 +463,7 @@
       },
       "files": {
         "q": "Tôi có thể sao chép tệp giữa các máy tính không?",
-        "a": "Có, giữa các máy Mac và máy tính Windows, ở mọi tổ hợp. Hãy sao chép tệp hoặc thư mục trong Finder hoặc File Explorer, chuyển sang máy tính kia rồi dán; chúng được gửi, có mã hóa, chỉ khi bạn dán. Bạn cũng có thể kéo tệp qua cạnh màn hình, nhưng không kéo được từ một máy tính được điều khiển sang máy khác. Trên Windows, việc sao chép và kéo tệp còn mới và cần được thử nghiệm thêm, còn Linux chưa hỗ trợ. <strong>Gửi tệp</strong> và <strong>Nhận tệp</strong> trong Cài đặt tắt tính năng này cho một máy tính."
+        "a": "Có, giữa các máy Mac và máy tính Windows, ở mọi tổ hợp. Hãy sao chép tệp hoặc thư mục trong Finder hoặc File Explorer, chuyển sang máy tính kia rồi dán; chúng được gửi, có mã hóa, chỉ khi bạn dán. Máy Mac nhận chúng ở chế độ nền, nên bạn có thể tiếp tục làm việc khác. Bạn cũng có thể kéo tệp qua cạnh màn hình, nhưng không kéo được từ một máy tính được điều khiển sang máy khác. Trên Windows, việc sao chép và kéo tệp còn mới và cần được thử nghiệm thêm, còn Linux chưa hỗ trợ. <strong>Gửi tệp</strong> và <strong>Nhận tệp</strong> trong Cài đặt tắt tính năng này cho một máy tính."
       }
     },
     "contact": "Không thấy câu hỏi của bạn? <a href=\"{issuesUrl}\">Hãy mở một issue trên GitHub</a> hoặc viết thư tới <a href=\"mailto:{email}\">{email}</a>."

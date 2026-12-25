@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇系统支持说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 | 复制和拖拽文件 | 支持 | 新功能，需要测试 | 暂不支持 |
 | 排列多台电脑 | 支持 | 支持 | 尚未测试 |
 
-剪贴板同步支持每次最多 4 KiB 的纯文字，以及文件。图片和富文本不同步。
+剪贴板同步支持每次最多 100 MiB 的纯文字，以及文件。图片和富文本不同步。
 
 ![接在中间那台 Windows 电脑上的一套键盘和鼠标，同时控制一台 Mac 笔记本和一台 Linux 电脑；含 Linux 的多台排列尚未测试](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ related: [docs/installation, docs/building-from-source, docs/copying-files]
 - **Wayfire。** 请使用较新的 [Wayfire](https://github.com/WayfireWM/wayfire) 版本（必须比 10 月 23 日更新），并在 Wayfire 配置的插件列表里加入 `shortcuts-inhibit`。否则无法读取键鼠操作。
 - **Windows。** 向 Windows 系统发送键鼠操作时，如果那台电脑没有接真正的鼠标，鼠标光标是看不见的。
 - **排列电脑。** 画布、穿越多台电脑和壁纸方块在 Linux 上还没有测试过，可能不像文中所述那样工作。排列的其他限制见[排列你的电脑](/docs/arranging-computers/#limits)。
+- **长文字。** 复制超过几千字节的文字是新功能。目前只在 macOS 上测试过，还没有在 Windows 或 Linux 上测试，在 Linux 上还有一些自己的限制，见[长文字](/docs/clipboard-sync/#long-text)。
 - **文件。** 复制和拖拽文件的限制见[复制和拖拽文件](/docs/copying-files/)。
 
 ## 手机和平板

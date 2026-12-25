@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tego poradnika obok logo RoamKey
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ Nic nie jest przełączane. Wszystkie ekrany pozostają włączone, a klawiatura
 
 Ponieważ komputery rozmawiają ze sobą, programowy KVM może robić rzeczy, których pudełko z kablami zwykle nie potrafi.
 
-- Tekst skopiowany na jednym komputerze można wkleić na innym. W RoamKey to zwykły tekst, do 4 KiB na jedno skopiowanie. Zobacz [Synchronizacja schowka](/docs/clipboard-sync/).
+- Tekst skopiowany na jednym komputerze można wkleić na innym. W RoamKey to zwykły tekst, do 100 MiB na jedno skopiowanie. Zobacz [Synchronizacja schowka](/docs/clipboard-sync/).
 - Pliki i foldery można skopiować na jednym komputerze i wkleić na innym. W RoamKey działa to na macOS i Windows; Linux jeszcze tego nie obsługuje. Zobacz [Kopiowanie plików](/docs/copying-files/).
 - Układ podąża za Twoim biurkiem: dowolna liczba komputerów, z każdej strony. Zobacz [Układanie komputerów](/docs/arranging-computers/).
 - RoamKey jest darmowy i ma otwarty kod, a połączenie między komputerami jest szyfrowane.

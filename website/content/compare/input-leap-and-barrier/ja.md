@@ -20,10 +20,10 @@ BarrierとInput Leapは、同じ系統の無料のオープンソースのプロ
 | 価格とライセンス | 無料。GPL-3.0-or-later。 | 無料のオープンソース。ライセンスファイルは、OpenSSLを許可する例外付きのGNU GPLバージョン2です[^illicense]。 | 無料のオープンソース。ライセンスファイルは、OpenSSLの例外付きのGNU GPLバージョン2です[^blicense]。 |
 | 対応OS | Apple silicon搭載のmacOS 15以降と、64ビット版Windows 10以降のインストーラー。Linuxはソースからビルドし、Waylandのデスクトップが対象です。X11では、LinuxのPCは操作されることはできますが、ほかのPCを操作することはできません。 | Windows 10と11、macOS 10.12以降、Linux、FreeBSD、OpenBSD。32ビット版Windowsは非対応[^ilreadme]。Waylandへの対応はv3.0.0で加わり、XWaylandは正しく動作しないという注記があります[^il300]。 | Windows 7、8、8.1、10、11、macOS（画面にはmacOS 10.12 Sierra以降が必要）、Linux、FreeBSD、OpenBSD。32ビット版Windowsは非対応。Waylandには非対応：「As of late 2021, there is no expected completion date for Wayland support」[^breadme]。 |
 | アカウントや特別なハードウェア | アカウントは不要。メインPCは、キーボードとマウスをつないでいるPCです。 | 未確認。私たちが読んだページには、どちらも記載がありません。 | 未確認。私たちが読んだページには、どちらも記載がありません。 |
-| クリップボードとファイル | プレーンテキスト（1回のコピーにつき4 KiBまで）。macOSとWindowsでのファイルとフォルダ（Windowsでは新機能でさらなる検証が必要、Linuxはまだ非対応）。画像とリッチテキストは同期されません。 | クリップボードの共有に対応していますが、WaylandのLinuxでは、現在は対応していません。ドラッグ＆ドロップはLinuxでは動作しません[^ilreadme]。v3.0.0では、クリップボードのサイズ制限が加わり、X11では、png、tiff、jpg、webpの画像をコピー＆ペーストするときの変換が加わりました[^il300]。 | クリップボードの共有に対応しています。ドラッグ＆ドロップはLinuxでは動作しません[^breadme]。v2.4.0では`--drop-target`が加わり、これは「improves drag and drop support on Windows when Barrier is being run as a portable app」とされています[^b240]。 |
+| クリップボードとファイル | プレーンテキスト（1回のコピーにつき100 MiBまで）。macOSとWindowsでのファイルとフォルダ（Windowsでは新機能でさらなる検証が必要、Linuxはまだ非対応）。画像とリッチテキストは同期されません。 | クリップボードの共有に対応していますが、WaylandのLinuxでは、現在は対応していません。ドラッグ＆ドロップはLinuxでは動作しません[^ilreadme]。v3.0.0では、クリップボードのサイズ制限が加わり、X11では、png、tiff、jpg、webpの画像をコピー＆ペーストするときの変換が加わりました[^il300]。 | クリップボードの共有に対応しています。ドラッグ＆ドロップはLinuxでは動作しません[^breadme]。v2.4.0では`--drop-target`が加わり、これは「improves drag and drop support on Windows when Barrier is being run as a portable app」とされています[^b240]。 |
 | 暗号化 | 常にオン：キーボードとマウスの入力はDTLS、ファイルはTLS。 | 未確認。私たちが読んだREADMEとリリースノートには、暗号化が既定でオンかどうかが書かれていません。 | v2.4.0以降、コマンドラインでは暗号化が既定です。`--enable-crypto`が既定になり、`--disable-crypto`でオフにします。SSL接続は、SHA256のフィンガープリントで確認されます。クライアントの身元の検証は、既定ではオフです[^b240]。 |
-| セットアップ | すべてのPCでRoamKeyを開き、キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックします。ほかのPCは自動的に見つかるので、それぞれで**許可**をクリックし、机に合わせてタイルをドラッグします。 | サーバーで、新しい画面を格子にドラッグします。画面名は、大文字と小文字も含めて完全に一致する必要があります。クライアントでは、サーバーのIPアドレスを入力するか、求められたときにBonjourまたは自動設定を使います。`--config`で設定ファイルを読み込みます[^ilreadme]。 | 同じ手順です。サーバーで画面を格子にドラッグし、クライアントでサーバーのIPアドレスまたはBonjourの自動設定を使い、設定ファイルには`--config`を使います[^breadme]。 |
-| メンテナンス | バージョン0.19.0は2026-12-22にリリースされた、最初の公開リリースです。 | リポジトリのページには、次のように書かれています。「This repository was archived by the owner on Jul 26, 2026. It is now read-only.」[^ilreadme] 最新のリリースはv3.0.3で、2025-06-13に公開されました[^illatest]。既定のブランチの最後のコミット：2025-11-27[^ilcommits]。 | v2.4.0のノートには、次のように書かれています。「Barrier is no longer maintained and no longer receives improvements and security fixes. The primary developers have moved to the InputLeap project.」[^b240] 最新のリリースはv2.4.0で、2021-11-01に公開されました[^blatest]。既定のブランチの最後のコミット：2022-02-04[^bcommits]。リポジトリ自体はアーカイブされていません[^brepo]。 |
+| セットアップ | すべてのPCでRoamKeyを開き、キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックします。ほかのPCは自動的に見つかるので、それぞれを並びにドラッグし、机の上での位置に合わせて置きます。 | サーバーで、新しい画面を格子にドラッグします。画面名は、大文字と小文字も含めて完全に一致する必要があります。クライアントでは、サーバーのIPアドレスを入力するか、求められたときにBonjourまたは自動設定を使います。`--config`で設定ファイルを読み込みます[^ilreadme]。 | 同じ手順です。サーバーで画面を格子にドラッグし、クライアントでサーバーのIPアドレスまたはBonjourの自動設定を使い、設定ファイルには`--config`を使います[^breadme]。 |
+| メンテナンス | バージョン0.19.2は2026-12-25にリリースされました。最初の公開リリースは0.19.0で、2026-12-22にリリースされました。 | リポジトリのページには、次のように書かれています。「This repository was archived by the owner on Jul 26, 2026. It is now read-only.」[^ilreadme] 最新のリリースはv3.0.3で、2025-06-13に公開されました[^illatest]。既定のブランチの最後のコミット：2025-11-27[^ilcommits]。 | v2.4.0のノートには、次のように書かれています。「Barrier is no longer maintained and no longer receives improvements and security fixes. The primary developers have moved to the InputLeap project.」[^b240] 最新のリリースはv2.4.0で、2021-11-01に公開されました[^blatest]。既定のブランチの最後のコミット：2022-02-04[^bcommits]。リポジトリ自体はアーカイブされていません[^brepo]。 |
 
 ## Input LeapやBarrierのほうが向いている場合
 
@@ -35,9 +35,9 @@ BarrierとInput Leapは、同じ系統の無料のオープンソースのプロ
 
 ## RoamKeyのほうが向いている場合
 
-- **現在リリースされているプログラムがほしい。** RoamKey 0.19.0は2026-12-22にリリースされました。Input LeapとBarrierの状況は、上のメンテナンスの行を参照してください[^ilreadme][^b240]。
+- **現在リリースされているプログラムがほしい。** RoamKey 0.19.2は2026-12-25にリリースされました。Input LeapとBarrierの状況は、上のメンテナンスの行を参照してください[^ilreadme][^b240]。
 - **LinuxのデスクトップがWaylandである。** RoamKeyは、GNOME 45以降、KDE Plasma 6.1以降、wlrootsベースのほとんどのコンポジターのWaylandで、操作することも、操作されることもでき、Linuxでもクリップボードのテキストが動作します。BarrierはWaylandに対応しておらず[^breadme]、Input Leapは、現在、WaylandのLinuxでクリップボードを共有しません[^ilreadme]。
-- **画面名やアドレスを入力したくない。** RoamKeyでは、メインPCがローカルネットワーク上のほかのPCを自分で見つけます。新しいPCには、**許可**をクリックするまで何も送られません。
+- **画面名やアドレスを入力したくない。** RoamKeyでは、メインPCがローカルネットワーク上のほかのPCを自分で見つけます。新しいPCには、並びにドラッグするまで何も送られません。
 - **MacとWindows PCの間でファイルをコピーする。** RoamKeyは、macOSとWindowsの間でファイルとフォルダをコピーします。Windowsでは新しい機能で、さらなる検証が必要です。[ファイルのコピー](/docs/copying-files/)を参照してください。
 - **スイッチなしで暗号化したい。** RoamKeyは、キーボードとマウスの入力をDTLS、ファイルをTLSで、常に暗号化します。何から守られるかは、[暗号化](/docs/encryption/)で説明しています。
 
@@ -48,7 +48,7 @@ BarrierとInput Leapは、同じ系統の無料のオープンソースのプロ
 RoamKeyでは、すべてのPCでRoamKeyを動かす必要があるため、すべてのPCを同時に切り替えます。
 
 1. [ダウンロードページ](/download/)から、すべてのPCにRoamKeyをインストールします。
-2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCそれぞれで**許可**をクリックします。詳細は[はじめに](/docs/getting-started/)にあります。
+2. キーボードとマウスがあるPCで**このPCをメインPCにする**をクリックし、ほかのPCをそれぞれ並びにドラッグします。詳細は[はじめに](/docs/getting-started/)にあります。
 
 画面名は不要です。各PCは、それぞれの名前で表示されます。すべてのプログラムは、[概要](/compare/software-kvm-overview/)にあります。
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sull’installazione e l’aggiornamento, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Sui permessi:
 
 - Se Accessibilità è attiva ma Monitoraggio input dice ancora “Non consentito” dopo circa dieci secondi, la finestra offre un pulsante **Riavvia RoamKey**. La sola Accessibilità basta a RoamKey per funzionare.
 - Chiudere la finestra in anticipo va bene. L’avvio successivo controlla di nuovo e mostra di nuovo la finestra finché manca Accessibilità.
+- La prima volta che incolli nel Finder file copiati su un altro computer, macOS chiede anche se RoamKey può controllare il Finder; vedi [Copiare e trascinare i file](/docs/copying-files/#copy-and-paste).
 - Una versione di sviluppo, che non viene eseguita da un bundle `.app`, ti chiede di chiuderla e riaprirla invece di riavviarsi da sola.
 
 L’app installata funziona come app della barra dei menu e non tiene visibile un’icona nel Dock. Usa la voce nella barra dei menu per aprire la finestra di RoamKey o per uscire da RoamKey.
@@ -55,9 +56,9 @@ Eseguire un installer più recente sostituisce la versione installata e prima ch
 
 ## Linux
 
-RoamKey non è ancora incluso nei repository delle distribuzioni (Arch, Fedora, nixpkgs). Compilalo dal codice sorgente, oppure usa il flake di Nix, descritto nel [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). I passi sono in [Compilare RoamKey dal codice sorgente](/docs/building-from-source/).
+RoamKey non è ancora incluso nei repository delle distribuzioni (Arch, Fedora, nixpkgs). Compilalo dal codice sorgente, oppure usa il flake di Nix, descritto nel [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). I passi sono in [Compilare RoamKey dal codice sorgente](/docs/building-from-source/).
 
-Dopo la compilazione, questi comandi facoltativi installano il programma, l’icona dell’app, la voce del desktop e una regola per firewalld:
+Dopo la compilazione, i comandi facoltativi qui sotto installano il programma, l’icona dell’app, la voce del desktop e una regola per firewalld. La regola copre solo UDP; per i testi lunghi, consenti anche tu stesso lo stesso numero di porta su TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Un computer autorizzato conta come un computer principale a cui questo computer 
 
 Un computer principale ora mantiene attivamente una connessione con ogni connessione abilitata, comprese quelle che hai aggiunto a mano. Prima, la connessione veniva fatta quando il puntatore si spostava per la prima volta verso quel lato. Ogni riquadro mostra quindi con precisione lo stato connesso o offline. Un computer che non è il computer principale si comporta come prima.
 
-Tornare a una versione più vecchia è possibile. La versione più vecchia ignora le nuove chiavi di configurazione e legge il file come al solito, ma non appena salva la configurazione le elimina. Se aggiorni di nuovo in seguito, il ruolo viene ricalcolato dal contenuto e le impronte registrate sulle connessioni vengono apprese di nuovo. Le chiavi sono descritte in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Tornare a una versione più vecchia è possibile. La versione più vecchia ignora le nuove chiavi di configurazione e legge il file come al solito, ma non appena salva la configurazione le elimina. Se aggiorni di nuovo in seguito, il ruolo viene ricalcolato dal contenuto e le impronte registrate sulle connessioni vengono apprese di nuovo. Le chiavi sono descritte in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Da una versione senza l’area di disposizione
 
 Non occorre impostare nulla di nuovo. La prima volta che un computer principale si avvia, RoamKey costruisce la disposizione da ciò che c’è: il computer principale sta al centro e ogni connessione va nella cella sul lato che aveva (`position`). Se due connessioni avevano lo stesso lato, la seconda viene collocata automaticamente. La disposizione viene salvata subito.
 
-Le connessioni già esistenti contano come consentite, quindi si connettono senza **Consenti**. I computer che avevi ignorato ma non consentito vengono richiesti di nuovo una volta, perché quella scelta prima veniva conservata solo finché RoamKey era in esecuzione.
+Le connessioni già esistenti contano come aggiunte, quindi si connettono senza che tu debba trascinarle. Per i computer che avevi scartato ma non aggiunto viene chiesto di nuovo una volta, perché quella scelta prima veniva conservata solo finché RoamKey era in esecuzione.
 
 RoamKey continua a scrivere `position` come il lato accanto al computer principale, e lo lascia invariato per un computer che non è accanto al computer principale. Una versione senza l’area di disposizione trova quindi ancora i computer che toccano il computer principale sui lati in cui erano. Tornare a una versione del genere ha queste conseguenze:
 
 - I computer che non toccano il computer principale non possono esservi collocati. Ognuno compare sul lato in cui ha toccato per ultimo il computer principale, forse sopra un altro computer, e solo uno di due computer sullo stesso lato viene attivato.
 - La tabella `[arrangement]` e le altre nuove chiavi vengono ignorate e si perdono non appena la versione più vecchia salva la configurazione. Quando aggiorni di nuovo, la disposizione viene ricostruita da `position` come sopra, quindi i computer che erano più lontani vanno spostati di nuovo.
-- Se torni a una versione che aveva già **Consenti** e **Ignora** ma non l’area di disposizione, i computer che avevi ignorato vengono richiesti di nuovo dopo un riavvio. I computer che sono arrivati con un cambio di computer principale e non si erano ancora connessi mostrano “In attesa del tuo consenso”.
+- Se torni a una versione che chiedeva dei nuovi computer con **Consenti** e **Ignora** ma non aveva l’area di disposizione, per i computer che avevi scartato viene chiesto di nuovo dopo un riavvio. I computer che sono arrivati con un cambio di computer principale e non si erano ancora connessi lì mostrano “In attesa del tuo consenso”.
 
 ## Aggiornare da Mousehop
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over het aanmelden bij een hoofdcomputer, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ De tabel beschrijft de computer die zou worden bestuurd. In de meldingen staat N
 
 ## Vragen voordat je verbindt
 
-De schakelaar **Vragen voordat je verbindt** staat in **Instellingen**, in de groep Verbindingen van andere computers. Zet hem aan als een computer zich nooit zonder jouw antwoord bij een nieuwe hoofdcomputer mag aanmelden.
+De schakelaar **Vragen voordat je verbindt** staat in **Instellingen**, in de groep Verbindingen van andere computers. Zet hem aan als een computer zich nooit zonder jouw antwoord bij een nieuwe hoofdcomputer mag aanmelden. Totdat je hebt geantwoord, wordt de computer niet in het venster van die hoofdcomputer getoond.
 
 ![De schakelaar “Vragen voordat je verbindt” in het venster “Instellingen”, ingeschakeld](/media/window-ask-before.en.webp)
 

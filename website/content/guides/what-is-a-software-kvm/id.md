@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul panduan ini di samping logo RoamKey
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ Tidak ada yang dialihkan. Semua layar tetap menyala, dan keyboard mengikuti kurs
 
 Karena komputer saling berkomunikasi, software KVM dapat melakukan hal yang biasanya tidak dapat dilakukan kotak berkabel.
 
-- Teks yang Anda salin di satu komputer dapat ditempel di komputer lain. Di RoamKey ini adalah teks biasa, hingga 4 KiB per salinan. Lihat [Sinkronisasi papan klip](/docs/clipboard-sync/).
+- Teks yang Anda salin di satu komputer dapat ditempel di komputer lain. Di RoamKey ini adalah teks biasa, hingga 100 MiB per salinan. Lihat [Sinkronisasi papan klip](/docs/clipboard-sync/).
 - File dan folder dapat disalin di satu komputer dan ditempel di komputer lain. Di RoamKey ini berfungsi di macOS dan Windows; Linux belum mendukungnya. Lihat [Menyalin file](/docs/copying-files/).
 - Tata letak mengikuti meja Anda: jumlah komputer bebas, di sisi mana pun. Lihat [Menyusun komputer](/docs/arranging-computers/).
 - RoamKey gratis dan open source, dan koneksi antarkomputer dienkripsi.

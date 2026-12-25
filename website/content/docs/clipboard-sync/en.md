@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about clipboard sync, next to the RoamKey logo on a dark background
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Copy text on one computer and paste it on another: RoamKey syncs the clipboard in both directions between connected computers. It covers plain text up to 4 KiB per copy, and on macOS and Windows also files and folders. New connections have it on, and each direction can be turned off for each pair of computers.
+Copy text on one computer and paste it on another: RoamKey syncs the clipboard in both directions between connected computers. It covers plain text up to 100 MiB per copy, and on macOS and Windows also files and folders. New connections have it on, and each direction can be turned off for each pair of computers.
 
 ![Text copied on a Mac is pasted into a window on a Windows computer](/media/clipboard.en.webp)
 
 ## What is synced
 
-- **Text** on macOS, Windows and Linux.
+- **Text** on macOS, Windows and Linux. It is sent as soon as you copy it.
 - **Files and folders** on macOS and Windows. They are sent only when you paste; see [Copy and drag files](/docs/copying-files/).
 
-Clipboard text also reaches computers that are not next to the host in the arrangement. A computer that waits for your **Allow** gets nothing; see [Add a computer](/docs/adding-a-computer/).
+Clipboard text also reaches computers that are not next to the host in the arrangement. A computer that is still waiting to be added gets nothing; see [Add a computer](/docs/adding-a-computer/).
 
 ## One switch for each direction
 
@@ -95,10 +95,29 @@ In addition to your list, RoamKey on macOS leaves out clipboard contents that ca
 
 Every copy that RoamKey sends carries the certificate fingerprint of the computer it came from. RoamKey remembers the origin and content of each copy for 1 second and does not pass the same one on again. With three or more computers a copy therefore does not come back to where it started: A to B to C does not return to A.
 
+## Long text
+
+Copying long text is new. So far it has been tested on macOS only, not yet on Windows or Linux.
+
+Short text travels together with the announcement of the copy. Text longer than a few kilobytes is fetched right away by the other computer, over the same encrypted TCP connection that files use. This works under these conditions:
+
+- **Both computers need a version with long-text support.** A computer with an older version still gets short text.
+- **The TCP port must be reachable.** It has the same number as the UDP port for input, `4252` by default; see [Firewall and ports](/docs/command-line/#firewall-and-ports).
+- **Only the clipboard switches count.** Long text follows `clipboard_send` and `clipboard_receive`, not the switches for files.
+
+A notification tells you when a text is over the limit, when a connected computer runs a version that is too old for long text, and when a long text did not arrive. While a slow transfer is running, one notification says that the text is being received and the next one that you can paste it now. On Windows and Linux, these notifications need the RoamKey window process to be running; with only the background service running they are not shown, and the log only says that a notice was not shown, without its text.
+
+On Linux, long text also has some limits of its own:
+
+- The clipboard is read in full twice a second while it holds long text, because Linux offers no cheap way to notice a change.
+- Copying the same long text again does not send it again. Copy something else in between.
+- The suppression list is checked after the text has been read, so do not switch away from a listed app right after copying a long text.
+- Under X11, some programs may be unable to paste very long text. What counts is the maximum request size of the X server, often around 16 MiB.
+
 ## Limits
 
 - **Text and files only**, and files on macOS and Windows only. Images and rich text (RTF, HTML) are not synced, and neither is a clipboard that holds several formats at once.
-- **Text up to 4 KiB per copy.** Longer text is not sent. The clipboard of the computer where you copied is not affected.
+- **Text up to 100 MiB per copy.** Longer text is not sent, and a notification says so. The clipboard of the computer where you copied is not affected.
 - **UTF-8 only.** Invalid byte sequences are rejected.
 - **Very quick copies may count as one.** RoamKey notices a change by checking the clipboard at intervals, because macOS has no native event for it. Two copies made in very quick succession, within one check, may be merged.
-- **Connections from an earlier version.** A connection that the host created automatically in a version before **Allow** existed gets no clipboard text until the pointer has moved onto that computer once. See [How RoamKey encrypts the connection](/docs/encryption/#connections-from-earlier-versions).
+- **Connections from an earlier version.** A connection that the host created automatically in a version that did not ask about new computers yet gets no clipboard text until the pointer has moved onto that computer once. See [How RoamKey encrypts the connection](/docs/encryption/#connections-from-earlier-versions).

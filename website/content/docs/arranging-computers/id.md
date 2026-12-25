@@ -5,9 +5,9 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang menyusun komputer ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 4
-guide: [arranging-computers]
+guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
@@ -23,16 +23,18 @@ Ubin komputer utama sendiri diberi tanda **Komputer utama**. Setiap ubin menampi
 
 Ubin berada pada kisi dengan sel-sel yang sama besar, satu sel untuk setiap komputer. Tidak ada batas jumlah komputer yang dapat Anda susun.
 
-Komputer yang Anda izinkan menempati sel kosong terdekat dari komputer utama yang bersentuhan dengan komputer yang sudah ada di kanvas. Komputer yang diizinkan satu per satu karena itu mendarat sesuai urutan Anda menekan **Izinkan**. Empat yang pertama mendarat di kanan, lalu kiri, lalu bawah, lalu atas komputer utama. Yang berikutnya mengisi sudut dan lingkaran berikutnya ke arah luar.
+Komputer yang Anda seret masuk mendarat di tempat Anda melepaskan kartunya. Komputer yang Anda tambahkan dengan **Tambahkan** di menu kartunya menempati sel kosong terdekat dari komputer utama yang bersentuhan dengan komputer yang sudah ada di kanvas, jadi komputer yang ditambahkan satu per satu dengan cara ini mendarat sesuai urutan Anda menambahkannya. Empat yang pertama mendarat di kanan, lalu kiri, lalu bawah, lalu atas komputer utama. Yang berikutnya mengisi sudut dan lingkaran berikutnya ke arah luar.
 
 ![Susunan berkembang dari tiga komputer dalam satu baris menjadi lima, lalu sembilan di sekitar komputer utama, dan kursor mengunjungi semuanya lewat sisi yang mereka bagi bersama](/media/grid-nine.webp)
 
 ## Memindahkan ubin
 
-- Seret sebuah ubin (termasuk ubin komputer utama sendiri) lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Jatuhkan di atas ubin lain dan keduanya bertukar tempat. Jatuhkan di ruang kosong dan ubin mendarat di tempat terdekat yang bersentuhan dengan komputer lain.
+- Seret sebuah ubin (termasuk ubin komputer utama sendiri) lalu lepaskan. Garis putus-putus menunjukkan tempat ubin akan mendarat. Jatuhkan di tengah ubin lain dan keduanya bertukar tempat. Jatuhkan di antara dua ubin yang bersebelahan, berdampingan atau atas-bawah, di dekat tepi yang sama-sama mereka miliki, dan ubin itu masuk di antara keduanya: ubin di satu sisi bergeser satu sel ke luar, dan semuanya tetap pada urutannya. Jatuhkan di ruang kosong dan ubin mendarat di tempat terdekat yang bersentuhan dengan komputer lain.
 - Atau pilih sebuah ubin lalu tekan tombol panah, atau buka menu pada ubin dan pilih **Pindahkan ke kiri**, **Pindahkan ke kanan**, **Pindahkan ke atas**, atau **Pindahkan ke bawah**. Ubin bergeser satu sel, atau bertukar dengan komputer di sel itu. Jika sel itu tidak dapat dipakai, ubin pindah ke tempat terdekat yang dapat dipakai ke arah itu. Jika tidak ada, Anda melihat "Tidak ada ruang di sisi itu".
 - Komputer selalu tetap dalam satu blok yang terhubung. Jika sebuah perpindahan akan membuat satu komputer berdiri sendiri, komputer itu ditarik kembali ke komputer lain. Garis putus-putus menunjukkan tempat akhirnya.
 - Susunan baru langsung berlaku untuk kursor dan disimpan secara otomatis. Susunan tetap sama setelah dimulai ulang, dan saat komputer offline lalu kembali.
+
+![Sebuah ubin diseret ke antara dua komputer, dan ubin-ubin di satu sisi bergeser memberi tempat untuknya](/media/window-insert.en.webp)
 
 ## Memindahkan kursor antarkomputer
 
@@ -50,7 +52,7 @@ Jika sebuah komputer di jalurnya offline, kursor melewatinya dalam garis lurus k
 
 - **Identifikasi** membuat komputer itu menampilkan namanya di layarnya sendiri selama beberapa detik. Fungsi ini hanya tersedia untuk komputer yang menjalankan versi dengan fungsi ini.
 - **Detail…** membuka **Pengaturan** dengan baris komputer itu terbuka.
-- **Hapus** meminta konfirmasi lalu mengeluarkan komputer dari kanvas dan menarik kembali **Izinkan** Anda. Komputer itu kembali ke layar utamanya, dan yang lain merapat menutup celah. Komputer itu tidak kembali dengan sendirinya: setelah **Temukan** berikutnya, ia muncul lagi di bawah **Komputer baru ditemukan**, dan Anda harus menekan **Izinkan** lagi. Setelah itu ia ditempatkan dari awal, bukan di sel lamanya. Komputer utama tidak dapat dihapus, begitu pula komputer yang Anda tambahkan lewat alamat IP (hapus yang itu di **Pengaturan**).
+- **Hapus** meminta konfirmasi lalu mengeluarkan komputer dari kanvas; komputer itu tidak lagi ditambahkan di komputer utama ini. Komputer itu kembali ke layar utamanya, dan yang lain merapat menutup celah. Komputer itu tidak kembali dengan sendirinya: setelah **Temukan** berikutnya, ia muncul lagi di bawah **Komputer yang menunggu ditambahkan**, dan Anda harus menambahkannya lagi. Setelah itu ia ditempatkan dari awal, bukan di sel lamanya. Komputer utama tidak dapat dihapus, begitu pula komputer yang Anda tambahkan lewat alamat IP (hapus yang itu di **Pengaturan**).
 
 ![Menu yang terbuka pada sebuah ubin dengan empat perintah pindah, serta “Identifikasi”, “Detail”, dan “Hapus”](/media/window-menu.en.webp)
 
@@ -62,7 +64,7 @@ Opsi **Posisi** pada sebuah koneksi (di **Pengaturan** dan di command line) masi
 
 Sebuah ubin dapat menampilkan dua hal, dan keduanya dikirim dengan cara berbeda.
 
-- **Wallpaper yang tajam.** Setiap komputer membuat versi wallpaper yang diperkecil, paling besar 640 piksel pada sisi terpanjang. Komputer utama mengambilnya lewat koneksi terenkripsi, dan hanya dari komputer yang saat itu terhubung dengannya. Wallpaper tidak pernah dimasukkan ke pengumuman jaringan lokal dan tidak pernah ditawarkan ke komputer yang masih menunggu **Izinkan** Anda atau ke komputer lain mana pun. Wallpaper hanya disimpan di memori, bukan di disk dan bukan di log. File wallpaper itu sendiri tidak pernah meninggalkan komputer. Komputer utama mengambilnya saat komputer terhubung dan saat warnanya berubah, serta memintanya lagi setiap 30 detik; tanpa jendela yang terbuka, tidak ada yang diambil. Kedua komputer perlu versi ini: terhadap versi yang lebih lama, ubin tetap memakai blok warna.
+- **Wallpaper yang tajam.** Setiap komputer membuat versi wallpaper yang diperkecil, paling besar 640 piksel pada sisi terpanjang. Komputer utama mengambilnya lewat koneksi terenkripsi, dan hanya dari komputer yang saat itu terhubung dengannya. Wallpaper tidak pernah dimasukkan ke pengumuman jaringan lokal dan tidak pernah ditawarkan ke komputer yang masih menunggu ditambahkan atau ke komputer lain mana pun. Wallpaper hanya disimpan di memori, bukan di disk dan bukan di log. File wallpaper itu sendiri tidak pernah meninggalkan komputer. Komputer utama mengambilnya saat komputer terhubung dan saat warnanya berubah, serta memintanya lagi setiap 30 detik; tanpa jendela yang terbuka, tidak ada yang diambil. Kedua komputer perlu versi ini: terhadap versi yang lebih lama, ubin tetap memakai blok warna.
 - **Blok warna.** Setiap komputer juga menghitung 40 blok warna (8 ke samping, 5 ke bawah; masing-masing adalah warna rata-rata bagian wallpapernya) dan memasukkannya ke pengumumannya di jaringan lokal. Hanya 40 warna ini yang bersifat publik. Tidak ada yang dapat dibaca sebagai teks atau wajah dari 40 blok, tetapi perangkat lain di jaringan yang sama dapat melihatnya.
 
 Sebelum versi tajam tiba, ubin menampilkan versi buram yang dibuat dari 40 blok warna. Jika sama sekali tidak ada wallpaper, ubin diberi warna sendiri yang tidak pernah berubah untuk komputer itu.
@@ -72,6 +74,15 @@ Jika wallpaper tersedia dalam versi terang dan gelap, ubin menampilkan yang ada 
 Wallpaper tidak dapat dibaca jika berupa warna polos, wallpaper video, atau salah satu dari beberapa format file. Wallpaper juga tidak dibaca jika file berada di tempat yang membuat macOS meminta izin: disk eksternal atau jaringan, folder Desktop, Documents, atau Downloads, dan iCloud. RoamKey tidak membaca dari sana, agar tidak muncul permintaan izin. Ubin menampilkan warnanya sendiri sampai Anda memindahkan file ke tempat lain.
 
 Tidak ada sakelar untuk ini di antarmuka. Variabel lingkungan `ROAMKEY_NO_WALLPAPER`, yang dimaksudkan untuk pengujian, membuat komputer berperilaku seolah tidak memiliki wallpaper yang dapat dibaca: komputer itu tidak mengirim kedua bentuk.
+
+## Mengetik lewat koneksi yang buruk
+
+Saat Anda mengendalikan komputer lain, setiap penekanan tombol dan klik diberi nomor dan diulang sampai komputer itu mengonfirmasinya. Karena itu, putus sebentar di jaringan tidak membuat tombol hilang atau ganda: apa yang Anda ketik dijalankan sesuai urutan, begitu koneksi pulih.
+
+- Jika koneksi terputus lebih dari 5 detik, mouse dan keyboard kembali ke komputer utama. Sebuah notifikasi menyebutkan berapa penekanan tombol yang tidak sampai dan untuk komputer mana, tidak pernah tombol apa. Tombol itu tidak diketik sendiri belakangan, karena saat itu Anda mungkin sedang bekerja di tempat lain. Lihat apa yang ada di komputer itu dan ketik lagi yang kurang.
+- Pintasan untuk mengambil kembali mouse selalu berfungsi, juga saat koneksi terputus.
+- Kedua komputer memerlukan versi dengan fitur ini. Dengan versi yang lebih lama di salah satu sisi, tombol berperilaku seperti sebelumnya.
+- Fitur ini sudah diuji antar-Mac, belum di komputer Windows atau Linux sungguhan.
 
 ## Batasan
 

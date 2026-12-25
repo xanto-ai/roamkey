@@ -20,7 +20,7 @@ Bảng chỉ xét những điều quan trọng khi có một Mac và một PC Wi
 
 | Chương trình | Miễn phí nghĩa là gì | Trên Mac | Trên PC | Sao chép và dán | Mã hóa |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | Tất cả, theo GPL-3.0-or-later, ở nhà và ở nơi làm việc | macOS 15 trở lên trên chip Apple; bộ cài có chữ ký và được Apple công chứng (notarize) | Windows 10 64 bit trở lên; bộ cài có chữ ký | Văn bản thuần tối đa 4 KiB mỗi lần sao chép, và tệp; không có hình ảnh | Luôn bật[^rk] |
+| RoamKey | Tất cả, theo GPL-3.0-or-later, ở nhà và ở nơi làm việc | macOS 15 trở lên trên chip Apple; bộ cài có chữ ký và được Apple công chứng (notarize) | Windows 10 64 bit trở lên; bộ cài có chữ ký | Văn bản thuần tối đa 100 MiB mỗi lần sao chép, và tệp; không có hình ảnh | Luôn bật[^rk] |
 | [Deskflow](/compare/deskflow/) | Tất cả, theo GPL-2.0 kèm ngoại lệ OpenSSL[^dreadme] | macOS 13 trở lên trên chip Apple, macOS 12 trở lên trên Intel; ứng dụng không được công chứng (notarize)[^dreadme] | Windows 10 v1809 trở lên, cộng với Visual C++ Redistributable[^dreadme] | Chia sẻ bảng nhớ tạm[^dreadme]; tệp: Chưa xác minh | TLS, bật theo mặc định[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | Tất cả, theo GNU GPL phiên bản 3[^lmlicense] | Có gói cho Intel và ARM; ứng dụng không được công chứng (notarize)[^lmreadme]; phiên bản macOS thấp nhất: Chưa xác minh | Bộ cài, hoặc `winget install lan-mouse`[^lmreadme]; phiên bản Windows thấp nhất: Chưa xác minh | Chưa[^lmreadme] | Mọi lưu lượng, bằng DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/), phiên bản Free | Dùng cá nhân, 2 máy tính, mỗi máy một màn hình[^smshop] | macOS 14-15 và 26-27[^smdl] | Windows 10 và 11[^smdl] | Không có trong phiên bản Free[^smshop] | Không có trong phiên bản Free: mã hóa được bật khi đặt mật khẩu[^smnet], và chỉ các phiên bản trả phí mới có tính năng bảo vệ bằng mật khẩu[^smshop] |
@@ -40,7 +40,7 @@ Bạn có thể gặp bốn cái tên này trong cùng một lần tìm kiếm. 
 
 - **Mac chip Apple, và bạn sao chép tệp giữa hai máy:** RoamKey. Nó sao chép tệp và thư mục theo cả hai chiều bằng thao tác sao chép và dán quen thuộc. Tính năng này còn mới trên Windows và cần thử nghiệm thêm.
 - **Mac Intel, hoặc macOS cũ hơn 15:** Deskflow, từ macOS 12 trên Intel và macOS 13 trên chip Apple[^dreadme]. RoamKey không có bộ cài cho các Mac này. Lan Mouse cũng có gói cho Mac Intel[^lmreadme].
-- **Bạn thường xuyên sao chép các đoạn văn bản dài:** Deskflow. Giới hạn bảng nhớ tạm của nó là một tùy chọn tính bằng megabyte[^dconfig], còn RoamKey dừng ở 4 KiB mỗi lần sao chép.
+- **Bạn thường xuyên sao chép các đoạn văn bản dài:** Deskflow. Giới hạn bảng nhớ tạm của nó là một tùy chọn tính bằng megabyte[^dconfig]. RoamKey nhận văn bản thuần tối đa 100 MiB mỗi lần sao chép, nhưng việc sao chép văn bản dài ở đó còn mới và chưa được kiểm tra trên Windows.
 - **Chỉ con trỏ và phím là quan trọng:** Lan Mouse làm được việc đó mà không có bảng nhớ tạm[^lmreadme], phiên bản Free của ShareMouse cũng vậy, để dùng cá nhân[^smshop].
 - **Máy tính làm việc:** RoamKey, Deskflow hoặc Lan Mouse. ShareMouse miễn phí không dành cho việc dùng trong công ty hay cho công việc mang lại thu nhập cho bạn[^smfreeware].
 
@@ -48,13 +48,13 @@ Bạn có thể gặp bốn cái tên này trong cùng một lần tìm kiếm. 
 
 RoamKey là chương trình của chính chúng tôi. Nó là bản chỉnh sửa của Mousehop, bản thân Mousehop là một fork của lan-mouse[^rk]. Đây là các giới hạn của nó với cặp này. Hình ảnh và văn bản có định dạng không được đồng bộ. Nó không tự cập nhật: bạn tải từng phiên bản mới. Phiên bản 0.19.0 ngày 2026-12-22 là bản phát hành công khai đầu tiên của nó, nên lịch sử của nó ngắn hơn nhiều so với Deskflow, vốn có từ năm 2001[^dreadme].
 
-Đổi lại, có rất ít thứ phải thiết lập. Bạn mở nó trên cả hai máy tính, chọn máy có bàn phím và chuột làm máy chủ (host), rồi bấm **Cho phép** cho máy còn lại. Thông thường không phải gõ địa chỉ nào, không có tài khoản và không có gói trả phí.
+Đổi lại, có rất ít thứ phải thiết lập. Bạn mở nó trên cả hai máy tính, chọn máy có bàn phím và chuột làm máy chủ (host), rồi kéo máy còn lại vào phần sắp xếp. Thông thường không phải gõ địa chỉ nào, không có tài khoản và không có gói trả phí.
 
-![RoamKey: Bấm “Đặt làm máy tính chính”, rồi bấm “Cho phép” trên hai máy tính vừa được tìm thấy; hai máy đó hiện thành các ô đã kết nối](/media/setup.en.webp)
+![RoamKey: Bấm “Đặt làm máy tính chính”, rồi kéo thẻ của hai máy tính vào phần sắp xếp; hai máy đó trở thành các ô đã kết nối](/media/setup.en.webp)
 
 [Dùng chung bàn phím và chuột giữa Mac và PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) hướng dẫn từng bước, gồm cả các quyền mà macOS yêu cầu. Các bộ cài nằm ở [trang tải xuống](/download/).
 
-[^rk]: README của RoamKey cho phiên bản 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; việc mã hóa được mô tả trong hướng dẫn, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; việc mã hóa được mô tả trong hướng dẫn, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: Kho mã Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Kho mã Deskflow, tài liệu cấu hình, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Kho mã Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của hướng dẫn này cạnh logo RoamKey"
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Hãy đặt một máy tính làm máy tính chính và bấm **Cho phép** với từng máy còn lại. Mỗi máy tính trở thành một ô trên lưới trong cửa sổ máy tính chính, và bạn kéo các ô cho đến khi chúng khớp với bàn của bạn. Con trỏ chuyển sang ở bất cứ chỗ nào hai ô có chung một cạnh, và nó có thể đi qua nhiều máy tính liên tiếp. Không có giới hạn về số lượng.
+Hãy đặt một máy tính làm máy tính chính và kéo từng máy còn lại vào phần sắp xếp. Mỗi máy tính trở thành một ô trên lưới, và bạn đặt các ô sao cho chúng khớp với bàn của bạn. Con trỏ chuyển sang ở bất cứ chỗ nào hai ô có chung một cạnh, và nó có thể đi qua nhiều máy tính liên tiếp. Không có giới hạn về số lượng.
 
 ## Thêm các máy tính
 
 1. Mở RoamKey trên mọi máy tính.
 2. Trên máy tính có bàn phím và chuột, bấm **Đặt làm máy tính chính**.
-3. Các máy còn lại xuất hiện trong mục **Tìm thấy máy tính mới**. Bấm **Cho phép** với từng máy mà bạn nhận ra.
+3. Các máy còn lại xuất hiện dưới dạng thẻ trong mục **Máy tính đang chờ được thêm**. Kéo từng máy mà bạn nhận ra vào phần sắp xếp và thả ở đúng vị trí của nó trên bàn của bạn. Đường viền nét đứt cho thấy vị trí nó sẽ nằm; vị trí này cũng có thể ở giữa hai máy tính.
 
-Mỗi máy tính bạn cho phép nhận ô trống gần máy tính chính nhất. Máy đầu tiên được đặt ở bên phải máy tính chính, máy thứ hai ở bên trái, máy thứ ba ở bên dưới và máy thứ tư ở bên trên. Các máy sau lấp các góc, rồi vòng ngoài kế tiếp. Vì vậy thứ tự bạn bấm **Cho phép** quyết định bố cục đầu tiên, và bạn có thể đổi nó sau đó.
+Nếu bạn chọn **Thêm** trong menu của một thẻ, máy tính nhận ô trống gần máy tính chính nhất. Máy đầu tiên được thêm theo cách này được đặt ở bên phải máy tính chính, máy thứ hai ở bên trái, máy thứ ba ở bên dưới và máy thứ tư ở bên trên. Các máy sau lấp các góc, rồi vòng ngoài kế tiếp. Bạn có thể đổi bố cục bất cứ lúc nào.
 
 ![Cách sắp xếp mở rộng từ ba máy tính trên một hàng lên năm máy rồi lên chín máy quanh máy tính chính, và con trỏ lần lượt đi tới từng máy qua các cạnh chung](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Các máy tính cũng có thể ở phía trên và phía dưới. Một laptop 
 ## Di chuyển một ô
 
 - Kéo một ô rồi thả ra. Đường viền nét đứt cho thấy vị trí nó sẽ nằm. Điều này cũng đúng với ô của máy tính chính.
-- Thả một ô lên ô khác, và hai ô đổi chỗ cho nhau.
+- Thả một ô vào phần giữa của ô khác, và hai ô đổi chỗ cho nhau.
+- Thả một ô vào khoảng giữa hai ô khác, gần cạnh chung của chúng, và nó chen vào giữa. Các ô ở một phía dịch ra nhường chỗ.
 - Hoặc chọn một ô rồi nhấn phím mũi tên, hoặc mở menu trên ô và chọn **Di chuyển sang trái**, **Di chuyển sang phải**, **Di chuyển lên** hay **Di chuyển xuống**. Khi không còn chỗ trống theo hướng đó, RoamKey báo “Không còn chỗ ở phía đó”.
 - Khi có nhiều ô, **Vừa với cửa sổ** đổi lại tỷ lệ của khung.
+
+![Một ô đang được kéo vào giữa hai máy tính, và các ô ở một phía dịch ra nhường chỗ cho nó](/media/window-insert.en.webp)
 
 Phần sắp xếp mới có hiệu lực ngay và được lưu. Nó vẫn còn sau khi khởi động lại, và sau khi một máy tính ngoại tuyến rồi trở lại.
 
@@ -82,7 +85,7 @@ Tệp có thể được sao chép và dán giữa các máy Mac và máy tính 
 Để làm việc bằng bàn phím và chuột của một máy tính khác, hãy bấm **Tiếp quản làm máy tính chính** trong cửa sổ RoamKey của nó.
 
 - Phần sắp xếp được giữ nguyên. Mọi máy tính giữ vị trí tương đối với nhau.
-- Các máy tính còn lại tự đi theo máy tính chính mới, và bạn không phải bấm **Cho phép** lại cho chúng. Một máy tính đã bật **Hỏi trước khi kết nối với máy tính chính** sẽ hỏi trước, và một máy tính mà bạn đã bấm **Ngắt kết nối** thì không đi theo.
-- Nếu máy tính chính cũ ngoại tuyến, nút bị vô hiệu hóa. Hãy bấm **Ngắt kết nối**, rồi **Đặt làm máy tính chính**. Đây là một lần bắt đầu mới, và các máy tính còn lại phải được cho phép lại.
+- Các máy tính còn lại tự đi theo máy tính chính mới, và bạn không phải thêm lại chúng. Một máy tính đã bật **Hỏi trước khi kết nối với máy tính chính** sẽ hỏi trước, và một máy tính mà bạn đã bấm **Ngắt kết nối** thì không đi theo.
+- Nếu máy tính chính cũ ngoại tuyến, nút bị vô hiệu hóa. Hãy bấm **Ngắt kết nối**, rồi **Đặt làm máy tính chính**. Đây là một lần bắt đầu mới, và các máy tính còn lại phải được thêm lại.
 
 Chi tiết và các thông báo bạn có thể thấy nằm trong [Đổi máy tính chính](/docs/changing-the-host/).

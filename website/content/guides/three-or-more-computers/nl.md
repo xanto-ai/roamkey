@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Maak één computer de hoofdcomputer en klik voor elk van de andere op **Toestaan**. Elke computer wordt een tegel op een raster in het venster van de hoofdcomputer, en je sleept de tegels tot ze overeenkomen met je bureau. De aanwijzer steekt over waar twee tegels een rand delen en kan meerdere computers achter elkaar oversteken. Er is geen limiet aan het aantal.
+Maak één computer de hoofdcomputer en sleep elk van de andere naar de opstelling. Elke computer wordt een tegel op een raster, en je plaatst de tegels zo dat ze overeenkomen met je bureau. De aanwijzer steekt over waar twee tegels een rand delen en kan meerdere computers achter elkaar oversteken. Er is geen limiet aan het aantal.
 
 ## De computers toevoegen
 
 1. Open RoamKey op elke computer.
 2. Klik op de computer met het toetsenbord en de muis op **Instellen als hoofdcomputer**.
-3. De andere verschijnen onder **Nieuwe computers gevonden**. Klik bij elke computer die je herkent op **Toestaan**.
+3. De andere verschijnen als kaarten onder **Computers die wachten om toegevoegd te worden**. Sleep elke computer die je herkent naar de opstelling en laat los waar hij op je bureau staat. Een stippellijn laat zien waar hij terechtkomt; dat kan ook tussen twee computers zijn.
 
-Elke computer die je toestaat, krijgt de vrije cel die het dichtst bij de hoofdcomputer ligt. De eerste komt rechts van de hoofdcomputer, de tweede links, de derde eronder en de vierde erboven. Latere computers vullen de hoeken en dan de volgende ring. De volgorde waarin je op **Toestaan** klikt, bepaalt dus de eerste indeling, en je kunt die daarna wijzigen.
+Kies je **Toevoegen** in het menu van een kaart, dan krijgt de computer de vrije cel die het dichtst bij de hoofdcomputer ligt. De eerste die je zo toevoegt, komt rechts van de hoofdcomputer, de tweede links, de derde eronder en de vierde erboven. Latere computers vullen de hoeken en dan de volgende ring. Je kunt de indeling op elk moment wijzigen.
 
 ![Een opstelling groeit van drie computers op een rij naar vijf en daarna naar negen rond de hoofdcomputer, en de aanwijzer bezoekt ze over de randen die ze delen](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Computers kunnen ook boven en onder elkaar staan. Een laptop die onder een monit
 ## Een tegel verplaatsen
 
 - Sleep een tegel en laat los. Een stippellijn laat zien waar hij terechtkomt. Dit werkt ook voor de tegel van de hoofdcomputer.
-- Laat een tegel op een andere tegel los, dan wisselen de twee van plek.
+- Laat een tegel op het midden van een andere tegel los, dan wisselen de twee van plek.
+- Laat een tegel los tussen twee andere, dicht bij de rand die ze delen, dan komt hij ertussen. De tegels aan één kant maken plaats.
 - Of selecteer een tegel en druk op een pijltoets, of open het menu op de tegel en kies **Naar links verplaatsen**, **Naar rechts verplaatsen**, **Omhoog verplaatsen** of **Omlaag verplaatsen**. Is er in die richting geen plek vrij, dan zegt RoamKey “Aan die kant is geen ruimte meer”.
 - Bij veel tegels schaalt **Aanpassen aan venster** het canvas opnieuw.
+
+![Een tegel wordt tussen twee computers gesleept, en de tegels aan één kant maken er plaats voor](/media/window-insert.en.webp)
 
 De nieuwe opstelling werkt meteen en wordt bewaard. Ze is er nog na een herstart en nadat een computer offline ging en terugkwam.
 
@@ -82,7 +85,7 @@ Bestanden kunnen op dezelfde manier tussen Macs en Windows-computers worden geko
 Om met het toetsenbord en de muis van een andere computer te werken, klik je in zijn RoamKey-venster op **Zelf hoofdcomputer worden**.
 
 - De opstelling blijft. Alle computers behouden hun posities ten opzichte van elkaar.
-- De andere computers volgen de nieuwe hoofdcomputer vanzelf, en je klikt voor hen niet opnieuw op **Toestaan**. Een computer waarop **Vragen voordat je verbindt** aan staat, vraagt eerst, en een computer waarop je op **Verbreken** hebt geklikt, volgt niet.
-- Is de oude hoofdcomputer offline, dan is de knop uitgeschakeld. Klik op **Verbreken** en dan op **Instellen als hoofdcomputer**. Dit is een nieuwe start, en de andere computers moeten opnieuw worden toegestaan.
+- De andere computers volgen de nieuwe hoofdcomputer vanzelf, en je hoeft ze niet opnieuw toe te voegen. Een computer waarop **Vragen voordat je verbindt** aan staat, vraagt eerst, en een computer waarop je op **Verbreken** hebt geklikt, volgt niet.
+- Is de oude hoofdcomputer offline, dan is de knop uitgeschakeld. Klik op **Verbreken** en dan op **Instellen als hoofdcomputer**. Dit is een nieuwe start, en de andere computers moeten opnieuw worden toegevoegd.
 
 De details en de meldingen die je kunt zien, staan in [De hoofdcomputer wisselen](/docs/changing-the-host/).

@@ -20,7 +20,7 @@ RoamKey、Deskflow[^dreadme]、Lan Mouse[^lmreadme]は、無料のオープン�
 
 | プログラム | 無料の範囲 | Mac | PC | コピーと貼り付け | 暗号化 |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | すべての機能。GPL-3.0-or-later。自宅でも仕事でも | Apple silicon搭載のmacOS 15以降。署名と公証のあるインストーラー | 64ビット版Windows 10以降。署名のあるインストーラー | 1回につき4 KiBまでのプレーンテキストと、ファイル。画像は対象外 | 常にオン[^rk] |
+| RoamKey | すべての機能。GPL-3.0-or-later。自宅でも仕事でも | Apple silicon搭載のmacOS 15以降。署名と公証のあるインストーラー | 64ビット版Windows 10以降。署名のあるインストーラー | 1回につき100 MiBまでのプレーンテキストと、ファイル。画像は対象外 | 常にオン[^rk] |
 | [Deskflow](/compare/deskflow/) | すべての機能。OpenSSLの例外付きのGPL-2.0[^dreadme] | Apple siliconではmacOS 13以降、IntelではmacOS 12以降。アプリは公証を受けていない[^dreadme] | Windows 10 v1809以降。Visual C++ Redistributableも必要[^dreadme] | クリップボードの共有[^dreadme]。ファイル：未確認 | TLS。デフォルトでオン[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | すべての機能。GNU GPL version 3[^lmlicense] | IntelとARM向けのパッケージ。アプリは公証を受けていない[^lmreadme]。macOSの最低バージョン：未確認 | インストーラー、または`winget install lan-mouse`[^lmreadme]。Windowsの最低バージョン：未確認 | まだ非対応[^lmreadme] | すべての通信。DTLSを使用[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/)のFreeエディション | 個人使用。画面1つのPC 2台まで[^smshop] | macOS 14-15と26-27[^smdl] | Windows 10と11[^smdl] | Freeエディションにはない[^smshop] | Freeエディションにはない。暗号化はパスワードを設定すると有効になり[^smnet]、パスワード保護は有料のエディションだけにある[^smshop] |
@@ -40,7 +40,7 @@ Input LeapとBarrierは無料で[^illicense][^blicense]、どちらも両方のO
 
 - **Apple siliconのMacで、2台の間でファイルをコピーする：** RoamKey。ふだんのコピーと貼り付けで、ファイルとフォルダーを双方向にコピーできます。Windowsでは新しい機能で、さらにテストが必要です。
 - **IntelのMac、またはmacOS 15より古いもの：** Deskflow。IntelではmacOS 12から、Apple siliconではmacOS 13からです[^dreadme]。RoamKeyには、これらのMac向けのインストーラーがありません。Lan Mouseには、IntelのMac向けのパッケージもあります[^lmreadme]。
-- **長い文章をよくコピーする：** Deskflow。クリップボードの上限はメガバイト単位の設定です[^dconfig]。RoamKeyは1回のコピーにつき4 KiBまでです。
+- **長い文章をよくコピーする：** Deskflow。クリップボードの上限はメガバイト単位の設定です[^dconfig]。RoamKeyは1回のコピーにつき100 MiBまでのプレーンテキストを扱えますが、長いテキストのコピーは新しい機能で、Windowsではまだ検証していません。
 - **ポインタとキーだけが重要：** Lan Mouseならクリップボードなしでそれができます[^lmreadme]。ShareMouseのFreeエディションも、個人使用なら同じです[^smshop]。
 - **仕事のPC：** RoamKey、Deskflow、Lan Mouse。無料のShareMouseは、会社での使用や、収入を得る仕事での使用を想定していません[^smfreeware]。
 
@@ -48,13 +48,13 @@ Input LeapとBarrierは無料で[^illicense][^blicense]、どちらも両方のO
 
 RoamKeyは、私たち自身のプログラムです。Mousehopを改変したもので、Mousehop自身がlan-mouseのフォークです[^rk]。この組み合わせでの制限は次のとおりです。画像とリッチテキストは同期されません。自動では更新されないので、新しいバージョンは自分でダウンロードします。2026-12-22のバージョン0.19.0が最初の公開リリースなので、2001年にさかのぼるDeskflowよりも、実績ははるかに短くなっています[^dreadme]。
 
-その代わり、設定はほとんどありません。両方のPCで開き、キーボードとマウスがあるほうをメインPCに選び、もう一方で**許可**をクリックします。ふつうはアドレスを入力する必要がなく、アカウントも有料のプランもありません。
+その代わり、設定はほとんどありません。両方のPCで開き、キーボードとマウスがあるほうをメインPCに選び、もう一方を並びにドラッグします。ふつうはアドレスを入力する必要がなく、アカウントも有料のプランもありません。
 
-![RoamKey：「このPCをメインPCにする」をクリックし、見つかった2台のPCで「許可」をクリックすると、接続済みのタイルとして表示されます](/media/setup.en.webp)
+![RoamKey：「このPCをメインPCにする」をクリックし、二台のPCのカードを並びにドラッグすると、接続済みのタイルになります](/media/setup.en.webp)
 
 [MacとWindows PCの間でキーボードとマウスを共有する](/guides/share-keyboard-and-mouse-between-mac-and-windows/)では、macOSが求める権限を含め、手順を順に説明しています。インストーラーは[ダウンロードのページ](/download/)にあります。
 
-[^rk]: RoamKey バージョン0.19.0のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。暗号化はガイドに記載されています、<https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>。
+[^rk]: RoamKey バージョン0.19.2のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。暗号化はガイドに記載されています、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>。
 [^dreadme]: Deskflowのリポジトリ、README、<https://github.com/deskflow/deskflow>。
 [^dconfig]: Deskflowのリポジトリ、設定のドキュメント、<https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>。
 [^lmreadme]: Lan Mouseのリポジトリ、README、<https://github.com/feschber/lan-mouse>。

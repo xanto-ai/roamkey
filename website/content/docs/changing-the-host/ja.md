@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: メインPCの変更についてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ## 許可済みとして扱われるPC
 
-すでに並びにあったPCは、新しいメインPCでも許可済みとして扱われます。「許可待ち」とは表示されず、すぐに接続し、元のマスに入ります。
+すでに並びにあったPCは、新しいメインPCでも許可済みとして扱われます。「追加待ち」とは表示されず、すぐに接続し、元のマスに入ります。
 
-引き継ぎのあとに現れたPCは、通常どおり確認され、**許可**が必要です。[PCを追加する](/docs/adding-a-computer/)を参照してください。
+引き継ぎのあとに現れたPCは、通常どおり追加待ちになるので、ドラッグして入れます。[PCを追加する](/docs/adding-a-computer/)を参照してください。
 
 ## これまでのメインPCがオフラインのとき
 
@@ -39,7 +39,7 @@ related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 
 ![メインPCがオフラインになっている、操作される側のPCのウインドウ](/media/window-host-offline.en.webp)
 
-これは引き継ぎではないため、ほかのPCは新しいメインPCで改めて許可する必要があります。
+これは引き継ぎではないため、ほかのPCは新しいメインPCで改めて追加する必要があります。
 
 ## そのほかのメッセージ
 

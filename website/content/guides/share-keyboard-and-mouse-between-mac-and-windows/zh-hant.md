@@ -1,16 +1,16 @@
 ---
 title: 如何讓 Mac 和 Windows 電腦共用一套鍵盤滑鼠
-description: 從下載到第一次越過邊緣的逐步說明。在 Mac 和 Windows 電腦上安裝漫鍵、選擇主控端、點選「允許」，然後越過去。
+description: 從下載到第一次越過邊緣的逐步說明。在 Mac 和 Windows 電腦上安裝漫鍵、選擇主控端、把另一台拖進來，然後越過去。
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-在兩台電腦上都安裝並開啟漫鍵。在接著鍵盤和滑鼠的那台，點選**設為主控端**。另一台出現時，點選**允許**。接著把游標推過螢幕邊緣：它會在另一台電腦上繼續，鍵盤也跟著過去。漫鍵是免費的。
+在兩台電腦上都安裝並開啟漫鍵。在接著鍵盤和滑鼠的那台，點選**設為主控端**。另一台出現時，把它拖進排列裡。接著把游標推過螢幕邊緣：它會在另一台電腦上繼續，鍵盤也跟著過去。漫鍵是免費的。
 
 ![游標從 Mac 移到 Windows 電腦，用同一個鍵盤在那裡輸入文字，然後游標再移回來](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 主控端是接著鍵盤和滑鼠的電腦。Mac 或 Windows PC 都可以當主控端。請在那一台點選**設為主控端**。它的視窗會變大，並開始尋找附近的電腦。
 
-## 步驟 4：允許另一台電腦
+## 步驟 4：把另一台電腦拖進來
 
-另一台電腦會出現在主控端視窗的**發現了新電腦**之下。你不用輸入位址。點選**允許**。主控端會連線到它，並把它的圖塊放在畫布上主控端圖塊的旁邊。從此它會自動連線，不會再問你。
+另一台電腦會以卡片的形式出現在主控端視窗的**待接入的電腦**之下。你不用輸入位址。把卡片拖進它上面的排列裡，那台電腦在你桌上位於主控端的哪一側，就在那一側放開。主控端會連線到它，並把它的圖塊放在那裡。從此它會自動連線，不會再問你。
 
-![點選「設為主控端」，再對找到的兩台電腦點選「允許」，它們隨即以已連線的圖塊顯示](/media/setup.en.webp)
+![點選「設為主控端」，再把兩台電腦的卡片拖進排列裡，它們就變成已連線的圖塊](/media/setup.en.webp)
 
-請只允許你認得的電腦。你允許的電腦會收到你的鍵盤和滑鼠操作，並與主控端共用剪貼簿和檔案。
+請只接入你認得的電腦。你接入的電腦會收到你的鍵盤和滑鼠操作，並與主控端共用剪貼簿和檔案。
 
-## 步驟 5：把圖塊放在正確的一側
+## 步驟 5：檢查是在哪一側
 
-你允許的第一台電腦會落在主控端的右側。如果另一台電腦在你桌子的左邊，請把它的圖塊拖到主控端圖塊的左邊再放開。虛線框會顯示它將落在哪裡。變更會立即生效並儲存。
+如果圖塊不在另一台電腦實際所在的那一側，請把它拖到主控端圖塊的正確一側再放開。虛線框會顯示它將落在哪裡。變更會立即生效並儲存。
 
 ![在畫布上把一台電腦的圖塊拖到另一側，虛線框顯示它將落在哪裡](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and
 
 - **Command 與 Control。** 如果 Mac 是主控端，你可以對 Windows PC 開啟**把 Command 當作 Control 使用**。這樣，Command+C、V、A 和 Z 到了 Windows 就會變成 Ctrl+C、V、A 和 Z。Control 鍵仍然當作 Control。請在 Windows PC 的圖塊上開啟選單，選擇**詳細資訊…**來找到這個開關。它預設是關閉的。
 - **Windows 上看不見的游標。** 如果 Windows PC 沒有接上真正的滑鼠，在另一台電腦控制它的時候，游標在那裡是看不見的。這是已知問題。
-- **複製與貼上。** 在一台電腦上複製的文字，可以貼到另一台，單次最多 4 KiB。見[在電腦之間複製與貼上](/guides/copy-and-paste-between-computers/)。
-- **檔案。** 在 Finder 中複製檔案，再用 Ctrl+V 貼到檔案總管，或反過來用 Command+V。複製檔案到 Windows 或從 Windows 複製，是新功能，還需要更多測試。見[複製檔案](/docs/copying-files/)。
+- **複製與貼上。** 在一台電腦上複製的文字，可以貼到另一台，單次最多 100 MiB。複製長文字是新功能，尚未在 Windows 上測試。見[在電腦之間複製與貼上](/guides/copy-and-paste-between-computers/)。
+- **檔案。** 在 Finder 中複製檔案，再用 Ctrl+V 貼到檔案總管，或反過來用 Command+V。Mac 會在背景接收，所以你可以去做別的事。複製檔案到 Windows 或從 Windows 複製，是新功能，還需要更多測試。見[複製檔案](/docs/copying-files/)。
 
 ## 如果另一台電腦沒有出現
 

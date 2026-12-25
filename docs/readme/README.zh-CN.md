@@ -44,7 +44,7 @@
 
 </td>
 <td width="60%">
-  <a href="../GUIDE.md#getting-started"><img src="../assets/tour/setup.zh.webp" alt="点击“设为主控端”，再允许两台找到的电脑，它们变成已连接的方块" width="100%" /></a>
+  <a href="../GUIDE.md#getting-started"><img src="../assets/tour/setup.zh.webp" alt="点击“设为主控端”，再把两台电脑的卡片拖进排列里，它们变成已连接的方块" width="100%" /></a>
 </td>
 </tr>
 </table>

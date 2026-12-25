@@ -1,6 +1,6 @@
 ---
 title: "Apresentamos o RoamKey: um teclado e um mouse para todos os seus computadores"
-description: O RoamKey 0.19.0 é a primeira versão pública. O que o programa faz, de onde ele vem, o que esta versão contém e o que ainda não existe.
+description: O que o RoamKey faz, de onde ele vem, o que contém hoje e o que ainda não existe. A primeira versão pública, a 0.19.0, saiu em dezembro de 2026.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
@@ -9,7 +9,7 @@ topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 
-O RoamKey 0.19.0 foi lançado em 22/12/2026. É a primeira versão pública. Este post diz o que ele é, de onde vem, o que a versão contém e o que ainda falta.
+O RoamKey 0.19.0 foi lançado em 22/12/2026. É a primeira versão pública. Este post diz o que é o RoamKey, de onde ele vem, o que contém e o que ainda falta. As listas são mantidas em dia: elas descrevem o RoamKey como ele é hoje, não apenas a primeira versão.
 
 ## O que é o RoamKey
 
@@ -29,33 +29,33 @@ O RoamKey é uma versão modificada do [Mousehop](https://github.com/jondkinney/
 
 Se você já usou o Mousehop, o RoamKey copia as configurações e o certificado dele na primeira vez que inicia, então as suas conexões continuam funcionando.
 
-## O que a 0.19.0 contém
+## O que o RoamKey contém
 
-- **Uma configuração sem endereços.** Clique em **Usar como computador principal** no computador com o teclado e o mouse. Ele encontra os outros na rede local, e você clica em **Permitir** para cada um que reconhecer. Veja [Primeiros passos](/docs/getting-started/).
-- **Uma disposição como a sua mesa.** Cada computador é um bloco em uma área de disposição. Arraste os blocos para qualquer lado; o cursor pode atravessar vários computadores em sequência. Cada bloco mostra o papel de parede real do computador dele.
+- **Uma configuração sem endereços.** Clique em **Usar como computador principal** no computador com o teclado e o mouse. Ele encontra os outros na rede local, e você arrasta cada um que reconhecer para a disposição. Veja [Primeiros passos](/docs/getting-started/).
+- **Uma disposição como a sua mesa.** Cada computador é um bloco em uma área de disposição. Arraste os blocos para qualquer lado ou para o meio de dois outros; o cursor pode atravessar vários computadores em sequência. Cada bloco mostra o papel de parede real do computador dele.
 - **Um computador principal que você pode trocar.** Clique em **Tornar este computador o principal** em outro computador, e ele assume com a mesma disposição.
-- **Texto da área de transferência.** Copie em um computador e cole em outro, como texto simples de até 4 KiB por cópia.
-- **Arquivos no macOS e no Windows.** Copie arquivos ou pastas, passe para o outro computador e cole. Eles são enviados quando você cola.
+- **Texto da área de transferência.** Copie em um computador e cole em outro, como texto simples de até 100 MiB por cópia. Copiar textos longos é novo e, até agora, só foi testado no macOS.
+- **Arquivos no macOS e no Windows.** Copie arquivos ou pastas, passe para o outro computador e cole. Eles são enviados quando você cola. Um Mac os recebe em segundo plano, e uma pequena janela mostra o andamento.
 - **Criptografia.** A entrada do teclado e do mouse trafega por DTLS e os arquivos por TLS. Veja [Criptografia por padrão](/blog/encryption-by-default/).
 - **18 idiomas.** A interface inteira. Veja [O RoamKey em 18 idiomas](/blog/eighteen-languages/).
 - **Instaladores assinados.** Para macOS em Apple silicon, macOS 15 ou posterior, e para Windows 10 ou posterior de 64 bits. O app do macOS é notarizado pela Apple. No Linux, o RoamKey é compilado a partir do código-fonte.
 
-![Clicar em “Usar como computador principal” e depois em “Permitir” em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
+![Clicar em “Usar como computador principal” e depois arrastar os cartões de dois computadores para a disposição, onde eles viram blocos conectados](/media/setup.en.webp)
 
-A lista completa desta versão está na [página do registro de alterações](/changelog/0-19-0/).
+O que mudou na 0.19.0 está na [página dela no registro de alterações](/changelog/0-19-0/).
 
 ## O que ainda não existe
 
 - **Pacotes para Linux.** Não há pacote para Linux nem instalador para Macs Intel. Os dois são compilados a partir do código-fonte.
 - **Arquivos no Linux.** Copiar e arrastar arquivos ainda não é suportado no Linux, e copiar arquivos de e para o Windows é novo e precisa de mais testes.
 - **Um computador principal Linux sob X11.** Sob X11, um computador Linux pode ser controlado, mas não pode controlar outros computadores. Organizar vários computadores não foi testado no Linux.
-- **Mais que texto simples na área de transferência.** Imagens e texto formatado não são sincronizados, e um texto com mais de 4 KiB não é enviado.
+- **Mais que texto simples na área de transferência.** Imagens e texto formatado não são sincronizados.
 - **Atualizações automáticas.** O RoamKey não se atualiza sozinho. As versões novas são instaladas à mão.
 - **Celulares e tablets.** Não há versão para celulares nem tablets.
 - **Uso fora da rede local.** O RoamKey funciona apenas na rede local.
 
-Um problema conhecido desta versão: no Windows, um comando enviado com `roamkey cli` pode se perder.
+Um problema conhecido: no Windows, um comando enviado com `roamkey cli` pode se perder.
 
 ## Experimente
 
-[Baixe o RoamKey](/download/), instale-o em dois computadores e empurre o cursor para o outro lado. Use-o apenas em uma rede em que você confia e permita apenas computadores que você reconhece. Se algo não funcionar, [abra uma issue no GitHub](https://github.com/xanto-ai/roamkey/issues). Os relatos de desktops Windows e Linux são os que mais ajudam agora.
+[Baixe o RoamKey](/download/), instale-o em dois computadores e empurre o cursor para o outro lado. Use-o apenas em uma rede em que você confia e adicione apenas computadores que você reconhece. Se algo não funcionar, [abra uma issue no GitHub](https://github.com/xanto-ai/roamkey/issues). Os relatos de desktops Windows e Linux são os que mais ajudam agora.

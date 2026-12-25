@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇安装与升级说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 - 如果“辅助功能”已开启，但约十秒后“输入监控”仍显示“未允许”，窗口会提供**重启漫键**按钮。只有“辅助功能”漫键就能工作。
 - 提前关闭窗口也没关系。下次启动时会再次检查，只要“辅助功能”仍缺，就会再次显示这个窗口。
+- 第一次在访达里粘贴从另一台电脑复制来的文件时，macOS 还会询问是否允许漫键控制访达，见[复制和拖拽文件](/docs/copying-files/#copy-and-paste)。
 - 开发版不是从 `.app` 包里运行的，它会请你退出再重新打开，而不是自己重启。
 
 安装好的应用作为菜单栏应用运行，不会在 Dock 里保留图标。用菜单栏图标可以打开漫键窗口或退出漫键。
@@ -55,9 +56,9 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-各发行版的软件仓库（Arch、Fedora、nixpkgs）里还没有漫键的软件包。请从源码构建，或使用 Nix flake，说明见 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md)。步骤见[从源码构建漫键](/docs/building-from-source/)。
+各发行版的软件仓库（Arch、Fedora、nixpkgs）里还没有漫键的软件包。请从源码构建，或使用 Nix flake，说明见 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md)。步骤见[从源码构建漫键](/docs/building-from-source/)。
 
-构建完成后，下面这些可选命令会安装程序、应用图标、桌面入口，以及 firewalld 的一条规则：
+构建完成后，下面的可选命令会安装程序、应用图标、桌面入口，以及 firewalld 的一条规则。这条规则只涵盖 UDP；要传长文字，请自己再放行同一端口号的 TCP。
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 
 现在，主控端会主动与每条已启用的连接保持连接，包括你手动添加的。以前，要等指针第一次移向那一侧才建立连接。所以每个方块都能准确显示已连接或离线的状态。不是主控端的电脑，行为和以前一样。
 
-可以退回旧版本。旧版本会忽略新的配置项，照常读取文件，但它一保存配置就会丢掉这些项。如果之后再次升级，角色会根据内容重新判断，连接上记录的指纹也要重新获取。这些配置项在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md) 里有说明。
+可以退回旧版本。旧版本会忽略新的配置项，照常读取文件，但它一保存配置就会丢掉这些项。如果之后再次升级，角色会根据内容重新判断，连接上记录的指纹也要重新获取。这些配置项在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) 里有说明。
 
 ### 从没有排列画布的版本升级
 
 什么都不用重新设置。主控端第一次启动时，漫键会根据现有内容建立排列：主控端放在中间，每条连接放到它原来所在方位（`position`）的格子里。如果两条连接的方位相同，第二条会自动安置。排列会立即保存。
 
-已有的连接视为已允许，所以不用**允许**就会连接。你忽略过但没有允许过的电脑会再询问一次，因为这个选择以前只在漫键运行期间保留。
+已有的连接视为已接入，所以不用拖进来就会连接。你选过不接入、之后也没有接入的电脑会再询问一次，因为这个选择以前只在漫键运行期间保留。
 
 漫键仍会把 `position` 写成紧挨着主控端的那一侧，对不紧挨着主控端的电脑则保持不变。所以没有画布的版本仍然能在原来的方位找到紧挨着主控端的电脑。退回这样的版本会有下面这些后果：
 
 - 不紧挨着主控端的电脑在那里无法安置。每台都会出现在它上次紧挨主控端的那一侧，可能压在另一台电脑上，而同一侧的两台电脑里只有一台会启用。
 - `[arrangement]` 表和其他新的配置项会被忽略，旧版本一保存配置就会丢失。再次升级时，排列会像上面说的那样根据 `position` 重新建立，所以原来更靠外的电脑要重新移动。
-- 如果你退回的是已有**允许**和**忽略**但没有画布的版本，你忽略过的电脑在重启后会再询问一次。随更换主控端而来、还没连上的电脑会显示“等待你允许”。
+- 如果你退回的是用**允许**和**忽略**来询问新电脑、但还没有画布的版本，你选了不接入的电脑在重启后会再询问一次。随更换主控端而来、还没连上的电脑，在那里会显示“等待你允许”。
 
 ## 从 Mousehop 升级
 

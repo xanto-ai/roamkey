@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über den Wechsel des Hauptcomputers neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Der bisherige Hauptcomputer informiert die anderen Computer über seine verschl�
 
 ## Welche Computer als erlaubt gelten
 
-Die Computer, die schon in der Anordnung waren, gelten auf dem neuen Hauptcomputer als erlaubt. Sie zeigen nicht „Wartet auf Ihre Erlaubnis“, verbinden sich sofort und nehmen ihre alten Zellen ein.
+Die Computer, die schon in der Anordnung waren, gelten auf dem neuen Hauptcomputer als erlaubt. Sie zeigen nicht „Wartet aufs Hinzufügen“, verbinden sich sofort und nehmen ihre alten Zellen ein.
 
-Computer, die nach der Übergabe erscheinen, werden wie üblich abgefragt und brauchen **Erlauben**. Siehe [Computer hinzufügen](/docs/adding-a-computer/).
+Computer, die nach der Übergabe erscheinen, warten wie üblich aufs Hinzufügen, und Sie ziehen sie hinein. Siehe [Computer hinzufügen](/docs/adding-a-computer/).
 
 ## Wenn der bisherige Hauptcomputer offline ist
 
@@ -39,7 +39,7 @@ Ist der bisherige Hauptcomputer offline, ist die Schaltfläche deaktiviert und t
 
 ![Das Fenster eines gesteuerten Computers, dessen Hauptcomputer offline ist](/media/window-host-offline.en.webp)
 
-Das ist keine Übergabe, daher müssen die anderen Computer auf dem neuen Hauptcomputer erneut erlaubt werden.
+Das ist keine Übergabe, daher müssen die anderen Computer auf dem neuen Hauptcomputer erneut hinzugefügt werden.
 
 ## Weitere Meldungen
 

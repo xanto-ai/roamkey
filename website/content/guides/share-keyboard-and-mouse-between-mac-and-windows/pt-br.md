@@ -1,16 +1,16 @@
 ---
 title: Como compartilhar um teclado e um mouse entre um Mac e um PC com Windows
-description: Passo a passo, do download à primeira travessia. Instale o RoamKey no Mac e no PC com Windows, escolha o computador principal, clique em Permitir e atravesse.
+description: Passo a passo, do download à primeira travessia. Instale o RoamKey no Mac e no PC com Windows, escolha o computador principal, arraste o outro para a disposição e atravesse.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título deste tutorial ao lado do logotipo do RoamKey
 topic: t003
-product: 0.19.0
+product: 0.19.2
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 
-Instale o RoamKey nos dois computadores e abra-o nos dois. No que tem o teclado e o mouse, clique em **Usar como computador principal**. Quando o outro computador aparecer, clique em **Permitir**. Depois empurre o cursor além da borda da tela: ele continua no outro computador, e o teclado o acompanha. O RoamKey é grátis.
+Instale o RoamKey nos dois computadores e abra-o nos dois. No que tem o teclado e o mouse, clique em **Usar como computador principal**. Quando o outro computador aparecer, arraste-o para a disposição. Depois empurre o cursor além da borda da tela: ele continua no outro computador, e o teclado o acompanha. O RoamKey é grátis.
 
 ![O cursor vai de um Mac para um computador Windows, o texto é digitado lá com o mesmo teclado, e o cursor volta](/media/mac-windows.webp)
 
@@ -47,17 +47,17 @@ Os dois computadores agora mostram a mesma janela pequena: o nome do computador,
 
 O computador principal é o que tem o teclado e o mouse. Tanto o Mac quanto o PC com Windows podem ser o computador principal. Clique em **Usar como computador principal** nesse. A janela dele cresce e começa a procurar computadores por perto.
 
-## Passo 4: permita o outro computador
+## Passo 4: arraste o outro computador para a disposição
 
-O outro computador aparece na janela do computador principal em **Novos computadores encontrados**. Você não digita nenhum endereço. Clique em **Permitir**. O computador principal se conecta a ele e coloca o bloco dele na área de disposição ao lado do bloco do computador principal. A partir daí ele se conecta sozinho e você não é perguntado de novo.
+O outro computador aparece na janela do computador principal como um cartão em **Computadores aguardando para serem adicionados**. Você não digita nenhum endereço. Arraste o cartão para a disposição acima dessa seção e solte-o no lado do computador principal em que esse computador está na sua mesa. O computador principal se conecta a ele e coloca o bloco dele ali. A partir daí ele se conecta sozinho e você não é perguntado de novo.
 
-![Clicar em “Usar como computador principal” e depois em “Permitir” em dois computadores encontrados, que então aparecem como blocos conectados](/media/setup.en.webp)
+![Clicar em “Usar como computador principal” e depois arrastar os cartões de dois computadores para a disposição, onde eles viram blocos conectados](/media/setup.en.webp)
 
-Permita apenas computadores que você reconhece. Um computador que você permite recebe a entrada do seu teclado e do seu mouse e compartilha a área de transferência e os arquivos com o computador principal.
+Adicione apenas computadores que você reconhece. Um computador que você adiciona recebe a entrada do seu teclado e do seu mouse e compartilha a área de transferência e os arquivos com o computador principal.
 
-## Passo 5: coloque o bloco no lado certo
+## Passo 5: confira o lado
 
-O primeiro computador que você permite fica à direita do computador principal. Se o outro computador está à esquerda na sua mesa, arraste o bloco dele para a esquerda do bloco do computador principal e solte. Um contorno tracejado mostra onde ele vai ficar. A mudança vale na hora e é salva.
+Se o bloco não estiver no lado em que o outro computador está, arraste-o para o lado certo do bloco do computador principal e solte. Um contorno tracejado mostra onde ele vai ficar. A mudança vale na hora e é salva.
 
 ![Arrastar o bloco de um computador para outro lado da área de disposição; um contorno tracejado mostra onde ele vai ficar](/media/arrange.en.webp)
 
@@ -71,8 +71,8 @@ Se o cursor ficar preso no outro computador, pressione o atalho de liberação. 
 
 - **Command e Control.** Se o Mac é o computador principal, você pode ativar **Usar Command como Control** para o PC com Windows. Command+C, V, A e Z chegam então ao Windows como Ctrl+C, V, A e Z. A tecla Control continua funcionando como Control. No bloco do PC com Windows, abra o menu e escolha **Detalhes…** para encontrar a chave. Ela vem desativada.
 - **Um cursor invisível no Windows.** Se nenhum mouse real estiver conectado ao PC com Windows, o cursor fica invisível ali enquanto outro computador o controla. Este é um problema conhecido.
-- **Copiar e colar.** O texto que você copia em um computador pode ser colado no outro, até 4 KiB por cópia. Veja [Copiar e colar entre computadores](/guides/copy-and-paste-between-computers/).
-- **Arquivos.** Copie arquivos no Finder e cole-os no Explorador de Arquivos com Ctrl+V, ou ao contrário, com Command+V. Copiar arquivos de e para o Windows é novo e precisa de mais testes. Veja [Copiar arquivos](/docs/copying-files/).
+- **Copiar e colar.** O texto que você copia em um computador pode ser colado no outro, até 100 MiB por cópia. Copiar textos longos é novo e ainda não foi testado no Windows. Veja [Copiar e colar entre computadores](/guides/copy-and-paste-between-computers/).
+- **Arquivos.** Copie arquivos no Finder e cole-os no Explorador de Arquivos com Ctrl+V, ou ao contrário, com Command+V. O Mac os recebe em segundo plano, então você pode continuar com outra coisa. Copiar arquivos de e para o Windows é novo e precisa de mais testes. Veja [Copiar arquivos](/docs/copying-files/).
 
 ## Se o outro computador não aparecer
 

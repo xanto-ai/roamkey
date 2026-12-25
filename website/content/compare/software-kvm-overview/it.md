@@ -19,7 +19,7 @@ Ogni nome porta a una pagina con il confronto completo.
 
 | Programma | Prezzo e licenza | Sistemi operativi | Account o hardware speciale | Appunti e file | Cifratura | Configurazione | Manutenzione |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Gratuito; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; sotto X11 solo controllato) | Nessun account | Testo fino a 4 KiB per copia; file su macOS e Windows; niente immagini | Sempre attiva | Trovati automaticamente, poi **Consenti** | 0.19.0, 22/12/2026[^rk] |
+| RoamKey | Gratuito; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; sotto X11 solo controllato) | Nessun account | Testo fino a 100 MiB per copia; file su macOS e Windows; niente immagini | Sempre attiva | Trovati automaticamente, poi trascinati al loro posto | 0.19.2, 25/12/2026[^rk] |
 | [Synergy](/compare/synergy/) | A pagamento, per prodotto e livello; Synergy 3 da $49 a $69, pagamento unico, in dollari statunitensi come indicato il 24/12/2026[^spurchase] | Windows, macOS, Linux[^sfeatures] | Licenza personale attivata al primo avvio del programma[^spurchase]; nessuna attivazione in Synergy 4 Dragon durante l’accesso anticipato[^sfeatures] | Testo e immagini; trasferimento di file solo in Synergy 4 Dragon Plus e Max[^sfeatures] | TLS dipende dal livello; non in Synergy 1 Basic e Synergy 3 Lite[^sfeatures] | Rilevamento automatico in Synergy 3 e Synergy 4 Dragon; un indirizzo IP in Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Gratuito; GPL-2.0 con un’eccezione OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Non verificato | Condivisione degli appunti[^dreadme]; file: Non verificato | TLS, attiva per impostazione predefinita[^dreadme] | Indirizzo del server inserito sul client[^dconfig]; nessun rilevamento automatico[^dforks] | v1.27.0, 01/10/2026[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Gratuito; GNU GPL versione 2 con un’esenzione OpenSSL[^illicense] | Windows 10 e 11, macOS 10.12 e successivi, Linux, FreeBSD, OpenBSD[^ilreadme] | Non verificato | Condivisione degli appunti, non su Linux con Wayland[^ilreadme] | Non verificato | Schermi trascinati su una griglia; indirizzo del server sul client[^ilreadme] | Repository archiviato il 26/07/2026[^ilreadme]; v3.0.3, 13/06/2025[^illatest] |
@@ -51,7 +51,7 @@ I prezzi sono stati letti da una rete negli Stati Uniti e possono differire in a
 RoamKey non si adatta a ogni scrivania, ed è meglio saperlo prima di installarlo.
 
 - Non esiste una versione per telefoni o tablet.
-- Immagini e testo formattato non vengono sincronizzati, e il testo degli appunti si ferma a 4 KiB per copia.
+- Immagini e testo formattato non vengono sincronizzati; gli appunti trasportano testo semplice e file.
 - Sotto X11, un computer Linux può essere controllato ma non può essere il computer principale.
 - Non esistono ancora un pacchetto Linux né un installer per i Mac Intel; entrambi si compilano dal codice sorgente.
 - La copia dei file non è ancora supportata su Linux e su Windows è una novità e richiede ulteriori test.
@@ -59,7 +59,7 @@ RoamKey non si adatta a ogni scrivania, ed è meglio saperlo prima di installarl
 
 [Supporto dei sistemi operativi](/docs/os-support/) ha l’elenco completo. Se l’idea stessa ti è nuova, parti da [Cos’è un KVM software?](/guides/what-is-a-software-kvm/). Per provare RoamKey, vai alla [pagina di download](/download/).
 
-[^rk]: README di RoamKey per la versione 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; la data di rilascio è nella pagina del rilascio, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README di RoamKey per la versione 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; la data di rilascio è nella pagina del rilascio, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Sito web di Synergy, pagina di acquisto, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Sito web di Synergy, funzioni per prodotto e livello, <https://symless.com/synergy/features>.
 [^sdownload]: Sito web di Synergy, pagina di download, <https://symless.com/synergy/download>.

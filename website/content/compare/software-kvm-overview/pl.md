@@ -19,7 +19,7 @@ Każda nazwa prowadzi do strony z pełnym porównaniem.
 
 | Program | Cena i licencja | Systemy operacyjne | Konto lub specjalny sprzęt | Schowek i pliki | Szyfrowanie | Konfiguracja | Utrzymanie |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Za darmo; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; w X11 tylko sterowany) | Bez konta | Tekst do 4 KiB na jedno skopiowanie; pliki na macOS i Windows; bez obrazów | Zawsze włączone | Znajdowane automatycznie, potem **Zezwól** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Za darmo; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; w X11 tylko sterowany) | Bez konta | Tekst do 100 MiB na jedno skopiowanie; pliki na macOS i Windows; bez obrazów | Zawsze włączone | Znajdowane automatycznie, potem przeciągane na miejsce | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Płatny, zależnie od produktu i poziomu; Synergy 3 od $49 do $69, płatne jednorazowo, w dolarach amerykańskich, jak widać 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Licencja osobista aktywowana przy pierwszym uruchomieniu programu[^spurchase]; brak aktywacji w Synergy 4 Dragon podczas wczesnego dostępu[^sfeatures] | Tekst i obrazy; przesyłanie plików tylko w Synergy 4 Dragon Plus i Max[^sfeatures] | TLS zależy od poziomu; nie ma go w Synergy 1 Basic i Synergy 3 Lite[^sfeatures] | Automatyczne wykrywanie w Synergy 3 i Synergy 4 Dragon; adres IP w Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Za darmo; GPL-2.0 z wyjątkiem OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Niezweryfikowane | Udostępnianie schowka[^dreadme]; pliki: Niezweryfikowane | TLS, domyślnie włączony[^dreadme] | Adres serwera wpisywany na kliencie[^dconfig]; bez automatycznego wykrywania[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Za darmo; GNU GPL version 2 with an OpenSSL exemption[^illicense] | Windows 10 i 11, macOS 10.12 i nowszy, Linux, FreeBSD, OpenBSD[^ilreadme] | Niezweryfikowane | Udostępnianie schowka, nie na Linuksie z Waylandem[^ilreadme] | Niezweryfikowane | Ekrany przeciągane na siatkę; adres serwera na kliencie[^ilreadme] | Repozytorium zarchiwizowane 26 lipca 2026[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Ceny odczytano z sieci w Stanach Zjednoczonych i w innych regionach mogą być i
 RoamKey nie pasuje do każdego biurka i lepiej o tym wiedzieć przed instalacją.
 
 - Nie ma wersji na telefony ani tablety.
-- Obrazy i tekst sformatowany nie są synchronizowane, a tekst w schowku kończy się na 4 KiB na jedno skopiowanie.
+- Obrazy i tekst sformatowany nie są synchronizowane; schowek przenosi zwykły tekst i pliki.
 - W X11 komputer z Linuksem może być sterowany, ale nie może być komputerem głównym.
 - Nie ma jeszcze pakietu dla Linuksa ani instalatora dla Maców z procesorem Intel; oba buduje się ze źródeł.
 - Kopiowanie plików nie jest jeszcze obsługiwane na Linuksie, a w Windows jest nowością i wymaga dalszych testów.
@@ -59,7 +59,7 @@ RoamKey nie pasuje do każdego biurka i lepiej o tym wiedzieć przed instalacją
 
 [Obsługa systemów](/docs/os-support/) zawiera pełną listę. Jeśli sam pomysł jest dla Ciebie nowy, zacznij od [Czym jest software KVM?](/guides/what-is-a-software-kvm/). Aby wypróbować RoamKey, przejdź na [stronę pobierania](/download/).
 
-[^rk]: README RoamKey dla wersji 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; datę wydania podaje strona wydania, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README RoamKey dla wersji 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; datę wydania podaje strona wydania, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Strona Synergy, strona zakupu, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Strona Synergy, funkcje według produktu i poziomu, <https://symless.com/synergy/features>.
 [^sdownload]: Strona Synergy, strona pobierania, <https://symless.com/synergy/download>.

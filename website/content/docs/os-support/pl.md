@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o obsługiwanych systemach obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey działa na macOS, Windows i Linuksie. macOS i Windows mają instalatory;
 | Kopiowanie i przeciąganie plików | Tak | Nowe, wymaga testów | Jeszcze nie |
 | Układanie kilku komputerów | Tak | Tak | Jeszcze nie przetestowano |
 
-Synchronizacja schowka obejmuje zwykły tekst do 4 KiB na jedno skopiowanie oraz pliki. Obrazy i tekst sformatowany nie są synchronizowane.
+Synchronizacja schowka obejmuje zwykły tekst do 100 MiB na jedno skopiowanie oraz pliki. Obrazy i tekst sformatowany nie są synchronizowane.
 
 ![Jedna klawiatura i mysz, podłączone do komputera z Windows pośrodku, sterują też laptopem Mac i komputerem z Linuksem; układ kilku komputerów, w tym z Linuksem, nie był jeszcze testowany](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Instalację opisano w [Instalacja RoamKey](/docs/installation/).
 - **Wayfire.** Użyj niedawnej wersji [Wayfire](https://github.com/WayfireWM/wayfire) (musi być nowsza niż 23 października) i dodaj `shortcuts-inhibit` do listy wtyczek w konfiguracji Wayfire. W przeciwnym razie przechwytywanie wprowadzania nie działa.
 - **Windows.** Wskaźnik myszy jest niewidoczny przy wysyłaniu wprowadzania do systemu Windows, jeśli do tego komputera nie jest podłączona prawdziwa mysz.
 - **Układanie komputerów.** Płótno, przechodzenie przez kilka komputerów i kafelki z tapetą nie zostały jeszcze przetestowane na Linuksie i mogą tam nie działać tak, jak opisano. Pozostałe ograniczenia układu opisano w [Ułóż swoje komputery](/docs/arranging-computers/#limits).
+- **Długie teksty.** Kopiowanie tekstu dłuższego niż kilka kilobajtów jest nowe. Jak dotąd przetestowano je tylko na macOS, jeszcze nie w Windows ani na Linuksie, a na Linuksie ma kilka własnych ograniczeń; zobacz [Długie teksty](/docs/clipboard-sync/#long-text).
 - **Pliki.** Ograniczenia kopiowania i przeciągania plików opisano w [Kopiowanie i przeciąganie plików](/docs/copying-files/).
 
 ## Telefony i tablety

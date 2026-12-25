@@ -14,7 +14,7 @@ only once, without a language.
 | Name | Shows | Picture |
 |---|---|---|
 | `hero` | One keyboard and mouse on three computers | Illustration |
-| `setup` | Make This the Host, then Allow two computers | Real window |
+| `setup` | Make This the Host, then drag the cards of two computers into the arrangement | Real window |
 | `arrange` | Dragging tiles to a free place and onto each other | Real window |
 | `clipboard` | Text copied on a Mac, pasted on a PC | Illustration |
 | `files` | Files copied on a Mac, pasted on another Mac | Illustration |
@@ -36,6 +36,7 @@ illustrations.
 | `local-only` | The links between the computers are locked and stay in the house |
 | `clipboard-direction` | One direction of the clipboard is switched off, the other goes on |
 | `drag-file` | A file is dragged into a folder of the computer next to it |
+| `files-background` | The same with a larger file: something else is typed until it is there, and a small window shows its progress |
 | `check-connection` | Four things to check when two computers do not connect |
 | `terminal-commands` | Three commands typed into a terminal (command names only) |
 | `config-file` | A changed `position` in the configuration moves a computer (the file's own text only) |
@@ -55,7 +56,8 @@ end.
 
 ## Requirements
 
-- macOS with the libraries needed to build RoamKey (see the main README).
+- macOS with the libraries needed to build RoamKey (see the main README). The
+  build uses `CARGO_TARGET_DIR` if it is set.
 - Node 22 or newer. No npm packages are used.
 - `cwebp` and `webpmux` (Homebrew `webp`), `magick` (`imagemagick`) and `rsvg-convert`
   (`librsvg`).
@@ -90,20 +92,35 @@ these animations; nothing is taken from Apple or Microsoft.
 ## Window pictures for the articles
 
 `shots.mjs` makes the still pictures of the RoamKey window,
-`website/media/windows/<name>.<language>.webp`, in all 18 languages. The
-website describes the public version, so it needs the sources of the public
-tag in a directory of their own, not this working copy:
+`website/media/windows/<name>.<language>.webp`, in all 18 languages. It needs
+the sources of the version the texts of the website describe, in a directory
+of their own, not this working copy. For a public version:
 
 ```sh
-gh api repos/xanto-ai/roamkey/tarball/v0.19.0 > src.tgz
+gh api repos/xanto-ai/roamkey/tarball/v<version> > src.tgz
 mkdir src && tar xzf src.tgz -C src --strip-components 1
 node docs/tour/shots.mjs --source src
 ```
 
+For texts about a version that is not public yet, copy this one:
+
+```sh
+mkdir /tmp/src
+git ls-files -co --exclude-standard -z | rsync -a --from0 --files-from=- . /tmp/src/
+node docs/tour/shots.mjs --source /tmp/src
+```
+
 `--only window-allow,window-nine`, `--lang en,ar` and `--out <dir>` work as
 above. The script edits `ui_snapshot.rs` in that directory to give the sample
-computers names and wallpapers. The pictures are twice as large as they are
-shown, and none may exceed 120 KB.
+computers names and wallpapers, and to leave a dragged tile a little beside
+the place where it lands. The pictures are twice as large as they are shown,
+and none may exceed 120 KB.
+
+`window-transfer` is the window a Mac shows while files arrive. `transfer.m`
+compiles the real one, `roamkey/src/file_transfer/window.m`, and draws its
+rows into a file without opening a window; the texts come from `notify.ftl`.
+Only the blurred background behind the rows is an imitation, because macOS
+draws it for windows on the screen only.
 
 ## Changing the text
 

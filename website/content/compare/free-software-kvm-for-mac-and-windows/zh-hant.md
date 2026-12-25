@@ -20,7 +20,7 @@ related: [compare/software-kvm-overview, guides/share-keyboard-and-mouse-between
 
 | 程式 | 「免費」指什麼 | 在 Mac 上 | 在 PC 上 | 複製和貼上 | 加密 |
 | --- | --- | --- | --- | --- | --- |
-| 漫鍵 | 全部功能，GPL-3.0-or-later，在家裡和工作上都能用 | Apple 晶片上的 macOS 15 或更新版本；安裝程式已簽署並經公證 | 64 位元 Windows 10 或更新版本；安裝程式已簽署 | 純文字，每次最多 4 KiB，以及檔案；不含圖片 | 一律開啟[^rk] |
+| 漫鍵 | 全部功能，GPL-3.0-or-later，在家裡和工作上都能用 | Apple 晶片上的 macOS 15 或更新版本；安裝程式已簽署並經公證 | 64 位元 Windows 10 或更新版本；安裝程式已簽署 | 純文字，每次最多 100 MiB，以及檔案；不含圖片 | 一律開啟[^rk] |
 | [Deskflow](/compare/deskflow/) | 全部功能，附 OpenSSL 例外的 GPL-2.0[^dreadme] | Apple 晶片上 macOS 13 或更新版本，Intel 上 macOS 12 或更新版本；App 沒有經過公證[^dreadme] | Windows 10 v1809 或更新版本，另需 Visual C++ Redistributable[^dreadme] | 剪貼簿共用[^dreadme]；檔案：尚未查證 | TLS，預設開啟[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | 全部功能，GNU GPL 第 3 版[^lmlicense] | 有 Intel 和 ARM 的套件；App 沒有經過公證[^lmreadme]；最低 macOS 版本：尚未查證 | 安裝程式，或 `winget install lan-mouse`[^lmreadme]；最低 Windows 版本：尚未查證 | 目前還沒有[^lmreadme] | 所有流量，使用 DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/)，Free 版 | 個人使用，2 台電腦，每台一個螢幕[^smshop] | macOS 14-15 和 26-27[^smdl] | Windows 10 和 11[^smdl] | Free 版沒有[^smshop] | Free 版沒有：設定密碼後才會加密[^smnet]，而密碼功能只有付費版才有[^smshop] |
@@ -40,7 +40,7 @@ Input Leap 和 Barrier 是免費的[^illicense][^blicense]，也都寫明支援�
 
 - **Apple 晶片的 Mac，而且要在兩台電腦之間複製檔案：** 漫鍵。它用平常的複製和貼上，在兩個方向上複製檔案和資料夾。這項功能在 Windows 上是新的，還需要更多測試。
 - **Intel Mac，或低於 macOS 15 的系統：** Deskflow，Intel 上從 macOS 12 起，Apple 晶片上從 macOS 13 起[^dreadme]。漫鍵沒有適用於這些 Mac 的安裝程式。Lan Mouse 也有適用於 Intel Mac 的套件[^lmreadme]。
-- **你經常複製很長的文字：** Deskflow。它的剪貼簿上限是一項以百萬位元組計的設定[^dconfig]，而漫鍵每次複製最多 4 KiB。
+- **你經常複製很長的文字：** Deskflow。它的剪貼簿上限是一項以百萬位元組計的設定[^dconfig]。漫鍵每次複製最多可帶 100 MiB 的純文字，但複製長文字在漫鍵中是新功能，尚未在 Windows 上測試。
 - **只需要游標和按鍵：** Lan Mouse 就能做到，只是沒有剪貼簿[^lmreadme]；ShareMouse 的 Free 版同樣可以，限個人使用[^smshop]。
 - **工作用的電腦：** 漫鍵、Deskflow 或 Lan Mouse。免費的 ShareMouse 不適用於公司內使用，也不適用於能帶來收入的工作[^smfreeware]。
 
@@ -48,13 +48,13 @@ Input Leap 和 Barrier 是免費的[^illicense][^blicense]，也都寫明支援�
 
 漫鍵是我們自己的程式。它是 Mousehop 的修改版，而 Mousehop 本身是 lan-mouse 的衍生版本[^rk]。用在這個組合上時，它有以下限制。圖片和格式化文字不會同步。它不會自動更新：每個新版本都要自己下載。2026-12-22 發布的 0.19.0 版是它的第一個公開版本，所以它的歷史比 Deskflow 短得多，後者可以追溯到 2001 年[^dreadme]。
 
-好處是幾乎不用設定。在兩台電腦上都開啟它，把接著鍵盤和滑鼠的那台選為主控端，再對另一台點選**允許**。通常不用輸入位址，沒有帳號，也沒有付費方案。
+好處是幾乎不用設定。在兩台電腦上都開啟它，把接著鍵盤和滑鼠的那台選為主控端，再把另一台拖進排列裡。通常不用輸入位址，沒有帳號，也沒有付費方案。
 
-![漫鍵：點選「設為主控端」，再對找到的兩台電腦點選「允許」，它們隨即以已連線的圖塊顯示](/media/setup.en.webp)
+![漫鍵：點選「設為主控端」，再把兩台電腦的卡片拖進排列裡，它們就變成已連線的圖塊](/media/setup.en.webp)
 
 [在 Mac 和 Windows 電腦之間共用鍵盤和滑鼠](/guides/share-keyboard-and-mouse-between-mac-and-windows/)介紹了具體步驟，包括 macOS 會詢問的權限。安裝程式在[下載頁面](/download/)。
 
-[^rk]: RoamKey 0.19.0 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>；加密在指南中有說明，<https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>。
+[^rk]: RoamKey 0.19.2 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>；加密在指南中有說明，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>。
 [^dreadme]: Deskflow 儲存庫，README，<https://github.com/deskflow/deskflow>。
 [^dconfig]: Deskflow 儲存庫，設定文件，<https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>。
 [^lmreadme]: Lan Mouse 儲存庫，README，<https://github.com/feschber/lan-mouse>。

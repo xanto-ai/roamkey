@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bu rehberin başlığı, RoamKey logosunun yanında
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Bir bilgisayarı ana bilgisayar yapın ve diğerlerinin her biri için **İzin ver** düğmesine tıklayın. Her bilgisayar, ana bilgisayar penceresinde bir ızgarada kutucuk olur ve kutucukları masanıza uyana kadar sürüklersiniz. İmleç, iki kutucuğun bir kenarı paylaştığı her yerden geçer ve art arda birkaç bilgisayardan geçebilir. Sayıda sınır yoktur.
+Bir bilgisayarı ana bilgisayar yapın ve diğerlerinin her birini yerleşime sürükleyin. Her bilgisayar bir ızgarada kutucuk olur ve kutucukları masanıza uyacak şekilde yerleştirirsiniz. İmleç, iki kutucuğun bir kenarı paylaştığı her yerden geçer ve art arda birkaç bilgisayardan geçebilir. Sayıda sınır yoktur.
 
 ## Bilgisayarları ekleyin
 
 1. RoamKey’i her bilgisayarda açın.
 2. Klavye ve farenin bulunduğu bilgisayarda **Bunu ana bilgisayar yap** düğmesine tıklayın.
-3. Diğerleri **Yeni bilgisayarlar bulundu** altında görünür. Tanıdığınız her birinde **İzin ver** düğmesine tıklayın.
+3. Diğerleri **Eklenmeyi bekleyen bilgisayarlar** altında kartlar olarak görünür. Tanıdığınız her birini yerleşime sürükleyin ve masanızda durduğu yerde bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir; bu, iki bilgisayarın arası da olabilir.
 
-İzin verdiğiniz her bilgisayar, ana bilgisayara en yakın boş hücreyi alır. İlki ana bilgisayarın sağına, ikincisi soluna, üçüncüsü altına ve dördüncüsü üstüne yerleşir. Sonrakiler köşeleri, sonra bir sonraki halkayı doldurur. Yani ilk yerleşimi **İzin ver** düğmesine tıklama sıranız belirler ve sonradan değiştirebilirsiniz.
+Bir kartın menüsünde **Ekle** seçeneğini seçerseniz bilgisayar, ana bilgisayara en yakın boş hücreyi alır. Böyle eklenen ilk bilgisayar ana bilgisayarın sağına, ikincisi soluna, üçüncüsü altına ve dördüncüsü üstüne yerleşir. Sonrakiler köşeleri, sonra bir sonraki halkayı doldurur. Yerleşimi istediğiniz zaman değiştirebilirsiniz.
 
 ![Bir düzen, sıralı üç bilgisayardan beşe, sonra ana bilgisayarın çevresinde dokuza büyür ve imleç ortak kenarlardan geçerek hepsini dolaşır](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Bilgisayarlar üstte ve altta da olabilir. Bir monitörün altında duran bir di
 ## Bir kutucuğu taşıma
 
 - Bir kutucuğu sürükleyin ve bırakın. Kesikli bir çerçeve nereye yerleşeceğini gösterir. Bu, ana bilgisayarın kutucuğu için de geçerlidir.
-- Bir kutucuğu başka bir kutucuğun üzerine bırakın; ikisi yer değiştirir.
+- Bir kutucuğu başka bir kutucuğun ortasına bırakın; ikisi yer değiştirir.
+- Bir kutucuğu başka iki kutucuğun arasına, paylaştıkları kenarın yakınına bırakın; aralarına girer. Bir yandaki kutucuklar yer açar.
 - Ya da bir kutucuğu seçip bir ok tuşuna basın veya kutucuktaki menüyü açıp **Sola taşı**, **Sağa taşı**, **Yukarı taşı** ya da **Aşağı taşı** seçeneğini seçin. O yönde boş yer yoksa RoamKey “O tarafta yer yok” der.
 - Çok sayıda kutucukla **Pencereye sığdır** tuvali yeniden ölçeklendirir.
+
+![Bir kutucuk iki bilgisayarın arasına sürükleniyor ve bir yandaki kutucuklar ona yer açıyor](/media/window-insert.en.webp)
 
 Yeni yerleşim hemen çalışır ve kaydedilir. Yeniden başlatmadan sonra ve bir bilgisayar çevrimdışı olup geri geldikten sonra da oradadır.
 
@@ -82,7 +85,7 @@ Dosyalar Mac’ler ve Windows bilgisayarlar arasında aynı şekilde kopyalanıp
 Başka bir bilgisayarın klavyesi ve faresiyle çalışmak için o bilgisayarın RoamKey penceresinde **Bu bilgisayarı ana bilgisayar yap** düğmesine tıklayın.
 
 - Yerleşim kalır. Tüm bilgisayarlar birbirine göre konumlarını korur.
-- Diğer bilgisayarlar yeni ana bilgisayarı kendiliğinden izler ve onlar için yeniden **İzin ver** düğmesine tıklamazsınız. **Bir ana bilgisayara katılmadan önce sor** seçeneği açık olan bir bilgisayar önce sorar; **Bağlantıyı kes** düğmesine bastığınız bir bilgisayar izlemez.
-- Eski ana bilgisayar çevrimdışıysa düğme devre dışıdır. **Bağlantıyı kes** düğmesine, ardından **Bunu ana bilgisayar yap** düğmesine tıklayın. Bu yeni bir başlangıçtır ve diğer bilgisayarlara yeniden izin verilmesi gerekir.
+- Diğer bilgisayarlar yeni ana bilgisayarı kendiliğinden izler ve onları yeniden eklemeniz gerekmez. **Bir ana bilgisayara katılmadan önce sor** seçeneği açık olan bir bilgisayar önce sorar; **Bağlantıyı kes** düğmesine bastığınız bir bilgisayar izlemez.
+- Eski ana bilgisayar çevrimdışıysa düğme devre dışıdır. **Bağlantıyı kes** düğmesine, ardından **Bunu ana bilgisayar yap** düğmesine tıklayın. Bu yeni bir başlangıçtır ve diğer bilgisayarların yeniden eklenmesi gerekir.
 
 Ayrıntılar ve görebileceğiniz iletiler [Ana bilgisayarı değiştirme](/docs/changing-the-host/) sayfasındadır.

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: コマンドラインについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 
 ## ウインドウを開く
 
-既定では、`roamkey`を実行するとGTKフロントエンドが開きます。そこからの手順は、[RoamKeyの設定方法](/docs/getting-started/)にあります。すべてのPCでRoamKeyを開き、キーボードとマウスがあるPCで**このPCをメインPCにする**を押し、**新しいPCが見つかりました**セクションに表示された見覚えのあるPCごとに**許可**を押します。
+既定では、`roamkey`を実行するとGTKフロントエンドが開きます。そこからの手順は、[RoamKeyの設定方法](/docs/getting-started/)にあります。すべてのPCでRoamKeyを開き、キーボードとマウスがあるPCで**このPCをメインPCにする**を押し、見覚えのあるPCをそれぞれ**追加待ちのPC**セクションから並びにドラッグします。
 
 検出でPCが見つからないときは、**設定**でIPアドレスを指定して追加します。[IPアドレスでPCを追加する](/docs/adding-a-computer/#add-a-computer-by-ip-address)を参照してください。承認済みのフィンガープリントは、設定ファイルに保存できます。[設定ファイル](/docs/configuration/)を参照してください。
 
@@ -37,9 +37,9 @@ roamkey cli help
 roamkey cli <cmd> help
 ```
 
-**許可**と**無視**に相当するコマンドラインの操作はありません。新しいPCは、メインPCのウインドウで許可します。
+新しいPCを追加する、または追加しない操作に相当するコマンドラインはありません。メインPCのウインドウで行います。
 
-バージョン0.19.0の既知の制限：Windowsでは、`roamkey cli`で送ったコマンドが失われることがあります。
+既知の制限：Windowsでは、`roamkey cli`で送ったコマンドが失われることがあります。
 
 ## デーモンモード
 
@@ -59,13 +59,13 @@ roamkey daemon
 
 ## ファイアウォールとポート
 
-それでもPCが表示されない場合は、ファイアウォールでUDPポート`4252`（または選んだポート）が開いていることを確認してください。PC間でファイルをコピーするには、同じ番号のポートをTCPでも開く必要があります。自動検出には、ローカルネットワークでマルチキャスト（mDNS）が通ることも必要です。
+それでもPCが表示されない場合は、ファイアウォールでUDPポート`4252`（または選んだポート）が開いていることを確認してください。PC間でファイルや長いテキストをコピーするには、同じ番号のポートをTCPでも開く必要があります。自動検出には、ローカルネットワークでマルチキャスト（mDNS）が通ることも必要です。
 
-Windowsでは、RoamKeyがファイアウォールの規則を自分で追加します。[RoamKeyをインストールする](/docs/installation/#windows)を参照してください。Linuxでは、`roamkey firewall`が、検出したファイアウォール向けの規則を追加します。
+Windowsでは、RoamKeyがファイアウォールの規則を自分で追加します。[RoamKeyをインストールする](/docs/installation/#windows)を参照してください。Linuxでは、`sudo roamkey firewall`を実行します。ufwまたはfirewalldでは、規則が自動的に追加されます。nftablesまたはiptablesでは、コマンドが表示されるだけなので、自分で実行してください。開くのはUDPだけです。長いテキストのためには、同じ番号のポートをTCPでも自分で許可してください。
 
 ## systemdサービス
 
-グラフィカルセッションと一緒にRoamKeyを自動的に起動するには、ソースにある[systemdのサービスファイル](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service)を使います。ファイルを`~/.config/systemd/user/`にコピーして、サービスを有効にします。
+グラフィカルセッションと一緒にRoamKeyを自動的に起動するには、ソースにある[systemdのサービスファイル](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)を使います。ファイルを`~/.config/systemd/user/`にコピーして、サービスを有効にします。
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

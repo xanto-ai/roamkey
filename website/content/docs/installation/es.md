@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre la instalación y la actualización, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Sobre los permisos:
 
 - Si Accesibilidad está activada pero la Monitorización de los dispositivos de entrada sigue indicando “No permitido” pasados unos diez segundos, la ventana ofrece un botón **Reiniciar RoamKey**. Solo con Accesibilidad basta para que RoamKey funcione.
 - Cerrar la ventana antes de tiempo no es un problema. El siguiente inicio vuelve a comprobarlo y muestra de nuevo la ventana mientras siga faltando Accesibilidad.
+- La primera vez que pegas en Finder archivos copiados en otro equipo, macOS pregunta además si RoamKey puede controlar Finder; consulta [Copiar y arrastrar archivos](/docs/copying-files/#copy-and-paste).
 - Una compilación de desarrollo, que no se ejecuta desde un paquete `.app`, te pide que la cierres y la vuelvas a abrir en lugar de reiniciarse sola.
 
 La aplicación instalada se ejecuta como aplicación de la barra de menús y no mantiene visible un icono en el Dock. Usa el elemento de la barra de menús para abrir la ventana de RoamKey o para salir de RoamKey.
@@ -55,9 +56,9 @@ Ejecutar un instalador más reciente sustituye la versión instalada y cierra Ro
 
 ## Linux
 
-RoamKey todavía no está empaquetado en los repositorios de las distribuciones (Arch, Fedora, nixpkgs). Compílalo desde el código fuente o usa el flake de Nix, descrito en el [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Los pasos están en [Compilar RoamKey desde el código fuente](/docs/building-from-source/).
+RoamKey todavía no está empaquetado en los repositorios de las distribuciones (Arch, Fedora, nixpkgs). Compílalo desde el código fuente o usa el flake de Nix, descrito en el [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Los pasos están en [Compilar RoamKey desde el código fuente](/docs/building-from-source/).
 
-Después de compilar, estos comandos opcionales instalan el programa, el icono de la aplicación, la entrada de escritorio y una regla para firewalld:
+Después de compilar, los comandos opcionales de abajo instalan el programa, el icono de la aplicación, la entrada de escritorio y una regla para firewalld. La regla cubre solo UDP; para el texto largo, permite también tú mismo el mismo número de puerto por TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Un equipo autorizado cuenta como un equipo principal al que este equipo ya perte
 
 Ahora un equipo principal mantiene activamente una conexión con cada conexión habilitada, incluidas las que añadiste a mano. Antes, la conexión se establecía cuando el puntero se movía por primera vez hacia ese lado. Por eso cada ficha muestra con exactitud si está conectada o sin conexión. Un equipo que no es el equipo principal se comporta como antes.
 
-Se puede volver a una versión anterior. La versión anterior ignora las nuevas claves de configuración y lee el archivo como de costumbre, pero en cuanto guarda la configuración las descarta. Si después actualizas de nuevo, el papel se vuelve a calcular a partir del contenido, y las huellas digitales registradas en las conexiones se aprenden de nuevo. Las claves se describen en [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Se puede volver a una versión anterior. La versión anterior ignora las nuevas claves de configuración y lee el archivo como de costumbre, pero en cuanto guarda la configuración las descarta. Si después actualizas de nuevo, el papel se vuelve a calcular a partir del contenido, y las huellas digitales registradas en las conexiones se aprenden de nuevo. Las claves se describen en [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Desde una versión sin el lienzo de disposición
 
 No hay que configurar nada de nuevo. La primera vez que se inicia un equipo principal, RoamKey construye la disposición a partir de lo que hay: el equipo principal queda en el centro y cada conexión va a la celda del lado que tenía (`position`). Si dos conexiones tenían el mismo lado, la segunda se coloca automáticamente. La disposición se guarda de inmediato.
 
-Las conexiones que ya existen cuentan como permitidas, así que se conectan sin **Permitir**. Los equipos que habías ignorado pero no permitido se vuelven a preguntar una vez, porque antes esa elección se conservaba solo mientras RoamKey estaba en ejecución.
+Las conexiones que ya existen cuentan como añadidas, así que se conectan sin que tengas que arrastrarlas. Por los equipos que habías descartado pero no añadido se vuelve a preguntar una vez, porque antes esa elección se conservaba solo mientras RoamKey estaba en ejecución.
 
 RoamKey sigue escribiendo `position` como el lado junto al equipo principal, y lo deja sin cambios para un equipo que no está junto al equipo principal. Así, una versión sin el lienzo sigue encontrando los equipos que tocan al equipo principal en los lados en que estaban. Volver a una versión así tiene estas consecuencias:
 
 - Los equipos que no tocan al equipo principal no se pueden colocar allí. Cada uno aparece en el lado donde tocó por última vez al equipo principal, posiblemente encima de otro equipo, y solo uno de dos equipos del mismo lado queda activado.
 - La tabla `[arrangement]` y las demás claves nuevas se ignoran y se pierden en cuanto la versión anterior guarda la configuración. Cuando actualizas de nuevo, la disposición se construye otra vez a partir de `position` como se indicó, así que los equipos que estaban más lejos hay que volver a moverlos.
-- Si vuelves a una versión que ya tenía **Permitir** e **Ignorar** pero no el lienzo, los equipos que ignoraste se vuelven a preguntar tras reiniciar. Los equipos que vinieron con un cambio de equipo principal y todavía no se habían conectado muestran “Esperando tu permiso”.
+- Si vuelves a una versión que preguntaba por los equipos nuevos con **Permitir** e **Ignorar** pero no tenía el lienzo, se vuelve a preguntar tras reiniciar por los equipos que descartaste. Los equipos que vinieron con un cambio de equipo principal y todavía no se habían conectado muestran allí “Esperando tu permiso”.
 
 ## Actualizar desde Mousehop
 

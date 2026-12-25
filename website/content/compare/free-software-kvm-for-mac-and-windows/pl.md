@@ -20,7 +20,7 @@ Tabela uwzględnia tylko to, co ma znaczenie przy jednym Macu i jednym komputerz
 
 | Program | Co znaczy darmowy | Na Macu | Na PC | Kopiowanie i wklejanie | Szyfrowanie |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | Całość, na licencji GPL-3.0-or-later, w domu i w pracy | macOS 15 lub nowszy na Apple silicon; podpisany i poświadczony (notarized) instalator | 64-bitowy Windows 10 lub nowszy; podpisany instalator | Zwykły tekst do 4 KiB na jedno kopiowanie oraz pliki; bez obrazów | Zawsze włączone[^rk] |
+| RoamKey | Całość, na licencji GPL-3.0-or-later, w domu i w pracy | macOS 15 lub nowszy na Apple silicon; podpisany i poświadczony (notarized) instalator | 64-bitowy Windows 10 lub nowszy; podpisany instalator | Zwykły tekst do 100 MiB na jedno kopiowanie oraz pliki; bez obrazów | Zawsze włączone[^rk] |
 | [Deskflow](/compare/deskflow/) | Całość, na licencji GPL-2.0 z wyjątkiem OpenSSL[^dreadme] | macOS 13 lub nowszy na Apple silicon, macOS 12 lub nowszy na Intelu; aplikacja nie jest poświadczona (notarized)[^dreadme] | Windows 10 v1809 lub nowszy oraz Visual C++ Redistributable[^dreadme] | Udostępnianie schowka[^dreadme]; pliki: Niezweryfikowane | TLS, domyślnie włączone[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | Całość, na licencji GNU GPL w wersji 3[^lmlicense] | Pakiety dla Intela i ARM; aplikacja nie jest poświadczona (notarized)[^lmreadme]; najniższa wersja macOS: Niezweryfikowane | Instalator albo `winget install lan-mouse`[^lmreadme]; najniższa wersja Windows: Niezweryfikowane | Jeszcze nie[^lmreadme] | Cały ruch, z DTLS[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/), edycja Free | Użytek osobisty, 2 komputery z jednym ekranem każdy[^smshop] | macOS 14-15 i 26-27[^smdl] | Windows 10 i 11[^smdl] | Nie w edycji Free[^smshop] | Nie w edycji Free: szyfrowanie włącza się po ustawieniu hasła[^smnet], a ochronę hasłem mają tylko edycje płatne[^smshop] |
@@ -40,7 +40,7 @@ Te cztery nazwy możesz spotkać w tym samym wyszukiwaniu. Każda służy do wł
 
 - **Mac z Apple silicon i kopiujesz pliki między oboma komputerami:** RoamKey. Kopiuje pliki i foldery w obu kierunkach zwykłym kopiowaniem i wklejaniem. W Windows jest to nowość i wymaga więcej testów.
 - **Mac z procesorem Intel albo macOS starszy niż 15:** Deskflow, od macOS 12 na Intelu i macOS 13 na Apple silicon[^dreadme]. RoamKey nie ma instalatora dla tych Maców. Lan Mouse ma też pakiet dla Maców z procesorem Intel[^lmreadme].
-- **Często kopiujesz długie fragmenty tekstu:** Deskflow. Jego limit schowka to ustawienie liczone w megabajtach[^dconfig], a RoamKey zatrzymuje się na 4 KiB na jedno kopiowanie.
+- **Często kopiujesz długie fragmenty tekstu:** Deskflow. Jego limit schowka to ustawienie liczone w megabajtach[^dconfig]. RoamKey przyjmuje zwykły tekst do 100 MiB na jedno kopiowanie, ale kopiowanie długich tekstów jest w nim nowe i nie zostało jeszcze przetestowane w Windows.
 - **Liczą się tylko wskaźnik i klawisze:** Lan Mouse robi to bez schowka[^lmreadme], tak samo edycja Free ShareMouse, do użytku osobistego[^smshop].
 - **Komputer służbowy:** RoamKey, Deskflow lub Lan Mouse. Darmowy ShareMouse nie jest przeznaczony do użytku w firmie ani do pracy, na której zarabiasz[^smfreeware].
 
@@ -48,13 +48,13 @@ Te cztery nazwy możesz spotkać w tym samym wyszukiwaniu. Każda służy do wł
 
 RoamKey to nasz własny program. Jest zmodyfikowaną wersją Mousehop, który sam jest forkiem lan-mouse[^rk]. Oto jego ograniczenia dla tej pary. Obrazy i tekst sformatowany nie są synchronizowane. Nie aktualizuje się sam: każdą nową wersję pobierasz samodzielnie. Wersja 0.19.0 z 2026-12-22 jest jego pierwszym publicznym wydaniem, więc ma znacznie krótszą historię niż Deskflow, który sięga 2001[^dreadme].
 
-W zamian jest mało do ustawiania. Otwierasz go na obu komputerach, wybierasz jako host ten z klawiaturą i myszą, a dla drugiego klikasz **Zezwól**. Zwykle nie trzeba wpisywać żadnych adresów, nie ma konta ani płatnej wersji.
+W zamian jest mało do ustawiania. Otwierasz go na obu komputerach, wybierasz jako komputer główny ten z klawiaturą i myszą, a drugi przeciągasz do układu. Zwykle nie trzeba wpisywać żadnych adresów, nie ma konta ani płatnej wersji.
 
-![RoamKey: Kliknięcie „Ustaw jako komputer główny”, a potem „Zezwól” przy dwóch znalezionych komputerach, które następnie pojawiają się jako połączone kafelki](/media/setup.en.webp)
+![RoamKey: Kliknięcie „Ustaw jako komputer główny”, a potem przeciągnięcie kart dwóch komputerów do układu, gdzie stają się połączonymi kafelkami](/media/setup.en.webp)
 
 [Współdzielenie klawiatury i myszy między Makiem a komputerem z Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) przechodzi przez kolejne kroki, w tym uprawnienia, o które prosi macOS. Instalatory są na [stronie pobierania](/download/).
 
-[^rk]: README RoamKey dla wersji 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; szyfrowanie opisano w przewodniku, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: README RoamKey dla wersji 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; szyfrowanie opisano w przewodniku, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: Repozytorium Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repozytorium Deskflow, dokumentacja konfiguracji, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repozytorium Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

@@ -37,7 +37,7 @@ L’arabo viene mostrato da destra a sinistra. L’area di disposizione non vien
 
 Le pagine di questo sito esistono in tutte e 18 le lingue, ciascuna al proprio indirizzo. Il sito non ti manda da solo a un’altra lingua. Se apri una pagina in inglese e il tuo browser preferisce una delle altre lingue, un piccolo avviso dice che la pagina è disponibile nella tua lingua e ne dà il link. Puoi chiudere l’avviso, e il tuo browser lo ricorda. Il menu della lingua in alto in ogni pagina permette di cambiare in qualsiasi momento.
 
-Gli articoli tradotti sono pensati per usare le stesse parole dell’interfaccia. Un pulsante che nell’app in inglese si chiama **Allow** deve avere, in un articolo in tedesco, il nome che ha nell’app in tedesco.
+Gli articoli tradotti sono pensati per usare le stesse parole dell’interfaccia. Un pulsante che nell’app in inglese si chiama **Discover** deve avere, in un articolo in tedesco, il nome che ha nell’app in tedesco.
 
 ## Come sono state fatte le traduzioni
 

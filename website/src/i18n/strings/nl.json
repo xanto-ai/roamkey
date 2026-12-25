@@ -141,13 +141,13 @@
     },
     "steps": {
       "title": "Drie stappen tot je eerste overgang",
-      "lead": "Klikken, toestaan, klaar.",
+      "lead": "Klikken, slepen, klaar.",
       "s1": "Open RoamKey op elke computer.",
       "s2": "Klik op de computer met het toetsenbord en de muis op <strong>Instellen als hoofdcomputer</strong>.",
-      "s3": "De andere computers verschijnen vanzelf. Klik bij elke computer die je herkent op <strong>Toestaan</strong>.",
+      "s3": "De andere computers verschijnen vanzelf. Sleep elke computer die je herkent naar de opstelling.",
       "note": "Geen IP-adressen, geen configuratiebestanden, geen account.",
       "link": "Aan de slag",
-      "imageAlt": "Klikken op Instellen als hoofdcomputer en daarna op Toestaan bij twee gevonden computers, die vervolgens als verbonden tegels verschijnen"
+      "imageAlt": "Klikken op Instellen als hoofdcomputer en daarna de kaarten van twee computers naar de opstelling slepen, waar ze verbonden tegels worden"
     },
     "features": {
       "title": "Wat je ermee kunt doen",
@@ -165,7 +165,7 @@
       },
       "files": {
         "title": "Bestanden reizen mee met plakken",
-        "text": "Kopieer bestanden of hele mappen, ga naar de andere computer en plak. Ze worden pas verstuurd als je plakt, versleuteld, en ze blijven op je lokale netwerk.",
+        "text": "Kopieer bestanden of hele mappen, ga naar de andere computer en plak. Ze worden pas verstuurd als je plakt, versleuteld, en ze blijven op je lokale netwerk. Een Mac ontvangt ze op de achtergrond terwijl je verder werkt.",
         "link": "Bestanden kopiëren",
         "imageAlt": "Twee bestanden die op de ene Mac zijn gekopieerd, verschijnen na het plakken in een map op een andere Mac"
       },
@@ -191,7 +191,7 @@
       },
       "allow": {
         "title": "Jij bepaalt wie meedoet",
-        "text": "Een computer die zich bij je hoofdcomputer wil aansluiten, krijgt niets totdat je op <strong>Toestaan</strong> klikt."
+        "text": "Een nieuwe computer krijgt niets totdat je hem naar de opstelling sleept."
       },
       "login": {
         "title": "Altijd klaar",
@@ -250,7 +250,7 @@
         "notYet": "Nog niet",
         "notTested": "Nog niet getest"
       },
-      "note": "Klembordsynchronisatie omvat platte tekst tot 4 KiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
+      "note": "Klembordsynchronisatie omvat platte tekst tot 100 MiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
       "link": "Ondersteunde besturingssystemen in de handleiding"
     },
     "faq": {
@@ -322,9 +322,9 @@
     },
     "start": {
       "title": "Na de installatie",
-      "text": "Open RoamKey op elke computer, klik op de computer met het toetsenbord en de muis op <strong>Instellen als hoofdcomputer</strong> en klik bij elke computer die je herkent op <strong>Toestaan</strong>. <a href=\"{homeUrl}#start\">Bekijk de drie stappen</a>.",
+      "text": "Open RoamKey op elke computer, klik op de computer met het toetsenbord en de muis op <strong>Instellen als hoofdcomputer</strong> en sleep elke computer die je herkent naar de opstelling. <a href=\"{homeUrl}#start\">Bekijk de drie stappen</a>.",
       "sameVersion": "Gebruik op alle computers dezelfde versie. RoamKey maakt geen verbinding met Mousehop of lan-mouse.",
-      "warning": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt en sta alleen computers toe die je herkent.",
+      "warning": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt en voeg alleen computers toe die je herkent.",
       "warningLink": "Waartegen het beschermt, en waartegen niet"
     },
     "upgrade": {
@@ -333,7 +333,7 @@
     },
     "network": {
       "title": "Netwerk en firewall",
-      "text": "Computers vinden elkaar vanzelf op het lokale netwerk via mDNS. RoamKey gebruikt UDP-poort 4252 voor toetsenbord en muis, en hetzelfde poortnummer via TCP voor bestanden. Verschijnt een computer niet, controleer dan of je firewall dit verkeer doorlaat."
+      "text": "Computers vinden elkaar vanzelf op het lokale netwerk via mDNS. RoamKey gebruikt UDP-poort 4252 voor toetsenbord en muis, en hetzelfde poortnummer via TCP voor bestanden en lange tekst. Verschijnt een computer niet, controleer dan of je firewall dit verkeer doorlaat."
     },
     "verify": {
       "title": "Controlesommen en eerdere versies",
@@ -359,7 +359,7 @@
       "label": "Bekende beperkingen",
       "x11": "Op Linux onder X11 kan een computer bestuurd worden, maar kan hij geen andere computers besturen.",
       "files": "Bestanden kopiëren en slepen werkt op macOS en Windows. Op Windows is het nieuw en moet het nog beter getest worden; Linux ondersteunt het nog niet.",
-      "clipboard": "Klembordsynchronisatie omvat platte tekst, tot 4 KiB per keer kopiëren, en bestanden. Langere tekst wordt niet verstuurd. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
+      "clipboard": "Klembordsynchronisatie omvat platte tekst, tot 100 MiB per keer kopiëren, en bestanden. Langere tekst wordt niet verstuurd. Het kopiëren van tekst die langer is dan een paar kilobyte, is nieuw en tot nu toe alleen op macOS getest. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.",
       "arrange": "Het schikken van meerdere computers is op Linux nog niet getest.",
       "update": "RoamKey werkt zichzelf niet bij. Nieuwe versies installeer je handmatig.",
       "connect": "Alle computers moeten dezelfde versie draaien. RoamKey maakt geen verbinding met Mousehop of lan-mouse.",
@@ -379,11 +379,11 @@
     },
     "security": {
       "label": "Beveiliging",
-      "text": "Toetsenbord- en muisinvoer wordt versleuteld met DTLS en bestanden met TLS, en elke computer heeft een eigen certificaat. Een nieuw gevonden computer ontvangt niets totdat je op de hoofdcomputer op <strong>Toestaan</strong> klikt; computers die je via het IP-adres toevoegt, krijgen die vraag niet. Een computer die nog nooit bij een hoofdcomputer is aangesloten, sluit zich vanzelf aan bij de enige hoofdcomputer die hij ziet. Aankondigingen op het lokale netwerk worden niet geauthenticeerd, dus gebruik RoamKey alleen op een netwerk dat je vertrouwt."
+      "text": "Toetsenbord- en muisinvoer wordt versleuteld met DTLS en bestanden met TLS, en elke computer heeft een eigen certificaat. Een nieuw gevonden computer ontvangt niets totdat je hem op de hoofdcomputer naar de opstelling sleept; computers die je via het IP-adres toevoegt, maken verbinding zonder die stap. Een computer die nog nooit bij een hoofdcomputer is aangesloten, sluit zich vanzelf aan bij de enige hoofdcomputer die hij ziet. Aankondigingen op het lokale netwerk worden niet geauthenticeerd, dus gebruik RoamKey alleen op een netwerk dat je vertrouwt."
     },
     "network": {
       "label": "Netwerk",
-      "text": "Alleen lokaal netwerk, zonder server ertussen. Computers vinden elkaar via mDNS, en de hoofdcomputer en elke computer die hij bestuurt maken rechtstreeks verbinding, standaard op poort 4252: UDP voor invoer en TCP voor bestanden."
+      "text": "Alleen lokaal netwerk, zonder server ertussen. Computers vinden elkaar via mDNS, en de hoofdcomputer en elke computer die hij bestuurt maken rechtstreeks verbinding, standaard op poort 4252: UDP voor invoer en TCP voor bestanden en lange tekst."
     },
     "languages": {
       "label": "Interfacetalen",
@@ -411,7 +411,7 @@
     "items": {
       "network": {
         "q": "Werkt het via wifi, en merk ik vertraging?",
-        "a": "RoamKey werkt op elk lokaal netwerk, bedraad of via wifi. Hoe snel het aanvoelt hangt af van je netwerk, dus we noemen geen getal. Is een computer zowel via een kabel als via wifi bereikbaar, dan gebruikt RoamKey standaard het adres met de laagste vertraging, en in Instellingen zie je onder <strong>Verbindingsadres</strong> de gemeten vertraging van elk adres."
+        "a": "RoamKey werkt op elk lokaal netwerk, bedraad of via wifi. Hoe snel het aanvoelt hangt af van je netwerk, dus we noemen geen getal. Valt de verbinding even weg terwijl je typt, dan herhaalt RoamKey de toetsaanslagen totdat ze aankomen, zodat er geen verloren gaat of dubbel verschijnt. Blijft ze langer dan 5 seconden weg, dan komen het toetsenbord en de muis terug naar de hoofdcomputer, en een melding zegt hoeveel toetsaanslagen niet zijn aangekomen. Is een computer zowel via een kabel als via wifi bereikbaar, dan gebruikt RoamKey standaard het adres met de laagste vertraging, en in Instellingen zie je onder <strong>Verbindingsadres</strong> de gemeten vertraging van elk adres."
       },
       "encryption": {
         "q": "Is de verbinding versleuteld?",
@@ -427,7 +427,7 @@
       },
       "sleep": {
         "q": "Wat gebeurt er als een computer in de slaapstand gaat of opnieuw opstart?",
-        "a": "Een computer die je hebt toegestaan, maakt vanzelf weer verbinding. Als de hoofdcomputer stopt of in de slaapstand gaat, tonen de bestuurde computers <strong>De hoofdcomputer is offline</strong> en herstellen ze zichzelf zodra hij terugkomt. RoamKey start op de achtergrond zodra je inlogt, dus een computer die alleen bestuurd wordt, is na een herstart weer klaar zonder dat iemand de app opent. Terwijl een Mac een andere computer bestuurt, voorkomt RoamKey dat macOS de schermbeveiliging start of het scherm uitzet. Eén uitzondering in de huidige versie: nadat een computer naar een ander netwerk is overgestapt of ervan terugkomt, maakt hij mogelijk niet vanzelf weer verbinding. Stop RoamKey dan op die computer en open het opnieuw."
+        "a": "Een computer die je hebt toegevoegd, maakt vanzelf weer verbinding. Was hij op een ander netwerk, dan doet hij dat zodra hij terug is op hetzelfde lokale netwerk als de hoofdcomputer. In versie 0.19.0 moest RoamKey hiervoor soms opnieuw worden gestart; dat is sindsdien opgelost. Gebeurt het toch nog, stop RoamKey dan op die computer en open het opnieuw. Als de hoofdcomputer stopt of in de slaapstand gaat, tonen de bestuurde computers <strong>De hoofdcomputer is offline</strong> en herstellen ze zichzelf zodra hij terugkomt. RoamKey start op de achtergrond zodra je inlogt, dus een computer die alleen bestuurd wordt, is na een herstart weer klaar zonder dat iemand de app opent. Terwijl een Mac een andere computer bestuurt, voorkomt RoamKey dat macOS de schermbeveiliging start of het scherm uitzet."
       },
       "modifiers": {
         "q": "Hoe werken modifiertoetsen tussen een Mac en Windows of Linux?",
@@ -447,11 +447,11 @@
       },
       "clipboard": {
         "q": "Wat kopieert klembordsynchronisatie, en kan ik wachtwoorden erbuiten houden?",
-        "a": "Het synchroniseert platte tekst, tot 4 KiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen, die pas worden verstuurd als je plakt. Langere tekst, afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd. Elke richting heeft voor elke computer een eigen schakelaar. Onder <strong>Privacy van het klembord</strong> kun je apps opgeven waarvan gekopieerde inhoud nooit wordt gedeeld, en op macOS blijft inhoud die een wachtwoordbeheerder als verborgen markeert automatisch buiten beschouwing."
+        "a": "Het synchroniseert platte tekst, tot 100 MiB per keer kopiëren, en op macOS en Windows ook bestanden en mappen, die pas worden verstuurd als je plakt. Langere tekst, afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd. Elke richting heeft voor elke computer een eigen schakelaar. Onder <strong>Privacy van het klembord</strong> kun je apps opgeven waarvan gekopieerde inhoud nooit wordt gedeeld, en op macOS blijft inhoud die een wachtwoordbeheerder als verborgen markeert automatisch buiten beschouwing."
       },
       "discovery": {
         "q": "Een computer verschijnt niet. Wat kan ik controleren?",
-        "a": "Controleer of de computers op hetzelfde netwerk zitten en RoamKey op elk ervan geopend is, en klik dan op de hoofdcomputer op <strong>Zoeken</strong>. Automatisch zoeken heeft mDNS (multicast) nodig op het netwerk, en RoamKey heeft UDP-poort 4252 nodig in de firewall, plus dezelfde poort via TCP voor bestanden. Op een netwerk dat apparaten van elkaar afschermt, zoals sommige gastenwifi, voeg je de computer toe via zijn IP-adres in <strong>Instellingen</strong>."
+        "a": "Controleer of de computers op hetzelfde netwerk zitten en RoamKey op elk ervan geopend is, en klik dan op de hoofdcomputer op <strong>Zoeken</strong>. Automatisch zoeken heeft mDNS (multicast) nodig op het netwerk, en RoamKey heeft UDP-poort 4252 nodig in de firewall, plus dezelfde poort via TCP voor bestanden en lange tekst. Op een netwerk dat apparaten van elkaar afschermt, zoals sommige gastenwifi, voeg je de computer toe via zijn IP-adres in <strong>Instellingen</strong>."
       },
       "update": {
         "q": "Hoe werk ik RoamKey bij?",
@@ -459,7 +459,7 @@
       },
       "trust": {
         "q": "Is het veilig op een openbaar netwerk of gastennetwerk?",
-        "a": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt. Het zoeken van computers berust op aankondigingen die elk apparaat op het lokale netwerk kan sturen; RoamKey beperkt wat zo’n apparaat kan doen, maar neemt het risico niet weg. Een nieuwe computer krijgt geen invoer, geen klembordtekst en geen bestanden totdat je op <strong>Toestaan</strong> klikt, dus sta alleen computers toe die je herkent: de naam in de melding kan vervalst zijn. Kun je een onbetrouwbaar netwerk niet vermijden, zet dan <strong>Vragen voordat je verbindt</strong> aan en klik op <strong>Negeren</strong> bij computers die je niet kent."
+        "a": "Gebruik RoamKey alleen op een netwerk dat je vertrouwt. Het zoeken van computers berust op aankondigingen die elk apparaat op het lokale netwerk kan sturen; RoamKey beperkt wat zo’n apparaat kan doen, maar neemt het risico niet weg. Een nieuwe computer krijgt geen invoer, geen klembordtekst en geen bestanden totdat je hem naar de opstelling sleept, dus voeg alleen computers toe die je herkent: de naam op de kaart kan vervalst zijn. Kun je een onbetrouwbaar netwerk niet vermijden, zet dan <strong>Vragen voordat je verbindt</strong> aan en sluit de kaarten van computers die je niet kent (<strong>Niet toevoegen</strong>)."
       },
       "compare": {
         "q": "Hoe verschilt RoamKey van Synergy, Deskflow of Mouse Without Borders?",
@@ -471,7 +471,7 @@
       },
       "files": {
         "q": "Kan ik bestanden tussen computers kopiëren?",
-        "a": "Ja, tussen Macs en Windows-computers, in elke combinatie. Kopieer bestanden of mappen in Finder of Verkenner, ga naar de andere computer en plak ze; ze worden pas verstuurd, versleuteld, op het moment dat je plakt. Je kunt bestanden ook over de schermrand slepen, maar niet van de ene bestuurde computer naar de andere. Op Windows is het kopiëren en slepen van bestanden nieuw en moet het nog beter getest worden, en Linux ondersteunt het nog niet. Met <strong>Bestanden verzenden</strong> en <strong>Bestanden ontvangen</strong> in Instellingen schakel je het uit voor één computer."
+        "a": "Ja, tussen Macs en Windows-computers, in elke combinatie. Kopieer bestanden of mappen in Finder of Verkenner, ga naar de andere computer en plak ze; ze worden pas verstuurd, versleuteld, op het moment dat je plakt. Een Mac ontvangt ze op de achtergrond, zodat je met iets anders verder kunt. Je kunt bestanden ook over de schermrand slepen, maar niet van de ene bestuurde computer naar de andere. Op Windows is het kopiëren en slepen van bestanden nieuw en moet het nog beter getest worden, en Linux ondersteunt het nog niet. Met <strong>Bestanden verzenden</strong> en <strong>Bestanden ontvangen</strong> in Instellingen schakel je het uit voor één computer."
       }
     },
     "contact": "Staat je vraag er niet bij? <a href=\"{issuesUrl}\">Open een issue op GitHub</a> of schrijf naar <a href=\"mailto:{email}\">{email}</a>."

@@ -131,13 +131,13 @@
     },
     "steps": {
       "title": "Tres pasos hasta tu primer cruce",
-      "lead": "Haz clic, permite y listo.",
+      "lead": "Haz clic, arrastra y listo.",
       "s1": "Abre RoamKey en cada equipo.",
       "s2": "En el que tiene el teclado y el ratón, haz clic en <strong>Usar como equipo principal</strong>.",
-      "s3": "Los demás aparecen solos. Haz clic en <strong>Permitir</strong> en cada uno que reconozcas.",
+      "s3": "Los demás aparecen solos. Arrastra a la disposición cada uno que reconozcas.",
       "note": "Sin direcciones IP, sin archivos de configuración, sin cuenta.",
       "link": "Primeros pasos",
-      "imageAlt": "Clic en Usar como equipo principal y luego en Permitir en dos equipos encontrados, que pasan a mostrarse como fichas conectadas"
+      "imageAlt": "Clic en Usar como equipo principal y arrastre de las tarjetas de dos equipos a la disposición, donde se convierten en fichas conectadas"
     },
     "features": {
       "title": "Qué puedes hacer con RoamKey",
@@ -155,7 +155,7 @@
       },
       "files": {
         "title": "Los archivos viajan al pegar",
-        "text": "Copia archivos o carpetas enteras, pasa al otro equipo y pega. Solo se envían cuando pegas, cifrados, y no salen de tu red local.",
+        "text": "Copia archivos o carpetas enteras, pasa al otro equipo y pega. Solo se envían cuando pegas, cifrados, y no salen de tu red local. Un Mac los recibe en segundo plano mientras sigues con lo tuyo.",
         "link": "Copiar archivos",
         "imageAlt": "Dos archivos copiados en un Mac aparecen, tras pegar, en una carpeta de otro Mac"
       },
@@ -181,7 +181,7 @@
       },
       "allow": {
         "title": "Tú decides quién se une",
-        "text": "Un equipo que quiere unirse a tu equipo principal no recibe nada hasta que haces clic en <strong>Permitir</strong>."
+        "text": "Un equipo nuevo no recibe nada hasta que lo arrastras a la disposición."
       },
       "login": {
         "title": "Siempre listo",
@@ -240,7 +240,7 @@
         "notYet": "Todavía no",
         "notTested": "Aún sin probar"
       },
-      "note": "La sincronización del portapapeles abarca texto sin formato de hasta 4 KiB por copia, y archivos. Las imágenes y el texto enriquecido no se sincronizan.",
+      "note": "La sincronización del portapapeles abarca texto sin formato de hasta 100 MiB por copia, y archivos. Las imágenes y el texto enriquecido no se sincronizan.",
       "link": "Compatibilidad por sistema en la guía"
     },
     "faq": {
@@ -312,9 +312,9 @@
     },
     "start": {
       "title": "Después de instalar",
-      "text": "Abre RoamKey en cada equipo, haz clic en <strong>Usar como equipo principal</strong> en el que tiene el teclado y el ratón, y haz clic en <strong>Permitir</strong> en cada equipo que reconozcas. <a href=\"{homeUrl}#start\">Ver los tres pasos</a>.",
+      "text": "Abre RoamKey en cada equipo, haz clic en <strong>Usar como equipo principal</strong> en el que tiene el teclado y el ratón, y arrastra cada equipo que reconozcas a la disposición. <a href=\"{homeUrl}#start\">Ver los tres pasos</a>.",
       "sameVersion": "Usa la misma versión en todos los equipos. RoamKey no se conecta a Mousehop ni a lan-mouse.",
-      "warning": "Usa RoamKey solo en una red de confianza y permite únicamente los equipos que reconozcas.",
+      "warning": "Usa RoamKey solo en una red de confianza y añade únicamente los equipos que reconozcas.",
       "warningLink": "De qué protege y de qué no"
     },
     "upgrade": {
@@ -323,7 +323,7 @@
     },
     "network": {
       "title": "Red y firewall",
-      "text": "Los equipos se encuentran solos en la red local mediante mDNS. RoamKey usa el puerto UDP 4252 para el teclado y el ratón, y el mismo número de puerto por TCP para los archivos. Si un equipo no aparece, comprueba que tu firewall permita ese tráfico."
+      "text": "Los equipos se encuentran solos en la red local mediante mDNS. RoamKey usa el puerto UDP 4252 para el teclado y el ratón, y el mismo número de puerto por TCP para los archivos y el texto largo. Si un equipo no aparece, comprueba que tu firewall permita ese tráfico."
     },
     "verify": {
       "title": "Sumas de verificación y versiones anteriores",
@@ -349,7 +349,7 @@
       "label": "Limitaciones conocidas",
       "x11": "En Linux con X11, un equipo puede ser controlado, pero no puede controlar otros equipos.",
       "files": "Copiar y arrastrar archivos funciona en macOS y Windows. En Windows es nuevo y necesita más pruebas, y en Linux todavía no es compatible.",
-      "clipboard": "La sincronización del portapapeles abarca texto sin formato, de hasta 4 KiB por copia, y archivos. El texto más largo no se envía. Las imágenes y el texto enriquecido no se sincronizan.",
+      "clipboard": "La sincronización del portapapeles abarca texto sin formato, de hasta 100 MiB por copia, y archivos. El texto más largo no se envía. Copiar texto de más de unos pocos kilobytes es nuevo y hasta ahora solo se ha probado en macOS. Las imágenes y el texto enriquecido no se sincronizan.",
       "arrange": "Organizar varios equipos todavía no se ha probado en Linux.",
       "update": "RoamKey no se actualiza solo. Las versiones nuevas se instalan a mano.",
       "connect": "Todos los equipos deben usar la misma versión. RoamKey no se conecta a Mousehop ni a lan-mouse.",
@@ -369,11 +369,11 @@
     },
     "security": {
       "label": "Seguridad",
-      "text": "La entrada de teclado y ratón se cifra con DTLS y los archivos con TLS, y cada equipo tiene su propio certificado. Un equipo recién encontrado no recibe nada hasta que haces clic en <strong>Permitir</strong> en el equipo principal; los equipos que añades por dirección IP no generan esa pregunta. Un equipo que nunca se ha unido a un equipo principal se une por sí solo al único que ve. Los anuncios en la red local no están autenticados, por lo que RoamKey solo debe usarse en una red de confianza."
+      "text": "La entrada de teclado y ratón se cifra con DTLS y los archivos con TLS, y cada equipo tiene su propio certificado. Un equipo recién encontrado no recibe nada hasta que lo arrastras a la disposición en el equipo principal; los equipos que añades por dirección IP se conectan sin ese paso. Un equipo que nunca se ha unido a un equipo principal se une por sí solo al único que ve. Los anuncios en la red local no están autenticados, por lo que RoamKey solo debe usarse en una red de confianza."
     },
     "network": {
       "label": "Red",
-      "text": "Solo red local, sin ningún servidor de por medio. Los equipos se encuentran mediante mDNS, y el equipo principal y cada equipo que controla se conectan directamente, por defecto en el puerto 4252: UDP para la entrada y TCP para los archivos."
+      "text": "Solo red local, sin ningún servidor de por medio. Los equipos se encuentran mediante mDNS, y el equipo principal y cada equipo que controla se conectan directamente, por defecto en el puerto 4252: UDP para la entrada y TCP para los archivos y el texto largo."
     },
     "languages": {
       "label": "Idiomas de la interfaz",
@@ -401,7 +401,7 @@
     "items": {
       "network": {
         "q": "¿Funciona por Wi-Fi? ¿Se nota el retardo?",
-        "a": "RoamKey funciona en cualquier red local, por cable o Wi-Fi. La rapidez que se percibe depende de tu red, así que no damos ninguna cifra. Cuando se puede llegar a un equipo tanto por cable como por Wi-Fi, RoamKey usa por defecto la dirección con menor latencia, y en Configuración se muestra la latencia medida de cada dirección en <strong>Dirección de conexión</strong>."
+        "a": "RoamKey funciona en cualquier red local, por cable o Wi-Fi. La rapidez que se percibe depende de tu red, así que no damos ninguna cifra. Si la conexión se corta un momento mientras escribes, RoamKey repite las pulsaciones de teclas hasta que llegan, así que ninguna se pierde ni se duplica. Si sigue cortada más de 5 segundos, el teclado y el ratón vuelven al equipo principal, y una notificación dice cuántas pulsaciones no llegaron. Cuando se puede llegar a un equipo tanto por cable como por Wi-Fi, RoamKey usa por defecto la dirección con menor latencia, y en Configuración se muestra la latencia medida de cada dirección en <strong>Dirección de conexión</strong>."
       },
       "encryption": {
         "q": "¿Está cifrada la conexión?",
@@ -417,7 +417,7 @@
       },
       "sleep": {
         "q": "¿Qué pasa cuando un equipo se suspende o se reinicia?",
-        "a": "Un equipo que ya has permitido se vuelve a conectar solo. Si el equipo principal se cierra o se suspende, los equipos controlados muestran <strong>El equipo principal está sin conexión</strong> y se recuperan por sí solos cuando vuelve. RoamKey se inicia en segundo plano al iniciar sesión, de modo que un equipo que solo es controlado vuelve a estar listo tras reiniciarse sin que nadie abra la aplicación. Mientras un Mac controla otro equipo, RoamKey evita que macOS inicie el salvapantallas o apague la pantalla. Una excepción en la versión actual: cuando un equipo cambia a otra red o vuelve de una, puede que no se reconecte solo. Cierra RoamKey en ese equipo y ábrelo de nuevo."
+        "a": "Un equipo que ya has añadido se vuelve a conectar solo. Si estuvo en otra red, lo hace cuando está de nuevo en la misma red local que el equipo principal. En la versión 0.19.0, a veces había que reiniciar RoamKey para ello; desde entonces está corregido. Si aun así ocurre, cierra RoamKey en ese equipo y ábrelo de nuevo. Si el equipo principal se cierra o se suspende, los equipos controlados muestran <strong>El equipo principal está sin conexión</strong> y se recuperan por sí solos cuando vuelve. RoamKey se inicia en segundo plano al iniciar sesión, de modo que un equipo que solo es controlado vuelve a estar listo tras reiniciarse sin que nadie abra la aplicación. Mientras un Mac controla otro equipo, RoamKey evita que macOS inicie el salvapantallas o apague la pantalla."
       },
       "modifiers": {
         "q": "¿Cómo se gestionan las teclas modificadoras entre un Mac y Windows o Linux?",
@@ -437,11 +437,11 @@
       },
       "clipboard": {
         "q": "¿Qué copia la sincronización del portapapeles y puedo dejar fuera las contraseñas?",
-        "a": "Sincroniza texto sin formato, de hasta 4 KiB por copia, y en macOS y Windows también archivos y carpetas, que solo se envían cuando pegas. El texto más largo, las imágenes y el texto enriquecido no se sincronizan. Cada dirección tiene su propio interruptor para cada equipo. En <strong>Privacidad del portapapeles</strong> puedes indicar aplicaciones cuyas copias nunca se comparten, y en macOS las copias que un gestor de contraseñas marca como ocultas se dejan fuera automáticamente."
+        "a": "Sincroniza texto sin formato, de hasta 100 MiB por copia, y en macOS y Windows también archivos y carpetas, que solo se envían cuando pegas. El texto más largo, las imágenes y el texto enriquecido no se sincronizan. Cada dirección tiene su propio interruptor para cada equipo. En <strong>Privacidad del portapapeles</strong> puedes indicar aplicaciones cuyas copias nunca se comparten, y en macOS las copias que un gestor de contraseñas marca como ocultas se dejan fuera automáticamente."
       },
       "discovery": {
         "q": "Un equipo no aparece. ¿Qué puedo comprobar?",
-        "a": "Comprueba que los equipos estén en la misma red y que RoamKey esté abierto en cada uno; después presiona <strong>Buscar</strong> en el equipo principal. La detección automática necesita que mDNS (multicast) circule por la red, y RoamKey necesita el puerto UDP 4252 abierto en el firewall, además del mismo puerto por TCP para los archivos. En una red que impide que los dispositivos se vean entre sí, como algunas redes Wi-Fi de invitados, añade el equipo por su dirección IP en <strong>Configuración</strong>."
+        "a": "Comprueba que los equipos estén en la misma red y que RoamKey esté abierto en cada uno; después presiona <strong>Buscar</strong> en el equipo principal. La detección automática necesita que mDNS (multicast) circule por la red, y RoamKey necesita el puerto UDP 4252 abierto en el firewall, además del mismo puerto por TCP para los archivos y el texto largo. En una red que impide que los dispositivos se vean entre sí, como algunas redes Wi-Fi de invitados, añade el equipo por su dirección IP en <strong>Configuración</strong>."
       },
       "update": {
         "q": "¿Cómo actualizo RoamKey?",
@@ -449,7 +449,7 @@
       },
       "trust": {
         "q": "¿Es seguro en una red pública o de invitados?",
-        "a": "Usa RoamKey solo en una red de confianza. La detección se basa en anuncios que cualquier dispositivo de la red local puede enviar; RoamKey limita lo que ese dispositivo puede hacer, pero no elimina el riesgo. Un equipo nuevo no recibe entrada, texto del portapapeles ni archivos hasta que haces clic en <strong>Permitir</strong>, así que permite solo equipos que reconozcas: el nombre que aparece en el aviso puede ser falso. Si no puedes evitar una red no fiable, activa <strong>Preguntar antes de unirse a un equipo principal</strong> y presiona <strong>Ignorar</strong> en los equipos que no conozcas."
+        "a": "Usa RoamKey solo en una red de confianza. La detección se basa en anuncios que cualquier dispositivo de la red local puede enviar; RoamKey limita lo que ese dispositivo puede hacer, pero no elimina el riesgo. Un equipo nuevo no recibe entrada, texto del portapapeles ni archivos hasta que lo arrastras a la disposición, así que añade solo equipos que reconozcas: el nombre que aparece en su tarjeta puede ser falso. Si no puedes evitar una red no fiable, activa <strong>Preguntar antes de unirse a un equipo principal</strong> y cierra las tarjetas de los equipos que no conozcas (<strong>No añadir</strong>)."
       },
       "compare": {
         "q": "¿En qué se diferencia RoamKey de Synergy, Deskflow o Mouse Without Borders?",
@@ -461,7 +461,7 @@
       },
       "files": {
         "q": "¿Puedo copiar archivos entre equipos?",
-        "a": "Sí, entre Mac y equipos con Windows, en cualquier combinación. Copia archivos o carpetas en Finder o en el Explorador de archivos, pasa al otro equipo y pega; se envían cifrados, y solo cuando pegas. También puedes arrastrar archivos por el borde de la pantalla, pero no de un equipo controlado a otro. En Windows, copiar y arrastrar archivos es nuevo y necesita más pruebas, y Linux todavía no lo admite. <strong>Enviar archivos</strong> y <strong>Recibir archivos</strong> en Configuración lo desactivan para un equipo."
+        "a": "Sí, entre Mac y equipos con Windows, en cualquier combinación. Copia archivos o carpetas en Finder o en el Explorador de archivos, pasa al otro equipo y pega; se envían cifrados, y solo cuando pegas. Un Mac los recibe en segundo plano, así que puedes seguir con otra cosa. También puedes arrastrar archivos por el borde de la pantalla, pero no de un equipo controlado a otro. En Windows, copiar y arrastrar archivos es nuevo y necesita más pruebas, y Linux todavía no lo admite. <strong>Enviar archivos</strong> y <strong>Recibir archivos</strong> en Configuración lo desactivan para un equipo."
       }
     },
     "contact": "¿Falta tu pregunta? <a href=\"{issuesUrl}\">Abre una incidencia en GitHub</a> o escribe a <a href=\"mailto:{email}\">{email}</a>."

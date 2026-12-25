@@ -19,7 +19,7 @@ Chaque nom mène à une page avec la comparaison complète.
 
 | Programme | Prix et licence | Systèmes d’exploitation | Compte ou matériel particulier | Presse-papiers et fichiers | Chiffrement | Configuration | Maintenance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Gratuit ; GPL-3.0-or-later | macOS, Windows, Linux (Wayland ; sous X11, contrôlé uniquement) | Aucun compte | Texte jusqu’à 4 Kio par copie ; fichiers sous macOS et Windows ; pas d’images | Toujours activé | Trouvé automatiquement, puis **Autoriser** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Gratuit ; GPL-3.0-or-later | macOS, Windows, Linux (Wayland ; sous X11, contrôlé uniquement) | Aucun compte | Texte jusqu’à 100 Mio par copie ; fichiers sous macOS et Windows ; pas d’images | Toujours activé | Trouvé automatiquement, puis glissé à sa place | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Payant, selon le produit et l’offre ; Synergy 3 de $49 à $69, paiement unique, en dollars américains tel qu’affiché le 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Licence personnelle activée au premier démarrage du programme[^spurchase] ; pas d’activation dans Synergy 4 Dragon pendant l’accès anticipé[^sfeatures] | Texte et images ; transfert de fichiers seulement dans Synergy 4 Dragon Plus et Max[^sfeatures] | TLS selon l’offre ; absent de Synergy 1 Basic et de Synergy 3 Lite[^sfeatures] | Détection automatique dans Synergy 3 et Synergy 4 Dragon ; une adresse IP dans Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Libre et gratuit ; GPL-2.0 avec une exception OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Non vérifié | Partage du presse-papiers[^dreadme] ; fichiers : Non vérifié | TLS, activé par défaut[^dreadme] | Adresse du serveur saisie sur le client[^dconfig] ; pas de détection automatique[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Libre et gratuit ; GNU GPL version 2 avec une exemption OpenSSL[^illicense] | Windows 10 et 11, macOS 10.12 et ultérieur, Linux, FreeBSD, OpenBSD[^ilreadme] | Non vérifié | Partage du presse-papiers, pas sous Linux avec Wayland[^ilreadme] | Non vérifié | Écrans glissés sur une grille ; adresse du serveur sur le client[^ilreadme] | Dépôt archivé le 26 juillet 2026[^ilreadme] ; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Les prix ont été lus depuis un réseau aux États-Unis et peuvent différer da
 RoamKey ne convient pas à tous les bureaux, et mieux vaut le savoir avant de l’installer.
 
 - Il n’existe pas de version pour téléphones ou tablettes.
-- Les images et le texte enrichi ne sont pas synchronisés, et le texte du presse-papiers s’arrête à 4 Kio par copie.
+- Les images et le texte enrichi ne sont pas synchronisés ; le presse-papiers transporte du texte brut et des fichiers.
 - Sous X11, un ordinateur Linux peut être contrôlé mais ne peut pas être l’ordinateur principal.
 - Il n’existe pas encore de paquet Linux ni d’installateur pour les Mac Intel ; les deux se compilent depuis les sources.
 - La copie de fichiers n’est pas encore prise en charge sous Linux, et sous Windows elle est nouvelle et demande davantage de tests.
@@ -59,7 +59,7 @@ RoamKey ne convient pas à tous les bureaux, et mieux vaut le savoir avant de l�
 
 [Prise en charge des systèmes](/docs/os-support/) donne la liste complète. Si l’idée elle-même est nouvelle pour vous, commencez par [Qu’est-ce qu’un KVM logiciel ?](/guides/what-is-a-software-kvm/). Pour essayer RoamKey, rendez-vous sur la [page de téléchargement](/download/).
 
-[^rk]: README de RoamKey pour la version 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md> ; la date de sortie est sur la page de la version, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README de RoamKey pour la version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md> ; la date de sortie est sur la page de la version, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Site web de Synergy, page d’achat, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Site web de Synergy, fonctions par produit et par offre, <https://symless.com/synergy/features>.
 [^sdownload]: Site web de Synergy, page de téléchargement, <https://symless.com/synergy/download>.

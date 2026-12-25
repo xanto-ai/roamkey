@@ -11,6 +11,7 @@ import { encode, parallel } from "./encode.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "../..");
+const TARGET = process.env.CARGO_TARGET_DIR ?? join(ROOT, "target");
 const FPS = 15;
 // Largest share of the evenly coloured areas that may look different from the
 // original. Compression alone stays below 1%; img2webp's leftovers were 56%.
@@ -20,7 +21,7 @@ const FADE = 6; // frames that dissolve into the first one, unless the scene end
 // `ui`: the scene of the ui_tour example whose frames the animation shows.
 const TOURS = {
   hero: { size: [1280, 720] },
-  setup: { ui: "setup", quality: 82 },
+  setup: { ui: "setup", quality: 72 },
   arrange: { ui: "arrange" },
   clipboard: {},
   files: {},
@@ -37,6 +38,7 @@ const TOURS = {
   "local-only": { size: [960, 540], langs: ["all"] },
   "clipboard-direction": { size: [960, 540], langs: ["all"] },
   "drag-file": { size: [960, 540], langs: ["all"] },
+  "files-background": { size: [960, 540], langs: ["all"] },
   "check-connection": { size: [960, 540], langs: ["all"] },
   "terminal-commands": { size: [960, 540], langs: ["all"] },
   "config-file": { size: [960, 540], langs: ["all"] },
@@ -151,7 +153,7 @@ async function make(page, base, work, name, lang) {
   if (tour.ui) {
     const dir = join(work, `${name}-${lang}`);
     mkdirSync(dir);
-    run(join(ROOT, "target/debug/examples/ui_tour"),
+    run(join(TARGET, "debug/examples/ui_tour"),
       [tour.ui, dir, "--wallpapers", join(work, "wallpapers"), "--lang", UI_LANG[lang]], { stdio: ["ignore", "ignore", "pipe"] });
   }
   const size = tour.size ?? [960, 600];

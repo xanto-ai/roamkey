@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur l’installation et la mise à jour, à côté du logo RoamKey sur fond sombre
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Récupérez l’installateur pour macOS ou Windows sur la [page de téléchargem
 
 - Si Accessibilité est activée mais que Surveillance de l’entrée indique encore « Non autorisée » au bout d’une dizaine de secondes, la fenêtre propose un bouton **Redémarrer RoamKey**. Accessibilité seule suffit au fonctionnement de RoamKey.
 - Fermer la fenêtre trop tôt n’est pas grave. Le lancement suivant vérifie de nouveau et affiche de nouveau la fenêtre tant que Accessibilité manque.
+- La première fois que vous collez dans le Finder des fichiers copiés sur un autre ordinateur, macOS demande aussi si RoamKey peut contrôler le Finder ; voir [Copier et glisser des fichiers](/docs/copying-files/#copy-and-paste).
 - Une version de développement, qui ne s’exécute pas depuis un paquet `.app`, vous demande de la quitter et de la rouvrir au lieu de redémarrer d’elle-même.
 
 L’application installée fonctionne comme une application de la barre des menus et ne garde pas d’icône visible dans le Dock. Utilisez l’élément de la barre des menus pour ouvrir la fenêtre de RoamKey ou pour quitter RoamKey.
@@ -55,9 +56,9 @@ Lancer un installateur plus récent remplace la version installée et ferme d’
 
 ## Linux
 
-RoamKey n’est pas encore empaqueté dans les dépôts des distributions (Arch, Fedora, nixpkgs). Compilez-le depuis les sources, ou utilisez le flake Nix, décrit dans le [README du flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Les étapes sont dans [Compiler RoamKey depuis les sources](/docs/building-from-source/).
+RoamKey n’est pas encore empaqueté dans les dépôts des distributions (Arch, Fedora, nixpkgs). Compilez-le depuis les sources, ou utilisez le flake Nix, décrit dans le [README du flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Les étapes sont dans [Compiler RoamKey depuis les sources](/docs/building-from-source/).
 
-Après la compilation, ces commandes facultatives installent le programme, l’icône de l’application, l’entrée de bureau et une règle pour firewalld :
+Après la compilation, les commandes facultatives ci-dessous installent le programme, l’icône de l’application, l’entrée de bureau et une règle pour firewalld. La règle ne couvre que l’UDP ; pour les longs textes, autorisez aussi vous-même le même numéro de port en TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Un ordinateur autorisé compte comme un ordinateur principal auquel cet ordinate
 
 Un ordinateur principal maintient désormais activement une connexion avec chaque connexion activée, y compris celles que vous avez ajoutées à la main. Auparavant, la connexion s’établissait quand le pointeur passait pour la première fois de ce côté. Chaque vignette affiche donc un état connecté ou hors ligne exact. Un ordinateur qui n’est pas l’ordinateur principal se comporte comme avant.
 
-Revenir à une version plus ancienne est possible. La version plus ancienne ignore les nouvelles clés de configuration et lit le fichier comme d’habitude, mais dès qu’elle enregistre la configuration, elle les abandonne. Si vous mettez ensuite de nouveau à jour, le rôle est recalculé d’après le contenu, et les empreintes enregistrées sur les connexions sont réapprises. Les clés sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Revenir à une version plus ancienne est possible. La version plus ancienne ignore les nouvelles clés de configuration et lit le fichier comme d’habitude, mais dès qu’elle enregistre la configuration, elle les abandonne. Si vous mettez ensuite de nouveau à jour, le rôle est recalculé d’après le contenu, et les empreintes enregistrées sur les connexions sont réapprises. Les clés sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Depuis une version sans zone de disposition
 
 Rien n’est à reconfigurer. La première fois qu’un ordinateur principal démarre, RoamKey construit la disposition à partir de l’existant : l’ordinateur principal est au milieu, et chaque connexion va dans la cellule du côté qu’elle avait (`position`). Si deux connexions avaient le même côté, la seconde est placée automatiquement. La disposition est enregistrée aussitôt.
 
-Les connexions qui existent déjà comptent comme autorisées : elles se connectent donc sans **Autoriser**. Les ordinateurs que vous aviez ignorés sans les autoriser font de nouveau l’objet d’une demande, une seule fois, car ce choix n’était conservé que pendant l’exécution de RoamKey.
+Les connexions qui existent déjà comptent comme ajoutées : elles se connectent donc sans que vous ayez à les faire glisser. Les ordinateurs que vous aviez écartés sans les ajouter font de nouveau l’objet d’une question, une seule fois, car ce choix n’était conservé que pendant l’exécution de RoamKey.
 
 RoamKey continue d’écrire `position` comme le côté voisin de l’ordinateur principal, et la laisse inchangée pour un ordinateur qui n’est pas à côté de l’ordinateur principal. Une version sans la zone de disposition retrouve donc encore les ordinateurs qui touchent l’ordinateur principal sur les côtés où ils étaient. Revenir à une telle version a ces conséquences :
 
 - Les ordinateurs qui ne touchent pas l’ordinateur principal ne peuvent pas y être placés. Chacun apparaît du côté où il touchait l’ordinateur principal pour la dernière fois, éventuellement par-dessus un autre ordinateur, et un seul de deux ordinateurs du même côté est activé.
 - La table `[arrangement]` et les autres nouvelles clés sont ignorées, et perdues dès que la version plus ancienne enregistre la configuration. Quand vous mettez de nouveau à jour, la disposition est reconstruite d’après `position` comme ci-dessus : les ordinateurs plus éloignés doivent donc être déplacés de nouveau.
-- Si vous revenez à une version qui avait déjà **Autoriser** et **Ignorer** mais pas la zone de disposition, les ordinateurs que vous aviez ignorés font de nouveau l’objet d’une demande après un redémarrage. Les ordinateurs arrivés lors d’un changement d’ordinateur principal et qui ne s’étaient pas encore connectés affichent « Attend votre autorisation ».
+- Si vous revenez à une version qui posait la question des nouveaux ordinateurs avec **Autoriser** et **Ignorer** mais n’avait pas la zone de disposition, les ordinateurs que vous aviez écartés font de nouveau l’objet d’une question après un redémarrage. Les ordinateurs arrivés lors d’un changement d’ordinateur principal et qui ne s’étaient pas encore connectés y affichent « Attend votre autorisation ».
 
 ## Mise à jour depuis Mousehop
 

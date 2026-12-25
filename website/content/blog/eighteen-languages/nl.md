@@ -37,7 +37,7 @@ Arabisch wordt van rechts naar links getoond. Het opstellingscanvas wordt niet g
 
 De pagina’s van deze site bestaan in alle 18 talen, elk op een eigen adres. De site stuurt je niet uit zichzelf naar een andere taal. Open je een Engelse pagina en geeft je browser de voorkeur aan een van de andere talen, dan zegt een kleine melding dat de pagina in jouw taal beschikbaar is en verwijst ernaar. Je kunt de melding sluiten, en je browser onthoudt dat. Het taalmenu bovenaan elke pagina wisselt op elk moment.
 
-De vertaalde artikelen horen dezelfde woorden te gebruiken als de interface. Een knop die in de Engelse app **Allow** heet, hoort in een Duits artikel de naam te hebben die hij in de Duitse app heeft.
+De vertaalde artikelen horen dezelfde woorden te gebruiken als de interface. Een knop die in de Engelse app **Discover** heet, hoort in een Duits artikel de naam te hebben die hij in de Duitse app heeft.
 
 ## Hoe de vertalingen zijn gemaakt
 

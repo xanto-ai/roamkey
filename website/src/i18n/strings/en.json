@@ -127,13 +127,13 @@
     },
     "steps": {
       "title": "Three steps to your first crossing",
-      "lead": "Click, allow, go.",
+      "lead": "Click, drag, go.",
       "s1": "Open RoamKey on every computer.",
       "s2": "On the one with the keyboard and mouse, click <strong>Make This the Host</strong>.",
-      "s3": "The others show up by themselves. Click <strong>Allow</strong> on each one you recognize.",
+      "s3": "The others show up by themselves. Drag each one you recognize into the arrangement.",
       "note": "No IP addresses, no config files, no account.",
       "link": "Getting started",
-      "imageAlt": "Clicking Make This the Host, then Allow on two computers that were found, which then appear as connected tiles"
+      "imageAlt": "Clicking Make This the Host, then dragging the cards of two computers into the arrangement, where they become connected tiles"
     },
     "features": {
       "title": "What you can do with it",
@@ -151,7 +151,7 @@
       },
       "files": {
         "title": "Files travel with a paste",
-        "text": "Copy files or whole folders, move over, press paste. They are only sent when you paste, encrypted, and they stay on your local network.",
+        "text": "Copy files or whole folders, move over, press paste. They are only sent when you paste, encrypted, and they stay on your local network. A Mac receives them in the background while you carry on.",
         "link": "Copying files",
         "imageAlt": "Two files copied on one Mac appear in a folder on another Mac after pasting"
       },
@@ -177,7 +177,7 @@
       },
       "allow": {
         "title": "You decide who joins",
-        "text": "A computer that wants to join your host gets nothing until you click <strong>Allow</strong>."
+        "text": "A new computer gets nothing until you drag it into the arrangement."
       },
       "login": {
         "title": "Always ready",
@@ -236,7 +236,7 @@
         "notYet": "Not yet",
         "notTested": "Not tested yet"
       },
-      "note": "Clipboard sync covers plain text up to 4 KiB per copy, and files. Images and rich text are not synced.",
+      "note": "Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and rich text are not synced.",
       "link": "OS support in the guide"
     },
     "faq": {
@@ -308,9 +308,9 @@
     },
     "start": {
       "title": "After installing",
-      "text": "Open RoamKey on every computer, click <strong>Make This the Host</strong> on the one with the keyboard and mouse, and click <strong>Allow</strong> on each computer you recognize. <a href=\"{homeUrl}#start\">See the three steps</a>.",
+      "text": "Open RoamKey on every computer, click <strong>Make This the Host</strong> on the one with the keyboard and mouse, and drag each computer you recognize into the arrangement. <a href=\"{homeUrl}#start\">See the three steps</a>.",
       "sameVersion": "Use the same version on all computers. RoamKey does not connect to Mousehop or lan-mouse.",
-      "warning": "Use RoamKey only on a network you trust, and only allow computers you recognize.",
+      "warning": "Use RoamKey only on a network you trust, and only add computers you recognize.",
       "warningLink": "What it protects against, and what it doesn't"
     },
     "upgrade": {
@@ -319,7 +319,7 @@
     },
     "network": {
       "title": "Network and firewall",
-      "text": "Computers find each other on the local network by themselves, using mDNS. RoamKey uses UDP port 4252 for keyboard and mouse, and the same port number over TCP for files. If a computer does not show up, make sure your firewall lets these through."
+      "text": "Computers find each other on the local network by themselves, using mDNS. RoamKey uses UDP port 4252 for keyboard and mouse, and the same port number over TCP for files and long text. If a computer does not show up, make sure your firewall lets these through."
     },
     "verify": {
       "title": "Checksums and earlier versions",
@@ -345,7 +345,7 @@
       "label": "Known limits",
       "x11": "On Linux under X11, a computer can be controlled but cannot control other computers.",
       "files": "Copying and dragging files works on macOS and Windows. It is new on Windows and needs more testing, and Linux does not support it yet.",
-      "clipboard": "Clipboard sync covers plain text, up to 4 KiB per copy, and files. Longer text is not sent. Images and rich text are not synced.",
+      "clipboard": "Clipboard sync covers plain text, up to 100 MiB per copy, and files. Longer text is not sent. Copying text longer than a few kilobytes is new and has been tested on macOS only so far. Images and rich text are not synced.",
       "arrange": "Arranging several computers has not been tested on Linux yet.",
       "update": "RoamKey does not update itself. New versions are installed by hand.",
       "connect": "All computers should run the same version. RoamKey does not connect to Mousehop or lan-mouse.",
@@ -365,11 +365,11 @@
     },
     "security": {
       "label": "Security",
-      "text": "Keyboard and mouse input is encrypted with DTLS and files with TLS, and every computer has its own certificate. A newly found computer receives nothing until you click <strong>Allow</strong> on the host; computers you add by IP address are not asked about. A computer that has never joined a host joins the only host it sees by itself. Announcements on the local network are not authenticated, so RoamKey should only be used on a network you trust."
+      "text": "Keyboard and mouse input is encrypted with DTLS and files with TLS, and every computer has its own certificate. A newly found computer receives nothing until you drag it into the arrangement on the host; computers you add by IP address connect without that step. A computer that has never joined a host joins the only host it sees by itself. Announcements on the local network are not authenticated, so RoamKey should only be used on a network you trust."
     },
     "network": {
       "label": "Network",
-      "text": "Local network only, with no server in between. Computers find each other with mDNS, and the host and each computer it controls connect directly, by default on port 4252: UDP for input and TCP for files."
+      "text": "Local network only, with no server in between. Computers find each other with mDNS, and the host and each computer it controls connect directly, by default on port 4252: UDP for input and TCP for files and long text."
     },
     "languages": {
       "label": "Interface languages",
@@ -397,7 +397,7 @@
     "items": {
       "network": {
         "q": "Does it work over Wi-Fi, and will I notice a delay?",
-        "a": "RoamKey works on any local network, wired or Wi-Fi. How quick it feels depends on your network, so we do not quote a number. When a computer can be reached both by cable and by Wi-Fi, RoamKey uses the address with the lowest delay by default, and Settings shows the measured delay of each address under <strong>Connection Address</strong>."
+        "a": "RoamKey works on any local network, wired or Wi-Fi. How quick it feels depends on your network, so we do not quote a number. If the connection drops for a moment while you type, RoamKey repeats the key presses until they arrive, so none is lost or doubled. If it stays down for more than 5 seconds, the keyboard and mouse come back to the host, and a notification says how many key presses did not arrive. When a computer can be reached both by cable and by Wi-Fi, RoamKey uses the address with the lowest delay by default, and Settings shows the measured delay of each address under <strong>Connection Address</strong>."
       },
       "encryption": {
         "q": "Is the connection encrypted?",
@@ -413,7 +413,7 @@
       },
       "sleep": {
         "q": "What happens when a computer sleeps or restarts?",
-        "a": "A computer you have allowed reconnects by itself. If the host quits or goes to sleep, the controlled computers show <strong>The host is offline</strong> and recover on their own when it returns. RoamKey starts in the background when you sign in, so a computer that is only controlled is ready again after a restart without anyone opening the app. While a Mac is controlling another computer, RoamKey keeps macOS from starting the screen saver or turning off the display. One exception in the current version: after a computer changes to another network or comes back from one, it may not reconnect by itself. Quit RoamKey on that computer and open it again."
+        "a": "A computer you have added reconnects by itself. After it was on another network, it does so once it is back on the same local network as the host. In version 0.19.0, RoamKey sometimes had to be restarted for this; that has been fixed since. If it still happens, quit RoamKey on that computer and open it again. If the host quits or goes to sleep, the controlled computers show <strong>The host is offline</strong> and recover on their own when it returns. RoamKey starts in the background when you sign in, so a computer that is only controlled is ready again after a restart without anyone opening the app. While a Mac is controlling another computer, RoamKey keeps macOS from starting the screen saver or turning off the display."
       },
       "modifiers": {
         "q": "How are modifier keys handled between a Mac and Windows or Linux?",
@@ -433,11 +433,11 @@
       },
       "clipboard": {
         "q": "What does clipboard sync copy, and can I keep passwords out of it?",
-        "a": "It syncs plain text, up to 4 KiB per copy, and on macOS and Windows also files and folders, which are only sent when you paste. Longer text, images and rich text are not synced. Each direction has its own switch for every computer. Under <strong>Clipboard Privacy</strong> you can list apps whose copies are never shared, and on macOS, copies that a password manager marks as concealed are left out automatically."
+        "a": "It syncs plain text, up to 100 MiB per copy, and on macOS and Windows also files and folders, which are only sent when you paste. Longer text, images and rich text are not synced. Each direction has its own switch for every computer. Under <strong>Clipboard Privacy</strong> you can list apps whose copies are never shared, and on macOS, copies that a password manager marks as concealed are left out automatically."
       },
       "discovery": {
         "q": "A computer does not show up. What can I check?",
-        "a": "Make sure the computers are on the same network and RoamKey is open on each of them, then press <strong>Discover</strong> on the host. Automatic discovery needs mDNS (multicast) to pass on the network, and RoamKey needs UDP port 4252 open in the firewall, plus the same port over TCP for files. On a network that keeps devices from seeing each other, such as some guest Wi-Fi, add the computer by its IP address in <strong>Settings</strong>."
+        "a": "Make sure the computers are on the same network and RoamKey is open on each of them, then press <strong>Discover</strong> on the host. Automatic discovery needs mDNS (multicast) to pass on the network, and RoamKey needs UDP port 4252 open in the firewall, plus the same port over TCP for files and long text. On a network that keeps devices from seeing each other, such as some guest Wi-Fi, add the computer by its IP address in <strong>Settings</strong>."
       },
       "update": {
         "q": "How do I update RoamKey?",
@@ -445,7 +445,7 @@
       },
       "trust": {
         "q": "Is it safe on a public or guest network?",
-        "a": "Use RoamKey only on a network you trust. Discovery relies on announcements that any device on the local network can send; RoamKey limits what such a device can do, but it does not remove the risk. A new computer gets no input, no clipboard text and no files until you click <strong>Allow</strong>, so only allow computers you recognize: the name shown in the prompt can be forged. Where you cannot avoid an untrusted network, turn on <strong>Ask before joining a host</strong> and press <strong>Ignore</strong> on computers you do not know."
+        "a": "Use RoamKey only on a network you trust. Discovery relies on announcements that any device on the local network can send; RoamKey limits what such a device can do, but it does not remove the risk. A new computer gets no input, no clipboard text and no files until you drag it into the arrangement, so only add computers you recognize: the name shown on its card can be forged. Where you cannot avoid an untrusted network, turn on <strong>Ask before joining a host</strong> and close the cards of computers you do not know (<strong>Don’t Add</strong>)."
       },
       "compare": {
         "q": "How is RoamKey different from Synergy, Deskflow or Mouse Without Borders?",
@@ -457,7 +457,7 @@
       },
       "files": {
         "q": "Can I copy files between computers?",
-        "a": "Yes, between Macs and Windows computers, in every combination. Copy files or folders in Finder or File Explorer, move to the other computer and paste; they are sent, encrypted, only when you paste. You can also drag files across the screen edge, but not from one controlled computer to another. On Windows, copying and dragging files is new and needs more testing, and Linux does not support it yet. <strong>Send files</strong> and <strong>Receive files</strong> in Settings turn it off for one computer."
+        "a": "Yes, between Macs and Windows computers, in every combination. Copy files or folders in Finder or File Explorer, move to the other computer and paste; they are sent, encrypted, only when you paste. A Mac receives them in the background, so you can carry on with something else. You can also drag files across the screen edge, but not from one controlled computer to another. On Windows, copying and dragging files is new and needs more testing, and Linux does not support it yet. <strong>Send files</strong> and <strong>Receive files</strong> in Settings turn it off for one computer."
       }
     },
     "contact": "Is your question missing? <a href=\"{issuesUrl}\">Open an issue on GitHub</a> or write to <a href=\"mailto:{email}\">{email}</a>."

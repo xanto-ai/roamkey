@@ -1,6 +1,6 @@
 ---
 title: "Présentation de RoamKey : un clavier et une souris pour tous vos ordinateurs"
-description: RoamKey 0.19.0 est la première version publique. Ce que fait le programme, d’où il vient, ce que contient cette version et ce qui n’y est pas encore.
+description: Ce que fait RoamKey, d’où il vient, ce qu’il contient aujourd’hui et ce qui n’y est pas encore. La première version publique, la 0.19.0, est sortie en décembre 2026.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
@@ -9,7 +9,7 @@ topic: t007
 related: [changelog/0-19-0, docs/getting-started, compare/software-kvm-overview]
 ---
 
-RoamKey 0.19.0 est sorti le 2026-12-22. C’est la première version publique. Cet article dit ce que c’est, d’où cela vient, ce que contient la version et ce qui manque encore.
+RoamKey 0.19.0 est sorti le 2026-12-22. C’est la première version publique. Cet article dit ce qu’est RoamKey, d’où il vient, ce qu’il contient et ce qui manque encore. Les listes sont tenues à jour : elles décrivent RoamKey tel qu’il est aujourd’hui, pas seulement la première version.
 
 ## Ce qu’est RoamKey
 
@@ -29,33 +29,33 @@ RoamKey est une version modifiée de [Mousehop](https://github.com/jondkinney/mo
 
 Si vous utilisiez Mousehop auparavant, RoamKey copie ses réglages et son certificat au premier lancement : vos connexions continuent donc de fonctionner.
 
-## Ce que contient la version 0.19.0
+## Ce que contient RoamKey
 
-- **Une configuration sans adresses.** Cliquez sur **Devenir l’ordinateur principal** sur l’ordinateur qui a le clavier et la souris. Il trouve les autres sur le réseau local, et vous cliquez sur **Autoriser** pour chacun de ceux que vous reconnaissez. Voir [Premiers pas](/docs/getting-started/).
-- **Une disposition comme votre bureau.** Chaque ordinateur est une vignette dans une zone de disposition. Faites glisser les vignettes de n’importe quel côté ; le pointeur peut traverser plusieurs ordinateurs de suite. Chaque vignette montre le vrai fond d’écran de son ordinateur.
+- **Une configuration sans adresses.** Cliquez sur **Devenir l’ordinateur principal** sur l’ordinateur qui a le clavier et la souris. Il trouve les autres sur le réseau local, et vous faites glisser dans la disposition chacun de ceux que vous reconnaissez. Voir [Premiers pas](/docs/getting-started/).
+- **Une disposition comme votre bureau.** Chaque ordinateur est une vignette dans une zone de disposition. Faites glisser les vignettes de n’importe quel côté, ou entre deux autres ; le pointeur peut traverser plusieurs ordinateurs de suite. Chaque vignette montre le vrai fond d’écran de son ordinateur.
 - **Un ordinateur principal modifiable.** Cliquez sur **Prendre le rôle d’ordinateur principal** sur un autre ordinateur, et il prend le relais avec la même disposition.
-- **Texte du presse-papiers.** Copiez sur un ordinateur et collez sur un autre, en texte brut jusqu’à 4 Kio par copie.
-- **Fichiers sous macOS et Windows.** Copiez des fichiers ou des dossiers, passez de l’autre côté et collez. Ils sont envoyés au moment du collage.
+- **Texte du presse-papiers.** Copiez sur un ordinateur et collez sur un autre, en texte brut jusqu’à 100 Mio par copie. La copie de longs textes est nouvelle et n’a été testée jusqu’ici que sous macOS.
+- **Fichiers sous macOS et Windows.** Copiez des fichiers ou des dossiers, passez de l’autre côté et collez. Ils sont envoyés au moment du collage. Un Mac les reçoit en arrière-plan, et une petite fenêtre montre où en est le transfert.
 - **Chiffrement.** La saisie du clavier et de la souris passe par DTLS et les fichiers par TLS. Voir [Chiffrement par défaut](/blog/encryption-by-default/).
 - **18 langues.** Toute l’interface. Voir [RoamKey en 18 langues](/blog/eighteen-languages/).
 - **Installateurs signés.** Pour macOS sur Apple silicon, macOS 15 ou ultérieur, et pour Windows 10 ou ultérieur en 64 bits. L’application macOS est notarisée par Apple. Sous Linux, RoamKey se compile depuis les sources.
 
-![Clic sur « Devenir l’ordinateur principal », puis sur « Autoriser » pour deux ordinateurs trouvés, qui apparaissent ensuite sous forme de vignettes connectées](/media/setup.en.webp)
+![Clic sur « Devenir l’ordinateur principal », puis glissement des cartes de deux ordinateurs dans la disposition, où elles deviennent des vignettes connectées](/media/setup.en.webp)
 
-La liste complète de cette version est sur la [page du journal des modifications](/changelog/0-19-0/).
+Ce qui a changé dans la version 0.19.0 est sur sa [page du journal des modifications](/changelog/0-19-0/).
 
 ## Ce qui n’y est pas encore
 
 - **Paquets Linux.** Il n’existe ni paquet Linux ni installateur pour les Mac Intel. Les deux se compilent depuis les sources.
 - **Fichiers sous Linux.** La copie et le glissement de fichiers ne sont pas encore pris en charge sous Linux, et la copie de fichiers depuis et vers Windows est nouvelle et demande davantage de tests.
 - **Un ordinateur principal Linux sous X11.** Sous X11, un ordinateur Linux peut être contrôlé mais ne peut pas contrôler d’autres ordinateurs. La disposition de plusieurs ordinateurs n’a pas été testée sous Linux.
-- **Plus que du texte brut dans le presse-papiers.** Les images et le texte enrichi ne sont pas synchronisés, et le texte de plus de 4 Kio n’est pas envoyé.
+- **Plus que du texte brut dans le presse-papiers.** Les images et le texte enrichi ne sont pas synchronisés.
 - **Mises à jour automatiques.** RoamKey ne se met pas à jour tout seul. Les nouvelles versions s’installent à la main.
 - **Téléphones et tablettes.** Il n’existe pas de version pour téléphones ou tablettes.
 - **Utilisation hors du réseau local.** RoamKey ne fonctionne que sur le réseau local.
 
-Un problème connu de cette version : sous Windows, une commande envoyée avec `roamkey cli` peut se perdre.
+Un problème connu : sous Windows, une commande envoyée avec `roamkey cli` peut se perdre.
 
 ## Essayez-le
 
-[Téléchargez RoamKey](/download/), installez-le sur deux ordinateurs et poussez le pointeur de l’un à l’autre. Utilisez-le uniquement sur un réseau de confiance, et n’autorisez que des ordinateurs que vous reconnaissez. Si quelque chose ne fonctionne pas, [ouvrez un ticket sur GitHub](https://github.com/xanto-ai/roamkey/issues). Les retours des bureaux Windows et Linux sont ce qui aide le plus en ce moment.
+[Téléchargez RoamKey](/download/), installez-le sur deux ordinateurs et poussez le pointeur de l’un à l’autre. Utilisez-le uniquement sur un réseau de confiance, et n’ajoutez que des ordinateurs que vous reconnaissez. Si quelque chose ne fonctionne pas, [ouvrez un ticket sur GitHub](https://github.com/xanto-ai/roamkey/issues). Les retours des bureaux Windows et Linux sont ce qui aide le plus en ce moment.

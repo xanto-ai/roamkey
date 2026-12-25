@@ -14,7 +14,7 @@ Ein Programm, das eine Tastatur teilt, trägt alles, was Sie tippen, von einem C
 ## Was verschlüsselt wird
 
 - **Tastatur- und Mauseingaben** laufen über DTLS. RoamKey verwendet die DTLS-Implementierung von [WebRTC.rs](https://github.com/webrtc-rs/webrtc).
-- **Dateien** laufen über TLS.
+- **Dateien** laufen über TLS. Text aus der Zwischenablage nutzt dieselbe Verbindung wie Tastatur und Maus oder, wenn er lang ist, dieselbe wie Dateien.
 - **Das Hintergrundbild auf einer Kachel.** Der Hauptcomputer holt eine verkleinerte Kopie des Hintergrundbilds jedes Computers über die verschlüsselte Verbindung, und nur von einem Computer, mit dem er verbunden ist.
 
 Jeder Computer hat sein eigenes Zertifikat, und der Fingerabdruck des Zertifikats ist die Art, wie Computer einander erkennen.
@@ -33,9 +33,9 @@ Eine Ankündigung enthält Name und Adressen des Computers, sein System und sein
 
 RoamKey richtet sich ohne eingetippte Adressen ein. Zwei Regeln begrenzen, was das erlaubt.
 
-**Der Hauptcomputer verbindet sich nicht von selbst mit einem neuen Computer.** Ein Computer, der ankündigt, dass er zu Ihrem Hauptcomputer gehört, wird nur unter **Neue Computer gefunden** aufgeführt. Bis Sie auf **Erlauben** klicken, verbindet sich der Hauptcomputer nicht mit ihm, sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise und lässt ihn die Zwischenablage des Hauptcomputers nicht ändern.
+**Der Hauptcomputer verbindet sich nicht von selbst mit einem neuen Computer.** Ein Computer, der ankündigt, dass er zu Ihrem Hauptcomputer gehört, wird nur als Karte unter **Computer, die aufs Hinzufügen warten** angezeigt. Bis Sie ihn in die Anordnung ziehen, verbindet sich der Hauptcomputer nicht mit ihm, sendet ihm keine Tastatur- und Mauseingaben, keinen Text aus der Zwischenablage und keine Dateihinweise und lässt ihn die Zwischenablage des Hauptcomputers nicht ändern.
 
-![Das Fenster des Hauptcomputers mit einem verbundenen Computer und zwei neuen in der Liste darunter, jeweils mit den Schaltflächen „Ignorieren“ und „Erlauben“](/media/window-allow.en.webp)
+![Das Fenster des Hauptcomputers mit einem verbundenen Computer auf der Anordnungsfläche und darunter den Karten von zwei neuen, die aufs Hinzufügen warten](/media/window-allow.en.webp)
 
 **Ein gesteuerter Computer tritt nur in einem Fall von selbst bei.** Er ist noch nie einem Hauptcomputer beigetreten und hat seit dem Start von RoamKey genau einen Hauptcomputer gesehen. In jedem anderen Fall fragt er Sie oder tut nichts. Ein Computer, der bereits zu einem Hauptcomputer gehört, lässt nie einen anderen Hauptcomputer ohne Ihre Antwort auf diesem Computer steuern. Ein Wechsel des Hauptcomputers wird gesondert behandelt: Der bisherige Hauptcomputer kündigt ihn über seine verschlüsselte Verbindung an, nur an Computer, die zu ihm gehören, und ein gesteuerter Computer folgt nur einem neuen Hauptcomputer, der in der von ihm gespeicherten Anordnung steht.
 
@@ -43,17 +43,17 @@ Verbindet sich der Hauptcomputer mit einem Computer, der ihm beigetreten ist, pr
 
 ## Wovor es nicht schützt
 
-- **Ein Klick auf Erlauben beim falschen Computer.** Name und Adresse in der Abfrage lassen sich fälschen. Der Fingerabdruck lässt sich nicht fälschen, aber die Abfrage zeigt ihn nicht. Nach **Erlauben** erhält dieser Computer Ihre Tastatur- und Mauseingaben und teilt Zwischenablage und Dateien sofort, und er kann Ihren Zeiger auf sich festhalten, bis Sie die Tastenkombination zum Freigeben drücken oder zurückschieben.
+- **Den falschen Computer hinzufügen.** Name und Adresse auf der Karte lassen sich fälschen. Der Fingerabdruck lässt sich nicht fälschen, aber die Karte zeigt ihn nicht. Sobald Sie ihn hinzugefügt haben, erhält dieser Computer Ihre Tastatur- und Mauseingaben und teilt Zwischenablage und Dateien sofort, und er kann Ihren Zeiger auf sich festhalten, bis Sie die Tastenkombination zum Freigeben drücken oder zurückschieben.
 - **Ein falscher Hauptcomputer, der zuerst erscheint.** Ein Computer, der noch nie einem Hauptcomputer beigetreten ist, tritt dem einzigen Hauptcomputer bei, den er sieht. Erscheint der Hauptcomputer eines Angreifers vor Ihrem oder wird verhindert, dass Ihrer erscheint, tritt der Computer dem Hauptcomputer des Angreifers bei. Sieht er zwei oder mehr Hauptcomputer, fragt er stattdessen, aber das schützt nur, wenn Sie die Frage bemerken.
-- **Störungen in einem nicht vertrauenswürdigen Netzwerk.** Ein Gerät kann einen Computer offline erscheinen lassen oder den Abschnitt **Neue Computer gefunden** mit Abfragen füllen. Das ist ein Dienstausfall, keine Kontrolle. Die Prüfungen in RoamKey verringern den Schaden; sie machen ein solches Netzwerk nicht sicher.
-- **Per IP-Adresse hinzugefügte Computer.** Eine solche Verbindung hat keinen gespeicherten Fingerabdruck, der Hauptcomputer prüft also nicht, welcher Computer antwortet, und zeigt dafür keine Abfrage **Erlauben**.
+- **Störungen in einem nicht vertrauenswürdigen Netzwerk.** Ein Gerät kann einen Computer offline erscheinen lassen oder den Abschnitt **Computer, die aufs Hinzufügen warten** mit Karten füllen. Das ist ein Dienstausfall, keine Kontrolle. Die Prüfungen in RoamKey verringern den Schaden; sie machen ein solches Netzwerk nicht sicher.
+- **Per IP-Adresse hinzugefügte Computer.** Eine solche Verbindung hat keinen gespeicherten Fingerabdruck, der Hauptcomputer prüft also nicht, welcher Computer antwortet, und er verbindet sich, ohne darauf zu warten, dass Sie den Computer hinzufügen.
 - **Timing-Angriffe.** Gegen Timing-Seitenkanalangriffe gibt es derzeit keine Gegenmaßnahmen.
 
 ## Was Sie tun können
 
 - Verwenden Sie RoamKey nur in einem Netzwerk, dem Sie vertrauen.
-- Erlauben Sie nur Computer, die Sie kennen. Sind Sie nicht sicher, klicken Sie auf **Ignorieren**.
+- Fügen Sie nur Computer hinzu, die Sie kennen. Sind Sie nicht sicher, schließen Sie die Karte (**Nicht hinzufügen**).
 - Aktivieren Sie auf einem Computer, der nie von selbst einem Hauptcomputer beitreten soll, in den Einstellungen unter Verbindungen von anderen Computern **Vor dem Verbinden nachfragen**. Bei jedem neuen Hauptcomputer wird dann zuerst gefragt.
-- Haben Sie einen Computer versehentlich erlaubt, löschen Sie ihn in den Einstellungen unter Verbindungen zu anderen Computern. Das Löschen ist nicht dauerhaft: Kündigt dieses Gerät weiterhin an, dass es zu Ihnen gehört, erscheint es nach dem nächsten **Suchen** oder einem Neustart erneut unter **Neue Computer gefunden** und muss erneut erlaubt werden. Auf einem gesteuerten Computer schließt das Entfernen eines Hauptcomputers aus der Liste der autorisierten Computer dessen Verbindung sofort.
+- Haben Sie einen Computer versehentlich hinzugefügt, löschen Sie ihn in den Einstellungen unter Verbindungen zu anderen Computern. Das Löschen ist nicht dauerhaft: Kündigt dieses Gerät weiterhin an, dass es zu Ihnen gehört, erscheint es erneut unter **Computer, die aufs Hinzufügen warten**, wenn Sie **Suchen** drücken oder diesen Computer erneut zum Hauptcomputer machen, und muss erneut hinzugefügt werden. Ein Neustart bringt es nicht zurück. Auf einem gesteuerten Computer schließt das Entfernen eines Hauptcomputers aus der Liste der autorisierten Computer dessen Verbindung sofort.
 
 Die vollständigen Regeln stehen in der Dokumentation: [Verschlüsselung](/docs/encryption/) und [Wer einen Computer steuern darf](/docs/who-may-control/). Kurze Antworten auf häufige Fragen stehen in den [FAQ](/faq/).

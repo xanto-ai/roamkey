@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về việc đổi máy tính chính, cạnh logo RoamKey trên nền tối"
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Máy tính chính cũ báo cho các máy còn lại qua các kết nối đượ
 
 ## Những máy tính nào được tính là đã cho phép
 
-Các máy tính đã có trong phần sắp xếp được coi là đã cho phép trên máy tính chính mới. Chúng không hiện “Đang chờ bạn cho phép”, kết nối ngay, và giữ các ô cũ.
+Các máy tính đã có trong phần sắp xếp được coi là đã cho phép trên máy tính chính mới. Chúng không hiện “Đang chờ được thêm”, kết nối ngay, và giữ các ô cũ.
 
-Các máy tính xuất hiện sau khi bàn giao được hỏi như thường lệ và cần **Cho phép**. Xem [Thêm một máy tính](/docs/adding-a-computer/).
+Các máy tính xuất hiện sau khi bàn giao chờ được thêm như thường lệ, và bạn kéo chúng vào. Xem [Thêm một máy tính](/docs/adding-a-computer/).
 
 ## Khi máy tính chính cũ ngoại tuyến
 
@@ -39,7 +39,7 @@ Khi máy tính chính cũ ngoại tuyến, nút bị vô hiệu hóa và ghi “
 
 ![Cửa sổ của một máy tính được điều khiển có máy tính chính đang ngoại tuyến](/media/window-host-offline.en.webp)
 
-Đây không phải là bàn giao, nên các máy tính còn lại phải được cho phép lại trên máy tính chính mới.
+Đây không phải là bàn giao, nên các máy tính còn lại phải được thêm lại trên máy tính chính mới.
 
 ## Các thông báo khác
 

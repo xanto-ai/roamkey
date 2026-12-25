@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذا الدليل بجانب شعار RoamKey
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ RoamKey هو KVM برمجي، ولذلك يُستخدم مثالًا هنا.
 
 لأن أجهزة الكمبيوتر تتحدث إلى بعضها، يستطيع KVM البرمجي أشياء لا يستطيعها عادةً صندوق بكابلات.
 
-- يمكن لصق النص الذي تنسخه على كمبيوتر على كمبيوتر آخر. وفي RoamKey هذا نص عادي، حتى 4 KiB في كل نسخة. راجع [مزامنة الحافظة](/docs/clipboard-sync/).
+- يمكن لصق النص الذي تنسخه على كمبيوتر على كمبيوتر آخر. وفي RoamKey هذا نص عادي، حتى 100 MiB في كل نسخة. راجع [مزامنة الحافظة](/docs/clipboard-sync/).
 - يمكن نسخ الملفات والمجلدات على كمبيوتر ولصقها على آخر. وفي RoamKey يعمل هذا على macOS وWindows؛ ولا يدعمه Linux بعد. راجع [نسخ الملفات](/docs/copying-files/).
 - يتبع التخطيط مكتبك: أي عدد من أجهزة الكمبيوتر، في أي جهة. راجع [ترتيب أجهزة الكمبيوتر](/docs/arranging-computers/).
 - RoamKey حر ومفتوح المصدر، والاتصال بين أجهزة الكمبيوتر مشفّر.

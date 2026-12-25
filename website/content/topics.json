@@ -27,7 +27,7 @@
     "id": "t004",
     "question": "How do I copy and paste between two computers, and what are the limits?",
     "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable, and pictures and files are not copied. The 0.19.0 limits (plain text up to 4 KiB, files on macOS and Windows) need to be stated in one place.",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable, and pictures and files are not copied. The limits (plain text up to 100 MiB, with conditions for long text; files on macOS and Windows) need to be stated in one place.",
     "status": "published",
     "article": "guides/copy-and-paste-between-computers"
   },
@@ -83,7 +83,7 @@
     "id": "t010",
     "question": "Why did the text I copied not arrive on the other computer?",
     "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 4 KiB limit, the switches on both computers, excluded apps, a copy made before Allow or while disconnected.",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 100 MiB limit, long text with an older version on the other computer or a closed TCP port, the switches on both computers, excluded apps, a copy made before the computer was added or while disconnected.",
     "status": "pending",
     "article": null
   },
@@ -115,7 +115,7 @@
     "id": "t014",
     "question": "What happens when a computer sleeps, restarts or changes to another network?",
     "section": "guides",
-    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: computers do not reconnect after sleep. The manual and the published FAQ describe what reconnects by itself and the one known exception in 0.19.0.",
+    "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: computers do not reconnect after sleep. The manual and the published FAQ describe what reconnects by itself, also after a change of network, which version 0.19.0 did not always do.",
     "status": "pending",
     "article": null
   },

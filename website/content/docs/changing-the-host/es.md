@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre el cambio de equipo principal, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ El equipo principal anterior avisa a los demás equipos por sus conexiones cifra
 
 ## Qué equipos se consideran permitidos
 
-Los equipos que ya estaban en la disposición se tratan como permitidos en el nuevo equipo principal. No muestran "Esperando tu permiso", se conectan de inmediato y ocupan sus celdas anteriores.
+Los equipos que ya estaban en la disposición se tratan como añadidos en el nuevo equipo principal. No muestran "Pendiente de añadir", se conectan de inmediato y ocupan sus celdas anteriores.
 
-De los equipos que aparecen después del cambio se pregunta como de costumbre y necesitan **Permitir**. Consulta [Añadir un equipo](/docs/adding-a-computer/).
+Los equipos que aparecen después del cambio esperan a que los añadas, como de costumbre, y los arrastras a la disposición. Consulta [Añadir un equipo](/docs/adding-a-computer/).
 
 ## Cuando el equipo principal anterior está sin conexión
 
@@ -39,7 +39,7 @@ Cuando el equipo principal anterior está sin conexión, el botón está desacti
 
 ![La ventana de un equipo controlado cuyo equipo principal está sin conexión](/media/window-host-offline.en.webp)
 
-Esto no es un cambio de equipo principal, así que hay que volver a permitir los demás equipos en el nuevo equipo principal.
+Esto no es un cambio de equipo principal, así que hay que volver a añadir los demás equipos en el nuevo equipo principal.
 
 ## Otros mensajes
 

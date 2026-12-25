@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über das Beitreten zu einem Hauptcomputer neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]
@@ -33,7 +33,7 @@ Die Tabelle beschreibt den Computer, der gesteuert würde. In den Meldungen steh
 
 ## Vor dem Verbinden nachfragen
 
-Der Schalter **Vor dem Verbinden nachfragen** befindet sich in den **Einstellungen** in der Gruppe Verbindungen von anderen Computern. Aktivieren Sie ihn, wenn ein Computer nie ohne Ihre Antwort einem neuen Hauptcomputer beitreten soll.
+Der Schalter **Vor dem Verbinden nachfragen** befindet sich in den **Einstellungen** in der Gruppe Verbindungen von anderen Computern. Aktivieren Sie ihn, wenn ein Computer nie ohne Ihre Antwort einem neuen Hauptcomputer beitreten soll. Solange Sie nicht geantwortet haben, erscheint der Computer nicht im Fenster dieses Hauptcomputers.
 
 ![Der Schalter „Vor dem Verbinden nachfragen“ im Fenster „Einstellungen“, eingeschaltet](/media/window-ask-before.en.webp)
 

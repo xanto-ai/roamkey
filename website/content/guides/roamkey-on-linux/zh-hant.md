@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t005
-product: 0.19.0
+product: 0.19.2
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 
@@ -60,7 +60,7 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ## 建置之後
 
 - **啟動。** 執行 `roamkey`。視窗會開啟，步驟和其他系統相同：見[開始使用](/docs/getting-started/)。
-- **防火牆。** 執行 `roamkey firewall`。它會為偵測到的防火牆加入規則。除非你選了其他連接埠，漫鍵使用 UDP 連接埠 4252。
+- **防火牆。** 除非你選了其他連接埠，漫鍵使用 UDP 連接埠 4252，長文字使用相同編號的 TCP 連接埠。請執行 `sudo roamkey firewall`。使用 ufw 或 firewalld 時，它會自己加入規則；使用 nftables 或 iptables 時，它只會印出指令，由你自己執行。它只開放 UDP。要傳長文字，請自行再開放相同編號的 TCP 連接埠。
 - **登入時啟動。** 漫鍵會用 `~/.config/autostart/` 中的一個檔案，自己註冊為登入時啟動。從原始碼目錄的 `target` 目錄執行的那一份，絕不會被註冊。
 - **不開視窗。** `roamkey daemon` 會讓漫鍵在背景執行，例如當作 systemd 使用者服務。見[命令列](/docs/command-line/)。
 - **設定與記錄檔。** 設定檔是 `~/.config/roamkey/config.toml`，記錄檔在 `~/.local/state/roamkey/`。見[設定](/docs/configuration/)。
@@ -68,6 +68,7 @@ cargo install --git https://github.com/xanto-ai/roamkey roamkey
 ## 還不能用的部分
 
 - **檔案。** Linux 電腦不參與複製或拖曳檔案。鍵盤、滑鼠和剪貼簿文字照常運作。在其他電腦的設定中，**傳送檔案**和**接收檔案**無法用於 Linux 電腦：它們是灰色的。
+- **長文字，尚未測試。** 複製超過幾 KB 的文字是新功能，尚未在 Linux 上測試。它還有一些只適用於 Linux 的限制，列在[剪貼簿同步](/docs/clipboard-sync/#long-text)中。
 - **在 X11 下當主控端。** 見上文。
 - **套件。** 目前還沒有 Linux 套件，漫鍵也不會自動更新。要升級，請結束漫鍵，建置新版本，再安裝在舊版本上。所有電腦請使用相同的版本。
 - **部分文字沒有你的語言。** 桌面項目只有英文、德文和簡體中文。

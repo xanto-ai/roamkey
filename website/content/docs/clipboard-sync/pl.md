@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o synchronizacji schowka obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Skopiuj tekst na jednym komputerze i wklej go na innym: RoamKey synchronizuje schowek w obu kierunkach między połączonymi komputerami. Obejmuje zwykły tekst do 4 KiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery. Nowe połączenia mają ją włączoną, a każdy kierunek można wyłączyć osobno dla każdej pary komputerów.
+Skopiuj tekst na jednym komputerze i wklej go na innym: RoamKey synchronizuje schowek w obu kierunkach między połączonymi komputerami. Obejmuje zwykły tekst do 100 MiB na jedno skopiowanie, a na macOS i Windows także pliki i foldery. Nowe połączenia mają ją włączoną, a każdy kierunek można wyłączyć osobno dla każdej pary komputerów.
 
 ![Tekst skopiowany na Macu zostaje wklejony do okna na komputerze z Windows](/media/clipboard.en.webp)
 
 ## Co jest synchronizowane
 
-- **Tekst** na macOS, Windows i Linuksie.
+- **Tekst** na macOS, Windows i Linuksie. Jest wysyłany od razu po skopiowaniu.
 - **Pliki i foldery** na macOS i Windows. Są wysyłane dopiero przy wklejaniu; zobacz [Kopiowanie i przeciąganie plików](/docs/copying-files/).
 
-Tekst ze schowka dociera też do komputerów, które nie sąsiadują z komputerem głównym w układzie. Komputer, który czeka na Twoje **Zezwól**, nie dostaje niczego; zobacz [Dodaj komputer](/docs/adding-a-computer/).
+Tekst ze schowka dociera też do komputerów, które nie sąsiadują z komputerem głównym w układzie. Komputer, który nadal czeka na dodanie, nie dostaje niczego; zobacz [Dodaj komputer](/docs/adding-a-computer/).
 
 ## Jeden przełącznik na każdy kierunek
 
@@ -95,10 +95,29 @@ Oprócz Twojej listy RoamKey na macOS pomija zawartość schowka, która ma typ 
 
 Każde skopiowanie, które wysyła RoamKey, niesie odcisk certyfikatu komputera, z którego pochodzi. RoamKey pamięta pochodzenie i zawartość każdego skopiowania przez 1 sekundę i nie przekazuje tego samego dalej ponownie. Przy trzech lub więcej komputerach skopiowane dane nie wracają więc tam, skąd wyszły: z A do B i do C nie wracają do A.
 
+## Długie teksty
+
+Kopiowanie długich tekstów jest nowe. Jak dotąd przetestowano je tylko na macOS, jeszcze nie w Windows ani na Linuksie.
+
+Krótki tekst jest wysyłany razem z ogłoszeniem skopiowania. Tekst dłuższy niż kilka kilobajtów drugi komputer pobiera od razu, przez to samo szyfrowane połączenie TCP, którego używają pliki. Działa to pod tymi warunkami:
+
+- **Oba komputery potrzebują wersji z obsługą długich tekstów.** Komputer ze starszą wersją nadal dostaje krótkie teksty.
+- **Port TCP musi być osiągalny.** Ma ten sam numer co port UDP dla danych wejściowych, domyślnie `4252`; zobacz [Zapora i porty](/docs/command-line/#firewall-and-ports).
+- **Liczą się tylko przełączniki schowka.** Długie teksty podlegają `clipboard_send` i `clipboard_receive`, a nie przełącznikom dla plików.
+
+Powiadomienie informuje, gdy tekst przekracza limit, gdy połączony komputer ma wersję zbyt starą dla długich tekstów i gdy długi tekst nie dotarł. Podczas powolnego przesyłania jedno powiadomienie mówi, że tekst jest odbierany, a następne, że można go już wkleić. W Windows i na Linuksie te powiadomienia wymagają działającego procesu okna RoamKey; gdy działa tylko usługa w tle, nie są pokazywane, a dziennik mówi tylko, że komunikat nie został pokazany, bez jego treści.
+
+Na Linuksie długie teksty mają też kilka własnych ograniczeń:
+
+- Dopóki w schowku jest długi tekst, schowek jest odczytywany w całości dwa razy na sekundę, ponieważ Linux nie daje taniego sposobu na zauważenie zmiany.
+- Ponowne skopiowanie tego samego długiego tekstu nie wysyła go jeszcze raz. Skopiuj w międzyczasie coś innego.
+- Lista wykluczeń jest sprawdzana dopiero po odczytaniu tekstu, więc nie przełączaj się z aplikacji z listy zaraz po skopiowaniu długiego tekstu.
+- W X11 niektóre programy mogą nie być w stanie wkleić bardzo długiego tekstu. Decyduje maksymalny rozmiar żądania serwera X, często około 16 MiB.
+
 ## Ograniczenia
 
 - **Tylko tekst i pliki**, a pliki tylko na macOS i Windows. Obrazy i tekst sformatowany (RTF, HTML) nie są synchronizowane, podobnie jak schowek zawierający kilka formatów naraz.
-- **Tekst do 4 KiB na jedno skopiowanie.** Dłuższy tekst nie jest wysyłany. Schowek komputera, na którym skopiowałeś, pozostaje nienaruszony.
+- **Tekst do 100 MiB na jedno skopiowanie.** Dłuższy tekst nie jest wysyłany, a powiadomienie o tym informuje. Schowek komputera, na którym skopiowano, pozostaje nienaruszony.
 - **Tylko UTF-8.** Nieprawidłowe sekwencje bajtów są odrzucane.
 - **Bardzo szybkie kopiowania mogą się policzyć jako jedno.** RoamKey zauważa zmianę, sprawdzając schowek w odstępach czasu, ponieważ macOS nie ma do tego własnego zdarzenia. Dwa skopiowania wykonane w bardzo szybkim następstwie, w obrębie jednego sprawdzenia, mogą zostać połączone.
-- **Połączenia z wcześniejszej wersji.** Połączenie, które komputer główny utworzył automatycznie w wersji sprzed pojawienia się **Zezwól**, nie dostaje tekstu ze schowka, dopóki wskaźnik raz nie przejdzie na ten komputer. Zobacz [Jak RoamKey szyfruje połączenie](/docs/encryption/#connections-from-earlier-versions).
+- **Połączenia z wcześniejszej wersji.** Połączenie, które komputer główny utworzył automatycznie w wersji, która nie pytała jeszcze o nowe komputery, nie dostaje tekstu ze schowka, dopóki wskaźnik raz nie przejdzie na ten komputer. Zobacz [Jak RoamKey szyfruje połączenie](/docs/encryption/#connections-from-earlier-versions).

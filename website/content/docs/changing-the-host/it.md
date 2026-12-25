@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sul cambio del computer principale, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Il vecchio computer principale avvisa gli altri computer tramite le sue connessi
 
 ## Quali computer contano come consentiti
 
-I computer che erano già nella disposizione vengono trattati come consentiti sul nuovo computer principale. Non mostrano “In attesa del tuo consenso”, si connettono subito e riprendono le loro vecchie celle.
+I computer che erano già nella disposizione vengono trattati come aggiunti sul nuovo computer principale. Non mostrano “In attesa di aggiunta”, si connettono subito e riprendono le loro vecchie celle.
 
-I computer che compaiono dopo il passaggio vengono trattati come di consueto e richiedono **Consenti**. Vedi [Aggiungere un computer](/docs/adding-a-computer/).
+I computer che compaiono dopo il passaggio aspettano di essere aggiunti, come di consueto, e tu li trascini nella disposizione. Vedi [Aggiungere un computer](/docs/adding-a-computer/).
 
 ## Quando il vecchio computer principale è offline
 
@@ -39,7 +39,7 @@ Quando il vecchio computer principale è offline, il pulsante è disattivato e d
 
 ![La finestra di un computer controllato il cui computer principale è offline](/media/window-host-offline.en.webp)
 
-Non è un passaggio di consegne, quindi gli altri computer vanno consentiti di nuovo sul nuovo computer principale.
+Non è un passaggio di consegne, quindi gli altri computer vanno aggiunti di nuovo sul nuovo computer principale.
 
 ## Altri messaggi
 

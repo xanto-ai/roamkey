@@ -131,13 +131,13 @@
     },
     "steps": {
       "title": "İlk geçişe üç adım",
-      "lead": "Tıklayın, izin verin, başlayın.",
+      "lead": "Tıklayın, sürükleyin, başlayın.",
       "s1": "RoamKey’i tüm bilgisayarlarda açın.",
       "s2": "Klavye ve farenin bağlı olduğu bilgisayarda <strong>Bunu ana bilgisayar yap</strong> düğmesine tıklayın.",
-      "s3": "Diğerleri kendiliğinden görünür. Tanıdığınız her biri için <strong>İzin ver</strong> düğmesine tıklayın.",
+      "s3": "Diğerleri kendiliğinden görünür. Tanıdığınız her birini yerleşime sürükleyin.",
       "note": "IP adresi, yapılandırma dosyası ve hesap yok.",
       "link": "Başlarken",
-      "imageAlt": "Bunu ana bilgisayar yap düğmesine, ardından bulunan iki bilgisayarda İzin ver düğmesine tıklanıyor; bilgisayarlar bağlı kutucuklar olarak görünüyor"
+      "imageAlt": "Bunu ana bilgisayar yap düğmesine tıklanıyor, ardından iki bilgisayarın kartları yerleşime sürükleniyor; bilgisayarlar orada bağlı kutucuklara dönüşüyor"
     },
     "features": {
       "title": "Neler yapabilirsiniz",
@@ -155,7 +155,7 @@
       },
       "files": {
         "title": "Dosyalar yapıştırmayla taşınır",
-        "text": "Dosyaları veya klasörlerin tamamını kopyalayın, diğer bilgisayara geçin, yapıştırın. Dosyalar yalnızca yapıştırdığınızda, şifrelenmiş olarak gönderilir ve yerel ağınızda kalır.",
+        "text": "Dosyaları veya klasörlerin tamamını kopyalayın, diğer bilgisayara geçin, yapıştırın. Dosyalar yalnızca yapıştırdığınızda, şifrelenmiş olarak gönderilir ve yerel ağınızda kalır. Bir Mac onları siz işinize devam ederken arka planda alır.",
         "link": "Dosya kopyalama",
         "imageAlt": "Bir Mac’te kopyalanan iki dosya, yapıştırıldıktan sonra başka bir Mac’teki klasörde görünüyor"
       },
@@ -181,7 +181,7 @@
       },
       "allow": {
         "title": "Kimin katılacağına siz karar verirsiniz",
-        "text": "Ana bilgisayarınıza katılmak isteyen bir bilgisayar, siz <strong>İzin ver</strong> düğmesine tıklayana kadar hiçbir şey almaz."
+        "text": "Yeni bir bilgisayar, siz onu yerleşime sürükleyene kadar hiçbir şey almaz."
       },
       "login": {
         "title": "Her zaman hazır",
@@ -240,7 +240,7 @@
         "notYet": "Henüz değil",
         "notTested": "Henüz sınanmadı"
       },
-      "note": "Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.",
+      "note": "Pano eşitleme, kopya başına 100 MiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.",
       "link": "Kılavuzda işletim sistemi desteği"
     },
     "faq": {
@@ -312,9 +312,9 @@
     },
     "start": {
       "title": "Kurulumdan sonra",
-      "text": "RoamKey’i tüm bilgisayarlarda açın, klavye ve farenin bağlı olduğu bilgisayarda <strong>Bunu ana bilgisayar yap</strong> düğmesine tıklayın ve tanıdığınız her bilgisayar için <strong>İzin ver</strong> düğmesine tıklayın. <a href=\"{homeUrl}#start\">Üç adıma bakın</a>.",
+      "text": "RoamKey’i tüm bilgisayarlarda açın, klavye ve farenin bağlı olduğu bilgisayarda <strong>Bunu ana bilgisayar yap</strong> düğmesine tıklayın ve tanıdığınız her bilgisayarı yerleşime sürükleyin. <a href=\"{homeUrl}#start\">Üç adıma bakın</a>.",
       "sameVersion": "Tüm bilgisayarlarda aynı sürümü kullanın. RoamKey, Mousehop veya lan-mouse ile bağlantı kurmaz.",
-      "warning": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın ve yalnızca tanıdığınız bilgisayarlara izin verin.",
+      "warning": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın ve yalnızca tanıdığınız bilgisayarları ekleyin.",
       "warningLink": "Neye karşı korur, neye karşı korumaz"
     },
     "upgrade": {
@@ -323,7 +323,7 @@
     },
     "network": {
       "title": "Ağ ve güvenlik duvarı",
-      "text": "Bilgisayarlar yerel ağda mDNS ile birbirini kendiliğinden bulur. RoamKey klavye ve fare için UDP 4252 numaralı bağlantı noktasını, dosyalar için aynı numaralı TCP bağlantı noktasını kullanır. Bir bilgisayar görünmüyorsa güvenlik duvarınızın bunlara izin verdiğinden emin olun."
+      "text": "Bilgisayarlar yerel ağda mDNS ile birbirini kendiliğinden bulur. RoamKey klavye ve fare için UDP 4252 numaralı bağlantı noktasını, dosyalar ve uzun metin için aynı numaralı TCP bağlantı noktasını kullanır. Bir bilgisayar görünmüyorsa güvenlik duvarınızın bunlara izin verdiğinden emin olun."
     },
     "verify": {
       "title": "Sağlama toplamları ve önceki sürümler",
@@ -349,7 +349,7 @@
       "label": "Bilinen sınırlar",
       "x11": "Linux’ta X11 altında bir bilgisayar denetlenebilir ama diğer bilgisayarları denetleyemez.",
       "files": "Dosya kopyalama ve sürükleme macOS ve Windows’ta çalışır. Windows’ta yenidir ve daha fazla sınanması gerekir; Linux henüz desteklemiyor.",
-      "clipboard": "Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Daha uzun metin gönderilmez. Görseller ve biçimli metin eşitlenmez.",
+      "clipboard": "Pano eşitleme, kopya başına 100 MiB’a kadar düz metni ve dosyaları kapsar. Daha uzun metin gönderilmez. Birkaç kilobayttan uzun metin kopyalama yenidir ve şimdiye kadar yalnızca macOS’ta sınandı. Görseller ve biçimli metin eşitlenmez.",
       "arrange": "Birden çok bilgisayarı düzenleme Linux’ta henüz sınanmadı.",
       "update": "RoamKey kendini güncellemez. Yeni sürümler elle kurulur.",
       "connect": "Tüm bilgisayarlarda aynı sürüm çalışmalıdır. RoamKey, Mousehop veya lan-mouse ile bağlantı kurmaz.",
@@ -369,11 +369,11 @@
     },
     "security": {
       "label": "Güvenlik",
-      "text": "Klavye ve fare girdisi DTLS ile, dosyalar TLS ile şifrelenir; her bilgisayarın kendi sertifikası vardır. Yeni bulunan bir bilgisayar, ana bilgisayarda <strong>İzin ver</strong> düğmesine tıklayana kadar hiçbir şey almaz; IP adresiyle eklediğiniz bilgisayarlara izin sorulmaz. Daha önce hiçbir ana bilgisayara katılmamış bir bilgisayar, gördüğü tek ana bilgisayara kendiliğinden katılır. Yerel ağdaki duyurular doğrulanmaz; bu yüzden RoamKey yalnızca güvendiğiniz bir ağda kullanılmalıdır."
+      "text": "Klavye ve fare girdisi DTLS ile, dosyalar TLS ile şifrelenir; her bilgisayarın kendi sertifikası vardır. Yeni bulunan bir bilgisayar, siz onu ana bilgisayarda yerleşime sürükleyene kadar hiçbir şey almaz; IP adresiyle eklediğiniz bilgisayarlar bu adım olmadan bağlanır. Daha önce hiçbir ana bilgisayara katılmamış bir bilgisayar, gördüğü tek ana bilgisayara kendiliğinden katılır. Yerel ağdaki duyurular doğrulanmaz; bu yüzden RoamKey yalnızca güvendiğiniz bir ağda kullanılmalıdır."
     },
     "network": {
       "label": "Ağ",
-      "text": "Yalnızca yerel ağ; aralarında sunucu yok. Bilgisayarlar birbirini mDNS ile bulur; ana bilgisayar ve denetlediği her bilgisayar varsayılan olarak 4252 numaralı bağlantı noktasından doğrudan bağlanır: girdi için UDP, dosyalar için TCP."
+      "text": "Yalnızca yerel ağ; aralarında sunucu yok. Bilgisayarlar birbirini mDNS ile bulur; ana bilgisayar ve denetlediği her bilgisayar varsayılan olarak 4252 numaralı bağlantı noktasından doğrudan bağlanır: girdi için UDP, dosyalar ve uzun metin için TCP."
     },
     "languages": {
       "label": "Arayüz dilleri",
@@ -401,7 +401,7 @@
     "items": {
       "network": {
         "q": "Wi-Fi üzerinden çalışır mı, gecikme hissederim mi?",
-        "a": "RoamKey kablolu veya Wi-Fi, her yerel ağda çalışır. Ne kadar hızlı hissettireceği ağınıza bağlıdır; bu yüzden bir değer vermiyoruz. Bir bilgisayara hem kabloyla hem Wi-Fi ile ulaşılabiliyorsa RoamKey varsayılan olarak en düşük gecikmeli adresi kullanır; Ayarlar, <strong>Bağlantı adresi</strong> altında her adresin ölçülen gecikmesini gösterir."
+        "a": "RoamKey kablolu veya Wi-Fi, her yerel ağda çalışır. Ne kadar hızlı hissettireceği ağınıza bağlıdır; bu yüzden bir değer vermiyoruz. Siz yazarken bağlantı bir anlığına koparsa RoamKey tuş vuruşlarını ulaşana kadar yineler; böylece hiçbiri kaybolmaz veya iki kez yazılmaz. Bağlantı 5 saniyeden uzun süre kesik kalırsa klavye ve fare ana bilgisayara döner ve bir bildirim kaç tuş vuruşunun ulaşmadığını söyler. Bir bilgisayara hem kabloyla hem Wi-Fi ile ulaşılabiliyorsa RoamKey varsayılan olarak en düşük gecikmeli adresi kullanır; Ayarlar, <strong>Bağlantı adresi</strong> altında her adresin ölçülen gecikmesini gösterir."
       },
       "encryption": {
         "q": "Bağlantı şifreli mi?",
@@ -417,7 +417,7 @@
       },
       "sleep": {
         "q": "Bir bilgisayar uykuya geçtiğinde veya yeniden başladığında ne olur?",
-        "a": "İzin verdiğiniz bir bilgisayar kendiliğinden yeniden bağlanır. Ana bilgisayar çıkarsa veya uykuya geçerse denetlenen bilgisayarlar <strong>Ana bilgisayar çevrimdışı</strong> iletisini gösterir ve ana bilgisayar döndüğünde kendiliğinden toparlanır. RoamKey oturum açtığınızda arka planda başlar; bu yüzden yalnızca denetlenen bir bilgisayar, yeniden başladıktan sonra kimse uygulamayı açmadan yeniden hazırdır. Bir Mac başka bir bilgisayarı denetlerken RoamKey, macOS’un ekran koruyucuyu başlatmasını veya ekranı kapatmasını engeller. Güncel sürümde bir istisna var: bir bilgisayar başka bir ağa geçtikten veya bir ağdan döndükten sonra kendiliğinden yeniden bağlanmayabilir. O bilgisayarda RoamKey’den çıkıp yeniden açın."
+        "a": "Eklediğiniz bir bilgisayar kendiliğinden yeniden bağlanır. Başka bir ağda bulunduysa bunu, ana bilgisayarla aynı yerel ağa döndüğünde yapar. 0.19.0 sürümünde bunun için bazen RoamKey’i yeniden başlatmak gerekiyordu; bu o zamandan beri düzeltildi. Yine de olursa o bilgisayarda RoamKey’den çıkıp yeniden açın. Ana bilgisayar çıkarsa veya uykuya geçerse denetlenen bilgisayarlar <strong>Ana bilgisayar çevrimdışı</strong> iletisini gösterir ve ana bilgisayar döndüğünde kendiliğinden toparlanır. RoamKey oturum açtığınızda arka planda başlar; bu yüzden yalnızca denetlenen bir bilgisayar, yeniden başladıktan sonra kimse uygulamayı açmadan yeniden hazırdır. Bir Mac başka bir bilgisayarı denetlerken RoamKey, macOS’un ekran koruyucuyu başlatmasını veya ekranı kapatmasını engeller."
       },
       "modifiers": {
         "q": "Mac ile Windows veya Linux arasında değiştirici tuşlar nasıl işlenir?",
@@ -437,11 +437,11 @@
       },
       "clipboard": {
         "q": "Pano eşitleme neleri kopyalar, parolaları dışarıda bırakabilir miyim?",
-        "a": "Kopya başına 4 KiB’a kadar düz metni eşitler; macOS ve Windows’ta ayrıca dosya ve klasörleri de eşitler, bunlar yalnızca yapıştırdığınızda gönderilir. Daha uzun metin, görseller ve biçimli metin eşitlenmez. Her bilgisayar için her yönün ayrı bir anahtarı vardır. <strong>Pano gizliliği</strong> altında kopyaları hiçbir zaman paylaşılmayacak uygulamaları listeleyebilirsiniz; macOS’ta bir parola yöneticisinin gizli olarak işaretlediği kopyalar da kendiliğinden dışarıda bırakılır."
+        "a": "Kopya başına 100 MiB’a kadar düz metni eşitler; macOS ve Windows’ta ayrıca dosya ve klasörleri de eşitler, bunlar yalnızca yapıştırdığınızda gönderilir. Daha uzun metin, görseller ve biçimli metin eşitlenmez. Her bilgisayar için her yönün ayrı bir anahtarı vardır. <strong>Pano gizliliği</strong> altında kopyaları hiçbir zaman paylaşılmayacak uygulamaları listeleyebilirsiniz; macOS’ta bir parola yöneticisinin gizli olarak işaretlediği kopyalar da kendiliğinden dışarıda bırakılır."
       },
       "discovery": {
         "q": "Bir bilgisayar görünmüyor. Nelere bakabilirim?",
-        "a": "Bilgisayarların aynı ağda olduğundan ve her birinde RoamKey’in açık olduğundan emin olun, ardından ana bilgisayarda <strong>Bul</strong> düğmesine basın. Otomatik bulma, mDNS’in (çoklu yayın) ağdan geçebilmesini gerektirir; RoamKey ayrıca güvenlik duvarında UDP 4252 numaralı bağlantı noktasının, dosyalar için de aynı numaralı TCP bağlantı noktasının açık olmasını ister. Bazı misafir Wi-Fi ağları gibi cihazların birbirini görmesini engelleyen bir ağda bilgisayarı <strong>Ayarlar</strong>’dan IP adresiyle ekleyin."
+        "a": "Bilgisayarların aynı ağda olduğundan ve her birinde RoamKey’in açık olduğundan emin olun, ardından ana bilgisayarda <strong>Bul</strong> düğmesine basın. Otomatik bulma, mDNS’in (çoklu yayın) ağdan geçebilmesini gerektirir; RoamKey ayrıca güvenlik duvarında UDP 4252 numaralı bağlantı noktasının, dosyalar ve uzun metin için de aynı numaralı TCP bağlantı noktasının açık olmasını ister. Bazı misafir Wi-Fi ağları gibi cihazların birbirini görmesini engelleyen bir ağda bilgisayarı <strong>Ayarlar</strong>’dan IP adresiyle ekleyin."
       },
       "update": {
         "q": "RoamKey’i nasıl güncellerim?",
@@ -449,7 +449,7 @@
       },
       "trust": {
         "q": "Herkese açık veya misafir ağında güvenli mi?",
-        "a": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın. Bulma, yerel ağdaki her cihazın gönderebileceği duyurulara dayanır; RoamKey böyle bir cihazın yapabileceklerini sınırlar ama riski ortadan kaldırmaz. Yeni bir bilgisayar, siz <strong>İzin ver</strong> düğmesine tıklayana kadar girdi, pano metni veya dosya almaz; bu yüzden yalnızca tanıdığınız bilgisayarlara izin verin: istemde görünen ad sahte olabilir. Güvenilmeyen bir ağdan kaçınamıyorsanız <strong>Bir ana bilgisayara katılmadan önce sor</strong> seçeneğini açın ve tanımadığınız bilgisayarlarda <strong>Yoksay</strong> düğmesine basın."
+        "a": "RoamKey’i yalnızca güvendiğiniz bir ağda kullanın. Bulma, yerel ağdaki her cihazın gönderebileceği duyurulara dayanır; RoamKey böyle bir cihazın yapabileceklerini sınırlar ama riski ortadan kaldırmaz. Yeni bir bilgisayar, siz onu yerleşime sürükleyene kadar girdi, pano metni veya dosya almaz; bu yüzden yalnızca tanıdığınız bilgisayarları ekleyin: kartında görünen ad sahte olabilir. Güvenilmeyen bir ağdan kaçınamıyorsanız <strong>Bir ana bilgisayara katılmadan önce sor</strong> seçeneğini açın ve tanımadığınız bilgisayarların kartlarını kapatın (<strong>Ekleme</strong>)."
       },
       "compare": {
         "q": "RoamKey; Synergy, Deskflow veya Mouse Without Borders’tan nasıl farklı?",
@@ -461,7 +461,7 @@
       },
       "files": {
         "q": "Bilgisayarlar arasında dosya kopyalayabilir miyim?",
-        "a": "Evet; Mac ve Windows bilgisayarlar arasında, her birleşimde. Dosyaları veya klasörleri Finder’da ya da Dosya Gezgini’nde kopyalayın, diğer bilgisayara geçin ve yapıştırın; dosyalar yalnızca yapıştırdığınızda, şifrelenerek gönderilir. Dosyaları ekran kenarından sürükleyerek de taşıyabilirsiniz, ancak denetlenen bir bilgisayardan diğerine olmaz. Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması gerekir; Linux ise henüz desteklemiyor. Ayarlar’daki <strong>Dosya gönder</strong> ve <strong>Dosya al</strong> seçenekleri bunu tek bir bilgisayar için kapatır."
+        "a": "Evet; Mac ve Windows bilgisayarlar arasında, her birleşimde. Dosyaları veya klasörleri Finder’da ya da Dosya Gezgini’nde kopyalayın, diğer bilgisayara geçin ve yapıştırın; dosyalar yalnızca yapıştırdığınızda, şifrelenerek gönderilir. Bir Mac onları arka planda alır; bu sırada başka bir işe geçebilirsiniz. Dosyaları ekran kenarından sürükleyerek de taşıyabilirsiniz, ancak denetlenen bir bilgisayardan diğerine olmaz. Windows’ta dosya kopyalama ve sürükleme yenidir ve daha fazla sınanması gerekir; Linux ise henüz desteklemiyor. Ayarlar’daki <strong>Dosya gönder</strong> ve <strong>Dosya al</strong> seçenekleri bunu tek bir bilgisayar için kapatır."
       }
     },
     "contact": "Sorunuz burada yok mu? <a href=\"{issuesUrl}\">GitHub’da bir konu açın</a> veya <a href=\"mailto:{email}\">{email}</a> adresine yazın."

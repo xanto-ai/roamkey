@@ -24,22 +24,22 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 | 價格與授權 | 免費。GPL-3.0-or-later。 | 免費且開放原始碼。授權檔案是 GNU GPL 第 3 版[^lmlicense]，`Cargo.toml` 寫明 `GPL-3.0-or-later`[^lmcargo]。 |
 | 作業系統 | macOS 15 或更新版本（Apple 晶片）和 64 位元 Windows 10 或更新版本有安裝程式。Linux 需從原始碼建置：GNOME 45 或更新版本、KDE Plasma 6.1 或更新版本，以及多數以 wlroots 為基礎的合成器。在 X11 下，Linux 電腦可以被控制，但不能控制其他電腦。 | GNOME >= 45；KDE Plasma >= 6.1；多數以 wlroots 為基礎的合成器，包括 Sway (>= 1.8)、Hyprland 和 Wayfire；Windows；macOS。X11 只有輸入模擬，所以只能當接收端。README 指出 macOS 版 App 沒有經過 Apple 公證。它也提到另一位作者做的、適用於 Android 和 iOS 的概念驗證 App，可以當作遙控器使用[^lmreadme]。Windows 和 macOS 的最低版本：尚未查證。 |
 | 帳號或特殊硬體 | 不需要帳號。主控端是接著鍵盤和滑鼠的電腦。 | 是否需要帳號：尚未查證。設定連線的方式，是在介面中用 **Authorize** 授權另一台電腦的憑證指紋[^lmreadme]。 |
-| 剪貼簿與檔案 | 單次最多 4 KiB 的純文字。macOS 和 Windows 上的檔案和資料夾（Windows 上是新功能，還需要更多測試；Linux 尚未支援）。圖片和格式化文字不會同步。 | 尚不支援剪貼簿："Clipboard support" 是 README 路線圖上尚未完成的項目[^lmreadme]。檔案傳輸：尚未查證；README 沒有提到。 |
+| 剪貼簿與檔案 | 單次最多 100 MiB 的純文字。macOS 和 Windows 上的檔案和資料夾（Windows 上是新功能，還需要更多測試；Linux 尚未支援）。圖片和格式化文字不會同步。 | 尚不支援剪貼簿："Clipboard support" 是 README 路線圖上尚未完成的項目[^lmreadme]。檔案傳輸：尚未查證；README 沒有提到。 |
 | 加密 | 一律開啟：鍵盤和滑鼠操作使用 DTLS，檔案使用 TLS。 | 所有網路流量都經過加密，使用 WebRTC.rs 的 DTLS 實作[^lmreadme]。 |
-| 設定 | 在接著鍵盤和滑鼠的電腦上點選**設為主控端**。其他電腦會自己被找到；對每一台點選**允許**。把圖塊拖到任何一側，數量不限。以 IP 位址新增電腦是備用方式。 | 在介面中點選 **Add**，輸入另一台電腦的主機名稱；接收的電腦授權指紋。設定檔 `$XDG_CONFIG_HOME/lan-mouse/config.toml` 有左、右、上、下四個位置。有命令列介面和背景模式 `lan-mouse daemon`。防火牆必須開放 UDP 連接埠 4242，或你選擇的連接埠[^lmreadme]。自動探索：尚未查證。 |
-| 維護 | 0.19.0 版於 2026-12-22 發布，是第一個公開版本。 | 最新版本是 v0.12.0，發布於 2026-12-24[^lmlatest]；它之前的穩定版本 v0.11.0 是 2026-06-12 的版本[^lmreleases]。儲存庫沒有封存，最後一次推送是 2026-12-24[^lmrepo]。 |
+| 設定 | 在接著鍵盤和滑鼠的電腦上點選**設為主控端**。其他電腦會自己被找到；把每一台拖進排列裡，放在任何一側，數量不限。以 IP 位址新增電腦是備用方式。 | 在介面中點選 **Add**，輸入另一台電腦的主機名稱；接收的電腦授權指紋。設定檔 `$XDG_CONFIG_HOME/lan-mouse/config.toml` 有左、右、上、下四個位置。有命令列介面和背景模式 `lan-mouse daemon`。防火牆必須開放 UDP 連接埠 4242，或你選擇的連接埠[^lmreadme]。自動探索：尚未查證。 |
+| 維護 | 0.19.2 版於 2026-12-25 發布。第一個公開版本是 0.19.0，於 2026-12-22 發布。 | 最新版本是 v0.12.0，發布於 2026-12-24[^lmlatest]；它之前的穩定版本 v0.11.0 是 2026-06-12 的版本[^lmreleases]。儲存庫沒有封存，最後一次推送是 2026-12-24[^lmrepo]。 |
 
 ## 什麼時候 Lan Mouse 是更好的選擇
 
 - **你想要 Linux 的套件。** Lan Mouse 在 Arch 的官方儲存庫、nixpkgs 和 Fedora 的 Terra 儲存庫中都有，在 Windows 上也可以用 winget 安裝[^lmreadme]。v0.12.0 的檔案包含 `.deb` 套件和 AppImage[^lmlatest]。漫鍵目前還沒有 Linux 套件，需從原始碼建置。
-- **Linux 是你的主要系統。** Lan Mouse 涵蓋許多 Linux 桌面環境，特別是 Sway 和 Hyprland 這類以 wlroots 為基礎的合成器，它的 README 也說明了 systemd 服務[^lmreadme]。漫鍵列出相同的桌面環境，但它較新的部分在那裡有限制：Linux 尚未支援複製檔案，排列多台電腦也尚未在 Linux 上測試。
+- **Linux 是你的主要系統。** Lan Mouse 涵蓋許多 Linux 桌面環境，特別是 Sway 和 Hyprland 這類以 wlroots 為基礎的合成器，它的 README 也說明了 systemd 服務[^lmreadme]。漫鍵列出相同的桌面環境，但它較新的部分在那裡有限制：Linux 尚未支援複製檔案，長文字和排列多台電腦也都尚未在 Linux 上測試。
 - **你想要原始專案。** Lan Mouse 是這份程式碼的起點，而且它的最新版本 v0.12.0 就發布於我們查證的當天[^lmlatest]。漫鍵的存在，要歸功於那些成果。
 - **你不需要共用剪貼簿。** 如果你只想移動游標和打字，Lan Mouse 做得到，而且所有流量都經過加密[^lmreadme]。
 
 ## 什麼時候漫鍵是更好的選擇
 
-- **你想在電腦之間複製貼上。** 漫鍵同步剪貼簿文字（單次最多 4 KiB），並在 macOS 和 Windows 之間複製檔案和資料夾。在 Lan Mouse 中，剪貼簿支援仍是路線圖上尚未完成的項目[^lmreadme]。
-- **你不想輸入主機名稱。** 在漫鍵中，主控端會自己在區域網路上找到其他電腦，而新的電腦在你點選**允許**之前什麼也收不到。
+- **你想在電腦之間複製貼上。** 漫鍵同步剪貼簿文字（單次最多 100 MiB），並在 macOS 和 Windows 之間複製檔案和資料夾。在 Lan Mouse 中，剪貼簿支援仍是路線圖上尚未完成的項目[^lmreadme]。
+- **你不想輸入主機名稱。** 在漫鍵中，主控端會自己在區域網路上找到其他電腦，而新的電腦在你把它拖進排列裡之前什麼也收不到。
 - **你想自由擺放電腦。** 漫鍵有一塊畫布，你可以把圖塊拖到任何一側，游標也可以連續越過好幾台電腦。Lan Mouse 的設定檔有四個位置：左、右、上和下[^lmreadme]。
 - **你使用 Mac。** 漫鍵的 macOS App 以 Developer ID 簽署並經 Apple 公證。Lan Mouse 的 README 指出它的 macOS App 沒有公證[^lmreadme]。
 - **你想要你的語言的介面。** 漫鍵有 18 種語言，切換時不需要重新啟動。
@@ -51,11 +51,11 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 漫鍵無法與 lan-mouse 連線，所以每台電腦要同時更換[^roamkey]。
 
 1. 在所有電腦上安裝漫鍵：[下載頁面](/download/)有安裝程式，Linux 見[從原始碼建置](/docs/building-from-source/)。
-2. 在接著鍵盤和滑鼠的電腦上點選**設為主控端**，再對其他每一台點選**允許**；見[開始使用](/docs/getting-started/)。
+2. 在接著鍵盤和滑鼠的電腦上點選**設為主控端**，再把其他每一台拖進排列裡；見[開始使用](/docs/getting-started/)。
 
-![漫鍵主控端視窗中已有一台連線的電腦，下方清單新出現兩台，各有「忽略」和「允許」按鈕](/media/window-allow.en.webp)
+![漫鍵：主控端視窗：畫布上有一台已連線的電腦，下方是兩台新電腦的卡片，正等著接入](/media/window-allow.en.webp)
 
-漫鍵使用它自己的連接埠，預設為 4252：UDP 用於輸入，相同編號的 TCP 用於檔案。如果你手動建立過防火牆規則，請檢查那條規則。[在 Linux 上使用漫鍵](/guides/roamkey-on-linux/)更詳細地說明 Linux，[總覽](/compare/software-kvm-overview/)則有其他程式。
+漫鍵使用它自己的連接埠，預設為 4252：UDP 用於輸入，相同編號的 TCP 用於檔案和長文字。如果你手動建立過防火牆規則，請檢查那條規則。[在 Linux 上使用漫鍵](/guides/roamkey-on-linux/)更詳細地說明 Linux，[總覽](/compare/software-kvm-overview/)則有其他程式。
 
 [^roamkey]: 漫鍵 0.19.0 版的 README，"Credits and license" 一節，<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。
 [^lmreadme]: Lan Mouse 儲存庫，README，<https://github.com/feschber/lan-mouse>。

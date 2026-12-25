@@ -19,7 +19,7 @@ Setiap nama mengarah ke halaman dengan perbandingan lengkap.
 
 | Program | Harga dan lisensi | Sistem operasi | Akun atau perangkat keras khusus | Papan klip dan file | Enkripsi | Penyiapan | Pemeliharaan |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | Gratis; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; di X11 hanya dikendalikan) | Tanpa akun | Teks hingga 4 KiB per salinan; file di macOS dan Windows; tanpa gambar | Selalu aktif | Ditemukan otomatis, lalu **Izinkan** | 0.19.0, 2026-12-22[^rk] |
+| RoamKey | Gratis; GPL-3.0-or-later | macOS, Windows, Linux (Wayland; di X11 hanya dikendalikan) | Tanpa akun | Teks hingga 100 MiB per salinan; file di macOS dan Windows; tanpa gambar | Selalu aktif | Ditemukan otomatis, lalu diseret ke tempatnya | 0.19.2, 2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | Berbayar, menurut produk dan tingkat; Synergy 3 dari $49 hingga $69, dibayar sekali, dalam dolar AS seperti yang tampil pada 2026-12-24[^spurchase] | Windows, macOS, Linux[^sfeatures] | Lisensi pribadi diaktifkan saat program pertama kali dimulai[^spurchase]; tidak ada aktivasi di Synergy 4 Dragon selama akses awal[^sfeatures] | Teks dan gambar; transfer file hanya di Synergy 4 Dragon Plus dan Max[^sfeatures] | TLS bergantung pada tingkat; tidak ada di Synergy 1 Basic dan Synergy 3 Lite[^sfeatures] | Penemuan otomatis di Synergy 3 dan Synergy 4 Dragon; alamat IP di Synergy 1[^sfeatures] | Synergy 1 v1.22.5, Synergy 3 v3.9.1, Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | Gratis; GPL-2.0 dengan pengecualian OpenSSL[^dreadme] | Windows, macOS, Linux, FreeBSD[^dreadme] | Belum diverifikasi | Berbagi papan klip[^dreadme]; file: Belum diverifikasi | TLS, aktif secara default[^dreadme] | Alamat server dimasukkan di klien[^dconfig]; tanpa penemuan otomatis[^dforks] | v1.27.0, 2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | Gratis; GNU GPL versi 2 dengan pengecualian OpenSSL[^illicense] | Windows 10 dan 11, macOS 10.12 ke atas, Linux, FreeBSD, OpenBSD[^ilreadme] | Belum diverifikasi | Berbagi papan klip, tidak di Linux dengan Wayland[^ilreadme] | Belum diverifikasi | Layar diseret ke kisi; alamat server di klien[^ilreadme] | Repositori diarsipkan pada 26 Jul 2026[^ilreadme]; v3.0.3, 2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ Harga dibaca dari jaringan di Amerika Serikat dan dapat berbeda di wilayah lain.
 RoamKey tidak cocok untuk setiap meja, dan lebih baik mengetahuinya sebelum menginstalnya.
 
 - Tidak ada versi untuk ponsel atau tablet.
-- Gambar dan teks berformat tidak disinkronkan, dan teks papan klip berhenti di 4 KiB per salinan.
+- Gambar dan teks berformat tidak disinkronkan; papan klip membawa teks biasa dan file.
 - Di X11, komputer Linux dapat dikendalikan tetapi tidak dapat menjadi komputer utama.
 - Belum ada paket Linux dan belum ada penginstal untuk Mac Intel; keduanya dibuild dari kode sumber.
 - Menyalin file belum didukung di Linux, dan di Windows masih baru dan perlu diuji lebih lanjut.
@@ -59,7 +59,7 @@ RoamKey tidak cocok untuk setiap meja, dan lebih baik mengetahuinya sebelum meng
 
 [Dukungan sistem operasi](/docs/os-support/) memiliki daftar lengkapnya. Jika gagasannya sendiri baru bagi Anda, mulailah dengan [Apa itu software KVM?](/guides/what-is-a-software-kvm/). Untuk mencoba RoamKey, buka [halaman unduhan](/download/).
 
-[^rk]: README RoamKey untuk versi 0.19.0, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; tanggal rilis ada di halaman rilis, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>.
+[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; tanggal rilis ada di halaman rilis, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Situs web Synergy, halaman pembelian, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Situs web Synergy, fitur menurut produk dan tingkat, <https://symless.com/synergy/features>.
 [^sdownload]: Situs web Synergy, halaman unduhan, <https://symless.com/synergy/download>.

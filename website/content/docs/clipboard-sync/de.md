@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über die Zwischenablage-Synchronisierung neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Kopieren Sie Text auf einem Computer und fügen Sie ihn auf einem anderen ein: RoamKey synchronisiert die Zwischenablage in beide Richtungen zwischen verbundenen Computern. Sie umfasst reinen Text bis 4 KiB pro Kopiervorgang und auf macOS und Windows auch Dateien und Ordner. Neue Verbindungen haben sie aktiviert, und jede Richtung lässt sich für jedes Paar von Computern abschalten.
+Kopieren Sie Text auf einem Computer und fügen Sie ihn auf einem anderen ein: RoamKey synchronisiert die Zwischenablage in beide Richtungen zwischen verbundenen Computern. Sie umfasst reinen Text bis 100 MiB pro Kopiervorgang und auf macOS und Windows auch Dateien und Ordner. Neue Verbindungen haben sie aktiviert, und jede Richtung lässt sich für jedes Paar von Computern abschalten.
 
 ![Auf einem Mac kopierter Text wird in ein Fenster auf einem Windows-Computer eingefügt](/media/clipboard.en.webp)
 
 ## Was synchronisiert wird
 
-- **Text** auf macOS, Windows und Linux.
+- **Text** auf macOS, Windows und Linux. Er wird gesendet, sobald Sie ihn kopieren.
 - **Dateien und Ordner** auf macOS und Windows. Sie werden nur gesendet, wenn Sie einfügen; siehe [Dateien kopieren und ziehen](/docs/copying-files/).
 
-Text aus der Zwischenablage erreicht auch Computer, die in der Anordnung nicht neben dem Hauptcomputer liegen. Ein Computer, der auf Ihr **Erlauben** wartet, bekommt nichts; siehe [Computer hinzufügen](/docs/adding-a-computer/).
+Text aus der Zwischenablage erreicht auch Computer, die in der Anordnung nicht neben dem Hauptcomputer liegen. Ein Computer, der noch aufs Hinzufügen wartet, bekommt nichts; siehe [Computer hinzufügen](/docs/adding-a-computer/).
 
 ## Ein Schalter für jede Richtung
 
@@ -95,10 +95,29 @@ Zusätzlich zu Ihrer Liste lässt RoamKey auf macOS Zwischenablage-Inhalte weg, 
 
 Jede Kopie, die RoamKey sendet, trägt den Zertifikat-Fingerabdruck des Computers, von dem sie stammt. RoamKey merkt sich Herkunft und Inhalt jeder Kopie für 1 Sekunde und gibt dieselbe nicht noch einmal weiter. Bei drei oder mehr Computern kommt eine Kopie deshalb nicht dorthin zurück, wo sie begann: A an B an C kehrt nicht zu A zurück.
 
+## Lange Texte
+
+Das Kopieren langer Texte ist neu. Bisher wurde es nur auf macOS getestet, noch nicht unter Windows oder Linux.
+
+Kurzer Text reist zusammen mit der Ankündigung der Kopie. Text, der länger als ein paar Kilobyte ist, holt sich der andere Computer sofort über dieselbe verschlüsselte TCP-Verbindung, die auch Dateien nutzen. Das funktioniert unter diesen Bedingungen:
+
+- **Beide Computer brauchen eine Version, die lange Texte unterstützt.** Ein Computer mit einer älteren Version erhält weiterhin kurzen Text.
+- **Der TCP-Port muss erreichbar sein.** Er hat dieselbe Nummer wie der UDP-Port für Eingaben, standardmäßig `4252`; siehe [Firewall und Ports](/docs/command-line/#firewall-and-ports).
+- **Nur die Schalter für die Zwischenablage zählen.** Lange Texte richten sich nach `clipboard_send` und `clipboard_receive`, nicht nach den Schaltern für Dateien.
+
+Eine Mitteilung sagt Ihnen, wenn ein Text über der Grenze liegt, wenn ein verbundener Computer eine Version hat, die für lange Texte zu alt ist, und wenn ein langer Text nicht angekommen ist. Während einer langsamen Übertragung sagt eine Mitteilung, dass der Text empfangen wird, und die nächste, dass Sie ihn jetzt einfügen können. Unter Windows und Linux muss dafür der Fensterprozess von RoamKey laufen; läuft nur der Hintergrunddienst, werden diese Mitteilungen nicht angezeigt, und im Protokoll steht nur, dass ein Hinweis nicht angezeigt wurde, ohne dessen Text.
+
+Unter Linux gelten für lange Texte außerdem einige eigene Grenzen:
+
+- Solange die Zwischenablage langen Text enthält, wird sie zweimal pro Sekunde vollständig gelesen, weil Linux keinen günstigen Weg bietet, eine Änderung zu bemerken.
+- Wenn Sie denselben langen Text noch einmal kopieren, wird er nicht noch einmal gesendet. Kopieren Sie dazwischen etwas anderes.
+- Die Ausschlussliste wird erst geprüft, nachdem der Text gelesen wurde; wechseln Sie also nicht gleich nach dem Kopieren eines langen Textes von einer App auf der Liste weg.
+- Unter X11 können manche Programme sehr lange Texte möglicherweise nicht einfügen. Entscheidend ist die maximale Anfragegröße des X-Servers, oft etwa 16 MiB.
+
 ## Grenzen
 
 - **Nur Text und Dateien**, und Dateien nur auf macOS und Windows. Bilder und formatierter Text (RTF, HTML) werden nicht synchronisiert, ebenso wenig eine Zwischenablage, die mehrere Formate gleichzeitig enthält.
-- **Text bis 4 KiB pro Kopiervorgang.** Längerer Text wird nicht gesendet. Die Zwischenablage des Computers, auf dem Sie kopiert haben, bleibt davon unberührt.
+- **Text bis 100 MiB pro Kopiervorgang.** Längerer Text wird nicht gesendet, und eine Mitteilung weist darauf hin. Die Zwischenablage des Computers, auf dem Sie kopiert haben, bleibt davon unberührt.
 - **Nur UTF-8.** Ungültige Bytefolgen werden abgelehnt.
 - **Sehr schnelle Kopien können als eine zählen.** RoamKey bemerkt eine Änderung, indem es die Zwischenablage in Abständen prüft, weil macOS dafür kein eigenes Ereignis hat. Zwei Kopien in sehr kurzer Folge innerhalb einer Prüfung können zusammengefasst werden.
-- **Verbindungen aus einer früheren Version.** Eine Verbindung, die der Hauptcomputer in einer Version vor **Erlauben** automatisch angelegt hat, erhält keinen Text aus der Zwischenablage, bis der Zeiger einmal auf diesen Computer gewechselt ist. Siehe [So verschlüsselt RoamKey die Verbindung](/docs/encryption/#connections-from-earlier-versions).
+- **Verbindungen aus einer früheren Version.** Eine Verbindung, die der Hauptcomputer in einer Version automatisch angelegt hat, die bei neuen Computern noch nicht nachfragte, erhält keinen Text aus der Zwischenablage, bis der Zeiger einmal auf diesen Computer gewechselt ist. Siehe [So verschlüsselt RoamKey die Verbindung](/docs/encryption/#connections-from-earlier-versions).

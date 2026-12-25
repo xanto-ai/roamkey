@@ -6,19 +6,19 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t006
-product: 0.19.0
+product: 0.19.2
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 
-Machen Sie einen Computer zum Hauptcomputer und klicken Sie bei jedem der anderen auf **Erlauben**. Jeder Computer wird im Fenster des Hauptcomputers zu einer Kachel auf einem Raster, und Sie ziehen die Kacheln, bis sie zu Ihrem Schreibtisch passen. Der Zeiger wechselt überall dort, wo zwei Kacheln einen Rand teilen, und er kann mehrere Computer hintereinander durchqueren. Die Anzahl ist nicht begrenzt.
+Machen Sie einen Computer zum Hauptcomputer und ziehen Sie jeden der anderen in die Anordnung. Jeder Computer wird zu einer Kachel auf einem Raster, und Sie legen die Kacheln so, dass sie zu Ihrem Schreibtisch passen. Der Zeiger wechselt überall dort, wo zwei Kacheln einen Rand teilen, und er kann mehrere Computer hintereinander durchqueren. Die Anzahl ist nicht begrenzt.
 
 ## Die Computer hinzufügen
 
 1. Öffnen Sie RoamKey auf jedem Computer.
 2. Klicken Sie auf dem Computer mit Tastatur und Maus auf **Als Hauptcomputer festlegen**.
-3. Die anderen erscheinen unter **Neue Computer gefunden**. Klicken Sie bei jedem, den Sie kennen, auf **Erlauben**.
+3. Die anderen erscheinen als Karten unter **Computer, die aufs Hinzufügen warten**. Ziehen Sie jeden, den Sie kennen, in die Anordnung und lassen Sie ihn dort los, wo er auf Ihrem Schreibtisch steht. Eine gestrichelte Umrandung zeigt, wo er landet; das kann auch zwischen zwei Computern sein.
 
-Jeder Computer, den Sie erlauben, bekommt die freie Zelle, die dem Hauptcomputer am nächsten liegt. Der erste landet rechts vom Hauptcomputer, der zweite links, der dritte darunter und der vierte darüber. Spätere füllen die Ecken, dann den nächsten Ring. Die Reihenfolge, in der Sie auf **Erlauben** klicken, bestimmt also die erste Anordnung, und Sie können sie danach ändern.
+Wählen Sie **Hinzufügen** im Menü einer Karte, bekommt der Computer die freie Zelle, die dem Hauptcomputer am nächsten liegt. Der erste so hinzugefügte landet rechts vom Hauptcomputer, der zweite links, der dritte darunter und der vierte darüber. Spätere füllen die Ecken, dann den nächsten Ring. Sie können die Anordnung jederzeit ändern.
 
 ![Eine Anordnung wächst von drei Computern in einer Reihe auf fünf und dann auf neun rund um den Hauptcomputer, und der Zeiger besucht sie über die Kanten, die sie gemeinsam haben](/media/grid-nine.webp)
 
@@ -47,9 +47,12 @@ Computer können auch oberhalb und unterhalb stehen. Ein Laptop, der unter einem
 ## Eine Kachel verschieben
 
 - Ziehen Sie eine Kachel und lassen Sie los. Eine gestrichelte Umrandung zeigt, wo sie landet. Das funktioniert auch für die Kachel des Hauptcomputers.
-- Legen Sie eine Kachel auf einer anderen Kachel ab, tauschen die beiden die Plätze.
+- Legen Sie eine Kachel mitten auf einer anderen Kachel ab, tauschen die beiden die Plätze.
+- Legen Sie eine Kachel zwischen zwei anderen ab, nahe an ihrem gemeinsamen Rand, kommt sie zwischen die beiden. Die Kacheln auf einer Seite machen Platz.
 - Oder wählen Sie eine Kachel aus und drücken eine Pfeiltaste, oder öffnen Sie das Menü der Kachel und wählen **Nach links bewegen**, **Nach rechts bewegen**, **Nach oben bewegen** oder **Nach unten bewegen**. Ist in dieser Richtung kein Platz frei, sagt RoamKey „Auf dieser Seite ist kein Platz mehr“.
 - Bei vielen Kacheln skaliert **An Fenstergröße anpassen** die Anordnungsfläche neu.
+
+![Eine Kachel wird zwischen zwei Computer gezogen, und die Kacheln auf einer Seite machen ihr Platz](/media/window-insert.en.webp)
 
 Die neue Anordnung wirkt sofort und wird gespeichert. Sie ist nach einem Neustart noch da und auch nachdem ein Computer offline ging und wiederkam.
 
@@ -82,7 +85,7 @@ Dateien lassen sich zwischen Macs und Windows-Computern auf dieselbe Weise kopie
 Um mit Tastatur und Maus eines anderen Computers zu arbeiten, klicken Sie in dessen RoamKey-Fenster auf **Selbst Hauptcomputer werden**.
 
 - Die Anordnung bleibt. Alle Computer behalten ihre Positionen zueinander.
-- Die anderen Computer folgen dem neuen Hauptcomputer von selbst, und Sie klicken für sie nicht erneut auf **Erlauben**. Ein Computer, bei dem **Vor dem Verbinden nachfragen** aktiviert ist, fragt zuerst, und ein Computer, auf dem Sie **Trennen** gedrückt haben, folgt nicht.
-- Ist der bisherige Hauptcomputer offline, ist die Schaltfläche deaktiviert. Klicken Sie auf **Trennen**, dann auf **Als Hauptcomputer festlegen**. Das ist ein Neuanfang, und die anderen Computer müssen erneut erlaubt werden.
+- Die anderen Computer folgen dem neuen Hauptcomputer von selbst, und Sie müssen sie nicht erneut hinzufügen. Ein Computer, bei dem **Vor dem Verbinden nachfragen** aktiviert ist, fragt zuerst, und ein Computer, auf dem Sie **Trennen** gedrückt haben, folgt nicht.
+- Ist der bisherige Hauptcomputer offline, ist die Schaltfläche deaktiviert. Klicken Sie auf **Trennen**, dann auf **Als Hauptcomputer festlegen**. Das ist ein Neuanfang, und die anderen Computer müssen erneut hinzugefügt werden.
 
 Die Einzelheiten und die Meldungen, die Sie sehen können, stehen unter [Den Hauptcomputer wechseln](/docs/changing-the-host/).

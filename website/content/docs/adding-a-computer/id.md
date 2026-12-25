@@ -1,48 +1,64 @@
 ---
-title: Menambahkan komputer lewat Izinkan, Temukan, atau alamat IP
-description: Cara komputer baru masuk ke komputer utama. Fungsi Izinkan dan Abaikan, kapan menekan Temukan, dan cara menambahkan komputer lewat alamat IP jika tidak ditemukan.
+title: "Menambahkan komputer: seret masuk, pakai Temukan, atau masukkan alamat IP"
+description: Cara menyeret komputer baru ke susunan di komputer utama atau tidak menyertakannya, kapan menekan Temukan, dan cara menambahkan komputer lewat alamat IP jika tidak ditemukan.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang menambahkan komputer ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 2
-guide: [allowing-a-new-computer, discover, adding-a-computer-by-ip-address]
+guide: [adding-a-new-computer, discover, adding-a-computer-by-ip-address]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 ---
 
-Komputer baru muncul di komputer utama di bawah **Komputer baru ditemukan**. Klik **Izinkan** untuk menghubungkannya, atau **Abaikan** untuk tidak menyertakannya. Jika sebuah komputer tidak muncul, tekan **Temukan** untuk mencari lagi. Jika penemuan otomatis tidak menemukannya, tambahkan lewat alamat IP-nya di **Pengaturan**.
+Komputer baru muncul di komputer utama sebagai kartu di bawah **Komputer yang menunggu ditambahkan**. Seret kartunya ke susunan untuk menghubungkannya, atau tutup kartunya (**Jangan tambahkan**) untuk tidak menyertakannya. Jika sebuah komputer tidak muncul, tekan **Temukan** untuk mencari lagi. Jika penemuan otomatis tidak menemukannya, tambahkan lewat alamat IP-nya di **Pengaturan**.
 
-![Mengklik “Jadikan ini komputer utama”, lalu “Izinkan” pada dua komputer yang ditemukan, yang kemudian tampil sebagai ubin terhubung](/media/setup.en.webp)
+![Mengklik “Jadikan ini komputer utama”, lalu menyeret kartu dua komputer ke susunan, tempat keduanya menjadi ubin yang terhubung](/media/setup.en.webp)
 
-## Mengizinkan atau mengabaikan komputer baru
+## Menyeret komputer baru ke susunan
 
-Komputer yang belum pernah diizinkan di komputer utama ini dan mengumumkan "Saya milik Anda" tidak dihubungkan. Komputer itu tercantum di bagian **Komputer baru ditemukan** pada jendela komputer utama. Bagian itu menjelaskan: "Setelah diizinkan, komputer tersebut menerima input keyboard dan mouse Anda serta berbagi papan klip dan file dengan komputer ini. Izinkan hanya komputer yang Anda kenali." Setiap baris menampilkan nama dan alamat komputer, serta dua tombol.
+Komputer yang belum pernah ditambahkan di komputer utama ini dan mengumumkan "Saya milik Anda" tidak dihubungkan. Komputer itu ditampilkan sebagai kartu di bagian **Komputer yang menunggu ditambahkan** pada jendela komputer utama, di bawah kanvas. Kartu tampak seperti ubin: berisi wallpaper komputer, yang diburamkan sampai komputer itu ditambahkan, nama, sistem, dan alamatnya, serta status "Menunggu ditambahkan". Selama Anda belum menyeret masuk komputer pertama, animasi singkat menunjukkan caranya.
 
-- **Izinkan** langsung menghubungkan ke komputer itu, menempatkannya di kanvas, dan mengingatnya. Catatannya adalah koneksi itu sendiri di konfigurasi komputer utama. Saat komputer itu dimulai ulang atau berganti alamat, atau saat Anda berhenti menjadi komputer utama lalu menjadi komputer utama lagi, komputer itu tersambung kembali tanpa bertanya. Papan klip dan file dibagikan sesuai sakelar yang biasa sejak komputer itu terhubung (lihat [Pengaturan berbagi bawaan](/docs/configuration/#sharing-defaults)); Anda tidak perlu menggerakkan kursor ke sana terlebih dahulu. Apa pun yang Anda salin sebelum menekan **Izinkan** tidak dikirim sesudahnya; salin lagi. Letak ubin dijelaskan di [Menyusun komputer Anda](/docs/arranging-computers/).
-- **Abaikan** tidak menghubungkan dan menghapus permintaan. Komputer yang Anda abaikan tetap diam, bahkan jika ia offline lalu kembali atau berganti alamat, sampai Anda menekan **Temukan** atau menjadikan komputer ini komputer utama lagi. Pilihan ini disimpan di konfigurasi, jadi tetap berlaku setelah RoamKey dimulai ulang.
+![Jendela komputer utama dengan satu komputer yang terhubung di kanvas, dan di bawahnya kartu dua komputer baru yang menunggu ditambahkan](/media/window-allow.en.webp)
 
-Beberapa komputer dapat menunggu sekaligus, dan masing-masing diizinkan atau diabaikan secara terpisah. Tidak ada padanan **Izinkan** dan **Abaikan** di command line.
+Seret kartu ke susunan lalu lepaskan. Garis putus-putus menunjukkan tempat komputer akan mendarat; tempat ini juga bisa di antara dua komputer. Jika Anda menjatuhkannya di atas komputer yang sudah ada di sana, komputer itu masuk ke tempat kosong terdekat dan tidak menggeser yang lain. Jika Anda melepaskannya di luar susunan atau menekan Esc, tidak ada yang ditambahkan dan kartunya tetap ada.
 
-![Jendela komputer utama dengan satu komputer yang terhubung dan dua komputer baru di daftar bawahnya, masing-masing dengan tombol “Abaikan” dan “Izinkan”](/media/window-allow.en.webp)
+![Sebuah kartu diseret ke tempat kosong di kanvas; garis putus-putus menunjukkan tempat komputer akan mendarat](/media/window-drag-card.en.webp)
 
-## Sebelum Anda mengklik Izinkan
+Komputer utama langsung terhubung ke komputer itu, menaruhnya di tempat Anda melepaskannya, dan mengingatnya. Catatannya adalah koneksi itu sendiri di konfigurasi komputer utama. Saat komputer itu dimulai ulang atau berganti alamat, atau saat Anda berhenti menjadi komputer utama lalu menjadi komputer utama lagi, komputer itu tersambung kembali tanpa bertanya. Papan klip dan file dibagikan sesuai sakelar yang biasa sejak komputer itu terhubung (lihat [Pengaturan berbagi bawaan](/docs/configuration/#sharing-defaults)); Anda tidak perlu menggerakkan kursor ke sana terlebih dahulu. Apa pun yang Anda salin sebelum menambahkannya tidak dikirim sesudahnya; salin lagi.
 
-Sebelum Anda menekan **Izinkan**, komputer utama tidak terhubung ke komputer itu dan tidak memberinya tempat di kanvas. Komputer utama tidak mengirimkan input keyboard atau mouse, teks papan klip, maupun pemberitahuan file kepadanya, dan mengabaikan setiap perubahan papan klip yang dicoba komputer itu.
+Menambahkan komputer berarti komputer itu menerima input keyboard dan mouse Anda serta berbagi papan klip dan file dengan komputer ini. Tambahkan hanya komputer yang Anda kenali.
 
-Permintaan tetap ada sampai Anda bertindak; tidak ada batas waktu. Permintaan hilang saat komputer meninggalkan jaringan (sekitar sepuluh detik setelah pengumumannya berhenti) dan muncul lagi jika komputer itu masih menunggu. Jendela komputer utama yang tidak sedang tampil tidak memunculkan permintaan dan tidak mengirim notifikasi; permintaan sudah ada saat Anda membuka jendela. Berhenti menjadi komputer utama menghapus semua permintaan. Komputer yang Anda abaikan tetap diabaikan sampai **Temukan** berikutnya.
+## Menambahkan lewat menu, atau tidak menyertakannya
 
-Di komputer yang akan diizinkan, yang sudah bergabung dengan komputer utama ini, jendela menampilkan "Menunggu komputer utama terhubung". Di bawahnya ada satu baris dengan nama komputer utama di antara tanda kutip: "Jika “…” menampilkan permintaan, klik “Izinkan” di sana". Teks yang sama juga tampil saat komputer utama belum menghubungi, jadi tidak selalu berarti ada permintaan yang menunggu.
+Menu sebuah kartu terbuka dengan klik kanan, atau dengan Enter saat kartu dipilih dengan keyboard.
 
-![Jendela komputer yang telah bergabung dengan komputer utama dan menunggu sampai “Izinkan” diklik di sana](/media/window-member-waiting.en.webp)
+- **Tambahkan** melakukan hal yang sama tanpa menyeret. Komputer itu masuk ke tempat otomatis yang dijelaskan di [Menyusun komputer Anda](/docs/arranging-computers/#where-a-new-computer-lands).
+- **Jangan tambahkan** tidak menghubungkan dan menghapus kartunya. Tombol tutup yang muncul di sudut kartu saat kursor berada di atasnya melakukan hal yang sama. Komputer yang Anda tolak tetap diam, bahkan jika ia offline lalu kembali atau berganti alamat, sampai Anda menekan **Temukan** atau menjadikan komputer ini komputer utama lagi. Pilihan ini disimpan di konfigurasi, jadi tetap berlaku setelah RoamKey dimulai ulang.
+
+![Menu yang terbuka pada sebuah kartu dengan pilihan “Tambahkan” dan “Jangan tambahkan”](/media/window-card-menu.en.webp)
+
+Beberapa komputer dapat menunggu sekaligus, dan masing-masing ditambahkan atau ditolak secara terpisah. Tidak ada padanan untuk menambahkan atau menolak di command line.
+
+## Sebelum Anda menambahkannya
+
+Sebelum Anda menambahkannya, komputer utama tidak terhubung ke komputer itu dan tidak memberinya tempat di kanvas. Komputer utama tidak mengirimkan input keyboard atau mouse, teks papan klip, maupun pemberitahuan file kepadanya, dan mengabaikan setiap perubahan papan klip yang dicoba komputer itu.
+
+Kartu tetap ada sampai Anda bertindak; tidak ada batas waktu. Kartu hilang saat komputer meninggalkan jaringan (sekitar sepuluh detik setelah pengumumannya berhenti) dan muncul lagi jika komputer itu masih menunggu. Jendela komputer utama yang tidak sedang tampil tidak muncul dengan sendirinya dan tidak mengirim notifikasi; kartunya sudah ada saat Anda membuka jendela. Berhenti menjadi komputer utama menghapus semua kartu. Komputer yang Anda tolak tetap ditolak sampai **Temukan** berikutnya.
+
+Di komputer yang menunggu ditambahkan, yang sudah bergabung dengan komputer utama ini, jendela menampilkan "Menunggu komputer utama terhubung". Di bawahnya ada satu baris dengan nama komputer utama di antara tanda kutip: "Di “…”, seret komputer ini ke susunan". Teks yang sama juga tampil saat komputer utama belum menghubungi, jadi tidak selalu berarti ada kartu yang menunggu.
+
+![Jendela komputer yang telah bergabung dengan komputer utama dan menunggu diseret ke susunan di sana](/media/window-member-waiting.en.webp)
+
+Komputer yang belum menerima untuk bergabung dengan komputer utama ini, karena pertanyaannya sendiri tentang bergabung masih terbuka, tidak ditampilkan di jendela komputer utama. Kartunya muncul begitu komputer itu menerima.
 
 ## Komputer yang tidak ditanyakan
 
-Komputer yang dihubungi komputer utama ini pada versi sebelum **Izinkan** ada, dan komputer yang Anda tambahkan lewat alamat IP, tidak ditanyakan. Lihat [Cara RoamKey mengenkripsi koneksi](/docs/encryption/#known-risks).
+Komputer yang dihubungi komputer utama ini pada versi yang belum bertanya tentang komputer baru, dan komputer yang Anda tambahkan lewat alamat IP, terhubung tanpa kartu seperti itu. Lihat [Cara RoamKey mengenkripsi koneksi](/docs/encryption/#known-risks).
 
-**Izinkan** melindungi dari komputer yang belum pernah dipercaya komputer utama. Fitur ini tidak menarik kembali kepercayaan yang sudah diberikan komputer ini sebelumnya. Komputer yang pernah menjadi komputer utama bagi komputer ini tetap berada di daftar komputer yang diotorisasi (**Pengaturan**, Koneksi masuk) sampai Anda memutuskan koneksi darinya atau bergabung dengan komputer utama lain. Menjadikan komputer ini komputer utama tidak menghapusnya, sehingga komputer utama lama itu tetap dapat terhubung masuk tanpa **Izinkan**. Hapus dari daftar itu jika ia tidak boleh lagi terhubung.
+Keharusan menambahkan komputer melindungi dari komputer yang belum pernah dipercaya komputer utama. Hal ini tidak menarik kembali kepercayaan yang sudah diberikan komputer ini sebelumnya. Komputer yang pernah menjadi komputer utama bagi komputer ini tetap berada di daftar komputer yang diotorisasi (**Pengaturan**, Koneksi masuk) sampai Anda memutuskan koneksi darinya atau bergabung dengan komputer utama lain. Menjadikan komputer ini komputer utama tidak menghapusnya, sehingga komputer utama lama itu tetap dapat terhubung masuk tanpa ditambahkan lagi. Hapus dari daftar itu jika ia tidak boleh lagi terhubung.
 
-## Menarik kembali Izinkan
+## Membatalkan penambahan komputer
 
 Pilih **Hapus** pada ubin komputer itu, atau hapus komputer di **Pengaturan** di bawah Koneksi keluar. Komputer itu akan ditanyakan lagi setelah **Temukan** berikutnya, atau saat komputer ini menjadi komputer utama lagi.
 
@@ -50,12 +66,12 @@ Pilih **Hapus** pada ubin komputer itu, atau hapus komputer di **Pengaturan** di
 
 **Temukan** mencari lagi dan menampilkan "Mencari komputer di sekitar…". Pencarian berakhir setelah 15 detik, atau lebih awal jika komputer baru sudah ditemukan dan tidak ada yang baru muncul selama 4 detik. Setelah itu tampil salah satu hasil berikut:
 
-- "Ditemukan N komputer", atau "Tidak ada komputer baru di sekitar". Yang kedua tidak ditampilkan selama masih ada komputer yang menunggu **Izinkan** Anda, jadi tidak pernah berdampingan dengan permintaan mereka.
-- "Ditemukan N komputer baru yang menunggu izin Anda" jika semua komputer baru menunggu **Izinkan** Anda, atau "Ditemukan N komputer baru, M di antaranya menunggu izin Anda" jika hanya sebagian yang menunggu. Setelah Anda mengizinkan atau mengabaikan semuanya, baris berubah menjadi "Ditemukan N komputer".
+- "Ditemukan N komputer", atau "Tidak ada komputer baru di sekitar". Yang kedua tidak ditampilkan selama masih ada komputer yang menunggu ditambahkan, jadi tidak pernah berdampingan dengan kartu mereka.
+- "Ditemukan N komputer baru; seret ke susunan untuk menambahkannya" jika semua komputer baru menunggu ditambahkan, atau "Ditemukan N komputer baru, M di antaranya menunggu ditambahkan" jika hanya sebagian yang menunggu. Setelah Anda menambahkan atau menolak semuanya, baris berubah menjadi "Ditemukan N komputer".
 
-Komputer yang sudah ada di jendela tetap pada posisi dan koneksinya. Komputer yang Anda hapus dari kanvas atau Anda hapus di **Pengaturan** tidak dibuat lagi dengan sendirinya. Komputer itu kembali saat Anda menekan **Temukan** berikutnya atau menjadikan komputer ini komputer utama, dan harus diizinkan lagi. Menekan **Temukan** juga memunculkan kembali permintaan untuk komputer yang Anda abaikan.
+Komputer yang sudah ada di jendela tetap pada posisi dan koneksinya. Komputer yang Anda hapus dari kanvas atau Anda hapus di **Pengaturan** tidak dibuat lagi dengan sendirinya. Komputer itu kembali saat Anda menekan **Temukan** berikutnya atau menjadikan komputer ini komputer utama, dan harus ditambahkan lagi. Menekan **Temukan** juga memunculkan kembali kartu komputer yang Anda tolak.
 
-Jika Anda menekan tombol dan tidak ada yang terjadi dalam lima detik, tombol dapat diklik lagi agar Anda dapat mengulangi pilihan.
+Kartu menjadi abu-abu tepat setelah Anda melepaskannya. Jika komputer tidak jadi ditambahkan, kartu dapat dipakai lagi setelah lima detik.
 
 ## Jika tidak ada komputer yang ditemukan
 

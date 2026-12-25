@@ -20,7 +20,7 @@ RoamKey, Deskflow[^dreadme] और Lan Mouse[^lmreadme] मुफ़्त औ�
 
 | प्रोग्राम | मुफ़्त का मतलब | Mac पर | PC पर | कॉपी और पेस्ट | एन्क्रिप्शन |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | सब कुछ, GPL-3.0-or-later के तहत, घर पर और काम पर | Apple silicon पर macOS 15 या नया; साइन किया हुआ और नोटराइज़ इंस्टॉलर | 64-बिट Windows 10 या नया; साइन किया हुआ इंस्टॉलर | हर कॉपी में 4 KiB तक सादा टेक्स्ट, और फ़ाइलें; इमेज नहीं | हमेशा चालू[^rk] |
+| RoamKey | सब कुछ, GPL-3.0-or-later के तहत, घर पर और काम पर | Apple silicon पर macOS 15 या नया; साइन किया हुआ और नोटराइज़ इंस्टॉलर | 64-बिट Windows 10 या नया; साइन किया हुआ इंस्टॉलर | हर कॉपी में 100 MiB तक सादा टेक्स्ट, और फ़ाइलें; इमेज नहीं | हमेशा चालू[^rk] |
 | [Deskflow](/compare/deskflow/) | सब कुछ, OpenSSL अपवाद के साथ GPL-2.0 के तहत[^dreadme] | Apple silicon पर macOS 13 या ऊपर, Intel पर macOS 12 या ऊपर; ऐप नोटराइज़ नहीं है[^dreadme] | Windows 10 v1809 या ऊपर, साथ में Visual C++ Redistributable[^dreadme] | क्लिपबोर्ड शेयरिंग[^dreadme]; फ़ाइलें: सत्यापित नहीं | TLS, डिफ़ॉल्ट रूप से चालू[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | सब कुछ, GNU GPL version 3 के तहत[^lmlicense] | Intel और ARM के लिए पैकेज; ऐप नोटराइज़ नहीं है[^lmreadme]; macOS का सबसे पुराना वर्शन: सत्यापित नहीं | इंस्टॉलर, या `winget install lan-mouse`[^lmreadme]; Windows का सबसे पुराना वर्शन: सत्यापित नहीं | अभी नहीं[^lmreadme] | पूरा ट्रैफ़िक, DTLS के साथ[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/), Free एडिशन | निजी इस्तेमाल, 2 कंप्यूटर, हर एक में एक स्क्रीन[^smshop] | macOS 14-15 और 26-27[^smdl] | Windows 10 और 11[^smdl] | Free एडिशन में नहीं[^smshop] | Free एडिशन में नहीं: पासवर्ड सेट करने पर एन्क्रिप्शन चालू होता है[^smnet], और पासवर्ड सुरक्षा सिर्फ़ पेड एडिशनों में है[^smshop] |
@@ -40,7 +40,7 @@ Input Leap और Barrier मुफ़्त हैं[^illicense][^blicense] �
 
 - **Apple silicon वाला Mac, और आप दोनों के बीच फ़ाइलें कॉपी करते हैं:** RoamKey। यह फ़ाइलें और फ़ोल्डर दोनों दिशाओं में सामान्य कॉपी और पेस्ट से कॉपी करता है। Windows पर यह नया है और इसे और टेस्ट करने की ज़रूरत है।
 - **Intel वाला Mac, या macOS 15 से पुराना:** Deskflow, Intel पर macOS 12 से और Apple silicon पर macOS 13 से[^dreadme]। इन Mac के लिए RoamKey का इंस्टॉलर नहीं है। Lan Mouse का भी Intel वाले Mac के लिए एक पैकेज है[^lmreadme]।
-- **आप अक्सर टेक्स्ट के लंबे अंश कॉपी करते हैं:** Deskflow। उसकी क्लिपबोर्ड सीमा मेगाबाइट में गिनी जाने वाली एक सेटिंग है[^dconfig], जबकि RoamKey हर कॉपी में 4 KiB पर रुक जाता है।
+- **आप अक्सर टेक्स्ट के लंबे अंश कॉपी करते हैं:** Deskflow। उसकी क्लिपबोर्ड सीमा मेगाबाइट में गिनी जाने वाली एक सेटिंग है[^dconfig]। RoamKey हर कॉपी में 100 MiB तक सादा टेक्स्ट लेता है, पर उसमें लंबा टेक्स्ट कॉपी करना नया है और Windows पर अभी टेस्ट नहीं हुआ है।
 - **सिर्फ़ पॉइंटर और कुंजियाँ मायने रखती हैं:** Lan Mouse यह बिना क्लिपबोर्ड के करता है[^lmreadme], और ShareMouse का Free एडिशन भी, निजी इस्तेमाल के लिए[^smshop]।
 - **दफ़्तर का कंप्यूटर:** RoamKey, Deskflow या Lan Mouse। मुफ़्त ShareMouse किसी कंपनी में इस्तेमाल के लिए, या ऐसे काम के लिए नहीं है जिससे आपको कमाई होती हो[^smfreeware]।
 
@@ -48,13 +48,13 @@ Input Leap और Barrier मुफ़्त हैं[^illicense][^blicense] �
 
 RoamKey हमारा अपना प्रोग्राम है। यह Mousehop का बदला हुआ संस्करण है, जो ख़ुद lan-mouse का फ़ोर्क है[^rk]। इस जोड़ी के लिए इसकी सीमाएँ ये हैं। इमेज और रिच टेक्स्ट सिंक नहीं होते। यह अपने आप अपडेट नहीं होता: हर नया वर्शन आप डाउनलोड करते हैं। 2026-12-22 का वर्शन 0.19.0 इसकी पहली सार्वजनिक रिलीज़ है, इसलिए इसका इतिहास Deskflow से बहुत छोटा है, जो 2001 तक जाता है[^dreadme]।
 
-बदले में सेट करने को बहुत कम है। आप इसे दोनों कंप्यूटरों पर खोलते हैं, कीबोर्ड और माउस वाले कंप्यूटर को होस्ट चुनते हैं, और दूसरे के लिए **अनुमति दें** पर क्लिक करते हैं। सामान्यतः कोई पता नहीं लिखना पड़ता, कोई अकाउंट नहीं है और कोई पेड टियर नहीं है।
+बदले में सेट करने को बहुत कम है। आप इसे दोनों कंप्यूटरों पर खोलते हैं, कीबोर्ड और माउस वाले कंप्यूटर को होस्ट चुनते हैं, और दूसरे को व्यवस्था में खींचते हैं। सामान्यतः कोई पता नहीं लिखना पड़ता, कोई अकाउंट नहीं है और कोई पेड टियर नहीं है।
 
-![RoamKey: “इसे मुख्य कंप्यूटर बनाएँ” पर क्लिक करना, फिर मिले हुए दो कंप्यूटरों पर “अनुमति दें” पर क्लिक करना, जिसके बाद वे कनेक्ट हुई टाइलों के रूप में दिखते हैं](/media/setup.en.webp)
+![RoamKey: “इसे मुख्य कंप्यूटर बनाएँ” पर क्लिक करना, फिर दो कंप्यूटरों के कार्ड व्यवस्था में खींचना, जहाँ वे कनेक्ट हुई टाइलें बन जाते हैं](/media/setup.en.webp)
 
 [Mac और Windows PC के बीच कीबोर्ड और माउस साझा करना](/guides/share-keyboard-and-mouse-between-mac-and-windows/) पन्ना सारे कदम बताता है, उन अनुमतियों समेत जो macOS माँगता है। इंस्टॉलर [डाउनलोड पेज](/download/) पर हैं।
 
-[^rk]: संस्करण 0.19.0 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>; एन्क्रिप्शन का वर्णन गाइड में है, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>।
+[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; एन्क्रिप्शन का वर्णन गाइड में है, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>।
 [^dreadme]: Deskflow रिपॉज़िटरी, README, <https://github.com/deskflow/deskflow>।
 [^dconfig]: Deskflow रिपॉज़िटरी, कॉन्फ़िगरेशन दस्तावेज़, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>।
 [^lmreadme]: Lan Mouse रिपॉज़िटरी, README, <https://github.com/feschber/lan-mouse>।

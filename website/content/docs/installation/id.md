@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang instalasi dan pembaruan ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Tentang izin:
 
 - Jika Aksesibilitas aktif tetapi Pengawasan Input masih tertulis "Tidak diizinkan" setelah sekitar sepuluh detik, jendela menawarkan tombol **Mulai ulang RoamKey**. Aksesibilitas saja sudah cukup agar RoamKey berfungsi.
 - Menutup jendela lebih awal tidak masalah. Peluncuran berikutnya memeriksa lagi dan menampilkan jendela lagi selama Aksesibilitas masih belum ada.
+- Saat pertama kali Anda menempelkan di Finder file yang disalin di komputer lain, macOS juga menanyakan apakah RoamKey boleh mengendalikan Finder; lihat [Menyalin dan menyeret file](/docs/copying-files/#copy-and-paste).
 - Build pengembangan, yang tidak berjalan dari bundel `.app`, meminta Anda menutup dan membukanya kembali, bukan memulai ulang sendiri.
 
 Aplikasi yang terinstal berjalan sebagai aplikasi bilah menu dan tidak menampilkan ikon di Dock. Gunakan item bilah menu untuk membuka jendela RoamKey atau menutup RoamKey.
@@ -55,9 +56,9 @@ Menjalankan penginstal yang lebih baru menggantikan versi yang terinstal dan men
 
 ## Linux
 
-RoamKey belum dikemas di repositori distribusi (Arch, Fedora, nixpkgs). Build dari kode sumber, atau gunakan flake Nix, yang dijelaskan di [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Langkahnya ada di [Build RoamKey dari kode sumber](/docs/building-from-source/).
+RoamKey belum dikemas di repositori distribusi (Arch, Fedora, nixpkgs). Build dari kode sumber, atau gunakan flake Nix, yang dijelaskan di [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Langkahnya ada di [Build RoamKey dari kode sumber](/docs/building-from-source/).
 
-Setelah build, perintah opsional berikut menginstal program, ikon aplikasi, entri desktop, dan aturan untuk firewalld:
+Setelah build, perintah opsional di bawah ini menginstal program, ikon aplikasi, entri desktop, dan aturan untuk firewalld. Aturan itu hanya mencakup UDP; untuk teks panjang, izinkan juga nomor port yang sama lewat TCP secara manual.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Komputer yang diotorisasi dianggap sebagai komputer utama yang sudah menjadi tem
 
 Komputer utama kini secara aktif menjaga koneksi ke setiap koneksi yang diaktifkan, termasuk yang Anda tambahkan secara manual. Sebelumnya, koneksi dibuat saat kursor pertama kali berpindah ke sisi itu. Setiap ubin karena itu menampilkan status terhubung atau offline yang akurat. Komputer yang bukan komputer utama berperilaku seperti sebelumnya.
 
-Kembali ke versi lama dimungkinkan. Versi lama mengabaikan kunci konfigurasi yang baru dan membaca file seperti biasa, tetapi begitu menyimpan konfigurasi, kunci itu dibuang. Jika Anda memperbarui lagi setelahnya, peran dihitung ulang dari isinya, dan sidik jari yang tercatat pada koneksi dipelajari lagi. Kunci-kuncinya dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+Kembali ke versi lama dimungkinkan. Versi lama mengabaikan kunci konfigurasi yang baru dan membaca file seperti biasa, tetapi begitu menyimpan konfigurasi, kunci itu dibuang. Jika Anda memperbarui lagi setelahnya, peran dihitung ulang dari isinya, dan sidik jari yang tercatat pada koneksi dipelajari lagi. Kunci-kuncinya dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### Dari versi tanpa kanvas susunan
 
 Tidak ada yang perlu diatur ulang. Saat komputer utama pertama kali dimulai, RoamKey membangun susunan dari yang ada: komputer utama berada di tengah, dan setiap koneksi menuju sel di sisi yang dimilikinya (`position`). Jika dua koneksi memiliki sisi yang sama, yang kedua ditempatkan secara otomatis. Susunan langsung disimpan.
 
-Koneksi yang sudah ada dianggap diizinkan, jadi terhubung tanpa **Izinkan**. Komputer yang sebelumnya Anda abaikan tetapi tidak Anda izinkan ditanyakan lagi satu kali, karena pilihan itu dulu hanya disimpan selama RoamKey berjalan.
+Koneksi yang sudah ada dianggap sudah ditambahkan, jadi terhubung tanpa diseret masuk. Komputer yang sebelumnya Anda tolak dan belum Anda tambahkan ditanyakan lagi satu kali, karena pilihan itu dulu hanya disimpan selama RoamKey berjalan.
 
 RoamKey terus menulis `position` sebagai sisi di sebelah komputer utama, dan membiarkannya tidak berubah untuk komputer yang tidak bersebelahan dengan komputer utama. Versi tanpa kanvas karena itu tetap menemukan komputer yang menyentuh komputer utama di sisi tempat komputer itu berada. Kembali ke versi seperti itu memiliki konsekuensi berikut:
 
 - Komputer yang tidak menyentuh komputer utama tidak dapat ditempatkan di sana. Masing-masing muncul di sisi tempat terakhir kali menyentuh komputer utama, mungkin di atas komputer lain, dan hanya satu dari dua komputer di sisi yang sama yang diaktifkan.
 - Tabel `[arrangement]` dan kunci baru lainnya diabaikan, dan hilang begitu versi lama menyimpan konfigurasi. Saat Anda memperbarui lagi, susunan dibangun ulang dari `position` seperti di atas, jadi komputer yang lebih jauh harus dipindahkan lagi.
-- Jika Anda kembali ke versi yang sudah memiliki **Izinkan** dan **Abaikan** tetapi belum memiliki kanvas, komputer yang Anda abaikan ditanyakan lagi setelah dimulai ulang. Komputer yang ikut dalam pergantian komputer utama dan belum terhubung menampilkan "Menunggu izin Anda".
+- Jika Anda kembali ke versi yang bertanya tentang komputer baru dengan **Izinkan** dan **Abaikan** tetapi belum memiliki kanvas, komputer yang Anda tolak ditanyakan lagi setelah dimulai ulang. Komputer yang ikut dalam pergantian komputer utama dan belum terhubung menampilkan "Menunggu izin Anda" di sana.
 
 ## Memperbarui dari Mousehop
 

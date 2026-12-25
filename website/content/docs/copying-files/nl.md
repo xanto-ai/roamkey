@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over het kopiëren van bestanden, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]
@@ -19,15 +19,25 @@ Kopieer bestanden of mappen in Finder op macOS of in Verkenner op Windows, ga na
 
 Bestanden en mappen, één of veel en van elke grootte, kunnen op een andere computer worden geplakt. Bij het kopiëren wordt alleen de lijst met bestanden aangekondigd. De bytes gaan pas over als je op de ontvangende computer op **⌘V** (macOS) of **Ctrl+V** (Windows) drukt.
 
-Op macOS:
+Druk op macOS één keer op ⌘V in een Finder-venster of op het bureaublad en ga verder met iets anders. RoamKey vraagt Finder welke map op dat moment open is, downloadt op de achtergrond en zet de bestanden daar neer, hoelang het ook duurt. De eerste keer vraagt macOS of RoamKey Finder mag besturen. Sta je dat niet toe, dan werkt plakken in Finder zoals in andere apps, hieronder beschreven, behalve dat je die eerste keer nog een keer op ⌘V drukt. Je kunt dit later wijzigen in Systeeminstellingen → Privacy en beveiliging → Automatisering. Een Finder-venster dat geen echte map toont, zoals Recent, zoekresultaten of een tag, kan de bestanden niet rechtstreeks aannemen: ook daar werkt plakken zoals in andere apps.
+
+In elke andere app op macOS:
 
 1. RoamKey houdt ⌘V tegen en downloadt de bestanden naar `~/Library/Caches/RoamKey/received/`.
-2. Het zet ze als gewone bestands-URL’s op het plakbord en stuurt dan ⌘V door naar de app. Finder, of elke app die geplakte bestanden accepteert, kopieert ze naar de bestemming.
-3. Duurt het downloaden langer dan 15 seconden, dan plakt RoamKey niet automatisch. Het toont een melding; druk nogmaals op ⌘V om te plakken.
+2. Het zet ze als gewone bestands-URL’s op het plakbord en stuurt dan ⌘V door naar de app.
+3. Duurt het downloaden langer dan 15 seconden, dan plakt RoamKey niet automatisch, omdat je dan misschien al met iets anders bezig bent. Het laat je weten wanneer de bestanden klaar zijn; druk nogmaals op ⌘V om te plakken.
 
 Windows werkt hetzelfde met Ctrl+V. De bestanden worden gedownload naar `%LOCALAPPDATA%\RoamKey\Cache\received\`, als bestandslijst op het klembord gezet, en daarna wordt Ctrl+V doorgestuurd naar het programma.
 
-Een download van meer dan 50 MB toont bij het begin een melding. Fouten tonen ook een melding en worden in het logboek geschreven.
+Op Windows toont een download van meer dan 50 MB bij het begin een bericht, en een fout ook. Op macOS toont een klein venster beide; het wordt in het volgende gedeelte beschreven. Fouten worden ook in het logboek geschreven.
+
+## Het overdrachtsvenster op een Mac
+
+Een overdracht die langer dan een seconde duurt, verschijnt op de ontvangende Mac in een klein venster in de rechterbovenhoek van het scherm: wat er komt, van welke computer, hoeveel er al is, en een knop om te annuleren. Er kunnen meerdere overdrachten tegelijk lopen, elk met een eigen rij; er worden maximaal vijf rijen getoond, de lopende eerst. Het venster zegt waar de bestanden terecht zijn gekomen en verdwijnt na een paar seconden; een fout blijft staan totdat je hem sluit. Het hoort bij RoamKey zelf en hangt dus niet af van de meldingsinstellingen van de Mac.
+
+![Het kleine venster in de hoek van een Mac: één lopende overdracht met voortgangsbalk en één die klaar is](/media/window-transfer.en.webp)
+
+Er staat nooit een half bestand in de map. Bestanden worden eerst verzameld in de eigen cache van RoamKey en pas daarna naar de map verplaatst, dus een geannuleerde of mislukte overdracht laat daar niets achter. Als de map intussen wordt verwijderd of hernoemd, of als de schijf ervan vol of losgekoppeld is, blijven de bestanden een dag bewaard in `~/Library/Caches/RoamKey/drops/`, en het venster zegt dat. Voor een map op een andere schijf heeft ook de opstartschijf genoeg vrije ruimte nodig, en de bestanden worden aan het einde nog een keer gekopieerd.
 
 ## De schakelaars voor bestanden
 
@@ -43,7 +53,7 @@ Bestanden nemen dezelfde route als tekst. Dat geldt ook voor een hoofdcomputer d
 - **Transport.** Bestanden gaan via TLS over TCP, op hetzelfde poortnummer als het UDP-verkeer voor invoer (standaard `4252`). De computer die de invoerverbinding opzet, opent ook de TCP-verbinding, dus er is geen extra koppeling nodig. De verbinding wordt geauthenticeerd met dezelfde certificaten; het servercertificaat moet overeenkomen met het certificaat dat in de lopende invoersessie is gezien.
 - **Doorgeven.** Een computer in het midden streamt de bestanden rechtstreeks door en schrijft ze niet naar zijn schijf.
 - **Grootte.** Bestanden worden in stukken gestreamd, dus hun grootte beïnvloedt het geheugengebruik niet. Overdrachten draaien in eigen threads, zodat de invoer tijdens een groot kopieerwerk responsief blijft.
-- **Ontvangen bestanden.** De laatste twee downloads blijven in de cache tot een herstart, zodat dezelfde bestanden opnieuw plakken werkt zonder tweede download.
+- **Ontvangen bestanden.** De laatste twee downloads blijven in de cache tot een herstart, zodat dezelfde bestanden opnieuw plakken werkt zonder tweede download. Plakken in Finder op macOS laat niets in de cache achter en downloadt de volgende keer opnieuw.
 - **Beschikbaarheid.** De broncomputer moet nog verbonden zijn en de gekopieerde bestanden nog hebben op het moment dat je plakt.
 
 ## Welke computers kunnen meedoen
@@ -60,15 +70,19 @@ Het kopiëren en slepen van bestanden op Windows is nieuw en moet nog beter gete
 
 Selecteer op Windows bestanden of mappen in Verkenner of op het bureaublad, houd de linkermuisknop ingedrukt en steek de ingestelde schermrand over. Een klein pictogram met de naam en het aantal volgt de aanwijzer op de andere computer. Laat los boven een Verkenner-venster of het bureaublad en de bestanden worden daar gekopieerd. Druk op Esc voordat je loslaat om te annuleren. De bronbestanden blijven waar ze zijn en het klembord wordt niet aangeraakt.
 
-![Tussen twee Macs: een bestand wordt vanuit een map over de rand van het scherm gesleept en in een map op de andere computer neergezet; het origineel blijft waar het is](/media/drag-file.webp)
+Op een Mac werkt slepen op dezelfde manier. Laat los boven een Finder-venster, een mappictogram of het bureaublad en ga verder. Klikken, typen, scrollen, van app wisselen of het venster sluiten maakt niet uit: de bestanden verschijnen daar zodra ze compleet zijn. Een naam die al bestaat, krijgt een nummer. In een Finder-venster dat geen echte map toont, zoals Recent, zoekresultaten of een tag, kun je niets neerzetten: de bestanden blijven dan een dag in de ontvangstmap (`~/Library/Caches/RoamKey/drops/`).
+
+![Bestanden worden in een map neergezet, het werk gaat ergens anders verder en de bestanden verschijnen in de map zodra ze compleet zijn](/media/files-background.webp)
 
 Slepen werkt in beide richtingen, tussen Windows en macOS en tussen twee Windows-computers.
 
-## Neerzetten in een programmavenster op Windows
+![Tussen twee Macs: een bestand wordt vanuit een map over de rand van het scherm gesleept en in een map op de andere computer neergezet; het origineel blijft waar het is](/media/drag-file.webp)
 
-Neerzetten in een programmavenster, zoals een uploadgebied in een browser of een chatvenster, is **experimenteel**. RoamKey geeft de bestanden over zodra ze allemaal zijn aangekomen. Houd het venster en de aanwijzer op de plek waar je losliet, binnen een paar pixels. Een nieuwe klik, toetsaanslag of scrollbeweging, een ander venster op de voorgrond of een aanwijzer die is weggegaan, annuleert de overdracht. Op macOS mag de aanwijzer na het loslaten worden weggehaald; op Windows niet.
+## Neerzetten in een programmavenster
 
-Na een geannuleerde overdracht blijven de bestanden bewaard in `%LOCALAPPDATA%\RoamKey\Cache\drops\` en worden ze in Verkenner getoond. Mappen daar worden na een dag opgeruimd. Hetzelfde gebeurt als je loslaat boven de taakbalk of een andere plek die geen bestanden kan ontvangen. Ook in programma’s die als beheerder draaien, kun je niet neerzetten.
+Neerzetten in een programmavenster, zoals een uploadgebied in een browser of een chatvenster, is **experimenteel**, op macOS en op Windows. Het programma heeft de volledige bestanden nodig, dus RoamKey geeft ze over zodra ze allemaal zijn aangekomen. Een nieuwe klik, toetsaanslag of scrollbeweging vóór dat moment annuleert de overdracht aan het programma. Op Windows annuleert ook een ander venster op de voorgrond of een aanwijzer die meer dan een paar pixels is weggegaan de overdracht, dus houd het venster en de aanwijzer op de plek waar je losliet. Op macOS mag de aanwijzer na het loslaten worden weggehaald, maar de plek waar je losliet moet zichtbaar blijven: als een ander venster die bedekt op het moment dat de bestanden zijn aangekomen, wordt de overdracht ook geannuleerd.
+
+Na een geannuleerde overdracht aan het programma blijven de bestanden een dag bewaard. Op macOS staan ze in `~/Library/Caches/RoamKey/drops/`, en het overdrachtsvenster biedt aan om ze in Finder te tonen. Op Windows staan ze in `%LOCALAPPDATA%\RoamKey\Cache\drops\` en worden ze in Verkenner getoond. Op Windows gebeurt hetzelfde als je loslaat boven de taakbalk of een andere plek die geen bestanden kan ontvangen. Ook in programma’s die als beheerder draaien, kun je niet neerzetten.
 
 ## Bestandsnamen en koppelingen op Windows
 

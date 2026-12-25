@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 이 가이드의 제목과 RoamKey 로고
 topic: t001
-product: 0.19.0
+product: 0.19.2
 related: [compare/software-kvm-overview, docs/getting-started, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
@@ -56,7 +56,7 @@ RoamKey가 소프트웨어 KVM이므로 여기서는 그것을 예로 듭니다.
 
 PC들이 서로 통신하므로, 소프트웨어 KVM은 케이블 달린 상자가 보통 할 수 없는 일을 할 수 있습니다.
 
-- 한 PC에서 복사한 텍스트를 다른 PC에 붙여넣을 수 있습니다. RoamKey에서는 한 번에 4 KiB까지의 일반 텍스트입니다. [클립보드 동기화](/docs/clipboard-sync/)를 참고하세요.
+- 한 PC에서 복사한 텍스트를 다른 PC에 붙여넣을 수 있습니다. RoamKey에서는 한 번에 100 MiB까지의 일반 텍스트입니다. [클립보드 동기화](/docs/clipboard-sync/)를 참고하세요.
 - 한 PC에서 복사한 파일과 폴더를 다른 PC에 붙여넣을 수 있습니다. RoamKey에서는 macOS와 Windows에서 동작하며 Linux는 아직 지원하지 않습니다. [파일 복사](/docs/copying-files/)를 참고하세요.
 - 배치가 책상을 따릅니다. PC를 몇 대든, 어느 쪽에든 둘 수 있습니다. [PC 배치하기](/docs/arranging-computers/)를 참고하세요.
 - RoamKey는 무료 오픈 소스이며 PC 사이의 연결은 암호화됩니다.

@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre a sincronização da área de transferência, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Copie texto em um computador e cole em outro: o RoamKey sincroniza a área de transferência nos dois sentidos entre os computadores conectados. Ele cobre texto simples de até 4 KiB por cópia e, no macOS e no Windows, também arquivos e pastas. As conexões novas vêm com ela ativada, e cada sentido pode ser desativado para cada par de computadores.
+Copie texto em um computador e cole em outro: o RoamKey sincroniza a área de transferência nos dois sentidos entre os computadores conectados. Ele cobre texto simples de até 100 MiB por cópia e, no macOS e no Windows, também arquivos e pastas. As conexões novas vêm com ela ativada, e cada sentido pode ser desativado para cada par de computadores.
 
 ![Texto copiado em um Mac é colado em uma janela em um computador Windows](/media/clipboard.en.webp)
 
 ## O que é sincronizado
 
-- **Texto** no macOS, no Windows e no Linux.
+- **Texto** no macOS, no Windows e no Linux. Ele é enviado assim que você o copia.
 - **Arquivos e pastas** no macOS e no Windows. Eles só são enviados quando você cola; veja [Copiar e arrastar arquivos](/docs/copying-files/).
 
-O texto da área de transferência também chega a computadores que não estão ao lado do computador principal na disposição. Um computador que aguarda o seu **Permitir** não recebe nada; veja [Adicionar um computador](/docs/adding-a-computer/).
+O texto da área de transferência também chega a computadores que não estão ao lado do computador principal na disposição. Um computador que ainda aguarda para ser adicionado não recebe nada; veja [Adicionar um computador](/docs/adding-a-computer/).
 
 ## Uma chave para cada sentido
 
@@ -95,10 +95,29 @@ Além da sua lista, o RoamKey no macOS deixa de fora o conteúdo da área de tra
 
 Toda cópia que o RoamKey envia leva a impressão digital do certificado do computador de onde veio. O RoamKey se lembra da origem e do conteúdo de cada cópia por 1 segundo e não repassa a mesma de novo. Com três ou mais computadores, uma cópia não volta ao ponto de partida: de A para B e para C, ela não retorna a A.
 
+## Textos longos
+
+Copiar textos longos é novo. Até agora, isso só foi testado no macOS, ainda não no Windows nem no Linux.
+
+Um texto curto viaja junto com o anúncio da cópia. Um texto com mais de alguns quilobytes é buscado imediatamente pelo outro computador, pela mesma conexão TCP criptografada que os arquivos usam. Isso funciona nestas condições:
+
+- **Os dois computadores precisam de uma versão com suporte a textos longos.** Um computador com uma versão mais antiga continua recebendo textos curtos.
+- **A porta TCP precisa estar acessível.** Ela tem o mesmo número da porta UDP da entrada, `4252` por padrão; veja [Firewall e portas](/docs/command-line/#firewall-and-ports).
+- **Só contam as chaves da área de transferência.** Os textos longos seguem `clipboard_send` e `clipboard_receive`, não as chaves dos arquivos.
+
+Uma notificação avisa quando um texto passa do limite, quando um computador conectado usa uma versão antiga demais para textos longos e quando um texto longo não chegou. Durante uma transferência lenta, uma notificação diz que o texto está sendo recebido e a seguinte, que você já pode colá-lo. No Windows e no Linux, essas notificações precisam que o processo da janela do RoamKey esteja em execução; apenas com o serviço em segundo plano elas não são mostradas, e o log diz somente que um aviso não foi mostrado, sem o texto dele.
+
+No Linux, os textos longos têm ainda alguns limites próprios:
+
+- A área de transferência é lida por inteiro duas vezes por segundo enquanto contém um texto longo, porque o Linux não oferece uma forma barata de notar uma mudança.
+- Copiar de novo o mesmo texto longo não o envia outra vez. Copie outra coisa entre uma cópia e outra.
+- A lista de exclusão é verificada depois que o texto foi lido, então não saia de um app da lista logo depois de copiar um texto longo.
+- Sob X11, alguns programas podem não conseguir colar textos muito longos. O que conta é o tamanho máximo de requisição do servidor X, muitas vezes em torno de 16 MiB.
+
 ## Limites
 
 - **Somente texto e arquivos**, e arquivos apenas no macOS e no Windows. Imagens e texto formatado (RTF, HTML) não são sincronizados, nem uma área de transferência que guarda vários formatos ao mesmo tempo.
-- **Texto de até 4 KiB por cópia.** Um texto mais longo não é enviado. A área de transferência do computador em que você copiou não é afetada.
+- **Texto de até 100 MiB por cópia.** Um texto mais longo não é enviado, e uma notificação avisa isso. A área de transferência do computador em que você copiou não é afetada.
 - **Somente UTF-8.** Sequências de bytes inválidas são rejeitadas.
 - **Cópias muito rápidas podem contar como uma só.** O RoamKey percebe uma mudança verificando a área de transferência em intervalos, porque o macOS não tem um evento nativo para isso. Duas cópias feitas em sucessão muito rápida, dentro de uma verificação, podem ser unidas.
-- **Conexões de uma versão anterior.** Uma conexão que o computador principal criou automaticamente em uma versão anterior à existência de **Permitir** não recebe texto da área de transferência até que o cursor tenha passado uma vez para esse computador. Veja [Como o RoamKey criptografa a conexão](/docs/encryption/#connections-from-earlier-versions).
+- **Conexões de uma versão anterior.** Uma conexão que o computador principal criou automaticamente em uma versão que ainda não perguntava sobre computadores novos não recebe texto da área de transferência até que o cursor tenha passado uma vez para esse computador. Veja [Como o RoamKey criptografa a conexão](/docs/encryption/#connections-from-earlier-versions).

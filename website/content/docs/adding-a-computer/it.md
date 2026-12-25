@@ -1,48 +1,64 @@
 ---
-title: Aggiungere un computer con Consenti, Cerca o il suo indirizzo IP
-description: Come un nuovo computer entra nel computer principale. Cosa fanno Consenti e Ignora, quando premere Cerca e come aggiungere un computer tramite indirizzo IP se non viene trovato.
+title: "Aggiungere un computer: trascinarlo, Cerca o il suo indirizzo IP"
+description: Come trascinare un nuovo computer nella disposizione del computer principale o lasciarlo fuori, quando premere Cerca e come aggiungerlo tramite indirizzo IP se non viene trovato.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sull’aggiunta di un computer, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 2
-guide: [allowing-a-new-computer, discover, adding-a-computer-by-ip-address]
+guide: [adding-a-new-computer, discover, adding-a-computer-by-ip-address]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
 ---
 
-Un nuovo computer compare sul computer principale sotto **Nuovi computer trovati**. Fai clic su **Consenti** per connetterlo, oppure su **Ignora** per lasciarlo fuori. Se manca un computer, premi **Cerca** per cercare di nuovo. Se il rilevamento non lo trova, aggiungilo tramite il suo indirizzo IP nelle **Impostazioni**.
+Un nuovo computer compare sul computer principale come scheda sotto **Computer in attesa di essere aggiunti**. Trascina la scheda nella disposizione per connetterlo, oppure chiudila (**Non aggiungere**) per lasciarlo fuori. Se manca un computer, premi **Cerca** per cercare di nuovo. Se il rilevamento non lo trova, aggiungilo tramite il suo indirizzo IP nelle **Impostazioni**.
 
-![Clic su “Usa come computer principale”, poi su “Consenti” per due computer trovati, che compaiono quindi come riquadri connessi](/media/setup.en.webp)
+![Clic su “Usa come computer principale”, poi trascinamento delle schede di due computer nella disposizione, dove diventano riquadri connessi](/media/setup.en.webp)
 
-## Consentire o ignorare un nuovo computer
+## Trascinare un nuovo computer nella disposizione
 
-Un computer che non è mai stato consentito su questo computer principale e che annuncia “Appartengo a te” non viene connesso. Compare nella sezione **Nuovi computer trovati** della finestra del computer principale. La sezione spiega: “Una volta consentito, il nuovo computer riceve ciò che fai con la tua tastiera e il tuo mouse e condivide gli appunti e i file con questo computer. Consenti solo i computer che riconosci.” Ogni riga mostra il nome e l’indirizzo del computer, e due pulsanti.
+Un computer che non è mai stato aggiunto su questo computer principale e che annuncia “Appartengo a te” non viene connesso. Viene mostrato come scheda nella sezione **Computer in attesa di essere aggiunti** della finestra del computer principale, sotto l’area di disposizione. Una scheda somiglia a un riquadro: ha lo sfondo del computer, sfocato finché il computer non viene aggiunto, il suo nome, il sistema e l’indirizzo, e lo stato “In attesa di aggiunta”. Finché non hai trascinato un primo computer, una breve animazione mostra come si fa.
 
-- **Consenti** si connette subito al computer, lo mette sull’area di disposizione e lo ricorda. La registrazione è la connessione stessa nella configurazione del computer principale. Quando quel computer si riavvia o cambia indirizzo, o quando smetti di essere il computer principale e lo diventi di nuovo, si riconnette senza chiedere. Appunti e file vengono condivisi secondo i consueti interruttori fin dal momento in cui si connette (vedi [Impostazioni di condivisione predefinite](/docs/configuration/#sharing-defaults)); non devi prima spostare il puntatore su di esso. Ciò che hai copiato prima di premere **Consenti** non viene inviato dopo; copialo di nuovo. Dove finisce il riquadro è descritto in [Disporre i computer](/docs/arranging-computers/).
-- **Ignora** non si connette e toglie la richiesta. Un computer che hai ignorato resta in silenzio, anche se va offline e torna o cambia indirizzo, finché non premi **Cerca** o non rendi di nuovo questo computer il computer principale. La scelta viene salvata nella configurazione, quindi vale anche dopo il riavvio di RoamKey.
+![La finestra del computer principale con un computer connesso nell’area di disposizione e, sotto, le schede di due nuovi computer in attesa di essere aggiunti](/media/window-allow.en.webp)
 
-Più computer possono aspettare nello stesso momento, e ognuno viene consentito o ignorato per conto suo. Non esiste un equivalente da riga di comando di **Consenti** e **Ignora**.
+Trascina la scheda nella disposizione e rilascia. Un contorno tratteggiato mostra dove andrà a finire il computer; può essere anche tra due computer. Se la rilasci su un computer già presente, il nuovo computer va nel posto libero più vicino e non sposta nient’altro. Se rilasci fuori dalla disposizione o premi Esc, non viene aggiunto nulla e la scheda resta.
 
-![La finestra del computer principale con un computer connesso e due nuovi nell’elenco sotto, ciascuno con un pulsante “Ignora” e un pulsante “Consenti”](/media/window-allow.en.webp)
+![Una scheda viene trascinata in un posto libero dell’area di disposizione; un contorno tratteggiato mostra dove andrà a finire il computer](/media/window-drag-card.en.webp)
 
-## Prima di fare clic su Consenti
+Il computer principale si connette subito al computer, lo mette dove hai rilasciato e lo ricorda. La registrazione è la connessione stessa nella configurazione del computer principale. Quando quel computer si riavvia o cambia indirizzo, o quando smetti di essere il computer principale e lo diventi di nuovo, si riconnette senza chiedere. Appunti e file vengono condivisi secondo i consueti interruttori fin dal momento in cui si connette (vedi [Impostazioni di condivisione predefinite](/docs/configuration/#sharing-defaults)); non devi prima spostare il puntatore su di esso. Ciò che hai copiato prima di aggiungerlo non viene inviato dopo; copialo di nuovo.
 
-Finché non premi **Consenti**, il computer principale non si connette a quel computer e non gli dà un posto sull’area di disposizione. Non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e ignora qualsiasi modifica agli appunti che quel computer tenti di fare.
+Aggiungere un computer significa che riceve i tuoi input di tastiera e mouse e condivide gli appunti e i file con questo computer. Aggiungi solo i computer che riconosci.
 
-La richiesta resta finché non agisci; non scade. Scompare quando il computer lascia la rete (circa dieci secondi dopo che i suoi annunci si interrompono) e ricompare se il computer sta ancora aspettando. Una finestra del computer principale non visibile non si apre da sola e non invia nessuna notifica; la richiesta c’è quando apri la finestra. Smettere di essere il computer principale cancella tutte le richieste. I computer che hai ignorato restano ignorati fino al prossimo **Cerca**.
+## Aggiungerlo dal menu o lasciarlo fuori
 
-Sul computer che viene consentito, che si è già unito a questo computer principale, la finestra dice “In attesa che il computer principale si connetta”. Sotto c’è una riga con il nome del computer principale tra virgolette: “Se “…” mostra una richiesta, fai clic su “Consenti” lì”. Lo stesso testo compare anche quando il computer principale non ha ancora avviato la connessione, quindi non significa sempre che una richiesta sia in attesa.
+Il menu di una scheda si apre con un clic destro, oppure con Invio quando la scheda è selezionata con la tastiera.
 
-![La finestra di un computer che si è unito a un computer principale e attende che lì si faccia clic su “Consenti”](/media/window-member-waiting.en.webp)
+- **Aggiungi** fa la stessa cosa senza trascinare. Il computer va nel posto automatico descritto in [Disporre i computer](/docs/arranging-computers/#where-a-new-computer-lands).
+- **Non aggiungere** non si connette e toglie la scheda. Il pulsante di chiusura che compare nell’angolo della scheda mentre il puntatore è su di essa fa lo stesso. Un computer che hai scartato resta in silenzio, anche se va offline e torna o cambia indirizzo, finché non premi **Cerca** o non rendi di nuovo questo computer il computer principale. La scelta viene salvata nella configurazione, quindi vale anche dopo il riavvio di RoamKey.
+
+![Il menu aperto di una scheda con le voci “Aggiungi” e “Non aggiungere”](/media/window-card-menu.en.webp)
+
+Più computer possono aspettare nello stesso momento, e ognuno viene aggiunto o scartato per conto suo. Non esiste un equivalente da riga di comando per aggiungere o scartare un computer.
+
+## Prima di aggiungerlo
+
+Finché non lo aggiungi, il computer principale non si connette a quel computer e non gli dà un posto sull’area di disposizione. Non gli invia input di tastiera o mouse, testo degli appunti né notifiche di file, e ignora qualsiasi modifica agli appunti che quel computer tenti di fare.
+
+La scheda resta finché non agisci; non scade. Scompare quando il computer lascia la rete (circa dieci secondi dopo che i suoi annunci si interrompono) e ricompare se il computer sta ancora aspettando. Una finestra del computer principale non visibile non si apre da sola e non invia nessuna notifica; la scheda c’è quando apri la finestra. Smettere di essere il computer principale cancella tutte le schede. I computer che hai scartato restano scartati fino al prossimo **Cerca**.
+
+Sul computer in attesa di essere aggiunto, che si è già unito a questo computer principale, la finestra dice “In attesa che il computer principale si connetta”. Sotto c’è una riga con il nome del computer principale tra virgolette: “Su “…”, trascina questo computer nella disposizione”. Lo stesso testo compare anche quando il computer principale non ha ancora avviato la connessione, quindi non significa sempre che una scheda sia in attesa.
+
+![La finestra di un computer che si è unito a un computer principale e attende di essere trascinato lì nella disposizione](/media/window-member-waiting.en.webp)
+
+Un computer che non ha ancora accettato di unirsi a questo computer principale, perché la sua domanda sull’unione è ancora aperta, non viene mostrato nella finestra del computer principale. La sua scheda compare una volta che ha accettato.
 
 ## Computer su cui non viene chiesto nulla
 
-Non viene chiesto nulla per i computer a cui questo computer principale si è connesso in una versione precedente all’esistenza di **Consenti**, e per i computer che hai aggiunto tramite indirizzo IP. Vedi [Come RoamKey cifra la connessione](/docs/encryption/#known-risks).
+I computer a cui questo computer principale si è connesso in una versione che non chiedeva ancora dei nuovi computer, e i computer che hai aggiunto tramite indirizzo IP, si connettono senza una scheda del genere. Vedi [Come RoamKey cifra la connessione](/docs/encryption/#known-risks).
 
-**Consenti** protegge dai computer di cui il computer principale non si è mai fidato. Non ritira la fiducia che questo computer ha dato in precedenza. Un computer a cui questo si è unito una volta, come al suo computer principale, resta nell’elenco dei computer autorizzati di questo computer (**Impostazioni**, Connessioni in entrata) finché non ti disconnetti da esso o non ti unisci a un altro computer principale. Rendere questo computer il computer principale non lo rimuove, quindi quel vecchio computer principale può ancora connettersi senza un **Consenti**. Rimuovilo da quell’elenco se non deve più poterlo fare.
+Il fatto di dover aggiungere un computer protegge dai computer di cui il computer principale non si è mai fidato. Non ritira la fiducia che questo computer ha dato in precedenza. Un computer a cui questo si è unito una volta, come al suo computer principale, resta nell’elenco dei computer autorizzati di questo computer (**Impostazioni**, Connessioni in entrata) finché non ti disconnetti da esso o non ti unisci a un altro computer principale. Rendere questo computer il computer principale non lo rimuove, quindi quel vecchio computer principale può ancora connettersi senza essere aggiunto di nuovo. Rimuovilo da quell’elenco se non deve più poterlo fare.
 
-## Revocare un Consenti
+## Annullare l’aggiunta di un computer
 
 Scegli **Rimuovi** sul riquadro del computer, oppure elimina il computer nelle **Impostazioni** sotto Connessioni in uscita. Verrà chiesto di nuovo dopo il prossimo **Cerca**, o la prossima volta che questo computer diventa il computer principale.
 
@@ -50,12 +66,12 @@ Scegli **Rimuovi** sul riquadro del computer, oppure elimina il computer nelle *
 
 **Cerca** esegue di nuovo la ricerca e mostra “Ricerca di computer nelle vicinanze…”. La ricerca termina dopo 15 secondi, oppure prima se sono stati trovati nuovi computer e per 4 secondi non è comparso nulla di nuovo. Poi mostra uno di questi risultati:
 
-- “Trovati N computer”, oppure “Nessun nuovo computer nelle vicinanze”. Il secondo non viene mostrato finché dei computer aspettano il tuo **Consenti**, così non compare mai accanto alle loro richieste.
-- “Trovati N nuovi computer in attesa del tuo consenso” quando i nuovi computer aspettano il tuo **Consenti**, oppure “Trovati N nuovi computer, M in attesa del tuo consenso” quando solo alcuni di loro aspettano. Quando li hai consentiti o ignorati tutti, la riga cambia in “Trovati N computer”.
+- “Trovati N computer”, oppure “Nessun nuovo computer nelle vicinanze”. Il secondo non viene mostrato finché ci sono computer in attesa di essere aggiunti, così non compare mai accanto alle loro schede.
+- “Trovati N nuovi computer; trascinali nella disposizione per aggiungerli” quando tutti i nuovi computer sono in attesa di essere aggiunti, oppure “Trovati N nuovi computer, M in attesa di essere aggiunti” quando solo alcuni di loro aspettano. Quando li hai aggiunti o scartati tutti, la riga cambia in “Trovati N computer”.
 
-I computer già presenti nella finestra mantengono posizione e connessione. Un computer che hai tolto dall’area di disposizione o eliminato nelle **Impostazioni** non viene ricreato da solo. Torna la prossima volta che premi **Cerca** o rendi il computer un computer principale, e va consentito di nuovo. Premere **Cerca** riporta anche le richieste dei computer che avevi ignorato.
+I computer già presenti nella finestra mantengono posizione e connessione. Un computer che hai tolto dall’area di disposizione o eliminato nelle **Impostazioni** non viene ricreato da solo. Torna la prossima volta che premi **Cerca** o rendi il computer un computer principale, e va aggiunto di nuovo. Premere **Cerca** riporta anche le schede dei computer che avevi scartato.
 
-Se premi un pulsante e per cinque secondi non succede nulla, i pulsanti tornano a essere cliccabili così puoi ripetere la scelta.
+Una scheda diventa grigia subito dopo che l’hai rilasciata. Se il computer non è stato aggiunto, la scheda si può usare di nuovo dopo cinque secondi.
 
 ## Se non viene trovato nessun computer
 

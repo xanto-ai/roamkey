@@ -20,7 +20,7 @@ RoamKey, Deskflow[^dreadme], Lan Mouse[^lmreadme]는 무료 오픈 소스이며 
 
 | 프로그램 | 무료의 범위 | Mac에서 | PC에서 | 복사와 붙여넣기 | 암호화 |
 | --- | --- | --- | --- | --- | --- |
-| RoamKey | 모든 기능. GPL-3.0-or-later. 집에서도 직장에서도 | Apple 실리콘의 macOS 15 이상. 서명되고 공증된 설치 파일 | 64비트 Windows 10 이상. 서명된 설치 파일 | 한 번에 4 KiB까지의 일반 텍스트와 파일. 이미지는 제외 | 항상 켜짐[^rk] |
+| RoamKey | 모든 기능. GPL-3.0-or-later. 집에서도 직장에서도 | Apple 실리콘의 macOS 15 이상. 서명되고 공증된 설치 파일 | 64비트 Windows 10 이상. 서명된 설치 파일 | 한 번에 100 MiB까지의 일반 텍스트와 파일. 이미지는 제외 | 항상 켜짐[^rk] |
 | [Deskflow](/compare/deskflow/) | 모든 기능. OpenSSL 예외가 있는 GPL-2.0[^dreadme] | Apple 실리콘은 macOS 13 이상, Intel은 macOS 12 이상. 앱은 공증을 받지 않음[^dreadme] | Windows 10 v1809 이상. Visual C++ Redistributable도 필요[^dreadme] | 클립보드 공유[^dreadme]. 파일: 확인하지 않음 | TLS, 기본으로 켜짐[^dreadme] |
 | [Lan Mouse](/compare/lan-mouse/) | 모든 기능. GNU GPL 버전 3[^lmlicense] | Intel과 ARM용 패키지. 앱은 공증을 받지 않음[^lmreadme]. 최소 macOS 버전: 확인하지 않음 | 설치 파일, 또는 `winget install lan-mouse`[^lmreadme]. 최소 Windows 버전: 확인하지 않음 | 아직 안 됨[^lmreadme] | 모든 트래픽, DTLS 사용[^lmreadme] |
 | [ShareMouse](/compare/sharemouse/) Free 에디션 | 개인용. 화면이 하나씩인 PC 2대[^smshop] | macOS 14-15와 26-27[^smdl] | Windows 10과 11[^smdl] | Free 에디션에는 없음[^smshop] | Free 에디션에는 없음. 암호를 설정하면 암호화가 켜지며[^smnet], 암호 보호는 유료 에디션에만 있음[^smshop] |
@@ -40,7 +40,7 @@ Input Leap과 Barrier는 무료이고[^illicense][^blicense] 두 시스템을 �
 
 - **Apple 실리콘 Mac이고, 두 PC 사이에서 파일을 복사할 때:** RoamKey. 평소처럼 복사하고 붙여넣어 파일과 폴더를 양방향으로 복사합니다. Windows에서는 새 기능이라 더 많은 테스트가 필요합니다.
 - **Intel Mac이거나 macOS 15보다 오래되었을 때:** Deskflow. Intel에서는 macOS 12부터, Apple 실리콘에서는 macOS 13부터입니다[^dreadme]. RoamKey에는 이런 Mac용 설치 파일이 없습니다. Lan Mouse에도 Intel Mac용 패키지가 있습니다[^lmreadme].
-- **긴 글을 자주 복사할 때:** Deskflow. 클립보드 한도는 메가바이트로 센 설정이며[^dconfig], RoamKey는 한 번에 4 KiB까지입니다.
+- **긴 글을 자주 복사할 때:** Deskflow. 클립보드 한도는 메가바이트로 센 설정입니다[^dconfig]. RoamKey는 한 번에 100 MiB까지의 일반 텍스트를 받지만, 긴 텍스트 복사는 RoamKey에서 새 기능이며 Windows에서는 아직 테스트되지 않았습니다.
 - **포인터와 키만 중요할 때:** Lan Mouse는 클립보드 없이 그 일을 합니다[^lmreadme]. ShareMouse의 Free 에디션도 개인용으로는 마찬가지입니다[^smshop].
 - **업무용 컴퓨터일 때:** RoamKey, Deskflow 또는 Lan Mouse. 무료 ShareMouse는 회사에서 쓰거나 수입이 생기는 일에 쓰도록 만들어지지 않았습니다[^smfreeware].
 
@@ -48,13 +48,13 @@ Input Leap과 Barrier는 무료이고[^illicense][^blicense] 두 시스템을 �
 
 RoamKey는 우리가 만든 프로그램입니다. Mousehop을 수정한 버전이며, Mousehop 자체가 lan-mouse의 포크입니다[^rk]. 이 조합에서의 제한은 다음과 같습니다. 이미지와 서식 있는 텍스트는 동기화되지 않습니다. 자동으로 업데이트되지 않으므로 새 버전은 직접 내려받아야 합니다. 2026-12-22의 버전 0.19.0이 첫 공개 릴리스이므로, 2001년까지 거슬러 올라가는 Deskflow보다 이력이 훨씬 짧습니다[^dreadme].
 
-대신 설정할 것이 거의 없습니다. 두 PC에서 모두 열고, 키보드와 마우스가 있는 PC를 메인 PC로 고른 다음, 다른 PC에서 **허용**을 클릭합니다. 보통은 주소를 입력할 필요가 없고, 계정도 유료 요금제도 없습니다.
+대신 설정할 것이 거의 없습니다. 두 PC에서 모두 열고, 키보드와 마우스가 있는 PC를 메인 PC로 고른 다음, 다른 PC를 배치로 드래그합니다. 보통은 주소를 입력할 필요가 없고, 계정도 유료 요금제도 없습니다.
 
-![RoamKey: ‘이 PC를 메인 PC로 설정’을 클릭한 다음 찾은 PC 두 대에서 ‘허용’을 클릭하면, 두 PC가 연결된 타일로 나타나는 화면](/media/setup.en.webp)
+![RoamKey: ‘이 PC를 메인 PC로 설정’을 클릭한 다음 PC 두 대의 카드를 배치로 드래그하면, 두 PC가 연결된 타일이 되는 화면](/media/setup.en.webp)
 
 [Mac과 Windows PC 사이에서 키보드와 마우스 공유하기](/guides/share-keyboard-and-mouse-between-mac-and-windows/)에서 macOS가 요청하는 권한을 포함해 단계를 차례로 설명합니다. 설치 파일은 [다운로드 페이지](/download/)에 있습니다.
 
-[^rk]: RoamKey 버전 0.19.0의 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>. 암호화는 가이드에 설명되어 있습니다, <https://github.com/xanto-ai/roamkey/blob/v0.19.0/docs/GUIDE.md#encryption>.
+[^rk]: RoamKey 버전 0.19.2의 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>. 암호화는 가이드에 설명되어 있습니다, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
 [^dreadme]: Deskflow 저장소, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Deskflow 저장소, 설정 문서, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Lan Mouse 저장소, README, <https://github.com/feschber/lan-mouse>.

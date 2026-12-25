@@ -1,16 +1,16 @@
 ---
 title: Comment copier-coller entre deux ordinateurs avec RoamKey
-description: Ce que fait la synchronisation du presse-papiers de RoamKey, ses limites (texte brut jusqu’à 4 Kio, fichiers sous macOS et Windows) et comment la désactiver pour un ordinateur.
+description: Ce que fait la synchronisation du presse-papiers de RoamKey, ses limites (texte brut jusqu’à 100 Mio, fichiers sous macOS et Windows) et comment la désactiver pour un ordinateur.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de ce guide à côté du logo RoamKey
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Copiez du texte sur un ordinateur, passez le pointeur sur un autre et collez : RoamKey transmet le texte. Il gère le texte brut jusqu’à 4 Kio par copie et, sous macOS et Windows, aussi les fichiers et les dossiers. Le partage est activé pour les nouvelles connexions, et chaque sens a son propre interrupteur pour chaque ordinateur : vous pouvez donc le désactiver.
+Copiez du texte sur un ordinateur, passez le pointeur sur un autre et collez : RoamKey transmet le texte. Il gère le texte brut jusqu’à 100 Mio par copie et, sous macOS et Windows, aussi les fichiers et les dossiers. Le partage est activé pour les nouvelles connexions, et chaque sens a son propre interrupteur pour chaque ordinateur : vous pouvez donc le désactiver.
 
 ## Copier du texte
 
@@ -22,7 +22,7 @@ Copiez du texte sur un ordinateur, passez le pointeur sur un autre et collez : 
 
 Cela fonctionne dans les deux sens, et entre systèmes différents. Cela fonctionne aussi avec un ordinateur qui n’est pas à côté de l’ordinateur principal. Entre deux ordinateurs contrôlés, le texte passe par l’ordinateur principal.
 
-Le partage commence à la connexion d’un ordinateur. Vous n’avez pas besoin d’y amener d’abord le pointeur. Un détail : le texte que vous avez copié avant de cliquer sur **Autoriser** pour un ordinateur n’est pas envoyé ensuite. Copiez-le de nouveau.
+Le partage commence à la connexion d’un ordinateur. Vous n’avez pas besoin d’y amener d’abord le pointeur. Un détail : le texte que vous avez copié avant d’ajouter un ordinateur n’est pas envoyé ensuite. Copiez-le de nouveau.
 
 ## Copier des fichiers sous macOS et Windows
 
@@ -34,16 +34,20 @@ Copier ne fait qu’annoncer la liste des fichiers. Les fichiers eux-mêmes sont
 
 ![Deux fichiers copiés sur un Mac apparaissent dans un dossier d’un autre Mac après le collage](/media/files.en.webp)
 
-- Si un téléchargement dure plus de 15 secondes sous macOS, RoamKey ne colle pas de lui-même. Il affiche une notification, et vous appuyez de nouveau sur Commande+V.
-- Un téléchargement de plus de 50 Mo affiche une notification quand il commence.
+- Sur un Mac, collez une fois dans une fenêtre du Finder ou sur le bureau et passez à autre chose. Les fichiers apparaissent dans ce dossier une fois complets. La première fois, macOS demande si RoamKey peut contrôler le Finder.
+- Dans toute autre application sur un Mac, RoamKey ne colle pas de lui-même si le téléchargement dure plus de 15 secondes. Il vous prévient quand les fichiers sont prêts, et vous appuyez de nouveau sur Commande+V.
+- Sur un Mac, une petite fenêtre en haut à droite montre ce qui arrive, avec un bouton pour annuler. Sous Windows, un téléchargement de plus de 50 Mo affiche un avis quand il commence.
 - Seul le raccourci de collage simple est traité ainsi. Coller depuis un menu se comporte comme d’habitude.
+
+![La petite fenêtre dans le coin d’un Mac : un transfert en cours avec sa barre de progression, et un autre terminé](/media/window-transfer.en.webp)
 
 Copier des fichiers depuis et vers Windows est nouveau et demande davantage de tests. Linux ne prend pas encore en charge la copie de fichiers. Les détails sont dans [Copier des fichiers](/docs/copying-files/).
 
 ## Les limites
 
 - **Texte brut uniquement.** La mise en forme n’est pas conservée. Les images ne sont pas synchronisées, ni le texte enrichi.
-- **Jusqu’à 4 Kio par copie.** La limite compte des octets en UTF-8, non des caractères, et une petite partie est utilisée par RoamKey lui-même. Une lettre anglaise prend un octet et la plupart des caractères chinois en prennent trois : la limite est donc atteinte plus vite dans certaines langues. Un texte plus long n’est pas envoyé. Il reste dans le presse-papiers de l’ordinateur où vous l’avez copié.
+- **Jusqu’à 100 Mio par copie.** La limite compte des octets en UTF-8, non des caractères : une lettre anglaise prend un octet et la plupart des caractères chinois en prennent trois. Un texte plus long n’est pas envoyé, et une notification l’indique. Il reste dans le presse-papiers de l’ordinateur où vous l’avez copié.
+- **Les longs textes demandent un peu plus.** La copie de textes de plus de quelques kilo-octets est nouvelle et n’a été testée que sous macOS, pas encore sous Windows ni sous Linux. Les deux ordinateurs ont besoin d’une version qui prend en charge les longs textes, et le port TCP de RoamKey doit être ouvert. Sous Linux, elle a quelques limites propres. Voir [Longs textes](/docs/clipboard-sync/#long-text).
 - **L’autre ordinateur doit être connecté.** Une copie faite sur un ordinateur contrôlé pendant que l’ordinateur principal n’est pas connecté n’est pas conservée pour plus tard.
 - **Copies très rapprochées.** RoamKey regarde le presse-papiers à intervalles courts. Deux copies faites presque au même moment peuvent arriver comme une seule.
 

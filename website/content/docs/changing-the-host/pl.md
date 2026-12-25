@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o zmianie komputera głównego obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]
@@ -26,9 +26,9 @@ Dotychczasowy komputer główny informuje pozostałe komputery przez swoje szyfr
 
 ## Które komputery uznaje się za dopuszczone
 
-Komputery, które już były w układzie, są na nowym komputerze głównym traktowane jako dopuszczone. Nie pokazują „Czeka na Twoje zezwolenie”, łączą się od razu i zajmują swoje dawne komórki.
+Komputery, które już były w układzie, są na nowym komputerze głównym traktowane jako dopuszczone. Nie pokazują „Czeka na dodanie”, łączą się od razu i zajmują swoje dawne komórki.
 
-Komputery, które pojawią się po przekazaniu roli, są pytane jak zwykle i wymagają **Zezwól**. Zobacz [Dodaj komputer](/docs/adding-a-computer/).
+Komputery, które pojawią się po przekazaniu roli, czekają na dodanie jak zwykle i przeciągasz je do układu. Zobacz [Dodaj komputer](/docs/adding-a-computer/).
 
 ## Gdy dotychczasowy komputer główny jest offline
 
@@ -39,7 +39,7 @@ Gdy dotychczasowy komputer główny jest offline, przycisk jest wyłączony i po
 
 ![Okno sterowanego komputera, którego komputer główny jest offline](/media/window-host-offline.en.webp)
 
-To nie jest przekazanie roli, więc pozostałym komputerom trzeba ponownie zezwolić na nowym komputerze głównym.
+To nie jest przekazanie roli, więc pozostałe komputery trzeba ponownie dodać na nowym komputerze głównym.
 
 ## Inne komunikaty
 

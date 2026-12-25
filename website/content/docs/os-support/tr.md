@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Desteklenen sistemlerle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey macOS, Windows ve Linux’ta çalışır. macOS ve Windows için yükley
 | Dosya kopyalama ve sürükleme | Evet | Yeni, sınanması gerekiyor | Henüz değil |
 | Birden çok bilgisayarı yerleştirme | Evet | Evet | Henüz sınanmadı |
 
-Pano eşitleme, kopya başına 4 KiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.
+Pano eşitleme, kopya başına 100 MiB’a kadar düz metni ve dosyaları kapsar. Görseller ve biçimli metin eşitlenmez.
 
 ![Ortadaki Windows bilgisayara bağlı tek klavye ve fare, bir Mac dizüstünü ve bir Linux bilgisayarı da denetler; Linux içeren birden çok bilgisayarlık bir düzen henüz test edilmedi](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Kurulum [RoamKey’i kurun](/docs/installation/) sayfasında anlatılır.
 - **Wayfire.** [Wayfire](https://github.com/WayfireWM/wayfire)’ın yeni bir sürümünü kullanın (23 Ekim’den daha yeni olmalıdır) ve Wayfire yapılandırmanızdaki eklenti listesine `shortcuts-inhibit` ekleyin. Aksi halde girdiyi okuma çalışmaz.
 - **Windows.** Bir Windows sistemine girdi gönderirken, o makineye gerçek bir fare bağlı değilse fare imleci görünmez.
 - **Bilgisayarları yerleştirme.** Tuval, birkaç bilgisayardan geçme ve duvar kâğıdı kutucukları Linux’ta henüz sınanmadı ve orada anlatıldığı gibi çalışmayabilir. Yerleşimin diğer sınırları [Bilgisayarlarınızı yerleştirin](/docs/arranging-computers/#limits) sayfasındadır.
+- **Uzun metin.** Birkaç kilobayttan uzun metin kopyalama yenidir. Şimdiye kadar yalnızca macOS’ta sınandı, Windows’ta ve Linux’ta henüz sınanmadı; Linux’ta kendine özgü bazı sınırları vardır; bkz. [Uzun metin](/docs/clipboard-sync/#long-text).
 - **Dosyalar.** Dosya kopyalama ve sürüklemenin sınırları [Dosyaları kopyalama ve sürükleme](/docs/copying-files/) sayfasındadır.
 
 ## Telefonlar ve tabletler

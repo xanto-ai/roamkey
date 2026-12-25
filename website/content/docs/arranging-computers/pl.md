@@ -5,9 +5,9 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Tytuł tej strony o układaniu komputerów obok logo RoamKey na ciemnym tle
-product: 0.19.0
+product: 0.19.2
 order: 4
-guide: [arranging-computers]
+guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
@@ -23,16 +23,18 @@ Kafelek samego komputera głównego jest oznaczony jako **Komputer główny**. K
 
 Kafelki leżą na siatce jednakowych komórek, po jednej na komputer. Nie ma limitu liczby komputerów, które można ułożyć.
 
-Komputer, któremu zezwolisz, zajmuje wolną komórkę najbliższą komputerowi głównemu, która przylega do komputera już obecnego na planszy. Komputery dopuszczane jedno po drugim lądują więc w kolejności, w jakiej naciskasz **Zezwól**. Pierwsze cztery lądują po prawej, potem po lewej, poniżej, a następnie powyżej komputera głównego. Kolejne wypełniają narożniki i następny pierścień na zewnątrz.
+Komputer, który przeciągniesz, ląduje tam, gdzie upuścisz jego kartę. Komputer dodany przez **Dodaj** w menu jego karty zajmuje wolną komórkę najbliższą komputerowi głównemu, która przylega do komputera już obecnego na planszy, więc komputery dodawane tak jeden po drugim lądują w kolejności dodawania. Pierwsze cztery lądują po prawej, potem po lewej, poniżej, a następnie powyżej komputera głównego. Kolejne wypełniają narożniki i następny pierścień na zewnątrz.
 
 ![Układ rośnie od trzech komputerów w rzędzie do pięciu, a potem do dziewięciu wokół komputera głównego, a wskaźnik odwiedza je, przechodząc przez wspólne krawędzie](/media/grid-nine.webp)
 
 ## Przesuń kafelek
 
-- Przeciągnij kafelek (także kafelek samego komputera głównego) i puść. Przerywany obrys pokazuje, gdzie wyląduje. Upuść go na innym kafelku, a oba zamienią się miejscami. Upuść go na pustym miejscu, a wyląduje w najbliższym miejscu przylegającym do innego komputera.
+- Przeciągnij kafelek (także kafelek samego komputera głównego) i puść. Przerywany obrys pokazuje, gdzie wyląduje. Upuść go na środku innego kafelka, a oba zamienią się miejscami. Upuść go między dwoma kafelkami, które sąsiadują obok siebie lub jeden nad drugim, blisko ich wspólnej krawędzi, a wejdzie między nie: kafelki po jednej stronie przesuwają się o komórkę na zewnątrz i wszystko zachowuje swoją kolejność. Upuść go na pustym miejscu, a wyląduje w najbliższym miejscu przylegającym do innego komputera.
 - Możesz też zaznaczyć kafelek i nacisnąć klawisz strzałki albo otworzyć menu na kafelku i wybrać **Przesuń w lewo**, **Przesuń w prawo**, **Przesuń w górę** lub **Przesuń w dół**. Kafelek przesuwa się o jedną komórkę albo zamienia się z komputerem w tej komórce. Jeśli tej komórki nie można użyć, kafelek trafia na najbliższe użyteczne miejsce w tym kierunku. Gdy takiego nie ma, zobaczysz „Po tej stronie nie ma miejsca”.
 - Komputery zawsze pozostają jednym połączonym blokiem. Gdy ruch zostawiłby komputer samotnie, zostaje on przyciągnięty z powrotem do pozostałych. Przerywany obrys pokazuje ostateczne miejsce.
 - Nowy układ obowiązuje wskaźnik od razu i jest zapisywany automatycznie. Pozostaje taki sam po ponownym uruchomieniu oraz gdy komputer przejdzie w tryb offline i wróci.
+
+![Kafelek jest przeciągany między dwa komputery, a kafelki po jednej stronie robią mu miejsce](/media/window-insert.en.webp)
 
 ## Przesuwanie wskaźnika między komputerami
 
@@ -50,7 +52,7 @@ Jeśli komputer na drodze jest offline, wskaźnik przeskakuje go po linii proste
 
 - **Identyfikuj** sprawia, że komputer przez kilka sekund pokazuje swoją nazwę na własnym ekranie. Opcja jest dostępna tylko dla komputerów z wersją, która ma tę funkcję.
 - **Szczegóły…** otwiera **Ustawienia** z rozwiniętym wierszem tego komputera.
-- **Usuń** prosi o potwierdzenie, a potem zdejmuje komputer z planszy i cofa Twoje **Zezwól**. Komputer wraca na swój ekran początkowy, a pozostałe zamykają lukę. Nie wraca sam: po następnym użyciu **Wyszukaj** pojawia się znów w sekcji **Znaleziono nowe komputery** i trzeba ponownie nacisnąć **Zezwól**. Jest wtedy ułożony od nowa, a nie w dawnej komórce. Komputera głównego nie można usunąć, podobnie jak komputera dodanego po adresie IP (ten usuń w **Ustawieniach**).
+- **Usuń** prosi o potwierdzenie, a potem zdejmuje komputer z planszy; nie jest on już dodany na tym komputerze głównym. Komputer wraca na swój ekran początkowy, a pozostałe zamykają lukę. Nie wraca sam: po następnym użyciu **Wyszukaj** pojawia się znów w sekcji **Komputery czekające na dodanie** i trzeba go dodać ponownie. Jest wtedy ułożony od nowa, a nie w dawnej komórce. Komputera głównego nie można usunąć, podobnie jak komputera dodanego po adresie IP (ten usuń w **Ustawieniach**).
 
 ![Otwarte menu kafelka z czterema przesunięciami oraz pozycjami „Identyfikuj”, „Szczegóły” i „Usuń”](/media/window-menu.en.webp)
 
@@ -62,7 +64,7 @@ Opcja **Położenie** połączenia (w **Ustawieniach** i w wierszu poleceń) nad
 
 Kafelek może pokazywać dwie rzeczy i docierają one różnymi drogami.
 
-- **Ostra tapeta.** Każdy komputer tworzy pomniejszoną wersję swojej tapety, o dłuższym boku mającym najwyżej 640 pikseli. Komputer główny pobiera ją przez szyfrowane połączenie i tylko od komputera, z którym w tej chwili jest połączony. Nigdy nie trafia do ogłoszenia w sieci lokalnej i nigdy nie jest oferowana komputerowi, który nadal czeka na Twoje **Zezwól**, ani żadnemu innemu komputerowi. Jest trzymana tylko w pamięci, nie na dysku i nie w dzienniku. Sam plik tapety nigdy nie opuszcza komputera. Komputer główny pobiera ją, gdy komputer się łączy i gdy zmienią się jego kolory, a następnie pyta ponownie co 30 sekund; bez otwartego okna niczego nie pobiera. Oba komputery potrzebują tej wersji: przy starszej kafelek zachowuje bloki kolorów.
+- **Ostra tapeta.** Każdy komputer tworzy pomniejszoną wersję swojej tapety, o dłuższym boku mającym najwyżej 640 pikseli. Komputer główny pobiera ją przez szyfrowane połączenie i tylko od komputera, z którym w tej chwili jest połączony. Nigdy nie trafia do ogłoszenia w sieci lokalnej i nigdy nie jest oferowana komputerowi, który nadal czeka na dodanie, ani żadnemu innemu komputerowi. Jest trzymana tylko w pamięci, nie na dysku i nie w dzienniku. Sam plik tapety nigdy nie opuszcza komputera. Komputer główny pobiera ją, gdy komputer się łączy i gdy zmienią się jego kolory, a następnie pyta ponownie co 30 sekund; bez otwartego okna niczego nie pobiera. Oba komputery potrzebują tej wersji: przy starszej kafelek zachowuje bloki kolorów.
 - **Bloki kolorów.** Każdy komputer wylicza też 40 bloków kolorów (8 w poziomie, 5 w pionie; każdy to średni kolor jego fragmentu tapety) i umieszcza je w swoim ogłoszeniu w sieci lokalnej. Publiczne jest tylko te 40 kolorów. Z 40 bloków nie da się odczytać ani tekstu, ani twarzy, ale każde inne urządzenie w tej samej sieci może je zobaczyć.
 
 Zanim dotrze ostra wersja, kafelek pokazuje rozmytą wersję złożoną z 40 bloków kolorów. Gdy tapeta nie jest dostępna w ogóle, kafelek dostaje własny kolor, który nigdy się nie zmienia dla danego komputera.
@@ -72,6 +74,15 @@ Gdy tapeta ma wersję jasną i ciemną, kafelek pokazuje tę, która jest na pul
 Tapety nie da się odczytać, gdy jest jednolitym kolorem, tapetą wideo lub plikiem w jednym z kilku formatów. Nie jest też odczytywana, gdy plik leży w miejscu, które spowodowałoby, że macOS poprosi o uprawnienie: na dyskach zewnętrznych lub sieciowych, w folderach Biurko, Dokumenty lub Pobrane oraz w iCloud. RoamKey nie czyta stamtąd, aby nie pojawiało się pytanie o uprawnienie. Kafelek pokazuje własny kolor, dopóki nie przeniesiesz pliku gdzie indziej.
 
 W interfejsie nie ma na to przełącznika. Zmienna środowiskowa `ROAMKEY_NO_WALLPAPER`, przeznaczona do testów, sprawia, że komputer zachowuje się tak, jakby nie miał czytelnej tapety: nie wysyła żadnej z dwóch form.
+
+## Pisanie przy słabym połączeniu
+
+Gdy sterujesz innym komputerem, każde naciśnięcie klawisza i każde kliknięcie jest numerowane i powtarzane, dopóki ten komputer go nie potwierdzi. Krótka przerwa w sieci nie gubi więc ani nie podwaja klawiszy: to, co wpisano, zostaje wykonane po kolei, gdy tylko łącze wróci.
+
+- Jeśli połączenia nie ma dłużej niż 5 sekund, mysz i klawiatura wracają na komputer główny. Powiadomienie mówi, ile naciśnięć klawiszy nie dotarło i na który komputer, ale nigdy, które to klawisze. Nie są one później wpisywane same, bo możesz już wtedy pracować gdzie indziej. Sprawdź, co jest na tamtym komputerze, i wpisz ponownie to, czego brakuje.
+- Skrót, który zabiera mysz z powrotem, działa zawsze, także gdy połączenia nie ma.
+- Oba komputery potrzebują wersji z tą funkcją. Przy starszej wersji po którejkolwiek stronie klawisze działają tak jak wcześniej.
+- Przetestowano to między Makami, ale jeszcze nie na prawdziwym komputerze z Windows lub Linuksem.
 
 ## Ograniczenia
 

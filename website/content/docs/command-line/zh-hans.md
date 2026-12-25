@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇命令行说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.0
+product: 0.19.2
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -15,7 +15,7 @@ related: [docs/configuration, docs/installation, docs/building-from-source]
 
 ## 打开窗口
 
-默认情况下，运行 `roamkey` 会打开 GTK 前端。接下来的步骤见[如何设置漫键](/docs/getting-started/)：在每台电脑上打开漫键，在接着键盘和鼠标的那台上按**设为主控端**，并在**发现了新电脑**区域里，对你认识的每台电脑按**允许**。
+默认情况下，运行 `roamkey` 会打开 GTK 前端。接下来的步骤见[如何设置漫键](/docs/getting-started/)：在每台电脑上打开漫键，在接着键盘和鼠标的那台上按**设为主控端**，并把你认识的每台电脑从**待接入的电脑**区域拖进排列里。
 
 如果发现不了某台电脑，可以在**设置**里按 IP 地址添加，见[添加电脑](/docs/adding-a-computer/#add-a-computer-by-ip-address)。已授权的指纹可以保存在配置文件里，见[配置文件](/docs/configuration/)。
 
@@ -37,9 +37,9 @@ roamkey cli help
 roamkey cli <cmd> help
 ```
 
-**允许**和**忽略**没有对应的命令行操作；新电脑要在主控端窗口里允许。
+接入新电脑或选择不接入，没有对应的命令行操作，要在主控端窗口里进行。
 
-0.19.0 版的一个已知限制：在 Windows 上，用 `roamkey cli` 发送的命令可能丢失。
+一个已知限制：在 Windows 上，用 `roamkey cli` 发送的命令可能丢失。
 
 ## 守护进程模式
 
@@ -59,13 +59,13 @@ roamkey daemon
 
 ## 防火墙与端口
 
-如果某台电脑仍然没有出现，请确认防火墙里放行了 UDP 端口 `4252`（或你选定的端口）。在电脑之间复制文件还需要放行同一端口号的 TCP。自动发现另外还需要局域网里的多播（mDNS）能够通过。
+如果某台电脑仍然没有出现，请确认防火墙里放行了 UDP 端口 `4252`（或你选定的端口）。在电脑之间复制文件和长文字还需要放行同一端口号的 TCP。自动发现另外还需要局域网里的多播（mDNS）能够通过。
 
-在 Windows 上，漫键会自己添加防火墙规则，见[安装漫键](/docs/installation/#windows)。在 Linux 上，`roamkey firewall` 会为它检测到的防火墙添加规则。
+在 Windows 上，漫键会自己添加防火墙规则，见[安装漫键](/docs/installation/#windows)。在 Linux 上，运行 `sudo roamkey firewall`。对于 ufw 或 firewalld，它会自己添加规则；对于 nftables 或 iptables，它只打印命令，由你自己运行。它只放行 UDP。要传长文字，请自己再放行同一端口号的 TCP。
 
 ## Systemd 服务
 
-要让漫键随图形会话自动启动，请使用源码里的 [systemd 服务文件](https://github.com/xanto-ai/roamkey/blob/v0.19.0/service/roamkey.service)。把文件复制到 `~/.config/systemd/user/`，然后启用服务：
+要让漫键随图形会话自动启动，请使用源码里的 [systemd 服务文件](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)。把文件复制到 `~/.config/systemd/user/`，然后启用服务：
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

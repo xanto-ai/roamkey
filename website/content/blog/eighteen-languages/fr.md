@@ -37,7 +37,7 @@ L’arabe s’affiche de droite à gauche. La zone de disposition n’est pas in
 
 Les pages de ce site existent dans les 18 langues, chacune à sa propre adresse. Le site ne vous envoie pas de lui-même vers une autre langue. Si vous ouvrez une page en anglais et que votre navigateur préfère l’une des autres langues, un petit avis indique que la page est disponible dans votre langue et renvoie vers elle. Vous pouvez fermer l’avis, et votre navigateur s’en souvient. Le menu des langues en haut de chaque page permet de changer à tout moment.
 
-Les articles traduits sont conçus pour employer les mêmes mots que l’interface. Un bouton qui s’appelle **Allow** dans l’application en anglais doit avoir, dans un article en allemand, le nom qu’il a dans l’application en allemand.
+Les articles traduits sont conçus pour employer les mêmes mots que l’interface. Un bouton qui s’appelle **Discover** dans l’application en anglais doit avoir, dans un article en allemand, le nom qu’il a dans l’application en allemand.
 
 ## Comment les traductions ont été faites
 

@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sulla sincronizzazione degli appunti, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Copia del testo su un computer e incollalo su un altro: RoamKey sincronizza gli appunti in entrambe le direzioni tra i computer connessi. Copre il testo semplice fino a 4 KiB per copia e, su macOS e Windows, anche file e cartelle. Le nuove connessioni la hanno attiva, e ogni direzione si può disattivare per ogni coppia di computer.
+Copia del testo su un computer e incollalo su un altro: RoamKey sincronizza gli appunti in entrambe le direzioni tra i computer connessi. Copre il testo semplice fino a 100 MiB per copia e, su macOS e Windows, anche file e cartelle. Le nuove connessioni la hanno attiva, e ogni direzione si può disattivare per ogni coppia di computer.
 
 ![Il testo copiato su un Mac viene incollato in una finestra su un computer Windows](/media/clipboard.en.webp)
 
 ## Cosa viene sincronizzato
 
-- **Testo** su macOS, Windows e Linux.
+- **Testo** su macOS, Windows e Linux. Viene inviato appena lo copi.
 - **File e cartelle** su macOS e Windows. Vengono inviati solo quando incolli; vedi [Copiare e trascinare i file](/docs/copying-files/).
 
-Il testo degli appunti raggiunge anche i computer che non sono accanto al computer principale nella disposizione. Un computer che aspetta il tuo **Consenti** non riceve nulla; vedi [Aggiungere un computer](/docs/adding-a-computer/).
+Il testo degli appunti raggiunge anche i computer che non sono accanto al computer principale nella disposizione. Un computer ancora in attesa di essere aggiunto non riceve nulla; vedi [Aggiungere un computer](/docs/adding-a-computer/).
 
 ## Un interruttore per ogni direzione
 
@@ -95,10 +95,29 @@ In aggiunta al tuo elenco, RoamKey su macOS lascia fuori il contenuto degli appu
 
 Ogni copia che RoamKey invia porta l’impronta digitale del certificato del computer da cui proviene. RoamKey ricorda l’origine e il contenuto di ogni copia per 1 secondo e non inoltra di nuovo la stessa. Con tre o più computer una copia quindi non torna al punto di partenza: da A a B a C non ritorna ad A.
 
+## Testi lunghi
+
+La copia di testi lunghi è una novità. Finora è stata testata solo su macOS, non ancora su Windows o Linux.
+
+Un testo breve viaggia insieme all’annuncio della copia. Un testo più lungo di pochi kilobyte viene prelevato subito dall’altro computer, sulla stessa connessione TCP cifrata usata dai file. Funziona a queste condizioni:
+
+- **Entrambi i computer hanno bisogno di una versione che supporta i testi lunghi.** Un computer con una versione più vecchia riceve comunque i testi brevi.
+- **La porta TCP deve essere raggiungibile.** Ha lo stesso numero della porta UDP per gli input, `4252` per impostazione predefinita; vedi [Firewall e porte](/docs/command-line/#firewall-and-ports).
+- **Contano solo gli interruttori degli appunti.** I testi lunghi seguono `clipboard_send` e `clipboard_receive`, non gli interruttori per i file.
+
+Una notifica ti avvisa quando un testo supera il limite, quando un computer connesso ha una versione troppo vecchia per i testi lunghi e quando un testo lungo non è arrivato. Durante un trasferimento lento, una notifica dice che il testo è in fase di ricezione e la successiva che ora puoi incollarlo. Su Windows e Linux queste notifiche richiedono che il processo della finestra di RoamKey sia in esecuzione; se è in esecuzione solo il servizio in background non vengono mostrate, e il registro dice soltanto che un avviso non è stato mostrato, senza il suo testo.
+
+Su Linux i testi lunghi hanno anche alcuni limiti propri:
+
+- Gli appunti vengono letti per intero due volte al secondo finché contengono un testo lungo, perché Linux non offre un modo poco costoso per notare una modifica.
+- Copiare di nuovo lo stesso testo lungo non lo invia un’altra volta. Copia qualcos’altro nel mezzo.
+- L’elenco delle esclusioni viene controllato dopo la lettura del testo, quindi non lasciare un’app dell’elenco subito dopo aver copiato un testo lungo.
+- Sotto X11 alcuni programmi potrebbero non riuscire a incollare un testo molto lungo. Ciò che conta è la dimensione massima delle richieste del server X, spesso intorno a 16 MiB.
+
 ## Limiti
 
 - **Solo testo e file**, e i file solo su macOS e Windows. Le immagini e il testo formattato (RTF, HTML) non vengono sincronizzati, e nemmeno gli appunti che contengono più formati insieme.
-- **Testo fino a 4 KiB per copia.** Il testo più lungo non viene inviato. Gli appunti del computer su cui hai copiato non ne risentono.
+- **Testo fino a 100 MiB per copia.** Il testo più lungo non viene inviato, e una notifica lo segnala. Gli appunti del computer su cui hai copiato non ne risentono.
 - **Solo UTF-8.** Le sequenze di byte non valide vengono rifiutate.
 - **Copie molto ravvicinate possono contare come una.** RoamKey nota una modifica controllando gli appunti a intervalli, perché macOS non ha un evento nativo per questo. Due copie fatte in rapidissima successione, all’interno di un solo controllo, possono essere unite.
-- **Connessioni di una versione precedente.** Una connessione che il computer principale ha creato automaticamente in una versione precedente all’esistenza di **Consenti** non riceve testo degli appunti finché il puntatore non si è spostato su quel computer almeno una volta. Vedi [Come RoamKey cifra la connessione](/docs/encryption/#connections-from-earlier-versions).
+- **Connessioni di una versione precedente.** Una connessione che il computer principale ha creato automaticamente in una versione che non chiedeva ancora dei nuovi computer non riceve testo degli appunti finché il puntatore non si è spostato su quel computer almeno una volta. Vedi [Come RoamKey cifra la connessione](/docs/encryption/#connections-from-earlier-versions).

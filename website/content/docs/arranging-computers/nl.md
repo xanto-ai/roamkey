@@ -5,9 +5,9 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over het schikken van computers, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 4
-guide: [arranging-computers]
+guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]
 ---
 
@@ -23,16 +23,18 @@ De tegel van de hoofdcomputer zelf is gemarkeerd met **Hoofdcomputer**. Elke teg
 
 De tegels staan op een raster van even grote cellen, één per computer. Er is geen limiet aan het aantal computers dat je kunt schikken.
 
-Een computer die je toestaat, krijgt de vrije cel die het dichtst bij de hoofdcomputer ligt en een computer raakt die al op het canvas staat. Computers die je na elkaar toestaat, komen dus terecht in de volgorde waarin je op **Toestaan** klikt. De eerste vier komen rechts, dan links, dan onder en dan boven de hoofdcomputer. Latere computers vullen de hoeken en de volgende ring daarbuiten.
+Een computer die je erin sleept, komt terecht waar je zijn kaart loslaat. Een computer die je toevoegt met **Toevoegen** in het menu van zijn kaart, krijgt de vrije cel die het dichtst bij de hoofdcomputer ligt en een computer raakt die al op het canvas staat. Computers die je zo na elkaar toevoegt, komen dus terecht in de volgorde waarin je ze toevoegt. De eerste vier komen rechts, dan links, dan onder en dan boven de hoofdcomputer. Latere computers vullen de hoeken en de volgende ring daarbuiten.
 
 ![Een opstelling groeit van drie computers op een rij naar vijf en daarna naar negen rond de hoofdcomputer, en de aanwijzer bezoekt ze over de randen die ze delen](/media/grid-nine.webp)
 
 ## Een tegel verplaatsen
 
-- Sleep een tegel (ook die van de hoofdcomputer zelf) en laat los. Een stippellijn laat zien waar hij terechtkomt. Laat je hem op een andere tegel los, dan wisselen de twee van plek. Laat je hem in lege ruimte los, dan komt hij op de dichtstbijzijnde plek die een andere computer raakt.
+- Sleep een tegel (ook die van de hoofdcomputer zelf) en laat los. Een stippellijn laat zien waar hij terechtkomt. Laat je hem op het midden van een andere tegel los, dan wisselen de twee van plek. Laat je hem los tussen twee tegels die naast of boven elkaar liggen, dicht bij de rand die ze delen, dan komt hij ertussen: de tegels aan één kant schuiven een cel naar buiten en alles houdt zijn volgorde. Laat je hem in lege ruimte los, dan komt hij op de dichtstbijzijnde plek die een andere computer raakt.
 - Of selecteer een tegel en druk op een pijltoets, of open het menu op de tegel en kies **Naar links verplaatsen**, **Naar rechts verplaatsen**, **Omhoog verplaatsen** of **Omlaag verplaatsen**. De tegel verschuift één cel, of wisselt van plek met de computer in die cel. Kan die cel niet worden gebruikt, dan gaat de tegel naar de dichtstbijzijnde bruikbare plek in die richting. Is die er niet, dan zie je “Aan die kant is geen ruimte meer”.
 - De computers blijven altijd één aaneengesloten blok vormen. Als een verplaatsing een computer alleen zou laten staan, wordt hij terug tegen de andere aan getrokken. De stippellijn toont de uiteindelijke plek.
 - De nieuwe opstelling werkt direct voor de aanwijzer en wordt automatisch bewaard. Ze blijft hetzelfde na een herstart en als een computer offline gaat en terugkomt.
+
+![Een tegel wordt tussen twee computers gesleept, en de tegels aan één kant maken er plaats voor](/media/window-insert.en.webp)
 
 ## De aanwijzer tussen computers verplaatsen
 
@@ -50,7 +52,7 @@ Is een computer onderweg offline, dan gaat de aanwijzer er in een rechte lijn ov
 
 - **Identificeren** laat die computer een paar seconden zijn naam op zijn eigen scherm tonen. Dit wordt alleen aangeboden voor computers met een versie die deze functie heeft.
 - **Details…** opent **Instellingen** met de rij van die computer uitgeklapt.
-- **Verwijderen** vraagt om bevestiging en haalt de computer dan van het canvas en trekt je **Toestaan** in. De computer gaat terug naar zijn beginscherm en de andere sluiten de opening. Hij komt niet vanzelf terug: na de volgende keer **Zoeken** verschijnt hij opnieuw onder **Nieuwe computers gevonden** en moet je opnieuw op **Toestaan** klikken. Hij wordt dan opnieuw geplaatst, niet in zijn oude cel. De hoofdcomputer kan niet worden verwijderd, en een computer die je via het IP-adres hebt toegevoegd ook niet (verwijder die in **Instellingen**).
+- **Verwijderen** vraagt om bevestiging en haalt de computer dan van het canvas; hij is dan niet langer toegevoegd op deze hoofdcomputer. De computer gaat terug naar zijn beginscherm en de andere sluiten de opening. Hij komt niet vanzelf terug: na de volgende keer **Zoeken** verschijnt hij opnieuw onder **Computers die wachten om toegevoegd te worden** en moet je hem opnieuw toevoegen. Hij wordt dan opnieuw geplaatst, niet in zijn oude cel. De hoofdcomputer kan niet worden verwijderd, en een computer die je via het IP-adres hebt toegevoegd ook niet (verwijder die in **Instellingen**).
 
 ![Het geopende menu van een tegel met de vier verplaatsopdrachten, “Identificeren”, “Details” en “Verwijderen”](/media/window-menu.en.webp)
 
@@ -62,7 +64,7 @@ De optie **Positie** van een verbinding (in **Instellingen** en op de opdrachtre
 
 Een tegel kan twee dingen tonen, en die worden op verschillende manieren overgebracht.
 
-- **De scherpe achtergrond.** Elke computer maakt een verkleinde versie van zijn achtergrond, hoogstens 640 pixels aan de langste zijde. De hoofdcomputer haalt die op via de versleutelde verbinding, en alleen bij een computer waarmee hij op dat moment verbonden is. Ze komt nooit in de aankondiging op het lokale netwerk en wordt nooit aangeboden aan een computer die nog op je **Toestaan** wacht of aan een andere computer. Ze wordt alleen in het geheugen bewaard, niet op schijf en niet in het logboek. Het achtergrondbestand zelf verlaat de computer nooit. De hoofdcomputer haalt haar op als een computer verbinding maakt en als zijn kleuren veranderen, en vraagt elke 30 seconden opnieuw; zonder geopend venster haalt hij niets op. Beide computers hebben deze versie nodig: bij een oudere versie houdt de tegel de kleurblokken.
+- **De scherpe achtergrond.** Elke computer maakt een verkleinde versie van zijn achtergrond, hoogstens 640 pixels aan de langste zijde. De hoofdcomputer haalt die op via de versleutelde verbinding, en alleen bij een computer waarmee hij op dat moment verbonden is. Ze komt nooit in de aankondiging op het lokale netwerk en wordt nooit aangeboden aan een computer die nog wacht om toegevoegd te worden of aan een andere computer. Ze wordt alleen in het geheugen bewaard, niet op schijf en niet in het logboek. Het achtergrondbestand zelf verlaat de computer nooit. De hoofdcomputer haalt haar op als een computer verbinding maakt en als zijn kleuren veranderen, en vraagt elke 30 seconden opnieuw; zonder geopend venster haalt hij niets op. Beide computers hebben deze versie nodig: bij een oudere versie houdt de tegel de kleurblokken.
 - **De kleurblokken.** Elke computer berekent ook 40 kleurblokken (8 breed, 5 hoog; elk is de gemiddelde kleur van zijn deel van de achtergrond) en zet die in zijn aankondiging op het lokale netwerk. Alleen deze 40 kleuren zijn openbaar. In 40 blokken is geen tekst of gezicht te herkennen, maar elk ander apparaat op hetzelfde netwerk kan ze zien.
 
 Totdat de scherpe versie is binnengekomen, toont de tegel een vervaagde versie die uit de 40 kleurblokken is opgebouwd. Is er helemaal geen achtergrond beschikbaar, dan krijgt de tegel een eigen kleur die voor die computer nooit verandert.
@@ -72,6 +74,15 @@ Als een achtergrond in een lichte en een donkere versie bestaat, toont de tegel 
 Een achtergrond kan niet worden gelezen als het een effen kleur is, een videoachtergrond of een van enkele bestandsindelingen. Ze wordt ook niet gelezen als het bestand op een plek staat waar macOS om toestemming zou vragen: externe schijven of netwerkschijven, de mappen Bureaublad, Documenten of Downloads, en iCloud. RoamKey leest daar niet, zodat er geen toestemmingsvraag verschijnt. De tegel toont een eigen kleur totdat je het bestand ergens anders neerzet.
 
 Hiervoor is er in de interface geen schakelaar. De omgevingsvariabele `ROAMKEY_NO_WALLPAPER`, bedoeld voor tests, laat een computer doen alsof hij geen leesbare achtergrond heeft: hij verstuurt geen van beide vormen.
+
+## Typen over een slechte verbinding
+
+Terwijl je een andere computer bestuurt, wordt elke toetsaanslag en elke klik genummerd en herhaald totdat die computer hem bevestigt. Een korte onderbreking op het netwerk laat dus geen toets verloren gaan en verdubbelt er geen: wat je hebt getypt, wordt op volgorde uitgevoerd zodra de verbinding is hersteld.
+
+- Blijft de verbinding langer dan 5 seconden weg, dan komen de muis en het toetsenbord terug naar de hoofdcomputer. Een melding zegt hoeveel toetsaanslagen niet zijn aangekomen en voor welke computer, maar nooit welke toetsen. Ze worden later niet vanzelf alsnog getypt, omdat je dan misschien al ergens anders aan het werk bent. Kijk wat er op die computer staat en typ opnieuw wat ontbreekt.
+- De toetscombinatie waarmee je de muis terughaalt, werkt altijd, ook als de verbinding weg is.
+- Beide computers hebben een versie met deze functie nodig. Met een oudere versie aan een van beide kanten gedragen toetsen zich zoals voorheen.
+- Dit is getest tussen Macs, nog niet op een echte Windows- of Linux-computer.
 
 ## Beperkingen
 

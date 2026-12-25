@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre instalar e atualizar, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.0
+product: 0.19.2
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -26,6 +26,7 @@ Sobre as permissões:
 
 - Se a Acessibilidade está ativada, mas a Monitoração de Entrada ainda aparece como “não permitida” depois de cerca de dez segundos, a janela oferece um botão **Reiniciar RoamKey**. A Acessibilidade sozinha basta para o RoamKey funcionar.
 - Fechar a janela antes da hora não tem problema. A próxima abertura verifica de novo e mostra a janela outra vez enquanto a Acessibilidade ainda estiver faltando.
+- Na primeira vez que você cola no Finder arquivos copiados em outro computador, o macOS também pergunta se o RoamKey pode controlar o Finder; veja [Copiar e arrastar arquivos](/docs/copying-files/#copy-and-paste).
 - Uma versão de desenvolvimento, que não roda a partir de um pacote `.app`, pede que você a encerre e abra de novo em vez de reiniciar sozinha.
 
 O app instalado roda como um app da barra de menus e não mantém um ícone visível no Dock. Use o item da barra de menus para abrir a janela do RoamKey ou para encerrá-lo.
@@ -55,9 +56,9 @@ Executar um instalador mais novo substitui a versão instalada e fecha o RoamKey
 
 ## Linux
 
-O RoamKey ainda não está empacotado nos repositórios das distribuições (Arch, Fedora, nixpkgs). Compile-o a partir do código-fonte ou use o flake do Nix, descrito no [README do flake](https://github.com/xanto-ai/roamkey/blob/v0.19.0/nix/README.md). Os passos estão em [Compilar o RoamKey a partir do código-fonte](/docs/building-from-source/).
+O RoamKey ainda não está empacotado nos repositórios das distribuições (Arch, Fedora, nixpkgs). Compile-o a partir do código-fonte ou use o flake do Nix, descrito no [README do flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Os passos estão em [Compilar o RoamKey a partir do código-fonte](/docs/building-from-source/).
 
-Depois de compilar, estes comandos opcionais instalam o programa, o ícone do app, a entrada de desktop e uma regra para o firewalld:
+Depois de compilar, os comandos opcionais abaixo instalam o programa, o ícone do app, a entrada de desktop e uma regra para o firewalld. A regra cobre apenas UDP; para textos longos, libere você mesmo também o mesmo número de porta em TCP.
 
 ```sh
 # install roamkey (replace path/to/ with the correct path)
@@ -118,19 +119,19 @@ Um computador autorizado conta como um computador principal ao qual este computa
 
 Um computador principal agora mantém ativamente uma conexão com cada conexão ativada, inclusive as que você adicionou à mão. Antes, a conexão era feita quando o cursor ia pela primeira vez para aquele lado. Por isso cada bloco mostra um estado de conectado ou off-line preciso. Um computador que não é o principal se comporta como antes.
 
-É possível voltar a uma versão mais antiga. A versão mais antiga ignora as novas chaves de configuração e lê o arquivo como de costume, mas, assim que salva a configuração, ela as descarta. Se você atualizar de novo depois, o papel é calculado outra vez a partir do conteúdo, e as impressões digitais registradas nas conexões são aprendidas de novo. As chaves estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.0/DOC.md).
+É possível voltar a uma versão mais antiga. A versão mais antiga ignora as novas chaves de configuração e lê o arquivo como de costume, mas, assim que salva a configuração, ela as descarta. Se você atualizar de novo depois, o papel é calculado outra vez a partir do conteúdo, e as impressões digitais registradas nas conexões são aprendidas de novo. As chaves estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
 
 ### De uma versão sem a área de disposição
 
 Nada precisa ser configurado de novo. Na primeira vez que um computador principal inicia, o RoamKey monta a disposição a partir do que existe: o computador principal fica no meio, e cada conexão vai para a célula do lado que tinha (`position`). Se duas conexões tinham o mesmo lado, a segunda é colocada automaticamente. A disposição é salva na hora.
 
-As conexões que já existem contam como permitidas, então se conectam sem **Permitir**. Os computadores que você tinha ignorado, mas não permitido, são perguntados de novo uma vez, porque essa escolha antes só era mantida enquanto o RoamKey estava em execução.
+As conexões que já existem contam como adicionadas, então se conectam sem serem arrastadas. Os computadores que você tinha dispensado, mas não adicionado, são perguntados de novo uma vez, porque essa escolha antes só era mantida enquanto o RoamKey estava em execução.
 
 O RoamKey continua gravando `position` como o lado ao lado do computador principal e o deixa inalterado para um computador que não está ao lado do computador principal. Uma versão sem a área de disposição, portanto, ainda encontra os computadores que encostam no computador principal nos lados em que estavam. Voltar a uma versão assim tem estas consequências:
 
 - Os computadores que não encostam no computador principal não podem ser colocados ali. Cada um aparece no lado em que encostou pela última vez no computador principal, possivelmente por cima de outro computador, e só um de dois computadores do mesmo lado fica ativado.
 - A tabela `[arrangement]` e as outras chaves novas são ignoradas e se perdem assim que a versão mais antiga salva a configuração. Quando você atualiza de novo, a disposição é montada outra vez a partir de `position`, como acima, então os computadores que estavam mais afastados precisam ser movidos de novo.
-- Se você voltar a uma versão que já tinha **Permitir** e **Ignorar**, mas não a área de disposição, os computadores que você ignorou são perguntados de novo depois de uma reinicialização. Os computadores que vieram junto em uma troca de computador principal e ainda não tinham se conectado mostram “Aguardando sua permissão”.
+- Se você voltar a uma versão que perguntava sobre computadores novos com **Permitir** e **Ignorar**, mas não tinha a área de disposição, os computadores que você dispensou são perguntados de novo depois de uma reinicialização. Os computadores que vieram junto em uma troca de computador principal e ainda não tinham se conectado mostram ali “Aguardando sua permissão”.
 
 ## Atualizar a partir do Mousehop
 

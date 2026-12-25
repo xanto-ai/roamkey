@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over ondersteunde systemen, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey draait op macOS, Windows en Linux. macOS en Windows hebben installatiepr
 | Bestanden kopiëren en slepen | Ja | Nieuw, moet nog getest worden | Nog niet |
 | Meerdere computers schikken | Ja | Ja | Nog niet getest |
 
-Klembordsynchronisatie omvat platte tekst tot 4 KiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.
+Klembordsynchronisatie omvat platte tekst tot 100 MiB per keer kopiëren, en bestanden. Afbeeldingen en opgemaakte tekst worden niet gesynchroniseerd.
 
 ![Eén toetsenbord en muis, aangesloten op de Windows-computer in het midden, besturen ook een Mac-laptop en een Linux-computer; een opstelling van meerdere computers met Linux erbij is nog niet getest](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ Installeren wordt beschreven in [RoamKey installeren](/docs/installation/).
 - **Wayfire.** Gebruik een recente versie van [Wayfire](https://github.com/WayfireWM/wayfire) (hij moet nieuwer zijn dan 23 oktober) en voeg `shortcuts-inhibit` toe aan de lijst met plug-ins in je Wayfire-configuratie. Anders werkt het vastleggen van invoer niet.
 - **Windows.** De muisaanwijzer is onzichtbaar als invoer naar een Windows-systeem wordt gestuurd en er geen echte muis op die machine is aangesloten.
 - **Computers schikken.** Het canvas, het oversteken van meerdere computers en de tegels met achtergrond zijn op Linux nog niet getest en werken daar mogelijk niet zoals beschreven. De andere beperkingen van de opstelling staan in [Schik je computers](/docs/arranging-computers/#limits).
+- **Lange tekst.** Het kopiëren van tekst die langer is dan een paar kilobyte, is nieuw. Tot nu toe is het alleen op macOS getest, nog niet op Windows of Linux, en op Linux heeft het enkele eigen beperkingen; zie [Lange tekst](/docs/clipboard-sync/#long-text).
 - **Bestanden.** De beperkingen van het kopiëren en slepen van bestanden staan in [Bestanden kopiëren en slepen](/docs/copying-files/).
 
 ## Telefoons en tablets

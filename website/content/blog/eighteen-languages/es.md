@@ -37,7 +37,7 @@ El árabe se muestra de derecha a izquierda. El lienzo de la disposición no se 
 
 Las páginas de este sitio existen en los 18 idiomas, cada una en su propia dirección. El sitio no te lleva a otro idioma por sí solo. Si abres una página en inglés y tu navegador prefiere alguno de los otros idiomas, un pequeño aviso indica que la página está disponible en tu idioma y enlaza a ella. Puedes cerrar el aviso, y tu navegador lo recuerda. El menú de idioma de la parte superior de cada página permite cambiar en cualquier momento.
 
-Los artículos traducidos están pensados para usar las mismas palabras que la interfaz. Un botón que en la aplicación en inglés se llama **Allow** debe tener, en un artículo en alemán, el nombre que tiene en la aplicación en alemán.
+Los artículos traducidos están pensados para usar las mismas palabras que la interfaz. Un botón que en la aplicación en inglés se llama **Discover** debe tener, en un artículo en alemán, el nombre que tiene en la aplicación en alemán.
 
 ## Cómo se hicieron las traducciones
 

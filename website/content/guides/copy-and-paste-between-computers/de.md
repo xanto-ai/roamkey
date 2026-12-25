@@ -1,16 +1,16 @@
 ---
 title: Zwischen zwei Computern mit RoamKey kopieren und einfügen
-description: Was die Zwischenablage-Synchronisierung von RoamKey tut, wo ihre Grenzen liegen (reiner Text bis 4 KiB, Dateien auf macOS und Windows) und wie Sie sie für einen Computer abschalten.
+description: Was die Zwischenablage-Synchronisierung von RoamKey tut, wo ihre Grenzen liegen (reiner Text bis 100 MiB, Dateien auf macOS und Windows) und wie Sie sie für einen Computer abschalten.
 author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t004
-product: 0.19.0
+product: 0.19.2
 related: [docs/clipboard-sync, docs/copying-files, guides/share-keyboard-and-mouse-between-mac-and-windows]
 ---
 
-Kopieren Sie Text auf einem Computer, bewegen Sie den Zeiger zu einem anderen und fügen Sie ein: RoamKey sendet den Text mit. Es verarbeitet reinen Text bis 4 KiB pro Kopiervorgang und auf macOS und Windows auch Dateien und Ordner. Das Teilen ist für neue Verbindungen aktiviert, und jede Richtung hat für jeden Computer einen eigenen Schalter, sodass Sie es abschalten können.
+Kopieren Sie Text auf einem Computer, bewegen Sie den Zeiger zu einem anderen und fügen Sie ein: RoamKey sendet den Text mit. Es verarbeitet reinen Text bis 100 MiB pro Kopiervorgang und auf macOS und Windows auch Dateien und Ordner. Das Teilen ist für neue Verbindungen aktiviert, und jede Richtung hat für jeden Computer einen eigenen Schalter, sodass Sie es abschalten können.
 
 ## Text kopieren
 
@@ -22,7 +22,7 @@ Kopieren Sie Text auf einem Computer, bewegen Sie den Zeiger zu einem anderen un
 
 Es funktioniert in beide Richtungen und zwischen verschiedenen Systemen. Es funktioniert auch mit einem Computer, der nicht neben dem Hauptcomputer liegt. Zwischen zwei gesteuerten Computern läuft der Text über den Hauptcomputer.
 
-Das Teilen beginnt, sobald sich ein Computer verbindet. Sie müssen den Zeiger nicht erst auf ihn bewegen. Eine Besonderheit: Text, den Sie kopiert haben, bevor Sie für einen Computer auf **Erlauben** geklickt haben, wird danach nicht gesendet. Kopieren Sie ihn erneut.
+Das Teilen beginnt, sobald sich ein Computer verbindet. Sie müssen den Zeiger nicht erst auf ihn bewegen. Eine Besonderheit: Text, den Sie kopiert haben, bevor Sie einen Computer hinzugefügt haben, wird danach nicht gesendet. Kopieren Sie ihn erneut.
 
 ## Dateien auf macOS und Windows kopieren
 
@@ -34,16 +34,20 @@ Beim Kopieren wird nur die Liste der Dateien angekündigt. Die Dateien selbst we
 
 ![Zwei auf einem Mac kopierte Dateien erscheinen nach dem Einfügen in einem Ordner auf einem anderen Mac](/media/files.en.webp)
 
-- Dauert ein Download unter macOS länger als 15 Sekunden, fügt RoamKey nicht von selbst ein. Es zeigt eine Mitteilung, und Sie drücken erneut Command+V.
-- Bei einem Download über 50 MB erscheint beim Start eine Mitteilung.
+- Fügen Sie auf einem Mac einmal in einem Finder-Fenster oder auf dem Schreibtisch ein und machen Sie mit etwas anderem weiter. Die Dateien erscheinen in diesem Ordner, wenn sie vollständig sind. Beim ersten Mal fragt macOS, ob RoamKey den Finder steuern darf.
+- In jeder anderen App auf einem Mac fügt RoamKey nicht von selbst ein, wenn der Download länger als 15 Sekunden dauert. Es sagt Ihnen, wenn die Dateien bereit sind, und Sie drücken erneut Command+V.
+- Auf einem Mac zeigt ein kleines Fenster in der oberen rechten Ecke, was gerade ankommt, mit einer Schaltfläche zum Abbrechen. Unter Windows erscheint bei einem Download über 50 MB beim Start ein Hinweis.
 - Nur das einfache Tastenkürzel zum Einfügen wird so behandelt. Das Einfügen über ein Menü verhält sich wie gewohnt.
+
+![Das kleine Fenster in der Ecke eines Mac: eine laufende Übertragung mit Fortschrittsbalken und eine abgeschlossene](/media/window-transfer.en.webp)
 
 Das Kopieren von Dateien von und zu Windows ist neu und braucht mehr Tests. Linux unterstützt das Kopieren von Dateien noch nicht. Die Einzelheiten stehen unter [Dateien kopieren](/docs/copying-files/).
 
 ## Die Grenzen
 
 - **Nur reiner Text.** Formatierung bleibt nicht erhalten. Bilder werden nicht synchronisiert, ebenso wenig formatierter Text.
-- **Bis 4 KiB pro Kopiervorgang.** Das Limit zählt Bytes in UTF-8, nicht Zeichen, und ein kleiner Teil wird von RoamKey selbst belegt. Ein englischer Buchstabe braucht ein Byte, die meisten chinesischen Zeichen drei, sodass das Limit in manchen Sprachen früher erreicht wird. Längerer Text wird nicht gesendet. Er bleibt in der Zwischenablage des Computers, auf dem Sie ihn kopiert haben.
+- **Bis 100 MiB pro Kopiervorgang.** Das Limit zählt Bytes in UTF-8, nicht Zeichen: Ein englischer Buchstabe braucht ein Byte, die meisten chinesischen Zeichen drei. Längerer Text wird nicht gesendet, und eine Mitteilung weist darauf hin. Er bleibt in der Zwischenablage des Computers, auf dem Sie ihn kopiert haben.
+- **Lange Texte brauchen etwas mehr.** Das Kopieren von Text, der länger als ein paar Kilobyte ist, ist neu und wurde nur auf macOS getestet, noch nicht unter Windows oder Linux. Beide Computer brauchen eine Version, die lange Texte unterstützt, und der TCP-Port von RoamKey muss offen sein. Unter Linux gelten einige eigene Grenzen. Siehe [Lange Texte](/docs/clipboard-sync/#long-text).
 - **Der andere Computer muss verbunden sein.** Eine Kopie auf einem gesteuerten Computer, während der Hauptcomputer nicht verbunden ist, wird nicht für später aufbewahrt.
 - **Sehr schnelle Kopien.** RoamKey sieht in kurzen Abständen in die Zwischenablage. Zwei Kopien fast im selben Moment können als eine ankommen.
 

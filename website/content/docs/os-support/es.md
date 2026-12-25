@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre los sistemas compatibles, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]
@@ -23,7 +23,7 @@ RoamKey funciona en macOS, Windows y Linux. macOS y Windows tienen instalador; e
 | Copiar y arrastrar archivos | Sí | Nuevo, necesita pruebas | Todavía no |
 | Organizar varios equipos | Sí | Sí | Todavía no probado |
 
-La sincronización del portapapeles abarca texto sin formato de hasta 4 KiB por copia, y archivos. Las imágenes y el texto enriquecido no se sincronizan.
+La sincronización del portapapeles abarca texto sin formato de hasta 100 MiB por copia, y archivos. Las imágenes y el texto enriquecido no se sincronizan.
 
 ![Un solo teclado y un solo ratón, conectados al equipo con Windows del centro, controlan también un portátil Mac y un equipo con Linux; una disposición de varios equipos con Linux aún no se ha probado](/media/three-systems.webp)
 
@@ -42,6 +42,7 @@ La instalación se describe en [Instalar RoamKey](/docs/installation/).
 - **Wayfire.** Usa una versión reciente de [Wayfire](https://github.com/WayfireWM/wayfire) (debe ser posterior al 23 de octubre) y añade `shortcuts-inhibit` a la lista de plugins de tu configuración de Wayfire. Si no, la captura de entrada no funciona.
 - **Windows.** El cursor del ratón es invisible al enviar entrada a un sistema Windows si no hay un ratón real conectado a ese equipo.
 - **Organizar equipos.** El lienzo, el cruce por varios equipos y las fichas con fondo de pantalla todavía no se han probado en Linux y pueden no funcionar allí como se describe. Los demás límites de la disposición están en [Organiza tus equipos](/docs/arranging-computers/#limits).
+- **Texto largo.** Copiar texto de más de unos pocos kilobytes es nuevo. Hasta ahora solo se ha probado en macOS, todavía no en Windows ni en Linux, y en Linux tiene algunos límites propios; consulta [Texto largo](/docs/clipboard-sync/#long-text).
 - **Archivos.** Los límites de copiar y arrastrar archivos están en [Copiar y arrastrar archivos](/docs/copying-files/).
 
 ## Teléfonos y tabletas

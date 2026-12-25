@@ -5,22 +5,22 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre la sincronización del portapapeles, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.0
+product: 0.19.2
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]
 ---
 
-Copia texto en un equipo y pégalo en otro: RoamKey sincroniza el portapapeles en ambos sentidos entre los equipos conectados. Abarca texto sin formato de hasta 4 KiB por copia y, en macOS y Windows, también archivos y carpetas. Las conexiones nuevas lo tienen activado, y cada sentido se puede desactivar para cada par de equipos.
+Copia texto en un equipo y pégalo en otro: RoamKey sincroniza el portapapeles en ambos sentidos entre los equipos conectados. Abarca texto sin formato de hasta 100 MiB por copia y, en macOS y Windows, también archivos y carpetas. Las conexiones nuevas lo tienen activado, y cada sentido se puede desactivar para cada par de equipos.
 
 ![El texto copiado en un Mac se pega en una ventana de un equipo con Windows](/media/clipboard.en.webp)
 
 ## Qué se sincroniza
 
-- **Texto** en macOS, Windows y Linux.
+- **Texto** en macOS, Windows y Linux. Se envía en cuanto lo copias.
 - **Archivos y carpetas** en macOS y Windows. Solo se envían cuando pegas; consulta [Copiar y arrastrar archivos](/docs/copying-files/).
 
-El texto del portapapeles también llega a los equipos que no están junto al equipo principal en la disposición. Un equipo que espera tu **Permitir** no recibe nada; consulta [Añadir un equipo](/docs/adding-a-computer/).
+El texto del portapapeles también llega a los equipos que no están junto al equipo principal en la disposición. Un equipo que todavía está pendiente de añadir no recibe nada; consulta [Añadir un equipo](/docs/adding-a-computer/).
 
 ## Un interruptor para cada sentido
 
@@ -95,10 +95,29 @@ Además de tu lista, RoamKey en macOS deja fuera el contenido del portapapeles q
 
 Cada copia que envía RoamKey lleva la huella digital del certificado del equipo del que procede. RoamKey recuerda el origen y el contenido de cada copia durante 1 segundo y no vuelve a reenviar la misma. Con tres o más equipos, una copia no regresa al punto de partida: de A a B y a C no vuelve a A.
 
+## Texto largo
+
+Copiar texto largo es nuevo. Hasta ahora solo se ha probado en macOS, todavía no en Windows ni en Linux.
+
+El texto corto viaja junto con el anuncio de la copia. El texto de más de unos pocos kilobytes lo recoge enseguida el otro equipo, por la misma conexión TCP cifrada que usan los archivos. Esto funciona con estas condiciones:
+
+- **Los dos equipos necesitan una versión compatible con texto largo.** Un equipo con una versión anterior sigue recibiendo el texto corto.
+- **El puerto TCP debe ser accesible.** Tiene el mismo número que el puerto UDP de la entrada, `4252` de forma predeterminada; consulta [Firewall y puertos](/docs/command-line/#firewall-and-ports).
+- **Solo cuentan los interruptores del portapapeles.** El texto largo sigue `clipboard_send` y `clipboard_receive`, no los interruptores para archivos.
+
+Una notificación te avisa cuando un texto supera el límite, cuando un equipo conectado tiene una versión demasiado antigua para el texto largo y cuando un texto largo no llegó. Durante una transferencia lenta, una notificación dice que el texto se está recibiendo y la siguiente que ya puedes pegarlo. En Windows y Linux, estas notificaciones necesitan que el proceso de la ventana de RoamKey esté en ejecución; si solo está en marcha el servicio en segundo plano, no se muestran, y el registro solo dice que no se mostró un aviso, sin su texto.
+
+En Linux, el texto largo tiene además algunos límites propios:
+
+- El portapapeles se lee entero dos veces por segundo mientras contiene un texto largo, porque Linux no ofrece ninguna forma poco costosa de notar un cambio.
+- Copiar de nuevo el mismo texto largo no lo envía otra vez. Copia otra cosa entre medias.
+- La lista de exclusión se comprueba después de leer el texto, así que no salgas de una aplicación de la lista justo después de copiar un texto largo.
+- Con X11, es posible que algunos programas no puedan pegar texto muy largo. Lo que cuenta es el tamaño máximo de petición del servidor X, a menudo de unos 16 MiB.
+
 ## Límites
 
 - **Solo texto y archivos**, y los archivos solo en macOS y Windows. No se sincronizan las imágenes ni el texto enriquecido (RTF, HTML), ni un portapapeles que contenga varios formatos a la vez.
-- **Texto de hasta 4 KiB por copia.** El texto más largo no se envía. El portapapeles del equipo donde copiaste no se ve afectado.
+- **Texto de hasta 100 MiB por copia.** El texto más largo no se envía, y una notificación lo indica. El portapapeles del equipo donde copiaste no se ve afectado.
 - **Solo UTF-8.** Las secuencias de bytes no válidas se rechazan.
 - **Copias muy rápidas pueden contar como una.** RoamKey detecta un cambio comprobando el portapapeles a intervalos, porque macOS no tiene un evento nativo para ello. Dos copias hechas en una sucesión muy rápida, dentro de una misma comprobación, pueden fusionarse.
-- **Conexiones de una versión anterior.** Una conexión que el equipo principal creó automáticamente en una versión anterior a la existencia de **Permitir** no recibe texto del portapapeles hasta que el puntero haya pasado una vez a ese equipo. Consulta [Cómo cifra RoamKey la conexión](/docs/encryption/#connections-from-earlier-versions).
+- **Conexiones de una versión anterior.** Una conexión que el equipo principal creó automáticamente en una versión que todavía no preguntaba por los equipos nuevos no recibe texto del portapapeles hasta que el puntero haya pasado una vez a ese equipo. Consulta [Cómo cifra RoamKey la conexión](/docs/encryption/#connections-from-earlier-versions).

@@ -19,7 +19,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 | プログラム | 価格とライセンス | 対応OS | アカウントや特別なハードウェア | クリップボードとファイル | 暗号化 | セットアップ | メンテナンス |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RoamKey | 無料。GPL-3.0-or-later | macOS、Windows、Linux（Wayland。X11では操作されるのみ） | アカウント不要 | テキストは1回のコピーにつき4 KiBまで。ファイルはmacOSとWindows。画像は非対応 | 常にオン | 自動で見つかり、そのあと**許可** | 0.19.0、2026-12-22[^rk] |
+| RoamKey | 無料。GPL-3.0-or-later | macOS、Windows、Linux（Wayland。X11では操作されるのみ） | アカウント不要 | テキストは1回のコピーにつき100 MiBまで。ファイルはmacOSとWindows。画像は非対応 | 常にオン | 自動で見つかり、そのあとドラッグで配置 | 0.19.2、2026-12-25[^rk] |
 | [Synergy](/compare/synergy/) | 有料。製品とティアによる。Synergy 3は$49から$69、買い切り、2026-12-24に表示された米ドルの価格[^spurchase] | Windows、macOS、Linux[^sfeatures] | 個人向けライセンスは、プログラムの初回起動時に認証[^spurchase]。Synergy 4 Dragonはアーリーアクセスの間は認証なし[^sfeatures] | テキストと画像。ファイル転送はSynergy 4 DragonのPlusとMaxだけ[^sfeatures] | TLSはティアによる。Synergy 1 BasicとSynergy 3 Liteにはなし[^sfeatures] | Synergy 3とSynergy 4 Dragonは自動検出。Synergy 1はIPアドレス[^sfeatures] | Synergy 1 v1.22.5、Synergy 3 v3.9.1、Synergy 4 Dragon Beta v4.2.0[^sdownload] |
 | [Deskflow](/compare/deskflow/) | 無料。OpenSSLの例外付きのGPL-2.0[^dreadme] | Windows、macOS、Linux、FreeBSD[^dreadme] | 未確認 | クリップボードの共有[^dreadme]。ファイル：未確認 | TLS、既定でオン[^dreadme] | クライアントでサーバーのアドレスを入力[^dconfig]。自動検出なし[^dforks] | v1.27.0、2026-10-01[^dlatest] |
 | [Input Leap](/compare/input-leap-and-barrier/) | 無料。OpenSSLを許可する例外付きのGNU GPLバージョン2[^illicense] | Windows 10と11、macOS 10.12以降、Linux、FreeBSD、OpenBSD[^ilreadme] | 未確認 | クリップボードの共有。WaylandのLinuxでは非対応[^ilreadme] | 未確認 | 画面を格子にドラッグ。クライアントでサーバーのアドレスを入力[^ilreadme] | リポジトリは2026年7月26日にアーカイブ[^ilreadme]。v3.0.3、2025-06-13[^illatest] |
@@ -51,7 +51,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 RoamKeyはどの机にも向いているわけではなく、インストールする前に知っておくほうがよいことがあります。
 
 - スマートフォンやタブレット向けのバージョンはありません。
-- 画像とリッチテキストは同期されず、クリップボードのテキストは1回のコピーにつき4 KiBまでです。
+- 画像とリッチテキストは同期されません。クリップボードで送れるのは、プレーンテキストとファイルです。
 - X11では、LinuxのPCは操作されることはできますが、メインPCにはなれません。
 - Linux用のパッケージも、Intel Mac用のインストーラーもまだありません。どちらもソースからビルドします。
 - ファイルのコピーは、Linuxではまだ対応しておらず、Windowsでは新しい機能で、さらなる検証が必要です。
@@ -59,7 +59,7 @@ RoamKeyはどの机にも向いているわけではなく、インストール�
 
 完全な一覧は、[対応OS](/docs/os-support/)にあります。この考え方自体が初めての方は、[ソフトウェアKVMとは](/guides/what-is-a-software-kvm/)から始めてください。RoamKeyを試すには、[ダウンロードページ](/download/)へどうぞ。
 
-[^rk]: RoamKey 0.19.0のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.0/README.md>。リリース日はリリースのページにあります、<https://github.com/xanto-ai/roamkey/releases/tag/v0.19.0>。
+[^rk]: RoamKey 0.19.2のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。リリース日はリリースのページにあります、<https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>。
 [^spurchase]: Synergyのウェブサイト、購入ページ、<https://symless.com/synergy/purchase>。
 [^sfeatures]: Synergyのウェブサイト、製品とティアごとの機能、<https://symless.com/synergy/features>。
 [^sdownload]: Synergyのウェブサイト、ダウンロードページ、<https://symless.com/synergy/download>。
