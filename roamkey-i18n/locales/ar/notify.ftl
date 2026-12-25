@@ -269,6 +269,17 @@ notify-renamed-more-short =
        *[other] و{ $count } اسم آخر
     }
 
+## Long text
+
+notify-text-too-long = هذا النص أطول من أن يُنسخ إلى أجهزة الكمبيوتر الأخرى ({ $size }، والحد الأقصى { $limit }). احفظه كملف ثم انسخ الملف بدلًا منه.
+notify-text-peer-outdated = يحتاج الكمبيوتر «{ $name }» إلى إصدار أحدث من RoamKey لاستقبال النصوص الطويلة. النصوص القصيرة تعمل كالمعتاد.
+notify-text-peer-outdated-no-name = يحتاج الكمبيوتر الآخر إلى إصدار أحدث من RoamKey لاستقبال النصوص الطويلة. النصوص القصيرة تعمل كالمعتاد.
+notify-text-failed = لم يصل النص الطويل الذي نُسخ على الكمبيوتر «{ $name }». انسخه مرة أخرى.
+notify-text-failed-no-name = لم يصل النص الطويل الذي نُسخ على كمبيوتر آخر. انسخه مرة أخرى.
+notify-text-receiving = جارٍ استلام نص طويل من الكمبيوتر «{ $name }» ({ $size })…
+notify-text-receiving-no-name = جارٍ استلام نص طويل من كمبيوتر آخر ({ $size })…
+notify-text-ready = وصل النص الطويل. يمكنك لصقه الآن.
+
 ## Other
 
 notify-peer-unsupported = الكمبيوتر «{ $name }» لا يدعم نقل الملفات بعد. تظل لوحة المفاتيح والماوس وحافظة النصوص تعمل.

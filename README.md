@@ -145,7 +145,7 @@ The whole interface switches at once, including right-to-left Arabic, and follow
 | Copy and drag files | Yes | New, needs testing | Not yet |
 | Arranging several computers | Yes | Yes | Not tested yet |
 
-Clipboard sync covers plain text up to 4 KiB per copy, and files. Images and rich text are not synced. The details are in [OS support](docs/GUIDE.md#os-support).
+Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and rich text are not synced. The details are in [OS support](docs/GUIDE.md#os-support).
 
 ## Install
 

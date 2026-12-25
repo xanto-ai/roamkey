@@ -498,6 +498,14 @@ impl ClientManager {
         }
     }
 
+    /// Whether text may be sent to `handle`. `false` for unknown handles.
+    pub fn clipboard_send_enabled(&self, handle: ClientHandle) -> bool {
+        self.clients
+            .borrow()
+            .get(handle as usize)
+            .is_some_and(|(c, _)| c.clipboard_send)
+    }
+
     /// Whether files may be sent to `handle`. `false` for unknown handles.
     pub fn file_send_enabled(&self, handle: ClientHandle) -> bool {
         self.clients
@@ -955,8 +963,8 @@ impl ClientManager {
             .collect()
     }
 
-    /// Active clients that may receive `content`: text follows each
-    /// client's `clipboard_send`, file offers and pulls follow its
+    /// Active clients that may receive `content`: text of any length follows
+    /// each client's `clipboard_send`, file offers and pulls follow its
     /// `file_send`. Managed clients the pointer has not entered yet are
     /// left out ([`ClientConfig::awaits_first_entry`]).
     pub fn send_targets_for(&self, content: &ClipboardPayload) -> Vec<ClientHandle> {
@@ -979,7 +987,7 @@ impl ClientManager {
     /// whether it still awaits its first entry.
     fn sharing_candidates(&self, content: &ClipboardPayload) -> Vec<(ClientHandle, bool)> {
         let allowed = |c: &ClientConfig| match content {
-            ClipboardPayload::Text(_) => c.clipboard_send,
+            ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => c.clipboard_send,
             ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => c.file_send,
         };
         self.clients
@@ -1196,6 +1204,14 @@ mod tests {
             vec![text_only, both],
             "text goes only to clients with clipboard_send"
         );
+        let long = ClipboardPayload::TextOffer(roamkey_proto::TextOffer {
+            id: 1,
+            bytes: 5000,
+            sha256: [0; 32],
+            age_ms: 0,
+        });
+        assert_eq!(sorted(cm.send_targets_for(&long)), vec![text_only, both]);
+        assert!(cm.clipboard_send_enabled(text_only) && !cm.clipboard_send_enabled(files_only));
         let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
             id: 1,
             total_bytes: 3,

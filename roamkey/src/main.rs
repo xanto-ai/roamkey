@@ -17,11 +17,7 @@ use roamkey_cli::CliError;
 #[cfg(feature = "gtk")]
 use roamkey_gtk::GtkError;
 use roamkey_ipc::{IpcError, IpcListenerCreationError};
-use std::{
-    future::Future,
-    io,
-    process::{self, Child},
-};
+use std::{future::Future, io, process};
 use thiserror::Error;
 use tokio::task::LocalSet;
 
@@ -184,12 +180,16 @@ where
     Ok(runtime.block_on(LocalSet::new().run_until(f))?)
 }
 
-fn start_service() -> Result<Child, io::Error> {
-    let child = process::Command::new(std::env::current_exe()?)
-        .args(std::env::args().skip(1))
-        .arg("daemon")
-        .spawn()?;
-    Ok(child)
+#[cfg(feature = "gtk")]
+fn start_service() -> Result<process::Child, io::Error> {
+    let mut command = process::Command::new(std::env::current_exe()?);
+    command.args(std::env::args().skip(1)).arg("daemon");
+    // macOS keeps the last freed blocks of a process for reuse, no matter how
+    // large. After a few long clipboard texts these are more than 1 GB. It can
+    // only be turned off from outside.
+    #[cfg(target_os = "macos")]
+    command.env("MallocLargeCache", "0");
+    command.spawn()
 }
 
 /// Build-time facts handed to the GTK frontend's About section.

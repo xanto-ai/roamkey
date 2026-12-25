@@ -44,8 +44,11 @@ fn fake_clipboard_dir() -> Option<PathBuf> {
 }
 
 fn write_fake_text(dir: &std::path::Path, text: &str) -> Result<(), ClipboardError> {
-    std::fs::create_dir_all(dir).map_err(|e| ClipboardError::Set(format!("{e}")))?;
-    std::fs::write(dir.join("text"), text).map_err(|e| ClipboardError::Set(format!("{e}")))
+    // Replaced as a whole, because it is being polled.
+    std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(dir.join("text.new"), text))
+        .and_then(|()| std::fs::rename(dir.join("text.new"), dir.join("text")))
+        .map_err(|e| ClipboardError::Set(format!("{e}")))
 }
 
 fn read_fake_text(dir: &std::path::Path) -> Result<String, ClipboardError> {
@@ -60,6 +63,39 @@ pub enum ClipboardError {
     Access(String),
     #[error("Failed to set clipboard: {0}")]
     Set(String),
+    /// Nothing was changed; it may work a little later.
+    #[error("another program is using the clipboard")]
+    Occupied,
+}
+
+/// The clipboard while nobody else in this process writes to it, see
+/// [`ClipboardEmulation::locked`].
+pub struct LockedClipboard<'a> {
+    clipboard: &'a mut Option<Clipboard>,
+    fake: Option<&'a std::path::Path>,
+}
+
+impl LockedClipboard<'_> {
+    /// Blocking.
+    pub fn set_text(&mut self, text: &str) -> Result<(), ClipboardError> {
+        if let Some(dir) = self.fake {
+            return write_fake_text(dir, text);
+        }
+        if self.clipboard.is_none() {
+            let created = Clipboard::new().map_err(|e| ClipboardError::Access(format!("{e}")))?;
+            *self.clipboard = Some(created);
+        }
+        self.clipboard
+            .as_mut()
+            .expect("created above")
+            .set_text(text)
+            .map_err(|e| match e {
+                arboard::Error::ClipboardOccupied => ClipboardError::Occupied,
+                e => ClipboardError::Set(format!("{e}")),
+            })?;
+        log::debug!("Clipboard set, length: {} bytes", text.len());
+        Ok(())
+    }
 }
 
 /// Clipboard emulation that sets clipboard content
@@ -98,47 +134,33 @@ impl ClipboardEmulation {
         })
     }
 
+    /// A fake clipboard (L10) in `dir`, whatever the environment says.
+    pub fn in_directory(dir: PathBuf) -> Self {
+        Self {
+            clipboard: Arc::new(Mutex::new(None)),
+            fake: Some(dir),
+        }
+    }
+
+    /// Blocking. Run `f` with the clipboard locked. Everything written through
+    /// this instance or its clones uses the same lock, so a check made in `f`
+    /// still holds, as far as this program is concerned, when `f` writes.
+    pub fn locked<T>(&self, f: impl FnOnce(&mut LockedClipboard) -> T) -> T {
+        let mut clipboard = self.clipboard.lock().unwrap();
+        f(&mut LockedClipboard {
+            clipboard: &mut clipboard,
+            fake: self.fake.as_deref(),
+        })
+    }
+
     /// Set clipboard content from a clipboard event
     pub async fn set(&self, event: ClipboardEvent) -> Result<(), ClipboardError> {
         match event {
             ClipboardEvent::Text(text) => {
-                if let Some(dir) = self.fake.clone() {
-                    return spawn_blocking(move || write_fake_text(&dir, &text))
-                        .await
-                        .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?;
-                }
-                let clipboard_arc = self.clipboard.clone();
-
-                spawn_blocking(move || {
-                    let mut clipboard_guard = clipboard_arc.lock().unwrap();
-
-                    // Try to get or create clipboard
-                    let clipboard = match clipboard_guard.as_mut() {
-                        Some(c) => c,
-                        None => {
-                            // Try to create a new clipboard instance
-                            match Clipboard::new() {
-                                Ok(c) => {
-                                    *clipboard_guard = Some(c);
-                                    clipboard_guard.as_mut().unwrap()
-                                }
-                                Err(e) => {
-                                    return Err(ClipboardError::Access(format!("{e}")));
-                                }
-                            }
-                        }
-                    };
-
-                    // Set clipboard text
-                    clipboard
-                        .set_text(text.clone())
-                        .map_err(|e| ClipboardError::Set(format!("{e}")))?;
-
-                    log::debug!("Clipboard set, length: {} bytes", text.len());
-                    Ok(())
-                })
-                .await
-                .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?
+                let this = self.clone();
+                spawn_blocking(move || this.locked(|clipboard| clipboard.set_text(&text)))
+                    .await
+                    .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?
             }
             // File lists are staged and written by the daemon's file
             // transfer module, which owns the pasteboard file-URL format.
@@ -229,15 +251,20 @@ mod fake_clipboard_tests {
     async fn set_and_get_use_fake_without_system_clipboard() {
         let dir = std::env::temp_dir().join(format!("roamkey-fake-emu2-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        // Built directly: `new()` reads the process environment.
-        let emu = ClipboardEmulation {
-            clipboard: Arc::new(Mutex::new(None)),
-            fake: Some(dir.clone()),
-        };
+        // `new()` reads the process environment.
+        let emu = ClipboardEmulation::in_directory(dir.clone());
         emu.set(ClipboardEvent::Text("abc".into())).await.unwrap();
         assert_eq!(emu.get().await.unwrap(), "abc");
         assert_eq!(std::fs::read_to_string(dir.join("text")).unwrap(), "abc");
         assert!(emu.clipboard.lock().unwrap().is_none());
+        // Clones share the lock between a check and the write after it.
+        let other = emu.clone();
+        emu.locked(|clipboard| {
+            assert!(other.clipboard.try_lock().is_err());
+            clipboard.set_text("def").unwrap();
+        });
+        assert_eq!(other.get().await.unwrap(), "def");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -357,6 +357,48 @@ notify-renamed-more = and { $count } more; see the RoamKey log for the full list
 # max-chars: 20
 notify-renamed-more-short = and { $count } more
 
+## Long text
+
+# Text was copied on this computer that is longer than the limit, so it is not sent to the
+# others. $size: size of the copied text, like "120 MB"; $limit: the largest size that is
+# sent, like "100 MB".
+# max-chars: 150
+notify-text-too-long = This text is too long to copy to your other computers ({ $size }, the limit is { $limit }). Save it as a file and copy the file instead.
+
+# Text was copied on this computer, but another computer runs a RoamKey version too old to
+# receive long text. Short text still reaches it. $name is that computer; it is never empty,
+# see notify-text-peer-outdated-no-name.
+# max-chars: 150
+notify-text-peer-outdated = “{ $name }” needs a newer version of RoamKey to receive long text. Short text keeps working.
+
+# Same as notify-text-peer-outdated, when the name of that computer is not known.
+# max-chars: 150
+notify-text-peer-outdated-no-name = The other computer needs a newer version of RoamKey to receive long text. Short text keeps working.
+
+# Long text copied on another computer did not arrive here (connection lost or the text was
+# damaged). $name is the computer where it was copied; it is never empty, see
+# notify-text-failed-no-name.
+# max-chars: 150
+notify-text-failed = The long text copied on “{ $name }” didn't arrive. Copy it again.
+
+# Same as notify-text-failed, when the name of that computer is not known.
+# max-chars: 150
+notify-text-failed-no-name = The long text copied on another computer didn't arrive. Copy it again.
+
+# Long text copied on another computer has been arriving for a while; there is more to come.
+# $name: the computer where it was copied, never empty, see notify-text-receiving-no-name;
+# $size: size of the text, like "20 MB".
+# max-chars: 150
+notify-text-receiving = Receiving long text from “{ $name }” ({ $size })…
+
+# Same as notify-text-receiving, when the name of that computer is not known. $size: see above.
+# max-chars: 150
+notify-text-receiving-no-name = Receiving long text from another computer ({ $size })…
+
+# The long text announced by notify-text-receiving has arrived and is on the clipboard now.
+# max-chars: 150
+notify-text-ready = The long text has arrived. You can paste it now.
+
 ## Other
 
 # System notification, and message shown for a few seconds in the settings window: files were

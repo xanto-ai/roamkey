@@ -767,6 +767,7 @@ mod tests {
             Default::default(),
             Default::default(),
             Output::captured().0,
+            Default::default(),
         );
         let dir = tempfile::tempdir().unwrap();
         // Bound but not accepting transfers: closed right away.

@@ -1,9 +1,9 @@
 //! Best-effort desktop notifications.
 //!
-//! macOS posts a Notification Center banner through `osascript`. Windows
-//! hands the text to the frontend through a sink (once the service installs
-//! one); other systems show nothing. A message that cannot be shown leaves a
-//! fixed line in the log: its text can contain file and computer names.
+//! macOS posts a Notification Center banner through `osascript`. Windows and
+//! Linux hand the text to the frontend through a sink (once the service
+//! installs one). A message that cannot be shown leaves a fixed line in the
+//! log: its text can contain file and computer names.
 //!
 //! [`test_log`] is the L11 milestone log used by acceptance scripts; it
 //! records categories and counts only, never paths or file names.
@@ -14,13 +14,13 @@ use std::time::Instant;
 
 use roamkey_i18n::{FluentArgs, Language, translate_in};
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 static FRONTEND_SINK: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<String>>> =
     std::sync::Mutex::new(None);
 
-/// Windows: route notifications to the frontend (V11). A later call
-/// replaces the sink, e.g. after the service restarts.
-#[cfg(windows)]
+/// Windows and Linux: route notifications to the frontend (V11). A later
+/// call replaces the sink, e.g. after the service restarts.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn set_frontend_sink(tx: tokio::sync::mpsc::UnboundedSender<String>) {
     *FRONTEND_SINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
 }
@@ -39,7 +39,7 @@ pub(crate) fn notify(message: &str) {
             log::debug!("notification failed: {e}");
         }
     }
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     {
         let sent = FRONTEND_SINK
             .lock()
@@ -49,11 +49,6 @@ pub(crate) fn notify(message: &str) {
         if !sent {
             log::info!("desktop notice not shown: no frontend connected");
         }
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = message;
-        log::info!("desktop notice not shown: not supported on this system");
     }
 }
 
@@ -160,10 +155,6 @@ pub(crate) enum TestRecord {
     },
     PasteReplayed,
     Receiving,
-    /// Key presses that did not reach the controlled computer.
-    KeysUndelivered {
-        count: u64,
-    },
     /// Where macOS puts pasted files.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     PasteTarget {
@@ -172,6 +163,10 @@ pub(crate) enum TestRecord {
     /// By the user, in the transfer window.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Cancelled,
+    /// Key presses that did not reach the controlled computer.
+    KeysUndelivered {
+        count: u64,
+    },
 }
 
 impl TestRecord {
@@ -215,11 +210,11 @@ impl TestRecord {
             }
             Self::PasteReplayed => json!({"kind": "paste_replayed"}),
             Self::Receiving => json!({"kind": "receiving"}),
+            Self::PasteTarget { kind } => json!({"kind": "paste_target", "target": kind}),
+            Self::Cancelled => json!({"kind": "cancelled"}),
             Self::KeysUndelivered { count } => {
                 json!({"kind": "keys_undelivered", "count": count})
             }
-            Self::PasteTarget { kind } => json!({"kind": "paste_target", "target": kind}),
-            Self::Cancelled => json!({"kind": "cancelled"}),
         };
         v["t_ms"] = serde_json::json!(t_ms);
         v

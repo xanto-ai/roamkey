@@ -560,8 +560,8 @@ There are currently no mitigations in place for timing side-channel attacks.
 >   delete one in Settings (Outgoing Connections) if it was added by mistake.
 >
 > Deleting is not permanent, and it withdraws the addition. The host forgets
-> that you deleted a computer when you press **Discover**, when you make this
-> computer the host again, and when RoamKey restarts. If that device is still
+> that you deleted a computer when you press **Discover** or make this computer
+> the host again; a restart does not bring it back. If that device is still
 > announcing that it belongs to you, it appears again under **Computers
 > waiting to be added** and has to be added again.
 
@@ -894,7 +894,7 @@ If discovery cannot find a computer, add it by IP address in **Settings** (see
 Authorized fingerprints can be persisted using the configuration file (see
 [Configuration](#configuration)).
 
-If a device still does not show up, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP. Automatic discovery additionally needs multicast (mDNS) to pass on the local network. On Windows RoamKey adds the firewall rule itself (see Windows Firewall); on Linux, `roamkey firewall` adds one for the detected firewall.
+If a device still does not show up, make sure you have UDP port `4252` (or the one selected) opened up in your firewall. Copying files between devices also needs the same port number open for TCP. Automatic discovery additionally needs multicast (mDNS) to pass on the local network. On Windows RoamKey adds the firewall rule itself (see Windows Firewall); on Linux, `sudo roamkey firewall` opens the UDP port with ufw or firewalld, and prints the command to run for nftables or iptables. It does not open TCP; allow the same port number over TCP yourself for text longer than about 4 KB.
 </details>
 
 <details>
@@ -1366,7 +1366,9 @@ File copying and dragging on Windows is new. It has been built and unit-tested, 
 ### Limitations
 
 - **Text and files only** (files on macOS and Windows only; see Platforms above). No images, RTF/HTML, or multi-format pasteboard.
-- **4 KiB max text payload** (originator fingerprint + content + length prefixes, conservative against typical UDP MTU). Larger copies are dropped at the sender with a debug log; the local clipboard is unaffected.
+- **Text up to 100 MiB** (UTF-8). Short text travels with the announcement itself; longer text is fetched right away by the other computer over the same encrypted TCP connection that files use, so both computers need a version with long-text support and the TCP port must be reachable. Long text follows only the `clipboard_*` switches, not the `file_*` ones. Text over the limit, a connected peer that is too old and a transfer that failed each show a notification; a slow transfer shows "receiving" and then "you can paste now". On Windows and Linux notifications need the RoamKey window process to be running; with only the daemon running they are not shown.
+- **Long text is new.** It has been tested on macOS only so far, not yet on a real Windows or Linux computer.
+- **Long text on Linux.** There is no cheap way to notice a change, so the clipboard is read in full twice a second while it holds long text; copying the same long text again does not send it again (copy something else in between); and the suppression list is checked after the text has been read, so don't switch away from a listed app right after copying a long text. On X11, programs may be unable to paste text larger than the X server's maximum request size (often around 16 MiB).
 - **UTF-8 only**. Invalid byte sequences are rejected.
 - Polling-based change detection (no native pasteboard event API exists on macOS), so very rapid recopies within a single poll tick may be coalesced.
 

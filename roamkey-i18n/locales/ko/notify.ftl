@@ -150,6 +150,16 @@ notify-renamed-item = { $from } → { $to }
 notify-renamed-more = 외 { $count }개. 전체 목록은 RoamKey 로그 참조
 notify-renamed-more-short = 외 { $count }개
 
+## Long text
+notify-text-too-long = 이 텍스트는 너무 길어서 다른 PC로 복사할 수 없습니다({ $size }, 한도 { $limit }). 파일로 저장한 다음 그 파일을 복사하세요.
+notify-text-peer-outdated = 긴 텍스트를 받으려면 ‘{ $name }’의 RoamKey를 최신 버전으로 업데이트해야 합니다. 짧은 텍스트는 그대로 사용할 수 있습니다.
+notify-text-peer-outdated-no-name = 긴 텍스트를 받으려면 상대 PC의 RoamKey를 최신 버전으로 업데이트해야 합니다. 짧은 텍스트는 그대로 사용할 수 있습니다.
+notify-text-failed = ‘{ $name }’에서 복사한 긴 텍스트가 도착하지 않았습니다. 다시 복사하세요.
+notify-text-failed-no-name = 다른 PC에서 복사한 긴 텍스트가 도착하지 않았습니다. 다시 복사하세요.
+notify-text-receiving = ‘{ $name }’에서 긴 텍스트를 받는 중입니다({ $size })…
+notify-text-receiving-no-name = 다른 PC에서 긴 텍스트를 받는 중입니다({ $size })…
+notify-text-ready = 긴 텍스트를 받았습니다. 이제 붙여넣을 수 있습니다.
+
 ## Other
 notify-peer-unsupported = ‘{ $name }’은(는) 아직 파일 전송을 지원하지 않습니다. 키보드, 마우스, 텍스트 클립보드는 계속 사용할 수 있습니다.
 notify-peer-unsupported-no-name = 상대 PC는 아직 파일 전송을 지원하지 않습니다. 키보드, 마우스, 텍스트 클립보드는 계속 사용할 수 있습니다.

@@ -22,6 +22,11 @@ pub const MAX_EVENT_SIZE: usize =
 /// against typical UDP MTU.
 pub const MAX_CLIPBOARD_SIZE: usize = 4 * 1024;
 
+/// Longest clipboard text that is synchronized at all, in UTF-8 bytes. Text
+/// that does not fit into a clipboard frame ([`clipboard_text_fits`]) is
+/// announced with a [`TextOffer`] and fetched over the TLS file channel.
+pub const MAX_TEXT_BYTES: usize = 100 * 1024 * 1024;
+
 /// Version of the variable-length [`ProtoEvent::DisplayLayout`] wire payload.
 pub const DISPLAY_LAYOUT_VERSION: u8 = 1;
 
@@ -81,6 +86,8 @@ pub const CAP_GRID_V1: u32 = 1 << 4;
 pub const CAP_GROUP_V1: u32 = 1 << 5;
 /// Answers requests for its wallpaper picture on the file channel.
 pub const CAP_WALLPAPER_V1: u32 = 1 << 6;
+/// Supports event 37 (`ClipboardTextOffer`) and fetches the text it announces.
+pub const CAP_LARGE_TEXT_V1: u32 = 1 << 7;
 /// Supports events 38-40 (`InputFrame`, `InputAck`, `InputLeave`): input that is
 /// numbered, acknowledged once executed, and repeated until then.
 pub const CAP_RELIABLE_INPUT_V1: u32 = 1 << 8;
@@ -93,6 +100,7 @@ const fn capabilities_for(file_drag: bool) -> u32 {
         | CAP_GRID_V1
         | CAP_GROUP_V1
         | CAP_WALLPAPER_V1
+        | CAP_LARGE_TEXT_V1
         | CAP_RELIABLE_INPUT_V1
         | if file_drag {
             CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
@@ -323,7 +331,7 @@ pub enum ProtoEvent {
     /// intermediate peers preserve the originator field when they
     /// fan-out to other peers). The receiver uses it to short-circuit
     /// the N-peer forwarding loop along with a recent-content cache.
-    /// `content` is the clipboard text, a file offer, or a file pull
+    /// `content` is the clipboard text, a file or text offer, or a pull
     /// request (see [`ClipboardPayload`]). Encoded with the variable-
     /// length [`encode_clipboard_event`] / [`decode_clipboard_event`]
     /// helpers; the fixed-buffer codec panics on this variant.
@@ -527,14 +535,12 @@ impl Display for ProtoEvent {
             } => {
                 let from = &from_fingerprint[..from_fingerprint.len().min(8)];
                 match content {
+                    // Ends up in logs: never show what was copied.
                     ClipboardPayload::Text(content) => {
-                        let head: String = content.chars().take(40).collect();
-                        let preview = if head.len() < content.len() {
-                            format!("{head}…")
-                        } else {
-                            head
-                        };
-                        write!(f, "Clipboard(from={from}…, {}b: {preview})", content.len(),)
+                        write!(f, "Clipboard(from={from}…, {} bytes)", content.len())
+                    }
+                    ClipboardPayload::TextOffer(offer) => {
+                        write!(f, "ClipboardTextOffer(from={from}…, {offer})")
                     }
                     ClipboardPayload::FileOffer(offer) => {
                         write!(f, "ClipboardFiles(from={from}…, {offer})")
@@ -663,6 +669,9 @@ pub enum EventType {
     GroupLayout,
     /// 36: variable-length group notice, see [`decode_group_control`].
     GroupControl,
+    /// 37: variable-length announcement of a long clipboard text
+    /// ([`ClipboardPayload::TextOffer`]).
+    ClipboardTextOffer,
     /// 38: variable-length numbered input, see [`decode_input_frame`].
     InputFrame = 38,
     /// 39: executed-up-to acknowledgement of [`EventType::InputFrame`] (fixed 13 bytes).
@@ -677,7 +686,10 @@ impl EventType {
     pub fn is_clipboard(self) -> bool {
         matches!(
             self,
-            EventType::Clipboard | EventType::ClipboardFileOffer | EventType::ClipboardFilePull
+            EventType::Clipboard
+                | EventType::ClipboardFileOffer
+                | EventType::ClipboardFilePull
+                | EventType::ClipboardTextOffer
         )
     }
 }
@@ -870,9 +882,10 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             // Clipboard frames are variable-length and never arrive
             // through the fixed-size buffer path; the connect/listen
             // layer routes them through `decode_clipboard_event`.
-            EventType::Clipboard | EventType::ClipboardFileOffer | EventType::ClipboardFilePull => {
-                Err(ProtocolError::BufferTooSmall)
-            }
+            EventType::Clipboard
+            | EventType::ClipboardFileOffer
+            | EventType::ClipboardFilePull
+            | EventType::ClipboardTextOffer => Err(ProtocolError::BufferTooSmall),
             EventType::HostInputState => Ok(Self::HostInputState {
                 state: decode_u8(&mut buf)?.try_into()?,
                 generation: decode_u32(&mut buf)?,
@@ -1083,6 +1096,7 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         EventType::Clipboard
         | EventType::ClipboardFileOffer
         | EventType::ClipboardFilePull
+        | EventType::ClipboardTextOffer
         | EventType::FilePreview
         | EventType::DisplayLayout
         | EventType::GroupLayout
@@ -1694,10 +1708,13 @@ fn decode_layout_u32(data: &mut &[u8]) -> Result<u32, ProtocolError> {
 }
 
 /// Payload carried by a [`ProtoEvent::Clipboard`] frame.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum ClipboardPayload {
     /// Clipboard text.
     Text(String),
+    /// Text too long for a frame was copied on the originator. The receiver
+    /// fetches it over the TLS file channel right away.
+    TextOffer(TextOffer),
     /// Files were copied on the originator. Only this metadata travels on
     /// the DTLS channel; the bytes are pulled over the TLS file channel
     /// when the user pastes.
@@ -1705,13 +1722,29 @@ pub enum ClipboardPayload {
     /// Point-to-point control frame: the sender asks the peer that dialed
     /// it to open a TLS file connection back and push offer `offer_id`,
     /// tagged with `token`. Never applied to a clipboard or re-fanned.
+    /// `offer_id` may also name a [`TextOffer`].
     FilePull { offer_id: u64, token: u64 },
+}
+
+/// Ends up in logs: never shows the text.
+impl Debug for ClipboardPayload {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ClipboardPayload::Text(text) => write!(f, "Text({} bytes)", text.len()),
+            ClipboardPayload::TextOffer(offer) => write!(f, "TextOffer({offer})"),
+            ClipboardPayload::FileOffer(offer) => write!(f, "FileOffer({offer})"),
+            ClipboardPayload::FilePull { offer_id, token } => {
+                write!(f, "FilePull({offer_id:016x}, token={token:016x})")
+            }
+        }
+    }
 }
 
 impl ClipboardPayload {
     fn event_type(&self) -> EventType {
         match self {
             ClipboardPayload::Text(_) => EventType::Clipboard,
+            ClipboardPayload::TextOffer(_) => EventType::ClipboardTextOffer,
             ClipboardPayload::FileOffer(_) => EventType::ClipboardFileOffer,
             ClipboardPayload::FilePull { .. } => EventType::ClipboardFilePull,
         }
@@ -1751,6 +1784,41 @@ impl Display for FileOffer {
     }
 }
 
+/// Announces a text that is too long for a clipboard frame. `id` is random
+/// per copy and names the text for the whole relay chain.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct TextOffer {
+    pub id: u64,
+    /// Length of the UTF-8 text.
+    pub bytes: u64,
+    pub sha256: [u8; 32],
+    /// Milliseconds from the copy until this was sent.
+    pub age_ms: u32,
+}
+
+impl Display for TextOffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "text {:016x}: {} bytes", self.id, self.bytes)
+    }
+}
+
+impl Debug for TextOffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
+/// Length of the frame that carries `text` itself.
+fn text_frame_len(from_fingerprint: &str, text: &str) -> usize {
+    1 + 4 + from_fingerprint.len() + 4 + text.len()
+}
+
+/// Whether `text` travels in a clipboard frame of its own, as opposed to
+/// being announced with a [`TextOffer`].
+pub fn clipboard_text_fits(from_fingerprint: &str, text: &str) -> bool {
+    text_frame_len(from_fingerprint, text) <= MAX_CLIPBOARD_SIZE
+}
+
 /// Wire format for clipboard frames. Every variant starts with
 /// `[event_type: u8][fp_len: u32 BE][fp: utf8]`, followed by:
 ///
@@ -1758,6 +1826,8 @@ impl Display for FileOffer {
 /// - [`EventType::ClipboardFileOffer`]: `[id: u64][total_bytes: u64]
 ///   [file_count: u64][name_count: u16]` then per name `[len: u16][utf8]`
 /// - [`EventType::ClipboardFilePull`]: `[offer_id: u64][token: u64]`
+/// - [`EventType::ClipboardTextOffer`]: `[id: u64][bytes: u64][sha256: 32]
+///   [age_ms: u32]`
 ///
 /// All integers are big-endian. The total length is bounded by
 /// [`MAX_CLIPBOARD_SIZE`]; offer names that don't fit are dropped.
@@ -1786,12 +1856,21 @@ pub fn encode_clipboard_event(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolErr
     match content {
         ClipboardPayload::Text(text) => {
             let text_bytes = text.as_bytes();
-            let total = header + 4 + text_bytes.len();
-            if total > MAX_CLIPBOARD_SIZE {
+            if !clipboard_text_fits(from_fingerprint, text) {
+                let total = text_frame_len(from_fingerprint, text);
                 return Err(ProtocolError::ClipboardTooLarge(total));
             }
             buf.extend_from_slice(&(text_bytes.len() as u32).to_be_bytes());
             buf.extend_from_slice(text_bytes);
+        }
+        ClipboardPayload::TextOffer(offer) => {
+            buf.extend_from_slice(&offer.id.to_be_bytes());
+            buf.extend_from_slice(&offer.bytes.to_be_bytes());
+            buf.extend_from_slice(&offer.sha256);
+            buf.extend_from_slice(&offer.age_ms.to_be_bytes());
+            if buf.len() > MAX_CLIPBOARD_SIZE {
+                return Err(ProtocolError::ClipboardTooLarge(buf.len()));
+            }
         }
         ClipboardPayload::FileOffer(offer) => {
             buf.extend_from_slice(&offer.id.to_be_bytes());
@@ -1889,6 +1968,12 @@ pub fn decode_clipboard_event(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
             offer_id: take_u64(&mut data)?,
             token: take_u64(&mut data)?,
         },
+        EventType::ClipboardTextOffer => ClipboardPayload::TextOffer(TextOffer {
+            id: take_u64(&mut data)?,
+            bytes: take_u64(&mut data)?,
+            sha256: take(&mut data, 32)?.try_into().expect("32"),
+            age_ms: take_u32(&mut data)?,
+        }),
         _ => unreachable!("is_clipboard checked above"),
     };
     Ok(ProtoEvent::Clipboard {
@@ -2337,6 +2422,75 @@ mod tests {
             decode_clipboard_event(truncated),
             Err(ProtocolError::BufferTooSmall)
         ));
+    }
+
+    #[test]
+    fn clipboard_text_offer_round_trip() {
+        let offer = TextOffer {
+            id: 0x0123_4567_89ab_cdef,
+            bytes: MAX_TEXT_BYTES as u64,
+            sha256: std::array::from_fn(|i| i as u8),
+            age_ms: 0x1234_5678,
+        };
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "fp".into(),
+            content: ClipboardPayload::TextOffer(offer),
+        };
+        let bytes = encode_clipboard_event(&event).expect("encode");
+        let mut expected = vec![37, 0, 0, 0, 2, b'f', b'p'];
+        expected.extend([0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]);
+        expected.extend([0, 0, 0, 0, 0x06, 0x40, 0, 0]);
+        expected.extend(0..32);
+        expected.extend([0x12, 0x34, 0x56, 0x78]);
+        assert_eq!(bytes, expected);
+        assert!(matches!(
+            decode_clipboard_event(&bytes).expect("decode"),
+            ProtoEvent::Clipboard { from_fingerprint, content: ClipboardPayload::TextOffer(o) }
+                if from_fingerprint == "fp" && o == offer
+        ));
+        for len in 1..bytes.len() {
+            assert!(decode_clipboard_event(&bytes[..len]).is_err(), "{len}");
+        }
+    }
+
+    #[test]
+    fn short_text_keeps_its_frame_up_to_the_limit() {
+        let fp = "ab:cd";
+        let frame = |text: &str| {
+            encode_clipboard_event(&ProtoEvent::Clipboard {
+                from_fingerprint: fp.into(),
+                content: text.into(),
+            })
+        };
+        // The bytes earlier versions send and understand.
+        assert_eq!(
+            frame("hé").unwrap(),
+            b"\x10\0\0\0\x05ab:cd\0\0\0\x03h\xc3\xa9"
+        );
+        let longest = "x".repeat(MAX_CLIPBOARD_SIZE - 1 - 4 - fp.len() - 4);
+        assert!(clipboard_text_fits(fp, &longest));
+        assert_eq!(frame(&longest).unwrap().len(), MAX_CLIPBOARD_SIZE);
+        let longer = longest + "x";
+        assert!(!clipboard_text_fits(fp, &longer));
+        assert!(frame(&longer).is_err());
+    }
+
+    #[test]
+    fn copied_text_is_never_displayed() {
+        let content = ClipboardPayload::Text("secret".into());
+        assert_eq!(format!("{content:?}"), "Text(6 bytes)");
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "ab:cd:ef:01".into(),
+            content,
+        };
+        assert_eq!(event.to_string(), "Clipboard(from=ab:cd:ef…, 6 bytes)");
+        let offer = TextOffer {
+            id: 10,
+            bytes: 5000,
+            sha256: [7; 32],
+            age_ms: 0,
+        };
+        assert_eq!(format!("{offer:?}"), "text 000000000000000a: 5000 bytes");
     }
 
     #[test]
@@ -3054,7 +3208,7 @@ mod grid_group_tests {
         assert_eq!(EventType::EdgeExit as u8, 34);
         assert_eq!(EventType::GroupLayout as u8, 35);
         assert_eq!(EventType::GroupControl as u8, 36);
-        assert!(EventType::try_from(37u8).is_err());
+        assert_eq!(EventType::ClipboardTextOffer as u8, 37);
         assert_eq!(EventType::InputFrame as u8, 38);
         assert_eq!(EventType::InputAck as u8, 39);
         assert_eq!(EventType::InputLeave as u8, 40);
@@ -3107,6 +3261,7 @@ mod grid_group_tests {
         assert_eq!(CAP_GRID_V1, 1 << 4);
         assert_eq!(CAP_GROUP_V1, 1 << 5);
         assert_eq!(CAP_WALLPAPER_V1, 1 << 6);
+        assert_eq!(CAP_LARGE_TEXT_V1, 1 << 7);
         assert_eq!(CAP_RELIABLE_INPUT_V1, 1 << 8);
         let existing = [
             CAP_ATOMIC_HANDOVER,
@@ -3118,6 +3273,7 @@ mod grid_group_tests {
             CAP_GRID_V1,
             CAP_GROUP_V1,
             CAP_WALLPAPER_V1,
+            CAP_LARGE_TEXT_V1,
             CAP_RELIABLE_INPUT_V1,
         ] {
             assert!(existing.iter().all(|old| old & cap == 0));

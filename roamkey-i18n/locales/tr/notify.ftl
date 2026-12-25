@@ -184,6 +184,17 @@ notify-renamed-more-short =
        *[other] ve { $count } tane daha
     }
 
+## Long text
+
+notify-text-too-long = Bu metin diğer bilgisayarlarınıza kopyalanamayacak kadar uzun ({ $size }, sınır { $limit }). Metni dosya olarak kaydedin ve onun yerine dosyayı kopyalayın.
+notify-text-peer-outdated = Uzun metin alabilmesi için “{ $name }” bilgisayarında RoamKey’in daha yeni bir sürümü gerekiyor. Kısa metinler çalışmaya devam ediyor.
+notify-text-peer-outdated-no-name = Uzun metin alabilmesi için diğer bilgisayarda RoamKey’in daha yeni bir sürümü gerekiyor. Kısa metinler çalışmaya devam ediyor.
+notify-text-failed = “{ $name }” bilgisayarında kopyalanan uzun metin ulaşmadı. Yeniden kopyalayın.
+notify-text-failed-no-name = Başka bir bilgisayarda kopyalanan uzun metin ulaşmadı. Yeniden kopyalayın.
+notify-text-receiving = “{ $name }” bilgisayarından uzun metin alınıyor ({ $size })…
+notify-text-receiving-no-name = Başka bir bilgisayardan uzun metin alınıyor ({ $size })…
+notify-text-ready = Uzun metin ulaştı. Artık yapıştırabilirsiniz.
+
 ## Other
 
 notify-peer-unsupported = “{ $name }” bilgisayarı henüz dosya aktarımını desteklemiyor. Klavye, fare ve metin panosu çalışmaya devam ediyor.

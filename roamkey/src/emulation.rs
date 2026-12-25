@@ -18,9 +18,9 @@ use input_event::{
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::IncomingPeerConfig;
 use roamkey_proto::{
-    CAP_GRID_V1, CAP_RELIABLE_INPUT_V1, CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload,
-    HandoverWarpStatus, HostInputState, InputFrame, LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position,
-    ProtoEvent, encode_clipboard_event,
+    CAP_GRID_V1, CAP_LARGE_TEXT_V1, CAP_RELIABLE_INPUT_V1, CAP_TRANSACTIONAL_HANDOVER,
+    ClipboardPayload, HandoverWarpStatus, HostInputState, InputFrame, LEAVE_HANDOVER,
+    LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -46,7 +46,7 @@ fn to_pp(peer: &IncomingPeerConfig) -> ReceivePostProcessing {
 /// follows its `clipboard_send`, file offers and pulls its `file_send`.
 pub(crate) fn incoming_may_send(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
     match content {
-        ClipboardPayload::Text(_) => peer.clipboard_send,
+        ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => peer.clipboard_send,
         ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_send,
     }
 }
@@ -55,7 +55,7 @@ pub(crate) fn incoming_may_send(peer: &IncomingPeerConfig, content: &ClipboardPa
 /// text follows its `clipboard_receive`, files its `file_receive`.
 pub(crate) fn incoming_may_receive(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
     match content {
-        ClipboardPayload::Text(_) => peer.clipboard_receive,
+        ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => peer.clipboard_receive,
         ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_receive,
     }
 }
@@ -82,6 +82,33 @@ fn reverse_clipboard_targets(
         .map(|(addr, _)| *addr)
         .collect();
     targets.sort();
+    targets
+}
+
+/// Peers an announcement of long text goes to.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct LongTextTargets<T> {
+    pub(crate) capable: Vec<T>,
+    /// Said in their Hello that they don't know such announcements.
+    pub(crate) outdated: Vec<T>,
+}
+
+/// Sort `peers` by the capabilities from their Hello. A peer whose Hello has
+/// not arrived yet (`None`) gets nothing, but isn't outdated either.
+pub(crate) fn long_text_targets<T>(
+    peers: impl IntoIterator<Item = (T, Option<u32>)>,
+) -> LongTextTargets<T> {
+    let mut targets = LongTextTargets {
+        capable: Vec::new(),
+        outdated: Vec::new(),
+    };
+    for (peer, capabilities) in peers {
+        match capabilities {
+            Some(c) if c & CAP_LARGE_TEXT_V1 != 0 => targets.capable.push(peer),
+            Some(_) => targets.outdated.push(peer),
+            None => {}
+        }
+    }
     targets
 }
 
@@ -623,8 +650,17 @@ pub(crate) enum EmulationEvent {
     /// been forwarded through an intermediate hop.
     ClipboardReceived {
         addr: SocketAddr,
+        /// Certificate of the peer at `addr`.
+        peer: String,
         from_fingerprint: String,
         content: ClipboardPayload,
+    },
+    /// The text `offer_id` was not announced to the peer at `addr`, which
+    /// should have got it: its version only takes short text.
+    TextPeerOutdated {
+        addr: SocketAddr,
+        fingerprint: String,
+        offer_id: u64,
     },
 }
 
@@ -2058,15 +2094,12 @@ impl ListenTask {
                                 log::debug!("ignoring file pull from incoming peer {addr}");
                             }
                             ProtoEvent::Clipboard { from_fingerprint, content } => {
-                                let receive_ok = self.addr_to_fingerprint
-                                    .get(&addr)
-                                    .and_then(|fp| self.incoming_peers.get(fp))
-                                    .is_some_and(|peer| incoming_may_receive(peer, &content));
-                                if !receive_ok {
-                                    log::debug!(
-                                        "dropping clipboard frame from {addr}: receive gate for this content disabled or unauthorized peer"
-                                    );
-                                } else {
+                                let peer = self.addr_to_fingerprint.get(&addr).filter(|fp| {
+                                    self.incoming_peers
+                                        .get(*fp)
+                                        .is_some_and(|peer| incoming_may_receive(peer, &content))
+                                });
+                                if let Some(peer) = peer {
                                     // Service writes the local clipboard
                                     // (independently of input emulation,
                                     // which may be unavailable without
@@ -2076,9 +2109,14 @@ impl ListenTask {
                                     // (originator, content) gate.
                                     self.event_tx.send(EmulationEvent::ClipboardReceived {
                                         addr,
+                                        peer: peer.clone(),
                                         from_fingerprint,
                                         content,
                                     }).expect("channel closed");
+                                } else {
+                                    log::debug!(
+                                        "dropping clipboard frame from {addr}: receive gate for this content disabled or unauthorized peer"
+                                    );
                                 }
                             }
                             ProtoEvent::HostInputState { state, generation } => {
@@ -2392,12 +2430,30 @@ impl ListenTask {
                         }
                     }
                     EmulationRequest::SendClipboard { from_fingerprint, content, exclude_ips } => {
-                        let targets = reverse_clipboard_targets(
+                        let mut targets = reverse_clipboard_targets(
                             &self.addr_to_fingerprint,
                             &self.incoming_peers,
                             &exclude_ips,
                             &content,
                         );
+                        if let ClipboardPayload::TextOffer(offer) = &content {
+                            let sorted = long_text_targets(targets.into_iter().map(|addr| {
+                                let session = self.listener.current_session(addr);
+                                let capabilities =
+                                    session.and_then(|s| peer_capabilities.get(&(addr, s)));
+                                (addr, capabilities.copied())
+                            }));
+                            for addr in sorted.outdated {
+                                if let Some(fingerprint) = self.addr_to_fingerprint.get(&addr) {
+                                    self.event_tx.send(EmulationEvent::TextPeerOutdated {
+                                        addr,
+                                        fingerprint: fingerprint.clone(),
+                                        offer_id: offer.id,
+                                    }).expect("channel closed");
+                                }
+                            }
+                            targets = sorted.capable;
+                        }
                         let event = ProtoEvent::Clipboard { from_fingerprint, content };
                         // Check the wire size once rather than having
                         // every per-peer reply reject it.
@@ -3615,6 +3671,15 @@ mod reverse_clipboard_tests {
         })
     }
 
+    fn long_text() -> ClipboardPayload {
+        ClipboardPayload::TextOffer(roamkey_proto::TextOffer {
+            id: 1,
+            bytes: 5000,
+            sha256: [0; 32],
+            age_ms: 0,
+        })
+    }
+
     fn gates(clipboard: bool, files: bool) -> IncomingPeerConfig {
         IncomingPeerConfig {
             clipboard_send: clipboard,
@@ -3638,14 +3703,29 @@ mod reverse_clipboard_tests {
             ("fp-files".to_owned(), gates(false, true)),
         ]);
         let none = HashSet::new();
-        assert_eq!(
-            reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &text()),
-            vec![text_only]
-        );
+        for text in [text(), long_text()] {
+            assert_eq!(
+                reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &text),
+                vec![text_only]
+            );
+        }
         assert_eq!(
             reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &offer()),
             vec![files_only]
         );
+    }
+
+    #[test]
+    fn long_text_needs_a_peer_that_announced_support() {
+        let older = roamkey_proto::PROTOCOL_CAPABILITIES & !CAP_LARGE_TEXT_V1;
+        let targets = long_text_targets([
+            ("current", Some(roamkey_proto::PROTOCOL_CAPABILITIES)),
+            ("older", Some(older)),
+            ("oldest", Some(0)),
+            ("no Hello yet", None),
+        ]);
+        assert_eq!(targets.capable, ["current"]);
+        assert_eq!(targets.outdated, ["older", "oldest"]);
     }
 
     #[test]
@@ -3667,6 +3747,11 @@ mod reverse_clipboard_tests {
         assert!(incoming_may_receive(&text_only, &text()));
         assert!(!incoming_may_send(&text_only, &offer()));
         assert!(!incoming_may_receive(&text_only, &offer()));
+        // Long text goes with text, although it travels like files.
+        assert!(incoming_may_send(&text_only, &long_text()));
+        assert!(incoming_may_receive(&text_only, &long_text()));
+        assert!(!incoming_may_send(&files_only, &long_text()));
+        assert!(!incoming_may_receive(&files_only, &long_text()));
         // Send and receive are separate: send-only files.
         let send_only = IncomingPeerConfig {
             file_send: true,
