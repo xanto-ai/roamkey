@@ -159,12 +159,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # A server that repeats the token in its error message.
             return self.answer(500 if token == TOKEN else 401, f"refused {token}".encode())
         reply = lambda value, status=200: self.answer(status, json.dumps(value).encode())
-        path = url.path[len("/api/repos/example/mirror/releases"):]
         page = lambda items: items[(int(fields["page"]) - 1) * int(fields["per_page"]):][:int(fields["per_page"])]
+        if not url.path.startswith("/api/repos/example/mirror"):
+            return self.answer(404, b'{"message":"Not Found Project"}')
+        if url.path == "/api/repos/example/mirror":
+            return reply({"full_name": "example/mirror"})
+        if url.path == "/api/repos/example/mirror/tags":
+            return reply(page([{"name": tag} for tag in self.server.gitee_tags]))
+        path = url.path[len("/api/repos/example/mirror/releases"):]
         if path == "" and method == "GET":
             return reply(page([{"id": id, "tag_name": tag} for id, (tag, _) in gitee.items()]))
         if path == "":
             assert fields["target_commitish"] == "main" and fields["name"] and fields["body"]
+            assert fields["tag_name"] in self.server.gitee_tags, "Gitee would make this tag from its branch"
             gitee[len(gitee) + 1] = (fields["tag_name"], [])
             return reply({"id": len(gitee)}, 201)
         match = re.fullmatch(r"/(\d+)/attach_files(?:/(\d+))?", path)
@@ -209,7 +216,7 @@ class ReleaseUpdateTest(unittest.TestCase):
         context.load_cert_chain(self.shared / "server.pem", self.shared / "server.key")
         self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
         self.server.root, self.server.faults, self.server.requests = self.root, {}, []
-        self.server.gitee, self.server.api_calls = {}, []
+        self.server.gitee, self.server.gitee_tags, self.server.api_calls = {}, [], []
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -245,11 +252,11 @@ class ReleaseUpdateTest(unittest.TestCase):
         (self.root / "keys.rs").write_text(f"const RELEASE_KEYS: &[&str] = &[\n{lines}];\n")
 
     def write_channels(self, **gitee):
-        """The real file, with addresses on this computer."""
+        """The real file, with addresses on this computer, and Gitee only when a test wants it."""
         content = json.loads(CHANNELS.read_text())
         content["channels"][0].update(repo="example/roamkey", url=self.address + "/github/v{version}/{file}")
         content["channels"][1].update({"api": self.address + "/api", "url": self.address + "/gitee/v{version}/{file}",
-                                       **gitee})
+                                       "enabled": False, "repo": "", **gitee})
         content["feed"][0].update(repo="example/roamkey", url=f"{self.address}/github/update-feed/{FEED}")
         content["feed"][1]["url"] = f"{self.address}/site/{FEED}"
         (self.root / "channels.json").write_text(json.dumps(content))
@@ -274,10 +281,12 @@ class ReleaseUpdateTest(unittest.TestCase):
         for name in (MACOS, WINDOWS):
             (self.root / "packages" / name.format(version)).write_text(f"{name} {version} {content}")
 
-    def publish(self, version, *args, ok=True, key="main.key", wait="0"):
+    def publish(self, version, *args, ok=True, key="main.key", wait="0", gitee_tag=True):
         if not (self.root / "packages" / MACOS.format(version)).exists():
             self.package(version)
         (self.root / "github" / f"v{version}").mkdir(exist_ok=True)
+        if gitee_tag and f"v{version}" not in self.server.gitee_tags:
+            self.server.gitee_tags.append(f"v{version}")
         return self.run_script("publish", *self.input(version), "--key-file", self.root / key, "--wait", wait, *args,
                                ok=ok)
 
@@ -594,9 +603,21 @@ class ReleaseUpdateTest(unittest.TestCase):
         self.write_channels(enabled=True, repo="example/mirror")
         self.assertIn("RELEASE_GITEE_TOKEN is not set", self.publish("1.0.0", "--first", ok=False))
         self.enable_gitee()
+        self.write_channels(enabled=True, repo="example/other")
+        self.assertIn("has no repository example/other", self.publish("1.0.0", "--first", ok=False))
+        self.assertIn("has no repository example/other", self.run_script("gitee-prune", "--keep", "1", ok=False))
+        self.enable_gitee()
         self.server.gitee[1] = ("v0.9.0", [{"id": 1, "name": MACOS.format("0.9.0"), "size": 999_999_990}])
         self.assertIn("Free space with `gitee-prune`", self.publish("1.0.0", "--first", ok=False))
         self.assertEqual(self.changes(), [])
+
+    def test_gitee_needs_the_tag_before_anything_is_uploaded(self):
+        self.enable_gitee()
+        self.server.gitee_tags += [f"v0.0.{i}" for i in range(100)]
+        output = self.publish("1.0.0", "--first", gitee_tag=False, ok=False)
+        self.assertIn("example/mirror has no tag v1.0.0 on Gitee; push the source", output)
+        self.assertEqual((self.changes(), self.server.gitee), ([], {}))
+        self.publish("1.0.0", "--first")
 
     def test_a_folder_as_second_download_point(self):
         content = self.write_channels()

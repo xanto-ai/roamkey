@@ -106,7 +106,7 @@
 ## U11 发版脚本（`scripts/release-update.py`）
 
 - `keygen`、`publish`、`withdraw`、`verify` 四个子命令。下载点写在 `scripts/packaging/update-channels.json`，每个有 `enabled`，加入或停用 Gitee 只改这份文件。
-- `publish`：检查安装包 → 上传到每个启用的下载点 → 从公开地址重新下载并比较 SHA-256 → 全部一致才生成、签名并替换新版信息 → 再取回来验签。任何一步不符即停，此前的新版信息不变。
+- `publish`：检查安装包 → 上传到每个启用的下载点 → 从公开地址重新下载并比较 SHA-256 → 全部一致才生成、签名并替换新版信息 → 再取回来验签。任何一步不符即停，此前的新版信息不变。启用 Gitee 时，Gitee 上没有这个仓库或这个版本的标签就在上传前停下。
 - 签名由 `roamkey/examples/update_feed.rs` 完成，私钥从 macOS 钥匙串经标准输入传入，不出现在参数和文件里。
 
 ## U12 文字与界面

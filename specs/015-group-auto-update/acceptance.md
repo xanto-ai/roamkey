@@ -7,7 +7,8 @@
 - 查新版、核对签名、下载、安装替换、出错换回旧版、整组协调、界面、18 种语言的文字、发版脚本都已实现。
 - 本机用两台互相隔离的漫键真实演练了 11 个场景：真的下载、真的替换程序、真的重新打开，11 个场景全部通过，没有遗留进程或挂载。
 - 格式检查、全工作区静态检查、全工作区测试在最终代码上通过（第 2 节）。
-- **没有验收的**：Windows 真机、两台真实电脑、正式签名的安装包、升级后系统权限是否保留、真实的 GitHub / roamkey.ai / Gitee、国内直连速度。逐项见第 6 节。
+- **没有验收的**：Windows 真机、两台真实电脑、正式签名的安装包、升级后系统权限是否保留、在真实的 GitHub / roamkey.ai 上发布新版信息、国内直连速度。逐项见第 6 节。
+- Gitee 下载点当天稍后已接通并对真实的 Gitee 验收，见第 8 节。第 2、3 节是接通之前的结果。
 - 现在的代码里没有正式公钥，所以按它构建的漫键不会查新版；正式打包脚本会拒绝打包，直到用户参与生成密钥。
 
 ## 2. 质量检查
@@ -106,12 +107,12 @@
 | US4-2 | `updater::a_manual_check_has_one_of_three_results`；自检 `settings: …` | 通过 | — |
 | US4-3 | `updater::each_version_is_notified_of_once_unless_seen_or_skipped`；`model::a_skipped_version_shows_only_when_asked_for`；`config::the_skipped_version_is_kept_and_removed_again` | 通过 | — |
 | US4-4 | 同上；演练 `cancel` 每台各一次 | 通过（部分） | 真实的系统通知、长时间运行 |
-| US5-1 | `release`：`test_first_release`、`test_a_cache_that_keeps_the_old_file` | 通过（部分） | 真实的 GitHub、roamkey.ai |
+| US5-1 | `release`：`test_first_release`、`test_a_cache_that_keeps_the_old_file`；第 8 节的真实上传与核对 | 通过（部分） | 在真实的 GitHub、roamkey.ai 上发布新版信息 |
 | US5-2 | `release`：`test_different_content_at_one_point_stops`、`test_failed_upload`、`test_a_missing_download_is_named` | 通过（部分） | 同上 |
 | US5-3 | `release`：`test_withdraw`；`fetch::a_source_that_lags_behind_does_not_bring_a_withdrawn_version_back`；`local` 同 US3-2 | 通过（部分） | 同上 |
 | US5-4 | `release`：`test_first_release`、`test_one_release_without_gitee` | 通过（部分） | 真实的 GitHub、roamkey.ai |
-| US6-1 | `fetch::the_fastest_address_is_used`、`slow_addresses_are_ordered_by_what_they_sent` | 通过（部分） | Gitee 没有账号，只用本机假服务器 |
-| US6-2 | `fetch::a_broken_download_goes_on_where_it_stopped`、`a_stalled_address_is_replaced` | 通过（部分） | 同上 |
+| US6-1 | `fetch::the_fastest_address_is_used`、`slow_addresses_are_ordered_by_what_they_sent`；第 8 节的真实下载 | 通过（部分） | 国内直连；真实下载没有记录选了哪一个 |
+| US6-2 | `fetch::a_broken_download_goes_on_where_it_stopped`、`a_stalled_address_is_replaced`；第 8 节的真实下载 | 通过（部分） | 真实地址只试过一开始就不可用，没有试过下载中途断开 |
 | US6-3 | `fetch::the_first_genuine_information_counts`、`a_slow_source_does_not_hold_up_a_fast_one` | 通过（部分） | 真实屏蔽 GitHub |
 | US6-4 | 查新版的地址写死为 GitHub 和 roamkey.ai 两处（`keys.rs` 的 `SOURCES`），`release` 的 `test_configuration_matches_the_app` 核对两边一致 | 通过 | — |
 
@@ -124,7 +125,7 @@
 | SC-003 | 三类都有测试，安装次数为 0 |
 | SC-004 | 做过的失败测试之后都仍能运行、仍能连接。一个例外：macOS 上替换后 40 秒内断电，而新版又恰好打不开，没有程序再来换回旧版，需要重新安装 |
 | SC-005 | 见 US4-1 |
-| SC-006 | Gitee 部分未验收；屏蔽 GitHub 只用假服务器验证 |
+| SC-006 | 下载这一步：两个真实地址中任意一个返回“找不到”时，都能从另一个下完。没有真的屏蔽网站，也没有跑完整升级 |
 | SC-007 | 18 种语言各 82 条，自动检查没有缺失和残留英文；没有请母语者看过 |
 
 ### 逐条需求
@@ -146,9 +147,9 @@
 | FR-019、FR-020、FR-021、FR-022 | US3-1、US3-2、US3-3。Windows 没有运行过 |
 | FR-023、FR-024、FR-025 | US3-4、US1-3，演练 `update`。Windows 和开机启动没有验证 |
 | FR-026 | `release` 用临时密钥测了主密钥、备用密钥和换钥；正式密钥还没有生成 |
-| FR-027、FR-028、FR-029、FR-031 | US5-1 至 US5-4、US6-1、US6-2，都只对假服务器 |
+| FR-027、FR-028、FR-029、FR-031 | US5-1 至 US5-4、US6-1、US6-2。安装包部分对真实的 GitHub 和 Gitee 做过（第 8 节），新版信息只对假服务器 |
 | FR-030 | `feed::` 的测试拒绝非 https 地址 |
-| FR-032 | `RELEASING.md` 的 Gitee 一节；`release` 的清理测试 |
+| FR-032 | `RELEASING.md` 的 Gitee 一节；`release` 的清理测试；第 8 节的真实清理 |
 | FR-033 | macOS 通过演练；**Windows 没有验收**；Linux 只有自动测试 |
 | FR-034 | 界面文字和仓库内文档已完成；**官网没有改**，见第 6 节 |
 
@@ -159,8 +160,8 @@
 | Windows 上的解包、签名核对、替换、恢复、开始菜单与卸载信息 | 没有接触 Windows 真机；代码只通过了编译检查，安装脚本能编译 | 一台 Windows 电脑和两个测试安装包 |
 | 正式签名的两个版本之间升级；升级后“辅助功能”等权限是否保留；系统的“App 管理”保护会不会拦 | 不能用正式证书签测试包，也没有正式密钥 | 首次发版前，用正式流程打两个测试版 |
 | 两台真实电脑一起升级，包括 Mac 主控加 Windows 被控 | 同上 | 同上 |
-| 真实的 GitHub、roamkey.ai、公司代理 | 本次不发布 | 首次发布时按 `RELEASING.md` 核对 |
-| Gitee 的上传与下载、国内直连速度 | 没有账号和仓库；本机走代理，测不准 | 用户注册账号；一台不走代理的国内电脑 |
+| 在真实的 GitHub、roamkey.ai 上发布新版信息；公司代理 | 本次不发布 | 首次发布时按 `RELEASING.md` 核对 |
+| 国内直连 Gitee 和 GitHub 的速度 | 本机走代理，测不准 | 一台不走代理的国内电脑 |
 | 锁屏时升级、睡眠唤醒、真实断电 | 会影响用户正在用的电脑 | 测试机 |
 | 官网文案（FR-034）：“不会自动更新”“只在局域网里工作”、隐私说明 | 按需求随新版一起上线，本次不改官网；要改的位置列在交接说明的“上线步骤” | 发布第一个带升级功能的版本时 |
 | 系统读屏软件、Windows 与 Linux 上的界面 | 没有环境 | 对应系统的电脑 |
@@ -175,3 +176,37 @@
 - **第二轮：剩一处。** US2-7 引用的截图应为 `update-host-many`，已改；两条关于交接说明的建议也已处理。确认数字与日志一致、代码改动正确。
 - **第三轮：确认。** 提交后的复跑结果与日志一致，提交里没有别的任务的改动，没有必须改的。
 - **范围**：可以按“代码完成、尚未发布、部分没有验收”交付，不能称为整个功能验收完成。Windows 的安装代码、`install.rs` 和发版脚本，复核时只读了主要部分。
+
+## 8. 接通 Gitee
+
+用户提供账号和访问令牌之后做的，2026-12-25。原始输出在本机 `target/rk015-evidence/gitee/`（不进 git），不含任何凭据。
+
+| 事项 | 实测结果 | 输出 |
+| --- | --- | --- |
+| 公开仓库 `https://gitee.com/xanto-ai/roamkey` | 建立后直接是公开状态，没有看到审核或实名的要求（没有保留输出）；不登录能打开网页、读接口、取源码。`main`、`v0.19.0`、`v0.19.2` 的提交号与 GitHub 公开版一致，只推送了 GitHub 上已公开的内容。议题、百科、评论、合并请求已关闭。Gitee 识别出的许可证是 GPL-3.0。发布页用浏览器不登录能打开，列出两个安装包 | `repository.log`、`behaviour.log`、`source-push-dry-run.log` |
+| 上传 0.19.2 | 用发版脚本的完整流程：GitHub 只允许读，新版信息放在本机的替身地址，用临时密钥。两个安装包上传后从公开地址重新下载核对一致；再跑一次不重复上传。上传时脚本还没有下面两项新检查；加上之后用最终的脚本又跑了一次，已有的文件照样核对通过 | `publish*.log`、`final-script.log` |
+| 与 GitHub 逐个比较 | 不登录、不经过脚本，从两边各下载一次，逐字节相同，也与 GitHub 公布的大小和 SHA-256 一致（见下表） | `compare.log` |
+| 容量统计、分页、出错提示 | 容量与实际一致（38622345 字节）；标签、发布页、附件每页一条都能逐页读完；令牌不对、没有该仓库、没有该标签都会停下并说明，输出里没有令牌 | `scratch-repository.log`、`behaviour.log`、`final-script.log` |
+| 清理 | 临时私有仓库里 3 个版本：删掉两个旧版的安装包，留下仍在提供的 0.19.2 和不是安装包的附件；有一处新版信息读不到时一个也不删。临时仓库已删除 | `prune.log` |
+| 正式仓库的清理保护 | 现在两处都还没有新版信息，脚本停下，什么也没删 | `prune-real-configuration.log`、`final-script.log` |
+| 漫键的下载代码 | 验签后下载。每个安装包各 4 种情况都成功：只用 Gitee、两个都用、GitHub 找不到、Gitee 找不到。另把应有的校验值改掉，结果是拒绝并且不留文件。耗时 9 至 13 秒，有一次从 GitHub 用了 57 秒 | `app-download.log` |
+| 发版脚本的测试 | 34 项通过（增加 1 项，扩充 1 项） | `release-update-tests.log` |
+
+| 文件 | 字节 | SHA-256 |
+| --- | --- | --- |
+| `RoamKey-0.19.2-macos-arm64.dmg` | 18672905 | `f304ff60d31a9b247cf70f27966a3ef1f875cc8adda936d3ef6d25e92eeffb56` |
+| `RoamKey-0.19.2-windows-x64-setup.exe` | 19949440 | `de987427ab69376ddbc234da9627055ff50d53ee01403aee328b5b3df13f0aef` |
+
+与假服务器不同的地方：
+
+- **没有标签时**，Gitee 会按请求里写的分支自己建标签。这是从报错推断的：临时仓库里没有那个分支，它报“创建标签失败”；没有试过真的建出来。如果源码还没同步，标签就可能指向旧代码。已改成上传前检查，没有标签就停下，并补了测试。
+- **没有该仓库时**，读取得到的是空结果，原来会误报成“没有标签”，清理则什么也不做就正常结束。已改成先确认仓库存在，并补了测试。
+- **同名附件可以重复上传**。脚本只传缺少的，不受影响。
+- **不支持断点续传**：要求从中间开始时仍返回整个文件。输出见 `behaviour.log`。漫键已有对应处理和测试（`fetch::servers_without_ranges_send_everything_again`），程序没有改。
+
+过程中的一次失误：第一次建临时仓库时弄反了公开与私有的参数，它公开了几分钟（没有保留准确时间），里面只有 Gitee 自动生成的说明文件，发现后立即删除，重建为私有。
+
+只读复核（与第 7 节是同一名子代理，没有参与开发，也没有自己跑测试）：
+
+- **第一轮：修改后通过。** 指出 4 处：V26、V27 的状态说过头；“仓库不存在会停下”与日志不符、分页依据不足；发版说明的同步命令在这台 Mac 上会经过第三方代理；交接说明的步骤对不上。都已改，其中一处改了脚本并补了测试。
+- **第二轮：确认**，没有必须改的。它不登录核对了 Gitee 的公开状态和提交号；凭据比对和钥匙串检查由主 Agent 完成，它没有独立验证。

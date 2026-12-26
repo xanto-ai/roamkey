@@ -979,8 +979,8 @@ network. For updates RoamKey uses the internet:
 - Looking for a new version asks `github.com` and `roamkey.ai` for one small file. The
   request says "RoamKey" and nothing about you: no computer name, no version, no
   identifier. Like any web server, both see the network address the request comes from.
-- Clicking the update downloads the installer from an address named in that file. Today
-  that is GitHub; more download sites may be added, and RoamKey then uses the fastest.
+- Clicking the update downloads the installer from an address named in that file: GitHub
+  or `gitee.com`, whichever is faster. Other download sites may be added.
 - The proxy set in the system is used, if there is one.
 
 Turn the daily check off with **Check for new versions automatically** in Settings, or

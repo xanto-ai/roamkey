@@ -429,6 +429,8 @@ class GiteeChannel(Channel):
             raise Stop("the Gitee repository is not set; fill in `repo` in update-channels.json")
         if not self.token:
             raise Stop("RELEASE_GITEE_TOKEN is not set; Gitee needs a personal access token")
+        if self.call("GET", "") is None:
+            raise Stop(f"Gitee has no repository {self.repo}; check `repo` in update-channels.json")
 
     def call(self, method, path, fields=None, file=None):
         """One API request; returns the decoded answer, None for “not found”."""
@@ -485,6 +487,9 @@ class GiteeChannel(Channel):
         for tag, _, files in self.stock():
             if tag == f"v{version}":
                 return {file["name"] for file in files}
+        # Gitee would make a missing tag itself, from whatever its branch has.
+        if not any(tag["name"] == f"v{version}" for tag in self.pages("/tags")):
+            raise Stop(f"{self.repo} has no tag v{version} on Gitee; push the source and the tag there first")
         return None
 
     def room(self, paths):

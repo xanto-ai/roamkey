@@ -16,7 +16,8 @@ path with [release-plz](https://release-plz.dev) further down is switched off.
 3. Install them and check that RoamKey starts.
 4. Push the commit to `main`, tag it `vX.Y.Z`, and create a GitHub Release for the
    tag with both installers and a `SHA256SUMS.txt`. The tag has to contain exactly
-   the source the installers were built from.
+   the source the installers were built from. Then
+   [bring the same source to Gitee](#gitee-as-a-second-download-point).
 5. Offer the version to installed copies as described in
    [Publishing the update information](#publishing-the-update-information). Until
    then nobody is told about it by the app.
@@ -185,17 +186,42 @@ offer wrong information to someone who can also change one of the two places.
 ### Gitee as a second download point
 
 Download points are listed in `scripts/packaging/update-channels.json`; the app
-needs no change when they do. GitHub has to be the first. To add Gitee:
+needs no change when they do. GitHub has to be the first. The second is
+<https://gitee.com/xanto-ai/roamkey>, a copy of the public source with the same
+installers. For every version, before `publish`:
 
-1. Create a public repository on Gitee with at least one commit, and a personal
-   access token that may write to it.
-2. In `update-channels.json`, set `repo` of `gitee` to `owner/name`, `branch` to
-   its default branch, and `enabled` to `true`.
-3. Set `RELEASE_GITEE_TOKEN` and publish as usual. To add Gitee to a version that
-   is already offered, publish that version again with the same files and notes.
+1. Bring the source and the tag from GitHub to Gitee. Always start from a fresh
+   copy of the public repository, so that nothing else can get there:
 
-The Gitee part was tested against a stand-in, not yet against Gitee itself. If
-something there differs, `publish` stops before the update information changes.
+   ```sh
+   copy=$(mktemp -d)
+   git clone --bare https://github.com/xanto-ai/roamkey.git "$copy"
+   git -C "$copy" rev-parse main 'vX.Y.Z^{commit}'
+   gh api repos/xanto-ai/roamkey/commits/main --jq .sha
+   gh api repos/xanto-ai/roamkey/commits/vX.Y.Z --jq .sha
+   ```
+
+   The first two numbers have to be the same as the last two. If they are not,
+   the copy did not come from GitHub itself, for example because a git setting
+   sends `https://github.com/` through a mirror; do not push it. Otherwise:
+
+   ```sh
+   git -C "$copy" push https://gitee.com/xanto-ai/roamkey.git main vX.Y.Z
+   ```
+
+   `publish` stops if Gitee does not have the tag, because Gitee could otherwise
+   create it from an older `main`. It does not check which commit the tag has.
+2. Set `RELEASE_GITEE_TOKEN` to a personal access token of Gitee with the
+   permission `projects`. `publish` then creates the release on Gitee, uploads
+   the installers and compares them like those on GitHub.
+
+To add Gitee to a version that is already offered, publish that version again
+with the same files and notes. To use another repository, change `repo` and
+`branch` (its default branch) of `gitee` in `update-channels.json`.
+
+Uploading, comparing and `gitee-prune` were tried with Gitee itself on
+2026-12-25. Its file server ignores requests for a part of a file, so a download
+that breaks off there starts again from the beginning; RoamKey handles that.
 
 To stop using Gitee, set `enabled` to `false`, keep `repo`, and publish the
 newest version again. Its addresses disappear from the information. If only one

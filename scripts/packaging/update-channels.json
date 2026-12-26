@@ -11,8 +11,8 @@
     {
       "name": "gitee",
       "type": "gitee",
-      "enabled": false,
-      "repo": "",
+      "enabled": true,
+      "repo": "xanto-ai/roamkey",
       "branch": "main",
       "api": "https://gitee.com/api/v5",
       "url": "https://gitee.com/{repo}/releases/download/v{version}/{file}"
