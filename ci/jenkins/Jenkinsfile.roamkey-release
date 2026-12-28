@@ -64,6 +64,8 @@ pipeline {
             exit 1
           fi
           export PKG_CONFIG="$pkg_config"
+          export TMPDIR="$PWD/.tmp"
+          mkdir -p "$TMPDIR"
           actual="$(git rev-parse HEAD)"
           test "$actual" = "$SOURCE_COMMIT"
           cargo fmt --all -- --check
@@ -106,6 +108,8 @@ pipeline {
               exit 1
             fi
             export PKG_CONFIG="$pkg_config"
+            export TMPDIR="$PWD/.tmp"
+            mkdir -p "$TMPDIR"
             profile="roamkey-jenkins-notary"
             cleanup() {
               security delete-generic-password -s "com.apple.gke.notary.tool" -a "$profile" >/dev/null 2>&1 || true
