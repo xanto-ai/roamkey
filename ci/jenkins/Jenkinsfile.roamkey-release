@@ -26,6 +26,17 @@ pipeline {
         ])
         sh '''
           set -euo pipefail
+          pkg_config="$(command -v pkg-config || true)"
+          if [ -z "$pkg_config" ]; then
+            for candidate in /opt/homebrew/opt/pkgconf/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config; do
+              if [ -x "$candidate" ]; then pkg_config="$candidate"; break; fi
+            done
+          fi
+          if [ -z "$pkg_config" ]; then
+            echo "pkg-config/pkgconf is required on the macOS packaging node" >&2
+            exit 1
+          fi
+          export PKG_CONFIG="$pkg_config"
           actual="$(git rev-parse HEAD)"
           test "$actual" = "$SOURCE_COMMIT"
           cargo fmt --all -- --check
@@ -39,6 +50,17 @@ pipeline {
         ]) {
           sh '''
             set -euo pipefail
+            pkg_config="$(command -v pkg-config || true)"
+            if [ -z "$pkg_config" ]; then
+              for candidate in /opt/homebrew/opt/pkgconf/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config; do
+                if [ -x "$candidate" ]; then pkg_config="$candidate"; break; fi
+              done
+            fi
+            if [ -z "$pkg_config" ]; then
+              echo "pkg-config/pkgconf is required on the macOS packaging node" >&2
+              exit 1
+            fi
+            export PKG_CONFIG="$pkg_config"
             profile="roamkey-jenkins-notary"
             cleanup() {
               security delete-generic-password -s "com.apple.gke.notary.tool" -a "$profile" >/dev/null 2>&1 || true
