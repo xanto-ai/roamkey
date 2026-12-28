@@ -119,14 +119,10 @@ pipeline {
             export PKG_CONFIG="$pkg_config"
             export TMPDIR="$ROAMKEY_JENKINS_TMPDIR"
             mkdir -p "$TMPDIR"
-            profile="roamkey-jenkins-notary"
-            cleanup() {
-              security delete-generic-password -s "com.apple.gke.notary.tool" -a "$profile" >/dev/null 2>&1 || true
-            }
-            trap cleanup EXIT
-            xcrun notarytool store-credentials "$profile" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" >/dev/null
             export RELEASE_MAC_CODESIGN_IDENTITY="Developer ID Application: Nanjing Xiaolian Technology Co., Ltd. (K3JMLZ72QT)"
-            export RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE="$profile"
+            export RELEASE_MAC_NOTARY_APPLE_ID="$APPLE_ID"
+            export RELEASE_MAC_NOTARY_TEAM_ID="$APPLE_TEAM_ID"
+            export RELEASE_MAC_NOTARY_PASSWORD="$APPLE_PASSWORD"
             if ! command -v cargo-bundle >/dev/null 2>&1; then
               cargo install cargo-bundle --version 0.11.0 --locked
             fi

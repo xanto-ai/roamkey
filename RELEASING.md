@@ -309,7 +309,8 @@ Credentials come from the environment and stay out of the repository:
 | Variable | Purpose |
 | --- | --- |
 | `RELEASE_MAC_CODESIGN_IDENTITY` | Developer ID Application identity in the login keychain. |
-| `RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE` | Profile saved with `xcrun notarytool store-credentials`. |
+| `RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE` | Optional profile saved with `xcrun notarytool store-credentials`. |
+| `RELEASE_MAC_NOTARY_APPLE_ID`, `RELEASE_MAC_NOTARY_TEAM_ID`, `RELEASE_MAC_NOTARY_PASSWORD` | Alternative direct credentials for `xcrun notarytool`. Set all three instead of the keychain profile. |
 | `RELEASE_WIN_SIGN_COMMAND` | Command that signs the file given as its last argument in place. |
 
 Without them the packages are ad-hoc signed (macOS) or unsigned (Windows)

@@ -7,6 +7,9 @@
 # Without them the app gets an ad-hoc signature, good for local testing only.
 #   RELEASE_MAC_CODESIGN_IDENTITY         "Developer ID Application: ..." or its SHA-1
 #   RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE   profile saved by `notarytool store-credentials`
+#   RELEASE_MAC_NOTARY_APPLE_ID           Apple ID used for direct notarization
+#   RELEASE_MAC_NOTARY_TEAM_ID            Apple Developer team ID for direct notarization
+#   RELEASE_MAC_NOTARY_PASSWORD           app-specific password for direct notarization
 #
 # Needs: brew install gtk4 libadwaita imagemagick librsvg create-dmg
 #        cargo install cargo-bundle
@@ -16,7 +19,18 @@ cd "$(dirname "$0")/.."
 
 IDENTITY="${RELEASE_MAC_CODESIGN_IDENTITY:-}"
 PROFILE="${RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE:-}"
-if [[ -n "$IDENTITY" && -z "$PROFILE" ]] || [[ -z "$IDENTITY" && -n "$PROFILE" ]]; then
+APPLE_ID="${RELEASE_MAC_NOTARY_APPLE_ID:-}"
+TEAM_ID="${RELEASE_MAC_NOTARY_TEAM_ID:-}"
+APPLE_PASSWORD="${RELEASE_MAC_NOTARY_PASSWORD:-}"
+DIRECT_NOTARY=false
+if [[ -n "$APPLE_ID" || -n "$TEAM_ID" || -n "$APPLE_PASSWORD" ]]; then
+    if [[ -n "$PROFILE" || -z "$APPLE_ID" || -z "$TEAM_ID" || -z "$APPLE_PASSWORD" ]]; then
+        echo "error: set RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE or all RELEASE_MAC_NOTARY_* direct credentials" >&2
+        exit 2
+    fi
+    DIRECT_NOTARY=true
+fi
+if [[ -n "$IDENTITY" && -z "$PROFILE" && "$DIRECT_NOTARY" != true ]] || [[ -z "$IDENTITY" && ( -n "$PROFILE" || "$DIRECT_NOTARY" == true ) ]]; then
     echo "error: set both RELEASE_MAC_* variables, or neither" >&2
     exit 2
 fi
@@ -116,10 +130,16 @@ codesign --verify --deep --strict "$APP"
 
 notarize() {
     local result
-    result="$(xcrun notarytool submit "$1" --keychain-profile "$PROFILE" --wait --timeout 60m --output-format json)" || true
+    local -a auth_args
+    if [[ "$DIRECT_NOTARY" == true ]]; then
+        auth_args=(--apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APPLE_PASSWORD")
+    else
+        auth_args=(--keychain-profile "$PROFILE")
+    fi
+    result="$(xcrun notarytool submit "$1" "${auth_args[@]}" --wait --timeout 60m --output-format json)" || true
     if [[ "$(jq -r .status <<<"$result" || true)" != Accepted ]]; then
         echo "error: notarization of $1 failed: $(jq -r '.status, .id' <<<"$result")" >&2
-        xcrun notarytool log "$(jq -r .id <<<"$result")" --keychain-profile "$PROFILE" >&2 || true
+        xcrun notarytool log "$(jq -r .id <<<"$result")" "${auth_args[@]}" >&2 || true
         exit 1
     fi
 }
