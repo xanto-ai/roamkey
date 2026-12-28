@@ -1323,7 +1323,14 @@ runtime state and are not persisted.
 
 ## Clipboard Sync
 
-Bi-directional clipboard sync between paired peers: text everywhere, and files and folders on macOS and Windows (see [Copying files](#copying-files)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
+Bi-directional clipboard sync between paired peers: text and images everywhere, and files and folders on macOS and Windows (see [Copying files](#copying-files)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
+
+Screenshots and other bitmap images copied to the system clipboard are normalized
+to RGBA pixels, transferred over the same authenticated TLS connection used for
+large text, and written back as an image on the receiving clipboard. This means
+that a screenshot copied in WeChat or a screen capture tool can be pasted into
+an image-aware app on another computer. Images are limited to 100 MiB of RGBA
+data. Both computers must run a version with image clipboard support.
 
 ### Per-pair gates
 

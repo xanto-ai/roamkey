@@ -195,6 +195,15 @@ fn describe(event: &Event) -> (&'static str, String) {
         Event::Clipboard(ClipboardEvent::Text(t)) => {
             ("clipboard_text", format!(",\"len\":{}", t.len()))
         }
+        Event::Clipboard(ClipboardEvent::Image(image)) => (
+            "clipboard_image",
+            format!(
+                ",\"width\":{},\"height\":{},\"len\":{}",
+                image.width,
+                image.height,
+                image.rgba.len()
+            ),
+        ),
         Event::Clipboard(ClipboardEvent::Files(f)) => {
             ("clipboard_files", format!(",\"count\":{}", f.len()))
         }

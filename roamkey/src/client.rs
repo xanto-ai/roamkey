@@ -987,7 +987,9 @@ impl ClientManager {
     /// whether it still awaits its first entry.
     fn sharing_candidates(&self, content: &ClipboardPayload) -> Vec<(ClientHandle, bool)> {
         let allowed = |c: &ClientConfig| match content {
-            ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => c.clipboard_send,
+            ClipboardPayload::Text(_)
+            | ClipboardPayload::TextOffer(_)
+            | ClipboardPayload::ImageOffer(_) => c.clipboard_send,
             ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => c.file_send,
         };
         self.clients
@@ -1211,6 +1213,15 @@ mod tests {
             age_ms: 0,
         });
         assert_eq!(sorted(cm.send_targets_for(&long)), vec![text_only, both]);
+        let image = ClipboardPayload::ImageOffer(roamkey_proto::ImageOffer {
+            id: 2,
+            bytes: 4,
+            width: 1,
+            height: 1,
+            sha256: [0; 32],
+            age_ms: 0,
+        });
+        assert_eq!(sorted(cm.send_targets_for(&image)), vec![text_only, both]);
         assert!(cm.clipboard_send_enabled(text_only) && !cm.clipboard_send_enabled(files_only));
         let offer = ClipboardPayload::FileOffer(roamkey_proto::FileOffer {
             id: 1,

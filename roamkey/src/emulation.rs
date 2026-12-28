@@ -18,9 +18,9 @@ use input_event::{
 use local_channel::mpsc::{Receiver, Sender, channel};
 use roamkey_ipc::IncomingPeerConfig;
 use roamkey_proto::{
-    CAP_GRID_V1, CAP_LARGE_TEXT_V1, CAP_RELIABLE_INPUT_V1, CAP_TRANSACTIONAL_HANDOVER,
-    ClipboardPayload, HandoverWarpStatus, HostInputState, InputFrame, LEAVE_HANDOVER,
-    LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
+    CAP_GRID_V1, CAP_IMAGE_CLIPBOARD_V1, CAP_LARGE_TEXT_V1, CAP_RELIABLE_INPUT_V1,
+    CAP_TRANSACTIONAL_HANDOVER, ClipboardPayload, HandoverWarpStatus, HostInputState, InputFrame,
+    LEAVE_HANDOVER, LEAVE_RELEASE_ONLY, Position, ProtoEvent, encode_clipboard_event,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -46,7 +46,9 @@ fn to_pp(peer: &IncomingPeerConfig) -> ReceivePostProcessing {
 /// follows its `clipboard_send`, file offers and pulls its `file_send`.
 pub(crate) fn incoming_may_send(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
     match content {
-        ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => peer.clipboard_send,
+        ClipboardPayload::Text(_)
+        | ClipboardPayload::TextOffer(_)
+        | ClipboardPayload::ImageOffer(_) => peer.clipboard_send,
         ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_send,
     }
 }
@@ -55,7 +57,9 @@ pub(crate) fn incoming_may_send(peer: &IncomingPeerConfig, content: &ClipboardPa
 /// text follows its `clipboard_receive`, files its `file_receive`.
 pub(crate) fn incoming_may_receive(peer: &IncomingPeerConfig, content: &ClipboardPayload) -> bool {
     match content {
-        ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => peer.clipboard_receive,
+        ClipboardPayload::Text(_)
+        | ClipboardPayload::TextOffer(_)
+        | ClipboardPayload::ImageOffer(_) => peer.clipboard_receive,
         ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => peer.file_receive,
     }
 }
@@ -98,13 +102,20 @@ pub(crate) struct LongTextTargets<T> {
 pub(crate) fn long_text_targets<T>(
     peers: impl IntoIterator<Item = (T, Option<u32>)>,
 ) -> LongTextTargets<T> {
+    capability_targets(peers, CAP_LARGE_TEXT_V1)
+}
+
+pub(crate) fn capability_targets<T>(
+    peers: impl IntoIterator<Item = (T, Option<u32>)>,
+    required: u32,
+) -> LongTextTargets<T> {
     let mut targets = LongTextTargets {
         capable: Vec::new(),
         outdated: Vec::new(),
     };
     for (peer, capabilities) in peers {
         match capabilities {
-            Some(c) if c & CAP_LARGE_TEXT_V1 != 0 => targets.capable.push(peer),
+            Some(c) if c & required != 0 => targets.capable.push(peer),
             Some(_) => targets.outdated.push(peer),
             None => {}
         }
@@ -2439,20 +2450,29 @@ impl ListenTask {
                             &exclude_ips,
                             &content,
                         );
-                        if let ClipboardPayload::TextOffer(offer) = &content {
-                            let sorted = long_text_targets(targets.into_iter().map(|addr| {
+                        let required_capability = match &content {
+                            ClipboardPayload::TextOffer(_) => Some(CAP_LARGE_TEXT_V1),
+                            ClipboardPayload::ImageOffer(_) => Some(CAP_IMAGE_CLIPBOARD_V1),
+                            _ => None,
+                        };
+                        if let Some(required_capability) = required_capability {
+                            let sorted = capability_targets(targets.into_iter().map(|addr| {
                                 let session = self.listener.current_session(addr);
                                 let capabilities =
                                     session.and_then(|s| peer_capabilities.get(&(addr, s)));
                                 (addr, capabilities.copied())
-                            }));
-                            for addr in sorted.outdated {
-                                if let Some(fingerprint) = self.addr_to_fingerprint.get(&addr) {
-                                    self.event_tx.send(EmulationEvent::TextPeerOutdated {
-                                        addr,
-                                        fingerprint: fingerprint.clone(),
-                                        offer_id: offer.id,
-                                    }).expect("channel closed");
+                            }), required_capability);
+                            if matches!(content, ClipboardPayload::TextOffer(_)) {
+                                if let ClipboardPayload::TextOffer(offer) = &content {
+                                    for addr in sorted.outdated.iter().copied() {
+                                        if let Some(fingerprint) = self.addr_to_fingerprint.get(&addr) {
+                                            self.event_tx.send(EmulationEvent::TextPeerOutdated {
+                                                addr,
+                                                fingerprint: fingerprint.clone(),
+                                                offer_id: offer.id,
+                                            }).expect("channel closed");
+                                        }
+                                    }
                                 }
                             }
                             targets = sorted.capable;
@@ -3683,6 +3703,17 @@ mod reverse_clipboard_tests {
         })
     }
 
+    fn image() -> ClipboardPayload {
+        ClipboardPayload::ImageOffer(roamkey_proto::ImageOffer {
+            id: 2,
+            bytes: 4,
+            width: 1,
+            height: 1,
+            sha256: [0; 32],
+            age_ms: 0,
+        })
+    }
+
     fn gates(clipboard: bool, files: bool) -> IncomingPeerConfig {
         IncomingPeerConfig {
             clipboard_send: clipboard,
@@ -3706,7 +3737,7 @@ mod reverse_clipboard_tests {
             ("fp-files".to_owned(), gates(false, true)),
         ]);
         let none = HashSet::new();
-        for text in [text(), long_text()] {
+        for text in [text(), long_text(), image()] {
             assert_eq!(
                 reverse_clipboard_targets(&addr_to_fingerprint, &incoming_peers, &none, &text),
                 vec![text_only]
@@ -3729,6 +3760,21 @@ mod reverse_clipboard_tests {
         ]);
         assert_eq!(targets.capable, ["current"]);
         assert_eq!(targets.outdated, ["older", "oldest"]);
+    }
+
+    #[test]
+    fn image_offer_needs_a_peer_that_announced_support() {
+        let older = roamkey_proto::PROTOCOL_CAPABILITIES & !CAP_IMAGE_CLIPBOARD_V1;
+        let targets = capability_targets(
+            [
+                ("current", Some(roamkey_proto::PROTOCOL_CAPABILITIES)),
+                ("older", Some(older)),
+                ("not connected", None),
+            ],
+            CAP_IMAGE_CLIPBOARD_V1,
+        );
+        assert_eq!(targets.capable, ["current"]);
+        assert_eq!(targets.outdated, ["older"]);
     }
 
     #[test]

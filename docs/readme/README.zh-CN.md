@@ -141,18 +141,18 @@
 |---|---|---|---|
 | 控制其他电脑 | 支持 | 支持 | Wayland 支持，X11 不支持 |
 | 被其他电脑控制 | 支持 | 支持 | Wayland 和 X11 都支持 |
-| 文字剪贴板 | 支持 | 支持 | 支持 |
+| 文字和图片剪贴板 | 支持 | 支持 | 支持 |
 | 复制与拖拽文件 | 支持 | 新功能，有待更多实测 | 暂不支持 |
 | 排列多台电脑 | 支持 | 支持 | 还没有测试过 |
 
-剪贴板同步纯文字（每次最多 100 MiB）和文件，不同步图片和带格式的文字。详情见[系统支持](../GUIDE.md#os-support)。
+剪贴板同步纯文字（每次最多 100 MiB）、图片（最多 100 MiB 的 RGBA 数据）和文件。详情见[系统支持](../GUIDE.md#os-support)。
 
 ## 安装
 
 | | 下载 | 系统要求 |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
-| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
+| **macOS** | [RoamKey-0.19.3-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.3/RoamKey-0.19.3-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
+| **Windows** | [RoamKey-0.19.3-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.3/RoamKey-0.19.3-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
 | **Linux** | [从源码构建](#从源码构建) | GTK 4 和 libadwaita |
 
 Mac 上打开 `.dmg`，把漫键拖进“应用程序”。Windows 上直接运行安装程序，不需要管理员权限。两个安装包都有数字签名，Mac 版经过苹果公证。校验值和历史版本见[下载页](https://github.com/xanto-ai/roamkey/releases)。

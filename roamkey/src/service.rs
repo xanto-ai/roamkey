@@ -1,7 +1,7 @@
 use crate::file_transfer::{
-    Audience, CopiedText, FileTransfer, RemoteOffer, TextAnnouncement, TextClipboard, TextSource,
-    TransferEvent, Upstream, WallpaperAnswer, local_file_transfer_supported,
-    peer_supports_file_transfer,
+    Audience, CopiedText, FileTransfer, ImageAnnouncement, ImageSource, RemoteOffer,
+    TextAnnouncement, TextClipboard, TextSource, TransferEvent, Upstream, WallpaperAnswer,
+    local_file_transfer_supported, peer_supports_file_transfer,
 };
 use crate::{
     capture::{Capture, CaptureType, ICaptureEvent, PeerSettings},
@@ -14,7 +14,9 @@ use crate::{
         normalize_mdns_name,
     },
     dns::{DnsEvent, DnsResolver},
-    emulation::{Emulation, EmulationEvent, incoming_may_send, long_text_targets},
+    emulation::{
+        Emulation, EmulationEvent, capability_targets, incoming_may_send, long_text_targets,
+    },
     exit_edges::{BarrierKind, diff_barriers, fraction_for, plan_barriers},
     group::{
         self, Action, AdvertContent, AuthorizedEntry, GroupSettings, GroupState, GroupVia, Input,
@@ -54,9 +56,10 @@ use roamkey_ipc::{
     picture::Picture,
 };
 use roamkey_proto::{
-    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_TRANSACTIONAL_HANDOVER, CAP_UPDATE_V1,
-    CAP_WALLPAPER_V1, ClipboardPayload, FileOffer, GroupControl, GroupLayoutEntry, GroupLayoutPart,
-    GroupOp, ProtoEvent, TextOffer, clipboard_text_fits,
+    CAP_ATOMIC_HANDOVER, CAP_GRID_V1, CAP_GROUP_V1, CAP_IMAGE_CLIPBOARD_V1,
+    CAP_TRANSACTIONAL_HANDOVER, CAP_UPDATE_V1, CAP_WALLPAPER_V1, ClipboardPayload, FileOffer,
+    GroupControl, GroupLayoutEntry, GroupLayoutPart, GroupOp, ImageOffer, ProtoEvent, TextOffer,
+    clipboard_text_fits,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -893,6 +896,7 @@ fn catch_up_skip_reason(
     match content {
         ClipboardPayload::Text(_) => None,
         ClipboardPayload::TextOffer(TextOffer { id, .. })
+        | ClipboardPayload::ImageOffer(ImageOffer { id, .. })
         | ClipboardPayload::FileOffer(FileOffer { id, .. }) => {
             (!knows(*id)).then_some("the offer is no longer available")
         }
@@ -906,6 +910,7 @@ fn clipboard_hash(content: &ClipboardPayload) -> u64 {
         ClipboardPayload::Text(text) => text.hash(&mut hasher),
         // Offer ids are unique per copy.
         ClipboardPayload::TextOffer(offer) => ("text", offer.id).hash(&mut hasher),
+        ClipboardPayload::ImageOffer(offer) => ("image", offer.id).hash(&mut hasher),
         ClipboardPayload::FileOffer(offer) => ("files", offer.id).hash(&mut hasher),
         ClipboardPayload::FilePull { offer_id, token } => {
             ("pull", offer_id, token).hash(&mut hasher)
@@ -1049,6 +1054,7 @@ fn describe_payload(content: &ClipboardPayload) -> String {
     match content {
         ClipboardPayload::Text(text) => format!("{} bytes", text.len()),
         ClipboardPayload::TextOffer(offer) => offer.to_string(),
+        ClipboardPayload::ImageOffer(offer) => offer.to_string(),
         ClipboardPayload::FileOffer(offer) => offer.to_string(),
         ClipboardPayload::FilePull { offer_id, .. } => format!("pull {offer_id:016x}"),
     }
@@ -2384,6 +2390,11 @@ impl Service {
                 self.file_transfer.offer_local(paths);
                 return;
             }
+            ClipboardEvent::Image(image) => {
+                self.file_transfer
+                    .offer_image(image, &self.public_key_fingerprint);
+                return;
+            }
         };
         self.broadcast_local_clipboard(content).await;
     }
@@ -2475,6 +2486,14 @@ impl Service {
                     None,
                 );
             }
+            ClipboardPayload::ImageOffer(offer) => {
+                let source = ImageSource {
+                    upstream: Upstream::Incoming { addr: from_addr },
+                    expected: Some(peer.clone()),
+                };
+                self.on_peer_image(*offer, source, from_fingerprint, (&peer, from_addr), None);
+                return;
+            }
             ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
                 self.on_peer_files(
@@ -2533,6 +2552,28 @@ impl Service {
             .fetch_text(offer, source, origin, audience, name);
     }
 
+    /// An image offer arrived from `origin`. Pixels are fetched over the
+    /// authenticated TLS channel before the image is applied or relayed.
+    fn on_peer_image(
+        &mut self,
+        offer: ImageOffer,
+        source: ImageSource,
+        origin: String,
+        via: (&str, SocketAddr),
+        handle: Option<ClientHandle>,
+    ) {
+        let (peer, addr) = via;
+        let name = if peer == origin {
+            self.peer_display_name(&origin, Some(addr))
+        } else {
+            self.known_name(&origin).unwrap_or_default()
+        };
+        let audience = Audience::Everyone(Some((handle, addr.ip())));
+        self.file_transfer
+            .fetch_image(offer, source, origin, audience);
+        log::info!("fetching clipboard image from {name}");
+    }
+
     /// An outgoing client sent a clipboard frame back over our connection
     /// (reverse direction). Apply it locally when that client's
     /// `clipboard_receive` is set, then forward to our other peers. A
@@ -2559,7 +2600,9 @@ impl Service {
             return;
         }
         let receive_ok = match &content {
-            ClipboardPayload::Text(_) | ClipboardPayload::TextOffer(_) => {
+            ClipboardPayload::Text(_)
+            | ClipboardPayload::TextOffer(_)
+            | ClipboardPayload::ImageOffer(_) => {
                 self.client_manager.clipboard_receive_enabled(handle)
             }
             ClipboardPayload::FileOffer(_) | ClipboardPayload::FilePull { .. } => {
@@ -2604,6 +2647,27 @@ impl Service {
                     Some(handle),
                 );
             }
+            ClipboardPayload::ImageOffer(offer) => {
+                let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
+                    log::warn!("ignoring {offer} from client {handle}: peer certificate unknown");
+                    return;
+                };
+                let source = ImageSource {
+                    upstream: Upstream::Client {
+                        addr: from_addr,
+                        fingerprint: fingerprint.clone(),
+                    },
+                    expected: None,
+                };
+                self.on_peer_image(
+                    *offer,
+                    source,
+                    from_fingerprint,
+                    (&fingerprint, from_addr),
+                    Some(handle),
+                );
+                return;
+            }
             ClipboardPayload::FileOffer(_) if self.ignores_peer_files(from_addr) => return,
             ClipboardPayload::FileOffer(offer) => {
                 let Some(fingerprint) = self.client_manager.peer_fingerprint(handle) else {
@@ -2629,6 +2693,12 @@ impl Service {
     /// announcement of a long text, and asks us to dial back and push it.
     fn handle_file_pull(&self, handle: ClientHandle, addr: SocketAddr, offer_id: u64, token: u64) {
         let clients = &self.client_manager;
+        if self
+            .file_transfer
+            .answer_image_pull(clients, handle, addr, offer_id, token)
+        {
+            return;
+        }
         if self
             .file_transfer
             .answer_text_pull(clients, handle, addr, offer_id, token)
@@ -2672,6 +2742,7 @@ impl Service {
                 }
             }
             TransferEvent::AnnounceText(announcement) => self.announce_text(announcement).await,
+            TransferEvent::AnnounceImage(announcement) => self.announce_image(announcement).await,
             TransferEvent::SendPull {
                 addr,
                 offer_id,
@@ -2742,6 +2813,40 @@ impl Service {
         }
     }
 
+    async fn announce_image(&mut self, announcement: ImageAnnouncement) {
+        if !self.file_transfer.is_current_image(announcement.generation) {
+            return;
+        }
+        let offer = announcement.offer();
+        let ImageAnnouncement {
+            origin,
+            audience,
+            first,
+            ..
+        } = announcement;
+        let content = ClipboardPayload::ImageOffer(offer);
+        match audience {
+            Audience::Client(handle) => {
+                let candidates = self.client_manager.send_targets_for(&content);
+                let candidates = candidates.into_iter().filter(|h| *h == handle);
+                for handle in self.image_clients(candidates.collect()) {
+                    self.send_clipboard_frame(handle, &origin, &content).await;
+                }
+            }
+            Audience::Later => self.last_clipboard = Some((origin, content)),
+            Audience::Everyone(None) if first => self.broadcast_local_clipboard(content).await,
+            Audience::Everyone(Some((handle, ip))) if first => {
+                self.last_clipboard = Some((origin.clone(), content.clone()));
+                self.forward_clipboard(&origin, &content, handle, ip).await;
+            }
+            Audience::Everyone(source) => {
+                let (handle, ip) = source.unzip();
+                self.fan_out_clipboard(&origin, &content, handle.flatten(), ip)
+                    .await;
+            }
+        }
+    }
+
     /// Those of `clients` that take long text. The user is told about the ones
     /// with an older version.
     fn long_text_clients(
@@ -2762,6 +2867,19 @@ impl Service {
             }
         }
         targets.capable
+    }
+
+    fn image_clients(&self, clients: Vec<ClientHandle>) -> Vec<ClientHandle> {
+        capability_targets(
+            clients.into_iter().map(|handle| {
+                let session = self.conn.current_session(handle);
+                let announced = self.client_capabilities.get(&handle);
+                let capabilities = announced.filter(|(on, _)| Some(*on) == session);
+                (handle, capabilities.map(|(_, c)| *c))
+            }),
+            CAP_IMAGE_CLIPBOARD_V1,
+        )
+        .capable
     }
 
     /// The computer called `name` did not get the text `offer_id`: its version
@@ -2836,6 +2954,11 @@ impl Service {
                 self.conn.ensure_dialing(*handle).await;
             }
             candidates = self.long_text_clients(offer.id, candidates);
+        } else if matches!(content, ClipboardPayload::ImageOffer(_)) {
+            for handle in &candidates {
+                self.conn.ensure_dialing(*handle).await;
+            }
+            candidates = self.image_clients(candidates);
         }
         let candidates: Vec<(ClientHandle, Option<IpAddr>)> = candidates
             .into_iter()
@@ -3670,7 +3793,11 @@ impl Service {
             self.client_manager
                 .send_targets_for(&content)
                 .contains(&handle),
-            |id| self.file_transfer.knows(id) || self.file_transfer.knows_text(id),
+            |id| {
+                self.file_transfer.knows(id)
+                    || self.file_transfer.knows_text(id)
+                    || self.file_transfer.knows_image(id)
+            },
         );
         if let Some(reason) = reason {
             log::debug!(
@@ -3682,6 +3809,11 @@ impl Service {
         if let ClipboardPayload::TextOffer(offer) = content {
             self.file_transfer
                 .announce_text_to(handle, offer.id, from_fingerprint);
+            return;
+        }
+        if let ClipboardPayload::ImageOffer(offer) = content {
+            self.file_transfer
+                .announce_image_to(handle, offer.id, from_fingerprint);
             return;
         }
         if self

@@ -23,6 +23,7 @@ use input_capture::clipboard::{
     ChangeMarker, ClipboardMonitor, ClipboardWatch, ReadBack, Reported,
 };
 use input_emulation::clipboard::{ClipboardEmulation, ClipboardError, LockedClipboard};
+use input_event::ClipboardImage;
 use roamkey_i18n::{FluentArgs, Language, translate_in};
 use roamkey_ipc::ClientHandle;
 use roamkey_proto::{MAX_TEXT_BYTES, TextOffer};
@@ -81,6 +82,19 @@ pub(crate) struct TextClipboard {
     occupied: std::sync::atomic::AtomicBool,
 }
 
+impl Clone for TextClipboard {
+    fn clone(&self) -> Self {
+        Self {
+            sink: self.sink.clone(),
+            watch: self.watch.clone(),
+            #[cfg(test)]
+            occupied: std::sync::atomic::AtomicBool::new(
+                self.occupied.load(std::sync::atomic::Ordering::SeqCst),
+            ),
+        }
+    }
+}
+
 impl TextClipboard {
     pub(crate) fn new(
         sink: Option<ClipboardEmulation>,
@@ -103,6 +117,14 @@ impl TextClipboard {
             Some(sink) => sink.locked(|clipboard| f(Some(clipboard))),
             None => f(None),
         }
+    }
+
+    pub(crate) fn look(&self) -> ChangeMarker {
+        self.watch.look()
+    }
+
+    pub(crate) fn changed_at(&self) -> Option<Instant> {
+        self.watch.changed_at()
     }
 
     /// Blocking. Write `text` if it is still `wanted`, which is asked with
@@ -147,10 +169,41 @@ impl TextClipboard {
             Ok(Written::Done(marker))
         })
     }
+
+    /// Blocking. Write image content while holding the same clipboard lock as
+    /// text writes, and record it so the monitor does not self-echo.
+    pub(crate) fn write_image(
+        &self,
+        image: &ClipboardImage,
+        read_back: ReadBack,
+        wanted: impl Fn() -> bool,
+    ) -> Result<Written, ClipboardError> {
+        let started = Instant::now();
+        loop {
+            let result = self.locked(|clipboard| {
+                if !wanted() {
+                    return Ok(Written::Superseded);
+                }
+                let Some(clipboard) = clipboard else {
+                    return Ok(Written::Disabled);
+                };
+                let marker = self
+                    .watch
+                    .record_image(image, read_back, || clipboard.set_image(image))?;
+                Ok(Written::Done(marker))
+            });
+            match result {
+                Err(ClipboardError::Occupied) if started.elapsed() < PATIENCE => {
+                    std::thread::sleep(TRY_AGAIN_AFTER)
+                }
+                result => return result,
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Written {
+pub(crate) enum Written {
     /// The clipboard is at this marker now.
     Done(ChangeMarker),
     /// The clipboard changed since; nothing was written.
@@ -213,6 +266,12 @@ pub(super) struct State {
     /// Held while a text is fetched: one at a time.
     fetching: tokio::sync::Mutex<()>,
     timing: Timing,
+}
+
+impl State {
+    pub(super) fn clipboard_clone(&self) -> TextClipboard {
+        self.clipboard.clone()
+    }
 }
 
 #[derive(Default)]

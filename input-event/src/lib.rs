@@ -119,9 +119,21 @@ pub enum KeyboardEvent {
 }
 
 #[derive(Debug, PartialEq, Clone)]
+pub struct ClipboardImage {
+    /// Width in pixels.
+    pub width: usize,
+    /// Height in pixels.
+    pub height: usize,
+    /// Unpremultiplied RGBA pixels, four bytes per pixel, row-major.
+    pub rgba: Vec<u8>,
+}
+
+#[derive(Debug, PartialEq, Clone)]
 pub enum ClipboardEvent {
     /// text content from clipboard
     Text(String),
+    /// Image content from the clipboard, normalized to RGBA pixels.
+    Image(ClipboardImage),
     /// Local file-system entries copied to the clipboard (e.g. a Finder
     /// copy). Local-only: the service turns them into a wire file offer.
     Files(Vec<std::path::PathBuf>),
@@ -210,6 +222,13 @@ impl Display for ClipboardEvent {
         match self {
             // Only the size: this ends up in logs.
             ClipboardEvent::Text(text) => write!(f, "clipboard(text: {} bytes)", text.len()),
+            ClipboardEvent::Image(image) => write!(
+                f,
+                "clipboard(image: {}x{}, {} bytes)",
+                image.width,
+                image.height,
+                image.rgba.len()
+            ),
             ClipboardEvent::Files(paths) => write!(f, "clipboard(files: {})", paths.len()),
         }
     }

@@ -29,6 +29,7 @@ pub(crate) mod drag;
 pub(crate) mod failure;
 #[cfg(any(windows, test))]
 pub(crate) mod helper_proto;
+mod image;
 pub(crate) mod names;
 #[cfg(target_os = "macos")]
 mod paste;
@@ -70,11 +71,14 @@ use webrtc_dtls::crypto::Certificate;
 
 use self::archive::{Progress, Unpacked};
 use self::failure::{FailureKind, Subject};
+use self::image::REQ_IMAGE_FETCH_V1;
+pub(crate) use self::image::{ImageAnnouncement, ImageSource};
 use self::text::REQ_TEXT_FETCH_V1;
 pub(crate) use self::text::{Audience, CopiedText, TextAnnouncement, TextClipboard, TextSource};
 use self::tls::AuthorizedPeers;
 pub(crate) use self::wallpaper::Answer as WallpaperAnswer;
 use self::wallpaper::REQ_WALLPAPER_V1;
+use crate::client::ClientManager;
 use crate::notify::{TestRecord, notify, test_log};
 
 const STREAM_MAGIC: &[u8; 8] = b"MHXFER01";
@@ -144,6 +148,9 @@ pub(crate) enum TransferEvent {
     /// A long text is ready for peers to fetch, unless the clipboard changed
     /// since (see [`FileTransfer::is_current_text`]).
     AnnounceText(TextAnnouncement),
+    /// An image is ready for peers to fetch, unless the clipboard changed
+    /// since it was announced.
+    AnnounceImage(ImageAnnouncement),
     /// The end of a [`FileTransfer::fetch_wallpaper`] request.
     Wallpaper {
         fingerprint: String,
@@ -558,6 +565,7 @@ struct Ctx {
     transfers: transfers::Transfers,
     wallpaper: Mutex<wallpaper::Served>,
     text: text::State,
+    image: image::State,
     limits: IdleLimits,
     /// Where notices of transfers go.
     out: Output,
@@ -572,6 +580,7 @@ impl Ctx {
         text: text::State,
     ) -> (Arc<Self>, UnboundedReceiver<TransferEvent>) {
         let (events, event_rx) = unbounded_channel();
+        let image_clipboard = text.clipboard_clone();
         let ctx = Arc::new(Ctx {
             cert,
             authorized,
@@ -587,6 +596,7 @@ impl Ctx {
             transfers: Default::default(),
             wallpaper: Default::default(),
             text,
+            image: image::State::new(image_clipboard),
             limits,
             out,
         });
@@ -764,13 +774,90 @@ impl FileTransfer {
         });
     }
 
+    /// A clipboard image was copied locally. Hash it off the service loop and
+    /// announce only the bounded metadata.
+    pub(crate) fn offer_image(&mut self, image: input_event::ClipboardImage, origin: &str) {
+        self.local_copy();
+        let ctx = self.ctx.clone();
+        let origin = origin.to_owned();
+        self.rt().spawn(async move {
+            ctx.image.offer_local_with_ctx(&ctx, image, &origin).await;
+        });
+    }
+
+    pub(crate) fn fetch_image(
+        &mut self,
+        offer: roamkey_proto::ImageOffer,
+        source: ImageSource,
+        origin: String,
+        audience: Audience,
+    ) {
+        let ctx = self.ctx.clone();
+        self.rt().spawn(async move {
+            ctx.image.fetch(&ctx, offer, source, origin, audience).await;
+        });
+    }
+
+    pub(crate) fn knows_image(&self, id: u64) -> bool {
+        self.ctx.image.get(id).is_some()
+    }
+
+    pub(crate) fn is_current_image(&self, generation: u64) -> bool {
+        self.ctx.image.is_current(generation)
+    }
+
+    pub(crate) fn announce_image_to(&self, handle: ClientHandle, id: u64, origin: String) {
+        let Some(image) = self.ctx.image.get(id) else {
+            return;
+        };
+        let audience = Audience::Client(handle);
+        let ctx = self.ctx.clone();
+        let generation = ctx.image.generation();
+        self.rt().spawn(async move {
+            image::State::announce(&ctx, generation, image.offer, origin, audience).await;
+        });
+    }
+
+    pub(crate) fn answer_image_pull(
+        &self,
+        clients: &ClientManager,
+        handle: ClientHandle,
+        addr: SocketAddr,
+        id: u64,
+        token: u64,
+    ) -> bool {
+        let Some(image) = self.ctx.image.get(id) else {
+            return false;
+        };
+        if !clients.clipboard_send_enabled(handle) {
+            return true;
+        }
+        let Some(fingerprint) = clients.peer_fingerprint(handle) else {
+            return true;
+        };
+        let ctx = self.ctx.clone();
+        self.rt().spawn(async move {
+            match image::push(&ctx, addr, fingerprint, token, image).await {
+                Ok(()) => log::info!("pushed image {id:016x} to client {handle}"),
+                Err(e) => log::warn!("push of image {id:016x} failed: {e}"),
+            }
+        });
+        true
+    }
+
     /// Something was copied on this device: a pending remote offer is
     /// stale, and so is long text. Returns the new local-copy generation.
     pub(crate) fn local_copy(&mut self) -> u64 {
         self.disarm();
         self.supersede_text();
+        self.supersede_image();
         self.local_generation += 1;
         self.local_generation
+    }
+
+    /// Invalidate any image offer or fetch currently in progress.
+    pub(crate) fn supersede_image(&self) -> u64 {
+        self.ctx.image.supersede()
     }
 
     /// Whether a [`TransferEvent::LocalOffer`] still reflects the latest
@@ -1629,7 +1716,7 @@ async fn open_stream(
     kind: u8,
     expected: Option<String>,
 ) -> io::Result<BoxedRead> {
-    let archive = kind != REQ_TEXT_FETCH_V1;
+    let archive = kind != REQ_TEXT_FETCH_V1 && kind != REQ_IMAGE_FETCH_V1;
     match upstream {
         Upstream::Client {
             addr, fingerprint, ..
@@ -1894,6 +1981,7 @@ async fn serve_connection(ctx: Arc<Ctx>, acceptor: TlsAcceptor, tcp: TcpStream) 
         }
         REQ_WALLPAPER_V1 => wallpaper::serve(&ctx, &fingerprint, id, &mut stream).await,
         REQ_TEXT_FETCH_V1 => text::serve(&ctx, &fingerprint, id, &mut stream).await,
+        REQ_IMAGE_FETCH_V1 => image::serve(&ctx, &fingerprint, id, &mut stream).await,
         other => Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("unknown request kind {other}"),

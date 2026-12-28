@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-28
+
 ### Added
 
 - RoamKey tells you about a new version, and one click on the host updates all your computers: each one downloads and checks it while you keep working, then after a countdown of 10 seconds they restart together and reconnect. If a computer cannot get ready you decide what happens, and a new version that does not start is replaced by the old one again. Both macOS and Windows; Linux only tells you. This works from this version on, so it still has to be installed by hand on each computer
 - RoamKey now uses the internet to look for new versions: once a day it asks github.com and roamkey.ai for one small file, without sending anything about you. Turn it off with **Check for new versions automatically** in the settings
+- *(clipboard)* screenshots and other clipboard images now cross paired computers as images, including screenshots copied from WeChat. Image pixels use the authenticated TLS transfer channel and are checked before the receiving clipboard is changed. Both computers need this version
 
 ## [0.19.2] - 2026-12-25
 

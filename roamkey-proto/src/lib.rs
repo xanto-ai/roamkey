@@ -34,6 +34,9 @@ pub const MAX_CLIPBOARD_SIZE: usize = 4 * 1024;
 /// announced with a [`TextOffer`] and fetched over the TLS file channel.
 pub const MAX_TEXT_BYTES: usize = 100 * 1024 * 1024;
 
+/// Longest RGBA clipboard image synchronized through the TLS file channel.
+pub const MAX_IMAGE_BYTES: usize = 100 * 1024 * 1024;
+
 /// Version of the variable-length [`ProtoEvent::DisplayLayout`] wire payload.
 pub const DISPLAY_LAYOUT_VERSION: u8 = 1;
 
@@ -100,6 +103,8 @@ pub const CAP_LARGE_TEXT_V1: u32 = 1 << 7;
 pub const CAP_RELIABLE_INPUT_V1: u32 = 1 << 8;
 /// Supports events 41 and 42 (`UpdateOrder`, `UpdateReport`): a host updating its computers.
 pub const CAP_UPDATE_V1: u32 = 1 << 9;
+/// Supports image clipboard offers and fetches them over the TLS file channel.
+pub const CAP_IMAGE_CLIPBOARD_V1: u32 = 1 << 10;
 pub const PROTOCOL_CAPABILITIES: u32 = capabilities_for(cfg!(any(target_os = "macos", windows)));
 
 /// Capability bitmap for a build with or without file drag support.
@@ -112,6 +117,7 @@ const fn capabilities_for(file_drag: bool) -> u32 {
         | CAP_LARGE_TEXT_V1
         | CAP_RELIABLE_INPUT_V1
         | CAP_UPDATE_V1
+        | CAP_IMAGE_CLIPBOARD_V1
         | if file_drag {
             CAP_FILE_DRAG_V1 | CAP_DRAG_PREVIEW_V1
         } else {
@@ -170,6 +176,9 @@ pub enum ProtocolError {
     /// clipboard text is not valid UTF-8
     #[error("invalid UTF-8 in clipboard payload")]
     InvalidUtf8(#[from] std::string::FromUtf8Error),
+    /// clipboard image metadata is inconsistent or exceeds the bounded size
+    #[error("invalid clipboard image metadata")]
+    InvalidClipboardImage,
     /// display-layout payload uses a wire version this build cannot decode
     #[error("unsupported display-layout wire version: {0}")]
     UnsupportedDisplayLayoutVersion(u8),
@@ -561,6 +570,9 @@ impl Display for ProtoEvent {
                     ClipboardPayload::TextOffer(offer) => {
                         write!(f, "ClipboardTextOffer(from={from}…, {offer})")
                     }
+                    ClipboardPayload::ImageOffer(offer) => {
+                        write!(f, "ClipboardImageOffer(from={from}…, {offer})")
+                    }
                     ClipboardPayload::FileOffer(offer) => {
                         write!(f, "ClipboardFiles(from={from}…, {offer})")
                     }
@@ -718,6 +730,8 @@ pub enum EventType {
     UpdateOrder,
     /// 42: variable-length state of an update, see [`decode_update`].
     UpdateReport,
+    /// 43: variable-length announcement of a clipboard image.
+    ClipboardImageOffer,
 }
 
 impl EventType {
@@ -730,6 +744,7 @@ impl EventType {
                 | EventType::ClipboardFileOffer
                 | EventType::ClipboardFilePull
                 | EventType::ClipboardTextOffer
+                | EventType::ClipboardImageOffer
         )
     }
 }
@@ -827,6 +842,7 @@ impl ProtoEvent {
                 },
                 InputEvent::Clipboard(c) => match c {
                     ClipboardEvent::Text(_) => EventType::Clipboard,
+                    ClipboardEvent::Image(_) => EventType::ClipboardImageOffer,
                     // Local paths never go on the wire; the service turns
                     // them into a `ClipboardPayload::FileOffer` first.
                     ClipboardEvent::Files(_) => EventType::ClipboardFileOffer,
@@ -1065,7 +1081,8 @@ impl TryFrom<[u8; MAX_EVENT_SIZE]> for ProtoEvent {
             EventType::GroupLayout
             | EventType::GroupControl
             | EventType::UpdateOrder
-            | EventType::UpdateReport => Err(ProtocolError::BufferTooSmall),
+            | EventType::UpdateReport
+            | EventType::ClipboardImageOffer => Err(ProtocolError::BufferTooSmall),
             // Variable-length, decoded by decode_input_frame.
             EventType::InputFrame => Err(ProtocolError::BufferTooSmall),
             EventType::InputAck => Ok(Self::InputAck {
@@ -1142,6 +1159,7 @@ pub fn decode_fixed_event(bytes: &[u8]) -> Result<ProtoEvent, ProtocolError> {
         | EventType::ClipboardFileOffer
         | EventType::ClipboardFilePull
         | EventType::ClipboardTextOffer
+        | EventType::ClipboardImageOffer
         | EventType::FilePreview
         | EventType::DisplayLayout
         | EventType::GroupLayout
@@ -1768,6 +1786,9 @@ pub enum ClipboardPayload {
     /// Text too long for a frame was copied on the originator. The receiver
     /// fetches it over the TLS file channel right away.
     TextOffer(TextOffer),
+    /// Image content was copied on the originator. The pixels are fetched
+    /// over the TLS file channel after this small announcement.
+    ImageOffer(ImageOffer),
     /// Files were copied on the originator. Only this metadata travels on
     /// the DTLS channel; the bytes are pulled over the TLS file channel
     /// when the user pastes.
@@ -1785,6 +1806,7 @@ impl Debug for ClipboardPayload {
         match self {
             ClipboardPayload::Text(text) => write!(f, "Text({} bytes)", text.len()),
             ClipboardPayload::TextOffer(offer) => write!(f, "TextOffer({offer})"),
+            ClipboardPayload::ImageOffer(offer) => write!(f, "ImageOffer({offer})"),
             ClipboardPayload::FileOffer(offer) => write!(f, "FileOffer({offer})"),
             ClipboardPayload::FilePull { offer_id, token } => {
                 write!(f, "FilePull({offer_id:016x}, token={token:016x})")
@@ -1798,6 +1820,7 @@ impl ClipboardPayload {
         match self {
             ClipboardPayload::Text(_) => EventType::Clipboard,
             ClipboardPayload::TextOffer(_) => EventType::ClipboardTextOffer,
+            ClipboardPayload::ImageOffer(_) => EventType::ClipboardImageOffer,
             ClipboardPayload::FileOffer(_) => EventType::ClipboardFileOffer,
             ClipboardPayload::FilePull { .. } => EventType::ClipboardFilePull,
         }
@@ -1849,6 +1872,35 @@ pub struct TextOffer {
     pub age_ms: u32,
 }
 
+/// Announces an image that is fetched over the TLS file channel.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ImageOffer {
+    pub id: u64,
+    /// Length of the RGBA pixel buffer.
+    pub bytes: u64,
+    pub width: u32,
+    pub height: u32,
+    pub sha256: [u8; 32],
+    /// Milliseconds from the copy until this was sent.
+    pub age_ms: u32,
+}
+
+impl Display for ImageOffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "image {:016x}: {}x{}, {} bytes",
+            self.id, self.width, self.height, self.bytes
+        )
+    }
+}
+
+impl Debug for ImageOffer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        Display::fmt(self, f)
+    }
+}
+
 impl Display for TextOffer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "text {:016x}: {} bytes", self.id, self.bytes)
@@ -1881,6 +1933,8 @@ pub fn clipboard_text_fits(from_fingerprint: &str, text: &str) -> bool {
 /// - [`EventType::ClipboardFilePull`]: `[offer_id: u64][token: u64]`
 /// - [`EventType::ClipboardTextOffer`]: `[id: u64][bytes: u64][sha256: 32]
 ///   [age_ms: u32]`
+/// - [`EventType::ClipboardImageOffer`]: `[id: u64][bytes: u64][width: u32]
+///   [height: u32][sha256: 32][age_ms: u32]`
 ///
 /// All integers are big-endian. The total length is bounded by
 /// [`MAX_CLIPBOARD_SIZE`]; offer names that don't fit are dropped.
@@ -1919,6 +1973,27 @@ pub fn encode_clipboard_event(event: &ProtoEvent) -> Result<Vec<u8>, ProtocolErr
         ClipboardPayload::TextOffer(offer) => {
             buf.extend_from_slice(&offer.id.to_be_bytes());
             buf.extend_from_slice(&offer.bytes.to_be_bytes());
+            buf.extend_from_slice(&offer.sha256);
+            buf.extend_from_slice(&offer.age_ms.to_be_bytes());
+            if buf.len() > MAX_CLIPBOARD_SIZE {
+                return Err(ProtocolError::ClipboardTooLarge(buf.len()));
+            }
+        }
+        ClipboardPayload::ImageOffer(offer) => {
+            if offer.width == 0
+                || offer.height == 0
+                || u64::from(offer.width)
+                    .checked_mul(u64::from(offer.height))
+                    .and_then(|pixels| pixels.checked_mul(4))
+                    != Some(offer.bytes)
+                || offer.bytes > MAX_IMAGE_BYTES as u64
+            {
+                return Err(ProtocolError::InvalidClipboardImage);
+            }
+            buf.extend_from_slice(&offer.id.to_be_bytes());
+            buf.extend_from_slice(&offer.bytes.to_be_bytes());
+            buf.extend_from_slice(&offer.width.to_be_bytes());
+            buf.extend_from_slice(&offer.height.to_be_bytes());
             buf.extend_from_slice(&offer.sha256);
             buf.extend_from_slice(&offer.age_ms.to_be_bytes());
             if buf.len() > MAX_CLIPBOARD_SIZE {
@@ -2027,6 +2102,32 @@ pub fn decode_clipboard_event(buf: &[u8]) -> Result<ProtoEvent, ProtocolError> {
             sha256: take(&mut data, 32)?.try_into().expect("32"),
             age_ms: take_u32(&mut data)?,
         }),
+        EventType::ClipboardImageOffer => {
+            let id = take_u64(&mut data)?;
+            let bytes = take_u64(&mut data)?;
+            let width = take_u32(&mut data)?;
+            let height = take_u32(&mut data)?;
+            let sha256 = take(&mut data, 32)?.try_into().expect("32");
+            let age_ms = take_u32(&mut data)?;
+            if width == 0
+                || height == 0
+                || u64::from(width)
+                    .checked_mul(u64::from(height))
+                    .and_then(|pixels| pixels.checked_mul(4))
+                    != Some(bytes)
+                || bytes > MAX_IMAGE_BYTES as u64
+            {
+                return Err(ProtocolError::InvalidClipboardImage);
+            }
+            ClipboardPayload::ImageOffer(ImageOffer {
+                id,
+                bytes,
+                width,
+                height,
+                sha256,
+                age_ms,
+            })
+        }
         _ => unreachable!("is_clipboard checked above"),
     };
     Ok(ProtoEvent::Clipboard {
@@ -2504,6 +2605,38 @@ mod tests {
         for len in 1..bytes.len() {
             assert!(decode_clipboard_event(&bytes[..len]).is_err(), "{len}");
         }
+    }
+
+    #[test]
+    fn clipboard_image_offer_round_trip_and_rejects_bad_dimensions() {
+        let offer = ImageOffer {
+            id: 9,
+            bytes: 2 * 3 * 4,
+            width: 2,
+            height: 3,
+            sha256: [7; 32],
+            age_ms: 12,
+        };
+        let event = ProtoEvent::Clipboard {
+            from_fingerprint: "image-origin".into(),
+            content: ClipboardPayload::ImageOffer(offer),
+        };
+        let bytes = encode_clipboard_event(&event).expect("encode");
+        assert!(matches!(
+            decode_clipboard_event(&bytes),
+            Ok(ProtoEvent::Clipboard {
+                from_fingerprint,
+                content: ClipboardPayload::ImageOffer(decoded),
+            }) if from_fingerprint == "image-origin" && decoded == offer
+        ));
+        let bad = ProtoEvent::Clipboard {
+            from_fingerprint: "image-origin".into(),
+            content: ClipboardPayload::ImageOffer(ImageOffer { bytes: 1, ..offer }),
+        };
+        assert!(matches!(
+            encode_clipboard_event(&bad),
+            Err(ProtocolError::InvalidClipboardImage)
+        ));
     }
 
     #[test]
@@ -3267,7 +3400,7 @@ mod grid_group_tests {
         assert_eq!(EventType::InputLeave as u8, 40);
         assert_eq!(EventType::UpdateOrder as u8, 41);
         assert_eq!(EventType::UpdateReport as u8, 42);
-        assert!(EventType::try_from(43u8).is_err());
+        assert_eq!(EventType::ClipboardImageOffer as u8, 43);
     }
 
     #[test]

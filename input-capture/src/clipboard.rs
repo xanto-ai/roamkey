@@ -1,5 +1,5 @@
-use arboard::Clipboard;
-use input_event::{ClipboardEvent, Event};
+use arboard::{Clipboard, ImageData};
+use input_event::{ClipboardEvent, ClipboardImage, Event};
 use roamkey_ipc::AppIdent;
 use std::collections::HashSet;
 use std::hash::{BuildHasher, RandomState};
@@ -68,12 +68,12 @@ impl FakeClipboard {
     }
 
     /// Signature of both files; differs whenever either was rewritten.
-    fn signature(&self) -> (FileStamp, FileStamp) {
-        (self.stamp("files"), self.stamp("text"))
+    fn signature(&self) -> (FileStamp, FileStamp, FileStamp) {
+        (self.stamp("files"), self.stamp("text"), self.stamp("image"))
     }
 
     fn holds(&self) -> Holds {
-        if self.read_files().is_some() {
+        if self.read_files().is_some() || self.read_image().is_some() {
             Holds::Other
         } else if self.stamp("text").is_some() {
             Holds::Text
@@ -96,6 +96,21 @@ impl FakeClipboard {
     fn read_text(&self) -> Option<String> {
         std::fs::read_to_string(self.dir.join("text")).ok()
     }
+
+    fn read_image(&self) -> Option<ClipboardImage> {
+        let bytes = std::fs::read(self.dir.join("image")).ok()?;
+        if bytes.len() < 16 {
+            return None;
+        }
+        let width = u64::from_le_bytes(bytes[..8].try_into().ok()?) as usize;
+        let height = u64::from_le_bytes(bytes[8..16].try_into().ok()?) as usize;
+        let rgba = bytes[16..].to_vec();
+        (width.checked_mul(height)?.checked_mul(4)? == rgba.len()).then_some(ClipboardImage {
+            width,
+            height,
+            rgba,
+        })
+    }
 }
 
 /// Which clipboard to look at.
@@ -113,7 +128,7 @@ pub struct ChangeMarker(Option<Marker>);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Marker {
-    Fake((FileStamp, FileStamp)),
+    Fake((FileStamp, FileStamp, FileStamp)),
     #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
     Count(i64),
 }
@@ -306,6 +321,32 @@ fn read_text(
     }
 }
 
+fn read_image(
+    clipboard: &mut Option<Clipboard>,
+    fake: Option<&FakeClipboard>,
+) -> Result<ClipboardImage, arboard::Error> {
+    if let Some(fake) = fake {
+        return fake.read_image().ok_or(arboard::Error::ContentNotAvailable);
+    }
+    let Some(clipboard) = clipboard.as_mut() else {
+        return Err(arboard::Error::ContentNotAvailable);
+    };
+    let image: ImageData<'static> = clipboard.get_image()?;
+    let expected = image
+        .width
+        .checked_mul(image.height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or(arboard::Error::ContentNotAvailable)?;
+    if expected != image.bytes.len() {
+        return Err(arboard::Error::ContentNotAvailable);
+    }
+    Ok(ClipboardImage {
+        width: image.width,
+        height: image.height,
+        rgba: image.bytes.into_owned(),
+    })
+}
+
 /// Shared, mutable suppression list. Service owns the canonical
 /// `Arc<Mutex<HashSet<AppIdent>>>` and clones the handle into each
 /// freshly-spawned [`ClipboardMonitor`]; mutations from
@@ -391,10 +432,34 @@ struct Known {
     text: Option<KnownText>,
     /// `text` was copied here but not reported.
     text_withheld: bool,
+    /// The last image read or written, represented by dimensions and a hash.
+    image: Option<KnownImage>,
+    image_withheld: bool,
     /// File list last read or written; `None` while the clipboard holds none.
     files: Option<Vec<PathBuf>>,
     /// When `text` was last replaced.
     text_since: Option<Instant>,
+}
+
+#[derive(PartialEq, Eq)]
+struct KnownImage {
+    width: usize,
+    height: usize,
+    bytes: usize,
+    hash: u64,
+}
+
+impl KnownImage {
+    fn of(image: &ClipboardImage) -> Self {
+        static KEYS: OnceLock<RandomState> = OnceLock::new();
+        let keys = KEYS.get_or_init(RandomState::new);
+        Self {
+            width: image.width,
+            height: image.height,
+            bytes: image.rgba.len(),
+            hash: keys.hash_one(&image.rgba),
+        }
+    }
 }
 
 /// To recognize a text. It may be 100 MiB long, so only short ones are kept.
@@ -460,6 +525,8 @@ impl ClipboardWatch {
                 verdict: None,
                 text: None,
                 text_withheld: false,
+                image: None,
+                image_withheld: false,
                 files: None,
                 text_since: None,
             }),
@@ -504,6 +571,26 @@ impl ClipboardWatch {
         let marker = self.0.write(&mut known, read_back, write)?;
         known.text = Some(text);
         known.text_withheld = false;
+        known.image = None;
+        known.image_withheld = false;
+        Ok(marker)
+    }
+
+    /// Blocking. Run `write`, which puts an image on the clipboard, and record
+    /// enough metadata to avoid reporting this process's own write.
+    pub fn record_image<E>(
+        &self,
+        image: &ClipboardImage,
+        read_back: ReadBack,
+        write: impl FnOnce() -> Result<(), E>,
+    ) -> Result<ChangeMarker, E> {
+        let image = KnownImage::of(image);
+        let mut known = self.0.known.lock().unwrap();
+        let marker = self.0.write(&mut known, read_back, write)?;
+        known.image = Some(image);
+        known.image_withheld = false;
+        known.text = None;
+        known.text_withheld = false;
         Ok(marker)
     }
 
@@ -516,6 +603,8 @@ impl ClipboardWatch {
         let mut known = self.0.known.lock().unwrap();
         let marker = self.0.write(&mut known, ReadBack::Yes, write)?;
         known.files = Some(canonical_paths(paths));
+        known.image = None;
+        known.image_withheld = false;
         Ok(marker)
     }
 }
@@ -657,6 +746,7 @@ impl Glance for ProcessGlance {
 /// What is on the clipboard, for the monitor. Replaced in tests.
 trait Source {
     fn files(&mut self) -> FilesRead;
+    fn image(&mut self) -> Result<ClipboardImage, arboard::Error>;
     fn text(&mut self) -> Result<String, arboard::Error>;
 }
 
@@ -684,10 +774,15 @@ impl Source for ProcessClipboard {
     fn text(&mut self) -> Result<String, arboard::Error> {
         read_text(&mut self.clipboard, self.fake.as_ref())
     }
+
+    fn image(&mut self) -> Result<ClipboardImage, arboard::Error> {
+        read_image(&mut self.clipboard, self.fake.as_ref())
+    }
 }
 
 enum Content {
     Files(Vec<PathBuf>, Option<String>),
+    Image(ClipboardImage),
     Text(String),
     Neither,
 }
@@ -699,17 +794,29 @@ fn read(source: &mut impl Source) -> Option<Content> {
         // A file copy (Finder, Explorer) may also carry the names as text;
         // the files are offered instead of that text.
         FilesRead::Files(paths) => Some(Content::Files(canonical_paths(paths), source.text().ok())),
-        FilesRead::NoFiles => match source.text() {
-            Ok(text) => {
-                log::trace!("Clipboard text read: {} bytes", text.len());
-                Some(Content::Text(text))
+        FilesRead::NoFiles => match source.image() {
+            Ok(image) => {
+                log::trace!(
+                    "Clipboard image read: {}x{}, {} bytes",
+                    image.width,
+                    image.height,
+                    image.rgba.len()
+                );
+                Some(Content::Image(image))
             }
             Err(arboard::Error::ClipboardOccupied) => None,
-            Err(e) => {
-                // Clipboard might be empty or contain non-text data
-                log::trace!("Failed to get clipboard text: {e}");
-                Some(Content::Neither)
-            }
+            Err(_) => match source.text() {
+                Ok(text) => {
+                    log::trace!("Clipboard text read: {} bytes", text.len());
+                    Some(Content::Text(text))
+                }
+                Err(arboard::Error::ClipboardOccupied) => None,
+                Err(e) => {
+                    // Clipboard might be empty or contain non-text data
+                    log::trace!("Failed to get clipboard text: {e}");
+                    Some(Content::Neither)
+                }
+            },
         },
     }
 }
@@ -827,9 +934,22 @@ impl Poller {
                 None
             }
             Content::Files(paths, names) => self.files(watch, &mut known, paths, names),
+            Content::Image(image) => {
+                // A Universal Clipboard image already came from another
+                // computer, so RoamKey must not send it around again.
+                if known.remote {
+                    known.image = Some(KnownImage::of(&image));
+                    known.image_withheld = false;
+                    None
+                } else {
+                    self.image(watch, &mut known, &marker, image)
+                }
+            }
             Content::Text(text) => {
                 // Re-copying the same files after other content must emit again.
                 known.files = None;
+                known.image = None;
+                known.image_withheld = false;
                 self.text(watch, &mut known, &marker, text)
             }
         };
@@ -912,6 +1032,40 @@ impl Poller {
         }
         log::info!("Clipboard changed, length: {} bytes", text.len());
         Some(ClipboardEvent::Text(text))
+    }
+
+    fn image(
+        &self,
+        watch: &Watch,
+        known: &mut Known,
+        _marker: &ChangeMarker,
+        image: ClipboardImage,
+    ) -> Option<ClipboardEvent> {
+        let this = KnownImage::of(&image);
+        if known.image.as_ref() == Some(&this) {
+            return None;
+        }
+        let withheld = watch.verdict(known);
+        known.image = Some(this);
+        known.image_withheld = withheld.is_some();
+        known.text = None;
+        known.text_withheld = false;
+        known.text_since = Some(Instant::now());
+        if !known.at_start && !known.remote {
+            let changed = &mut watch.times.lock().unwrap().changed;
+            *changed = Some(known.since).max(*changed);
+        }
+        if let Some(why) = withheld {
+            why.log("image change");
+            return None;
+        }
+        log::info!(
+            "Clipboard image changed: {}x{}, {} bytes",
+            image.width,
+            image.height,
+            image.rgba.len()
+        );
+        Some(ClipboardEvent::Image(image))
     }
 }
 
@@ -1306,7 +1460,7 @@ mod fake_clipboard_tests {
         let dir = temp_dir("sig");
         let fake = FakeClipboard { dir: dir.clone() };
         let empty = fake.signature();
-        assert_eq!(empty, (None, None));
+        assert_eq!(empty, (None, None, None));
         std::fs::write(dir.join("text"), "a").unwrap();
         let one = fake.signature();
         assert_ne!(one, empty);
@@ -1401,6 +1555,10 @@ mod poll_tests {
             read_files(&mut None, Some(&self.fake))
         }
 
+        fn image(&mut self) -> Result<ClipboardImage, arboard::Error> {
+            read_image(&mut None, Some(&self.fake))
+        }
+
         fn text(&mut self) -> Result<String, arboard::Error> {
             self.reads += 1;
             if self.empty {
@@ -1456,6 +1614,15 @@ mod poll_tests {
             // Longer than the time stamps of some file systems are coarse.
             std::thread::sleep(Duration::from_millis(10));
             std::fs::write(self.dir.path().join("text"), text).unwrap();
+        }
+
+        fn copy_image(&self, image: &ClipboardImage) {
+            std::thread::sleep(Duration::from_millis(10));
+            let mut bytes = Vec::with_capacity(16 + image.rgba.len());
+            bytes.extend_from_slice(&(image.width as u64).to_le_bytes());
+            bytes.extend_from_slice(&(image.height as u64).to_le_bytes());
+            bytes.extend_from_slice(&image.rgba);
+            std::fs::write(self.dir.path().join("image"), bytes).unwrap();
         }
 
         fn switch_to(&self, app: Option<&'static str>) {
@@ -1536,6 +1703,27 @@ mod poll_tests {
 
     fn text(text: &str) -> Vec<ClipboardEvent> {
         vec![ClipboardEvent::Text(text.into())]
+    }
+
+    fn image() -> Vec<ClipboardEvent> {
+        vec![ClipboardEvent::Image(ClipboardImage {
+            width: 2,
+            height: 1,
+            rgba: vec![1, 2, 3, 4, 5, 6, 7, 8],
+        })]
+    }
+
+    #[test]
+    fn a_copied_image_is_reported_once_and_not_as_text() {
+        let mut computer = Computer::new();
+        computer.copy_image(&ClipboardImage {
+            width: 2,
+            height: 1,
+            rgba: vec![1, 2, 3, 4, 5, 6, 7, 8],
+        });
+        assert_eq!(computer.settle(), image());
+        assert!(computer.poller.idle());
+        assert_eq!(computer.poll(), []);
     }
 
     #[test]
@@ -1877,6 +2065,10 @@ mod poll_tests {
     impl Source for Blocked {
         fn files(&mut self) -> FilesRead {
             read_files(&mut None, Some(&self.0))
+        }
+
+        fn image(&mut self) -> Result<ClipboardImage, arboard::Error> {
+            read_image(&mut None, Some(&self.0))
         }
 
         fn text(&mut self) -> Result<String, arboard::Error> {

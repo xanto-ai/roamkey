@@ -1,5 +1,6 @@
-use arboard::Clipboard;
-use input_event::ClipboardEvent;
+use arboard::{Clipboard, ImageData};
+use input_event::{ClipboardEvent, ClipboardImage};
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use thiserror::Error;
@@ -96,6 +97,52 @@ impl LockedClipboard<'_> {
         log::debug!("Clipboard set, length: {} bytes", text.len());
         Ok(())
     }
+
+    /// Blocking. Write normalized RGBA image data to the system clipboard.
+    pub fn set_image(&mut self, image: &ClipboardImage) -> Result<(), ClipboardError> {
+        if image.width == 0
+            || image.height == 0
+            || image
+                .width
+                .checked_mul(image.height)
+                .and_then(|pixels| pixels.checked_mul(4))
+                != Some(image.rgba.len())
+        {
+            return Err(ClipboardError::Set(
+                "invalid clipboard image dimensions".into(),
+            ));
+        }
+        if let Some(dir) = self.fake {
+            return write_fake_image(dir, image);
+        }
+        if self.clipboard.is_none() {
+            let created = Clipboard::new().map_err(|e| ClipboardError::Access(format!("{e}")))?;
+            *self.clipboard = Some(created);
+        }
+        self.clipboard
+            .as_mut()
+            .expect("created above")
+            .set_image(ImageData {
+                width: image.width,
+                height: image.height,
+                bytes: Cow::Borrowed(&image.rgba),
+            })
+            .map_err(|e| match e {
+                arboard::Error::ClipboardOccupied => ClipboardError::Occupied,
+                e => ClipboardError::Set(format!("{e}")),
+            })
+    }
+}
+
+fn write_fake_image(dir: &std::path::Path, image: &ClipboardImage) -> Result<(), ClipboardError> {
+    let mut bytes = Vec::with_capacity(16 + image.rgba.len());
+    bytes.extend_from_slice(&(image.width as u64).to_le_bytes());
+    bytes.extend_from_slice(&(image.height as u64).to_le_bytes());
+    bytes.extend_from_slice(&image.rgba);
+    std::fs::create_dir_all(dir)
+        .and_then(|()| std::fs::write(dir.join("image.new"), bytes))
+        .and_then(|()| std::fs::rename(dir.join("image.new"), dir.join("image")))
+        .map_err(|e| ClipboardError::Set(format!("{e}")))
 }
 
 /// Clipboard emulation that sets clipboard content
@@ -159,6 +206,12 @@ impl ClipboardEmulation {
             ClipboardEvent::Text(text) => {
                 let this = self.clone();
                 spawn_blocking(move || this.locked(|clipboard| clipboard.set_text(&text)))
+                    .await
+                    .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?
+            }
+            ClipboardEvent::Image(image) => {
+                let this = self.clone();
+                spawn_blocking(move || this.locked(|clipboard| clipboard.set_image(&image)))
                     .await
                     .map_err(|e| ClipboardError::Access(format!("Task join error: {e}")))?
             }
@@ -265,6 +318,24 @@ mod fake_clipboard_tests {
         });
         assert_eq!(other.get().await.unwrap(), "def");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fake_image_is_written_with_dimensions_and_rgba_bytes() {
+        let dir = std::env::temp_dir().join(format!("roamkey-fake-image-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let image = ClipboardImage {
+            width: 2,
+            height: 1,
+            rgba: vec![1, 2, 3, 4, 5, 6, 7, 8],
+        };
+        let emu = ClipboardEmulation::in_directory(dir.clone());
+        emu.locked(|clipboard| clipboard.set_image(&image)).unwrap();
+        let bytes = std::fs::read(dir.join("image")).unwrap();
+        assert_eq!(u64::from_le_bytes(bytes[..8].try_into().unwrap()), 2);
+        assert_eq!(u64::from_le_bytes(bytes[8..16].try_into().unwrap()), 1);
+        assert_eq!(&bytes[16..], image.rgba);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

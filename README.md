@@ -71,7 +71,7 @@ Drag the tiles until they match where your computers really are. Any number, on 
 
 ### Copy here, paste there
 
-Copy text on one computer and paste it on the next, even across systems. Password managers can be kept out of it, and each direction has its own switch.
+Copy text or screenshots on one computer and paste them on the next, even across systems. Password managers can be kept out of it, and each direction has its own switch.
 
 [Clipboard sync →](docs/GUIDE.md#clipboard-sync)
 
@@ -141,18 +141,18 @@ The whole interface switches at once, including right-to-left Arabic, and follow
 |---|---|---|---|
 | Control other computers | Yes | Yes | Wayland; not X11 |
 | Be controlled | Yes | Yes | Wayland and X11 |
-| Clipboard text | Yes | Yes | Yes |
+| Clipboard text and images | Yes | Yes | Yes |
 | Copy and drag files | Yes | New, needs testing | Not yet |
 | Arranging several computers | Yes | Yes | Not tested yet |
 
-Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and rich text are not synced. The details are in [OS support](docs/GUIDE.md#os-support).
+Clipboard sync covers plain text up to 100 MiB per copy, images up to 100 MiB of RGBA pixels, and files. The details are in [OS support](docs/GUIDE.md#os-support).
 
 ## Install
 
 | | Download | Needs |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
-| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64-bit Windows 10 or later |
+| **macOS** | [RoamKey-0.19.3-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.3/RoamKey-0.19.3-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
+| **Windows** | [RoamKey-0.19.3-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.3/RoamKey-0.19.3-windows-x64-setup.exe) | 64-bit Windows 10 or later |
 | **Linux** | [Build from source](#build-from-source) | GTK 4 and libadwaita |
 
 On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).

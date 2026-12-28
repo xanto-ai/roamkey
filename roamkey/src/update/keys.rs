@@ -8,7 +8,10 @@ use super::feed::TrustedKey;
 /// use, and one whose private half is kept offline in case the first is lost.
 /// Empty until the first release that can update itself; a build without keys
 /// never looks for new versions. `scripts/release-update.py keygen` makes them.
-const RELEASE_KEYS: &[&str] = &[];
+const RELEASE_KEYS: &[&str] = &[
+    "e62e855982c556f049f76aee7c6a2767d9a253e575ced563673f686bf1cda47b", // in use
+    "99746304503c41084a7098aa3fb59e9aefcf51109beeb9b1e7dc9c667878ec77", // in reserve
+];
 
 /// The same information in two places (U06).
 const SOURCES: &[&str] = &[
