@@ -72,9 +72,7 @@ pipeline {
           mkdir -p "$TMPDIR"
           printf 'TMPDIR=%s\n' "$TMPDIR"
           python3 -c 'import tempfile; print("python_tempdir=" + tempfile.gettempdir())'
-          cat > "$TMPDIR/roamkey-tempdir.rs" <<'RS'
-          fn main() { println!("rust_tempdir={}", std::env::temp_dir().display()); }
-          RS
+          printf '%s\n' 'fn main() { println!("rust_tempdir={}", std::env::temp_dir().display()); }' > "$TMPDIR/roamkey-tempdir.rs"
           rustc "$TMPDIR/roamkey-tempdir.rs" -o "$TMPDIR/roamkey-tempdir"
           "$TMPDIR/roamkey-tempdir"
           actual="$(git rev-parse HEAD)"
