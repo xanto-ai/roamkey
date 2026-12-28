@@ -96,7 +96,7 @@ pipeline {
             }
             $add.Add('  SetOutPath "' + $target + '"')
             $add.Add('  File "' + $_.FullName + '"')
-            $remove.Add('  Delete "' + $target + '\' + $_.Name + '"')
+            $remove.Add('  Delete "' + $target + '\\' + $_.Name + '"')
           }
           $nsh = New-Object 'System.Collections.Generic.List[string]'
           $nsh.Add('!macro ADD_FILES')
@@ -111,7 +111,7 @@ pipeline {
           $sign = Join-Path $layout 'sign.cmd'
           @'
           @echo off
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\..\..\scripts\packaging\sign-windows.ps1" -Path "%~1" -Description "RoamKey"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0../../../scripts/packaging/sign-windows.ps1" -Path "%~1" -Description "RoamKey"
           exit /b %ERRORLEVEL%
           '@ | Set-Content -LiteralPath $sign -Encoding ASCII
 
