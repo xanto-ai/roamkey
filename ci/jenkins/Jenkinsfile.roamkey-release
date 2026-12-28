@@ -130,6 +130,7 @@ pipeline {
             if ! command -v cargo-bundle >/dev/null 2>&1; then
               cargo install cargo-bundle --version 0.11.0 --locked
             fi
+            rustup target add x86_64-pc-windows-gnu
             scripts/package-macos.sh
             scripts/package-windows.sh
             test -f "target/packages/RoamKey-$RELEASE_VERSION-macos-arm64.dmg"
