@@ -196,11 +196,12 @@ pipeline {
           [IO.File]::WriteAllText($nshPath, (($nsh -join [Environment]::NewLine) + [Environment]::NewLine), (New-Object Text.UTF8Encoding($false)))
 
           $sign = Join-Path $layout 'sign.cmd'
-          @'
-          @echo off
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0../../../scripts/packaging/sign-windows.ps1" -Path "%~1" -Description "RoamKey"
-          exit /b %ERRORLEVEL%
-          '@ | Set-Content -LiteralPath $sign -Encoding ASCII
+          $signLines = @(
+            '@echo off'
+            'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0../../../scripts/packaging/sign-windows.ps1" -Path "%~1" -Description "RoamKey"'
+            'exit /b %ERRORLEVEL%'
+          )
+          Set-Content -LiteralPath $sign -Value $signLines -Encoding ASCII
 
           $version = $env:RELEASE_VERSION
           $packages = Join-Path $workspace 'target\\packages'
