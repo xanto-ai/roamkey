@@ -46,6 +46,10 @@ pipeline {
               done
             done
           fi
+          if [ -z "$pkg_config" ] && command -v brew >/dev/null 2>&1; then
+            brew install pkgconf
+            pkg_config="$(brew --prefix pkgconf)/bin/pkg-config"
+          fi
           if [ -z "$pkg_config" ]; then
             echo "pkg-config/pkgconf is required on the macOS packaging node" >&2
             exit 1
@@ -83,6 +87,10 @@ pipeline {
                   if [ -x "$candidate" ]; then pkg_config="$candidate"; break 2; fi
                 done
               done
+            fi
+            if [ -z "$pkg_config" ] && command -v brew >/dev/null 2>&1; then
+              brew install pkgconf
+              pkg_config="$(brew --prefix pkgconf)/bin/pkg-config"
             fi
             if [ -z "$pkg_config" ]; then
               echo "pkg-config/pkgconf is required on the macOS packaging node" >&2
