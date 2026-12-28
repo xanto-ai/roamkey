@@ -127,6 +127,9 @@ pipeline {
             xcrun notarytool store-credentials "$profile" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" >/dev/null
             export RELEASE_MAC_CODESIGN_IDENTITY="Developer ID Application: Nanjing Xiaolian Technology Co., Ltd. (K3JMLZ72QT)"
             export RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE="$profile"
+            if ! command -v cargo-bundle >/dev/null 2>&1; then
+              cargo install cargo-bundle --version 0.11.0 --locked
+            fi
             scripts/package-macos.sh
             scripts/package-windows.sh
             test -f "target/packages/RoamKey-$RELEASE_VERSION-macos-arm64.dmg"
