@@ -746,6 +746,24 @@ impl SendQueue {
         self.stats.undelivered + Self::count_keys(&self.items)
     }
 
+    /// 本次交接中已入队、尝试发送、确认执行的非修饰键按下次数。
+    /// 按输入项统计，同一项的补发不重复计算。
+    #[cfg(target_os = "macos")]
+    pub(crate) fn key_progress(&self) -> (u64, u64, u64) {
+        let queued = self.stats.keys - self.stats.undelivered;
+        let mut attempted = queued;
+        let mut confirmed = queued;
+        for item in &self.items {
+            if counts_as_key(&item.event) {
+                confirmed -= 1;
+                if item.first_sent.is_none() {
+                    attempted -= 1;
+                }
+            }
+        }
+        (queued, attempted, confirmed)
+    }
+
     fn count_keys(items: &VecDeque<Item>) -> u64 {
         items
             .iter()
@@ -1196,6 +1214,33 @@ impl Debug for ReceiveLog {
             .field("leave", &self.leave)
             .finish_non_exhaustive()
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn key_progress_excludes_modifiers_retries_and_repeats() {
+    let now = Instant::now();
+    let mut queue = SendQueue::new(957, now);
+    let key = |key, state| {
+        Event::Keyboard(KeyboardEvent::Key {
+            time: 0,
+            key,
+            state,
+        })
+    };
+    assert_eq!(queue.push(key(42, 1), now), Push::Queued);
+    assert_eq!(queue.push(key(30, 1), now), Push::Queued);
+    assert_eq!(queue.push(key(30, 1), now), Push::Ignored);
+    assert_eq!(queue.push(key(30, 0), now), Push::Queued);
+    assert_eq!(queue.key_progress(), (1, 0, 0));
+    queue.on_entered(now, Some);
+    assert!(!queue.poll_frames(now).is_empty());
+    assert_eq!(queue.key_progress(), (1, 1, 0));
+    let later = now + Duration::from_millis(150);
+    assert!(!queue.poll_frames(later).is_empty());
+    assert_eq!(queue.key_progress(), (1, 1, 0));
+    assert!(queue.on_ack(2, later));
+    assert_eq!(queue.key_progress(), (1, 1, 1));
 }
 
 #[cfg(test)]

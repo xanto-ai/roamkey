@@ -2,7 +2,10 @@ use super::{
     Capture, CaptureError, CaptureEvent, HostInputState, Position,
     error::MacosCaptureCreationError, normalize_cursor_in_layout,
 };
-use crate::file_drag;
+use crate::{
+    file_drag,
+    macos_diagnostics::{TAP, TARGET},
+};
 use async_trait::async_trait;
 use bitflags::bitflags;
 use core_foundation::{
@@ -1148,6 +1151,7 @@ fn is_external_input(event: &CGEvent) -> bool {
 }
 
 fn event_tap_callback(
+    diagnose: bool,
     client_state: Arc<Mutex<InputCaptureState>>,
     notify_tx: UnboundedSender<ProducerEvent>,
     event_tx: Sender<(Position, CaptureEvent)>,
@@ -1172,6 +1176,12 @@ fn event_tap_callback(
             || cg_ev.get_integer_value_field(EventField::EVENT_SOURCE_USER_DATA)
                 == file_drag::CANCEL_TAG
         {
+            if diagnose
+                && matches!(event_type, CGEventType::KeyDown)
+                && TAP.remote.load(Ordering::Relaxed)
+            {
+                TAP.tagged.fetch_add(1, Ordering::Relaxed);
+            }
             return CallbackResult::Keep;
         }
 
@@ -1179,6 +1189,34 @@ fn event_tap_callback(
         let mut state = client_state.blocking_lock();
         let mut capture_position = None;
         let mut res_events = vec![];
+        let tracking = diagnose && state.current_pos.is_some();
+        let down = tracking && matches!(event_type, CGEventType::KeyDown);
+        if diagnose
+            && state.current_pos.is_none()
+            && matches!(event_type, CGEventType::KeyDown)
+            && TAP.remote.load(Ordering::Relaxed)
+        {
+            // 上层尚在跨屏，但事件回调已按本机输入处理。
+            TAP.local.fetch_add(1, Ordering::Relaxed);
+        }
+        if tracking {
+            let count = match event_type {
+                CGEventType::KeyDown => Some(&TAP.down),
+                CGEventType::KeyUp => Some(&TAP.up),
+                CGEventType::FlagsChanged => Some(&TAP.flags),
+                CGEventType::MouseMoved
+                | CGEventType::LeftMouseDragged
+                | CGEventType::RightMouseDragged
+                | CGEventType::OtherMouseDragged => Some(&TAP.motion),
+                CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput => {
+                    Some(&TAP.disabled)
+                }
+                _ => None,
+            };
+            if let Some(counter) = count {
+                counter.fetch_add(1, Ordering::Relaxed);
+            }
+        }
 
         if matches!(
             event_type,
@@ -1235,6 +1273,9 @@ fn event_tap_callback(
 
         // Pass the raw event through before conversion and edge detection, so after a takeover the pointer touching an edge does not cross again.
         if is_external_input(cg_ev) {
+            if down {
+                TAP.external.fetch_add(1, Ordering::Relaxed);
+            }
             file_drag::cancel();
             if let Some(pos) = state.current_pos.take() {
                 state.retry_show_cursor_if_unowned("external input takeover");
@@ -1296,9 +1337,14 @@ fn event_tap_callback(
 
         if let Some(current_pos) = state.current_pos {
             capture_position = Some(current_pos);
-            get_events(&event_type, cg_ev, &mut res_events).unwrap_or_else(|e| {
+            if let Err(e) = get_events(&event_type, cg_ev, &mut res_events) {
+                if down {
+                    TAP.unmapped.fetch_add(1, Ordering::Relaxed);
+                }
                 log::error!("Failed to get events: {e}");
-            });
+            } else if down && res_events.is_empty() {
+                TAP.filtered.fetch_add(1, Ordering::Relaxed);
+            }
 
             // Keep (hidden) cursor at the edge of the screen
             if matches!(
@@ -1437,25 +1483,33 @@ fn event_tap_callback(
                 // a brief block. They're low-volume, so the channel
                 // is realistically only ever full of motion samples,
                 // which the drop path drains.
-                match event_tx.try_send((pos, e)) {
-                    Ok(()) => {}
+                let sent = match event_tx.try_send((pos, e)) {
+                    Ok(()) => true,
                     Err(mpsc::error::TrySendError::Full((pos, e))) => {
                         if matches!(
                             e,
                             CaptureEvent::Input(Event::Pointer(PointerEvent::Motion { .. }))
                         ) {
                             log::debug!("forwarding channel full — dropping pointer-motion sample");
+                            false
                         } else {
                             // Not the event itself: it may be a key press.
                             log::warn!("forwarding channel full — blocking to preserve an event");
                             // Closed only happens on shutdown; ignore.
-                            let _ = event_tx.blocking_send((pos, e));
+                            event_tx.blocking_send((pos, e)).is_ok()
                         }
                     }
                     // Channel closed: the InputCapture instance is
                     // being dropped. Nothing to forward to; ignore.
-                    Err(mpsc::error::TrySendError::Closed(_)) => {}
+                    Err(mpsc::error::TrySendError::Closed(_)) => false,
+                };
+                if down {
+                    let counter = if sent { &TAP.delivered } else { &TAP.closed };
+                    counter.fetch_add(1, Ordering::Relaxed);
                 }
+            }
+            if down {
+                TAP.blocked.fetch_add(1, Ordering::Relaxed);
             }
             // Returning Drop should stop the event from being processed
             // but core fundation still returns the event
@@ -1497,8 +1551,13 @@ fn create_event_tap<'a>(
         CGEventType::FlagsChanged,
     ];
 
-    let event_tap_callback =
-        event_tap_callback(client_state, notify_tx, event_tx, tap_mach_port_cb);
+    let event_tap_callback = event_tap_callback(
+        log::log_enabled!(target: TARGET, log::Level::Debug),
+        client_state,
+        notify_tx,
+        event_tx,
+        tap_mach_port_cb,
+    );
 
     let tap = CGEventTap::new(
         CGEventTapLocation::Session,
@@ -2213,7 +2272,8 @@ mod event_tap_tests {
         let state = Arc::new(Mutex::new(state));
         let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(1);
-        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let callback =
+            event_tap_callback(false, state.clone(), notify_tx, event_tx, Arc::default());
         let event = mouse_event(CGEventType::MouseMoved, external_pid());
         event.set_integer_value_field(
             EventField::EVENT_SOURCE_USER_DATA,
@@ -2236,7 +2296,8 @@ mod event_tap_tests {
         let state = Arc::new(Mutex::new(state));
         let (notify_tx, mut notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
-        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let callback =
+            event_tap_callback(false, state.clone(), notify_tx, event_tx, Arc::default());
 
         // 既要处理先点击，也要处理先移动的接管。直接调用回调，不向桌面发事件。
         for kind in [
@@ -2291,7 +2352,8 @@ mod event_tap_tests {
         let state = Arc::new(Mutex::new(state));
         let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
-        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let callback =
+            event_tap_callback(false, state.clone(), notify_tx, event_tx, Arc::default());
         let push = |kind: CGEventType| {
             let event = mouse_event(kind, i64::from(std::process::id()));
             assert!(matches!(
@@ -2322,7 +2384,8 @@ mod event_tap_tests {
         let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
         let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
-        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let callback =
+            event_tap_callback(false, state.clone(), notify_tx, event_tx, Arc::default());
         for kind in [
             CGEventType::KeyDown,
             CGEventType::KeyUp,
@@ -2354,11 +2417,39 @@ mod event_tap_tests {
     }
 
     #[test]
+    fn routing_diagnostics_distinguish_drop_keep_and_closed_channel() {
+        let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
+        let (notify_tx, _notifications) = mpsc::unbounded_channel();
+        let (event_tx, mut events) = mpsc::channel(8);
+        let callback = event_tap_callback(true, state.clone(), notify_tx, event_tx, Arc::default());
+        state.blocking_lock().current_pos = Some(Position::Right);
+        let press = |pid| {
+            let source = CGEventSource::new(CGEventSourceStateID::CombinedSessionState).unwrap();
+            let event = CGEvent::new_keyboard_event(source, 0, true).unwrap();
+            event.set_integer_value_field(EventField::EVENT_SOURCE_UNIX_PROCESS_ID, pid);
+            callback(std::ptr::null(), CGEventType::KeyDown, &event)
+        };
+        assert!(matches!(press(0), CallbackResult::Drop));
+        assert!(events.try_recv().is_ok());
+        assert!(matches!(press(external_pid()), CallbackResult::Keep));
+        assert_eq!(events.try_recv().unwrap().1, CaptureEvent::AutoRelease);
+        state.blocking_lock().current_pos = Some(Position::Right);
+        drop(events);
+        assert!(matches!(press(0), CallbackResult::Drop));
+        assert_eq!(TAP.down.load(Ordering::Relaxed), 3);
+        assert_eq!(TAP.external.load(Ordering::Relaxed), 1);
+        assert_eq!(TAP.blocked.load(Ordering::Relaxed), 2);
+        assert_eq!(TAP.delivered.load(Ordering::Relaxed), 1);
+        assert_eq!(TAP.closed.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
     fn ordinary_input_still_forwards_and_disconnect_restores_local_clicks() {
         let state = Arc::new(Mutex::new(InputCaptureState::new().unwrap()));
         let (notify_tx, _notifications) = mpsc::unbounded_channel();
         let (event_tx, mut events) = mpsc::channel(8);
-        let callback = event_tap_callback(state.clone(), notify_tx, event_tx, Arc::default());
+        let callback =
+            event_tap_callback(false, state.clone(), notify_tx, event_tx, Arc::default());
         for pos in [Position::Right, Position::Left] {
             {
                 let mut state = state.blocking_lock();
@@ -2431,8 +2522,13 @@ mod event_tap_tests {
             .try_send((Position::Right, filler.clone()))
             .unwrap();
 
-        let callback =
-            event_tap_callback(state.clone(), notify_tx, event_tx.clone(), Arc::default());
+        let callback = event_tap_callback(
+            false,
+            state.clone(),
+            notify_tx,
+            event_tx.clone(),
+            Arc::default(),
+        );
         let forwarding = state.lock().await.forwarding.clone();
         let tap = thread::spawn(move || {
             const LEFT_SHIFT: u16 = 56;

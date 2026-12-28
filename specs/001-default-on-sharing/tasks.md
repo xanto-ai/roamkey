@@ -13,6 +13,8 @@ description: "开箱即用——共享能力默认全开 的任务清单"
 
 ## 状态记录
 
+- 2026-12-26 B01 自检，T061–T068 连续，5 个作者文件对应 5 条实现，3 条回归条件各有 1 条验证。模板计入作者文件，无其他新增生成文件。
+
 - 生成日期：2026-12-21。
 - 自检（2026-12-21）：实现任务 36 条，对应 `plan.md` 列出的 36 个作者文件，一一对应，没有通配符和多文件行；验收场景 16 条，由 14 条验证任务覆盖（US1 场景 1 与 2、US4 场景 1 与 2 各合并为一条，因为共用同一样本且必须连续执行）；编号 T001–T054 连续。
 - 未单列的生成文件：`Cargo.lock`（本 feature 不新增依赖，预期不变）；`specs/001-default-on-sharing/acceptance/` 下的截图与样本（由验证任务产出）。
@@ -184,6 +186,25 @@ description: "开箱即用——共享能力默认全开 的任务清单"
 - [x] T060 修改 `roamkey-gtk/src/window.rs`、`roamkey-gtk/examples/ui_snapshot.rs`：提示条文字先转义；示例地址改用文档保留地址
 
 ---
+
+### B01 · 还原 Windows 托盘入口（来源 T037、L01）
+
+- [x] T061 从原图导出 `roamkey-gtk/resources/icons/roamkey-tray.png`
+  - 状态（2026-12-26）：已导出 64 像素透明模板，重新生成逐字节相同。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T062 在 `roamkey-gtk/src/windows_tray_icon.rs` 实现模板着色和测试，依赖 T061
+  - 状态（2026-12-26）：已完成缩放、着色及双主题测试。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T063 在 `roamkey-gtk/src/lib.rs` 接入像素模块，依赖 T062
+  - 状态（2026-12-26）：已接入 Windows 与测试构建，其他系统正式构建不包含此模块。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T064 在 `roamkey-gtk/src/windows_tray.rs` 修复注册和失败路径，依赖 T063
+  - 状态（2026-12-26）：已修复注册与创建失败路径，主程序和测试程序已链接。Windows 原生测试未执行。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T065 验证 B01-A，禁用插件运行 `roamkey-gtk/src/windows_tray_icon.rs` 的像素测试
+  - 状态（2026-12-26）：空插件环境下六个尺寸和两种主题的像素断言通过。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T066 验证 B01-B，检查注册失败路径并运行 `roamkey-gtk/src/lib.rs` 的启动保护测试
+  - 状态（2026-12-26）：已核对失败分支及四种启动决策。未在 Windows 注入 GDI 故障。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [ ] T067 验证 B01-C，实测折叠区和交互，记录在 `specs/001-default-on-sharing/acceptance.md`
+  - 状态（2026-12-26）：尚缺 Windows 11 桌面，未验证实际折叠区图标、主题切换与左右键。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
+- [x] T068 在 `roamkey-gtk/resources/icons/roamkey-tray.svg` 注释中指明 T061 模板的更新方式
+  - 状态（2026-12-26）：已更新源图注释，验证模板可重复生成。证据见 `specs/001-default-on-sharing/acceptance.md` 第 13 节。
 
 ## Dependencies & Execution Order
 

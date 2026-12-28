@@ -70,3 +70,15 @@
   状态（2026-12-24）：`a_stall_backlog_does_not_type_an_extra_key`（两种后端）、`a_short_stall_backlog_neither_presses_nor_reopens_the_gate`、`a_released_key_comes_back_on_the_third_frame_after_a_stall`、`an_active_key_reopens_its_gate_on_the_third_frame_after_a_stall`、`a_gap_during_the_observation_starts_it_over`、`an_abandoned_observation_releases_a_second_after_the_last_renewal` 通过；整体回归同 T015。
 - [x] T021 SC-001 真机探测：在本机用真实 macOS 后端注入 F20，核对三个阶段系统实际收到的按下与松开，结果记入 `specs/012-no-runaway-key-repeat/acceptance.md`（依赖 T017–T020、T023、T024、T026）
   状态（2026-12-24）：三个阶段均与预期一致：不续租时按下 1 次、977 毫秒自动松开；长按卡顿恢复时按下 28 次、2939 毫秒松开、3653 毫秒重新按下；旧逻辑对照一直连发到断开（19 次）。详见 `specs/012-no-runaway-key-repeat/acceptance.md` 第 4 节。
+
+## Phase 4: 退出时最后一次“松开”可能丢失（来源：`spec.md` 缺陷记录（二），2026-12-25）
+
+- [ ] T028 核实缺陷：给 `input-emulation/examples/key_lease_probe.rs` 增加“按着 F20 时结束执行层并立即退出”的阶段和可调的退出前等待，在本机用真实 macOS 后端测出不同等待时长下 F20 残留按下的次数；每次之后查询并在残留时补发松开。结果记入 `specs/012-no-runaway-key-repeat/acceptance.md` 第 8 节
+- [x] T029 修改 `input-emulation/src/macos.rs`：记录最近一次注入事件的时刻，`terminate()` 返回前补足规定的等待时长，近期没有注入时不等待（FR-012；依赖 T028 确定时长）
+  状态（2026-12-25）：`POST_SETTLE`（300 毫秒）与 `LastPost` 已落盘；文件里唯一的 `event.post` 在 `post()` 内，鼠标、按键、连发任务、修饰键、大写锁定各发送点都经过它；`terminate()` 在 `reset()` 之后补足等待，`destroy()` 不等待。经未参与实现的复核者只读核对，未发现必须改的问题。
+- [x] T030 FR-012 的自动化测试：刚注入过则等待、等待只补足差额、没有近期注入则不等待，测试在 `input-emulation/src/macos.rs`（依赖 T029）
+  状态（2026-12-25）：`macos::tests` 新增 `settle_waits_the_full_time_right_after_a_post`、`settle_only_waits_out_the_rest`、`settle_returns_at_once_without_a_recent_post`、`clones_share_the_last_post`，测的是 `terminate()` 调用的同一个 `LastPost::settle`；未覆盖“每个发送点都记录”和“在 `reset()` 之后调用”，这两点靠读代码核对。
+- [ ] T031 SC-005 真机复验：用 T028 的探测阶段（探测程序自身不加等待）连续 20 次，核对 F20 没有残留，结果记入 `specs/012-no-runaway-key-repeat/acceptance.md` 第 8 节（依赖 T029）
+- [ ] T032 回归：`cargo test -p roamkey-input-emulation`、`cargo fmt -p roamkey-input-emulation -- --check`、`cargo clippy --workspace --all-targets --all-features`（依赖 T029、T030）
+- [x] T033 “本机新启动的程序收到连接握手却不应答”（`acceptance.md` 6.5，不属于本 feature）的调查：试过的条件、排除的原因、结论与仍未知之处记入 `specs/012-no-runaway-key-repeat/acceptance.md` 第 9 节；属于程序缺陷时另记缺陷并修复
+  状态（2026-12-25）：已查明是 right 的系统防火墙扣住发给未批准程序的数据、等人点“允许”，不是程序缺陷；用无关的小程序复现。结论、已排除项与仍未查明之处见 `specs/012-no-runaway-key-repeat/acceptance.md` 第 9 节。没有改产品代码。

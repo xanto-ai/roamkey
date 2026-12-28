@@ -1,11 +1,19 @@
 <!-- xanto-handoff:begin task=8646ccae-29f4-444a-b472-117a1bc453a7 -->
 # 交接说明：漫键 RoamKey 新标志、动图教程与 GitHub 开源发布
 
-- 更新时间：2026-12-23 23:12
-- 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：0 项
+- 更新时间：2026-12-24 06:20
+- 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）、工作区之外 /Users/liuhonglei/.rec/claude/accounts/59881/config/projects/-Volumes-Data-workspace-tool-mousehop/memory
+- 尚未说明的改动：3 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
+
+## 尚未说明的改动（3 项）
+
+以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
+
+- 配置：`roamkey-i18n/glossary.toml`（mousehop）
+- 配置：`roamkey/Cargo.toml`（mousehop）
+- 仓库：memory
 <!-- xanto-handoff:end -->
 
 # 交接：清理旧日志、新标志、动图教程与 GitHub 开源发布

@@ -2502,9 +2502,27 @@ impl CaptureTask {
         let mut preview = crate::file_transfer::drag::Preview::default();
         let mut handover_retry_tick = tokio::time::interval(Duration::from_millis(100));
         handover_retry_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        #[cfg(target_os = "macos")]
+        let mut diagnostics =
+            log::log_enabled!(target: input_capture::macos_diagnostics::TARGET, log::Level::Debug)
+                .then(input_capture::macos_diagnostics::Sampler::default);
 
         loop {
             let now = Instant::now();
+            #[cfg(target_os = "macos")]
+            if let Some(sample) = diagnostics
+                .as_mut()
+                .and_then(|d| d.sample(now, self.active_handover_serial))
+            {
+                let progress = self
+                    .reliable
+                    .active
+                    .as_ref()
+                    .map(|c| c.queue.key_progress());
+                log::debug!(target: input_capture::macos_diagnostics::TARGET,
+                    "{sample} client={:?} session={:?} state={:?} key_progress={progress:?}",
+                    self.active_client, self.active_session, self.state);
+            }
             self.drive_active(capture, now).await?;
             self.drive_departing(Some(capture), now).await;
             let wakeup = self.reliable.next_wakeup();
@@ -4675,6 +4693,24 @@ impl<T> Drop for DropGuard<T> {
             .send(self.on_drop.take().expect("item"))
             .expect("channel closed");
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn routing_diagnostics_respect_the_log_filter() {
+    use log::Log;
+    let metadata = log::Metadata::builder()
+        .target(input_capture::macos_diagnostics::TARGET)
+        .level(log::Level::Debug)
+        .build();
+    let enabled = |filter: &str| {
+        env_logger::Builder::new()
+            .parse_filters(filter)
+            .build()
+            .enabled(&metadata)
+    };
+    assert!(!enabled(crate::file_log::DEFAULT_FILTER));
+    assert!(enabled("info,key_path=debug"));
 }
 
 #[cfg(test)]

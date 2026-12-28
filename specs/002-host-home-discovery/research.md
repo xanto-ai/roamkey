@@ -513,3 +513,10 @@ T072 的执行者另外指出、核对后没有改的一处："断开"与"改为
 - **拒绝服务**。同一网络里的设备照抄某台电脑的广播，或者冒它的名义撤销，就能让主控端把它显示为离线、停用它或连到错误的地址；"有争议"的判断只挡得住不精确的伪造（R16 的 P7、R18）。它不能借此取得控制权。另外，用 512 个伪造的实例占满记账表之后，新出现的真电脑会被忽略，直到有实例撤下或发现被关开一次（R18）。
 - **上一版留下的手动连接**不受这些规则约束（R16 的 P3、P5、P6），保持上一版的行为。
 - 结论：只应在可信的网络上使用。README 的 Security of automatic joining 一节按这里的内容写明了。
+
+## R22　Windows 分数缩放（D03，2026-12-27）
+
+- 原有产品依据为 `.specify/discovery/ux-max/discovery.md` 的 Q04 与 R11。截图为 2559×1439，窗口宽约 267、壁纸宽约 131、侧边距约 21，分别对应设计值 400、196、32 的约 2/3。比例吻合 150% 下漏掉缩放，无法反推截图设备的确切设置或程序版本。
+- 本地 Windows 打包缓存 `target/packaging/windows/packages.txt` 记录 GTK 4.24.2-1。[GTK 4.24.2 的 Windows 后端](https://github.com/GNOME/gtk/blob/4.24.2/gdk/win32/gdkdisplay-win32.c#L914-L939) 默认声明系统 DPI 感知，[读取比例时](https://github.com/GNOME/gtk/blob/4.24.2/gdk/win32/gdkdisplay-win32.c#L1168-L1211) 将 DPI 整除 96。144 变为 1，Windows 也不再补齐这半倍。只改窗口宽高无法同时放大壁纸和控件。
+- [微软的 DPI 说明](https://learn.microsoft.com/windows/win32/hidpi/high-dpi-desktop-application-development-on-windows) 与 [GTK 的 Windows 开关](https://docs.gtk.org/gtk4/windows.html) 均于 2026-12-27 查阅。仅对受影响的 GTK 4 运行库及非整数系统倍率，在启动时让 Windows 统一缩放。代价是位图缩放可能使小字稍软。整倍、已有覆盖和探测失败沿用原路径，不改变键鼠服务或写系统设置。GTK 新版的默认行为可能不同，升级需按实际后端复验。
+- [GetDpiForSystem](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getdpiforsystem) 在未感知线程返回 96。读取前临时切换线程上下文，随即恢复。只在界面初始化期间临时设置 GTK 开关，避免后续启动的程序继承它。

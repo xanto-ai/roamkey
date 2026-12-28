@@ -683,3 +683,14 @@ center（Mac，当主控端）、本机、Windows 电脑三台，在真实局域
   - 装上 0.19.1 之后，没有真的让电脑换一次网络。换网会断开远程连接，电脑有可能停在另一个网络上回不来，所以没有做。"最坏约 22 秒"是按代码估算。
   - 新增的广播测试只在 macOS 上运行过；Windows 上只编译通过，没有运行，Linux 上没有编译也没有运行。
   - 真实鼠标跨屏、窗口画面。
+
+## 17. Windows 界面比例（D03，2026-12-27）
+
+- 修前证据及限制见 R22。原图仅作比例参照。
+- 基线 `ce8042d0b98f49b6c59933306ff0ea6caa4d69d7`，测试主机 macOS arm64。读取 `target/packages/RoamKey-0.19.1-windows-x64-setup.exe` 的 NSIS 压缩内容，解压后完整匹配本机 Windows 打包缓存的 `libgtk-4-1.dll` 一次，长度 12604886 字节，文件版本 4.24.2.0，SHA-256 为 `083d22997c358c5124df1404b3411a05364bf8ee6aa80e524b5cb96bf502a5da`。首次检查的管道误写在脚本结束标记后，纠正命令后得到上述结果。未执行安装程序。
+- D03-A 的策略测试与交叉构建通过，实际渲染留在 D03-B。运行 `cargo test --locked -p roamkey-gtk --lib` 通过 147 项。新增测试调用实际判断函数，覆盖 120、144、168、216、240、264 DPI 的系统缩放路径，0、96、192、288 DPI、显式覆盖及 GTK 4.26 的保留路径。未模拟 Win32 系统调用。
+- 按 `scripts/package-windows.sh` 配置导入库，独立目标目录，以无调试符号的开发配置运行 `cargo build --locked -p roamkey --target x86_64-pc-windows-gnu` 和 `cargo test --locked -p roamkey-gtk --lib --target x86_64-pc-windows-gnu --no-run`，均链接成功。随后只改了 Windows 专用测试对上下文的比较方式，重新链接两项成功。主程序为 x64 GUI，导入系统 DPI 查询和线程上下文切换函数、GTK 版本查询和初始化，包含缩放开关。Windows 测试程序含线程上下文恢复测试，未执行。
+- 本机运行 `cargo run --locked -p roamkey-gtk --example ui_snapshot -- --check-layout --lang zh-Hans member-picture home-picture host-three`，三个中文样本全部通过。检查包括布局越界、重叠与按钮换行。出现一条跳帧警告。样本使用模拟数据和 macOS 界面后端，未覆盖 Windows 显示效果。
+- D03-B 未验证。在 Windows 测试桌面分别使用 100%、125%、150%、175%、200% 系统缩放重新启动界面，观察已连接页。无内容撑宽时，窗口宽度应分别约 400、500、600、700、800 物理像素，壁纸宽约 196、245、294、343、392 像素。核对中文地址、提示和按钮，操作断开、切换主控、隐藏与托盘唤回，检查显示和点击位置。
+- 本机 `cargo fmt --all -- --check`、`git diff --check`、工作区构建及全目标全特性 Clippy 通过。构建输出有既存的 Cargo 默认特性和 macOS 归档工具参数警告。工作区测试 1846 项通过、2 项忽略、0 项失败。参数 `roamkey-native-drop` 被拒绝来自 macOS 拖放测试主动模拟的辅助进程失败，保留文件的测试通过。工作区测试与本机检查不覆盖 Windows 专用测试。
+- 只读复核核对了 T116–T119 的实现、命令输出、测试正文和交付说明，T120 未完成。整理命令时因分隔符冲突意外执行的额外交叉检查缺少依赖配置，构建脚本报错。修正命令后主执行者重新核对 Windows 测试程序和主程序，分别用时 32.06 秒与 39.78 秒，均正常退出。没有安装或发布。

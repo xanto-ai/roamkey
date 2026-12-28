@@ -29,8 +29,12 @@ mod single_instance;
 mod update_card;
 mod wallpaper_art;
 mod window;
+#[cfg(any(windows, test))]
+mod windows_dpi;
 #[cfg(windows)]
 mod windows_tray;
+#[cfg(any(windows, test))]
+mod windows_tray_icon;
 
 use std::{cell::Cell, env, process, str, sync::OnceLock};
 
@@ -423,6 +427,12 @@ pub fn run_with_options(info: BuildInfo, options: RunOptions) -> Result<(), GtkE
 
 fn gtk_main(options: RunOptions) -> glib::ExitCode {
     let hidden = options.hidden || env::var_os("ROAMKEY_HIDDEN").is_some();
+
+    #[cfg(windows)]
+    if let Err(error) = windows_dpi::prepare_display() {
+        log::error!("Windows 界面初始化失败，{error}");
+        return glib::ExitCode::FAILURE;
+    }
 
     #[cfg(target_os = "macos")]
     {

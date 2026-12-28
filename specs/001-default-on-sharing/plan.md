@@ -171,3 +171,13 @@ DOC.md                             改  文件共享开关与权限引导的说�
 ## Complexity Tracking
 
 无。
+
+## B01 · Windows 托盘修复
+
+沿用 R09 和 L01，不改数据、协议、配置或平台范围。由主执行者按依赖顺序完成同一条图标生成路径和自测，交给未参与实施的复核者检查证据。
+
+- `roamkey-gtk/resources/icons/roamkey-tray.png` 从托盘 SVG 导出透明模板。
+- `roamkey-gtk/src/windows_tray_icon.rs` 读取内嵌模板，缩放并生成主题像素，覆盖无插件回归。
+- `roamkey-gtk/src/lib.rs` 仅在 Windows 和测试中接入像素模块。
+- `roamkey-gtk/src/windows_tray.rs` 从像素创建图标，失败时不注册空位，补充 Windows 原生句柄测试。
+- `roamkey-gtk/resources/icons/roamkey-tray.svg` 仅更新注释，标明 Windows 模板的同步方式。

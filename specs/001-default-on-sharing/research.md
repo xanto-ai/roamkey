@@ -116,3 +116,8 @@
 | U4 | 授予输入监控后系统是否自己提示重启 | FR-008 | 同上 |
 | U5 | LaunchAgent 经 `open` 启动后的实际表现 | FR-010 | 真实的重新登录 |
 | U6 | 启用后的自动重新拨号 | FR-011 | 两台电脑实测 |
+
+## R14 · Windows 托盘依赖（B01，2026-12-26）
+
+- `scripts/packaging/windows_layout.py` 收集导入表引用的 DLL。现有打包目录的 `files.nsh` 未带 SVG 加载器或其缓存。依赖根目录中有独立的 `pixbufloader_svg.dll`，随包的 GdkPixbuf 2.44.8 则直接包含 PNG 读取代码。参考 [GdkPixbuf 模块安装说明](https://docs.gtk.org/gdk-pixbuf/struct.PixbufModule.html)。
+- 旧版渲染失败返回空句柄，添加时跳过 [NIF_ICON](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/ns-shellapi-notifyicondataw)，仍发送回调和提示。将原形状的透明度嵌入程序，避免依赖运行时 SVG 插件和安装路径。保留 R09 的失败保护。

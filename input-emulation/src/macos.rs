@@ -36,6 +36,11 @@ const DEFAULT_REPEAT_DELAY: Duration = Duration::from_millis(500);
 /// `NSEvent.keyRepeatInterval` (0.0833 s) on a Mac whose repeat settings were
 /// never changed.
 const DEFAULT_REPEAT_INTERVAL: Duration = Duration::from_millis(83);
+/// Minimum time between the last event posted to the system and
+/// `terminate()` returning: macOS may drop an event posted right before the
+/// process exits (seen with the final key release), leaving the key down.
+/// 300 ms is the wait that made every release arrive in the on-device probe.
+const POST_SETTLE: Duration = Duration::from_millis(300);
 const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 /// How far (global display points, per axis) a press may land from the
 /// previous press and still extend it into a double/triple click. Forwarded
@@ -172,6 +177,44 @@ pub(crate) struct MacOSEmulation {
     /// that with a fresher origin could mix two arrangements while
     /// displays are being rearranged.
     display_union_cache: Cell<Option<(CGFloat, CGFloat, CGFloat, CGFloat)>>,
+    /// When an event was last posted; `terminate()` waits out the rest of
+    /// [`POST_SETTLE`] from there.
+    last_post: LastPost,
+}
+
+/// When this backend last posted an event to the system. Shared with the
+/// repeat task, which posts on its own.
+#[derive(Clone, Default)]
+struct LastPost(Rc<Cell<Option<tokio::time::Instant>>>);
+
+impl LastPost {
+    fn record(&self) {
+        self.0.set(Some(tokio::time::Instant::now()));
+    }
+
+    /// What is left of [`POST_SETTLE`] at `now`; zero without a recent post.
+    fn remaining(&self, now: tokio::time::Instant) -> Duration {
+        self.0.get().map_or(Duration::ZERO, |at| {
+            POST_SETTLE.saturating_sub(now.saturating_duration_since(at))
+        })
+    }
+
+    /// Sleeps out what is left of [`POST_SETTLE`]. The wait is fixed when
+    /// this is called and the future holds no `Rc`, so it stays `Send`.
+    fn settle(&self) -> impl std::future::Future<Output = ()> + Send + 'static {
+        let wait = self.remaining(tokio::time::Instant::now());
+        async move {
+            if !wait.is_zero() {
+                tokio::time::sleep(wait).await;
+            }
+        }
+    }
+}
+
+/// Every event this backend injects goes through here.
+fn post(event: &CGEvent, last_post: &LastPost) {
+    event.post(CGEventTapLocation::HID);
+    last_post.record();
 }
 
 /// Maps an evdev button code to the CGEventType used for drag events.
@@ -286,6 +329,7 @@ impl MacOSEmulation {
             physical_modifiers: Cell::new(PhysicalModifiers::empty()),
             user_activity_assertion: Cell::new(0),
             display_union_cache: Cell::new(None),
+            last_post: LastPost::default(),
         })
     }
 
@@ -356,7 +400,7 @@ impl MacOSEmulation {
             event.get_flags(),
             self.modifier_state.get(),
         ));
-        event.post(CGEventTapLocation::HID);
+        post(event, &self.last_post);
     }
 
     /// Create and post one button transition without changing local tracking.
@@ -424,7 +468,13 @@ impl MacOSEmulation {
         // always the last to be pressed
         self.cancel_repeat_task().await?;
         // initial key event
-        key_event(self.event_source.clone(), key, 1, self.modifier_state.get())?;
+        key_event(
+            self.event_source.clone(),
+            key,
+            1,
+            self.modifier_state.get(),
+            &self.last_post,
+        )?;
         // Use the host's own keyboard repeat settings so forwarded keys
         // feel identical to typing directly on this Mac, rather than a
         // fixed hardcoded rate.
@@ -432,12 +482,13 @@ impl MacOSEmulation {
         // repeat task
         let event_source = self.event_source.clone();
         let modifiers = self.modifier_state.clone();
+        let last_post = self.last_post.clone();
         self.repeat_gate = RepeatGate::new();
         let gate = self.repeat_gate.clone();
         let repeat_task = tokio::task::spawn_local(async move {
             run_repeat(repeat_delay, repeat_interval, gate, || {
                 // A repeat that fails is made up for by the next one.
-                let _ = key_event(event_source.clone(), key, 1, modifiers.get());
+                let _ = key_event(event_source.clone(), key, 1, modifiers.get(), &last_post);
             })
             .await;
         });
@@ -455,7 +506,13 @@ impl MacOSEmulation {
             let _ = task.await;
         }
         if let Some(key) = self.repeat_key {
-            key_event(self.event_source.clone(), key, 0, self.modifier_state.get())?;
+            key_event(
+                self.event_source.clone(),
+                key,
+                0,
+                self.modifier_state.get(),
+                &self.last_post,
+            )?;
             self.repeat_key = None;
             self.repeat_handle = None;
         }
@@ -469,7 +526,13 @@ impl MacOSEmulation {
             // Pressing a second character ends repeat for the first one and
             // emits its synthetic key-up. Its later physical key-up still
             // needs to pass through, but must not cancel the second key.
-            key_event(self.event_source.clone(), key, 0, self.modifier_state.get())
+            key_event(
+                self.event_source.clone(),
+                key,
+                0,
+                self.modifier_state.get(),
+                &self.last_post,
+            )
         }
     }
 
@@ -589,12 +652,20 @@ fn key_event(
     key: u16,
     state: u8,
     modifiers: XMods,
+    last_post: &LastPost,
 ) -> Result<(), EmulationError> {
-    new_key_event(event_source, key, state, modifiers)?.post(CGEventTapLocation::HID);
+    post(
+        &new_key_event(event_source, key, state, modifiers)?,
+        last_post,
+    );
     Ok(())
 }
 
-fn modifier_event(event_source: CGEventSource, depressed: XMods) -> Result<(), EmulationError> {
+fn modifier_event(
+    event_source: CGEventSource,
+    depressed: XMods,
+    last_post: &LastPost,
+) -> Result<(), EmulationError> {
     let Ok(event) = CGEvent::new(event_source) else {
         log::warn!("could not create CGEvent");
         return Err(EmulationError::Refused);
@@ -602,7 +673,7 @@ fn modifier_event(event_source: CGEventSource, depressed: XMods) -> Result<(), E
     let flags = to_cgevent_flags(depressed);
     event.set_type(CGEventType::FlagsChanged);
     event.set_flags(flags);
-    event.post(CGEventTapLocation::HID);
+    post(&event, last_post);
     Ok(())
 }
 
@@ -864,8 +935,8 @@ impl Emulation for MacOSEmulation {
                             let modifiers = self.modifier_state.get();
                             let down = new_key_event(source.clone(), code, 1, modifiers)?;
                             let up = new_key_event(source.clone(), code, 0, modifiers)?;
-                            down.post(CGEventTapLocation::HID);
-                            up.post(CGEventTapLocation::HID);
+                            post(&down, &self.last_post);
+                            post(&up, &self.last_post);
                             toggle_caps_lock(&self.modifier_state);
                         }
                         return Ok(());
@@ -884,10 +955,11 @@ impl Emulation for MacOSEmulation {
                         // applications expect without creating a repeat task.
                         let source = &self.event_source;
                         let modifiers = self.modifier_state.get();
+                        let last_post = &self.last_post;
                         let result = new_key_event(source.clone(), code, state, modifiers)
                             .and_then(|key| {
-                                modifier_event(source.clone(), modifiers)?;
-                                key.post(CGEventTapLocation::HID);
+                                modifier_event(source.clone(), modifiers, last_post)?;
+                                post(&key, last_post);
                                 Ok(())
                             });
                         if result.is_err() {
@@ -917,7 +989,11 @@ impl Emulation for MacOSEmulation {
                         locked,
                         group,
                     );
-                    modifier_event(self.event_source.clone(), self.modifier_state.get())?;
+                    modifier_event(
+                        self.event_source.clone(),
+                        self.modifier_state.get(),
+                        &self.last_post,
+                    )?;
                 }
             },
             Event::Clipboard(_) => {
@@ -937,6 +1013,8 @@ impl Emulation for MacOSEmulation {
 
     async fn terminate(&mut self) {
         self.reset().await;
+        // `destroy` does not wait: the process keeps running after it.
+        self.last_post.settle().await;
     }
 
     fn display_bounds(&mut self) -> Option<(u32, u32)> {
@@ -1222,9 +1300,9 @@ bitflags! {
 #[cfg(test)]
 mod tests {
     use super::{
-        DOUBLE_CLICK_INTERVAL, DOUBLE_CLICK_SLOP, PhysicalModifiers, PreviousClick, XMods,
-        button_event_spec, commit_button_state, ends_click_chain, is_caps_lock,
-        key_repeat_from_prefs, next_click_state, pointer_event_flags, set_modifiers,
+        DOUBLE_CLICK_INTERVAL, DOUBLE_CLICK_SLOP, LastPost, POST_SETTLE, PhysicalModifiers,
+        PreviousClick, XMods, button_event_spec, commit_button_state, ends_click_chain,
+        is_caps_lock, key_repeat_from_prefs, next_click_state, pointer_event_flags, set_modifiers,
         toggle_caps_lock, union_to_global, update_modifiers,
     };
     use core_graphics::display::CGPoint;
@@ -1561,5 +1639,49 @@ mod tests {
         );
 
         assert_eq!(modifiers.get(), XMods::ShiftMask);
+    }
+
+    /// Virtual time `settle` takes. Paused clock: sleeps end exactly on time.
+    async fn settle_time(last_post: &LastPost) -> Duration {
+        let before = tokio::time::Instant::now();
+        last_post.settle().await;
+        tokio::time::Instant::now() - before
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn settle_waits_the_full_time_right_after_a_post() {
+        let last_post = LastPost::default();
+        last_post.record();
+        assert_eq!(settle_time(&last_post).await, POST_SETTLE);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn settle_only_waits_out_the_rest() {
+        let last_post = LastPost::default();
+        last_post.record();
+        tokio::time::advance(Duration::from_millis(120)).await;
+        assert_eq!(
+            settle_time(&last_post).await,
+            POST_SETTLE - Duration::from_millis(120)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn settle_returns_at_once_without_a_recent_post() {
+        let never = LastPost::default();
+        assert_eq!(settle_time(&never).await, Duration::ZERO);
+
+        let long_ago = LastPost::default();
+        long_ago.record();
+        tokio::time::advance(POST_SETTLE + Duration::from_millis(1)).await;
+        assert_eq!(settle_time(&long_ago).await, Duration::ZERO);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn clones_share_the_last_post() {
+        // The repeat task posts through a clone.
+        let last_post = LastPost::default();
+        last_post.clone().record();
+        assert_eq!(settle_time(&last_post).await, POST_SETTLE);
     }
 }

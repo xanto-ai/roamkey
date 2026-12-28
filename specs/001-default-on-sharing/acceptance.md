@@ -225,3 +225,15 @@
 收尾：测试程序、登记与目录已从三台 Mac 删除（目录残留、登录项、登记残留、新版配置都为 0），剪贴板恢复，Mousehop 三台都恢复（主进程与后台各 1 个、端口占用正常），主控的那台重开一次后与另外两台都显示已连接。
 
 仍未测：开机自启的真实重新登录（要打断用户的登录会话）、真人拖放与粘贴文件、从未授权的 Mac、全新安装的 Windows。
+
+## 13. B01 · Windows 11 托盘图标（2026-12-26）
+
+- 基线为 `ce8042d0b98f49b6c59933306ff0ea6caa4d69d7`。本次在 macOS arm64 上检查了仓库现存的 `target/packages/RoamKey-0.19.1-windows-x64-setup.exe`，SHA-256 为 `ad2640f985ee5d24940772af42d19afb63df2a8b741d37feb7e39cbf5848d728`。用户现场版本未知。
+- 用 7-Zip 读取安装清单并解出程序和 GdkPixbuf。包内有 PNG 支持，缺少 `pixbufloader_svg.dll`、`librsvg-2-2.dll` 和 `loaders.cache`。解出的 GdkPixbuf 与本地打包目录的 DLL 逐字节散列相同，导入了 libpng，带有 PNG 读取函数。原程序包含托盘 SVG 及渲染报错字符串。原逻辑读取失败仍发出没有 `NIF_ICON` 的注册请求。
+- 对照实验使用本机 GdkPixbuf 2.44.8。从旧程序偏移 10979984 处解压出 1668 字节的 SVG，替换 currentColor 为白色，通过内存流调用 `gdk_pixbuf_new_from_stream_at_scale` 缩放至 16×16。默认环境有 116 个透明度至少 128 的像素。把 `GDK_PIXBUF_MODULE_FILE` 指向空文件后旧图报无法识别格式，新 PNG 在同一探针下得到 117 个可见像素。此处只复现图像加载，不代表在用户机器上复现。
+- B01-A 通过。在相同的空插件列表环境下运行 `cargo test --locked -p roamkey-gtk --lib tray`，两项通过。像素测试直接调用正式渲染函数，对 16、20、24、32、48、64 像素逐个检查长度、透明角、可见面积超过五分之一、深浅色透明度一致和黑白预乘色值。用最终 SVG 重新导出 PNG 后与嵌入模板逐字节一致。
+- B01-B 代码检查及启动决策测试通过。创建失败时 `install` 在添加前销毁隐藏窗口并返回错误，`setup` 返回空，`build_ui` 不接管关闭行为。正常注册和重建共用带 `NIF_ICON` 的函数。`main_window_shown_unless_hidden_with_a_tray` 验证了隐藏标志和托盘可用性的全部四种组合。没有在 Windows 上注入 GDI 故障。
+- B01-C 未验证。当前主机是 macOS，没有接入可操作的 Windows 11 桌面。需在安装含修复的版本后，启动图形界面并关闭主窗口，展开隐藏图标区，核对标志与悬停提示，切换系统深浅模式后再看图标，左键恢复及隐藏窗口，右键核对打开和退出。未改用户设备，未发布。
+- Windows 交叉构建通过。本机按 `scripts/package-windows.sh` 里的库名设置 GTK 导入库，使用独立构建目录、开发配置和 `CARGO_PROFILE_DEV_DEBUG=0`。第一次提取库名的命令误读了脚本注释，在调用 Cargo 前退出，限定结束行后重跑。运行 `cargo build --locked -p roamkey --target x86_64-pc-windows-gnu` 得到 64 位 Windows GUI 主程序，完整 PNG 字节匹配 1 次，旧包匹配 0 次。运行 `cargo test --locked -p roamkey-gtk --target x86_64-pc-windows-gnu --lib --no-run` 链接通过，包含 `native_tray_icon_can_be_created_for_both_themes`，未在 Windows 执行。此次未添加发行版资源、签名或制作安装包。
+- 本机 `cargo fmt --all -- --check` 通过，`cargo test --locked --workspace --quiet` 合计 1844 项通过、2 项忽略、0 项失败，不重复累计单独运行的两项托盘测试。输出中的 `Unrecognized option: 'roamkey-native-drop'` 对应 `roamkey/src/file_transfer/drag/macos.rs` 的失败保留文件测试场景，测试程序用自身模拟会拒绝参数的辅助进程，所在 1119 项测试全部通过。
+- 本机 `cargo build --locked --workspace --quiet` 和 `cargo clippy --workspace --all-targets --all-features --message-format=short --quiet` 均正常退出。独立只读复核核对了安装包证据、源代码、测试正文、自动化测试结果和交付说明，确认 T061–T066、T068 的实测范围，T067 保留未验证。本机构建和静态检查终态由主执行者另行核对。

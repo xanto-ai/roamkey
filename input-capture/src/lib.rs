@@ -40,6 +40,9 @@ mod libei;
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+#[doc(hidden)]
+pub mod macos_diagnostics;
 
 #[cfg(all(unix, feature = "layer_shell", not(target_os = "macos")))]
 mod layer_shell;

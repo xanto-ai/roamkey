@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use async_channel::Sender;
-use gtk::{gdk_pixbuf::Pixbuf, gio, glib};
+use gtk::{gio, glib};
 
 use windows::Win32::Foundation::{E_FAIL, HINSTANCE, HWND, LPARAM, LRESULT, POINT, TRUE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -91,7 +91,7 @@ struct TrayState {
     taskbar_created: u32,
     /// Which taskbar tint the current [`TrayState::icon`] was
     /// rasterized for, so a `WM_SETTINGCHANGE` storm doesn't re-render
-    /// the SVG on every message.
+    /// the glyph on every message.
     light_taskbar: bool,
     /// When the icon last toggled the window, for the double-click
     /// debounce in [`toggle_from_click`].
@@ -190,7 +190,11 @@ fn install(tx: Sender<TrayCmd>) -> windows::core::Result<()> {
         )?;
 
         let light_taskbar = taskbar_is_light();
-        let icon = render_icon(light_taskbar);
+        let Some(icon) = render_icon(light_taskbar) else {
+            // 无可用图标时让 setup 返回 None，保留主窗口入口。
+            let _ = DestroyWindow(hwnd);
+            return Err(windows::core::Error::from_hresult(E_FAIL));
+        };
         let taskbar_created = RegisterWindowMessageW(w!("TaskbarCreated"));
         if taskbar_created == 0 {
             log::warn!(
@@ -204,9 +208,7 @@ fn install(tx: Sender<TrayCmd>) -> windows::core::Result<()> {
             // reliably set last-error, so `from_win32` here would often
             // render as "The operation completed successfully".
             let _ = DestroyWindow(hwnd);
-            if !icon.is_invalid() {
-                let _ = DestroyIcon(icon);
-            }
+            let _ = DestroyIcon(icon);
             return Err(windows::core::Error::from_hresult(E_FAIL));
         }
 
@@ -422,16 +424,9 @@ fn icon_data(hwnd: HWND) -> NOTIFYICONDATAW {
 
 unsafe fn add_icon(hwnd: HWND, icon: HICON) -> bool {
     let mut data = icon_data(hwnd);
-    data.uFlags = NIF_MESSAGE | NIF_TIP;
+    data.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON;
     data.uCallbackMessage = WM_ROAMKEY_TRAY;
-    // A failed glyph render leaves a null HICON; claiming NIF_ICON
-    // with a null handle risks the whole NIM_ADD being rejected,
-    // while adding without it still claims a (blank) clickable slot —
-    // which beats having no way back to a hidden window.
-    if !icon.is_invalid() {
-        data.uFlags |= NIF_ICON;
-        data.hIcon = icon;
-    }
+    data.hIcon = icon;
     write_tip(&mut data.szTip, "RoamKey");
     unsafe { Shell_NotifyIconW(NIM_ADD, &data) }.as_bool()
 }
@@ -539,13 +534,12 @@ fn refresh_icon_for_theme() {
         if tray.light_taskbar == light_taskbar {
             return None;
         }
-        let icon = render_icon(light_taskbar);
-        if icon.is_invalid() {
+        let Some(icon) = render_icon(light_taskbar) else {
             // Keep the old (wrongly tinted, but visible) glyph; the
             // stale flag makes the next WM_SETTINGCHANGE retry.
             log::warn!("windows_tray: re-render for theme change failed — keeping the old glyph");
             return None;
-        }
+        };
         let stale_icon = std::mem::replace(&mut tray.icon, icon);
         tray.light_taskbar = light_taskbar;
         Some((tray.hwnd, icon, stale_icon))
@@ -558,9 +552,7 @@ fn refresh_icon_for_theme() {
     }
     // The shell copies the icon on add/modify, so the swapped-out
     // handle is ours to free even if it is still on screen.
-    if !stale_icon.is_invalid() {
-        let _ = unsafe { DestroyIcon(stale_icon) };
-    }
+    let _ = unsafe { DestroyIcon(stale_icon) };
 }
 
 /// Take the icon down and release everything it owns.
@@ -574,9 +566,7 @@ fn shutdown() {
     unsafe {
         // WM_DESTROY is what actually issues the NIM_DELETE.
         let _ = DestroyWindow(tray.hwnd);
-        if !tray.icon.is_invalid() {
-            let _ = DestroyIcon(tray.icon);
-        }
+        let _ = DestroyIcon(tray.icon);
     }
 }
 
@@ -603,91 +593,20 @@ fn taskbar_is_light() -> bool {
     status.0 == 0 && value != 0
 }
 
-/// Rasterize the shared tray glyph at notification-area size and wrap
-/// it in an `HICON`.
-///
-/// Unlike the Linux and macOS trays, we choose the ink ourselves:
-/// StatusNotifierItem hosts and NSStatusItem template images
-/// re-colour a silhouette to match their bar, but `Shell_NotifyIcon`
-/// takes a finished bitmap, so a white glyph would simply vanish on a
-/// light taskbar.
-///
-/// Returns a null `HICON` if anything fails — the icon still occupies
-/// (and responds in) its slot, blank, which beats having no way back
-/// to a hidden window.
-fn render_icon(light_taskbar: bool) -> HICON {
-    // Distinct from the desktop icon: a tight viewBox and simple
-    // silhouette that stays readable at 16-22 px. See
-    // resources/icons/roamkey-tray.svg.
-    const SVG_RESOURCE: &str = "/com/roamkey/RoamKey/icons/roamkey-tray.svg";
-    let ink = if light_taskbar { "#000000" } else { "#ffffff" };
-
-    // `max(16)` guards against a hostile or unset metric; the shell
-    // rescales anything it doesn't like anyway.
+fn render_icon(light_taskbar: bool) -> Option<HICON> {
     let width = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
     let height = unsafe { GetSystemMetrics(SM_CYSMICON) }.max(16);
-
-    let Some(pixbuf) = render_svg(SVG_RESOURCE, ink, width, height) else {
-        return HICON::default();
-    };
-    unsafe { icon_from_pixbuf(&pixbuf) }.unwrap_or_default()
-}
-
-/// Render a bundled SVG resource to a pixbuf, substituting the ink
-/// colour the source paints with.
-fn render_svg(resource: &str, ink: &str, width: i32, height: i32) -> Option<Pixbuf> {
-    let raw = match gio::resources_lookup_data(resource, gio::ResourceLookupFlags::NONE) {
-        Ok(raw) => raw,
-        Err(e) => {
-            log::warn!("windows_tray: load SVG resource: {e}");
-            return None;
-        }
-    };
-    let svg = match std::str::from_utf8(&raw) {
-        Ok(svg) => svg,
-        Err(e) => {
-            log::warn!("windows_tray: SVG is not UTF-8: {e}");
-            return None;
-        }
-    };
-    let recolored = svg.replace("currentColor", ink);
-    let bytes = glib::Bytes::from_owned(recolored.into_bytes());
-    let stream = gio::MemoryInputStream::from_bytes(&bytes);
-    match Pixbuf::from_stream_at_scale(&stream, width, height, true, gio::Cancellable::NONE) {
-        Ok(pixbuf) => Some(pixbuf),
-        Err(e) => {
-            log::warn!("windows_tray: rasterize tray SVG at {width}x{height}px: {e}");
-            None
-        }
-    }
-}
-
-/// Build an `HICON` from an RGBA pixbuf.
-///
-/// The colour plane is a top-down 32-bpp DIB section — `CreateDIBSection`
-/// rather than `CreateBitmap`, which is documented as unsuitable above
-/// 16 bpp. The mask plane is required by `ICONINFO` but left entirely
-/// zero: Windows alpha-blends from a 32-bpp colour bitmap's alpha
-/// channel, and an all-zero mask ("nothing is transparent") leaves that
-/// alpha in charge of the shape.
-unsafe fn icon_from_pixbuf(pixbuf: &Pixbuf) -> Option<HICON> {
-    if pixbuf.n_channels() != 4 || pixbuf.bits_per_sample() != 8 {
-        log::warn!("windows_tray: unexpected pixbuf format for the tray glyph");
+    let pixels = crate::windows_tray_icon::render(width, height, light_taskbar)?;
+    let byte_len = width as usize * height as usize * 4;
+    if pixels.len() != byte_len {
         return None;
     }
-    let width = pixbuf.width();
-    let height = pixbuf.height();
-    let rowstride = pixbuf.rowstride() as usize;
-    let bytes = pixbuf.read_pixel_bytes();
-    let src = bytes.as_ref();
 
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: width,
-            // Negative height selects top-down rows, matching
-            // gdk-pixbuf's layout. A positive one renders the glyph
-            // upside down.
+            // 负高度让位图的首行位于顶部。
             biHeight: -height,
             biPlanes: 1,
             biBitCount: 32,
@@ -711,20 +630,8 @@ unsafe fn icon_from_pixbuf(pixbuf: &Pixbuf) -> Option<HICON> {
         }
     };
 
-    // gdk-pixbuf hands us RGBA rows padded to `rowstride`; GDI wants
-    // tightly packed BGRA.
-    let dst =
-        unsafe { std::slice::from_raw_parts_mut(bits.cast::<u8>(), (width * height * 4) as usize) };
-    for y in 0..height as usize {
-        for x in 0..width as usize {
-            let s = y * rowstride + x * 4;
-            let d = (y * width as usize + x) * 4;
-            dst[d] = src[s + 2];
-            dst[d + 1] = src[s + 1];
-            dst[d + 2] = src[s];
-            dst[d + 3] = src[s + 3];
-        }
-    }
+    // 两侧都是每像素四字节的紧密排列，DIB 的行无需额外填充。
+    unsafe { std::ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u8>(), byte_len) };
 
     let Some(mask) = (unsafe { create_blank_mask(width, height) }) else {
         let _ = unsafe { DeleteObject(color.into()) };
@@ -769,4 +676,12 @@ unsafe fn create_blank_mask(width: i32, height: i32) -> Option<HBITMAP> {
         return None;
     }
     Some(mask)
+}
+
+#[test]
+fn native_tray_icon_can_be_created_for_both_themes() {
+    for light in [true, false] {
+        let icon = render_icon(light).expect("应能从内嵌模板创建 Windows 托盘图标");
+        unsafe { DestroyIcon(icon) }.expect("应能释放新建的图标");
+    }
 }

@@ -13,6 +13,8 @@ description: "极简首屏与主控端自动发现 的任务清单"
 
 ## 状态记录
 
+- 2026-12-27 D03 自检。3 个作者文件各 1 条实现任务，2 条回归条件各 1 条验证任务，T116–T120 连续，无重复或遗漏，无需单列生成文件。
+
 - 生成日期：2026-12-21（在 `specs/001-default-on-sharing` 的实现进行期间预先写好；开始实施前要对照 001 提交后的代码再核一遍文件清单）。
 - 未单列的生成文件：`Cargo.lock`（随 T005 的新依赖变化）；`specs/002-host-home-discovery/acceptance/` 下的截图与样本（由验证任务产出）。
 - 执行者：实现任务由子代理完成（见 `plan.md` 的"实施编排"），本文件只由主 Agent 修改。
@@ -324,6 +326,19 @@ description: "极简首屏与主控端自动发现 的任务清单"
   - 结果见 `acceptance.md` 第 16 节；换网后自动恢复没有在真机上测
 
 ---
+
+## D03　Windows 界面比例（源自用户截图，2026-12-27）
+
+- [x] T116 在 `roamkey-gtk/Cargo.toml` 启用 Windows DPI 接口。
+  - 状态（2026-12-27）：已启用接口，Windows 目标链接通过。证据见 `specs/002-host-home-discovery/acceptance.md` 第 17 节。
+- [x] T117 在 `roamkey-gtk/src/windows_dpi.rs` 实现系统倍率判断与启动期间的兼容处理，依赖 T116。
+  - 状态（2026-12-27）：已实现系统比例判断与初始化处理，两个策略测试通过。Windows 专用线程测试仅链接。证据见 `specs/002-host-home-discovery/acceptance.md` 第 17 节。
+- [x] T118 在 `roamkey-gtk/src/lib.rs` 接入 Windows 图形启动流程，依赖 T117。
+  - 状态（2026-12-27）：已从 Windows 界面入口接入，主程序已交叉构建。证据见 `specs/002-host-home-discovery/acceptance.md` 第 17 节。
+- [x] T119 按 D03-A 运行 `roamkey-gtk/src/windows_dpi.rs` 中的分数、整倍和覆盖策略测试并检查 Windows 链接。
+  - 状态（2026-12-27）：D03-A 的策略测试和交叉构建通过，真实显示待 T120。证据见 `specs/002-host-home-discovery/acceptance.md` 第 17 节。
+- [ ] T120 按 D03-B 执行 `specs/002-host-home-discovery/acceptance.md` 第 17 节的 Windows 桌面验证。
+  - 状态（2026-12-27）：macOS 中文布局检查通过。缺少 Windows 测试桌面，D03-B 未实测。证据见 `specs/002-host-home-discovery/acceptance.md` 第 17 节。
 
 ## Dependencies & Execution Order
 

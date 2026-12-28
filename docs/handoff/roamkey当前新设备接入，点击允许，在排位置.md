@@ -1,8 +1,18 @@
+<!-- xanto-handoff:begin task=6ea8186a-d743-43ad-a259-1042503b80a6 -->
+# 交接说明：RoamKey 新设备接入改为拖拽待接入卡片到面板即允许
+
+- 更新时间：2026-12-24 17:49
+- 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）、工作区之外 /private/tmp/roamkey-013-ui.2DY0HT
+- 尚未说明的改动：0 项
+- 改动记录：完整
+- 文件名沿用任务最初的名称，与上面的任务名称不同
+<!-- xanto-handoff:end -->
+
 # 交接说明：新电脑接入改为“把卡片拖进排列面板”
 
 - 更新时间：2026-12-24
 - 涉及的仓库与分支：mousehop（`/Volumes/Data/workspace/tool/mousehop`，分支 `fix/macos-stale-modifiers-double-click`）
-- 功能文档：`specs/013-drag-in-to-allow/`（需求 `spec.md`、方案 `plan.md`、接口 `contracts/interfaces.md`、任务 `tasks.md`、验收 `acceptance.md`、原型 `design/prototype.html`）
+- 功能文档：`specs/013-drag-in-to-allow/`（需求 `spec.md`、方案 `plan.md`、接口 `contracts/interfaces.md`（无记录依据）、任务 `tasks.md`、验收 `acceptance.md`、原型 `design/prototype.html`（无记录依据））
 
 ## 结论与背景
 
@@ -28,17 +38,17 @@
   - `roamkey-ipc/src/lib.rs`：新的界面请求 `FrontendRequest::AllowDeviceAt { fingerprint, cell, push }`。
   - `roamkey/src/group.rs`：后台处理这个请求；与原来的“允许”共用同一套前置检查。
 - 界面（`roamkey-gtk/`）
-  - 新文件 `src/pending_card.rs`（待接入卡片）。
-  - `src/arrangement_canvas.rs`、`src/arrangement_canvas/imp.rs`（面板接受外来卡片的预览、落下、取消，引导用的虚线框）。
-  - `src/main_window.rs`、`src/main_window/imp.rs`、`resources/main_window.ui`、`resources/style.css`（待接入区、拖动、引导动画；删掉“发现了新电脑”一栏和“等待对方确认”的小方块）。
-  - `src/device_tile.rs`（删掉不再使用的小方块样式）、`src/lib.rs`（注册新模块）。
-  - `examples/ui_selftest.rs`、`examples/ui_snapshot.rs`、`examples/ui_tour.rs`（自测、截图、教程脚本）。
+  - 新文件 `src/pending_card.rs`（无记录依据）（待接入卡片）。
+  - `src/arrangement_canvas.rs`（无记录依据）、`src/arrangement_canvas/imp.rs`（无记录依据）（面板接受外来卡片的预览、落下、取消，引导用的虚线框）。
+  - `src/main_window.rs`（无记录依据）、`src/main_window/imp.rs`（无记录依据）、`resources/main_window.ui`（无记录依据）、`resources/style.css`（无记录依据）（待接入区、拖动、引导动画；删掉“发现了新电脑”一栏和“等待对方确认”的小方块）。
+  - `src/device_tile.rs`（无记录依据）（删掉不再使用的小方块样式）、`src/lib.rs`（无记录依据）（注册新模块）。
+  - `examples/ui_selftest.rs`（无记录依据）、`examples/ui_snapshot.rs`（无记录依据）、`examples/ui_tour.rs`（无记录依据）（自测、截图、教程脚本）。
 - 文字：`roamkey-i18n/locales/` 下 18 种语言的 `main.ftl`（新增 6 个键、改写 5 个键、删除 4 个键），`roamkey-i18n/src/lib.rs`，`roamkey-i18n/glossary.toml`。
 - 文档：`docs/GUIDE.md`、`README.md`、`docs/readme/README.zh-CN.md`、`DOC.md`、`roamkey/CHANGELOG.md`。
-- 需求文档：新建 `specs/013-drag-in-to-allow/`；`specs/002-host-home-discovery/` 与 `specs/003-screen-arrangement/` 的 `spec.md`、`contracts/interfaces.md` 各加了指向 013 的标注（没有改写原条目）；`.specify/discovery/ux-max/discovery.md` 加了来源 S19–S23、候选 C34–C42、澄清 Q27–Q29。
+- 需求文档：新建 `specs/013-drag-in-to-allow/`；`specs/002-host-home-discovery/` 与 `specs/003-screen-arrangement/` 的 `spec.md`、`contracts/interfaces.md`（无记录依据） 各加了指向 013 的标注（没有改写原条目）；`.specify/discovery/ux-max/discovery.md` 加了来源 S19–S23、候选 C34–C42、澄清 Q27–Q29。
 - 没有改的：电脑之间的协议（`roamkey-proto`）、配置文件的键、命令行、官网。
 - 主控端上的改动（2026-12-24，直接在那台电脑上做；由 AI 说明，平台未核对）
-  - `/Applications/RoamKey.app`：0.19.1 换成测试版 0.19.2-rc.1。备份在主控端 `~/.config/roamkey.backup-0.19.1/RoamKey-0.19.1.app`，废纸篓里另有一份。仓库里没有对应文件；安装包在本机 `target/packages/RoamKey-0.19.2-rc.1-macos-arm64.dmg`（不入库）。与远程实际状态：已核对。
+  - `/Applications/RoamKey.app`：0.19.1 换成测试版 0.19.2-rc.1。备份在主控端 `~/.config/roamkey.backup-0.19.1/RoamKey-0.19.1.app`（无记录依据），废纸篓里另有一份。仓库里没有对应文件；安装包在本机 `target/packages/RoamKey-0.19.2-rc.1-macos-arm64.dmg`（不入库）。与远程实际状态：已核对。
   - `~/.config/roamkey/`：内容没有改，只是程序重写后条目顺序不同。备份在 `~/.config/roamkey.backup-0.19.1/`（`config.toml`、`roamkey.pem`，后者是身份私钥，不要外传）。与远程实际状态：已核对。
   - 其余三台电脑没有动，仍是 0.19.1。
 - 测试版的内容：提交 `6086633` 的代码，只在导出副本里把版本号改成 0.19.2-rc.1，仓库里仍是 0.19.1。0.19.1 之后已提交的其他改动也一起带上了：拖到两台之间插入（`1621b3b`）、按键租约与可靠送达（`497f98c`、`514a9e6`）、鼠标移不出来的处理（`ceba0a7`）、Mac 后台接收文件（`50e6d91`）。
@@ -68,7 +78,7 @@
 无需动作的：
 
 - `roamkey-i18n/glossary.toml` 里的 `term`：无需动作。它是界面用词对照表的条目，只在开发时检查翻译用词，不是运行时的配置项。
-- 工作区之外的 `/private/tmp/roamkey-013-ui.2DY0HT`：无需动作。开发界面时的临时目录，已删除，没有要保留的内容。
+- 工作区之外的 `/private/tmp/roamkey-013-ui.2DY0HT`（无记录依据）：无需动作。开发界面时的临时目录，已删除，没有要保留的内容。
 - 配置文件：无需动作。没有新增键，已经允许过的电脑和排好的位置升级后不变。
 - 协议版本：无需动作。这个功能没有改电脑之间的协议。测试版还带有按键可靠送达等功能的协议增补，新旧版本仍可混用（见 `specs/007-reliable-key-input/acceptance.md`；主控端升级后已与三台 0.19.1 正常连接）；只有主控端的界面与后台之间多了一个请求。
 
@@ -96,7 +106,7 @@
 
 - 主控端退回 0.19.1（**未验证**，这次没有实际退过）：
   1. 在主控端菜单里退出漫键，确认“活动监视器”里没有 `roamkey` 进程。
-  2. 把 `/Applications/RoamKey.app` 移进废纸篓，再把 `~/.config/roamkey.backup-0.19.1/RoamKey-0.19.1.app` 复制到“应用程序”并改名为 `RoamKey.app`；或用本机 `target/packages/RoamKey-0.19.1-macos-arm64.dmg` 重装。
+  2. 把 `/Applications/RoamKey.app` 移进废纸篓，再把 `~/.config/roamkey.backup-0.19.1/RoamKey-0.19.1.app`（无记录依据） 复制到“应用程序”并改名为 `RoamKey.app`；或用本机 `target/packages/RoamKey-0.19.1-macos-arm64.dmg` 重装。
   3. 打开漫键，应显示 0.19.1，三台电脑自动连回。设置一般不用退；需要时在漫键退出后把备份里的 `config.toml` 复制回 `~/.config/roamkey/`，升级之后新接入的电脑和改过的位置会丢失。
 - 代码：`git revert` “证据”一节列出的提交即可，没有数据迁移，不会丢东西。
 - 已经用新版拖入过的电脑：退回旧版后它们仍是“已允许”的电脑，位置保留（记录方式没有变）。

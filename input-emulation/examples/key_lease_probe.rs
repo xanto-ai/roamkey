@@ -20,6 +20,19 @@
 //!   down about 150 ms after renewals resume, once the lease is confirmed
 //!   again, and repeat after the system delay).
 //!
+//! Exit-release subcommands (separate from the phases above; they never use
+//! the 300 ms wait described at the end of this comment):
+//! - `exit-release [--settle-ms N] [--idle-wait-ms M]`: waits until keyboard
+//!   and mouse have been idle for 2000 ms with no modifier held (giving up
+//!   without injecting after M ms, default 10000, exit code 4), refuses if
+//!   F20 is already down (exit code 5), then presses F20 through the real
+//!   backend, holds it 200 ms, calls `terminate` (the emulation releases F20
+//!   itself), sleeps N ms (default 0) and calls `std::process::exit(0)` at
+//!   once.
+//! - `f20-state`: injects nothing; prints whether the system considers F20
+//!   down (combined session key state). Exit code 0 = up, 3 = still down.
+//! - `f20-release`: posts one F20 release directly, waits 300 ms, exits.
+//!
 //! Before running: the frontmost app must not be a terminal, remote desktop
 //! or virtual machine (they would forward or act on F20), and nobody may be
 //! typing or holding a modifier at the time.
@@ -47,6 +60,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(target_os = "macos")]
 mod probe {
+    use std::ffi::c_void;
     use std::process::ExitCode;
     use std::time::Duration;
 
@@ -79,6 +93,44 @@ mod probe {
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
         fn CGPreflightPostEventAccess() -> bool;
+    }
+
+    /// mac key code of F20 (kVK_F20), see [`F20_EVDEV`].
+    const F20_MAC: u16 = 0x5A;
+    /// `kCGEventSourceStateCombinedSessionState`.
+    const STATE_COMBINED_SESSION: i32 = 0;
+    /// `kCGEventSourceStateHIDSystemState`: physical input only.
+    const STATE_HID_SYSTEM: i32 = 1;
+    /// `kCGAnyInputEventType`.
+    const ANY_INPUT_EVENT: u32 = !0;
+    /// `kCGHIDEventTap`.
+    const HID_EVENT_TAP: u32 = 0;
+    /// Shift, Control, Option, Command (`kCGEventFlagMask*`); Caps Lock is
+    /// a lock, not a held key.
+    const HELD_MODIFIER_FLAGS: u64 = 0x0002_0000 | 0x0004_0000 | 0x0008_0000 | 0x0010_0000;
+    /// How long keyboard and mouse must have been idle before `exit-release`.
+    const IDLE_REQUIRED: Duration = Duration::from_millis(2000);
+    const IDLE_POLL: Duration = Duration::from_millis(100);
+    const DEFAULT_IDLE_WAIT: Duration = Duration::from_millis(10_000);
+    const EXIT_RELEASE_HOLD: Duration = Duration::from_millis(200);
+    const F20_RELEASE_SETTLE: Duration = Duration::from_millis(300);
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventSourceKeyState(state_id: i32, key: u16) -> bool;
+        fn CGEventSourceSecondsSinceLastEventType(state_id: i32, event_type: u32) -> f64;
+        fn CGEventSourceFlagsState(state_id: i32) -> u64;
+        fn CGEventCreateKeyboardEvent(
+            source: *const c_void,
+            key: u16,
+            key_down: bool,
+        ) -> *mut c_void;
+        fn CGEventPost(tap: u32, event: *mut c_void);
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    extern "C" {
+        fn CFRelease(cf: *const c_void);
     }
 
     #[derive(Clone, Copy, Debug)]
@@ -204,43 +256,218 @@ mod probe {
     fn usage() -> ExitCode {
         eprintln!(
             "usage: <own target dir>/debug/examples/key_lease_probe \
-             <legacy|tap-lost-release|hold-then-stall>"
+             <legacy|tap-lost-release|hold-then-stall|f20-state|f20-release>\n\
+             \x20      <own target dir>/debug/examples/key_lease_probe \
+             exit-release [--settle-ms N] [--idle-wait-ms M]"
         );
         ExitCode::from(2)
     }
 
-    pub(super) fn main() -> ExitCode {
-        let start = std::time::Instant::now();
-        let mut args = std::env::args().skip(1);
-        let (Some(arg), None) = (args.next(), args.next()) else {
-            return usage();
-        };
-        let Some(phase) = Phase::parse(&arg) else {
-            return usage();
-        };
-
-        // Read-only checks first. Preflighting input control without
-        // Accessibility can queue a prompt, so it is only asked afterwards.
+    /// Read-only checks. Preflighting input control without Accessibility
+    /// can queue a prompt, so it is only asked afterwards.
+    fn permissions_granted() -> bool {
         if !unsafe { AXIsProcessTrusted() } {
             eprintln!("Accessibility permission not granted for this process; not injecting");
-            return ExitCode::from(3);
+            return false;
         }
         if !unsafe { CGPreflightPostEventAccess() } {
             eprintln!("input-control (post event) permission not granted; not injecting");
+            return false;
+        }
+        true
+    }
+
+    fn f20_down() -> bool {
+        unsafe { CGEventSourceKeyState(STATE_COMBINED_SESSION, F20_MAC) }
+    }
+
+    fn new_runtime() -> Option<tokio::runtime::Runtime> {
+        match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => Some(rt),
+            Err(e) => {
+                eprintln!("cannot start runtime: {e}");
+                None
+            }
+        }
+    }
+
+    fn f20_state() -> ExitCode {
+        if f20_down() {
+            println!("F20 down");
+            ExitCode::from(3)
+        } else {
+            println!("F20 up");
+            ExitCode::SUCCESS
+        }
+    }
+
+    fn f20_release() -> ExitCode {
+        if !permissions_granted() {
+            return ExitCode::from(3);
+        }
+        let event = unsafe { CGEventCreateKeyboardEvent(std::ptr::null(), F20_MAC, false) };
+        if event.is_null() {
+            eprintln!("cannot create F20 release");
+            return ExitCode::FAILURE;
+        }
+        unsafe {
+            CGEventPost(HID_EVENT_TAP, event);
+            CFRelease(event);
+        }
+        println!(
+            "posted F20 up, waiting {} ms",
+            F20_RELEASE_SETTLE.as_millis()
+        );
+        std::thread::sleep(F20_RELEASE_SETTLE);
+        ExitCode::SUCCESS
+    }
+
+    /// `(settle, idle_wait)` from `exit-release`'s options.
+    fn parse_exit_release(args: &[String]) -> Option<(Duration, Duration)> {
+        let mut settle = Duration::ZERO;
+        let mut idle_wait = DEFAULT_IDLE_WAIT;
+        let mut args = args.iter();
+        while let Some(flag) = args.next() {
+            let ms = Duration::from_millis(args.next()?.parse().ok()?);
+            match flag.as_str() {
+                "--settle-ms" => settle = ms,
+                "--idle-wait-ms" => idle_wait = ms,
+                _ => return None,
+            }
+        }
+        Some((settle, idle_wait))
+    }
+
+    /// Waits until keyboard and mouse have been idle for [`IDLE_REQUIRED`]
+    /// with no modifier held; `false` if that did not happen within `limit`.
+    async fn wait_until_idle(start: std::time::Instant, limit: Duration) -> bool {
+        let give_up = Instant::now() + limit;
+        loop {
+            let idle = unsafe {
+                CGEventSourceSecondsSinceLastEventType(STATE_HID_SYSTEM, ANY_INPUT_EVENT)
+            };
+            let modifiers = unsafe { CGEventSourceFlagsState(STATE_HID_SYSTEM) };
+            if idle >= IDLE_REQUIRED.as_secs_f64() && modifiers & HELD_MODIFIER_FLAGS == 0 {
+                say(
+                    start,
+                    &format!("input idle for {idle:.1} s, no modifier held"),
+                );
+                return true;
+            }
+            if Instant::now() >= give_up {
+                say(
+                    start,
+                    &format!(
+                        "input not idle within {} ms (idle {idle:.1} s, modifiers held: {})",
+                        limit.as_millis(),
+                        modifiers & HELD_MODIFIER_FLAGS != 0
+                    ),
+                );
+                return false;
+            }
+            sleep(IDLE_POLL).await;
+        }
+    }
+
+    /// Press F20, hold it, let `terminate` release it, then exit right away
+    /// after `settle`. Never returns through [`EXIT_SETTLE`].
+    fn exit_release(start: std::time::Instant, settle: Duration, idle_wait: Duration) -> ExitCode {
+        if !permissions_granted() {
+            return ExitCode::from(3);
+        }
+        std::env::set_var("ROAMKEY_NO_CLIPBOARD", "1");
+        let Some(runtime) = new_runtime() else {
+            return ExitCode::FAILURE;
+        };
+        let local = tokio::task::LocalSet::new();
+        local.block_on(&runtime, async move {
+            say(
+                start,
+                &format!(
+                    "exit-release: settle {} ms, idle wait up to {} ms",
+                    settle.as_millis(),
+                    idle_wait.as_millis()
+                ),
+            );
+            if !wait_until_idle(start, idle_wait).await {
+                say(start, "not injecting");
+                return ExitCode::from(4);
+            }
+            if f20_down() {
+                say(
+                    start,
+                    "F20 already down before the run; run f20-release first",
+                );
+                return ExitCode::from(5);
+            }
+            let mut emu = match InputEmulation::new(Some(Backend::MacOs)).await {
+                Ok(emu) => emu,
+                Err(e) => {
+                    say(start, &format!("cannot create macOS backend: {e}"));
+                    return ExitCode::FAILURE;
+                }
+            };
+            emu.create(HANDLE).await;
+            say(start, "create");
+            say(start, "consume F20 down");
+            let event = Event::Keyboard(KeyboardEvent::Key {
+                time: 0,
+                key: F20_EVDEV,
+                state: 1,
+            });
+            if let Err(e) = emu.consume(event, HANDLE).await {
+                say(start, &format!("press failed: {e}"));
+            } else {
+                say(start, &format!("hold {} ms", EXIT_RELEASE_HOLD.as_millis()));
+                tokio::select! {
+                    _ = sleep(EXIT_RELEASE_HOLD) => {}
+                    _ = tokio::signal::ctrl_c() => say(start, "interrupted (Ctrl-C)"),
+                }
+            }
+            say(start, "terminate");
+            emu.terminate().await;
+            say(
+                start,
+                &format!("terminate returned; sleep {} ms", settle.as_millis()),
+            );
+            sleep(settle).await;
+            say(start, "exit");
+            std::process::exit(0)
+        })
+    }
+
+    pub(super) fn main() -> ExitCode {
+        let start = std::time::Instant::now();
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        match args.first().map(String::as_str) {
+            Some("exit-release") => {
+                let Some((settle, idle_wait)) = parse_exit_release(&args[1..]) else {
+                    return usage();
+                };
+                return exit_release(start, settle, idle_wait);
+            }
+            Some("f20-state") if args.len() == 1 => return f20_state(),
+            Some("f20-release") if args.len() == 1 => return f20_release(),
+            _ => {}
+        }
+        let [arg] = args.as_slice() else {
+            return usage();
+        };
+        let Some(phase) = Phase::parse(arg) else {
+            return usage();
+        };
+
+        if !permissions_granted() {
             return ExitCode::from(3);
         }
         // Keep the backend away from the system pasteboard for this run.
         std::env::set_var("ROAMKEY_NO_CLIPBOARD", "1");
 
-        let runtime = match tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-        {
-            Ok(rt) => rt,
-            Err(e) => {
-                eprintln!("cannot start runtime: {e}");
-                return ExitCode::FAILURE;
-            }
+        let Some(runtime) = new_runtime() else {
+            return ExitCode::FAILURE;
         };
         let local = tokio::task::LocalSet::new();
         local.block_on(&runtime, async move {

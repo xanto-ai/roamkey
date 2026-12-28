@@ -253,3 +253,11 @@ DOC.md                    改  发现、加入与信任的说明里加上"允许
 ## 增补后的规模
 
 修订涉及 16 个作者文件（全部是修改）：`roamkey-ipc` 2 个、`roamkey` 3 个、`roamkey-gtk` 9 个、`README.md`、`DOC.md`。
+
+## D03　恢复 Windows 窗口显示比例（2026-12-27）
+
+- 延续 R11，按 R22 修复。主线程统筹并直接处理同一启动路径的连续改动、交叉构建和验收，不拆分互相依赖的代码。没有数据、协议或接口变化。
+- `roamkey-gtk/Cargo.toml` 开启现有 Windows 依赖的 DPI 接口。
+- `roamkey-gtk/src/windows_dpi.rs` 识别整数缩放后端，探测系统比例，尊重已有覆盖，限制临时开关的生命周期，内含回归测试。
+- `roamkey-gtk/src/lib.rs` 从 Windows 界面入口在 GTK 启动前接入。后台进程已独立启动。
+- 验证规则与 Windows 构建，再按 D03-B 检查桌面；无可用 Windows 桌面时明确记录缺口。

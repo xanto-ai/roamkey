@@ -1,22 +1,11 @@
 <!-- xanto-handoff:begin task=75f58326-d2ff-457a-81c9-bbb66aaa2c70 -->
 # 交接说明：RoamKey 自动升级方案：GitHub 还是 Cloudflare
 
-- 更新时间：2026-12-25 17:23
+- 更新时间：2026-12-26 09:17
 - 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）、工作区之外 /private/tmp
-- 尚未说明的改动：6 项
-- 改动记录：完整
+- 尚未说明的改动：0 项
+- 改动记录：不完整，12-25 21:51～21:52 没有记录，以下内容可能有遗漏
 - 文件名沿用任务最初的名称，与上面的任务名称不同
-
-## 尚未说明的改动（6 项）
-
-以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
-
-- 配置项：`dependencies.base64`（`roamkey/Cargo.toml`）（mousehop）
-- 配置项：`dependencies.reqwest.default-features`（`roamkey/Cargo.toml`）（mousehop）
-- 配置项：`dependencies.reqwest.features`（`roamkey/Cargo.toml`）（mousehop）
-- 配置项：`dependencies.reqwest.version`（`roamkey/Cargo.toml`）（mousehop）
-- 配置项：`dependencies.ring`（`roamkey/Cargo.toml`）（mousehop）
-- 配置项：`target.cfg(windows).dependencies.windows.features`（`roamkey/Cargo.toml`）（mousehop）
 <!-- xanto-handoff:end -->
 
 # 交接说明：点一下，所有电脑一起升级
@@ -36,6 +25,8 @@
 - 没有做：Linux 自动安装（只提醒有新版）；替不能上网的电脑转发安装包。
 - **现在的代码里没有正式公钥，构建出来的漫键不会查新版。** 要先完成“需要你动手的事项”第 1、2 项。
 - 0.19.2 及更早版本没有升级功能，第一个带这个功能的版本仍要在每台电脑上手动安装一次。
+
+- **2026-12-26 起有变化，尚未开发**：用户要求改由 Jenkins 完成整套发布，签名密钥也放进 Jenkins。需求写在 `specs/016-jenkins-release/spec.md`，等用户确认。确认之前，**先不要做“需要你动手的事项”第 1 至 3 项**，也不要按下面的“上线步骤”手动发版；密钥的存放方式会随之改变。
 
 需求、设计、任务和验收记录都在 `specs/015-group-auto-update/`。
 
@@ -65,6 +56,7 @@
    - 做什么：插上一个 U 盘，在仓库根目录运行 `scripts/release-update.py keygen --backup /Volumes/<U 盘名>/roamkey-reserve.key`。
    - 结果：主密钥存进这台 Mac 的登录钥匙串，名称是“RoamKey update signing key”；备用密钥只写进 U 盘；屏幕上打印两个公钥。
    - 不做会怎样：漫键不查新版，正式打包脚本会报错停下。
+   - 2026-12-26：若用户确认 `specs/016-jenkins-release/spec.md`，本项改为由 Jenkins 保管主密钥、不用 U 盘，先不要做。
    - 注意：U 盘与这台 Mac 分开保管。两把密钥都丢了，已装的漫键就再也不能自动升级，只能手动装。
 2. **把公钥写进代码**
    - 位置与名称：`roamkey/src/update/keys.rs` 的 `RELEASE_KEYS`。含义：漫键信任的两个公钥。默认值：空。值从第 1 步的输出复制。所有平台共用同一份，不是密钥。缺失时：不查新版，正式打包停下。
@@ -127,7 +119,7 @@
 
    用户名填 `xanto-ai_0`，密码处填 Gitee 令牌；`-c credential.helper=` 是为了不把令牌存进钥匙串。应看到：`main` 和 `vX.Y.Z` 推送成功。漏了这步，第 6 步预演就会停下并提示 Gitee 上没有这个标签。这几条命令用 `v0.19.2` 试过，推送是试运行，结果是已是最新。
 5. 先做“风险与未完成”里的真机验收，通过后再继续。
-6. 新建更新说明 `notes/en.md`（必需）、`notes/zh-Hans.md` 等（现在还没有这个文件夹，内容由发版人写）。先在终端里设置 `RELEASE_GITEE_TOKEN`（用 `read -rs RELEASE_GITEE_TOKEN && export RELEASE_GITEE_TOKEN` 粘贴，不留在命令历史里），然后在仓库根目录预演：
+6. 新建更新说明 `notes/en.md`（无记录依据）（必需）、`notes/zh-Hans.md`（无记录依据） 等（现在还没有这个文件夹，内容由发版人写）。先在终端里设置 `RELEASE_GITEE_TOKEN`（用 `read -rs RELEASE_GITEE_TOKEN && export RELEASE_GITEE_TOKEN` 粘贴，不留在命令历史里），然后在仓库根目录预演：
 
    ```sh
    scripts/release-update.py publish --first --version X.Y.Z \
@@ -138,7 +130,7 @@
 
    应看到：列出将要做的事，没有报错，外部没有任何变化。`--first` 只在第一次用。
 7. 去掉 `--dry-run` 再运行一次。应看到最后一行 `RoamKey X.Y.Z is published.`。中途停下时，按提示排除原因后重跑同一条命令。
-8. 提交 `website/public/update/roamkey-update.json`（由第 7 步的发版脚本生成，现在还没有），否则下次部署官网会把它弄丢。
+8. 提交 `website/public/update/roamkey-update.json`（无记录依据）（由第 7 步的发版脚本生成，现在还没有），否则下次部署官网会把它弄丢。
 9. 官网随这个版本一起改，本次没有改。两种说法都会变得不对：“不会自动更新”和“只在局域网里工作”；隐私说明要写明查新版会访问 GitHub 和 roamkey.ai、下载时会访问 GitHub 或 Gitee，不发送电脑信息。已找到的位置如下，改之前请再搜一遍：
    - `website/src/i18n/strings/*.json`：18 种语言各有两处 `update`，一处在“已知限制”（`limits`），一处在常见问题；“只在局域网里工作”“中间没有任何服务器”和隐私说明也在这些文件里，如 `zh-hans.json` 第 89、372、408、494 行。
    - `website/content/docs/encryption/`：局域网的说法。

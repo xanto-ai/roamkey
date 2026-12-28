@@ -1,3 +1,20 @@
+<!-- xanto-handoff:begin task=d6f2def7-2b68-4307-b9a7-0a4fb11d81cb -->
+# 交接说明：Mac mini 键盘丢键日志分析与按键不丢保障方案
+
+- 更新时间：2026-12-24 03:45
+- 涉及的仓库与分支：mousehop（fix/macos-stale-modifiers-double-click）、工作区之外 /private/tmp/roamkey-dev.mfu1J0
+- 尚未说明的改动：2 项
+- 改动记录：完整
+- 文件名沿用任务最初的名称，与上面的任务名称不同
+
+## 尚未说明的改动（2 项）
+
+以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
+
+- 配置：`roamkey/Cargo.toml`（mousehop）
+- 仓库：roamkey-dev.mfu1J0
+<!-- xanto-handoff:end -->
+
 # 交接说明：按键可靠送达，以及鼠标锁在被控电脑上移不出来
 
 - 更新时间：2026-12-24（America/New_York）
