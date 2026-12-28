@@ -143,6 +143,9 @@ pipeline {
         stash name: 'roamkey-windows-layout',
           includes: 'target/packaging/windows/RoamKey/**,target/packaging/windows/roamkey.ico',
           useDefaultExcludes: false
+        stash name: 'roamkey-windows-unsigned-installer',
+          includes: 'target/packages/RoamKey-*-windows-x64-setup-unsigned.exe',
+          useDefaultExcludes: false
       }
     }
 
@@ -160,6 +163,7 @@ pipeline {
           if ($actual -ne $env:SOURCE_COMMIT) { throw "Checked out commit $actual does not match $env:SOURCE_COMMIT" }
         '''
         unstash 'roamkey-windows-layout'
+        unstash 'roamkey-windows-unsigned-installer'
         powershell '''
           $ErrorActionPreference = 'Stop'
           $workspace = (Get-Location).Path
@@ -207,11 +211,19 @@ pipeline {
           $packages = Join-Path $workspace 'target\\packages'
           New-Item -ItemType Directory -Force -Path $packages | Out-Null
           $out = Join-Path $packages "RoamKey-$version-windows-x64-setup.exe"
+          $unsigned = Join-Path $packages "RoamKey-$version-windows-x64-setup-unsigned.exe"
           $icon = Join-Path $layout 'roamkey.ico'
           $sizeKb = [int][Math]::Ceiling(((Get-ChildItem -LiteralPath $root -File -Recurse | Measure-Object -Property Length -Sum).Sum) / 1KB)
-          $makensis = (Get-Command makensis -ErrorAction Stop).Source
-          & $makensis -V2 -WX -INPUTCHARSET UTF8 "-DVERSION=$version" "-DOUT=$out" "-DICON=$icon" "-DFILES_NSH=$nshPath" "-DSIZE_KB=$sizeKb" "-DSIGN=$sign" (Join-Path $workspace 'scripts\\packaging\\windows-installer.nsi')
-          if ($LASTEXITCODE -ne 0) { throw "NSIS installer build failed: $LASTEXITCODE" }
+          $makensisCommand = Get-Command makensis -ErrorAction SilentlyContinue
+          if ($null -ne $makensisCommand) {
+            & $makensisCommand.Source -V2 -WX -INPUTCHARSET UTF8 "-DVERSION=$version" "-DOUT=$out" "-DICON=$icon" "-DFILES_NSH=$nshPath" "-DSIZE_KB=$sizeKb" "-DSIGN=$sign" (Join-Path $workspace 'scripts\\packaging\\windows-installer.nsi')
+            if ($LASTEXITCODE -ne 0) { throw "NSIS installer build failed: $LASTEXITCODE" }
+          } elseif (Test-Path -LiteralPath $unsigned) {
+            Write-Host "makensis is unavailable, using the unsigned installer generated on the macOS packaging node"
+            Copy-Item -LiteralPath $unsigned -Destination $out -Force
+          } else {
+            throw "makensis is unavailable and the unsigned installer is missing: $unsigned"
+          }
 
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $workspace 'scripts\\packaging\\sign-windows.ps1') -Path $out -Description 'RoamKey Setup'
           if ($LASTEXITCODE -ne 0) { throw "RoamKey installer signing failed: $LASTEXITCODE" }
