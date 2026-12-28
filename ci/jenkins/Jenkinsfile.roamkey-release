@@ -1,0 +1,159 @@
+pipeline {
+  agent none
+
+  options {
+    ansiColor('xterm')
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+    disableConcurrentBuilds()
+    timestamps()
+  }
+
+  parameters {
+    string(name: 'RELEASE_VERSION', defaultValue: '0.19.3', description: 'RoamKey version to package.')
+    string(name: 'SOURCE_REF', defaultValue: 'fix/macos-stale-modifiers-double-click', description: 'Git branch containing the pinned source commit.')
+    string(name: 'SOURCE_COMMIT', defaultValue: '68bc3837cfd5715c9267cbadc657478ece7630a1', description: 'Full commit SHA to package.')
+  }
+
+  stages {
+    stage('macOS tests and package seed') {
+      agent { label 'xanto-packaging-macos-arm64' }
+      steps {
+        deleteDir()
+        checkout([
+          $class: 'GitSCM',
+          branches: [[name: 'refs/heads/' + params.SOURCE_REF]],
+          userRemoteConfigs: [[url: 'https://github.com/xanto-ai/roamkey.git']]
+        ])
+        sh '''
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$SOURCE_COMMIT"
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          cargo test --workspace
+        '''
+        withCredentials([
+          string(credentialsId: 'xanto-apple-id', variable: 'APPLE_ID'),
+          string(credentialsId: 'xanto-apple-password', variable: 'APPLE_PASSWORD'),
+          string(credentialsId: 'xanto-apple-team-id', variable: 'APPLE_TEAM_ID')
+        ]) {
+          sh '''
+            set -euo pipefail
+            profile="roamkey-jenkins-notary"
+            cleanup() {
+              security delete-generic-password -s "com.apple.gke.notary.tool" -a "$profile" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
+            xcrun notarytool store-credentials "$profile" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_PASSWORD" >/dev/null
+            export RELEASE_MAC_CODESIGN_IDENTITY="Developer ID Application: Nanjing Xiaolian Technology Co., Ltd. (K3JMLZ72QT)"
+            export RELEASE_MAC_NOTARY_KEYCHAIN_PROFILE="$profile"
+            scripts/package-macos.sh
+            scripts/package-windows.sh
+            test -f "target/packages/RoamKey-$RELEASE_VERSION-macos-arm64.dmg"
+            test -f "target/packages/RoamKey-$RELEASE_VERSION-windows-x64-setup-unsigned.exe"
+          '''
+        }
+        stash name: 'roamkey-macos-dmg',
+          includes: 'target/packages/RoamKey-*-macos-arm64.dmg',
+          useDefaultExcludes: false
+        stash name: 'roamkey-windows-layout',
+          includes: 'target/packaging/windows/RoamKey/**,target/packaging/windows/roamkey.ico',
+          useDefaultExcludes: false
+      }
+    }
+
+    stage('Windows signing and installer') {
+      agent { label 'xanto-packaging-windows-x64' }
+      steps {
+        deleteDir()
+        checkout([
+          $class: 'GitSCM',
+          branches: [[name: 'refs/heads/' + params.SOURCE_REF]],
+          userRemoteConfigs: [[url: 'https://github.com/xanto-ai/roamkey.git']]
+        ])
+        sh 'git rev-parse HEAD'
+        unstash 'roamkey-windows-layout'
+        powershell '''
+          $ErrorActionPreference = 'Stop'
+          $workspace = (Get-Location).Path
+          $layout = Join-Path $workspace 'target\\packaging\\windows'
+          $root = Join-Path $layout 'RoamKey'
+          $exe = Join-Path $root 'roamkey.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Windows layout is missing $exe" }
+
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $workspace 'scripts\\packaging\\sign-windows.ps1') -Path $exe -Description 'RoamKey'
+          if ($LASTEXITCODE -ne 0) { throw "RoamKey executable signing failed: $LASTEXITCODE" }
+
+          $add = New-Object 'System.Collections.Generic.List[string]'
+          $remove = New-Object 'System.Collections.Generic.List[string]'
+          Get-ChildItem -LiteralPath $root -File -Recurse | Sort-Object FullName | ForEach-Object {
+            $relative = $_.FullName.Substring($root.Length + 1)
+            $relativeDirectory = Split-Path -Parent $relative
+            if ([string]::IsNullOrEmpty($relativeDirectory)) {
+              $target = '$INSTDIR'
+            } else {
+              $target = '$INSTDIR\\' + $relativeDirectory.Replace('/', '\\')
+            }
+            $add.Add('  SetOutPath "' + $target + '"')
+            $add.Add('  File "' + $_.FullName + '"')
+            $remove.Add('  Delete "' + $target + '\' + $_.Name + '"')
+          }
+          $nsh = New-Object 'System.Collections.Generic.List[string]'
+          $nsh.Add('!macro ADD_FILES')
+          $add | ForEach-Object { $nsh.Add($_) }
+          $nsh.Add('!macroend')
+          $nsh.Add('!macro REMOVE_FILES')
+          $remove | ForEach-Object { $nsh.Add($_) }
+          $nsh.Add('!macroend')
+          $nshPath = Join-Path $layout 'files.nsh'
+          [IO.File]::WriteAllText($nshPath, (($nsh -join [Environment]::NewLine) + [Environment]::NewLine), (New-Object Text.UTF8Encoding($false)))
+
+          $sign = Join-Path $layout 'sign.cmd'
+          @'
+          @echo off
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\..\..\scripts\packaging\sign-windows.ps1" -Path "%~1" -Description "RoamKey"
+          exit /b %ERRORLEVEL%
+          '@ | Set-Content -LiteralPath $sign -Encoding ASCII
+
+          $version = $env:RELEASE_VERSION
+          $packages = Join-Path $workspace 'target\\packages'
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          $out = Join-Path $packages "RoamKey-$version-windows-x64-setup.exe"
+          $icon = Join-Path $layout 'roamkey.ico'
+          $sizeKb = [int][Math]::Ceiling(((Get-ChildItem -LiteralPath $root -File -Recurse | Measure-Object -Property Length -Sum).Sum) / 1KB)
+          $makensis = (Get-Command makensis -ErrorAction Stop).Source
+          & $makensis -V2 -WX -INPUTCHARSET UTF8 "-DVERSION=$version" "-DOUT=$out" "-DICON=$icon" "-DFILES_NSH=$nshPath" "-DSIZE_KB=$sizeKb" "-DSIGN=$sign" (Join-Path $workspace 'scripts\\packaging\\windows-installer.nsi')
+          if ($LASTEXITCODE -ne 0) { throw "NSIS installer build failed: $LASTEXITCODE" }
+
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $workspace 'scripts\\packaging\\sign-windows.ps1') -Path $out -Description 'RoamKey Setup'
+          if ($LASTEXITCODE -ne 0) { throw "RoamKey installer signing failed: $LASTEXITCODE" }
+          $signature = Get-AuthenticodeSignature -LiteralPath $out
+          if ($signature.Status -ne 'Valid' -or $null -eq $signature.TimeStamperCertificate) {
+            throw "RoamKey installer signature is $($signature.Status) or has no timestamp"
+          }
+          Get-FileHash -Algorithm SHA256 -LiteralPath $out
+        '''
+        stash name: 'roamkey-windows-installer',
+          includes: 'target/packages/RoamKey-*-windows-x64-setup.exe',
+          useDefaultExcludes: false
+      }
+    }
+
+    stage('Archive signed installers') {
+      agent any
+      steps {
+        deleteDir()
+        unstash 'roamkey-macos-dmg'
+        unstash 'roamkey-windows-installer'
+        sh '''
+          set -euo pipefail
+          mkdir -p target/packages
+          find . -type f \\( -name 'RoamKey-*.dmg' -o -name 'RoamKey-*.exe' \\) -print | sort
+          shasum -a 256 target/packages/RoamKey-*.dmg target/packages/RoamKey-*.exe
+        '''
+        archiveArtifacts artifacts: 'target/packages/RoamKey-*.dmg,target/packages/RoamKey-*.exe',
+          fingerprint: true
+      }
+    }
+  }
+}
