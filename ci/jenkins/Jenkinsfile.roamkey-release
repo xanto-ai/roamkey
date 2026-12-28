@@ -28,8 +28,22 @@ pipeline {
           set -euo pipefail
           pkg_config="$(command -v pkg-config || true)"
           if [ -z "$pkg_config" ]; then
-            for candidate in /opt/homebrew/opt/pkgconf/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config; do
+            for candidate in \
+              /opt/homebrew/bin/pkg-config /opt/homebrew/bin/pkgconf \
+              /opt/homebrew/opt/pkg-config/bin/pkg-config /opt/homebrew/opt/pkgconf/bin/pkg-config \
+              /opt/homebrew/opt/pkgconf/bin/pkgconf \
+              /usr/local/bin/pkg-config /usr/local/bin/pkgconf \
+              /usr/local/opt/pkg-config/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config \
+              /usr/local/opt/pkgconf/bin/pkgconf; do
               if [ -x "$candidate" ]; then pkg_config="$candidate"; break; fi
+            done
+          fi
+          if [ -z "$pkg_config" ] && command -v brew >/dev/null 2>&1; then
+            for formula in pkg-config pkgconf; do
+              prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
+              for candidate in "$prefix/bin/pkg-config" "$prefix/bin/pkgconf"; do
+                if [ -x "$candidate" ]; then pkg_config="$candidate"; break 2; fi
+              done
             done
           fi
           if [ -z "$pkg_config" ]; then
@@ -52,8 +66,22 @@ pipeline {
             set -euo pipefail
             pkg_config="$(command -v pkg-config || true)"
             if [ -z "$pkg_config" ]; then
-              for candidate in /opt/homebrew/opt/pkgconf/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config; do
+              for candidate in \
+                /opt/homebrew/bin/pkg-config /opt/homebrew/bin/pkgconf \
+                /opt/homebrew/opt/pkg-config/bin/pkg-config /opt/homebrew/opt/pkgconf/bin/pkg-config \
+                /opt/homebrew/opt/pkgconf/bin/pkgconf \
+                /usr/local/bin/pkg-config /usr/local/bin/pkgconf \
+                /usr/local/opt/pkg-config/bin/pkg-config /usr/local/opt/pkgconf/bin/pkg-config \
+                /usr/local/opt/pkgconf/bin/pkgconf; do
                 if [ -x "$candidate" ]; then pkg_config="$candidate"; break; fi
+              done
+            fi
+            if [ -z "$pkg_config" ] && command -v brew >/dev/null 2>&1; then
+              for formula in pkg-config pkgconf; do
+                prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
+                for candidate in "$prefix/bin/pkg-config" "$prefix/bin/pkgconf"; do
+                  if [ -x "$candidate" ]; then pkg_config="$candidate"; break 2; fi
+                done
               done
             fi
             if [ -z "$pkg_config" ]; then
