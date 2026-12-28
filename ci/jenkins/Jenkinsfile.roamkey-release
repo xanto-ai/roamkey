@@ -26,6 +26,9 @@ pipeline {
         ])
         sh '''
           set -euo pipefail
+          if command -v brew >/dev/null 2>&1; then
+            brew install gtk4 libadwaita imagemagick librsvg create-dmg mingw-w64 makensis glib zstd
+          fi
           pkg_config="$(command -v pkg-config || true)"
           if [ -z "$pkg_config" ]; then
             for candidate in \
