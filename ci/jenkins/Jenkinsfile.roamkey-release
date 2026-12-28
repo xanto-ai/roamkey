@@ -14,6 +14,10 @@ pipeline {
     string(name: 'SOURCE_COMMIT', defaultValue: '68bc3837cfd5715c9267cbadc657478ece7630a1', description: 'Full commit SHA to package.')
   }
 
+  environment {
+    ROAMKEY_JENKINS_TMPDIR = '/Users/Shared/roamkey-packaging-0.19.3/.tmp'
+  }
+
   stages {
     stage('macOS tests and package seed') {
       agent {
@@ -64,8 +68,15 @@ pipeline {
             exit 1
           fi
           export PKG_CONFIG="$pkg_config"
-          export TMPDIR="$PWD/.tmp"
+          export TMPDIR="$ROAMKEY_JENKINS_TMPDIR"
           mkdir -p "$TMPDIR"
+          printf 'TMPDIR=%s\n' "$TMPDIR"
+          python3 -c 'import tempfile; print("python_tempdir=" + tempfile.gettempdir())'
+          cat > "$TMPDIR/roamkey-tempdir.rs" <<'RS'
+          fn main() { println!("rust_tempdir={}", std::env::temp_dir().display()); }
+          RS
+          rustc "$TMPDIR/roamkey-tempdir.rs" -o "$TMPDIR/roamkey-tempdir"
+          "$TMPDIR/roamkey-tempdir"
           actual="$(git rev-parse HEAD)"
           test "$actual" = "$SOURCE_COMMIT"
           cargo fmt --all -- --check
@@ -108,7 +119,7 @@ pipeline {
               exit 1
             fi
             export PKG_CONFIG="$pkg_config"
-            export TMPDIR="$PWD/.tmp"
+            export TMPDIR="$ROAMKEY_JENKINS_TMPDIR"
             mkdir -p "$TMPDIR"
             profile="roamkey-jenkins-notary"
             cleanup() {
