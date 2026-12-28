@@ -16,7 +16,12 @@ pipeline {
 
   stages {
     stage('macOS tests and package seed') {
-      agent { label 'xanto-packaging-macos-arm64' }
+      agent {
+        node {
+          label 'xanto-packaging-macos-arm64'
+          customWorkspace '/Users/Shared/roamkey-packaging-0.19.3'
+        }
+      }
       steps {
         deleteDir()
         checkout([
