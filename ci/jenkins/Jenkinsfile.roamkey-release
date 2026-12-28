@@ -155,7 +155,10 @@ pipeline {
           branches: [[name: 'refs/heads/' + params.SOURCE_REF]],
           userRemoteConfigs: [[url: 'https://github.com/xanto-ai/roamkey.git']]
         ])
-        sh 'git rev-parse HEAD'
+        powershell '''
+          $actual = (& git rev-parse HEAD).Trim()
+          if ($actual -ne $env:SOURCE_COMMIT) { throw "Checked out commit $actual does not match $env:SOURCE_COMMIT" }
+        '''
         unstash 'roamkey-windows-layout'
         powershell '''
           $ErrorActionPreference = 'Stop'
