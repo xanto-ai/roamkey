@@ -1525,13 +1525,14 @@ fn create_event_tap<'a>(
     client_state: Arc<Mutex<InputCaptureState>>,
     notify_tx: UnboundedSender<ProducerEvent>,
     event_tx: Sender<(Position, CaptureEvent)>,
-) -> Result<(CGEventTap<'a>, Arc<OnceLock<usize>>), MacosCaptureCreationError> {
+    tap_mach_port: Arc<OnceLock<usize>>,
+) -> Result<CGEventTap<'a>, MacosCaptureCreationError> {
     // Shared slot for the tap's mach port pointer. Stored as `usize`
     // because raw pointers aren't `Send`, but the integer
     // representation is — and CGEventTapEnable is documented as
     // thread-safe. Set immediately after CGEventTap::new returns;
-    // read by the callback to recover from either disabled-tap notification.
-    let tap_mach_port: Arc<OnceLock<usize>> = Arc::new(OnceLock::new());
+    // read by the callback and lifecycle poll to recover from a
+    // missed unlock notification.
     let tap_mach_port_cb = Arc::clone(&tap_mach_port);
 
     let cg_events_of_interest: Vec<CGEventType> = vec![
@@ -1575,9 +1576,6 @@ fn create_event_tap<'a>(
     let port_ptr = tap.mach_port().as_concrete_TypeRef() as usize;
     let _ = tap_mach_port.set(port_ptr);
 
-    // Hand the same slot back to the caller so the screen-unlock
-    // observer can re-enable the tap after a lock disables it.
-
     let tap_source: CFRunLoopSource = tap
         .mach_port()
         .create_runloop_source(0)
@@ -1587,7 +1585,7 @@ fn create_event_tap<'a>(
         CFRunLoop::get_current().add_source(&tap_source, kCFRunLoopCommonModes);
     }
 
-    Ok((tap, tap_mach_port))
+    Ok(tap)
 }
 
 /// Set while the key-up of a swallowed ⌘V is still outstanding, so the
@@ -1639,21 +1637,27 @@ fn event_tap_thread(
     client_state: Arc<Mutex<InputCaptureState>>,
     event_tx: Sender<(Position, CaptureEvent)>,
     notify_tx: UnboundedSender<ProducerEvent>,
+    tap_mach_port: Arc<OnceLock<usize>>,
     ready: std::sync::mpsc::Sender<Result<CFRunLoop, MacosCaptureCreationError>>,
     exit: oneshot::Sender<()>,
 ) {
     // Clone now: create_event_tap consumes notify_tx into its closure.
     let display_notify_tx = notify_tx.clone();
 
-    let (_tap, tap_mach_port) = match create_event_tap(client_state, notify_tx, event_tx) {
+    let _tap = match create_event_tap(
+        client_state,
+        notify_tx,
+        event_tx,
+        Arc::clone(&tap_mach_port),
+    ) {
         Err(e) => {
             ready.send(Err(e)).expect("channel closed");
             return;
         }
-        Ok((tap, port)) => {
+        Ok(tap) => {
             let run_loop = CFRunLoop::get_current();
             ready.send(Ok(run_loop)).expect("channel closed");
-            (tap, port)
+            tap
         }
     };
 
@@ -1666,7 +1670,7 @@ fn event_tap_thread(
     // C side has a stable observer pointer; reclaim it after the run
     // loop exits.
     let unlock_ctx = Box::into_raw(Box::new(UnlockObserverCtx {
-        tap_mach_port: Arc::clone(&tap_mach_port),
+        tap_mach_port,
         sender: display_notify_tx.clone(),
     }));
     let unlock_name = unsafe {
@@ -1959,6 +1963,10 @@ impl MacOSInputCapture {
         let (notify_tx, mut notify_rx) = mpsc::unbounded_channel();
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let (tap_exit_tx, mut tap_exit_rx) = oneshot::channel();
+        // Keep the event-tap port available to the lifecycle poll. macOS can
+        // miss the distributed unlock notification while a password is being
+        // entered, leaving a perfectly healthy daemon with a disabled tap.
+        let tap_mach_port = Arc::new(OnceLock::new());
 
         unsafe {
             configure_cf_settings()?;
@@ -1967,11 +1975,13 @@ impl MacOSInputCapture {
         log::info!("Enabling CGEvent tap");
         let event_tap_thread_state = state.clone();
         let event_tap_notify = notify_tx.clone();
+        let event_tap_port = Arc::clone(&tap_mach_port);
         thread::spawn(move || {
             event_tap_thread(
                 event_tap_thread_state,
                 event_tx,
                 event_tap_notify,
+                event_tap_port,
                 ready_tx,
                 tap_exit_tx,
             )
@@ -1980,6 +1990,7 @@ impl MacOSInputCapture {
         // wait for event tap creation result
         let run_loop = ready_rx.recv().expect("channel closed")?;
 
+        let lifecycle_tap_port = Arc::clone(&tap_mach_port);
         let _tap_task: tokio::task::JoinHandle<()> = tokio::task::spawn_local(async move {
             let mut last_host_input_state = HostInputState::Unlocked;
             // Safety net for display-geometry changes the Quartz
@@ -2074,6 +2085,15 @@ impl MacOSInputCapture {
                         let observed = if is_screen_locked() {
                             HostInputState::Locked
                         } else {
+                            // The distributed unlock notification is the fast
+                            // path. Re-enable here as well because entering a
+                            // password can make that notification arrive
+                            // before this tap's run loop is ready, or not
+                            // arrive at all. Re-enabling an active tap is a
+                            // documented no-op.
+                            if let Some(&port) = lifecycle_tap_port.get() {
+                                unsafe { CGEventTapEnable(port as *mut c_void, true) };
+                            }
                             HostInputState::Unlocked
                         };
                         let transition = host_input_transition(
