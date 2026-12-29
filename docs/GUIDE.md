@@ -646,6 +646,7 @@ your other computers; settings, connections and authorizations are kept.
 - While this Mac is controlling a peer, RoamKey automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
 - If the Mac nevertheless locks after a controlled peer sleeps or disconnects, RoamKey releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and RoamKey never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
 - After entering the password, RoamKey checks the macOS screen state again and re-enables its input event tap if the unlock notification was missed. If a controlled Mac still stays locked, quit and reopen RoamKey on that Mac once, then retry the crossing.
+- Recreating a screen edge while the Mac is unlocked also sends an explicit unlocked state to the peer, clearing a stale lock gate left by an earlier password prompt.
 
 </details>
 

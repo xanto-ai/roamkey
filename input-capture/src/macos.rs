@@ -2021,6 +2021,14 @@ impl MacOSInputCapture {
                             } => Some(*recovery_generation),
                             _ => None,
                         };
+                        // Recreating an edge is also a lifecycle reset for
+                        // the peer at that edge. If this machine is already
+                        // unlocked, publish an explicit Unlocked state even
+                        // when `last_host_input_state` was Unlocked before.
+                        // The receiver may have retained Locked after a
+                        // password-unlock transition whose datagram was lost.
+                        let force_unlock_after_create =
+                            matches!(&producer_event, ProducerEvent::Create(_));
                         let mut capture_state = state.lock().await;
                         let outcome = match capture_state.handle_producer_event(producer_event).await {
                             Ok(outcome) => outcome,
@@ -2029,13 +2037,24 @@ impl MacOSInputCapture {
                                 ProducerOutcome::default()
                             }
                         };
-                        let transition = outcome.host_input_state.and_then(|next| {
-                            host_input_transition(
-                                &mut last_host_input_state,
-                                next,
-                                &capture_state.active_clients,
-                            )
-                        });
+                        let transition = if force_unlock_after_create && !is_screen_locked() {
+                            last_host_input_state = HostInputState::Unlocked;
+                            log::info!(
+                                "capture edge recreated while unlocked; resetting peer lock state"
+                            );
+                            Some((
+                                HostInputState::Unlocked,
+                                capture_state.active_clients.iter().copied().collect(),
+                            ))
+                        } else {
+                            outcome.host_input_state.and_then(|next| {
+                                host_input_transition(
+                                    &mut last_host_input_state,
+                                    next,
+                                    &capture_state.active_clients,
+                                )
+                            })
+                        };
                         let auto_release = outcome.auto_release;
                         drop(capture_state);
                         announce_stop(&state, &lifecycle_event_tx).await;

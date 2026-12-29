@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 07:25
+- 更新时间：2026-12-29 07:44
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：9 项
 - 改动记录：完整
@@ -32,7 +32,7 @@
 
 本轮从 MacBook Pro 复核主控端 `suconnect的Mac Studio` 的实时状态。主控的 DTLS 控制会话仍为 `Connected`，局域网 `192.168.5.8:4252` 可达，RoamKey 本机进程和监听端口正常。日志曾在 `2026-12-29T12:00:35Z` 记录 `host locked; releasing outgoing capture`，但随后确认 Mac Studio 桌面是打开的，远程桌面鼠标可以移动，而直接连接主控的键盘和鼠标均无响应，因此不能再把当前故障归因于登录锁屏。退出并重启主控端 RoamKey 后，Mac Studio 的本地输入已恢复；随后左侧 Mac mini 黑屏重启，移动到该设备立即进入锁定状态且 mini 不显示鼠标，用户进一步确认 Mac mini 当前已打开，因此登录界面假设已排除。现象更符合 Mac mini 端 RoamKey 会话没有在重启后重新上报解锁状态，或输入注入权限/后台进程没有恢复。另有主控向成员发起的文件传输持续出现 `tls handshake eof`，每约 5 秒一次，这会影响截图、剪贴板图片或文件传输，但不等同于 DTLS 控制会话断开。主控和 Mac mini 当前实际版本及服务端日志未能远程核对。
 
-针对“输入密码解锁后仍立即锁定”的缺陷，已在 `input-capture/src/macos.rs` 增加周期性解锁检查对 CGEventTap 的强制重新启用。这样即使 macOS 丢失 `com.apple.screenIsUnlocked` 通知，后台轮询也会恢复事件捕获并发送 `Unlocked` 状态。修复后的版本为 `0.19.4`，源码提交 `4d4aad98` 已推送 GitHub 分支 `fix/macos-stale-modifiers-double-click`。Gitee 推送因当前环境没有 Gitee 账号凭据尚未完成，Jenkins 登录授权等待超时，正式包尚未构建。
+针对“输入密码解锁后仍立即锁定”的缺陷，已在 `input-capture/src/macos.rs` 增加周期性解锁检查对 CGEventTap 的强制重新启用，并在解锁状态下重建屏幕边界时显式发送 `Unlocked`，清理对端残留的锁定门禁。这样即使 macOS 丢失 `com.apple.screenIsUnlocked` 通知，或者退出重进复用了旧会话，后台也会恢复事件捕获并让远程鼠标重新创建。修复后的版本为 `0.19.4`，最新源码尚未重新打包。Gitee 推送因当前环境没有 Gitee 账号凭据尚未完成。
 
 Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG 均完成签名、公证、staple 与 validate，Windows 主程序和安装器均完成 SimplySign Authenticode 签名、RFC3161 时间戳和签名验证。
 

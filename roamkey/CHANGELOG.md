@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - *(macos)* re-enable the input event tap during the periodic unlock check when macOS misses the distributed unlock notification after a password unlock. This prevents a controlled Mac from staying locked after its screen is unlocked.
+- *(macos)* reset a peer's stale lock state whenever a capture edge is recreated while this Mac is already unlocked, so the remote cursor can be created again after a quit-and-relaunch cycle.
 
 ## [0.19.3] - 2026-12-28
 
