@@ -115,8 +115,20 @@ python3 -I scripts/packaging/licenses.py macos "$CACHE" "$LICENSES"
 
 # --- sign, inside out ----------------------------------------------
 if [[ -n "$IDENTITY" ]]; then
-    sign() { codesign --force --timestamp --sign "$IDENTITY" "$@"; }
-    sign --options runtime "$LIBS"/*.dylib
+    # Every signature needs its own answer from Apple's timestamp server, which
+    # fails now and then. One of dozens failing must not cost the whole build.
+    sign() {
+        local attempt
+        for attempt in 1 2 3 4 5; do
+            codesign --force --timestamp --sign "$IDENTITY" "$@" && return
+            echo "warning: signing attempt $attempt of 5 failed: ${!#}" >&2
+            [[ "$attempt" == 5 ]] || sleep "$((attempt * ${SIGN_RETRY_DELAY:-5}))"
+        done
+        return 1
+    }
+    for lib in "$LIBS"/*.dylib; do
+        sign --options runtime "$lib"
+    done
     # The clipboard privacy list asks System Events which app is in front. With
     # the hardened runtime, macOS refuses that without this entitlement.
     sign --options runtime --entitlements build-aux/macos-entitlements.plist "$APP/Contents/MacOS/roamkey"
