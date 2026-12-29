@@ -100,6 +100,7 @@ Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG
 - Jenkins #27：`https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.3/27/`，结果 `SUCCESS`。
 - Jenkins #27 使用源码提交 `60e3006b7a59f2b344dd37fc7001dd48d8c4056d`，参数和 Windows 节点 checkout 提交一致。
 - Jenkins #27 已核对 macOS 公证、DMG staple/validate、Windows Authenticode 签名、RFC3161 时间戳、签名验证和归档日志。
+- 已直接下载 Jenkins #27 的两个 artifact 并复算 SHA-256。macOS DMG 为 19,443,030 字节，Windows 安装器为 20,485,016 字节，哈希与归档日志一致。
 - 代码提交 `60e3006b7a59f2b344dd37fc7001dd48d8c4056d` 已推送到远端分支 `fix/macos-stale-modifiers-double-click`。
 - GitHub/Gitee 正式发布状态未核对，因为本轮没有执行公开发布。
 
