@@ -84,8 +84,8 @@
     "question": "Why did the text I copied not arrive on the other computer?",
     "section": "guides",
     "evidence": "Recurring complaint in public discussions and issue trackers of similar tools: the shared clipboard is unreliable. The manual gives the exact reasons a copy is not sent: the 100 MiB limit, long text with an older version on the other computer or a closed TCP port, the switches on both computers, excluded apps, a copy made before the computer was added or while disconnected.",
-    "status": "pending",
-    "article": null
+    "status": "published",
+    "article": "guides/copied-text-does-not-arrive"
   },
   {
     "id": "t013",
