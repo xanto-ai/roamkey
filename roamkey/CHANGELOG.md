@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(input)* a computer that does not answer no longer keeps taking the mouse and keyboard away from the host: they return after 5 seconds at the latest, also when talking to an older version, and the edge does not grab the pointer again for 2 seconds, so you can move away. Install this version on the host
 - *(input)* when the host was locked while controlling one computer and later while controlling another, the first one could keep treating the host as locked and refuse the pointer. Every computer that was told about the lock is now told about the unlock until it confirms
 - *(macos)* crossings work again after the input capture was restarted while the Mac was locked
+- *(windows)* the installed program and its uninstaller are signed again. In 0.19.3 only the installer was, so a Windows computer with 0.19.3 cannot update itself: install this version there by hand once
 
 ## [0.19.3] - 2026-12-28
 

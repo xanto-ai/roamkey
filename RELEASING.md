@@ -322,6 +322,14 @@ signs one file there; from SSH, start it through a scheduled task with an
 interactive logon. `RELEASE_WIN_SIGN_COMMAND` then copies the file over, runs
 that task and copies the result back.
 
+Without such a command, sign in two steps, as
+`ci/jenkins/Jenkinsfile.roamkey-release` does: run `scripts/package-windows.sh`,
+sign `target/packaging/windows/RoamKey/roamkey.exe` and
+`target/packaging/windows/uninstall.exe` in place, run
+`scripts/package-windows.sh --repack`, and sign the installer it writes. Signing
+only the installer is not enough: a program that is not signed itself installs,
+but refuses every later update.
+
 The macOS package needs macOS 15 and Apple silicon. The Windows installer
 needs 64-bit Windows 10, installs for the current user without administrator
 rights, and keeps the settings when uninstalled.

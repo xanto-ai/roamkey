@@ -8,11 +8,30 @@
 # this on the Windows machine that has the certificate). It is used for the
 # program, the uninstaller and the installer. Without it nothing is signed.
 #
+# Where no such command can reach the certificate, sign in two steps, as
+# ci/jenkins/Jenkinsfile.roamkey-release does. A run without the variable leaves
+# the program and the uninstaller in target/packaging/windows:
+#   RoamKey/roamkey.exe  uninstall.exe
+# Sign both in place, then pack them with
+#   scripts/package-windows.sh --repack
+# and sign the installer that this writes, still named ...-unsigned.exe.
+#
 # Needs: brew install mingw-w64 makensis glib librsvg imagemagick zstd
 #        rustup target add x86_64-pc-windows-gnu
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+REPACK=false
+case "${1:-}" in
+    "") ;;
+    --repack) REPACK=true ;;
+    *) echo "usage: $0 [--repack]" >&2; exit 2 ;;
+esac
+if [[ "$REPACK" == true && -n "${RELEASE_WIN_SIGN_COMMAND:-}" ]]; then
+    echo "error: --repack is for programs signed elsewhere; unset RELEASE_WIN_SIGN_COMMAND" >&2
+    exit 2
+fi
 
 # Without a release key RoamKey cannot check, and so never offers, new versions:
 # whoever installs such a package has to update it by hand. Test keys and
@@ -35,6 +54,29 @@ NAME="RoamKey-$VERSION-windows-x64-setup"
 OUT="$PWD/target/packages/$NAME.exe"
 mkdir -p "$CACHE/implib" target/packages
 rm -f "$OUT"
+
+# pack <command>: write $CACHE/$NAME.exe. The command gets the uninstaller
+# before it goes into the installer and may change it.
+pack() {
+    # Without a UTF-8 locale makensis crashes on the installer texts.
+    LC_ALL=en_US.UTF-8 makensis -V2 -WX -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DOUT="$CACHE/$NAME.exe" -DICON="$CACHE/roamkey.ico" \
+        -DFILES_NSH="$CACHE/files.nsh" -DSIZE_KB="$(du -sk "$CACHE/RoamKey" | cut -f1)" \
+        -DSIGN="$1" scripts/packaging/windows-installer.nsi
+}
+
+if [[ "$REPACK" == true ]]; then
+    # An installed copy whose program is not signed can never update itself.
+    for program in "$CACHE/RoamKey/roamkey.exe" "$CACHE/uninstall.exe"; do
+        python3 -I scripts/packaging/pe_signed.py "$program"
+    done
+    printf '#!/bin/sh\nexec cp "%s" "$1"\n' "$CACHE/uninstall.exe" >"$CACHE/put-uninstaller.sh"
+    chmod 700 "$CACHE/put-uninstaller.sh"
+    pack "$CACHE/put-uninstaller.sh"
+    mv "$CACHE/$NAME.exe" "$OUT"
+    shasum -a 256 "$OUT"
+    exit 0
+fi
+
 python3 -I scripts/packaging/gtk_libs.py windows "$CACHE"
 GTK="$CACHE/root/ucrt64"
 
@@ -114,10 +156,12 @@ cargo build --release --locked -p roamkey --target $TARGET --target-dir "$CACHE/
 python3 -I scripts/packaging/windows_layout.py "$CACHE/build/$TARGET/release/roamkey.exe" \
     "$GTK" "$CACHE/packages.txt" "$PWD" "$CACHE/RoamKey" "$CACHE/files.nsh"
 [[ -z "$SIGN" ]] || "$SIGN" "$CACHE/RoamKey/roamkey.exe"
-# Without a UTF-8 locale makensis crashes on the installer texts.
-LC_ALL=en_US.UTF-8 makensis -V2 -WX -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DOUT="$CACHE/$NAME.exe" -DICON="$CACHE/roamkey.ico" \
-    -DFILES_NSH="$CACHE/files.nsh" -DSIZE_KB="$(du -sk "$CACHE/RoamKey" | cut -f1)" \
-    ${SIGN:+-DSIGN="$SIGN"} scripts/packaging/windows-installer.nsi
+if [[ -z "$SIGN" ]]; then
+    # The uninstaller exists only while makensis runs; keep a copy to be signed.
+    printf '#!/bin/sh\nexec cp "$1" "%s"\n' "$CACHE/uninstall.exe" >"$CACHE/keep-uninstaller.sh"
+    chmod 700 "$CACHE/keep-uninstaller.sh"
+fi
+pack "${SIGN:-$CACHE/keep-uninstaller.sh}"
 [[ -z "$SIGN" ]] || "$SIGN" "$CACHE/$NAME.exe"
 mv "$CACHE/$NAME.exe" "$OUT"
 shasum -a 256 "$OUT"
