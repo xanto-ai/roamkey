@@ -54,7 +54,7 @@
 ## 上线步骤
 
 1. 在 Jenkins 凭据库更新并保存 xanto-apple-password，确认 Apple ID、Team ID 和证书团队一致。
-2. 在 https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/ 重新触发构建，参数固定为 RELEASE_VERSION=0.19.4、SOURCE_REF=fix/macos-stale-modifiers-double-click、SOURCE_COMMIT=当前分支最新提交（本次文档提交后为 1440ea9）。
+2. 在 https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/ 重新触发构建，参数固定为 RELEASE_VERSION=0.19.4、SOURCE_REF=fix/macos-stale-modifiers-double-click、SOURCE_COMMIT=当前分支最新提交。
 3. 等待 Jenkins 返回 SUCCESS，并确认日志包含 macOS notarization accepted、staple/validate、Windows Authenticode 签名和归档两个安装包。
 4. 下载 Jenkins 归档的 macOS DMG 和 Windows 安装器，复算 SHA-256。确认文件名、版本和提交一致后，再创建 GitHub v0.19.4 发布并上传两个包。
 5. 更新 GitHub update-feed 中的 0.19.4 条目。Gitee 发布需要先补齐 Gitee 账号凭据，再单独推送和核对下载。
