@@ -4424,6 +4424,9 @@ mod reliable_control_tests {
         BreaksAfter(u32),
         /// The emulation can't even be created.
         Absent,
+        /// There is no display to place the cursor on until it was asked that
+        /// many more times to turn on.
+        Asleep(u32),
     }
 
     struct Rig {
@@ -4451,7 +4454,18 @@ mod reliable_control_tests {
                     let (system, calls) = (system.clone(), calls.clone());
                     Ok(InputEmulation::with_sink(move |call| {
                         let mut system = system.lock().unwrap();
+                        if call == SinkCall::WakeDisplay {
+                            match &mut *system {
+                                System::Asleep(0) => *system = System::Works,
+                                System::Asleep(left) => *left -= 1,
+                                _ => {}
+                            }
+                            return Ok(());
+                        }
                         match &mut *system {
+                            System::Asleep(_) => {
+                                return Err(EmulationError::DisplayTopologyUnavailable);
+                            }
                             System::BreaksAfter(calls) if *calls == 0 => {
                                 return Err(EmulationError::EndOfStream);
                             }
@@ -4595,7 +4609,7 @@ mod reliable_control_tests {
                 .into_iter()
                 .filter_map(|call| match call {
                     SinkCall::Consume(_, event) => Some(event),
-                    SinkCall::Warp(..) => None,
+                    SinkCall::Warp(..) | SinkCall::WakeDisplay => None,
                 })
                 .filter(|e| !matches!(e, Event::Keyboard(KeyboardEvent::Modifiers { .. })))
                 .collect()
@@ -5382,6 +5396,58 @@ mod reliable_control_tests {
             assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
             assert!(rig.said(link).contains(&leave_ack(1)));
             assert!(!rig.enter(link, 2).await);
+        }
+    }
+
+    paused_test! {
+        /// The host or RoamKey on it was restarted while this computer thought
+        /// it was locked, so its unlock was never reported.
+        async fn a_new_connection_of_a_host_starts_unlocked() {
+            let mut rig = Rig::new(System::Works).await;
+            let mut link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            for address in [addr(1), addr(2)] {
+                let locked = ProtoEvent::HostInputState {
+                    state: HostInputState::Locked,
+                    generation: 9,
+                };
+                rig.send(link, locked).await;
+                assert!(!rig.enter(link, 1).await);
+                link = rig.connect(address, HOST, PROTOCOL_CAPABILITIES).await;
+                assert!(rig.enter(link, 1).await, "refused from {address}");
+                rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+                assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
+                rig.leave(link, 1, 2).await;
+            }
+        }
+    }
+
+    paused_test! {
+        async fn a_host_that_reports_its_unlock_may_enter_again() {
+            let mut rig = Rig::new(System::Works).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            for (generation, state) in [(1, HostInputState::Locked), (2, HostInputState::Unlocked)] {
+                rig.send(link, ProtoEvent::HostInputState { state, generation }).await;
+                assert_eq!(
+                    rig.enter(link, generation).await,
+                    state == HostInputState::Unlocked
+                );
+            }
+        }
+    }
+
+    paused_test! {
+        /// While its display sleeps this computer can't place the cursor and
+        /// must not confirm the entry. No input arrives before that, so the
+        /// entry itself has to turn the display on.
+        async fn an_entry_wakes_a_sleeping_display() {
+            let mut rig = Rig::new(System::Asleep(2)).await;
+            let link = rig.connect(addr(1), HOST, PROTOCOL_CAPABILITIES).await;
+            assert!(!rig.enter(link, 1).await, "nowhere to put the cursor yet");
+            assert!(!rig.enter(link, 1).await, "the display is still turning on");
+            assert!(rig.enter(link, 1).await, "the repeated entry succeeds");
+            assert_eq!(rig.warps(), 1);
+            rig.frame(link, 1, 1, vec![key(A, 1), key(A, 0)]).await;
+            assert_eq!(rig.executed(), [key(A, 1), key(A, 0)]);
         }
     }
 

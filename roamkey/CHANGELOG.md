@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - *(macos)* re-enable the input event tap during the periodic unlock check when macOS misses the distributed unlock notification after a password unlock. This prevents a controlled Mac from staying locked after its screen is unlocked.
-- *(macos)* reset a peer's stale lock state whenever a capture edge is recreated while this Mac is already unlocked, so the remote cursor can be created again after a quit-and-relaunch cycle.
+- *(macos)* a Mac whose display is asleep, for example behind its login or lock screen, turns the display on when you move the pointer onto it. Until now it refused the pointer without a display, but only input that follows the pointer would have turned the display on, so the pointer never appeared there. Install this version on the computer you are moving to
+- *(input)* a computer that does not answer no longer keeps taking the mouse and keyboard away from the host: they return after 5 seconds at the latest, also when talking to an older version, and the edge does not grab the pointer again for 2 seconds, so you can move away. Install this version on the host
+- *(input)* when the host was locked while controlling one computer and later while controlling another, the first one could keep treating the host as locked and refuse the pointer. Every computer that was told about the lock is now told about the unlock until it confirms
+- *(macos)* crossings work again after the input capture was restarted while the Mac was locked
 
 ## [0.19.3] - 2026-12-28
 

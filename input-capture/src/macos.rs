@@ -660,15 +660,6 @@ impl InputCaptureState {
     }
 }
 
-/// Decides whether a host-input transition is published now, and to which
-/// edges. `last` is the state the capture service is known to have received,
-/// so it only advances when at least one active edge exists to carry the
-/// event: the wrapper routes by position and silently drops events for an
-/// edge with no handles. Committing a transition with no recipients (e.g.
-/// the peer was destroyed while the screen was locked, then the user
-/// unlocked) would leave the service stuck `Locked` after the peer is
-/// re-created, discarding every crossing. Leaving `last` unchanged lets the
-/// periodic poll redeliver the state once a client exists again.
 /// Minimum spacing between two `EdgeReport`s from the same edge.
 const EDGE_REPORT_MIN_INTERVAL: Duration = Duration::from_millis(150);
 
@@ -688,6 +679,15 @@ fn edge_report_event(layout: &DisplayLayout, location: (f64, f64)) -> CaptureEve
     }
 }
 
+/// Decides whether a host-input transition is published now, and to which
+/// edges. `last` is the state the capture service is known to have received,
+/// so it only advances when at least one active edge exists to carry the
+/// event: the wrapper routes by position and silently drops events for an
+/// edge with no handles. Committing a transition with no recipients (e.g.
+/// the peer was destroyed while the screen was locked, then the user
+/// unlocked) would leave the service stuck `Locked` after the peer is
+/// re-created, discarding every crossing. Leaving `last` unchanged lets the
+/// periodic poll redeliver the state once a client exists again.
 fn host_input_transition(
     last: &mut HostInputState,
     next: HostInputState,
@@ -702,6 +702,28 @@ fn host_input_transition(
     }
     *last = next;
     Some((next, active_clients.iter().copied().collect()))
+}
+
+/// What to publish after a producer event. `created_unlocked`: an edge was just
+/// created and the screen is not locked.
+///
+/// The capture service outlives this backend. If the backend was replaced
+/// while the screen was locked, the service still holds `Locked` while the new
+/// backend starts from `Unlocked`: it would never see a transition, and the
+/// service would discard every crossing. So the first edge says it outright;
+/// the service ignores a state it already has. (Peers are the service's
+/// business: it repeats the unlock to each one until confirmed.)
+fn host_input_after_event(
+    last: &mut HostInputState,
+    created_unlocked: bool,
+    observed: Option<HostInputState>,
+    active_clients: &HashSet<Position>,
+) -> Option<(HostInputState, Vec<Position>)> {
+    if created_unlocked && !active_clients.is_empty() {
+        *last = HostInputState::Unlocked;
+        return Some((*last, active_clients.iter().copied().collect()));
+    }
+    observed.and_then(|next| host_input_transition(last, next, active_clients))
 }
 
 /// Queue `Stopped` for a capture that was just released. The callback decides
@@ -2021,14 +2043,7 @@ impl MacOSInputCapture {
                             } => Some(*recovery_generation),
                             _ => None,
                         };
-                        // Recreating an edge is also a lifecycle reset for
-                        // the peer at that edge. If this machine is already
-                        // unlocked, publish an explicit Unlocked state even
-                        // when `last_host_input_state` was Unlocked before.
-                        // The receiver may have retained Locked after a
-                        // password-unlock transition whose datagram was lost.
-                        let force_unlock_after_create =
-                            matches!(&producer_event, ProducerEvent::Create(_));
+                        let created = matches!(&producer_event, ProducerEvent::Create(_));
                         let mut capture_state = state.lock().await;
                         let outcome = match capture_state.handle_producer_event(producer_event).await {
                             Ok(outcome) => outcome,
@@ -2037,24 +2052,12 @@ impl MacOSInputCapture {
                                 ProducerOutcome::default()
                             }
                         };
-                        let transition = if force_unlock_after_create && !is_screen_locked() {
-                            last_host_input_state = HostInputState::Unlocked;
-                            log::info!(
-                                "capture edge recreated while unlocked; resetting peer lock state"
-                            );
-                            Some((
-                                HostInputState::Unlocked,
-                                capture_state.active_clients.iter().copied().collect(),
-                            ))
-                        } else {
-                            outcome.host_input_state.and_then(|next| {
-                                host_input_transition(
-                                    &mut last_host_input_state,
-                                    next,
-                                    &capture_state.active_clients,
-                                )
-                            })
-                        };
+                        let transition = host_input_after_event(
+                            &mut last_host_input_state,
+                            created && !is_screen_locked(),
+                            outcome.host_input_state,
+                            &capture_state.active_clients,
+                        );
                         let auto_release = outcome.auto_release;
                         drop(capture_state);
                         announce_stop(&state, &lifecycle_event_tx).await;
@@ -2214,6 +2217,33 @@ mod permission_tests {
 #[cfg(test)]
 mod event_tap_tests {
     use super::*;
+
+    /// The service kept `Locked` from the backend before this one.
+    #[test]
+    fn a_new_edge_reports_unlocked_even_without_a_transition() {
+        let mut last = HostInputState::Unlocked;
+        let clients = HashSet::from([Position::Left]);
+        assert_eq!(
+            host_input_after_event(&mut last, true, None, &clients),
+            Some((HostInputState::Unlocked, vec![Position::Left]))
+        );
+        assert_eq!(last, HostInputState::Unlocked);
+
+        // Created while locked, or any other event: only transitions count.
+        assert_eq!(
+            host_input_after_event(&mut last, false, None, &clients),
+            None
+        );
+        assert_eq!(
+            host_input_after_event(&mut last, false, Some(HostInputState::Locked), &clients),
+            Some((HostInputState::Locked, vec![Position::Left]))
+        );
+        assert_eq!(last, HostInputState::Locked);
+        assert_eq!(
+            host_input_after_event(&mut last, false, Some(HostInputState::Unlocked), &clients),
+            Some((HostInputState::Unlocked, vec![Position::Left]))
+        );
+    }
 
     #[test]
     fn host_input_transition_publishes_changes_to_every_active_edge() {

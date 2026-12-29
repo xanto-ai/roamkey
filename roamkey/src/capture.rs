@@ -1,6 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
     future::Future,
     net::SocketAddr,
     rc::Rc,
@@ -220,7 +220,7 @@ impl Capture {
             event_tx,
             host_input_state: HostInputState::Unlocked,
             host_input_generation: 0,
-            lock_recovery_client: None,
+            lock_recovery_clients: Default::default(),
             request_rx,
             release_bind: Rc::new(RefCell::new(release_bind)),
             release_threshold_px: Rc::new(RefCell::new(release_threshold_px)),
@@ -902,11 +902,19 @@ struct GridState {
     hop: Option<HopCtx>,
     /// Peers skipped as retarget destinations until the instant.
     cooldown: HashMap<CaptureHandle, Instant>,
+    /// Peers that did not answer an entry from this computer, and until when
+    /// they are left alone, see [`ENTRY_COOLDOWN`].
+    unanswered: HashMap<CaptureHandle, Instant>,
     /// Mouse buttons sent down to the current target and not released.
     peer_pressed_buttons: HashSet<u32>,
     /// Latest raw modifier state captured during this grab.
     last_modifiers: Option<Event>,
 }
+
+/// How long a computer that did not answer an entry is left alone. The user,
+/// whose cursor is still at that edge, would otherwise lose the mouse again
+/// with the next movement.
+const ENTRY_COOLDOWN: Duration = Duration::from_secs(2);
 
 /// How long to wait after a release for the backend to report that it stopped
 /// (L7-06). Usually takes a few milliseconds.
@@ -1336,10 +1344,12 @@ struct CaptureTask {
     /// Lets the receiver reject an old Locked datagram that arrives after a
     /// newer Unlocked transition.
     host_input_generation: u32,
-    /// Peer that was being controlled when the host locked. Retained after
+    /// Peers that were being controlled when the host locked. Retained after
     /// capture is released so a sleeping peer can receive the state when it
     /// reconnects, and so a later confirmed unlock can dismiss its dialog.
-    lock_recovery_client: Option<CaptureHandle>,
+    /// Each one stays until it confirmed the unlock: it refuses every entry
+    /// before that.
+    lock_recovery_clients: BTreeSet<CaptureHandle>,
     release_bind: Rc<RefCell<Vec<scancode::Linux>>>,
     release_threshold_px: Rc<RefCell<u32>>,
     request_rx: Receiver<CaptureRequest>,
@@ -1390,6 +1400,8 @@ struct PendingHandover {
     /// peers carry it inside `enter`, so this is `None` for them.
     legacy_cursor: Option<ProtoEvent>,
     transactional: bool,
+    /// When the peer was first asked.
+    since: Instant,
 }
 
 #[derive(Clone, Debug)]
@@ -1967,6 +1979,7 @@ impl CaptureTask {
             enter: enter.clone(),
             legacy_cursor: None,
             transactional: true,
+            since: Instant::now(),
         });
         self.state = State::WaitingForAck;
         let exits = self.arm_exit_edges(to, session, serial, routable);
@@ -2535,7 +2548,7 @@ impl CaptureTask {
                 _ = user_activity_tick.tick() => self.pulse_user_activity(),
                 _ = wait_until(wakeup) => {}
                 _ = lock_recovery_tick.tick() => {
-                    let _ = self.retry_lock_recovery().await;
+                    self.retry_lock_recovery().await;
                 },
                 _ = handover_retry_tick.tick() => {
                     #[cfg(any(target_os = "macos", windows))]
@@ -2558,6 +2571,9 @@ impl CaptureTask {
                     if self.state == State::WaitingForAck && self.grid.hop.is_some() {
                         // H5/H6: the retarget's acknowledgement deadline.
                         self.advance_hop(capture, false).await?;
+                    }
+                    if self.entry_unanswered(Instant::now()) {
+                        self.give_up_entry(capture).await?;
                     }
                     if self.state == State::WaitingForAck
                         && self.pending_handover.is_some()
@@ -2752,8 +2768,7 @@ impl CaptureTask {
                             if completes_lock_recovery(
                                 self.host_input_state,
                                 self.host_input_generation,
-                                self.lock_recovery_client,
-                                handle,
+                                self.lock_recovery_clients.contains(&handle),
                                 state,
                                 generation,
                             ) =>
@@ -2765,7 +2780,7 @@ impl CaptureTask {
                             log::info!(
                                 "client {handle} acknowledged host-input recovery completion"
                             );
-                            self.lock_recovery_client = None;
+                            self.lock_recovery_clients.remove(&handle);
                         }
                         ProtoEvent::HostInputStateAck { .. } => {}
                         // A legacy Leave(0), or any future mode this
@@ -3378,6 +3393,19 @@ impl CaptureTask {
         };
         let handle = registration.handle;
 
+        if matches!(event, CaptureEvent::Begin { .. })
+            && registration.capture_type == CaptureType::Default
+        {
+            if let Some(until) = self.grid.unanswered.get(&handle) {
+                if Instant::now() < *until {
+                    log::debug!("releasing capture: client {handle} did not answer just now");
+                    capture.release().await?;
+                    return Ok(());
+                }
+                self.grid.unanswered.remove(&handle);
+            }
+        }
+
         if let CaptureEvent::Begin {
             normalized_cursor, ..
         } = &event
@@ -3488,7 +3516,7 @@ impl CaptureTask {
             // receiver removed its locked-input gate; only the dedicated
             // HostInputStateAck completes recovery.
             if self.host_input_state == HostInputState::Unlocked {
-                let _ = self.retry_lock_recovery().await;
+                self.retry_lock_recovery().await;
             }
             self.start_user_activity();
             self.state = State::WaitingForAck;
@@ -3599,6 +3627,7 @@ impl CaptureTask {
                     enter: enter.clone(),
                     legacy_cursor,
                     transactional: supports_transactional,
+                    since: Instant::now(),
                 });
                 // H1: with a route table, a routable target learns its exits
                 // and reports them; the wall-press model goes off once it
@@ -3753,32 +3782,31 @@ impl CaptureTask {
                 // asleep, which is exactly the recovery case this state must
                 // retain across reconnection.
                 if let Some(active) = self.active_client {
-                    self.lock_recovery_client = Some(active);
+                    self.lock_recovery_clients.insert(active);
                 }
-                let _ = self.retry_lock_recovery().await;
+                self.retry_lock_recovery().await;
                 log::info!("host locked; releasing outgoing capture");
                 self.release_capture(capture).await?;
                 // Nothing captured from here on may reach another computer.
                 self.reliable.end_stopping(Instant::now());
             }
             HostInputState::Unlocked => {
-                // Inform the same peer, but deliberately do not restart the
+                // Inform the same peers, but deliberately do not restart the
                 // old capture. The user must make a fresh edge crossing.
-                let _ = self.retry_lock_recovery().await;
+                self.retry_lock_recovery().await;
             }
         }
         Ok(())
     }
 
-    async fn retry_lock_recovery(&mut self) -> bool {
-        let Some(handle) = self.lock_recovery_client else {
-            return false;
-        };
-        self.retry_lock_recovery_for(handle).await
+    async fn retry_lock_recovery(&mut self) {
+        for handle in self.lock_recovery_clients.clone() {
+            self.retry_lock_recovery_for(handle).await;
+        }
     }
 
     async fn retry_lock_recovery_for(&mut self, handle: CaptureHandle) -> bool {
-        if self.lock_recovery_client != Some(handle) {
+        if !self.lock_recovery_clients.contains(&handle) {
             return false;
         }
         let wire_state = to_proto_host_input_state(self.host_input_state);
@@ -4060,6 +4088,41 @@ impl CaptureTask {
             .is_some_and(|c| c.handle == handle && c.session == session && c.queue.is_entered())
     }
 
+    /// Whether the computer being entered from here had its time to answer.
+    /// It may be unable to: its display is off, a permission is missing or it
+    /// considers this host locked. Retargets have their own, shorter deadline
+    /// (H5).
+    fn entry_unanswered(&self, now: Instant) -> bool {
+        self.state == State::WaitingForAck
+            && self.grid.hop.is_none()
+            && self
+                .pending_handover
+                .as_ref()
+                .is_some_and(|p| now.saturating_duration_since(p.since) >= GIVE_UP_AFTER)
+    }
+
+    /// Give mouse and keyboard back to the user and leave the silent computer
+    /// alone for a moment.
+    async fn give_up_entry(&mut self, capture: &mut InputCapture) -> Result<(), CaptureError> {
+        let Some(pending) = self.pending_handover.as_ref() else {
+            return Ok(());
+        };
+        let (handle, serial) = (pending.handle, pending.serial);
+        log::warn!(
+            "releasing capture: client {handle} does not answer handover {serial}; \
+             its display may be off or its permissions missing"
+        );
+        self.grid
+            .unanswered
+            .insert(handle, Instant::now() + ENTRY_COOLDOWN);
+        if self.reliable.active.is_some() {
+            return self.abandon_active(capture, Ending::GiveUp).await;
+        }
+        // The entry may arrive after all; the peer must not believe it is
+        // controlled then.
+        self.release_capture(capture).await
+    }
+
     /// Send what is due for the computer being controlled, or give up.
     async fn drive_active(
         &mut self,
@@ -4073,6 +4136,9 @@ impl CaptureTask {
         control.recovered = recovered - *control.recovered_before.get_or_insert(recovered);
         control.check_connection(&self.conn, now);
         if control.queue.gave_up(now) {
+            if self.pending_handover.is_some() && self.grid.hop.is_none() {
+                return self.give_up_entry(capture).await;
+            }
             log::warn!(
                 "releasing capture: client {} does not confirm its input",
                 control.handle
@@ -4321,12 +4387,11 @@ impl CaptureTask {
 
     /// `PeerRemoved` bookkeeping that needs no I/O.
     fn forget_peer(&mut self, handle: CaptureHandle) {
-        if self.lock_recovery_client == Some(handle) {
-            self.lock_recovery_client = None;
-        }
+        self.lock_recovery_clients.remove(&handle);
         self.reliable.forget(handle);
         self.grid.peer_settings.remove(&handle);
         self.grid.cooldown.remove(&handle);
+        self.grid.unanswered.remove(&handle);
         // A retarget away from a removed computer must not fall back to it.
         if let Some(hop) = self.grid.hop.as_mut().filter(|hop| hop.prev == handle) {
             hop.is_fallback = true;
@@ -4618,13 +4683,12 @@ fn to_proto_host_input_state(state: HostInputState) -> ProtoHostInputState {
 fn completes_lock_recovery(
     host_input_state: HostInputState,
     host_input_generation: u32,
-    recovery_client: Option<CaptureHandle>,
-    ack_handle: CaptureHandle,
+    recovering: bool,
     ack_state: ProtoHostInputState,
     ack_generation: u32,
 ) -> bool {
     host_input_state == HostInputState::Unlocked
-        && recovery_client == Some(ack_handle)
+        && recovering
         && ack_state == ProtoHostInputState::Unlocked
         && ack_generation == host_input_generation
 }
@@ -4745,7 +4809,7 @@ mod command_ctrl_tests {
             event_tx,
             host_input_state: HostInputState::Unlocked,
             host_input_generation: 0,
-            lock_recovery_client: None,
+            lock_recovery_clients: Default::default(),
             release_bind: Default::default(),
             release_threshold_px: Default::default(),
             request_rx,
@@ -4883,6 +4947,7 @@ mod command_ctrl_tests {
             },
             legacy_cursor: None,
             transactional: false,
+            since: Instant::now(),
         };
 
         assert!(pending.accepts_ack(7, 11, 29));
@@ -5416,44 +5481,38 @@ mod lock_recovery_tests {
 
     #[test]
     fn only_matching_unlocked_ack_completes_recovery() {
-        let handle = 42;
         assert!(completes_lock_recovery(
             HostInputState::Unlocked,
             9,
-            Some(handle),
-            handle,
+            true,
             ProtoHostInputState::Unlocked,
             9,
         ));
         assert!(!completes_lock_recovery(
             HostInputState::Locked,
             8,
-            Some(handle),
-            handle,
+            true,
             ProtoHostInputState::Locked,
             8,
         ));
         assert!(!completes_lock_recovery(
             HostInputState::Unlocked,
             9,
-            Some(handle),
-            handle,
+            true,
             ProtoHostInputState::Locked,
             8,
         ));
         assert!(!completes_lock_recovery(
             HostInputState::Unlocked,
             9,
-            Some(handle),
-            handle + 1,
+            false,
             ProtoHostInputState::Unlocked,
             9,
         ));
         assert!(!completes_lock_recovery(
             HostInputState::Unlocked,
             9,
-            Some(handle),
-            handle,
+            true,
             ProtoHostInputState::Unlocked,
             8,
         ));
@@ -6414,6 +6473,8 @@ mod reliable_tests {
                 events: Vec::new(),
                 left: None,
                 kinds: Vec::new(),
+                host_state: None,
+                confirm_host_state: true,
             };
             // Otherwise the script may be faster than the Hello.
             let session = peer.connect().await;
@@ -6487,6 +6548,10 @@ mod reliable_tests {
         left: Option<u64>,
         /// Tags of everything received, without repetitions in a row.
         kinds: Vec<u8>,
+        /// Last lock state the host announced.
+        host_state: Option<ProtoHostInputState>,
+        /// Whether announced lock states are confirmed.
+        confirm_host_state: bool,
     }
 
     impl Peer {
@@ -6586,6 +6651,12 @@ mod reliable_tests {
                         None => self.answer(ProtoEvent::HandoverLeaveAck { serial }),
                     }
                     self.finish_leave();
+                }
+                ProtoEvent::HostInputState { state, generation } => {
+                    self.host_state = Some(state);
+                    if self.confirm_host_state {
+                        self.answer(ProtoEvent::HostInputStateAck { state, generation });
+                    }
                 }
                 ProtoEvent::HandoverInput { event, .. } => self.events.push(event),
                 ProtoEvent::HandoverLeave { serial, .. } => {
@@ -7160,6 +7231,114 @@ mod reliable_tests {
             assert_eq!(rig.undelivered(), [(peer.handle, 2)]);
             assert!(rig.task.reliable.is_idle(), "the peer confirmed the leave");
             assert_eq!(peer.frames, 0);
+        })
+        .await;
+    }
+
+    /// A computer that is not ready (display asleep, no permission yet) never
+    /// confirms the enter request. The user gets the mouse back even without
+    /// having typed or moved anything, and pushing against the edge again does
+    /// not take it away at once.
+    #[tokio::test]
+    async fn a_computer_that_does_not_answer_gives_the_mouse_back() {
+        for capabilities in [PROTOCOL_CAPABILITIES, OLDER] {
+            local(async {
+                let script = "waitfile $DIR/go\nbegin left\nwaitfile $DIR/again\nbegin left\n\
+                              waitfile $DIR/later\nbegin left\n";
+                let name = format!("no-answer-{capabilities}");
+                let mut rig = Rig::new(&name, script).await;
+                let mut peer = rig.peer(capabilities).await;
+                peer.confirm_enter = false;
+                rig.barrier(&peer, Position::Left).await;
+                let go = rig.go();
+                rig.run(async {
+                    go("go");
+                    peer.serve(GIVE_UP_AFTER - SECOND, |_| false).await;
+                })
+                .await;
+                assert_eq!(rig.task.active_client, Some(peer.handle), "too early");
+                rig.run(peer.serve(SECOND + SECOND / 2, |_| false)).await;
+                assert_eq!(rig.task.active_client, None, "still captured");
+
+                let refused = peer.serial;
+                rig.run(async {
+                    go("again");
+                    peer.serve(SECOND / 2, |_| false).await;
+                })
+                .await;
+                assert_eq!(rig.task.active_client, None, "captured again at once");
+                assert_eq!(peer.serial, refused, "nothing was asked");
+
+                rig.run(async {
+                    peer.serve(ENTRY_COOLDOWN, |_| false).await;
+                    peer.confirm_enter = true;
+                    go("later");
+                    peer.until("the visit", |p| p.log.is_some()).await;
+                    tokio::time::sleep(SECOND / 20).await;
+                })
+                .await;
+                assert_eq!(rig.task.active_client, Some(peer.handle));
+                assert_eq!(rig.task.state, State::Sending);
+            })
+            .await;
+        }
+    }
+
+    /// The display of the other computer needs a moment to wake up.
+    #[tokio::test]
+    async fn a_computer_that_wakes_up_in_time_is_entered() {
+        local(async {
+            let script = format!("waitfile $DIR/go\nbegin left\n{}", type_keys([30, 48]));
+            let mut rig = Rig::new("wakes-up", &script).await;
+            let mut peer = rig.peer(PROTOCOL_CAPABILITIES).await;
+            peer.confirm_enter = false;
+            rig.barrier(&peer, Position::Left).await;
+            let go = rig.go();
+            rig.run(async {
+                go("go");
+                peer.serve(SECOND * 3, |_| false).await;
+                peer.confirm_enter = true;
+                peer.until("the keys", |p| p.keys().len() == 4).await;
+            })
+            .await;
+            assert_eq!(peer.pressed(), [30, 48]);
+            assert_eq!(rig.task.active_client, Some(peer.handle));
+        })
+        .await;
+    }
+
+    /// The host is locked while it controls B, whose confirmation of the
+    /// unlock is lost, and later once more while it controls C. B must not
+    /// keep the lock: it ignores every entry until it hears of the unlock.
+    #[tokio::test]
+    async fn every_computer_that_heard_of_the_lock_hears_of_the_unlock() {
+        local(async {
+            let mut rig = Rig::new("two-locked", "").await;
+            let mut b = rig.peer(PROTOCOL_CAPABILITIES).await;
+            let mut c = rig.peer(PROTOCOL_CAPABILITIES).await;
+            b.confirm_host_state = false;
+            for handle in [b.handle, c.handle] {
+                rig.task.active_client = Some(handle);
+                rig.task.active_session = rig.task.conn.current_session(handle);
+                for state in [HostInputState::Locked, HostInputState::Unlocked] {
+                    rig.task
+                        .handle_host_input_state(&mut rig.capture, state)
+                        .await
+                        .unwrap();
+                }
+            }
+            // What was sent so far is lost.
+            b.serve(SECOND / 10, |_| false).await;
+            b.host_state = Some(ProtoHostInputState::Locked);
+            b.confirm_host_state = true;
+            rig.run(async {
+                let unlocked = |p: &Peer| p.host_state == Some(ProtoHostInputState::Unlocked);
+                b.until("the unlock of B", unlocked).await;
+                c.until("the unlock of C", unlocked).await;
+                tokio::time::sleep(SECOND / 20).await;
+            })
+            .await;
+            assert!(rig.task.lock_recovery_clients.is_empty(), "both confirmed");
         })
         .await;
     }

@@ -715,6 +715,10 @@ impl InputEmulation {
         edge: DisplayEdge,
         cross_fraction: f64,
     ) -> Result<EdgeWarpOutcome, EmulationError> {
+        // Before looking at the displays: while they sleep there is no layout,
+        // the warp fails and the host sends no input, so nothing else would
+        // ever wake them. It repeats the entry, which succeeds once they are on.
+        self.emulation.wake_display();
         if !self.emulation.supports_edge_warp() {
             return Ok(EdgeWarpOutcome::Unsupported);
         }
@@ -813,6 +817,8 @@ pub enum SinkCall {
     Consume(EmulationHandle, Event),
     /// The cursor was placed.
     Warp(i32, i32),
+    /// The display was asked to turn on.
+    WakeDisplay,
 }
 
 #[cfg(any(test, feature = "test-util"))]
@@ -840,6 +846,9 @@ impl<F: FnMut(SinkCall) -> Result<(), EmulationError> + Send> Emulation for Sink
     }
     async fn warp_cursor(&mut self, x: i32, y: i32) -> Result<(), EmulationError> {
         (self.0)(SinkCall::Warp(x, y))
+    }
+    fn wake_display(&mut self) {
+        let _ = (self.0)(SinkCall::WakeDisplay);
     }
     fn repeat_mode(&self) -> RepeatMode {
         RepeatMode::Synthesized
@@ -873,6 +882,11 @@ trait Emulation: Send {
     async fn create(&mut self, handle: EmulationHandle);
     async fn destroy(&mut self, handle: EmulationHandle);
     async fn terminate(&mut self);
+
+    /// Turn sleeping displays on, as local input would. Must not block; it is
+    /// called for every entry, also while the displays are on. Backends where
+    /// input arriving later does it anyway keep the default no-op.
+    fn wake_display(&mut self) {}
 
     /// Geometry (width, height) of the union of this device's
     /// active displays in pixels. Used by the protocol-level

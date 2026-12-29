@@ -1017,6 +1017,10 @@ impl Emulation for MacOSEmulation {
         self.last_post.settle().await;
     }
 
+    fn wake_display(&mut self) {
+        self.declare_user_activity();
+    }
+
     fn display_bounds(&mut self) -> Option<(u32, u32)> {
         // Union of every active display's rectangle. Matches the
         // shape used on the input-capture side so the host's
