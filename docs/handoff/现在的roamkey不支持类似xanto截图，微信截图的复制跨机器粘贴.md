@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 10:46
+- 更新时间：2026-12-29 10:56
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：12 项
 - 改动记录：完整
@@ -43,7 +43,7 @@
 
 ## 改动范围
 
-- 仓库 `/Volumes/Data/workspace/tool/roamkey`，分支 `fix/macos-stale-modifiers-double-click`，已推送到 GitHub `xanto-ai/roamkey` 同名分支：
+- 仓库 `/Volumes/Data/workspace/tool/roamkey`，分支 `fix/macos-stale-modifiers-double-click`，已推送到 GitHub 和 Gitee 的 `xanto-ai/roamkey` 同名分支（Gitee 用本机 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `GITEE_TOKEN` 推送，未写入仓库或钥匙串）：
   - `6bb8e930`：修复本身，涉及 `roamkey/src/capture.rs`、`roamkey/src/emulation.rs`（仅测试）、`input-emulation/src/lib.rs`、`input-emulation/src/macos.rs`、`input-capture/src/macos.rs`，以及 `docs/GUIDE.md`、`roamkey/CHANGELOG.md`、`specs/018-unlock-entry-recovery/`。
   - `f803a57b32a4c9a1788f7f482e73a1e7038ee9e7`：`scripts/package-macos.sh` 签名失败时最多尝试 5 次。
   - 之前的提交 `a8ae7e46`、`63d86b6a`：周期性重新启用输入捕获，版本号升到 0.19.4。
@@ -94,7 +94,7 @@
 - Windows 安装包尚未产出。Jenkins 第 8 次构建失败：打包机 `xanto-packaging-macos-arm64` 编译时报 `No space left on device`，位置是 `/Users/Shared/roamkey-packaging-0.19.4`。该机构建代理所在磁盘仍有约 338 GB，可用空间不足的是 `/Users/Shared` 所在磁盘。
 - macOS 安装包是在 MacBook Pro 本机构建的，不是 Jenkins 产物。本次签名没有触发重试，重试只经过模拟验证。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器；真机点亮屏幕和跨屏尚未验证。
-- 0.19.4 没有创建 GitHub/Gitee 发布，Gitee 上的本分支停在 `d3a0ee895dacbbeec7b1efff188263ef7b39fb31`，不含本次修复。两个网站的最新公开版本都是 0.19.3（2026-12-29 已核对）。
+- 0.19.4 没有创建 GitHub/Gitee 发布，本分支的代码在 GitHub 和 Gitee 都已推送。两个网站的最新公开版本都是 0.19.3（2026-12-29 已核对）。
 - macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
 - Mac Studio 每约 5 秒向 MacBook Pro 发起一次随即断开的文件传输连接（`tls handshake eof`），原因未查，与本问题无关。
 
