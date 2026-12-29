@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-28 14:26
+- 更新时间：2026-12-28 20:15
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：9 项
 - 改动记录：完整
@@ -32,6 +32,8 @@
 
 Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG 均完成签名、公证、staple 与 validate，Windows 主程序和安装器均完成 SimplySign Authenticode 签名、RFC3161 时间戳和签名验证。
 
+已创建 GitHub/Gitee 的 `v0.19.3` 发布并上传两个安装包，GitHub 更新 feed 已发布为序号 1，主机可发现 `0.19.3`。当前 MacBook Pro 已从 `0.19.2` 手动安装到 `0.19.3` 并重新连回 Mac Studio。
+
 ## 改动范围
 
 - 仓库：`/Volumes/Data/workspace/tool/roamkey/`
@@ -42,22 +44,24 @@ Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG
 - 版本与文档：`Cargo.toml`、`Cargo.lock`、`README.md`、`docs/GUIDE.md`、`docs/readme/README.zh-CN.md`、`roamkey/CHANGELOG.md`、`build-aux/com.roamkey.RoamKey.metainfo.xml`、`specs/017-image-clipboard/`。
 - Jenkins：`https://jk.suconnect.com` 的任务 `xanto-packaging/roamkey-packaging-0.19.3` 已通过 API 更新为当前流水线定义并执行 #27。
 - Jenkins 归档产物：`RoamKey-0.19.3-macos-arm64.dmg` 和 `RoamKey-0.19.3-windows-x64-setup.exe`。
+- 发布地址：GitHub `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.3`，Gitee `https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.3`。
+- 更新 feed：GitHub `https://github.com/xanto-ai/roamkey/releases/download/update-feed/roamkey-update.json`。官网 `https://roamkey.ai/update/roamkey-update.json` 仍返回 404，GitHub feed 已足够让更新器工作。
 - 工作区之外的位置：Jenkins 任务配置已更新。没有直接修改服务器文件、数据库或系统剪贴板。工作区已有未跟踪目录 `.xanto/` 未加入提交。
 
 ## 需要你动手的事项
 
-1. 若要公开发布，在发布环境决定是否推送 `main`、创建 `v0.19.3` 标签、创建 GitHub/Gitee Release 及发布更新源。当前这些动作未执行。
-2. 在至少一台 macOS 和一台 Windows 电脑安装 Jenkins #27 的正式包，重启 RoamKey 后双向验证微信截图、普通截图、文本和文件同步。该实机验收尚未执行。
+1. 在 Mac Studio、Xanto’s Mac mini 和 Windows 设备上分别安装 `v0.19.3`。这些设备当前仍需本机安装权限或远程桌面权限，旧版 `0.19.2` 不支持自动更新。
+2. 安装完成后重启 RoamKey，确认每台设备显示 `0.19.3` 并重新连回主机，再双向验证微信截图、普通截图、文本和文件同步。
 3. `RELEASE_MAC_NOTARY_APPLE_ID`、`RELEASE_MAC_NOTARY_TEAM_ID`、`RELEASE_MAC_NOTARY_PASSWORD` 继续由 Jenkins 凭据 `xanto-apple-id`、`xanto-apple-team-id`、`xanto-apple-password` 提供。它们是密钥，值从 Jenkins 凭据库获取，不写入仓库。当前构建已验证凭据可用，无需重新配置。
 4. `RELEASE_MAC_CODESIGN_IDENTITY` 继续使用 Jenkins 流水线中的 Developer ID Application 身份。证书必须保持在 macOS 发布节点，无需新增配置。
 5. 更新签名公钥 `roamkey/src/update/keys.rs` 的私钥备份和公钥对应关系仍需发布负责人核对。私钥只保存在 macOS 登录钥匙串和离线备份，不写入仓库。
 
 ## 上线步骤
 
-1. 打开 Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.3/27/`，确认结果为 `SUCCESS`。
-2. 下载 `RoamKey-0.19.3-macos-arm64.dmg` 和 `RoamKey-0.19.3-windows-x64-setup.exe`，核对下面记录的 SHA-256。
-3. 在 macOS 和 Windows 设备安装对应正式包，重启 RoamKey，完成双向截图、文本和文件同步实机验证。
-4. 由发布负责人决定是否推送 `main`、创建 `v0.19.3` 标签、创建 GitHub/Gitee Release 和发布更新源。
+1. 从 [GitHub v0.19.3 发布](https://github.com/xanto-ai/roamkey/releases/tag/v0.19.3) 或 [Gitee v0.19.3 发布](https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.3) 下载对应平台安装包。
+2. 在 Mac Studio、Xanto’s Mac mini 和 Windows 设备逐台安装并重启 RoamKey。
+3. 确认每台设备显示 `0.19.3`，重新连回 Mac Studio 后验证截图、文本和文件同步。
+4. `main` 合并和后续官网 feed 部署仍由发布负责人决定。
 
 ## 怎么验证
 
@@ -66,7 +70,9 @@ Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG
 - Jenkins #27 macOS 日志显示 `The staple and validate action worked!`，DMG SHA-256 为 `80c2794b514473967e0a255e38b2bb33efe4be01e98a8823bab69d5c71f92d44`。
 - Jenkins #27 Windows 日志显示主程序和安装器均为 `Successfully signed`、`Successfully verified`，并显示 `sha256 RFC3161` 时间戳。Windows 安装器 SHA-256 为 `e31e79f4139127914f8c08e87f8f44b891cf6823f0e45b412f4a3c7feb361e0d`。
 - Jenkins #27 归档阶段已实际列出两个文件，并成功执行 `archiveArtifacts` 和指纹记录。
-- 真实 macOS、Windows 双机微信截图跨机器粘贴尚未验证。Linux Wayland 和 X11 图片粘贴也尚未做实机验证。
+- GitHub feed 序号 1 已实际返回并列出 `0.19.3`。
+- 当前 MacBook Pro 的 `CFBundleShortVersionString` 已核对为 `0.19.3`，进程日志显示 `version 0.19.3; can update itself: Yes`，并重新连接 `192.168.5.8`。
+- 真实 Mac Studio、Mac mini、Windows 三台远端设备的安装和微信截图跨机器粘贴尚未验证。Linux Wayland 和 X11 图片粘贴也尚未做实机验证。
 
 ## 怎么退回去
 
@@ -88,9 +94,10 @@ Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG
 
 ## 风险与未完成
 
-- Jenkins 正式包已完成，仍缺少真实 macOS 与 Windows 双机安装验收。
-- 当前分支尚未合并或推送到 `main`，未创建 `v0.19.3` 标签和 GitHub/Gitee Release。
-- 更新源发布、网站更新信息和 Gitee 附件同步未执行。
+- Jenkins 正式包和 GitHub/Gitee 发布已完成，仍有 3 台远端设备需要手动安装。
+- 当前分支尚未合并或推送到 `main`。
+- 官网更新 feed 尚未部署，当前由 GitHub feed 提供更新信息。
+- 旧版 `0.19.2` 不支持自动更新，无法从成员机代替 Mac Studio 主机发起群组更新。
 - Linux 图片粘贴依赖 arboard 和桌面环境，Wayland/X11 真实行为仍需验证。
 - 图片传输失败目前记录日志并保持接收端剪贴板不变，未新增专门的图片失败通知文案。
 
@@ -102,6 +109,9 @@ Jenkins #27 已完成 macOS 与 Windows 双平台正式包。macOS 应用和 DMG
 - Jenkins #27 已核对 macOS 公证、DMG staple/validate、Windows Authenticode 签名、RFC3161 时间戳、签名验证和归档日志。
 - 已直接下载 Jenkins #27 的两个 artifact 并复算 SHA-256。macOS DMG 为 19,443,030 字节，Windows 安装器为 20,485,016 字节，哈希与归档日志一致。
 - 代码提交 `60e3006b7a59f2b344dd37fc7001dd48d8c4056d` 已推送到远端分支 `fix/macos-stale-modifiers-double-click`。
-- GitHub/Gitee 正式发布状态未核对，因为本轮没有执行公开发布。
+- GitHub/Gitee `v0.19.3` 发布已核对，两个 artifact 均可下载。
+- GitHub 更新 feed 序号 1 已核对，内容列出 `0.19.3`。
+- MacBook Pro 本机安装结果已核对。
+- Mac Studio、Mac mini、Windows 设备的安装状态尚未核对。
 
 ## 人工补充
