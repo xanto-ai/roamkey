@@ -64,11 +64,12 @@
 
 ## 上线步骤
 
-1. 在打包机 `xanto-packaging-macos-arm64` 上为 `/Users/Shared` 所在磁盘腾出空间，或把 Jenkins 任务的 `customWorkspace` 与 `ROAMKEY_JENKINS_TMPDIR` 改到空间充足的磁盘。之前的会话因 `/Volumes/Data` 下的临时目录导致保护路径测试失败，才改用 `/Users/Shared`，换位置时要避开。然后用 `RELEASE_VERSION=0.19.4`、`SOURCE_REF=fix/macos-stale-modifiers-double-click`、`SOURCE_COMMIT=<分支最新提交>` 重新触发，应看到 SUCCESS 和两个归档安装包。构建期间不要向该分支推送。
+1. 取 macOS 安装包 `/Volumes/Data/workspace/tool/roamkey/target/packages/RoamKey-0.19.4-macos-arm64.dmg`（在 MacBook Pro 本机，未入库），执行 `shasum -a 256`，应为 `cb2acbbb3965d528cc8f7db74a5c053aac2465569c66c492fa7ff13df5176a6c`。
 2. 在 Mac mini 退出 RoamKey，安装该 DMG 并启动，应看到版本 0.19.4。
 3. 在 Mac Studio 同样安装，应看到两台重新连接。
-4. 按「怎么验证」在两台 Mac 上确认，再给 MacBook Pro 和 Windows 设备安装。
-5. 确认有效后再公开发布 GitHub `v0.19.4` 和更新源。公开发布会让其他设备提示更新，尚未执行。
+4. 按「怎么验证」在两台 Mac 上确认，再给 MacBook Pro 安装。
+5. 生成 Windows 安装包：在打包机 `xanto-packaging-macos-arm64` 上为 `/Users/Shared` 所在磁盘腾出空间，或把 Jenkins 任务的 `customWorkspace` 与 `ROAMKEY_JENKINS_TMPDIR` 改到空间充足的磁盘（之前 `/Volumes/Data` 下的临时目录会让保护路径测试失败）。再用 `RELEASE_VERSION=0.19.4`、`SOURCE_REF=fix/macos-stale-modifiers-double-click`、`SOURCE_COMMIT=<分支最新提交>` 触发，应看到 SUCCESS 和两个归档安装包。构建期间不要向该分支推送。
+6. 实机确认有效后再公开发布 GitHub `v0.19.4` 和更新源。公开发布会让其他设备提示更新，尚未执行。
 
 ## 怎么验证
 
@@ -91,7 +92,8 @@
 
 ## 风险与未完成
 
-- 第 8 次构建失败，没有产出安装包：打包机 `xanto-packaging-macos-arm64` 编译时报 `No space left on device`，位置是 `/Users/Shared/roamkey-packaging-0.19.4`。该机构建代理所在磁盘仍有约 338 GB，可用空间不足的是 `/Users/Shared` 所在磁盘。签名步骤还没执行到，重试改动未经真实构建验证。
+- Windows 安装包尚未产出。Jenkins 第 8 次构建失败：打包机 `xanto-packaging-macos-arm64` 编译时报 `No space left on device`，位置是 `/Users/Shared/roamkey-packaging-0.19.4`。该机构建代理所在磁盘仍有约 338 GB，可用空间不足的是 `/Users/Shared` 所在磁盘。
+- macOS 安装包是在 MacBook Pro 本机构建的，不是 Jenkins 产物。本次签名没有触发重试，重试只经过模拟验证。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器；真机点亮屏幕和跨屏尚未验证。
 - 0.19.4 没有创建 GitHub/Gitee 发布，Gitee 也没有推送本分支。
 - macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
@@ -104,5 +106,6 @@
 - 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
 - 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
 - 2026-12-29 在提交 `f803a57b32a4c9a1788f7f482e73a1e7038ee9e7` 上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
+- macOS 安装包由提交 `6d3f130aa80ad20eecd47c1eeb80b565908838da` 构建，代码与 `f803a57b` 相同，之后只改了本说明。DMG 和其中的应用均通过 `stapler`/`spctl`/`codesign --verify --deep --strict`，来源为 `Notarized Developer ID`，SHA-256 为 `cb2acbbb3965d528cc8f7db74a5c053aac2465569c66c492fa7ff13df5176a6c`。
 
 ## 人工补充
