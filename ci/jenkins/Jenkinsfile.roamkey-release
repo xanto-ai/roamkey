@@ -242,7 +242,7 @@ pipeline {
         unstash 'roamkey-macos-dmg'
         unstash 'roamkey-windows-installer'
         sh '''
-          set -euo pipefail
+          set -eu
           mkdir -p target/packages
           find . -type f \\( -name 'RoamKey-*.dmg' -o -name 'RoamKey-*.exe' \\) -print | sort
           shasum -a 256 target/packages/RoamKey-*.dmg target/packages/RoamKey-*.exe
