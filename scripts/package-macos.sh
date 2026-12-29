@@ -141,19 +141,38 @@ codesign --verify --deep --strict "$APP"
 "$APP/Contents/MacOS/roamkey" --version
 
 notarize() {
-    local result
+    local result status id attempt
     local -a auth_args
     if [[ "$DIRECT_NOTARY" == true ]]; then
         auth_args=(--apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APPLE_PASSWORD")
     else
         auth_args=(--keychain-profile "$PROFILE")
     fi
-    result="$(xcrun notarytool submit "$1" "${auth_args[@]}" --wait --timeout 60m --output-format json)" || true
-    if [[ "$(jq -r .status <<<"$result" || true)" != Accepted ]]; then
-        echo "error: notarization of $1 failed: $(jq -r '.status, .id' <<<"$result")" >&2
-        xcrun notarytool log "$(jq -r .id <<<"$result")" "${auth_args[@]}" >&2 || true
-        exit 1
-    fi
+    # Without a status Apple was not reached, or the connection broke while
+    # uploading or waiting: submit again. A verdict other than Accepted is final.
+    for attempt in 1 2 3 4 5; do
+        result="$(xcrun notarytool submit "$1" "${auth_args[@]}" --wait --timeout 60m --output-format json)" || true
+        status="$(jq -r '.status // empty' <<<"$result" 2>/dev/null || true)"
+        [[ "$status" != Accepted ]] || return 0
+        [[ -z "$status" && "$attempt" != 5 ]] || break
+        echo "warning: notarization attempt $attempt of 5 did not get through: $1" >&2
+        sleep "$((attempt * ${NOTARY_RETRY_DELAY:-15}))"
+    done
+    echo "error: notarization of $1 failed: ${status:-no answer from Apple}" >&2
+    id="$(jq -r '.id // empty' <<<"$result" 2>/dev/null || true)"
+    [[ -z "$id" ]] || xcrun notarytool log "$id" "${auth_args[@]}" >&2 || true
+    exit 1
+}
+
+# Fetches the ticket from Apple, so it needs the network as well.
+staple() {
+    local attempt
+    for attempt in 1 2 3 4 5; do
+        xcrun stapler staple "$1" && return
+        echo "warning: stapling attempt $attempt of 5 failed: $1" >&2
+        [[ "$attempt" == 5 ]] || sleep "$((attempt * ${NOTARY_RETRY_DELAY:-15}))"
+    done
+    return 1
 }
 
 # The app carries its own ticket, so its first launch also works offline.
@@ -161,7 +180,7 @@ if [[ -n "$IDENTITY" ]]; then
     ditto -c -k --keepParent "$APP" "$CACHE/RoamKey.zip"
     notarize "$CACHE/RoamKey.zip"
     rm "$CACHE/RoamKey.zip"
-    xcrun stapler staple "$APP"
+    staple "$APP"
 fi
 
 # --skip-jenkins: no Finder window layout, which would need control of Finder.
@@ -172,7 +191,7 @@ create-dmg --volname RoamKey --app-drop-link 450 200 --no-internet-enable --skip
 if [[ -n "$IDENTITY" ]]; then
     sign "$NEW"
     notarize "$NEW"
-    xcrun stapler staple "$NEW"
+    staple "$NEW"
     xcrun stapler validate "$NEW"
     spctl --assess --type open --context context:primary-signature "$NEW"
     spctl --assess --type execute "$APP"
