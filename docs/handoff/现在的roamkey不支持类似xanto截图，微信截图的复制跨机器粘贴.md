@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 10:16
+- 更新时间：2026-12-29 10:46
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：13 项
+- 尚未说明的改动：12 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（13 项）
+## 尚未说明的改动（12 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -19,7 +19,6 @@
 - 配置项：`workspace.dependencies.roamkey-i18n.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.dependencies.roamkey-ipc.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.dependencies.roamkey-proto.version`（`Cargo.toml`）（roamkey）
-- 配置项：`workspace.package.version`（`Cargo.toml`）（roamkey）
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
@@ -32,7 +31,7 @@
 
 实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。
 
-- 根因已用成员机 MacBook Pro 的日志 `~/Library/Logs/RoamKey/roamkey.log` 确认，同一台主控 `192.168.5.8` 四次触发，共 123 条记录：
+- 根因已用成员机 MacBook Pro 的日志 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据） 确认，同一台主控 `192.168.5.8` 四次触发，共 123 条记录：
   - 成员机显示器休眠时没有可放置鼠标的屏幕，于是不确认进入；主控要等确认才发输入，而唤醒屏幕只在收到输入时执行，双方互相等待。
   - 主控等待时一直占用键鼠，约 5 秒放弃后，鼠标稍动又立刻被占用，所以感觉一直锁住。
   - 主控只记住最近一台「被告知已锁定」的成员机，较早的一台可能一直收不到解锁。
@@ -76,7 +75,7 @@
 - 让 Mac mini 息屏或锁屏，从 Mac Studio 把鼠标移过去：数秒内屏幕点亮并出现鼠标（未验证）。
 - 退出 Mac mini 上的 RoamKey，再把鼠标移过去：Mac Studio 的键鼠最多 5 秒恢复，并且能移开（未验证）。
 - 重启 Mac mini 并登录后、重启 Mac Studio 的 RoamKey 后，各跨屏一次，都应正常（未验证）。
-- 仍有问题时，取两台 Mac 的 `~/Library/Logs/RoamKey/roamkey.log`，在 Mac Studio 上搜索 `does not answer handover`，在 Mac mini 上搜索 `withholding Ack`。
+- 仍有问题时，取两台 Mac 的 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据），在 Mac Studio 上搜索 `does not answer handover`，在 Mac mini 上搜索 `withholding Ack`。
 
 ## 怎么退回去
 
@@ -95,7 +94,7 @@
 - Windows 安装包尚未产出。Jenkins 第 8 次构建失败：打包机 `xanto-packaging-macos-arm64` 编译时报 `No space left on device`，位置是 `/Users/Shared/roamkey-packaging-0.19.4`。该机构建代理所在磁盘仍有约 338 GB，可用空间不足的是 `/Users/Shared` 所在磁盘。
 - macOS 安装包是在 MacBook Pro 本机构建的，不是 Jenkins 产物。本次签名没有触发重试，重试只经过模拟验证。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器；真机点亮屏幕和跨屏尚未验证。
-- 0.19.4 没有创建 GitHub/Gitee 发布，Gitee 也没有推送本分支。
+- 0.19.4 没有创建 GitHub/Gitee 发布，Gitee 上的本分支停在 `d3a0ee895dacbbeec7b1efff188263ef7b39fb31`，不含本次修复。两个网站的最新公开版本都是 0.19.3（2026-12-29 已核对）。
 - macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
 - Mac Studio 每约 5 秒向 MacBook Pro 发起一次随即断开的文件传输连接（`tls handshake eof`），原因未查，与本问题无关。
 
