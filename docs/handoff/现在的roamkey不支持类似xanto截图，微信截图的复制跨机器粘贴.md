@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 08:15
+- 更新时间：2026-12-29 10:16
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：9 项
+- 尚未说明的改动：13 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（9 项）
+## 尚未说明的改动（13 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -20,84 +20,89 @@
 - 配置项：`workspace.dependencies.roamkey-ipc.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.dependencies.roamkey-proto.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.package.version`（`Cargo.toml`）（roamkey）
+- 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
+- 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
+- 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
+- 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 <!-- xanto-handoff:end -->
+
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
 ## 结论与背景
 
-已定位并修复 macOS 解锁后 RoamKey 仍把成员机视为锁定、鼠标移入后不出现的问题。input-capture/src/macos.rs 现在会周期性重新启用 CGEventTap，并在屏幕边界重建且本机已解锁时显式发送 HostInputState::Unlocked，用于清理对端残留的锁定门禁。源码版本为 0.19.4，提交为 63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5，已推送到 GitHub 分支 fix/macos-stale-modifiers-double-click。
+实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。
 
-本地和 Jenkins 均已验证源码、格式、编译和测试通过。正式双平台包尚未生成。Jenkins 的第 3、4、5 次构建都在 macOS codesign --timestamp 阶段失败，错误为 A timestamp was expected but was not found。本机改用无时间戳签名后，Apple 公证又返回 401 Invalid credentials，所以没有把未公证包发布到 GitHub 或 Gitee，也没有把它标成正式版本。
+- 根因已用成员机 MacBook Pro 的日志 `~/Library/Logs/RoamKey/roamkey.log` 确认，同一台主控 `192.168.5.8` 四次触发，共 123 条记录：
+  - 成员机显示器休眠时没有可放置鼠标的屏幕，于是不确认进入；主控要等确认才发输入，而唤醒屏幕只在收到输入时执行，双方互相等待。
+  - 主控等待时一直占用键鼠，约 5 秒放弃后，鼠标稍动又立刻被占用，所以感觉一直锁住。
+  - 主控只记住最近一台「被告知已锁定」的成员机，较早的一台可能一直收不到解锁。
+- 修复：进入请求会点亮成员机屏幕；主控最多 5 秒归还键鼠，之后 2 秒内不再占用；解锁会重复通知到每台成员机确认为止。
+- 更正之前的两处判断：
+  - 日志 `2026-12-29T12:00:35Z` 的 `host locked` 出自 MacBook Pro 本机，不能证明 Mac Studio 当时锁屏。
+  - 提交 `63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5` 不会清除对端的锁定状态，只修复主控自己停在锁定状态的问题。
+- Mac mini 与 Mac Studio 拒绝远程登录，没有看到它们自己的日志。Mac mini 属于同一原因，是根据相同主控、相同现象推断的，需实机确认。
 
 ## 改动范围
 
-- 仓库：/Volumes/Data/workspace/tool/roamkey/
-- 分支：fix/macos-stale-modifiers-double-click
-- 源码：input-capture/src/macos.rs
-  - 解锁轮询强制重新启用事件 tap。
-  - 已解锁时重建边界后发送 Unlocked，重置对端锁定状态。
-- 版本与文档：Cargo.toml、Cargo.lock、README.md、docs/GUIDE.md、docs/readme/README.zh-CN.md、roamkey/CHANGELOG.md、build-aux/com.roamkey.RoamKey.metainfo.xml。
-- 提交：63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5。
-- Jenkins：任务 https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/，已执行 #1 至 #5。#1 为旧提交参数错误，#2 至 #5 的源码测试和 bundle 通过，#2 至 #5 的正式签名或外部服务阶段失败。
-- 工作区之外的位置：Jenkins 任务配置已创建并更新。没有修改服务器文件、数据库或设备系统设置。
-- 本地临时产物：target/packages/RoamKey-0.19.4-macos-arm64-no-notary.dmg 和其 ZIP 仅用于现场验证，未提交。临时无时间戳脚本已删除。
-- Gitee：本地已配置远端 gitee，推送因当前环境没有可用 Gitee 凭据而未完成。
+- 仓库 `/Volumes/Data/workspace/tool/roamkey`，分支 `fix/macos-stale-modifiers-double-click`，已推送到 GitHub `xanto-ai/roamkey` 同名分支：
+  - `6bb8e930`：修复本身，涉及 `roamkey/src/capture.rs`、`roamkey/src/emulation.rs`（仅测试）、`input-emulation/src/lib.rs`、`input-emulation/src/macos.rs`、`input-capture/src/macos.rs`，以及 `docs/GUIDE.md`、`roamkey/CHANGELOG.md`、`specs/018-unlock-entry-recovery/`。
+  - `f803a57b32a4c9a1788f7f482e73a1e7038ee9e7`：`scripts/package-macos.sh` 签名失败时最多尝试 5 次。
+  - 之前的提交 `a8ae7e46`、`63d86b6a`：周期性重新启用输入捕获，版本号升到 0.19.4。
+  - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
+- 外部环境：Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`，由之前的会话创建，本次只触发了第 8 次构建，没有改任务配置和凭据。任务里的脚本是独立副本，与仓库 `ci/jenkins/Jenkinsfile.roamkey-release` 只差版本号和工作目录。
 
 ## 需要你动手的事项
 
-1. 在 Jenkins 凭据库更新 xanto-apple-password。该值是 Apple Developer 账号生成的 app-specific password，属于密钥，获取位置是 appleid.apple.com。当前本机 .env 的 APPLE_PASSWORD 已被 Apple 返回 401 Invalid credentials，不更新就无法公证正式 macOS 包。
-2. 核对 Jenkins 凭据 xanto-apple-id。它是 Apple Developer 账号邮箱，属于账号配置，不是仓库密钥。应与生成 app-specific password 的 Apple 账号一致。
-3. 核对 Jenkins 凭据 xanto-apple-team-id。它是 Apple Developer Team ID，示例格式为 10 位字符。应与 Developer ID Application 证书的团队一致。
-4. 如果要在本机重试，更新 /Users/liuhonglei/workspace/ai/xanto-ai/.env 中的 APPLE_ID、APPLE_TEAM_ID、APPLE_PASSWORD。这三个值只在本机环境使用，均不要提交到仓库。缺失或过期时本机公证会返回 401。
-5. 无需数据库迁移、无需数据迁移、无需新增应用运行配置。源码修复只改变解锁状态恢复流程，缺少任何新配置时不会影响编译，但正式签名会继续被外部凭据阻断。
+1. 在 Mac Studio、Mac mini、Windows 设备和这台 MacBook Pro 上安装 0.19.4（见「上线步骤」）。Mac mini 负责点亮屏幕，Mac Studio 负责归还键鼠，两台都要装，否则只有一半效果。
+2. Apple 凭据无需更换。之前说明里「必须更新 `xanto-apple-password`」不成立：2026-12-29 用 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_PASSWORD` 查询公证记录成功。
+
+配置项：
+
+- `Cargo.toml` 的 `workspace.package.version`，以及 `workspace.dependencies` 下 `input-event`、`input-capture`、`input-emulation`、`roamkey-proto`、`roamkey-i18n`、`roamkey-ipc`、`roamkey-cli`、`roamkey-gtk` 的 `version`：无需动作，发版时统一从 0.19.3 改为 0.19.4，随代码生效，不分环境，不是密钥。
+- `SIGN_RETRY_DELAY`（环境变量，`scripts/package-macos.sh` 读取）：无需动作，签名重试的基础等待秒数，默认 5，缺失时用默认值，不是密钥，只在测试时改小。
+- Jenkins 上的 `curl` 请求：无需动作，是触发构建和读取日志，不改变服务器配置。没有数据库变更。
 
 ## 上线步骤
 
-1. 在 Jenkins 凭据库更新并保存 xanto-apple-password，确认 Apple ID、Team ID 和证书团队一致。
-2. 在 https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/ 重新触发构建，参数固定为 RELEASE_VERSION=0.19.4、SOURCE_REF=fix/macos-stale-modifiers-double-click、SOURCE_COMMIT=当前分支最新提交。
-3. 等待 Jenkins 返回 SUCCESS，并确认日志包含 macOS notarization accepted、staple/validate、Windows Authenticode 签名和归档两个安装包。
-4. 下载 Jenkins 归档的 macOS DMG 和 Windows 安装器，复算 SHA-256。确认文件名、版本和提交一致后，再创建 GitHub v0.19.4 发布并上传两个包。
-5. 更新 GitHub update-feed 中的 0.19.4 条目。Gitee 发布需要先补齐 Gitee 账号凭据，再单独推送和核对下载。
-6. 在 Mac Studio、Mac mini 和 Windows 设备逐台退出旧版 RoamKey、安装正式包并重启应用。Mac mini 应在桌面已解锁时不再立即锁定，鼠标移入后应显示远程鼠标。
+1. 在打包机 `xanto-packaging-macos-arm64` 上为 `/Users/Shared` 所在磁盘腾出空间，或把 Jenkins 任务的 `customWorkspace` 与 `ROAMKEY_JENKINS_TMPDIR` 改到空间充足的磁盘。之前的会话因 `/Volumes/Data` 下的临时目录导致保护路径测试失败，才改用 `/Users/Shared`，换位置时要避开。然后用 `RELEASE_VERSION=0.19.4`、`SOURCE_REF=fix/macos-stale-modifiers-double-click`、`SOURCE_COMMIT=<分支最新提交>` 重新触发，应看到 SUCCESS 和两个归档安装包。构建期间不要向该分支推送。
+2. 在 Mac mini 退出 RoamKey，安装该 DMG 并启动，应看到版本 0.19.4。
+3. 在 Mac Studio 同样安装，应看到两台重新连接。
+4. 按「怎么验证」在两台 Mac 上确认，再给 MacBook Pro 和 Windows 设备安装。
+5. 确认有效后再公开发布 GitHub `v0.19.4` 和更新源。公开发布会让其他设备提示更新，尚未执行。
 
 ## 怎么验证
 
-- 已通过 cargo test -p roamkey-input-capture，结果为 184 passed; 0 failed; 1 ignored。
-- 已通过 cargo test -p roamkey --lib，结果为 1122 passed; 0 failed。
-- 已通过 cargo fmt --all -- --check 和 git diff --check。
-- Jenkins #3、#4、#5 均实际检出 63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5，cargo clippy、cargo test --workspace 和 macOS bundle 生成通过。
-- Jenkins #3 失败于 libcairo.2.dylib 的时间戳，#4 失败于 libpcre2-8.0.dylib 的时间戳，#5 失败于 libcairo.2.dylib 的时间戳。
-- 本机临时签名试验完成了 Developer ID 签名和 codesign --verify --deep --strict，随后 xcrun notarytool 返回 401 Invalid credentials。该包没有公证和时间戳，因此只作为现场测试候选。
-- 本地测试候选包为 target/packages/RoamKey-0.19.4-macos-arm64-no-notary.dmg，SHA-256 为 f5f8a1190c5856e622f8e90c757d6a16a3f74c0cb794686799bb07ffe58f0296，大小为 6,344,739 字节。
-- 正式 GitHub/Gitee v0.19.4 发布、Windows 正式安装器、三台设备安装和 Mac mini 现场复测均未完成。
+- 让 Mac mini 息屏或锁屏，从 Mac Studio 把鼠标移过去：数秒内屏幕点亮并出现鼠标（未验证）。
+- 退出 Mac mini 上的 RoamKey，再把鼠标移过去：Mac Studio 的键鼠最多 5 秒恢复，并且能移开（未验证）。
+- 重启 Mac mini 并登录后、重启 Mac Studio 的 RoamKey 后，各跨屏一次，都应正常（未验证）。
+- 仍有问题时，取两台 Mac 的 `~/Library/Logs/RoamKey/roamkey.log`，在 Mac Studio 上搜索 `does not answer handover`，在 Mac mini 上搜索 `withholding Ack`。
 
 ## 怎么退回去
 
-- 源码回退可对提交 63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5 使用 git revert，会保留一个明确的回退提交。
-- 不要使用覆盖整个工作区的还原命令，以免丢失现有 .xanto/ 或其他未提交改动。
-- 本地测试候选包可以直接删除，不影响源码和 Jenkins。它没有公证，不能作为生产发布回退包。
-- 没有数据库或持久化数据变更，不存在不可恢复的数据回退。
+- 设备：重新安装 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.3`。协议没有变，新旧版本可以混用，设置和授权保留。
+- 源码：对 `6bb8e930`、`f803a57b` 分别执行 `git revert`。
+- 没有不可恢复的内容。
 
 ## 关键决定
 
-- 选择在解锁轮询和边界重建两条路径都发送解锁状态，避免只依赖 macOS 解锁通知。
-- 保留正式包的时间戳和公证要求，不把无时间戳或未公证包伪装成生产版本。
-- Jenkins 连续重试 3 次后，改用本机证书和凭据做诊断，确认问题同时包含 Apple TSA 网络不稳定和当前公证凭据无效。
-- 未创建 GitHub/Gitee v0.19.4 发布，避免让设备自动更新到未完成签名验证的包。
+- 由进入请求点亮屏幕，屏幕未亮时仍不确认，主控重复请求。没有采用「没屏幕也先确认」，那样鼠标位置会错，输入会落到未知位置。
+- 沿用原有的 5 秒期限，给外接显示器留出点亮时间；放弃后只冷却 2 秒，兼顾能移开和能很快重试。
+- 签名失败改为重试，没有去掉时间戳或公证。
 
 ## 风险与未完成
 
-- 正式发布被 Apple app-specific password 无效和时间戳服务失败阻断。
-- Windows 正式安装器尚未生成，不能进行双平台安装。
-- Mac Studio、Mac mini 和 Windows 设备尚未安装 0.19.4，修复行为尚未做现场验收。
-- Gitee 推送仍未完成。
-- 直接连接 Mac Studio 的物理键盘、鼠标和 Mac mini 的锁定状态只能依赖用户现场描述，当前没有设备 SSH、屏幕共享或服务端日志核对证据。
+- 第 8 次构建失败，没有产出安装包：打包机 `xanto-packaging-macos-arm64` 编译时报 `No space left on device`，位置是 `/Users/Shared/roamkey-packaging-0.19.4`。该机构建代理所在磁盘仍有约 338 GB，可用空间不足的是 `/Users/Shared` 所在磁盘。签名步骤还没执行到，重试改动未经真实构建验证。
+- 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器；真机点亮屏幕和跨屏尚未验证。
+- 0.19.4 没有创建 GitHub/Gitee 发布，Gitee 也没有推送本分支。
+- macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
+- Mac Studio 每约 5 秒向 MacBook Pro 发起一次随即断开的文件传输连接（`tls handshake eof`），原因未查，与本问题无关。
 
 ## 证据
 
-- GitHub 分支已包含提交 63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5。
-- Jenkins #3、#4、#5 的最终结果均为 FAILURE，失败日志均明确包含 A timestamp was expected but was not found。
-- 本机无时间戳签名试验的最终日志明确包含 Error: HTTP status code: 401. Invalid credentials。
-- 本机 app 的 codesign --verify --deep --strict 已通过，TeamIdentifier=K3JMLZ72QT，但没有 Timestamp 字段。
-- 本地源码测试和格式检查均已通过。
+- 工作区全部单元测试程序：1861 通过，0 失败，1 个原有忽略项；其中 `roamkey-input-capture` 185，`roamkey` 库 1128。
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
+- 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
+- 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
+- 2026-12-29 在提交 `f803a57b32a4c9a1788f7f482e73a1e7038ee9e7` 上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
+
 ## 人工补充
