@@ -971,6 +971,7 @@ which computer was not updated and why.
 | Not updated by itself | What to do |
 |---|---|
 | Version 0.19.2 or older | Install the new version over it once |
+| Windows with version 0.19.3, whose program was not signed | Install the new version over it once |
 | Linux | RoamKey tells you about the new version; build it from source again |
 | macOS: opened from the disk image, or in a folder you cannot change | Move RoamKey to Applications |
 | Windows: not installed with the installer | Run the installer |
