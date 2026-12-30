@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 21:07
+- 更新时间：2026-12-29 21:13
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：14 项
+- 尚未说明的改动：15 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（14 项）
+## 尚未说明的改动（15 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -25,6 +25,7 @@
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
 - 外部环境：$O 上的 `suconnect@192.168.5.8`
+- 外部环境：$O 上的 `xanto@192.168.5.28`
 <!-- xanto-handoff:end -->
 
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
@@ -47,6 +48,7 @@
   - RoamKey 的界面程序随之结束，但 2026-12-24 启动的后台进程（进程号 35003）留了下来，与显示服务的连接永久失效。此后 43863 次放置鼠标全部返回错误 268435459（`MACH_SEND_INVALID_DEST`），因此从不确认进入。
   - 重新打开 RoamKey 时，新的后台进程发现旧进程占着通信端口就退出了，界面一直在用旧进程。所以退出重进、安装 0.19.4 都没有效果，0.19.4 的代码从未在 Mac mini 上运行过。
 - 永久修复：后台进程在启动它的界面程序消失后自行结束；RoamKey 启动时先结束遗留的后台进程；放置鼠标返回上述错误时后台进程退出，由界面程序重新启动。
+- Mac mini 的第二个原因：UU远程 在真实显示器（坐标 0–960）右侧加了一块虚拟屏幕（960–2880），从右侧进入的鼠标落在虚拟屏幕上，点击有效但看不见。修复：有真实显示器时，RoamKey 忽略系统标为虚拟的屏幕；没有真实显示器，或虚拟屏幕与真实显示器镜像时照常使用。
 
 ## 改动范围
 
@@ -57,6 +59,7 @@
   - `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56`：0.19.4 的打包和发布提交。`scripts/package-windows.sh` 增加 `--repack`，`ci/jenkins/Jenkinsfile.roamkey-release` 改为先在 Windows 签主程序和卸载程序，回到 macOS 打包，再签安装器；同时更新 `RELEASING.md`、`roamkey/CHANGELOG.md`。
   - 之前的提交 `a8ae7e46`、`63d86b6a`：周期性重新启用输入捕获，版本号升到 0.19.4。
   - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 问题的永久修复，尚未随版本发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
+  - 提交标题为「macOS 上忽略看不见的虚拟屏幕」：第二个原因的修复，尚未随版本发布，涉及 `input-event/src/macos_display.rs`（新增）、`input-event/src/lib.rs`、`input-event/Cargo.toml`（新增依赖 `core-foundation`、`core-graphics`、`libc`，工作区原本已在使用，无需动作）、`Cargo.lock`、`input-capture/src/macos.rs`、`input-emulation/src/macos.rs`。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
   - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。另把 UU远程 的虚拟屏幕设为与真实显示器镜像，仅本次登录有效；撤销方法是在「系统设置 → 显示器」里把它改回扩展显示，或注销重新登录。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
@@ -115,8 +118,9 @@
 
 ## 风险与未完成
 
-- 清除旧后台进程后，用户确认 Mac mini 能响应点击，但看不到鼠标。原因是 UU远程 在真实显示器（坐标 0–960）右侧加了一块虚拟屏幕（960–2880），从右侧进入的鼠标落在虚拟屏幕上。已把虚拟屏幕改为与真实显示器镜像，鼠标随即回到真实显示器范围，用户目视效果待确认。
-- 镜像只在本次登录内有效。注销、重启或 UU远程 重新创建虚拟屏幕后，问题可能重现；RoamKey 目前不区分虚拟屏幕和真实显示器，是否改为忽略虚拟屏幕尚未决定，因为 Sidecar 等看得见的屏幕也可能被系统标为虚拟（未验证）。
+- 用户已确认 Mac mini 上能看到鼠标（2026-12-29）。退出重进、重启后解锁、主控重启后重连三种情况还没有逐项在真机确认。
+- 0.19.4 不区分虚拟屏幕，靠镜像临时避开：注销、重启或 UU远程 重新创建虚拟屏幕后，看不到鼠标的问题可能重现，修复要等新版本发布。
+- 忽略虚拟屏幕后，从另一台电脑过来的鼠标到不了虚拟屏幕，本机鼠标和 UU远程 不受影响。AirPlay 屏幕保留；Sidecar（用 iPad 作第二屏）是否带 AirPlay 标记没有设备可测（未验证），若没有，鼠标将到不了 iPad。
 - 永久修复发布之前，如果 Mac mini 再次黑屏并要求登录，无法进入的问题会重现；临时办法是在「活动监视器」里结束所有 `roamkey` 进程再打开 RoamKey。
 - 永久修复没有在真实的 WindowServer 重启中验证，因为那会注销用户并关闭所有程序。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器。
@@ -133,6 +137,7 @@
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
 - 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
 - 永久修复用真实程序验证：界面进程被强制结束后，没有修复的后台进程继续运行（重现问题），有修复的约 2 秒内结束。新增 5 个自动化测试。
+- 虚拟屏幕的修复在 Mac mini 上用真实的 UU远程 屏幕验证：恢复成扩展显示时，系统报告 2 块屏幕，RoamKey 只采用真实显示器；镜像时结果不变。测试后已恢复镜像。新增 4 个自动化测试。完整的新版本还没有装到 Mac mini。
 - 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
 - 2026-12-29 在发布提交 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 的代码上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
 - Jenkins 第 12 次构建由 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 产出，结果 SUCCESS，下载后的 SHA-256 与 Jenkins 一致：

@@ -16,6 +16,11 @@ thiserror = "2.0.0"
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 reis = { version = "0.7.1", optional = true }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.0"
+core-graphics = { version = "0.25.0", features = ["highsierra"] }
+libc = "0.2.148"
+
 [features]
 default = ["libei"]
 libei = ["dep:reis"]

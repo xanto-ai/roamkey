@@ -3669,7 +3669,10 @@ dependencies = [
 name = "roamkey-input-event"
 version = "0.19.4"
 dependencies = [
+ "core-foundation 0.10.1",
+ "core-graphics",
  "futures-core",
+ "libc",
  "log",
  "num_enum",
  "reis",

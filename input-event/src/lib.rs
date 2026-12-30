@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 pub mod display;
 pub mod dummy_desktop;
 pub mod error;
+#[cfg(target_os = "macos")]
+pub mod macos_display;
 pub mod scancode;
 
 /// 拖影只携带首项的显示名和类型，不持有可读取源文件的路径。

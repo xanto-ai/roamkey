@@ -677,7 +677,7 @@ fn modifier_event(
     Ok(())
 }
 
-/// Union of every active display's rectangle, as `(origin_x,
+/// Union of the rectangles of [`active_display_layout`], as `(origin_x,
 /// origin_y, width, height)` in global display coordinates. `None`
 /// when no active display reports a usable rectangle.
 fn display_union() -> Option<(CGFloat, CGFloat, CGFloat, CGFloat)> {
@@ -692,12 +692,12 @@ fn display_union() -> Option<(CGFloat, CGFloat, CGFloat, CGFloat)> {
     ))
 }
 
-/// Every active Quartz display in the same integer logical-point coordinate
+/// Every active Quartz display that can be seen, in the same integer logical-point coordinate
 /// space used by cursor events. Floor/ceil keeps a rare fractional display
 /// bound fully represented instead of creating an empty sliver in the
 /// contour.
 fn active_display_layout() -> Option<DisplayLayout> {
-    let displays = CGDisplay::active_displays().ok()?;
+    let displays = input_event::macos_display::visible_displays().ok()?;
     let layout = DisplayLayout::new(displays.into_iter().filter_map(|id| {
         let bounds = CGDisplay::new(id).bounds();
         let left = bounds.origin.x.floor();

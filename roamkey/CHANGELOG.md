@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - *(macos)* a Mac can be controlled again after its screen turned black and it asked for the password without having been restarted. macOS had restarted its display service; RoamKey's background process survived that without a connection to the screen and refused the pointer from then on, and neither quitting RoamKey nor installing a new version replaced it. The background process now ends together with the app that started it, and RoamKey replaces one that was left behind when it starts. Install this version on the computer you are moving to
+- *(macos)* the pointer no longer lands on a virtual display, such as the one UU Remote adds next to the monitor, where clicks work but nothing can be seen. RoamKey uses only the real displays and AirPlay displays; a Mac without a monitor still uses its virtual one
 
 ## [0.19.4] - 2026-12-29
 

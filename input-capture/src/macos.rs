@@ -99,7 +99,7 @@ fn display_layout_from_ids(ids: impl IntoIterator<Item = u32>) -> DisplayLayout 
 }
 
 fn query_display_layout() -> Result<DisplayLayout, CGError> {
-    CGDisplay::active_displays().map(display_layout_from_ids)
+    input_event::macos_display::visible_displays().map(display_layout_from_ids)
 }
 
 fn layout_bounds(layout: &DisplayLayout) -> Option<Bounds> {
@@ -138,6 +138,18 @@ fn crosses_display_contour(
     let Some(desired) = point_coordinate(location.0).zip(point_coordinate(location.1)) else {
         return false;
     };
+    // A virtual display is not part of the layout, but the local mouse can get
+    // there. Moving around on it is no crossing, only leaving a real one is.
+    let on_display = |x, y| {
+        layout
+            .rectangles()
+            .any(|(_, rect)| rect.contains_f64((x, y)))
+    };
+    if !on_display(location.0, location.1)
+        && !on_display(location.0 - delta.0, location.1 - delta.1)
+    {
+        return false;
+    }
     let Some(edge_point) = layout.project_point(display_edge(position), desired) else {
         return false;
     };
@@ -3043,6 +3055,22 @@ mod modifier_tests {
             (3071.0, 500.0),
             (10.0, 0.0),
         ));
+    }
+
+    /// A monitor with a virtual display to its right that is left out.
+    #[test]
+    fn a_virtual_display_behind_an_edge_does_not_hide_the_edge() {
+        let layout = DisplayLayout::new([(0, 0, 960, 1080)]);
+        let crosses =
+            |x, dx| crosses_display_contour(&layout, Position::Right, (x, 500.0), (dx, 0.0));
+        // At the edge, as far as remote input can push the cursor.
+        assert!(crosses(959.984375, 5.0));
+        // A local mouse is not stopped there.
+        assert!(crosses(970.0, 30.0));
+        // On the virtual display.
+        assert!(!crosses(1500.0, 5.0));
+        assert!(!crosses(2879.0, 5.0));
+        assert!(!crosses(500.0, 5.0));
     }
 
     #[test]
