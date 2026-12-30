@@ -4,7 +4,7 @@ The full manual: every screen, setting and platform detail. For a quick look, st
 
 - **Everyday use:** [Getting Started](#getting-started) · [Arranging computers](#arranging-computers) · [Changing the host](#changing-the-host) · [Settings](#settings) · [Language](#language) · [Clipboard Sync](#clipboard-sync) · [Copying files](#copying-files)
 - **Security:** [Encryption](#encryption) · [Security of automatic joining](#security-of-automatic-joining)
-- **Setup:** [OS Support](#os-support) · [Installation](#installation) · [Launch at Login](#launch-at-login) · [Configuration](#configuration) · [Upgrading](#upgrading-from-the-previous-version)
+- **Setup:** [OS Support](#os-support) · [Installation](#installation) · [Updates](#updates) · [Launch at Login](#launch-at-login) · [Configuration](#configuration) · [Upgrading](#upgrading-from-the-previous-version)
 - **Working on it:** [Development](#development) · [Usage](#usage) · [Logs](#logs) · [Roadmap](#roadmap) · [Detailed OS Support](#detailed-os-support)
 
 <p align="center">
@@ -375,7 +375,7 @@ with the Settings button in the header bar of the window. Everything is still th
 | Network Discovery | mDNS Discovery |
 | Clipboard Privacy | Suppressed apps |
 | Release Shortcut | The key combination that releases the mouse |
-| About | Version, build, source |
+| About | Version, **Check for new versions automatically**, **Check Now**, build, source |
 
 ### Language
 
@@ -625,9 +625,9 @@ Installers for macOS and Windows are on the
 packaged in distribution repositories (Arch, Fedora, nixpkgs), so on Linux build
 it from source or use the Nix flake.
 
-RoamKey does not update itself. To upgrade, quit it, install the new version over
-the old one, and do the same on your other computers; settings, connections and
-authorizations are kept.
+Later versions install themselves, see [Updates](#updates). Versions up to 0.19.2
+cannot: quit RoamKey, install the new version over the old one, and do the same on
+your other computers; settings, connections and authorizations are kept.
 
 <details>
     <summary>Nix (flake)</summary>
@@ -645,6 +645,9 @@ authorizations are kept.
 - Grant the system permissions RoamKey needs. When Accessibility is not allowed yet, a **Set Up RoamKey** window opens: it lists Accessibility and Input Monitoring with their current status and an **Open Settings** button for each that jumps to the matching System Settings pane. The window refreshes by itself, and once everything is allowed RoamKey restarts on its own. A copy that is not running from an `.app` bundle (a development build) asks you to quit and reopen it instead. If Accessibility is on but Input Monitoring still reads "not allowed" after about ten seconds, the window offers a **Restart RoamKey** button; Accessibility alone is enough for RoamKey to work. Closing the window early is fine: the next launch checks again and shows it again while Accessibility is still missing.
 - While this Mac is controlling a peer, RoamKey automatically keeps macOS from starting the idle screen saver or turning off the display. The keep-awake assertion ends as soon as the cursor returns to this Mac.
 - If the Mac nevertheless locks after a controlled peer sleeps or disconnects, RoamKey releases capture and shows confirmed recovery status on that peer. Use the keyboard physically attached to the Mac: Shift is a harmless wake key, then wait for the status; type the Mac password only while the peer still reports **locked**. The dialog has no password field, and RoamKey never reads or transports the password. If status becomes **unavailable**, switch the monitor to the Mac or use Touch ID, Apple Watch, or your hardware input switch instead.
+- After entering the password, RoamKey checks the macOS screen state again and re-enables its input event tap if the unlock notification was missed. If a controlled Mac still stays locked, quit and reopen RoamKey on that Mac once, then retry the crossing.
+- Moving the pointer onto a Mac whose display is asleep turns the display on; the pointer appears once it is lit, usually within a few seconds. This also works while that Mac shows its lock screen. It cannot work before the first login after a restart, because RoamKey only starts with your user session.
+- If a computer does not answer, the mouse and keyboard return to the host after 5 seconds, and that edge stays closed for another 2 seconds so you can move away. Check that the other computer is logged in and that RoamKey has its permissions there.
 
 </details>
 
@@ -940,6 +943,59 @@ The background service writes `roamkey.log` and the GUI writes `roamkey-gui.log`
 - `ROAMKEY_LOG_LEVEL` sets the filter (`env_logger` syntax). The default is `info`, plus `debug` for the edge-crossing and handover code (`roamkey::capture`, `roamkey::emulation`, `roamkey_input_capture`).
 - `ROAMKEY_LOG_FILE=0` turns the file off and logs to stderr only.
 
+## Updates
+
+RoamKey looks for a new version when it starts and once a day, and shows what it
+found in its window. If no window is open, you get one system notification per
+version. Nothing is downloaded or installed until you click.
+
+**One click for all computers.** Start the update on the host. The window lists every
+computer first and says which ones will be updated and which will not:
+
+1. Each computer downloads the new version itself and checks it. The mouse, the
+   keyboard, the clipboard and file transfers keep working meanwhile.
+2. When all of them are ready, and no files are being transferred, a countdown of
+   10 seconds starts. You can cancel until it ends.
+3. All computers install the new version, open RoamKey again and reconnect.
+
+If a computer cannot get ready, nothing is installed and you choose: try again, update
+the others first, or cancel. A computer that was off is not updated; when it is back,
+the host offers to update it. A controlled computer sends you to its host while that
+host is connected, and can update itself when it is not. A computer that belongs to
+no group updates only itself.
+
+**If something goes wrong,** the old version stays or comes back: a new version that
+does not start within 40 seconds is replaced by the previous one, and the window says
+which computer was not updated and why.
+
+| Not updated by itself | What to do |
+|---|---|
+| Version 0.19.2 or older | Install the new version over it once |
+| Windows with version 0.19.3, whose program was not signed | Install the new version over it once |
+| Linux | RoamKey tells you about the new version; build it from source again |
+| macOS: opened from the disk image, or in a folder you cannot change | Move RoamKey to Applications |
+| Windows: not installed with the installer | Run the installer |
+| A computer without internet access | Install the new version over the old one |
+
+**What RoamKey connects to.** Everything between your computers stays on the local
+network. For updates RoamKey uses the internet:
+
+- Looking for a new version asks `github.com` and `roamkey.ai` for one small file. The
+  request says "RoamKey" and nothing about you: no computer name, no version, no
+  identifier. Like any web server, both see the network address the request comes from.
+- Clicking the update downloads the installer from an address named in that file: GitHub
+  or `gitee.com`, whichever is faster. Other download sites may be added.
+- The proxy set in the system is used, if there is one.
+
+Turn the daily check off with **Check for new versions automatically** in Settings, or
+with `update_check = false` in `config.toml`. **Check Now** still works.
+
+**What RoamKey installs.** The file about new versions has to be signed with the RoamKey
+release key, the installer has to match the checksum in it, and the program in the
+installer has to be signed by the publisher of the version you are running. An older
+version is never installed. A computer follows only its own host, which can name a
+version but neither an address nor a file.
+
 ## Launch at Login
 
 RoamKey starts in the background when you sign in, so a machine that is only
@@ -1099,6 +1155,12 @@ launch_at_login = true
 # Windows: set once the one-time firewall prompt has been shown
 # (defaults to false; only true is written)
 # firewall_prompted = true
+
+# look for a new version once a day (defaults to true; only false is written)
+# update_check = false
+
+# a version you do not want to be reminded of; a later one is announced again
+# update_skip = "0.20.0"
 
 # interface language (defaults to following the system; the key is removed
 # again by choosing "Same as System"). One of: en, zh-Hans, zh-Hant, es, ar,
@@ -1265,7 +1327,14 @@ runtime state and are not persisted.
 
 ## Clipboard Sync
 
-Bi-directional clipboard sync between paired peers: text everywhere, and files and folders on macOS and Windows (see [Copying files](#copying-files)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
+Bi-directional clipboard sync between paired peers: text and images everywhere, and files and folders on macOS and Windows (see [Copying files](#copying-files)). New connections have it on; each switch can be turned off per pair from the GUI or in `config.toml`.
+
+Screenshots and other bitmap images copied to the system clipboard are normalized
+to RGBA pixels, transferred over the same authenticated TLS connection used for
+large text, and written back as an image on the receiving clipboard. This means
+that a screenshot copied in WeChat or a screen capture tool can be pasted into
+an image-aware app on another computer. Images are limited to 100 MiB of RGBA
+data. Both computers must run a version with image clipboard support.
 
 ### Per-pair gates
 

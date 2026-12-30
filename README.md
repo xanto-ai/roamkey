@@ -15,7 +15,7 @@
 
 <p align="center">
   Push the pointer past the edge of one screen and it lands on the next computer.<br />
-  Keyboard, clipboard and files come along. Free, open source, and only on your local network.
+  Keyboard, clipboard and files come along, and never leave your local network. Free and open source.
 </p>
 
 <h3 align="center">
@@ -71,7 +71,7 @@ Drag the tiles until they match where your computers really are. Any number, on 
 
 ### Copy here, paste there
 
-Copy text on one computer and paste it on the next, even across systems. Password managers can be kept out of it, and each direction has its own switch.
+Copy text or screenshots on one computer and paste them on the next, even across systems. Password managers can be kept out of it, and each direction has its own switch.
 
 [Clipboard sync →](docs/GUIDE.md#clipboard-sync)
 
@@ -141,23 +141,23 @@ The whole interface switches at once, including right-to-left Arabic, and follow
 |---|---|---|---|
 | Control other computers | Yes | Yes | Wayland; not X11 |
 | Be controlled | Yes | Yes | Wayland and X11 |
-| Clipboard text | Yes | Yes | Yes |
+| Clipboard text and images | Yes | Yes | Yes |
 | Copy and drag files | Yes | New, needs testing | Not yet |
 | Arranging several computers | Yes | Yes | Not tested yet |
 
-Clipboard sync covers plain text up to 100 MiB per copy, and files. Images and rich text are not synced. The details are in [OS support](docs/GUIDE.md#os-support).
+Clipboard sync covers plain text up to 100 MiB per copy, images up to 100 MiB of RGBA pixels, and files. The details are in [OS support](docs/GUIDE.md#os-support).
 
 ## Install
 
 | | Download | Needs |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
-| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64-bit Windows 10 or later |
+| **macOS** | [RoamKey-0.19.4-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.4/RoamKey-0.19.4-macos-arm64.dmg) | Apple silicon, macOS 15 or later |
+| **Windows** | [RoamKey-0.19.4-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.4/RoamKey-0.19.4-windows-x64-setup.exe) | 64-bit Windows 10 or later |
 | **Linux** | [Build from source](#build-from-source) | GTK 4 and libadwaita |
 
 On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).
 
-**Upgrading:** RoamKey does not update itself yet. Quit it, install the new version over the old one, and do the same on your other computers. Settings and connections are kept.
+**Updating:** when there is a new version, click **Update All** once on the host: every computer downloads and checks it, then they all restart together. Settings and connections are kept. Versions up to 0.19.2, and 0.19.3 on Windows, cannot do this, so install the new version over the old one by hand on each of those computers once. Linux only tells you about new versions. [How it works, and what RoamKey connects to →](docs/GUIDE.md#updates)
 
 macOS asks for Accessibility and Input Monitoring on first start; RoamKey walks you through it. Use the same version on all computers: RoamKey does not connect to Mousehop or lan-mouse.
 

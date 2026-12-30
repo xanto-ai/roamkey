@@ -15,7 +15,7 @@
 
 <p align="center">
   把鼠标推过屏幕边缘，它就到了旁边那台电脑上。<br />
-  键盘、剪贴板和文件都跟着走。免费、开源，只在你的局域网里工作。
+  键盘、剪贴板和文件都跟着走，而且只在你的局域网里传。免费、开源。
 </p>
 
 <h3 align="center">
@@ -141,23 +141,23 @@
 |---|---|---|---|
 | 控制其他电脑 | 支持 | 支持 | Wayland 支持，X11 不支持 |
 | 被其他电脑控制 | 支持 | 支持 | Wayland 和 X11 都支持 |
-| 文字剪贴板 | 支持 | 支持 | 支持 |
+| 文字和图片剪贴板 | 支持 | 支持 | 支持 |
 | 复制与拖拽文件 | 支持 | 新功能，有待更多实测 | 暂不支持 |
 | 排列多台电脑 | 支持 | 支持 | 还没有测试过 |
 
-剪贴板同步纯文字（每次最多 100 MiB）和文件，不同步图片和带格式的文字。详情见[系统支持](../GUIDE.md#os-support)。
+剪贴板同步纯文字（每次最多 100 MiB）、图片（最多 100 MiB 的 RGBA 数据）和文件。详情见[系统支持](../GUIDE.md#os-support)。
 
 ## 安装
 
 | | 下载 | 系统要求 |
 |---|---|---|
-| **macOS** | [RoamKey-0.19.2-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
-| **Windows** | [RoamKey-0.19.2-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
+| **macOS** | [RoamKey-0.19.4-macos-arm64.dmg](https://github.com/xanto-ai/roamkey/releases/download/v0.19.4/RoamKey-0.19.4-macos-arm64.dmg) | Apple 芯片，macOS 15 或更高 |
+| **Windows** | [RoamKey-0.19.4-windows-x64-setup.exe](https://github.com/xanto-ai/roamkey/releases/download/v0.19.4/RoamKey-0.19.4-windows-x64-setup.exe) | 64 位 Windows 10 或更高 |
 | **Linux** | [从源码构建](#从源码构建) | GTK 4 和 libadwaita |
 
 Mac 上打开 `.dmg`，把漫键拖进“应用程序”。Windows 上直接运行安装程序，不需要管理员权限。两个安装包都有数字签名，Mac 版经过苹果公证。校验值和历史版本见[下载页](https://github.com/xanto-ai/roamkey/releases)。
 
-**升级：** 漫键目前不会自动更新。先退出漫键，把新版直接装到旧版上，其他电脑也同样操作。设置和连接都会保留。
+**升级：** 有新版时，在主控电脑上点一次“全部升级”，每台电脑各自下载、核对，然后一起重启。设置和连接都会保留。0.19.2 及更早的版本，以及 Windows 上的 0.19.3，不能这样升级，要在这些电脑上手动把新版装到旧版上一次。Linux 只提醒有新版。[升级怎样进行、漫键会访问哪些网站 →](../GUIDE.md#updates)
 
 macOS 第一次启动时需要“辅助功能”和“输入监控”权限，漫键会一步步带你设置。所有电脑请使用同一版本；漫键不能与 Mousehop 或 lan-mouse 互连。
 
