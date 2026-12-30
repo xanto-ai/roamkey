@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 13:43
+- 更新时间：2026-12-29 15:20
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：12 项
 - 改动记录：完整
@@ -55,7 +55,7 @@
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
   - Gitee `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`。
-  - GitHub 和 Gitee 的 `main` 仍停在 0.19.2，与本分支历史不同，没有改动。
+  - GitHub 和 Gitee 的 `main`：代码仍停在 0.19.2，与本分支历史不同，没有合并。只在其上增加一个文档提交，把 `README.md`、`docs/readme/README.zh-CN.md`、`docs/GUIDE.md` 更新为 0.19.4 的内容，因为仓库首页显示的是 `main` 的 README。
 
 ## 需要你动手的事项
 
@@ -103,7 +103,7 @@
 - 沿用原有的 5 秒期限，给外接显示器留出点亮时间；放弃后只冷却 2 秒，兼顾能移开和能很快重试。
 - 签名失败改为重试，没有去掉时间戳或公证。
 - 第 11 次构建虽然成功，但主程序没有签名，没有发布，改好流水线后用第 12 次构建发布。
-- 标签直接打在打包提交上，没有合并 `main`，与 0.19.3 的做法一致。
+- 标签直接打在打包提交上，没有合并 `main`，与 0.19.3 的做法一致。因此每次发布后要单独更新 `main` 上的 README 下载地址。
 
 ## 风险与未完成
 

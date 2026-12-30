@@ -157,7 +157,7 @@ Clipboard sync covers plain text up to 100 MiB per copy, images up to 100 MiB of
 
 On a Mac, open the `.dmg` and drag RoamKey into Applications. On Windows, run the installer; it needs no administrator rights. Both are signed, and the macOS app is notarized by Apple. Checksums and earlier versions are on the [releases page](https://github.com/xanto-ai/roamkey/releases).
 
-**Updating:** when there is a new version, click **Update All** once on the host: every computer downloads and checks it, then they all restart together. Settings and connections are kept. Versions up to 0.19.2 cannot do this yet, so install the next one over the old one by hand on each computer. Linux only tells you about new versions. [How it works, and what RoamKey connects to →](docs/GUIDE.md#updates)
+**Updating:** when there is a new version, click **Update All** once on the host: every computer downloads and checks it, then they all restart together. Settings and connections are kept. Versions up to 0.19.2, and 0.19.3 on Windows, cannot do this, so install the new version over the old one by hand on each of those computers once. Linux only tells you about new versions. [How it works, and what RoamKey connects to →](docs/GUIDE.md#updates)
 
 macOS asks for Accessibility and Input Monitoring on first start; RoamKey walks you through it. Use the same version on all computers: RoamKey does not connect to Mousehop or lan-mouse.
 
