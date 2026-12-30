@@ -42,6 +42,7 @@
        Version history section on the listing page; the latest
        release is the only one strictly required. -->
   <releases>
+    <release version="0.19.5" date="2026-12-29"/>
     <release version="0.19.4" date="2026-12-29"/>
     <release version="0.19.3" date="2026-12-28"/>
     <release version="0.19.2" date="2026-12-25"/>

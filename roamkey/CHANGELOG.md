@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.5] - 2026-12-29
+
 ### Fixed
 
 - *(macos)* a Mac can be controlled again after its screen turned black and it asked for the password without having been restarted. macOS had restarted its display service; RoamKey's background process survived that without a connection to the screen and refused the pointer from then on, and neither quitting RoamKey nor installing a new version replaced it. The background process now ends together with the app that started it, and RoamKey replaces one that was left behind when it starts. Install this version on the computer you are moving to
