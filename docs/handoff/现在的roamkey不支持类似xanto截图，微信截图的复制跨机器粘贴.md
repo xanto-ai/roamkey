@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 15:20
+- 更新时间：2026-12-29 20:37
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：12 项
 - 改动记录：完整
@@ -29,7 +29,7 @@
 
 ## 结论与背景
 
-实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。0.19.4 已于 2026-12-29 在 GitHub 和 Gitee 公开发布，真机效果尚待确认。
+实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。0.19.4 已于 2026-12-29 在 GitHub 和 Gitee 公开发布。0.19.4 没有解决 Mac mini 的问题；真正原因已于同日登录 Mac mini 查明并现场处理，永久修复已写好，尚未发布。
 
 - 根因已用成员机 MacBook Pro 的日志 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据） 确认，同一台主控 `192.168.5.8` 四次触发，共 123 条记录：
   - 成员机显示器休眠时没有可放置鼠标的屏幕，于是不确认进入；主控要等确认才发输入，而唤醒屏幕只在收到输入时执行，双方互相等待。
@@ -40,7 +40,11 @@
 - 更正之前的两处判断：
   - 日志 `2026-12-29T12:00:35Z` 的 `host locked` 出自 MacBook Pro 本机，不能证明 Mac Studio 当时锁屏。
   - 提交 `63d86b6a3ba4fac8c5d7c3d2726b84b0f4a03af5` 不会清除对端的锁定状态，只修复主控自己停在锁定状态的问题。
-- Mac mini 与 Mac Studio 拒绝远程登录，没有看到它们自己的日志。Mac mini 属于同一原因，是根据相同主控、相同现象推断的，需实机确认。
+- Mac mini 的真正原因（与上面 MacBook Pro 的息屏原因不同，已用 Mac mini 的日志和进程时间确认）：
+  - 2026-12-29 06:05:56（美东时间）Mac mini 黑屏，是 macOS 的显示服务 WindowServer 重启，电脑本身没有重启（已连续运行 23 天）。最后一次成功进入是 06:05:54。
+  - RoamKey 的界面程序随之结束，但 2026-12-24 启动的后台进程（进程号 35003）留了下来，与显示服务的连接永久失效。此后 43863 次放置鼠标全部返回错误 268435459（`MACH_SEND_INVALID_DEST`），因此从不确认进入。
+  - 重新打开 RoamKey 时，新的后台进程发现旧进程占着通信端口就退出了，界面一直在用旧进程。所以退出重进、安装 0.19.4 都没有效果，0.19.4 的代码从未在 Mac mini 上运行过。
+- 永久修复：后台进程在启动它的界面程序消失后自行结束；RoamKey 启动时先结束遗留的后台进程；放置鼠标返回上述错误时后台进程退出，由界面程序重新启动。
 
 ## 改动范围
 
@@ -50,8 +54,10 @@
   - `0c46848962119cd379eaa931cf4d9efab5a44464`：`scripts/package-macos.sh` 公证和装订遇到断网时最多尝试 5 次。
   - `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56`：0.19.4 的打包和发布提交。`scripts/package-windows.sh` 增加 `--repack`，`ci/jenkins/Jenkinsfile.roamkey-release` 改为先在 Windows 签主程序和卸载程序，回到 macOS 打包，再签安装器；同时更新 `RELEASING.md`、`roamkey/CHANGELOG.md`。
   - 之前的提交 `a8ae7e46`、`63d86b6a`：周期性重新启用输入捕获，版本号升到 0.19.4。
+  - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 问题的永久修复，尚未随版本发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
+  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。没有改设置。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
   - Gitee `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`。
@@ -107,7 +113,9 @@
 
 ## 风险与未完成
 
-- 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器；真机点亮屏幕和跨屏尚未验证。
+- Mac mini 重新启动后台进程后，还没有人从 Mac Studio 移动过鼠标，恢复效果待确认。永久修复发布之前，如果 Mac mini 再次黑屏并要求登录，问题会重现；临时办法是在「活动监视器」里结束所有 `roamkey` 进程再打开 RoamKey。
+- 永久修复没有在真实的 WindowServer 重启中验证，因为那会注销用户并关闭所有程序。
+- 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器。
 - 0.19.4 是在真机确认之前公开的。如果真机仍有问题，需要修复后再发更高版本。
 - Windows 上的 0.19.3 用户不会自动收到升级，只能手动安装。
 - Jenkins 仍没有自动发布步骤，本次由 AI 运行 `scripts/release-update.py` 发布；`specs/016-jenkins-release/spec.md` 里计划的这部分没有做。
@@ -120,6 +128,7 @@
 - 工作区全部单元测试程序：1861 通过，0 失败，1 个原有忽略项；其中 `roamkey-input-capture` 185，`roamkey` 库 1128。
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
 - 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
+- 永久修复用真实程序验证：界面进程被强制结束后，没有修复的后台进程继续运行（重现问题），有修复的约 2 秒内结束。新增 5 个自动化测试。
 - 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
 - 2026-12-29 在发布提交 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 的代码上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
 - Jenkins 第 12 次构建由 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 产出，结果 SUCCESS，下载后的 SHA-256 与 Jenkins 一致：
