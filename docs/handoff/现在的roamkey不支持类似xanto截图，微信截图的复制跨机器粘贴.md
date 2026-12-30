@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 21:13
+- 更新时间：2026-12-29 21:27
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：15 项
+- 尚未说明的改动：17 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（15 项）
+## 尚未说明的改动（17 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -19,6 +19,7 @@
 - 配置项：`workspace.dependencies.roamkey-i18n.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.dependencies.roamkey-ipc.version`（`Cargo.toml`）（roamkey）
 - 配置项：`workspace.dependencies.roamkey-proto.version`（`Cargo.toml`）（roamkey）
+- 配置项：`target.cfg(target_os = "macos").dependencies.core-graphics.features`（`input-event/Cargo.toml`）（roamkey）
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
@@ -26,13 +27,14 @@
 - 外部环境：$O 上的 `xanto@192.168.5.28`
 - 外部环境：$O 上的 `suconnect@192.168.5.8`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `xanto@192.168.5.28`
 <!-- xanto-handoff:end -->
 
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
 ## 结论与背景
 
-实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。0.19.4 已于 2026-12-29 在 GitHub 和 Gitee 公开发布。0.19.4 没有解决 Mac mini 的问题；真正原因已于同日登录 Mac mini 查明并现场处理，永久修复已写好，尚未发布。
+实际工作超出任务标题：跨机器截图粘贴已随 0.19.3 发布，之后处理的是「成员机黑屏、重启或解锁后，主控鼠标移过去就像被锁住，成员机不出现鼠标」，对应版本 0.19.4。0.19.4 没有解决 Mac mini 的问题，真正的两个原因已在 0.19.5 修复。0.19.5 已于 2026-12-29 在 GitHub 和 Gitee 公开发布，发布前在 Mac mini 真机验证通过。
 
 - 根因已用成员机 MacBook Pro 的日志 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据） 确认，同一台主控 `192.168.5.8` 四次触发，共 123 条记录：
   - 成员机显示器休眠时没有可放置鼠标的屏幕，于是不确认进入；主控要等确认才发输入，而唤醒屏幕只在收到输入时执行，双方互相等待。
@@ -58,19 +60,22 @@
   - `0c46848962119cd379eaa931cf4d9efab5a44464`：`scripts/package-macos.sh` 公证和装订遇到断网时最多尝试 5 次。
   - `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56`：0.19.4 的打包和发布提交。`scripts/package-windows.sh` 增加 `--repack`，`ci/jenkins/Jenkinsfile.roamkey-release` 改为先在 Windows 签主程序和卸载程序，回到 macOS 打包，再签安装器；同时更新 `RELEASING.md`、`roamkey/CHANGELOG.md`。
   - 之前的提交 `a8ae7e46`、`63d86b6a`：周期性重新启用输入捕获，版本号升到 0.19.4。
-  - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 问题的永久修复，尚未随版本发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
-  - 提交标题为「macOS 上忽略看不见的虚拟屏幕」：第二个原因的修复，尚未随版本发布，涉及 `input-event/src/macos_display.rs`（新增）、`input-event/src/lib.rs`、`input-event/Cargo.toml`（新增依赖 `core-foundation`、`core-graphics`、`libc`，工作区原本已在使用，无需动作）、`Cargo.lock`、`input-capture/src/macos.rs`、`input-emulation/src/macos.rs`。
+  - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 第一个原因的修复，已随 0.19.5 发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
+  - 提交标题为「macOS 上忽略看不见的虚拟屏幕」：第二个原因的修复，已随 0.19.5 发布，涉及 `input-event/src/macos_display.rs`（新增）、`input-event/src/lib.rs`、`input-event/Cargo.toml`（新增依赖 `core-foundation`、`core-graphics`、`libc`，工作区原本已在使用，无需动作）、`Cargo.lock`、`input-capture/src/macos.rs`、`input-emulation/src/macos.rs`。
+  - `c116bbaf4de69b7a807bccea247f8cc825199598`：0.19.5 的打包和发布提交，只改版本号、下载地址和更新日志。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
-  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。另把 UU远程 的虚拟屏幕设为与真实显示器镜像，仅本次登录有效；撤销方法是在「系统设置 → 显示器」里把它改回扩展显示，或注销重新登录。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
+  - Jenkins 新建任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.5/`，由 0.19.4 的任务复制，只改版本号；流水线与仓库 `ci/jenkins/Jenkinsfile.roamkey-release` 一致（已核对，由 AI 说明，平台未核对）。第 1 次构建成功。
+  - GitHub、Gitee 新建标签和发布 `v0.19.5`，GitHub 的更新信息改为编号 3。
+  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。已从 0.19.4 升级到 0.19.5，旧版应用备份为 `~/roamkey-diag-20261229/RoamKey-0.19.4.app.bak`。UU远程 的虚拟屏幕曾临时设为镜像，现已恢复为扩展显示。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
   - Gitee `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`。
-  - GitHub 和 Gitee 的 `main`：代码仍停在 0.19.2，与本分支历史不同，没有合并。只在其上增加一个文档提交，把 `README.md`、`docs/readme/README.zh-CN.md`、`docs/GUIDE.md` 更新为 0.19.4 的内容，因为仓库首页显示的是 `main` 的 README。
+  - GitHub 和 Gitee 的 `main`：代码仍停在 0.19.2，与本分支历史不同，没有合并。只在其上增加一个文档提交，把 `README.md`、`docs/readme/README.zh-CN.md`、`docs/GUIDE.md` 先后更新为 0.19.4、0.19.5 的内容，因为仓库首页显示的是 `main` 的 README。
 
 ## 需要你动手的事项
 
-1. 在 Mac Studio、Mac mini、Windows 设备和 MacBook Pro 上安装 0.19.4（见「上线步骤」）。Mac mini 负责点亮屏幕，Mac Studio 负责归还键鼠，两台都要装，否则只有一半效果。0.19.2 以及 Windows 上的 0.19.3 不能自动升级，必须手动安装。
+1. 把 Mac Studio、MacBook Pro 和 Windows 设备升级到 0.19.5（见「上线步骤」）；Mac mini 已升级。不升级的 Mac 仍可能遇到这两个问题。
 2. Apple 凭据无需更换。之前说明里「必须更新 `xanto-apple-password`」不成立：2026-12-29 用 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_PASSWORD` 查询公证记录成功。
 3. 更换曾在对话里明文发送的 Gitee 账号密码，以及 Gitee、GitHub 的 OAuth 应用密钥：在两个网站各自的账号设置和应用设置里操作。本次发布没有使用它们；不更换则看得到对话记录的人可以使用。
 4. 更新签名的备用私钥在 MacBook Pro 的 `/tmp/roamkey-reserve-0.19.3.key`，系统可能清理该目录。请复制到离线 U 盘后删除原文件；它与主密钥同时丢失时，已安装的 RoamKey 将无法再自动更新。
@@ -89,42 +94,44 @@
 
 ## 上线步骤
 
-1. 在 Mac mini 退出 RoamKey，从 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.4` 或 `https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.4` 下载 `RoamKey-0.19.4-macos-arm64.dmg`，拖入「应用程序」覆盖旧版并启动，应看到版本 0.19.4。
-2. 在 Mac Studio 同样安装，应看到两台重新连接。
-3. 在 Windows 设备下载并运行 `RoamKey-0.19.4-windows-x64-setup.exe`，应看到版本 0.19.4。
-4. 在 MacBook Pro 同样安装 DMG，应看到版本 0.19.4。
-5. 按「怎么验证」在两台 Mac 上确认。
+1. 在 Mac Studio 打开 RoamKey，出现新版本提示后点「全部升级」，应看到各台电脑下载、一起重启并重新连接，版本均为 0.19.5（未验证）。
+2. 没有自动升级的电脑，从 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.5` 或 `https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.5` 下载安装包，覆盖安装并启动。0.19.2 及更早版本、Windows 上的 0.19.3 只能这样升级。
+3. 按「怎么验证」逐项确认。
 
 ## 怎么验证
 
-- 让 Mac mini 息屏或锁屏，从 Mac Studio 把鼠标移过去：数秒内屏幕点亮并出现鼠标（未验证）。
-- 退出 Mac mini 上的 RoamKey，再把鼠标移过去：Mac Studio 的键鼠最多 5 秒恢复，并且能移开（未验证）。
-- 重启 Mac mini 并登录后、重启 Mac Studio 的 RoamKey 后，各跨屏一次，都应正常（未验证）。
+- 从 Mac Studio 把鼠标移到 Mac mini，鼠标应出现在真实显示器上（已验证）。
+- 退出 Mac mini 上的 RoamKey 再打开，跨屏一次（已验证，见「证据」）。
+- 重启 Mac mini 并登录后，跨屏一次（未验证）。
+- 重启 Mac Studio 的 RoamKey，重新连接后跨屏一次（未验证）。
+- 让 Mac mini 息屏或锁屏，再把鼠标移过去，数秒内屏幕点亮并出现鼠标（未验证）。
 - 仍有问题时，取两台 Mac 的 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据），在 Mac Studio 上搜索 `does not answer handover`，在 Mac mini 上搜索 `withholding Ack`。
 
 ## 怎么退回去
 
-- 停止向用户推送 0.19.4：`scripts/release-update.py withdraw --version 0.19.4`，运行时用 `--channels-file` 指定只含 GitHub 更新信息的渠道文件（未验证）。已升级的电脑不会降级，0.19.4 这个版本号也不能再次发布，这一点不可恢复。
-- 设备：重新安装 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.3`。协议没有变，新旧版本可以混用，设置和授权保留。
+- 停止向用户推送 0.19.5：`scripts/release-update.py withdraw --version 0.19.5`，运行时用 `--channels-file` 指定只含 GitHub 更新信息的渠道文件（未验证）。已升级的电脑不会降级，0.19.5 这个版本号也不能再次发布，这一点不可恢复。
+- 设备：重新安装 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.4`。协议没有变，新旧版本可以混用，设置和授权保留。
 - 源码：对 `6bb8e930`、`f803a57b`、`0c468489`、`edb99a7e` 分别执行 `git revert`。
 
 ## 关键决定
 
 - 由进入请求点亮屏幕，屏幕未亮时仍不确认，主控重复请求。没有采用「没屏幕也先确认」，那样鼠标位置会错，输入会落到未知位置。
 - 沿用原有的 5 秒期限，给外接显示器留出点亮时间；放弃后只冷却 2 秒，兼顾能移开和能很快重试。
+- 有真实显示器时忽略虚拟屏幕，没有做成设置项；保留 AirPlay 屏幕和镜像中的虚拟屏幕，避免丢掉看得见的画面。
+- 后台进程随界面程序结束，代价是界面程序意外崩溃时共享也会停止，重新打开即可恢复。
+- 0.19.5 先装到 Mac mini 验证，再公开发布。
 - 签名失败改为重试，没有去掉时间戳或公证。
 - 第 11 次构建虽然成功，但主程序没有签名，没有发布，改好流水线后用第 12 次构建发布。
 - 标签直接打在打包提交上，没有合并 `main`，与 0.19.3 的做法一致。因此每次发布后要单独更新 `main` 上的 README 下载地址。
 
 ## 风险与未完成
 
-- 用户已确认 Mac mini 上能看到鼠标（2026-12-29）。退出重进、重启后解锁、主控重启后重连三种情况还没有逐项在真机确认。
-- 0.19.4 不区分虚拟屏幕，靠镜像临时避开：注销、重启或 UU远程 重新创建虚拟屏幕后，看不到鼠标的问题可能重现，修复要等新版本发布。
+- 重启 Mac mini 后登录、重启主控后重连、息屏后点亮，这三种情况还没有在真机逐项确认。
+- 0.19.4 遗留的后台进程如果与新启动的 RoamKey 在同一次登录里，macOS 会认为 RoamKey 已经打开而拒绝再开（`open` 报错 -600）；在「活动监视器」结束 `roamkey` 进程或注销即可。0.19.5 不再留下这种进程。
 - 忽略虚拟屏幕后，从另一台电脑过来的鼠标到不了虚拟屏幕，本机鼠标和 UU远程 不受影响。AirPlay 屏幕保留；Sidecar（用 iPad 作第二屏）是否带 AirPlay 标记没有设备可测（未验证），若没有，鼠标将到不了 iPad。
-- 永久修复发布之前，如果 Mac mini 再次黑屏并要求登录，无法进入的问题会重现；临时办法是在「活动监视器」里结束所有 `roamkey` 进程再打开 RoamKey。
 - 永久修复没有在真实的 WindowServer 重启中验证，因为那会注销用户并关闭所有程序。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器。
-- 0.19.4 是在真机确认之前公开的。如果真机仍有问题，需要修复后再发更高版本。
+- 官网 `https://roamkey.ai/` 仍提供 0.19.2 的下载，没有更新。
 - Windows 上的 0.19.3 用户不会自动收到升级，只能手动安装。
 - Jenkins 仍没有自动发布步骤，本次由 AI 运行 `scripts/release-update.py` 发布；`specs/016-jenkins-release/spec.md` 里计划的这部分没有做。
 - 更新信息只在 GitHub，`https://roamkey.ai/update/roamkey-update.json` 不存在；访问不了 GitHub 的电脑收不到升级提示。
@@ -133,11 +140,17 @@
 
 ## 证据
 
-- 工作区全部单元测试程序：1861 通过，0 失败，1 个原有忽略项；其中 `roamkey-input-capture` 185，`roamkey` 库 1128。
+- 0.19.5：`cargo test --workspace`、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 通过；其中 `roamkey-input-capture` 186，`roamkey` 库 1132，1 个原有忽略项。
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
 - 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
 - 永久修复用真实程序验证：界面进程被强制结束后，没有修复的后台进程继续运行（重现问题），有修复的约 2 秒内结束。新增 5 个自动化测试。
-- 虚拟屏幕的修复在 Mac mini 上用真实的 UU远程 屏幕验证：恢复成扩展显示时，系统报告 2 块屏幕，RoamKey 只采用真实显示器；镜像时结果不变。测试后已恢复镜像。新增 4 个自动化测试。完整的新版本还没有装到 Mac mini。
+- 虚拟屏幕的修复在 Mac mini 上用真实的 UU远程 屏幕验证：恢复成扩展显示时，系统报告 2 块屏幕，RoamKey 只采用真实显示器；镜像时结果不变。测试后已恢复镜像。新增 4 个自动化测试。
+- 2026-12-29 在 Mac mini 真机验证 0.19.5 正式安装包：
+  - 强制结束界面程序，0.19.4 的后台进程按预期遗留；启动 0.19.5 后日志记录 `ending daemon 57967, whose RoamKey app is gone`，旧进程被替换。
+  - 强制结束 0.19.5 的界面程序，后台进程约 2 秒内自行结束；正常退出后没有遗留进程。
+  - 重新打开后用户从 Mac Studio 跨屏，142 个输入全部执行。
+  - 虚拟屏幕恢复为扩展显示后，用户再次跨屏，鼠标落在真实显示器的 959 处（0.19.4 时为 2879），222 个输入全部执行。
+- 0.19.5 由 `c116bbaf4de69b7a807bccea247f8cc825199598` 构建，SHA-256：`RoamKey-0.19.5-macos-arm64.dmg` 为 `a3e0430d0a119af624d9e57eca514195f1eacc7adff962b328ce810ba2417723`，`RoamKey-0.19.5-windows-x64-setup.exe` 为 `e09fb3d8f264f6c74458888a3e8a839467766311959b76dc66a5f4f041696b4e`。签名、公证通过，从 GitHub 和 Gitee 重新下载后一致，`verify` 全部为 `ok`。
 - 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
 - 2026-12-29 在发布提交 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 的代码上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
 - Jenkins 第 12 次构建由 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 产出，结果 SUCCESS，下载后的 SHA-256 与 Jenkins 一致：
