@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 20:37
+- 更新时间：2026-12-29 21:07
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：12 项
+- 尚未说明的改动：14 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（12 项）
+## 尚未说明的改动（14 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -23,6 +23,8 @@
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
 - 外部环境：$j_url 上的 `curl -ksS -u \""'$J_USER:$J_PASS" -b /tmp/jk.cookies -c /tmp/jk.cookies -H "$FI…`
+- 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `suconnect@192.168.5.8`
 <!-- xanto-handoff:end -->
 
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
@@ -57,7 +59,7 @@
   - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 问题的永久修复，尚未随版本发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
-  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。没有改设置。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
+  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。另把 UU远程 的虚拟屏幕设为与真实显示器镜像，仅本次登录有效；撤销方法是在「系统设置 → 显示器」里把它改回扩展显示，或注销重新登录。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
   - Gitee `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`。
@@ -113,7 +115,9 @@
 
 ## 风险与未完成
 
-- Mac mini 重新启动后台进程后，还没有人从 Mac Studio 移动过鼠标，恢复效果待确认。永久修复发布之前，如果 Mac mini 再次黑屏并要求登录，问题会重现；临时办法是在「活动监视器」里结束所有 `roamkey` 进程再打开 RoamKey。
+- 清除旧后台进程后，用户确认 Mac mini 能响应点击，但看不到鼠标。原因是 UU远程 在真实显示器（坐标 0–960）右侧加了一块虚拟屏幕（960–2880），从右侧进入的鼠标落在虚拟屏幕上。已把虚拟屏幕改为与真实显示器镜像，鼠标随即回到真实显示器范围，用户目视效果待确认。
+- 镜像只在本次登录内有效。注销、重启或 UU远程 重新创建虚拟屏幕后，问题可能重现；RoamKey 目前不区分虚拟屏幕和真实显示器，是否改为忽略虚拟屏幕尚未决定，因为 Sidecar 等看得见的屏幕也可能被系统标为虚拟（未验证）。
+- 永久修复发布之前，如果 Mac mini 再次黑屏并要求登录，无法进入的问题会重现；临时办法是在「活动监视器」里结束所有 `roamkey` 进程再打开 RoamKey。
 - 永久修复没有在真实的 WindowServer 重启中验证，因为那会注销用户并关闭所有程序。
 - 四条路径由自动化测试覆盖，测试用模拟系统代替真实显示器。
 - 0.19.4 是在真机确认之前公开的。如果真机仍有问题，需要修复后再发更高版本。
