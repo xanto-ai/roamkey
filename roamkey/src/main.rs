@@ -246,6 +246,10 @@ fn run_gui_with_daemon_supervision(options: roamkey_gtk::RunOptions) -> Result<(
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
+    // The new daemon would end right away and leave everything to that one.
+    #[cfg(target_os = "macos")]
+    roamkey::macos_session::end_abandoned_daemon();
+
     let shutting_down = Arc::new(AtomicBool::new(false));
     let child = Arc::new(Mutex::new(start_service()?));
 
@@ -430,6 +434,8 @@ async fn run_service(config: Config) -> Result<(), ServiceError> {
     if std::env::var_os("ROAMKEY_DISABLE_TCC_WATCH").is_none() {
         roamkey::macos_tcc_watch::spawn();
     }
+    #[cfg(target_os = "macos")]
+    roamkey::macos_session::end_with_frontend();
 
     service.run().await?;
     log::info!("service exited!");

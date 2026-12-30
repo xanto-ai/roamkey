@@ -35,6 +35,10 @@ pub enum EmulationError {
     /// the event may be tried again, and the session must not end over it.
     #[error("the system refused the event")]
     Refused,
+    /// The login session of this process is over. Nothing it does reaches the
+    /// screen any more; only a new process can connect to the new session.
+    #[error("the connection to the display server is gone")]
+    SessionLost,
     #[cfg(all(unix, feature = "libei", not(target_os = "macos")))]
     #[error("libei error: `{0}`")]
     Libei(#[from] reis::Error),

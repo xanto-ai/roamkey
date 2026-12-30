@@ -3511,6 +3511,10 @@ impl EmulationTask {
                             Ok(EdgeWarpOutcome::Unsupported) => {
                                 Some(EdgeWarpOutcome::Unsupported)
                             }
+                            #[cfg(target_os = "macos")]
+                            Err(EmulationError::SessionLost) => {
+                                crate::macos_session::exit_without_window_server()
+                            }
                             Err(e) => {
                                 log::warn!("edge cursor warp failed: {e}");
                                 None

@@ -5,7 +5,7 @@ use bitflags::bitflags;
 use core_foundation::base::{CFRelease, kCFAllocatorDefault};
 use core_foundation::string::{CFStringCreateWithCString, CFStringRef, kCFStringEncodingUTF8};
 use core_foundation_sys::number::{CFNumberGetValue, CFNumberRef, kCFNumberSInt64Type};
-use core_graphics::base::CGFloat;
+use core_graphics::base::{CGError, CGFloat};
 use core_graphics::display::{CGDisplay, CGPoint};
 use core_graphics::event::{
     CGEvent, CGEventFlags, CGEventTapLocation, CGEventType, CGKeyCode, CGMouseButton, EventField,
@@ -1088,7 +1088,7 @@ impl Emulation for MacOSEmulation {
             x: global_x,
             y: global_y,
         })
-        .map_err(EmulationError::CoreGraphics)
+        .map_err(warp_error)
     }
 
     async fn warp_cursor(&mut self, x: i32, y: i32) -> Result<(), EmulationError> {
@@ -1104,7 +1104,19 @@ impl Emulation for MacOSEmulation {
         };
         // CGDisplay::warp_mouse_cursor_position is a global Quartz
         // call; it doesn't matter which CGDisplay receiver we use.
-        CGDisplay::warp_mouse_cursor_position(pt).map_err(EmulationError::CoreGraphics)
+        CGDisplay::warp_mouse_cursor_position(pt).map_err(warp_error)
+    }
+}
+
+/// `MACH_SEND_INVALID_DEST`: the WindowServer this process is connected to does
+/// not exist any more. The connection is never made again.
+const WINDOW_SERVER_GONE: CGError = 0x1000_0003;
+
+fn warp_error(error: CGError) -> EmulationError {
+    if error == WINDOW_SERVER_GONE {
+        EmulationError::SessionLost
+    } else {
+        EmulationError::CoreGraphics(error)
     }
 }
 
@@ -1307,8 +1319,9 @@ mod tests {
         DOUBLE_CLICK_INTERVAL, DOUBLE_CLICK_SLOP, LastPost, POST_SETTLE, PhysicalModifiers,
         PreviousClick, XMods, button_event_spec, commit_button_state, ends_click_chain,
         is_caps_lock, key_repeat_from_prefs, next_click_state, pointer_event_flags, set_modifiers,
-        toggle_caps_lock, union_to_global, update_modifiers,
+        toggle_caps_lock, union_to_global, update_modifiers, warp_error,
     };
+    use crate::error::EmulationError;
     use core_graphics::display::CGPoint;
     use core_graphics::event::CGEventFlags;
     use input_event::{
@@ -1337,6 +1350,16 @@ mod tests {
             at,
             location: CGPoint::new(x, y),
         })
+    }
+
+    /// The status every warp had after WindowServer was restarted.
+    #[test]
+    fn a_window_server_that_is_gone_is_told_from_other_errors() {
+        assert!(matches!(warp_error(268435459), EmulationError::SessionLost));
+        assert!(matches!(
+            warp_error(1000),
+            EmulationError::CoreGraphics(1000)
+        ));
     }
 
     #[test]
