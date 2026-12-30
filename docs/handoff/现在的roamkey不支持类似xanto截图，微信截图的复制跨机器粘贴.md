@@ -1,7 +1,7 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-30 01:14
+- 更新时间：2026-12-30 01:55
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
 - 尚未说明的改动：21 项
 - 改动记录：完整
@@ -57,6 +57,9 @@
 - Mac mini 的第二个原因：UU远程 在真实显示器（坐标 0–960）右侧加了一块虚拟屏幕（960–2880），从右侧进入的鼠标落在虚拟屏幕上，点击有效但看不见。修复：有真实显示器时，RoamKey 忽略系统标为虚拟的屏幕；没有真实显示器，或虚拟屏幕与真实显示器镜像时照常使用。
 
 - 2026-12-30 按用户要求，软件升级改为按网络情况选择 GitHub 或 Gitee。原来只有下载安装包会自动选较快的一个，检查新版不问 Gitee，打不开 GitHub 的电脑不知道有新版。现在两边同时问，先回答的算数，任意一个能访问就能完成升级。代码已完成并推送，**还没有随任何版本发布**；0.19.5 及更早的版本没有这个能力。
+- 2026-12-30 排查用户报告的两个问题，代码已修复并推送，**还没有发布**：
+  - 从 Mac Studio 的键盘在 MacBook Pro 上打字时，Windows App 里 Shift+8 变成 8，搜狗输入法切换偶尔失灵。两者同一个原因：RoamKey 转发 Shift 等键时先发一个键码为 0 的事件，也不标明左右键。Windows App 只看左右键标记；搜狗遇到键码 0 只能与上次状态比较来猜，状态过时就会漏掉，随后的正确事件又被它当成重复丢弃。
+  - UU远程 连 Windows 时能点击但看不到鼠标：与 RoamKey 无直接关系的可能性较大（推断）。UU远程 的「使用被控端鼠标」模式会隐藏本机鼠标，依靠 Windows 画出鼠标，而没有接鼠标的 Windows 可能不画。没有改代码。
 
 ## 改动范围
 
@@ -70,6 +73,7 @@
   - 提交标题为「macOS 上忽略看不见的虚拟屏幕」：第二个原因的修复，已随 0.19.5 发布，涉及 `input-event/src/macos_display.rs`（新增）、`input-event/src/lib.rs`、`input-event/Cargo.toml`（新增依赖 `core-foundation`、`core-graphics`、`libc`，工作区原本已在使用，无需动作）、`Cargo.lock`、`input-capture/src/macos.rs`、`input-emulation/src/macos.rs`。
   - `c116bbaf4de69b7a807bccea247f8cc825199598`：0.19.5 的打包和发布提交，只改版本号、下载地址和更新日志。
   - `2ff62dc1fe0f84d034e645c66b67db8d84f95e63`：检查新版也问 Gitee，尚未发布。涉及 `roamkey/src/update/keys.rs`、`roamkey/src/update/fetch.rs`（仅测试）、`scripts/release-update.py`、`scripts/test-release-update.py`、`scripts/packaging/update-channels.json`、18 种语言的 `roamkey-i18n/locales/*/update.ftl`、`docs/GUIDE.md`、`RELEASING.md`、`DOC.md`、`roamkey/CHANGELOG.md`、`specs/015-group-auto-update/`。
+  - `1ab75aa222f5975ede9ba12211031c14f5aa35ac`：转发的修饰键与真实键盘一致，尚未发布。涉及 `input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
   - Jenkins 新建任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.5/`，由 0.19.4 的任务复制，只改版本号；流水线与仓库 `ci/jenkins/Jenkinsfile.roamkey-release` 一致（已核对，由 AI 说明，平台未核对）。第 1 次构建成功。
@@ -87,7 +91,8 @@
 2. Apple 凭据无需更换。之前说明里「必须更新 `xanto-apple-password`」不成立：2026-12-29 用 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_PASSWORD` 查询公证记录成功。
 3. 更换曾在对话里明文发送的 Gitee 账号密码，以及 Gitee、GitHub 的 OAuth 应用密钥：在两个网站各自的账号设置和应用设置里操作。本次发布没有使用它们；不更换则看得到对话记录的人可以使用。
 4. 更新签名的备用私钥在 MacBook Pro 的 `/tmp/roamkey-reserve-0.19.3.key`，系统可能清理该目录。请复制到离线 U 盘后删除原文件；它与主密钥同时丢失时，已安装的 RoamKey 将无法再自动更新。
-5. 决定是否发布 0.19.6，让「按网络选择 GitHub 或 Gitee」到达用户。发布需要先在 Windows 打包节点登录 SimplySign。不发布则打不开 GitHub 的电脑仍收不到升级提示；这类电脑第一次要手动安装 0.19.6。
+5. 决定是否发布 0.19.6，让「按网络选择 GitHub 或 Gitee」以及 Shift、输入法切换的修复到达用户。发布需要先在 Windows 打包节点登录 SimplySign。不发布则打不开 GitHub 的电脑仍收不到升级提示；这类电脑第一次要手动安装 0.19.6。
+6. 在 UU远程 连接 Windows 的窗口里，打开「外设」→「鼠标」→「鼠标模式」，选「使用主控端鼠标」（未验证）。若仍看不到，在那台 Windows 的「设置」→「辅助功能」→「鼠标」里打开「鼠标键」，或插一个鼠标（未验证）。不做则在 UU远程 里仍看不到鼠标。
 
 配置项：
 
@@ -116,13 +121,14 @@
 - 重启 Mac mini 并登录后，跨屏一次（未验证）。
 - 重启 Mac Studio 的 RoamKey，重新连接后跨屏一次（未验证）。
 - 让 Mac mini 息屏或锁屏，再把鼠标移过去，数秒内屏幕点亮并出现鼠标（未验证）。
+- 安装 0.19.6 后，用 Mac Studio 的键盘在 MacBook Pro 的 Windows App 里按 Shift+8，应得到星号；单按左 Shift 和右 Shift，搜狗应每次都切换中英文（取决于搜狗里启用的是哪个键）（未验证）。
 - 仍有问题时，取两台 Mac 的 `~/Library/Logs/RoamKey/roamkey.log`（无记录依据），在 Mac Studio 上搜索 `does not answer handover`，在 Mac mini 上搜索 `withholding Ack`。
 
 ## 怎么退回去
 
 - 停止向用户推送 0.19.5：`scripts/release-update.py withdraw --version 0.19.5`，运行时用 `--channels-file` 指定去掉 roamkey.ai 一项、保留 GitHub 和 Gitee 的渠道文件（未验证）。已升级的电脑不会降级，0.19.5 这个版本号也不能再次发布，这一点不可恢复。
 - 设备：重新安装 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.4`。协议没有变，新旧版本可以混用，设置和授权保留。
-- 源码：对 `6bb8e930`、`f803a57b`、`0c468489`、`edb99a7e`、`29e81988`、`ce38de92`、`2ff62dc1` 中要撤销的提交按从新到旧执行 `git revert`（未验证）。
+- 源码：对 `6bb8e930`、`f803a57b`、`0c468489`、`edb99a7e`、`29e81988`、`ce38de92`、`2ff62dc1`、`1ab75aa2` 中要撤销的提交按从新到旧执行 `git revert`（未验证）。
 - 撤销 `2ff62dc1` 时，Gitee 的 `update-info` 分支可以留着：已发布的版本都不读它。发布 0.19.6 之后就不能再删。
 
 ## 关键决定
@@ -132,6 +138,7 @@
 - 有真实显示器时忽略虚拟屏幕，没有做成设置项；保留 AirPlay 屏幕和镜像中的虚拟屏幕，避免丢掉看得见的画面。
 - 后台进程随界面程序结束，代价是界面程序意外崩溃时共享也会停止，重新打开即可恢复。
 - 0.19.5 先装到 Mac mini 验证，再公开发布。
+- 修饰键改为模仿真实键盘，每次变化只发一个事件，没有针对 Windows App 或搜狗做特殊处理，其他程序同样受益。
 - Gitee 上的更新信息放在单独的分支里，没有用发布页附件：替换分支里的文件一步完成，附件要先删后传，中间会取不到。
 - 没有做「选择 GitHub 或 Gitee」的设置项，由程序自动判断；没有去掉 roamkey.ai，等用户决定是否启用。
 - 签名失败改为重试，没有去掉时间戳或公证。
@@ -149,6 +156,8 @@
 - Windows 上的 0.19.3 用户不会自动收到升级，只能手动安装。
 - Jenkins 仍没有自动发布步骤，本次由 AI 运行 `scripts/release-update.py` 发布；`specs/016-jenkins-release/spec.md` 里计划的这部分没有做。
 - 按网络选择 GitHub 或 Gitee 已完成但未发布；在那之前，访问不了 GitHub 的电脑仍收不到升级提示。没有在真的屏蔽了 GitHub 的网络里从旧版升级过（未验证）。
+- Shift 和输入法的修复还没有在 Windows App、搜狗里实际打字验证。如果用 MacBook Pro 自带键盘时输入法也切换异常，则另有原因，需要再查。
+- Karabiner-Elements 15.3.0 的后台组件没有完整运行，配置里的符号映射几乎全部停用，目前不起作用，与上述问题无关。
 - Gitee 替换文件后，旧内容最多还会显示约一分钟。
 - `https://roamkey.ai/update/roamkey-update.json` 仍不存在，发布时要用去掉这一项的渠道文件。
 - macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
@@ -156,6 +165,9 @@
 
 ## 证据
 
+- 2026-12-30 在 `1ab75aa222f5975ede9ba12211031c14f5aa35ac` 的代码上：`roamkey-input-capture` 186 通过，`roamkey` 库 1133 通过，其余工作区测试、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 退出码均为 0；新增 3 个修饰键测试。
+- 修饰键的原因：在 MacBook Pro 上只监听修饰键，看到 RoamKey 进程发出键码 0 的事件；Windows App Beta 11.4.6 的程序用标记 `0x2`、`0x4` 判断左右 Shift，RoamKey 0.19.5 不发送这两个标记；搜狗输入法的程序对键码 0 用前后状态相减来推断按键，并丢弃状态相同的后续事件。
+- 用右 Control 实测系统传递：旧写法收到键码 0 和 62 两个事件、没有右键标记；新写法只收到键码 62、标记 `0x42000` 一个事件，松开后没有残留。
 - 2026-12-30 在 `2ff62dc1fe0f84d034e645c66b67db8d84f95e63` 的代码上：`cargo test -p roamkey-input-capture` 186 通过，`cargo test -p roamkey --lib` 1133 通过，`cargo test --workspace`、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 退出码均为 0；`scripts/test-release-update.py` 35 项通过。
 - 用漫键自己的代码逐个访问真实网站，相当于另一个打不开：GitHub 查到新版 7.8 秒、下载 41.5 秒；Gitee 查到新版 0.7 秒、下载 9.4 秒，两边的安装包都通过核对。连续读取 Gitee 25 次均成功，内容与 GitHub 逐字节相同。
 - 0.19.5：`cargo test --workspace`、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 通过；其中 `roamkey-input-capture` 186，`roamkey` 库 1132，1 个原有忽略项。
