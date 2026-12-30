@@ -155,7 +155,7 @@ pub(crate) struct MacOSEmulation {
     /// Exact physical source keys behind the aggregate modifier mask. macOS
     /// exposes left/right key codes independently, so releasing one side must
     /// not clear Shift/Control/Option/Command while its peer remains held.
-    physical_modifiers: Cell<PhysicalModifiers>,
+    physical_modifiers: Rc<Cell<PhysicalModifiers>>,
     /// IOPMAssertionID returned by the most recent
     /// `IOPMAssertionDeclareUserActivity` call, kept for re-use within
     /// the system's 5-second coalesce window. Without this, a CGEvent
@@ -326,7 +326,7 @@ impl MacOSEmulation {
             repeat_handle: None,
             repeat_gate: RepeatGate::new(),
             modifier_state: Rc::new(Cell::new(XMods::empty())),
-            physical_modifiers: Cell::new(PhysicalModifiers::empty()),
+            physical_modifiers: Rc::new(Cell::new(PhysicalModifiers::empty())),
             user_activity_assertion: Cell::new(0),
             display_union_cache: Cell::new(None),
             last_post: LastPost::default(),
@@ -396,11 +396,13 @@ impl MacOSEmulation {
     /// later pointer event inherits it, and Shift stays held system-wide (local
     /// keyboard and trackpad included) until some key event resets it.
     fn post_pointer_event(&self, event: &CGEvent) {
-        event.set_flags(pointer_event_flags(
-            event.get_flags(),
-            self.modifier_state.get(),
-        ));
+        event.set_flags(pointer_event_flags(event.get_flags(), self.flags()));
         post(event, &self.last_post);
+    }
+
+    /// What a real keyboard would report for the modifiers held now.
+    fn flags(&self) -> CGEventFlags {
+        keyboard_flags(self.physical_modifiers.get(), self.modifier_state.get())
     }
 
     /// Create and post one button transition without changing local tracking.
@@ -472,7 +474,7 @@ impl MacOSEmulation {
             self.event_source.clone(),
             key,
             1,
-            self.modifier_state.get(),
+            self.flags(),
             &self.last_post,
         )?;
         // Use the host's own keyboard repeat settings so forwarded keys
@@ -481,6 +483,7 @@ impl MacOSEmulation {
         let (repeat_delay, repeat_interval) = read_key_repeat_prefs();
         // repeat task
         let event_source = self.event_source.clone();
+        let physical = self.physical_modifiers.clone();
         let modifiers = self.modifier_state.clone();
         let last_post = self.last_post.clone();
         self.repeat_gate = RepeatGate::new();
@@ -488,7 +491,8 @@ impl MacOSEmulation {
         let repeat_task = tokio::task::spawn_local(async move {
             run_repeat(repeat_delay, repeat_interval, gate, || {
                 // A repeat that fails is made up for by the next one.
-                let _ = key_event(event_source.clone(), key, 1, modifiers.get(), &last_post);
+                let flags = keyboard_flags(physical.get(), modifiers.get());
+                let _ = key_event(event_source.clone(), key, 1, flags, &last_post);
             })
             .await;
         });
@@ -510,7 +514,7 @@ impl MacOSEmulation {
                 self.event_source.clone(),
                 key,
                 0,
-                self.modifier_state.get(),
+                self.flags(),
                 &self.last_post,
             )?;
             self.repeat_key = None;
@@ -530,7 +534,7 @@ impl MacOSEmulation {
                 self.event_source.clone(),
                 key,
                 0,
-                self.modifier_state.get(),
+                self.flags(),
                 &self.last_post,
             )
         }
@@ -637,13 +641,13 @@ fn new_key_event(
     event_source: CGEventSource,
     key: u16,
     state: u8,
-    modifiers: XMods,
+    flags: CGEventFlags,
 ) -> Result<CGEvent, EmulationError> {
     let Ok(event) = CGEvent::new_keyboard_event(event_source, key, state != 0) else {
         log::warn!("unable to create key event");
         return Err(EmulationError::Refused);
     };
-    event.set_flags(to_cgevent_flags(modifiers));
+    event.set_flags(flags);
     Ok(event)
 }
 
@@ -651,30 +655,25 @@ fn key_event(
     event_source: CGEventSource,
     key: u16,
     state: u8,
-    modifiers: XMods,
+    flags: CGEventFlags,
     last_post: &LastPost,
 ) -> Result<(), EmulationError> {
-    post(
-        &new_key_event(event_source, key, state, modifiers)?,
-        last_post,
-    );
+    post(&new_key_event(event_source, key, state, flags)?, last_post);
     Ok(())
 }
 
-fn modifier_event(
+/// The one event a keyboard sends when the modifier `key` changes, leaving
+/// `flags`. It has to name the key: input methods and remote desktops look at
+/// the key code and the side bits, and an event without a key code before the
+/// real one makes them guess, then ignore the real one as a repetition.
+fn new_modifier_event(
     event_source: CGEventSource,
-    depressed: XMods,
-    last_post: &LastPost,
-) -> Result<(), EmulationError> {
-    let Ok(event) = CGEvent::new(event_source) else {
-        log::warn!("could not create CGEvent");
-        return Err(EmulationError::Refused);
-    };
-    let flags = to_cgevent_flags(depressed);
+    key: u16,
+    flags: CGEventFlags,
+) -> Result<CGEvent, EmulationError> {
+    let event = new_key_event(event_source, key, 1, flags)?;
     event.set_type(CGEventType::FlagsChanged);
-    event.set_flags(flags);
-    post(&event, last_post);
-    Ok(())
+    Ok(event)
 }
 
 /// Union of the rectangles of [`active_display_layout`], as `(origin_x,
@@ -929,14 +928,11 @@ impl Emulation for MacOSEmulation {
                     // downs until the connection closes.
                     if is_caps_lock(key) {
                         if state == 1 {
-                            // Both or none: repeating half a tap would toggle
-                            // twice.
-                            let source = &self.event_source;
-                            let modifiers = self.modifier_state.get();
-                            let down = new_key_event(source.clone(), code, 1, modifiers)?;
-                            let up = new_key_event(source.clone(), code, 0, modifiers)?;
-                            post(&down, &self.last_post);
-                            post(&up, &self.last_post);
+                            // Like a keyboard: one event with the new lock
+                            // state for the whole tap.
+                            let flags = self.flags() ^ CGEventFlags::CGEventFlagAlphaShift;
+                            let event = new_modifier_event(self.event_source.clone(), code, flags)?;
+                            post(&event, &self.last_post);
                             toggle_caps_lock(&self.modifier_state);
                         }
                         return Ok(());
@@ -951,17 +947,10 @@ impl Emulation for MacOSEmulation {
                     );
                     if is_modifier {
                         // Modifier presses are state transitions, not
-                        // repeatable characters. Preserve the key event that
-                        // applications expect without creating a repeat task.
-                        let source = &self.event_source;
-                        let modifiers = self.modifier_state.get();
-                        let last_post = &self.last_post;
-                        let result = new_key_event(source.clone(), code, state, modifiers)
-                            .and_then(|key| {
-                                modifier_event(source.clone(), modifiers, last_post)?;
-                                post(&key, last_post);
-                                Ok(())
-                            });
+                        // repeatable characters.
+                        let result =
+                            new_modifier_event(self.event_source.clone(), code, self.flags())
+                                .map(|event| post(&event, &self.last_post));
                         if result.is_err() {
                             self.physical_modifiers.set(before.0);
                             self.modifier_state.set(before.1);
@@ -980,7 +969,11 @@ impl Emulation for MacOSEmulation {
                     locked,
                     group,
                 } => {
-                    // Repeating it sets the same state again.
+                    // Usually the echo of the key events before it, which
+                    // changes nothing. What the session still holds counts, so
+                    // that a modifier left behind there is released.
+                    let locked_before = self.flags() & CGEventFlags::CGEventFlagAlphaShift;
+                    let before = session_held_modifiers() | locked_before;
                     set_modifiers(
                         &self.physical_modifiers,
                         &self.modifier_state,
@@ -989,11 +982,10 @@ impl Emulation for MacOSEmulation {
                         locked,
                         group,
                     );
-                    modifier_event(
-                        self.event_source.clone(),
-                        self.modifier_state.get(),
-                        &self.last_post,
-                    )?;
+                    for (key, flags) in modifier_changes(before, self.flags()) {
+                        let event = new_modifier_event(self.event_source.clone(), key, flags)?;
+                        post(&event, &self.last_post);
+                    }
                 }
             },
             Event::Clipboard(_) => {
@@ -1257,6 +1249,99 @@ fn to_cgevent_flags(depressed: XMods) -> CGEventFlags {
     flags
 }
 
+/// Mac key code, IOLLEvent.h side bit, group flag and tracked key of every held
+/// modifier; the left side of each group first.
+const MODIFIER_SIDES: [(CGKeyCode, u64, CGEventFlags, PhysicalModifiers); 8] = {
+    use CGEventFlags as F;
+    use PhysicalModifiers as P;
+    [
+        (0x38, 0x0002, F::CGEventFlagShift, P::LEFT_SHIFT),
+        (0x3C, 0x0004, F::CGEventFlagShift, P::RIGHT_SHIFT),
+        (0x3B, 0x0001, F::CGEventFlagControl, P::LEFT_CONTROL),
+        (0x3E, 0x2000, F::CGEventFlagControl, P::RIGHT_CONTROL),
+        (0x3A, 0x0020, F::CGEventFlagAlternate, P::LEFT_OPTION),
+        (0x3D, 0x0040, F::CGEventFlagAlternate, P::RIGHT_OPTION),
+        (0x37, 0x0008, F::CGEventFlagCommand, P::LEFT_COMMAND),
+        (0x36, 0x0010, F::CGEventFlagCommand, P::RIGHT_COMMAND),
+    ]
+};
+const CAPS_LOCK_KEY: CGKeyCode = 0x39;
+
+/// `modifiers` as a keyboard reports them: next to the flag of each group, the
+/// bits of the sides that are down. Windows App and others look only at those.
+fn keyboard_flags(physical: PhysicalModifiers, modifiers: XMods) -> CGEventFlags {
+    let mut bits = to_cgevent_flags(modifiers).bits();
+    for (_, side, group, key) in MODIFIER_SIDES {
+        if bits & group.bits() != 0 && physical.contains(key) {
+            bits |= side;
+        }
+    }
+    // AltGr without a tracked key is the right Option key.
+    let option = CGEventFlags::CGEventFlagAlternate.bits();
+    if modifiers.contains(XMods::Mod5Mask)
+        && !modifiers.contains(XMods::Mod1Mask)
+        && bits & option != 0
+        && bits & 0x0060 == 0
+    {
+        bits |= 0x0040;
+    }
+    with_sides(CGEventFlags::from_bits_retain(bits))
+}
+
+/// Where a group is held but no side is known, the left one is assumed.
+fn with_sides(flags: CGEventFlags) -> CGEventFlags {
+    let mut bits = flags.bits();
+    for pair in MODIFIER_SIDES.chunks_exact(2) {
+        let (_, left, group, _) = pair[0];
+        if bits & group.bits() != 0 && bits & (left | pair[1].1) == 0 {
+            bits |= left;
+        }
+    }
+    CGEventFlags::from_bits_retain(bits)
+}
+
+/// The modifier events that lead from `before` to `after`, one for each key,
+/// with the flags each of them leaves.
+fn modifier_changes(before: CGEventFlags, after: CGEventFlags) -> Vec<(CGKeyCode, CGEventFlags)> {
+    let before = with_sides(before).bits();
+    let after = with_sides(after).bits();
+    let mut now = before;
+    let mut changes = Vec::new();
+    for pair in MODIFIER_SIDES.chunks_exact(2) {
+        let group = pair[0].2.bits();
+        let sides = pair[0].1 | pair[1].1;
+        for &(key, side, ..) in pair {
+            if (now ^ after) & side != 0 {
+                now ^= side;
+                now = if now & sides != 0 {
+                    now | group
+                } else {
+                    now & !group
+                };
+                changes.push((key, CGEventFlags::from_bits_retain(now)));
+            }
+        }
+    }
+    let lock = CGEventFlags::CGEventFlagAlphaShift.bits();
+    if (now ^ after) & lock != 0 {
+        now ^= lock;
+        changes.push((CAPS_LOCK_KEY, CGEventFlags::from_bits_retain(now)));
+    }
+    changes
+}
+
+/// Shift, Control, Option and Command as the session has them now.
+fn session_held_modifiers() -> CGEventFlags {
+    // SAFETY: takes a constant and only reads.
+    let flags = unsafe { CGEventSourceFlagsState(CGEventSourceStateID::CombinedSessionState) };
+    CGEventFlags::from_bits_retain(flags & HELD_MODIFIER_BITS)
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGEventSourceFlagsState(state: CGEventSourceStateID) -> u64;
+}
+
 /// IOLLEvent.h per-side device bits for Control, Shift, Command and Option
 /// (`NX_DEVICE{L,R}{CTL,SHIFT,CMD,ALT}KEYMASK`).
 const NX_DEVICE_MODIFIER_SIDE_BITS: u64 = 0x0000_207F;
@@ -1271,10 +1356,10 @@ const HELD_MODIFIER_BITS: u64 = CGEventFlags::CGEventFlagShift.bits()
     | NX_DEVICE_MODIFIER_SIDE_BITS;
 
 /// Flags for a pointer event about to be posted: whatever it inherited from
-/// its source, except that the held modifiers come from `modifiers`.
-fn pointer_event_flags(inherited: CGEventFlags, modifiers: XMods) -> CGEventFlags {
+/// its source, except that the held modifiers come from `keyboard`.
+fn pointer_event_flags(inherited: CGEventFlags, keyboard: CGEventFlags) -> CGEventFlags {
     let kept = inherited.bits() & !HELD_MODIFIER_BITS;
-    let held = to_cgevent_flags(modifiers).bits() & HELD_MODIFIER_BITS;
+    let held = keyboard.bits() & HELD_MODIFIER_BITS;
     CGEventFlags::from_bits_retain(kept | held)
 }
 
@@ -1318,12 +1403,14 @@ mod tests {
     use super::{
         DOUBLE_CLICK_INTERVAL, DOUBLE_CLICK_SLOP, LastPost, POST_SETTLE, PhysicalModifiers,
         PreviousClick, XMods, button_event_spec, commit_button_state, ends_click_chain,
-        is_caps_lock, key_repeat_from_prefs, next_click_state, pointer_event_flags, set_modifiers,
-        toggle_caps_lock, union_to_global, update_modifiers, warp_error,
+        is_caps_lock, key_repeat_from_prefs, keyboard_flags, modifier_changes, new_modifier_event,
+        next_click_state, pointer_event_flags, set_modifiers, toggle_caps_lock, union_to_global,
+        update_modifiers, warp_error,
     };
     use crate::error::EmulationError;
     use core_graphics::display::CGPoint;
-    use core_graphics::event::CGEventFlags;
+    use core_graphics::event::{CGEventFlags, CGEventType, EventField};
+    use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
     use input_event::{
         BTN_BACK, BTN_FORWARD, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, PointerEvent,
         scancode::Linux::{
@@ -1375,7 +1462,7 @@ mod tests {
         );
 
         assert_eq!(
-            pointer_event_flags(stale, XMods::empty()),
+            pointer_event_flags(stale, CGEventFlags::empty()),
             flags(CGEventFlags::CGEventFlagNonCoalesced.bits() | UNRELATED_BIT),
         );
     }
@@ -1383,15 +1470,21 @@ mod tests {
     #[test]
     fn pointer_events_carry_the_tracked_held_modifiers() {
         let tracked = XMods::ShiftMask | XMods::ControlMask | XMods::Mod4Mask | XMods::Mod5Mask;
+        let keyboard = keyboard_flags(PhysicalModifiers::empty(), tracked);
 
         assert_eq!(
-            pointer_event_flags(flags(UNRELATED_BIT), tracked),
+            pointer_event_flags(flags(UNRELATED_BIT), keyboard),
             flags(
                 UNRELATED_BIT
                     | CGEventFlags::CGEventFlagShift.bits()
                     | CGEventFlags::CGEventFlagControl.bits()
                     | CGEventFlags::CGEventFlagCommand.bits()
                     | CGEventFlags::CGEventFlagAlternate.bits()
+                    // Left Shift, Control and Command; AltGr is on the right.
+                    | 0x0002
+                    | 0x0001
+                    | 0x0008
+                    | 0x0040
             ),
         );
     }
@@ -1399,9 +1492,15 @@ mod tests {
     #[test]
     fn pointer_events_leave_caps_lock_and_fn_to_the_system() {
         let inherited = CGEventFlags::CGEventFlagAlphaShift | CGEventFlags::CGEventFlagSecondaryFn;
-        assert_eq!(pointer_event_flags(inherited, XMods::empty()), inherited);
         assert_eq!(
-            pointer_event_flags(CGEventFlags::empty(), XMods::LockMask),
+            pointer_event_flags(inherited, CGEventFlags::empty()),
+            inherited
+        );
+        assert_eq!(
+            pointer_event_flags(
+                CGEventFlags::empty(),
+                keyboard_flags(PhysicalModifiers::empty(), XMods::LockMask)
+            ),
             CGEventFlags::empty(),
         );
     }
@@ -1515,6 +1614,64 @@ mod tests {
         assert_eq!(modifiers.get(), XMods::LockMask);
         toggle_caps_lock(&modifiers);
         assert!(modifiers.get().is_empty());
+    }
+
+    /// What a left or right key of a real keyboard sends. Without the side,
+    /// Shift+8 typed into Windows App arrives as 8.
+    #[test]
+    fn held_modifiers_name_their_side() {
+        for (key, code, bits) in [
+            (KeyLeftShift, 0x38, 0x2_0002),
+            (KeyRightShift, 0x3C, 0x2_0004),
+            (KeyLeftCtrl, 0x3B, 0x4_0001),
+            (KeyRightCtrl, 0x3E, 0x4_2000),
+            (KeyLeftAlt, 0x3A, 0x8_0020),
+            (KeyRightalt, 0x3D, 0x8_0040),
+            (KeyLeftMeta, 0x37, 0x10_0008),
+            (KeyRightmeta, 0x36, 0x10_0010),
+        ] {
+            let physical = Cell::new(PhysicalModifiers::empty());
+            let modifiers = Cell::new(XMods::empty());
+            assert!(update_modifiers(&physical, &modifiers, key as u32, 1));
+            let held = keyboard_flags(physical.get(), modifiers.get());
+            assert_eq!(held, flags(bits), "{key:?}");
+
+            let none = CGEventFlags::empty();
+            assert_eq!(modifier_changes(none, held), [(code, held)], "{key:?}");
+            assert_eq!(modifier_changes(held, none), [(code, none)], "{key:?}");
+            // The snapshot that follows each key event.
+            assert_eq!(modifier_changes(held, held), [], "{key:?}");
+        }
+    }
+
+    #[test]
+    fn a_modifier_snapshot_becomes_one_event_for_each_key() {
+        let shift = CGEventFlags::CGEventFlagShift.bits();
+        let command = CGEventFlags::CGEventFlagCommand.bits();
+        let lock = CGEventFlags::CGEventFlagAlphaShift.bits();
+        assert_eq!(
+            modifier_changes(flags(shift | 0x2 | 0x4), flags(command | lock)),
+            [
+                (0x38, flags(shift | 0x4)),
+                (0x3C, flags(0)),
+                (0x37, flags(command | 0x8)),
+                (0x39, flags(command | 0x8 | lock)),
+            ]
+        );
+        // Left behind by an event that named no side.
+        assert_eq!(modifier_changes(flags(shift), flags(0)), [(0x38, flags(0))]);
+    }
+
+    #[test]
+    fn modifier_events_carry_their_key_code() {
+        let source = CGEventSource::new(CGEventSourceStateID::Private).unwrap();
+        for key in [0x38, 0x3C, 0x3B, 0x3E, 0x3A, 0x3D, 0x37, 0x36, 0x39] {
+            let event = new_modifier_event(source.clone(), key, flags(0x2_0002)).unwrap();
+            assert!(matches!(event.get_type(), CGEventType::FlagsChanged));
+            assert_eq!(event.get_flags(), flags(0x2_0002));
+            let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
+            assert_eq!(code, i64::from(key));
+        }
     }
 
     #[test]

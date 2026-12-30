@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - *(update)* RoamKey now looks for new versions on Gitee as well as on GitHub and uses whichever answers first. Until now only the installer could come from Gitee, so a computer that could not reach GitHub never learned about a new version. One of the two being reachable is now enough for the whole update; there is nothing to set. Versions up to 0.19.5 do not have this yet: where GitHub is blocked, install this version by hand once
 
+### Fixed
+
+- *(macos)* Shift, Control, Option and Command typed from another computer now look exactly like those of a keyboard on the controlled Mac. RoamKey used to send an extra event without a key code first and never said whether the left or the right key was held. In Windows App (Microsoft Remote Desktop) Shift+8 therefore arrived as 8, and Sogou and other input methods could miss a Shift tap that switches between Chinese and English, or take the right Shift for the left one. Caps Lock is one event with the new state, too. Install this version on the Mac you are typing on from the other computer
+
 ## [0.19.5] - 2026-12-29
 
 ### Fixed
