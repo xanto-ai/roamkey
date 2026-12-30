@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 21:27
+- 更新时间：2026-12-29 22:09
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：17 项
+- 尚未说明的改动：19 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（17 项）
+## 尚未说明的改动（19 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -28,6 +28,8 @@
 - 外部环境：$O 上的 `suconnect@192.168.5.8`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `suconnect@192.168.5.8`
 <!-- xanto-handoff:end -->
 
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
@@ -67,7 +69,7 @@
 - 外部环境：
   - Jenkins 新建任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.5/`，由 0.19.4 的任务复制，只改版本号；流水线与仓库 `ci/jenkins/Jenkinsfile.roamkey-release` 一致（已核对，由 AI 说明，平台未核对）。第 1 次构建成功。
   - GitHub、Gitee 新建标签和发布 `v0.19.5`，GitHub 的更新信息改为编号 3。
-  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。已从 0.19.4 升级到 0.19.5，旧版应用备份为 `~/roamkey-diag-20261229/RoamKey-0.19.4.app.bak`。UU远程 的虚拟屏幕曾临时设为镜像，现已恢复为扩展显示。Mac Studio（`suconnect@192.168.5.8`）只读取了日志和状态。由 AI 说明，平台未核对。
+  - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。已从 0.19.4 升级到 0.19.5，旧版应用备份为 `~/roamkey-diag-20261229/RoamKey-0.19.4.app.bak`（无记录依据）。UU远程 的虚拟屏幕曾临时设为镜像，现已恢复为扩展显示。Mac Studio（`suconnect@192.168.5.8`）读取了日志和状态，并触发了「全部升级」。由 AI 说明，平台未核对。
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
   - Gitee `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`。
@@ -75,7 +77,7 @@
 
 ## 需要你动手的事项
 
-1. 把 Mac Studio、MacBook Pro 和 Windows 设备升级到 0.19.5（见「上线步骤」）；Mac mini 已升级。不升级的 Mac 仍可能遇到这两个问题。
+1. 在 Windows 设备（`xanto`，`192.168.5.10`）上手动安装 0.19.5（见「上线步骤」）。RoamKey 报告它的版本过旧，不能自动升级；三台 Mac 已全部升级到 0.19.5。不升级则 Windows 不会收到之后的自动更新。
 2. Apple 凭据无需更换。之前说明里「必须更新 `xanto-apple-password`」不成立：2026-12-29 用 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_PASSWORD` 查询公证记录成功。
 3. 更换曾在对话里明文发送的 Gitee 账号密码，以及 Gitee、GitHub 的 OAuth 应用密钥：在两个网站各自的账号设置和应用设置里操作。本次发布没有使用它们；不更换则看得到对话记录的人可以使用。
 4. 更新签名的备用私钥在 MacBook Pro 的 `/tmp/roamkey-reserve-0.19.3.key`，系统可能清理该目录。请复制到离线 U 盘后删除原文件；它与主密钥同时丢失时，已安装的 RoamKey 将无法再自动更新。
@@ -94,8 +96,8 @@
 
 ## 上线步骤
 
-1. 在 Mac Studio 打开 RoamKey，出现新版本提示后点「全部升级」，应看到各台电脑下载、一起重启并重新连接，版本均为 0.19.5（未验证）。
-2. 没有自动升级的电脑，从 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.5` 或 `https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.5` 下载安装包，覆盖安装并启动。0.19.2 及更早版本、Windows 上的 0.19.3 只能这样升级。
+1. 三台 Mac：已于 2026-12-30 从 Mac Studio 用「全部升级」完成，无需再做。
+2. Windows 设备：从 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.5` 或 `https://gitee.com/xanto-ai/roamkey/releases/tag/v0.19.5` 下载 `RoamKey-0.19.5-windows-x64-setup.exe` 并运行，应看到版本 0.19.5，并重新连接到 Mac Studio。
 3. 按「怎么验证」逐项确认。
 
 ## 怎么验证
@@ -150,6 +152,7 @@
   - 强制结束 0.19.5 的界面程序，后台进程约 2 秒内自行结束；正常退出后没有遗留进程。
   - 重新打开后用户从 Mac Studio 跨屏，142 个输入全部执行。
   - 虚拟屏幕恢复为扩展显示后，用户再次跨屏，鼠标落在真实显示器的 959 处（0.19.4 时为 2879），222 个输入全部执行。
+- 2026-12-30 从 Mac Studio 触发「全部升级」：Mac Studio 和 MacBook Pro 下载、核对、倒计时后同时重启，约 45 秒完成，两台日志均为 `the new version works`；Mac mini 已是 0.19.5。Mac Studio 的 RoamKey 因此重启过一次，之后的跨屏尚待用户操作。
 - 0.19.5 由 `c116bbaf4de69b7a807bccea247f8cc825199598` 构建，SHA-256：`RoamKey-0.19.5-macos-arm64.dmg` 为 `a3e0430d0a119af624d9e57eca514195f1eacc7adff962b328ce810ba2417723`，`RoamKey-0.19.5-windows-x64-setup.exe` 为 `e09fb3d8f264f6c74458888a3e8a839467766311959b76dc66a5f4f041696b4e`。签名、公证通过，从 GitHub 和 Gitee 重新下载后一致，`verify` 全部为 `ok`。
 - 签名重试用模拟的 `codesign` 验证：失败 2 次和 4 次后能成功，连续失败 5 次时报错退出。
 - 2026-12-29 在发布提交 `edb99a7e3bd07fa75dc96f6b1fd779b5cf920a56` 的代码上再次执行 `cargo test -p roamkey-input-capture`（185 通过）、`cargo test -p roamkey --lib`（1128 通过）、`cargo fmt --all -- --check`、`git diff --check`，退出码均为 0。
