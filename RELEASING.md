@@ -29,9 +29,12 @@ every computer: 0.19.2 and earlier do not look for new versions.
 
 RoamKey looks for new versions in the *update information*, a small signed file
 that lists up to five versions with their notes, and the size, SHA-256 and
-addresses of their installers. The same file is in two places:
+addresses of their installers. RoamKey asks every place at once and uses the
+first valid answer, so all have to serve the same file:
 
 - `roamkey-update.json` in the GitHub pre-release `update-feed`;
+- `roamkey-update.json` on the branch `update-info` of the Gitee repository
+  (versions after 0.19.5 look there);
 - `https://roamkey.ai/update/roamkey-update.json`.
 
 A version is offered from the moment this file lists it, and only then.
@@ -63,8 +66,9 @@ The script
 2. uploads the installers to every download point that does not have them yet;
 3. downloads each one again from its public address and compares it;
 4. only when all are the same: signs new update information, replaces it on
-   roamkey.ai and then on GitHub, and reads both back. It waits up to five
-   minutes for each (`--wait` changes that).
+   Gitee, on roamkey.ai and last on GitHub, and reads each back. It waits up to
+   five minutes for each (`--wait` changes that); Gitee may show the old file
+   for about a minute.
 
 It ends with `RoamKey X.Y.Z is published.` Whenever it stops earlier, it says
 what users see at that moment. After removing the cause, run the same command
@@ -73,13 +77,13 @@ download point has a different file under the same name, find out why, delete
 that file there by hand, and run the command again.
 
 `scripts/release-update.py verify` changes nothing. It reads the information at
-both places, downloads every installer it lists, and marks each line `ok` or
+every place, downloads every installer it lists, and marks each line `ok` or
 `BAD`.
 
-If neither place has the information any more, do not use `--first`: it would
+If no place has the information any more, do not use `--first`: it would
 start counting at 1 again, and installed copies ignore a lower number than they
-have seen. Put the last published file back with the website command below, then
-continue.
+have seen. Put the last published file back with the website command below or on the
+Gitee branch, then continue.
 
 ### Taking a version back
 
@@ -98,6 +102,27 @@ recommended, make the previous one the latest, and change the download links in
 The information must always list at least one version. If the faulty version is
 the only one, publish a fixed version with a higher number first and withdraw
 the faulty one afterwards.
+
+### The copy on Gitee
+
+`publish` and `withdraw` write it through the interface of Gitee, with
+`RELEASE_GITEE_TOKEN`. It is on a branch of its own because replacing a file
+there is one step; an attachment would have to be deleted first. The branch
+holds only this file and a short README, was created on 2026-12-30, and must
+not be deleted: the address is built into the app. In another repository,
+create it once:
+
+```sh
+readme=$(echo 'Update information of RoamKey. Do not edit.' | git hash-object -w --stdin)
+tree=$(printf '100644 blob %s\tREADME.md\n' "$readme" | git mktree)
+git push https://gitee.com/OWNER/REPO.git \
+    "$(git commit-tree "$tree" -m 'Branch for the update information'):refs/heads/update-info"
+```
+
+This copy is needed even for a release with `--channel github`, and while the
+download point is off: an old copy there would hide the new version from users
+that Gitee answers first. If Gitee cannot be reached, the script stops before
+changing anything.
 
 ### The copy on roamkey.ai
 
@@ -217,7 +242,10 @@ installers. For every version, before `publish`:
 
 To add Gitee to a version that is already offered, publish that version again
 with the same files and notes. To use another repository, change `repo` and
-`branch` (its default branch) of `gitee` in `update-channels.json`.
+`branch` (its default branch) of `gitee` under `channels` in
+`update-channels.json`. The entry `gitee` under `feed` is the
+[update information](#the-copy-on-gitee) and has to match the address in
+`roamkey/src/update/keys.rs`.
 
 Uploading, comparing and `gitee-prune` were tried with Gitee itself on
 2026-12-25. Its file server ignores requests for a part of a file, so a download
@@ -237,7 +265,7 @@ scripts/release-update.py gitee-prune --keep 10
 ```
 
 This deletes the installers of older versions on Gitee, never those of a version
-that the update information at either place still lists, whatever `--keep` says.
+that the update information at any place still lists, whatever `--keep` says.
 If that information cannot be read, nothing is deleted. The releases themselves
 and everything on GitHub stay.
 
@@ -246,7 +274,7 @@ and everything on GitHub stay.
 | Variable | Purpose |
 | --- | --- |
 | `RELEASE_SITE_FEED_COMMAND` | Command that publishes the file given as its last argument at `https://roamkey.ai/update/roamkey-update.json`. Required by `publish` and `withdraw`. |
-| `RELEASE_GITEE_TOKEN` | Personal access token of Gitee. Only while Gitee is enabled, and for `gitee-prune`. |
+| `RELEASE_GITEE_TOKEN` | Personal access token of Gitee with the permission `projects`. Required by `publish`, `withdraw` and `gitee-prune`. |
 | `RELEASE_UPDATE_KEYCHAIN` | Path of another keychain for the main key. Default: the login keychain. |
 | `RELEASE_UPDATE_TOOL` | Path of an already built signing tool (`roamkey/examples/update_feed.rs`). By default `cargo` builds it. |
 

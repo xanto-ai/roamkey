@@ -689,6 +689,7 @@ const TECHNICAL: &[&str] = &[
     "TLS",
     "Wi-Fi",
     "GitHub",
+    "Gitee",
     "roamkey.ai",
     "ms",
     "px",

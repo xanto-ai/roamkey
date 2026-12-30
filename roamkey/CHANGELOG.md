@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- *(update)* RoamKey now looks for new versions on Gitee as well as on GitHub and uses whichever answers first. Until now only the installer could come from Gitee, so a computer that could not reach GitHub never learned about a new version. One of the two being reachable is now enough for the whole update; there is nothing to set. Versions up to 0.19.5 do not have this yet: where GitHub is blocked, install this version by hand once
+
 ## [0.19.5] - 2026-12-29
 
 ### Fixed

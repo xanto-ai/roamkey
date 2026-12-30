@@ -79,7 +79,7 @@ update-needs-permission-here = تم التحديث، لكن لوحة المفا�
 
 ## Why something did not work
 
-update-error-no-info = لم يستجب GitHub ولا roamkey.ai. يُرجى التحقق من الاتصال بالإنترنت
+update-error-no-info = لم يستجب GitHub ولا Gitee ولا roamkey.ai. يُرجى التحقق من الاتصال بالإنترنت
 update-error-bad-info = المعلومات الواردة عن الإصدارات الجديدة غير موثوقة، لذلك لم يتم استخدامها. يُرجى إعادة المحاولة لاحقًا
 update-error-not-offered = تم سحب هذا الإصدار ولم يعد من الممكن تثبيته
 update-error-download = لم يكتمل التنزيل. يُرجى التحقق من الاتصال بالإنترنت
@@ -113,7 +113,7 @@ update-dismiss = حسنًا
 ## Settings window, "About" group
 
 update-auto-title = التحقق من الإصدارات الجديدة تلقائيًا
-update-auto-hint = يتصل RoamKey بموقعي GitHub وroamkey.ai مرة واحدة يوميًا. لا يتم إرسال أي معلومات عنك.
+update-auto-hint = يتصل RoamKey بمواقع GitHub وGitee وroamkey.ai مرة واحدة يوميًا. لا يتم إرسال أي معلومات عنك.
 update-check-title = الإصدارات الجديدة
 update-check-button = التحقق الآن
 update-view = عرض

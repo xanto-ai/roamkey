@@ -70,7 +70,7 @@ update-needs-permission = Компьютер обновлён, но клавиа
 update-needs-permission-here = Компьютер обновлён, но клавиатура и мышь пока не работают. Выполните шаги, которые показывает RoamKey, чтобы снова разрешить доступ
 
 ## Why something did not work
-update-error-no-info = GitHub и roamkey.ai не отвечают. Проверьте подключение к интернету
+update-error-no-info = GitHub, Gitee и roamkey.ai не отвечают. Проверьте подключение к интернету
 update-error-bad-info = Полученным сведениям о новых версиях нельзя доверять, поэтому они не использованы. Попробуйте позже
 update-error-not-offered = Эта версия отозвана, установить её больше нельзя
 update-error-download = Загрузка не завершена. Проверьте подключение к интернету
@@ -102,7 +102,7 @@ update-dismiss = Понятно
 
 ## Settings window, "About" group
 update-auto-title = Автоматически проверять наличие новых версий
-update-auto-hint = Раз в день обращается к GitHub и roamkey.ai. Сведения о вас не отправляются.
+update-auto-hint = Раз в день обращается к GitHub, Gitee и roamkey.ai. Сведения о вас не отправляются.
 update-check-title = Новая версия
 update-check-button = Проверить сейчас
 update-view = Показать

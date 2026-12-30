@@ -51,7 +51,7 @@ update-needs-permission = アップデートしましたが、キーボードと
 update-needs-permission-here = アップデートしましたが、キーボードとマウスはまだ使えません。RoamKeyの案内に従ってもう一度許可してください
 
 ## Why something did not work
-update-error-no-info = GitHubからもroamkey.aiからも応答がありません。インターネット接続を確認してください
+update-error-no-info = GitHub、Gitee、roamkey.aiのいずれからも応答がありません。インターネット接続を確認してください
 update-error-bad-info = 新しいバージョンについて信頼できない情報が届いたため、使用しませんでした。しばらくしてからもう一度お試しください
 update-error-not-offered = このバージョンは公開が取り消されたため、インストールできません
 update-error-download = ダウンロードが完了しませんでした。インターネット接続を確認してください
@@ -83,7 +83,7 @@ update-dismiss = OK
 
 ## Settings window, "About" group
 update-auto-title = 新しいバージョンを自動で確認
-update-auto-hint = 1日に1回、GitHubとroamkey.aiにアクセスします。あなたに関する情報は送信しません。
+update-auto-hint = 1日に1回、GitHub、Gitee、roamkey.aiにアクセスします。あなたに関する情報は送信しません。
 update-check-title = 新しいバージョン
 update-check-button = 今すぐ確認
 update-view = 表示

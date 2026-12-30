@@ -71,7 +71,7 @@ update-needs-permission-here = अपडेट हो गया, लेकिन
 
 ## Why something did not work
 
-update-error-no-info = GitHub और roamkey.ai, दोनों से जवाब नहीं मिला। इंटरनेट कनेक्शन देखें
+update-error-no-info = GitHub, Gitee और roamkey.ai, तीनों से जवाब नहीं मिला। इंटरनेट कनेक्शन देखें
 update-error-bad-info = नए वर्शन के बारे में मिली जानकारी भरोसेमंद नहीं है, इसलिए उसका इस्तेमाल नहीं किया गया। बाद में फिर से कोशिश करें
 update-error-not-offered = यह वर्शन वापस ले लिया गया है और अब इंस्टॉल नहीं हो सकता
 update-error-download = डाउनलोड पूरा नहीं हुआ। इंटरनेट कनेक्शन देखें
@@ -105,7 +105,7 @@ update-dismiss = ठीक है
 ## Settings window, "About" group
 
 update-auto-title = नए वर्शन की जाँच अपने आप करें
-update-auto-hint = दिन में एक बार GitHub और roamkey.ai से जानकारी लेता है। आपके बारे में कुछ भी नहीं भेजा जाता।
+update-auto-hint = दिन में एक बार GitHub, Gitee और roamkey.ai से जानकारी लेता है। आपके बारे में कुछ भी नहीं भेजा जाता।
 update-check-title = नया वर्शन
 update-check-button = अभी जाँचें
 update-view = देखें

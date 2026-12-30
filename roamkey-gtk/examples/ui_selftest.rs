@@ -3191,7 +3191,7 @@ mod selftest {
             (UpdateCheck::UpToDate, "You have the newest version"),
             (
                 UpdateCheck::Failed(UpdateError::NoInfo),
-                "Couldn't check for a new version\nNo answer from GitHub or roamkey.ai. Check the internet connection",
+                "Couldn't check for a new version\nNo answer from GitHub, Gitee or roamkey.ai. Check the internet connection",
             ),
         ] {
             view.check = check;

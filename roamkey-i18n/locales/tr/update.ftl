@@ -64,7 +64,7 @@ update-needs-permission = Güncellendi ancak klavye ve fare henüz çalışmıyo
 update-needs-permission-here = Güncellendi ancak klavye ve fare henüz çalışmıyor. RoamKey’in gösterdiği adımları izleyerek yeniden izin verin
 
 ## Why something did not work
-update-error-no-info = GitHub ve roamkey.ai yanıt vermiyor. İnternet bağlantısını kontrol edin
+update-error-no-info = GitHub, Gitee ve roamkey.ai yanıt vermiyor. İnternet bağlantısını kontrol edin
 update-error-bad-info = Yeni sürümlerle ilgili gelen bilgiler güvenilir olmadığından kullanılmadı. Daha sonra yeniden deneyin
 update-error-not-offered = Bu sürüm geri çekildi, artık kurulamaz
 update-error-download = İndirme tamamlanmadı. İnternet bağlantısını kontrol edin
@@ -96,7 +96,7 @@ update-dismiss = Anladım
 
 ## Settings window, "About" group
 update-auto-title = Yeni sürümleri otomatik olarak ara
-update-auto-hint = Günde bir kez GitHub ve roamkey.ai sitelerini ziyaret eder. Sizinle ilgili hiçbir bilgi gönderilmez.
+update-auto-hint = Günde bir kez GitHub, Gitee ve roamkey.ai sitelerini ziyaret eder. Sizinle ilgili hiçbir bilgi gönderilmez.
 update-check-title = Yeni sürüm
 update-check-button = Şimdi ara
 update-view = Göster

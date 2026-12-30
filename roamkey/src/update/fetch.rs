@@ -1210,6 +1210,76 @@ mod tests {
         assert_eq!(server.count("/slow") + server.count("/missing"), 0);
     }
 
+    /// GitHub and Gitee as in a release: whichever is blocked, the other one is
+    /// enough to find the version and to download it.
+    #[tokio::test]
+    async fn one_reachable_site_is_enough() {
+        let text = feed_text(6, &["0.20.0"]);
+        for blocked in [None, Some(0), Some(1)] {
+            let mut sites = Vec::new();
+            for site in 0..2 {
+                let text = text.clone();
+                sites.push(
+                    Server::new(move |request| {
+                        if blocked == Some(site) {
+                            Reply::missing().delay(LONG)
+                        } else if request.path == "/feed.json" {
+                            Reply::whole(text.clone())
+                        } else {
+                            Reply::file(request, &installer())
+                        }
+                    })
+                    .await,
+                );
+            }
+            let (_, feed) = soon(get_feed(&[&sites[0], &sites[1]], Some("0.20.0")))
+                .await
+                .unwrap();
+            assert_eq!(feed.sequence, 6, "{blocked:?} is blocked");
+
+            let target = Target::new();
+            let urls = [sites[0].url("/file"), sites[1].url("/file")];
+            let (result, _) = soon(download(&urls, &target)).await;
+            assert_eq!(result, Ok(()), "{blocked:?} is blocked");
+            assert_eq!(target.content(), Some(installer()));
+        }
+    }
+
+    /// What is published at this moment, from each site as if the other one
+    /// were blocked.
+    #[tokio::test]
+    #[ignore = "uses the internet and downloads two installers"]
+    async fn the_real_sites_each_serve_an_update() {
+        let client = Client::new().unwrap();
+        for site in ["github.com", "gitee.com"] {
+            let sources: Vec<_> = keys::sources()
+                .into_iter()
+                .filter(|source| host(source) == site)
+                .collect();
+            assert_eq!(sources.len(), 1, "{site}");
+            let start = Instant::now();
+            let (_, feed) = client
+                .feed(&sources, &keys::trusted(), 0, None)
+                .await
+                .unwrap_or_else(|e| panic!("{site}: {e:?}"));
+            let release = &feed.releases[0];
+            println!(
+                "{site}: number {} offers {} after {:?}",
+                feed.sequence,
+                release.version,
+                start.elapsed()
+            );
+
+            let mut package = release.packages["macos-arm64"].clone();
+            package.urls.retain(|url| host(url) == site);
+            assert_eq!(package.urls.len(), 1, "{site}");
+            let (start, target) = (Instant::now(), Target::new());
+            let result = client.download(&package, &target.file(), |_| ()).await;
+            assert_eq!(result, Ok(()), "{site}");
+            println!("{site}: installer after {:?}", start.elapsed());
+        }
+    }
+
     #[tokio::test]
     async fn slow_addresses_are_ordered_by_what_they_sent() {
         let server = Server::new(|request| {

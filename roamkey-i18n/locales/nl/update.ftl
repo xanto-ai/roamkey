@@ -68,7 +68,7 @@ update-needs-permission = Bijgewerkt, maar het toetsenbord en de muis werken nog
 update-needs-permission-here = Bijgewerkt, maar het toetsenbord en de muis werken nog niet. Volg de stappen die RoamKey toont om dit opnieuw toe te staan
 
 ## Why something did not work
-update-error-no-info = Geen antwoord van GitHub of roamkey.ai. Controleer de internetverbinding
+update-error-no-info = Geen antwoord van GitHub, Gitee of roamkey.ai. Controleer de internetverbinding
 update-error-bad-info = De ontvangen informatie over nieuwe versies is niet te vertrouwen en is niet gebruikt. Probeer het later opnieuw
 update-error-not-offered = Deze versie is teruggetrokken en kan niet meer worden geïnstalleerd
 update-error-download = De download is niet voltooid. Controleer de internetverbinding
@@ -100,7 +100,7 @@ update-dismiss = Begrepen
 
 ## Settings window, "About" group
 update-auto-title = Automatisch zoeken naar nieuwe versies
-update-auto-hint = Bezoekt één keer per dag GitHub en roamkey.ai. Er wordt niets over jou verstuurd.
+update-auto-hint = Bezoekt één keer per dag GitHub, Gitee en roamkey.ai. Er wordt niets over jou verstuurd.
 update-check-title = Nieuwe versie
 update-check-button = Nu zoeken
 update-view = Bekijken

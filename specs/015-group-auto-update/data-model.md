@@ -44,7 +44,7 @@ erDiagram
 
 | 编号 | 中文名 | 位置 | 定义所在代码 | 变更 | 一份代表什么 | 量级 |
 | --- | --- | --- | --- | --- | --- | --- |
-| D01 | 新版信息 | GitHub 与 roamkey.ai 上的 `roamkey-update.json` | `roamkey/src/update/feed.rs` | 新建 | 当前可以升到哪些版本 | 1 份，不超过 256 KiB |
+| D01 | 新版信息 | GitHub、Gitee 与 roamkey.ai 上的 `roamkey-update.json` | `roamkey/src/update/feed.rs` | 新建 | 当前可以升到哪些版本 | 1 份，不超过 256 KiB |
 | D02 | 一个版本 | D01 的 `releases[]` | `roamkey/src/update/feed.rs` | 新建 | 一个可安装的版本 | 1 至 5 个 |
 | D03 | 本机升级状态 | `<配置文件夹>/update/state.json` | `roamkey/src/update/store.rs` | 新建 | 这台电脑见过、提示过什么 | 1 份 |
 | D04 | 整组升级记录 | `<配置文件夹>/update/run.json` | `roamkey/src/update/store.rs` | 新建 | 由本机发起的最近一次升级 | 0 或 1 份 |

@@ -113,8 +113,8 @@
 | US5-4 | `release`：`test_first_release`、`test_one_release_without_gitee` | 通过（部分） | 真实的 GitHub、roamkey.ai |
 | US6-1 | `fetch::the_fastest_address_is_used`、`slow_addresses_are_ordered_by_what_they_sent`；第 8 节的真实下载 | 通过（部分） | 国内直连；真实下载没有记录选了哪一个 |
 | US6-2 | `fetch::a_broken_download_goes_on_where_it_stopped`、`a_stalled_address_is_replaced`；第 8 节的真实下载 | 通过（部分） | 真实地址只试过一开始就不可用，没有试过下载中途断开 |
-| US6-3 | `fetch::the_first_genuine_information_counts`、`a_slow_source_does_not_hold_up_a_fast_one` | 通过（部分） | 真实屏蔽 GitHub |
-| US6-4 | 查新版的地址写死为 GitHub 和 roamkey.ai 两处（`keys.rs` 的 `SOURCES`），`release` 的 `test_configuration_matches_the_app` 核对两边一致 | 通过 | — |
+| US6-3 | `fetch::the_first_genuine_information_counts`、`a_slow_source_does_not_hold_up_a_fast_one`、`one_reachable_site_is_enough`；第 9 节 | 通过（部分） | 真实屏蔽 GitHub |
+| US6-4（2026-12-30 修订后） | `fetch::one_reachable_site_is_enough`；`release` 的 `test_configuration_matches_the_app` 核对查询地址与发布地址一致；第 9 节 | 通过（部分） | 真实屏蔽 GitHub |
 
 ## 5. 成功标准
 
@@ -210,3 +210,15 @@
 
 - **第一轮：修改后通过。** 指出 4 处：V26、V27 的状态说过头；“仓库不存在会停下”与日志不符、分页依据不足；发版说明的同步命令在这台 Mac 上会经过第三方代理；交接说明的步骤对不上。都已改，其中一处改了脚本并补了测试。
 - **第二轮：确认**，没有必须改的。它不登录核对了 Gitee 的公开状态和提交号；凭据比对和钥匙串检查由主 Agent 完成，它没有独立验证。
+
+## 9. 检查新版也按网络选 GitHub 或 Gitee
+
+2026-12-30，在一台 Mac 上做，经过系统代理。命令：`cargo test -p roamkey --lib -- --ignored --nocapture the_real_sites`，用漫键自己的代码和正式公钥，每次只给一个网站的地址，相当于另一个打不开。
+
+| 网站 | 查到新版信息（第 3 号，0.19.5） | 下载 Mac 安装包并核对 |
+| --- | --- | --- |
+| github.com | 7.8 秒 | 41.5 秒 |
+| gitee.com | 0.7 秒 | 9.4 秒 |
+
+- Gitee 上的新版信息由 `scripts/release-update.py publish` 放上去并从公开地址读回，与 GitHub 上的逐字节相同。
+- 没有做的：在真的屏蔽了 GitHub 的网络里，从旧版一路升级到新版。0.19.5 及更早的版本不问 Gitee，要等包含本改动的版本发布后才能试。

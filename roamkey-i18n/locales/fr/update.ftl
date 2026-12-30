@@ -68,7 +68,7 @@ update-needs-permission = Mis à jour, mais le clavier et la souris ne fonctionn
 update-needs-permission-here = Mis à jour, mais le clavier et la souris ne fonctionnent pas encore. Suivez les étapes affichées par RoamKey pour les autoriser de nouveau
 
 ## Why something did not work
-update-error-no-info = GitHub et roamkey.ai ne répondent pas. Vérifiez la connexion à Internet
+update-error-no-info = GitHub, Gitee et roamkey.ai ne répondent pas. Vérifiez la connexion à Internet
 update-error-bad-info = Les informations reçues sur les nouvelles versions ne sont pas fiables et n’ont pas été utilisées. Réessayez plus tard
 update-error-not-offered = Cette version a été retirée et ne peut plus être installée
 update-error-download = Le téléchargement ne s’est pas terminé. Vérifiez la connexion à Internet
@@ -100,7 +100,7 @@ update-dismiss = Compris
 
 ## Settings window, "About" group
 update-auto-title = Rechercher automatiquement les nouvelles versions
-update-auto-hint = Consulte GitHub et roamkey.ai une fois par jour. Rien n’est envoyé à votre sujet.
+update-auto-hint = Consulte GitHub, Gitee et roamkey.ai une fois par jour. Rien n’est envoyé à votre sujet.
 update-check-title = Nouvelle version
 update-check-button = Rechercher maintenant
 update-view = Voir

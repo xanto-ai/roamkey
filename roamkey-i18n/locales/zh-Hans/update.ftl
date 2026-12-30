@@ -54,7 +54,7 @@ update-needs-permission = 已升级，但键鼠还不能用。请到那台电脑
 update-needs-permission-here = 已升级，但键鼠还不能用。请按漫键的提示重新允许
 
 ## Why something did not work
-update-error-no-info = GitHub 和 roamkey.ai 都没有回应，请检查网络连接
+update-error-no-info = GitHub、Gitee 和 roamkey.ai 都没有回应，请检查网络连接
 update-error-bad-info = 取到的新版信息不可信，没有采用。请稍后再试
 update-error-not-offered = 这个版本已经撤下，不能再安装
 update-error-download = 没有下载完，请检查网络连接
@@ -86,7 +86,7 @@ update-dismiss = 知道了
 
 ## Settings window, "About" group
 update-auto-title = 自动检查新版
-update-auto-hint = 每天访问一次 GitHub 和 roamkey.ai，不发送关于你的信息。
+update-auto-hint = 每天访问一次 GitHub、Gitee 和 roamkey.ai，不发送关于你的信息。
 update-check-title = 新版
 update-check-button = 检查新版
 update-view = 查看

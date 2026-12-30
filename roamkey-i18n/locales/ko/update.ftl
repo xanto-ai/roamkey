@@ -51,7 +51,7 @@ update-needs-permission = 업데이트했지만 키보드와 마우스는 아직
 update-needs-permission-here = 업데이트했지만 키보드와 마우스는 아직 작동하지 않습니다. RoamKey의 안내에 따라 다시 허용하세요
 
 ## Why something did not work
-update-error-no-info = GitHub와 roamkey.ai가 모두 응답하지 않습니다. 인터넷 연결을 확인하세요
+update-error-no-info = GitHub, Gitee, roamkey.ai가 모두 응답하지 않습니다. 인터넷 연결을 확인하세요
 update-error-bad-info = 새 버전에 대해 받은 정보를 믿을 수 없어 사용하지 않았습니다. 나중에 다시 시도하세요
 update-error-not-offered = 이 버전은 배포가 취소되어 더 이상 설치할 수 없습니다
 update-error-download = 다운로드를 끝내지 못했습니다. 인터넷 연결을 확인하세요
@@ -83,7 +83,7 @@ update-dismiss = 확인
 
 ## Settings window, "About" group
 update-auto-title = 새 버전 자동 확인
-update-auto-hint = 하루에 한 번 GitHub와 roamkey.ai에 접속합니다. 사용자에 관한 정보는 보내지 않습니다.
+update-auto-hint = 하루에 한 번 GitHub, Gitee, roamkey.ai에 접속합니다. 사용자에 관한 정보는 보내지 않습니다.
 update-check-title = 새 버전
 update-check-button = 지금 확인
 update-view = 보기

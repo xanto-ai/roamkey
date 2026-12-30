@@ -54,7 +54,7 @@ update-needs-permission = 已升級，但鍵盤和滑鼠還不能用。請到那
 update-needs-permission-here = 已升級，但鍵盤和滑鼠還不能用。請依照漫鍵的提示重新允許
 
 ## Why something did not work
-update-error-no-info = GitHub 和 roamkey.ai 都沒有回應，請檢查網路連線
+update-error-no-info = GitHub、Gitee 和 roamkey.ai 都沒有回應，請檢查網路連線
 update-error-bad-info = 收到的新版本資訊不可信，因此沒有採用。請稍後再試
 update-error-not-offered = 這個版本已經撤下，無法再安裝
 update-error-download = 沒有下載完，請檢查網路連線
@@ -86,7 +86,7 @@ update-dismiss = 知道了
 
 ## Settings window, "About" group
 update-auto-title = 自動檢查新版本
-update-auto-hint = 每天連到 GitHub 和 roamkey.ai 一次，不會傳送任何關於你的資訊。
+update-auto-hint = 每天連到 GitHub、Gitee 和 roamkey.ai 一次，不會傳送任何關於你的資訊。
 update-check-title = 新版本
 update-check-button = 立即檢查
 update-view = 檢視

@@ -8,17 +8,18 @@
     scripts/release-update.py verify
     scripts/release-update.py gitee-prune --keep N [--dry-run]
 
-RoamKey reads a small signed file, the update information, from two places. A
+RoamKey reads a small signed file, the update information, from several places. A
 version is offered as soon as that file lists it, so `publish` replaces the file
 last: after the installers are at every download point and were downloaded again
 from their public addresses and compared. RELEASING.md describes the procedure,
 the environment variables and what to do when a key is lost.
 
-scripts/packaging/update-channels.json lists the download points and the two
+scripts/packaging/update-channels.json lists the download points and those
 places. Only the Python standard library is used; `python3 -I` works too.
 """
 
 import argparse
+import base64
 import datetime
 import hashlib
 import http.client
@@ -418,26 +419,23 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-class GiteeChannel(Channel):
-    def __init__(self, entry):
-        super().__init__(entry)
-        self.token = GITEE_TOKEN
-        self.releases = None
+class GiteeApi:
+    """What the download point and the place of the update information share."""
 
-    def check(self):
+    def check_access(self):
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", self.repo):
             raise Stop("the Gitee repository is not set; fill in `repo` in update-channels.json")
-        if not self.token:
+        if not GITEE_TOKEN:
             raise Stop("RELEASE_GITEE_TOKEN is not set; Gitee needs a personal access token")
         if self.call("GET", "") is None:
             raise Stop(f"Gitee has no repository {self.repo}; check `repo` in update-channels.json")
 
     def call(self, method, path, fields=None, file=None):
         """One API request; returns the decoded answer, None for “not found”."""
-        fields = dict(fields or {}, access_token=self.token)
+        fields = dict(fields or {}, access_token=GITEE_TOKEN)
         url = f"{self.entry['api']}/repos/{self.repo}{path}"
         headers, data = {"User-Agent": "RoamKey"}, None
-        if method != "POST":
+        if method not in ("POST", "PUT"):
             url += "?" + urllib.parse.urlencode(fields)
         elif file is None:
             data = urllib.parse.urlencode(fields).encode()
@@ -471,6 +469,15 @@ class GiteeChannel(Channel):
             if len(found) < 100:
                 return
             page += 1
+
+
+class GiteeChannel(GiteeApi, Channel):
+    def __init__(self, entry):
+        super().__init__(entry)
+        self.releases = None
+
+    def check(self):
+        self.check_access()
 
     def stock(self):
         """Every release with its attachments: [(tag, release id, [attachment])]."""
@@ -518,7 +525,7 @@ class GiteeChannel(Channel):
             self.call("POST", f"/releases/{release}/attach_files", file=path)
 
 
-# --- the two places of the update information -------------------------------
+# --- the places of the update information -----------------------------------
 
 
 class Place:
@@ -551,6 +558,33 @@ class GitHubPlace(Place):
         else:
             say(f"Replacing {path.name} in release {tag} of {repo} on GitHub")
             gh("release", "upload", tag, str(path), "--repo", repo, "--clobber")
+
+
+class GiteePlace(GiteeApi, Place):
+    """A file on a branch of its own: replacing it is one step, so it is never missing in between."""
+
+    def __init__(self, entry):
+        super().__init__(entry)
+        self.repo, self.branch = entry["repo"], entry["branch"]
+
+    def check(self, dry_run):
+        self.check_access()
+        if not any(branch["name"] == self.branch for branch in self.pages("/branches")):
+            raise Stop(f"{self.repo} has no branch {self.branch} on Gitee; see “The copy on Gitee” in RELEASING.md")
+
+    def put(self, path):
+        say(f"Replacing {path.name} on branch {self.branch} of {self.repo} on Gitee")
+        # An empty list means that the file does not exist.
+        old = self.call("GET", f"/contents/{path.name}", {"ref": self.branch})
+        if old and base64.b64decode(old["content"]) == path.read_bytes():
+            # Put there by a run that ended before the public address showed it.
+            return
+        fields = {"content": base64.b64encode(path.read_bytes()).decode(), "branch": self.branch,
+                  "message": "Replace the update information"}
+        if old:
+            self.call("PUT", f"/contents/{path.name}", dict(fields, sha=old["sha"]))
+        else:
+            self.call("POST", f"/contents/{path.name}", fields)
 
 
 class CommandPlace(Place):
@@ -616,7 +650,7 @@ def open_feed(text, keys, seen=0):
 
 
 CHANNELS = {"github": GitHubChannel, "gitee": GiteeChannel, "directory": DirectoryChannel}
-PLACES = {"github": GitHubPlace, "command": CommandPlace}
+PLACES = {"github": GitHubPlace, "gitee": GiteePlace, "command": CommandPlace}
 
 
 class Config:
@@ -692,7 +726,7 @@ class Change:
         for found in current:
             if found.payload["sequence"] == best.payload["sequence"] and found.text != best.text:
                 raise Stop("the places serve different information with the same sequence number; compare the files "
-                           "and put the right one at both places before continuing")
+                           "and put the right one at every place before continuing")
         return best
 
     def describe(self, found):
@@ -785,7 +819,7 @@ class Change:
             lines.append(f"Number {self.sequence} is in effect at every place after all.")
         elif new:
             lines.append(f"Number {self.sequence} is in effect at {', '.join(new)}, but not at {', '.join(old)}. "
-                         "RoamKey asks both, so some users get the new information and some do not.")
+                         "RoamKey takes the first answer, so some users get the new information and some do not.")
         else:
             lines.append(f"Number {self.sequence} is not visible at any place yet.")
         lines.append("To continue, run the same command again; it only does what is missing.")

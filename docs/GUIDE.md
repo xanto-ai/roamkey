@@ -981,12 +981,19 @@ which computer was not updated and why.
 **What RoamKey connects to.** Everything between your computers stays on the local
 network. For updates RoamKey uses the internet:
 
-- Looking for a new version asks `github.com` and `roamkey.ai` for one small file. The
-  request says "RoamKey" and nothing about you: no computer name, no version, no
-  identifier. Like any web server, both see the network address the request comes from.
+- Looking for a new version asks `github.com`, `gitee.com` and `roamkey.ai` for one small
+  file, all at once, and uses the first valid answer. The request says "RoamKey" and
+  nothing about you: no computer name, no version, no identifier. Like any web server,
+  each sees the network address the request comes from.
 - Clicking the update downloads the installer from an address named in that file: GitHub
-  or `gitee.com`, whichever is faster. Other download sites may be added.
-- The proxy set in the system is used, if there is one.
+  or `gitee.com`. RoamKey measures which is faster and changes to the other one if it
+  stops answering. Other download sites may be added.
+
+You do not choose between GitHub and Gitee; one of them being reachable is enough. Up to
+version 0.19.5, looking for a new version did not ask Gitee, so a computer that cannot
+reach GitHub needs the next version installed by hand once.
+
+The proxy set in the system is used, if there is one.
 
 Turn the daily check off with **Check for new versions automatically** in Settings, or
 with `update_check = false` in `config.toml`. **Check Now** still works.

@@ -55,7 +55,7 @@ update-needs-permission-here = Sudah diperbarui, tetapi keyboard dan mouse belum
 
 ## Why something did not work
 
-update-error-no-info = GitHub dan roamkey.ai tidak menjawab. Periksa koneksi internet
+update-error-no-info = GitHub, Gitee, dan roamkey.ai tidak menjawab. Periksa koneksi internet
 update-error-bad-info = Informasi versi baru yang diterima tidak dapat dipercaya, jadi tidak dipakai. Coba lagi nanti
 update-error-not-offered = Versi ini sudah ditarik dan tidak dapat dipasang lagi
 update-error-download = Unduhan tidak selesai. Periksa koneksi internet
@@ -89,7 +89,7 @@ update-dismiss = Mengerti
 ## Settings window, "About" group
 
 update-auto-title = Periksa versi baru secara otomatis
-update-auto-hint = Mengunjungi GitHub dan roamkey.ai sekali sehari. Tidak ada informasi tentang Anda yang dikirim.
+update-auto-hint = Mengunjungi GitHub, Gitee, dan roamkey.ai sekali sehari. Tidak ada informasi tentang Anda yang dikirim.
 update-check-title = Versi baru
 update-check-button = Periksa sekarang
 update-view = Lihat

@@ -139,6 +139,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         self.api("DELETE", url, dict(urllib.parse.parse_qsl(url.query)))
 
+    def do_PUT(self):
+        self.do_POST()
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         kind = self.headers["Content-Type"]
@@ -150,7 +153,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             fields["access_token"] = fields["access_token"][1].decode()
         else:
             fields = dict(urllib.parse.parse_qsl(body.decode()))
-        self.api("POST", urllib.parse.urlparse(self.path), fields)
+        self.api(self.command, urllib.parse.urlparse(self.path), fields)
 
     def api(self, method, url, fields):
         gitee, token = self.server.gitee, fields.get("access_token")
@@ -164,6 +167,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.answer(404, b'{"message":"Not Found Project"}')
         if url.path == "/api/repos/example/mirror":
             return reply({"full_name": "example/mirror"})
+        if url.path == "/api/repos/example/mirror/branches":
+            return reply(page([{"name": name} for name in self.server.gitee_branches]))
+        if url.path == f"/api/repos/example/mirror/contents/{FEED}":
+            return self.contents(method, fields, reply)
         if url.path == "/api/repos/example/mirror/tags":
             return reply(page([{"name": tag} for tag in self.server.gitee_tags]))
         path = url.path[len("/api/repos/example/mirror/releases"):]
@@ -189,6 +196,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         (folder / name).write_bytes(content)
         files.append({"id": sum(len(files) for _, files in gitee.values()) + 100, "name": name, "size": len(content)})
         reply(files[-1], 201)
+
+
+    def contents(self, method, fields, reply):
+        """One file on a branch, with the answers Gitee gave when it was tried."""
+        path = self.server.root / "gitee" / FEED
+        content = path.read_bytes() if path.exists() else None
+        sha = hashlib.sha1(content or b"").hexdigest()
+        if method == "GET":
+            assert fields["ref"] == "update-info", fields
+            return reply([] if content is None else {"sha": sha, "content": base64.b64encode(content).decode()})
+        assert fields["branch"] == "update-info" and fields["message"], fields
+        if self.server.faults.get("contents"):
+            return self.answer(500, b"no")
+        if method == "PUT" and fields["sha"] != sha:
+            return self.answer(400, b'{"message":"Blob SHA does not match"}')
+        assert (method == "POST") == (content is None), method
+        path.write_bytes(base64.b64decode(fields["content"], validate=True))
+        reply({"content": {}, "commit": {}}, 201 if method == "POST" else 200)
 
 
 class ReleaseUpdateTest(unittest.TestCase):
@@ -217,6 +242,7 @@ class ReleaseUpdateTest(unittest.TestCase):
         self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
         self.server.root, self.server.faults, self.server.requests = self.root, {}, []
         self.server.gitee, self.server.gitee_tags, self.server.api_calls = {}, [], []
+        self.server.gitee_branches = ["main", "update-info"]
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -253,12 +279,17 @@ class ReleaseUpdateTest(unittest.TestCase):
 
     def write_channels(self, **gitee):
         """The real file, with addresses on this computer, and Gitee only when a test wants it."""
+        on = gitee.get("enabled", False)
         content = json.loads(CHANNELS.read_text())
         content["channels"][0].update(repo="example/roamkey", url=self.address + "/github/v{version}/{file}")
         content["channels"][1].update({"api": self.address + "/api", "url": self.address + "/gitee/v{version}/{file}",
                                        "enabled": False, "repo": "", **gitee})
         content["feed"][0].update(repo="example/roamkey", url=f"{self.address}/github/update-feed/{FEED}")
-        content["feed"][1]["url"] = f"{self.address}/site/{FEED}"
+        content["feed"][1].update(api=self.address + "/api", url=f"{self.address}/gitee/{FEED}",
+                                  repo=gitee.get("repo", ""))
+        content["feed"][2]["url"] = f"{self.address}/site/{FEED}"
+        if not on:
+            del content["feed"][1]
         (self.root / "channels.json").write_text(json.dumps(content))
         return content
 
@@ -301,7 +332,7 @@ class ReleaseUpdateTest(unittest.TestCase):
     # --- looking at the result ---
 
     def place(self, name):
-        return self.root / ("site" if name == "site" else "github/update-feed") / FEED
+        return self.root / {"github": "github/update-feed"}.get(name, name) / FEED
 
     def feed(self, name="site"):
         path = self.place(name)
@@ -324,7 +355,9 @@ class ReleaseUpdateTest(unittest.TestCase):
                 for path in (self.root / folder).rglob("*") if path.is_file()}
 
     def assert_same_feed(self, sequence):
-        self.assertEqual(self.place("site").read_bytes(), self.place("github").read_bytes())
+        for place in json.loads((self.root / "channels.json").read_text())["feed"]:
+            name = "site" if place["name"] == "roamkey.ai" else place["name"]
+            self.assertEqual(self.place(name).read_bytes(), self.place("github").read_bytes(), name)
         self.assertEqual(self.feed()["sequence"], sequence)
 
     # --- publishing ---
@@ -445,7 +478,7 @@ class ReleaseUpdateTest(unittest.TestCase):
         self.assertIn("without https", self.publish("1.0.0", "--first", ok=False))
         self.assertIsNone(self.feed())
 
-    # --- between the two places ---
+    # --- between the places ---
 
     def test_website_fails_before_anything_changed(self):
         self.publish("1.0.0", "--first")
@@ -466,6 +499,42 @@ class ReleaseUpdateTest(unittest.TestCase):
         flag.unlink()
         self.assertIn("missing at github", self.publish("1.1.0"))
         self.assert_same_feed(2)
+
+    def test_gitee_gets_the_update_information_too(self):
+        self.publish("1.0.0", "--first")
+        self.enable_gitee()
+        self.server.gitee_branches.remove("update-info")
+        self.assertIn("no branch update-info on Gitee", self.publish("1.0.0", ok=False))
+        self.assertIn("nothing there", self.run_script("verify", ok=False))
+        self.server.gitee_branches.append("update-info")
+        self.publish("1.0.0")
+        self.publish("1.1.0")
+        self.assert_same_feed(3)
+        self.assertEqual(self.offered("gitee"), ["1.1.0", "1.0.0"])
+
+        # Gitee fails before GitHub changes; continuing brings all to the same state.
+        self.server.faults["contents"] = True
+        output = self.publish("1.2.0", ok=False)
+        self.assertIn("Gitee refused PUT", output)
+        self.assertNotIn(TOKEN, output)
+        self.assertEqual((self.feed("github")["sequence"], self.feed("gitee")["sequence"]), (3, 3))
+        self.server.faults.clear()
+        self.publish("1.2.0")
+        self.assert_same_feed(4)
+
+        # Gitee shows a replaced file only after a while.
+        old = self.place("gitee").read_bytes()
+        late = lambda answers: lambda body: answers.pop() if answers else body
+        self.server.faults[f"/gitee/{FEED}"] = late([old, old])
+        self.withdraw("1.2.0", "--wait", "10")
+        self.assert_same_feed(5)
+        self.server.faults[f"/gitee/{FEED}"] = late([old, old])
+        writes = lambda: sum(method == "PUT" for method, _ in self.server.api_calls)
+        before = writes()
+        self.assertIn("missing at gitee", self.withdraw("1.2.0", "--wait", "10"))
+        self.assertEqual(writes(), before, "what is there is not written again")
+        self.assertEqual(self.offered("gitee"), ["1.1.0", "1.0.0"])
+        self.run_script("verify")
 
     def test_a_cache_that_keeps_the_old_file(self):
         self.publish("1.0.0", "--first")
@@ -754,7 +823,7 @@ class ReleaseUpdateTest(unittest.TestCase):
         self.publish("1.1.0")
         changes = self.changes()
         output = self.run_script("verify")
-        self.assertEqual((output.count("ok   "), output.count("BAD")), (2 + 8, 0))
+        self.assertEqual((output.count("ok   "), output.count("BAD")), (3 + 8, 0))
         path = f"/gitee/v1.0.0/{WINDOWS.format('1.0.0')}"
         self.server.faults[path] = lambda body: body.upper()
         old = self.place("github").read_bytes()

@@ -27,6 +27,14 @@
       "url": "https://github.com/{repo}/releases/download/update-feed/roamkey-update.json"
     },
     {
+      "name": "gitee",
+      "type": "gitee",
+      "repo": "xanto-ai/roamkey",
+      "branch": "update-info",
+      "api": "https://gitee.com/api/v5",
+      "url": "https://gitee.com/{repo}/raw/update-info/roamkey-update.json"
+    },
+    {
       "name": "roamkey.ai",
       "type": "command",
       "command": "RELEASE_SITE_FEED_COMMAND",

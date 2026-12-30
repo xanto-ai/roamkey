@@ -175,7 +175,7 @@ update-needs-permission-here = Updated, but the keyboard and mouse don't work ye
 ## settings. These are about any computer, so do not write "this computer".
 
 # Neither website could be reached.
-update-error-no-info = No answer from GitHub or roamkey.ai. Check the internet connection
+update-error-no-info = No answer from GitHub, Gitee or roamkey.ai. Check the internet connection
 
 # Shown when what came back is not from the makers of RoamKey or makes no sense.
 update-error-bad-info = What came back about new versions can't be trusted, so it wasn't used. Try again later
@@ -273,8 +273,8 @@ update-dismiss = Got It
 # Title of a switch.
 update-auto-title = Check for new versions automatically
 
-# Line under update-auto-title. GitHub and roamkey.ai are websites.
-update-auto-hint = Visits GitHub and roamkey.ai once a day. Nothing about you is sent.
+# Line under update-auto-title. GitHub, Gitee and roamkey.ai are websites.
+update-auto-hint = Visits GitHub, Gitee and roamkey.ai once a day. Nothing about you is sent.
 
 # Title of the row with the result of the last check and the button update-check-button.
 update-check-title = New Version

@@ -55,7 +55,7 @@ update-needs-permission-here = Đã cập nhật, nhưng bàn phím và chuột 
 
 ## Why something did not work
 
-update-error-no-info = GitHub và roamkey.ai đều không phản hồi. Hãy kiểm tra kết nối internet
+update-error-no-info = GitHub, Gitee và roamkey.ai đều không phản hồi. Hãy kiểm tra kết nối internet
 update-error-bad-info = Thông tin nhận được về phiên bản mới không đáng tin cậy nên không được sử dụng. Hãy thử lại sau
 update-error-not-offered = Phiên bản này đã bị thu hồi và không cài đặt được nữa
 update-error-download = Chưa tải xuống xong. Hãy kiểm tra kết nối internet
@@ -89,7 +89,7 @@ update-dismiss = Đã hiểu
 ## Settings window, "About" group
 
 update-auto-title = Tự động kiểm tra phiên bản mới
-update-auto-hint = Truy cập GitHub và roamkey.ai mỗi ngày một lần. Không gửi thông tin nào về bạn.
+update-auto-hint = Truy cập GitHub, Gitee và roamkey.ai mỗi ngày một lần. Không gửi thông tin nào về bạn.
 update-check-title = Phiên bản mới
 update-check-button = Kiểm tra ngay
 update-view = Xem

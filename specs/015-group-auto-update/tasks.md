@@ -143,7 +143,7 @@
 - [ ] V29 US6-1 试速后选较快的下载点。状态（2026-12-25）：部分通过，对假服务器通过，两个真实地址都能下载；还差国内直连
 - [ ] V30 US6-2 中断后换另一个继续。状态（2026-12-25）：部分通过，下载中途断开对假服务器通过；真实地址只试过其中一个一开始就不可用
 - [ ] V31 US6-3 GitHub 打不开时用 roamkey.ai。状态（2026-12-25）：部分通过，对假服务器通过；还差真实屏蔽 GitHub
-- [x] V32 US6-4 每天检查时不访问 Gitee。状态（2026-12-25）：通过
+- [x] V32 US6-4 每天检查时不访问 Gitee。状态（2026-12-25）：通过；2026-12-30 需求改了，由 V42 代替
 - [ ] V33 SC-002 倒数结束到恢复可用的耗时实测。状态（2026-12-25）：部分通过，同一台 Mac 上 13.4 至 21.0 秒；还差两台真实电脑和 Windows
 - [ ] V34 SC-007 与 FR-034：18 种语言齐全，说明文档一致。状态（2026-12-25）：部分通过，18 种语言和仓库内文档通过；还差官网文案，按需求随新版一起改
 - [x] V35 质量门：`cargo fmt`、`cargo clippy --workspace --all-targets --all-features`、`cargo test --workspace`。状态（2026-12-25）：通过
@@ -161,6 +161,15 @@
 - [x] V39 FR-032 清理只删旧版的安装包，读不到新版信息时不删。状态（2026-12-25）：通过，在临时的私有仓库里真实删除过
 - [x] V40 漫键的下载代码能从真实 Gitee 下载。状态（2026-12-25）：通过，不含国内直连
 - [x] V41 没有参与开发的子代理只读复核。状态（2026-12-25）：已完成，结论见 `acceptance.md` 第 8 节末尾
+
+## 阶段 9：检查新版也按网络选 GitHub 或 Gitee（2026-12-30）
+
+- [x] T088 [US6] 检查新版时也问 Gitee，并补测试 `roamkey/src/update/keys.rs`、`roamkey/src/update/fetch.rs`
+- [x] T089 [US5] 发布和撤下时也替换 Gitee 上的新版信息，并补测试 `scripts/release-update.py`、`scripts/packaging/update-channels.json`、`scripts/test-release-update.py`
+- [x] T090 [US6] 界面里写明会访问 Gitee，18 种语言 `roamkey-i18n/locales/*/update.ftl`、`roamkey-i18n/src/checks.rs`、`roamkey-gtk/examples/ui_selftest.rs`
+- [x] T091 [US6] 说明文档 `docs/GUIDE.md`、`DOC.md`、`RELEASING.md`、`roamkey/CHANGELOG.md`
+- [x] V42 US6-3、US6-4 只有一个网站能访问时也能查到并下载。状态（2026-12-30）：通过，对假服务器屏蔽任意一个，对真实网站逐个单独试；没有在真的屏蔽了 GitHub 的网络里装过
+- [x] V43 US5-1 新版信息发布到真实的 Gitee 并读回核对。状态（2026-12-30）：通过，内容是已发布的第 3 号
 
 ## 依赖与顺序
 

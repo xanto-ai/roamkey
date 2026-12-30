@@ -68,7 +68,7 @@ update-needs-permission = Aktualisiert, aber Tastatur und Maus funktionieren noc
 update-needs-permission-here = Aktualisiert, aber Tastatur und Maus funktionieren noch nicht. Folgen Sie den Schritten, die RoamKey anzeigt, um den Zugriff wieder zu erlauben
 
 ## Why something did not work
-update-error-no-info = Keine Antwort von GitHub oder roamkey.ai. Prüfen Sie die Internetverbindung
+update-error-no-info = Keine Antwort von GitHub, Gitee oder roamkey.ai. Prüfen Sie die Internetverbindung
 update-error-bad-info = Die Angaben zu neuen Versionen sind nicht vertrauenswürdig und wurden nicht verwendet. Versuchen Sie es später erneut
 update-error-not-offered = Diese Version wurde zurückgezogen und kann nicht mehr installiert werden
 update-error-download = Der Download wurde nicht abgeschlossen. Prüfen Sie die Internetverbindung
@@ -100,7 +100,7 @@ update-dismiss = Verstanden
 
 ## Settings window, "About" group
 update-auto-title = Automatisch nach neuen Versionen suchen
-update-auto-hint = Ruft einmal am Tag GitHub und roamkey.ai auf. Über Sie wird dabei nichts gesendet.
+update-auto-hint = Ruft einmal am Tag GitHub, Gitee und roamkey.ai auf. Über Sie wird dabei nichts gesendet.
 update-check-title = Neue Version
 update-check-button = Jetzt suchen
 update-view = Anzeigen

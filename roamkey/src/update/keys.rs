@@ -13,9 +13,12 @@ const RELEASE_KEYS: &[&str] = &[
     "99746304503c41084a7098aa3fb59e9aefcf51109beeb9b1e7dc9c667878ec77", // in reserve
 ];
 
-/// The same information in two places (U06).
+/// The same information in several places (U06). All are asked at once and the
+/// first genuine answer counts, so whichever of GitHub and Gitee the network
+/// reaches best is used, and one that is blocked does not matter.
 const SOURCES: &[&str] = &[
     "https://github.com/xanto-ai/roamkey/releases/download/update-feed/roamkey-update.json",
+    "https://gitee.com/xanto-ai/roamkey/raw/update-info/roamkey-update.json",
     "https://roamkey.ai/update/roamkey-update.json",
 ];
 

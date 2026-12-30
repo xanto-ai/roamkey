@@ -1036,7 +1036,7 @@ The code is in `roamkey/src/update/`; the service only forwards to `Updater`.
 | Part | What it does |
 |---|---|
 | `feed.rs`, `keys.rs` | The signed information about new versions: Ed25519, two release keys built in (one kept offline), a sequence number that only goes up |
-| `fetch.rs` | Asks GitHub and roamkey.ai at once; downloads from the fastest address, resumes and changes to another one when it stalls; checks size and SHA-256 |
+| `fetch.rs` | Asks GitHub, Gitee and roamkey.ai at once and takes the first genuine answer; downloads from the fastest address, resumes and changes to another one when it stalls; checks size and SHA-256 |
 | `store.rs` | `update/state.json` and `update/run.json` next to `config.toml` |
 | `install.rs`, `install/` | Checks the publisher, swaps the installed copies, goes back if the new one does not start; `update/install.json` is the journal |
 | `local.rs` | This computer taking part in an update |
