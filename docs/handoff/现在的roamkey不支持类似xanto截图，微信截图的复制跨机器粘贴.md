@@ -1,13 +1,13 @@
 <!-- xanto-handoff:begin task=449b3d87-dbda-4107-a11c-7cd8e32a328c -->
 # 交接说明：修复 RoamKey 跨机器截图复制粘贴
 
-- 更新时间：2026-12-29 22:09
+- 更新时间：2026-12-30 01:14
 - 涉及的仓库与分支：roamkey（fix/macos-stale-modifiers-double-click）
-- 尚未说明的改动：19 项
+- 尚未说明的改动：21 项
 - 改动记录：完整
 - 文件名沿用任务最初的名称，与上面的任务名称不同
 
-## 尚未说明的改动（19 项）
+## 尚未说明的改动（21 项）
 
 以下改动在正文里还没有提到：写明它们，或列为「无需动作」并写明理由。
 
@@ -28,6 +28,8 @@
 - 外部环境：$O 上的 `suconnect@192.168.5.8`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `xanto@192.168.5.28`
+- 外部环境：$O 上的 `suconnect@192.168.5.8`
 - 外部环境：$O 上的 `xanto@192.168.5.28`
 - 外部环境：$O 上的 `suconnect@192.168.5.8`
 <!-- xanto-handoff:end -->
@@ -54,6 +56,8 @@
 - 永久修复：后台进程在启动它的界面程序消失后自行结束；RoamKey 启动时先结束遗留的后台进程；放置鼠标返回上述错误时后台进程退出，由界面程序重新启动。
 - Mac mini 的第二个原因：UU远程 在真实显示器（坐标 0–960）右侧加了一块虚拟屏幕（960–2880），从右侧进入的鼠标落在虚拟屏幕上，点击有效但看不见。修复：有真实显示器时，RoamKey 忽略系统标为虚拟的屏幕；没有真实显示器，或虚拟屏幕与真实显示器镜像时照常使用。
 
+- 2026-12-30 按用户要求，软件升级改为按网络情况选择 GitHub 或 Gitee。原来只有下载安装包会自动选较快的一个，检查新版不问 Gitee，打不开 GitHub 的电脑不知道有新版。现在两边同时问，先回答的算数，任意一个能访问就能完成升级。代码已完成并推送，**还没有随任何版本发布**；0.19.5 及更早的版本没有这个能力。
+
 ## 改动范围
 
 - 仓库 `/Volumes/Data/workspace/tool/roamkey`，分支 `fix/macos-stale-modifiers-double-click`，已推送到 GitHub 和 Gitee 的 `xanto-ai/roamkey` 同名分支（Gitee 用本机 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `GITEE_TOKEN` 推送，未写入仓库或钥匙串）：
@@ -65,10 +69,12 @@
   - `29e81988f196b7c657ebf282298fc4f8962744f5`：Mac mini 第一个原因的修复，已随 0.19.5 发布，涉及 `roamkey/src/macos_session.rs`（新增）、`roamkey/src/main.rs`、`roamkey/src/lib.rs`、`roamkey/src/emulation.rs`、`input-emulation/src/error.rs`、`input-emulation/src/macos.rs`、`roamkey/CHANGELOG.md`。
   - 提交标题为「macOS 上忽略看不见的虚拟屏幕」：第二个原因的修复，已随 0.19.5 发布，涉及 `input-event/src/macos_display.rs`（新增）、`input-event/src/lib.rs`、`input-event/Cargo.toml`（新增依赖 `core-foundation`、`core-graphics`、`libc`，工作区原本已在使用，无需动作）、`Cargo.lock`、`input-capture/src/macos.rs`、`input-emulation/src/macos.rs`。
   - `c116bbaf4de69b7a807bccea247f8cc825199598`：0.19.5 的打包和发布提交，只改版本号、下载地址和更新日志。
+  - `2ff62dc1fe0f84d034e645c66b67db8d84f95e63`：检查新版也问 Gitee，尚未发布。涉及 `roamkey/src/update/keys.rs`、`roamkey/src/update/fetch.rs`（仅测试）、`scripts/release-update.py`、`scripts/test-release-update.py`、`scripts/packaging/update-channels.json`、18 种语言的 `roamkey-i18n/locales/*/update.ftl`、`docs/GUIDE.md`、`RELEASING.md`、`DOC.md`、`roamkey/CHANGELOG.md`、`specs/015-group-auto-update/`。
   - 推送时一并带上了官网自动发文提交 `7d5793b7`，它不是本任务的改动。
 - 外部环境：
   - Jenkins 新建任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.5/`，由 0.19.4 的任务复制，只改版本号；流水线与仓库 `ci/jenkins/Jenkinsfile.roamkey-release` 一致（已核对，由 AI 说明，平台未核对）。第 1 次构建成功。
   - GitHub、Gitee 新建标签和发布 `v0.19.5`，GitHub 的更新信息改为编号 3。
+  - Gitee `xanto-ai/roamkey` 新建分支 `update-info`，只放更新信息 `roamkey-update.json` 和一份说明，不含源代码。内容与 GitHub 上的编号 3 相同。地址写在程序里，不要删除这个分支。
   - Mac mini（`xanto@192.168.5.28`，用户授权登录）：结束了旧后台进程 35003 并重新打开 RoamKey，日志备份在该机 `~/roamkey-diag-20261229/`。已从 0.19.4 升级到 0.19.5，旧版应用备份为 `~/roamkey-diag-20261229/RoamKey-0.19.4.app.bak`（无记录依据）。UU远程 的虚拟屏幕曾临时设为镜像，现已恢复为扩展显示。Mac Studio（`suconnect@192.168.5.8`）读取了日志和状态，并触发了「全部升级」。由 AI 说明，平台未核对。
   - Jenkins 任务 `https://jk.suconnect.com/job/xanto-packaging/job/roamkey-packaging-0.19.4/`：触发了第 8 至 12 次构建，并替换了任务内的流水线脚本。
   - GitHub `xanto-ai/roamkey`：新建标签和发布 `v0.19.4`，替换预发布 `update-feed` 里的更新信息 `roamkey-update.json`。
@@ -81,10 +87,13 @@
 2. Apple 凭据无需更换。之前说明里「必须更新 `xanto-apple-password`」不成立：2026-12-29 用 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_PASSWORD` 查询公证记录成功。
 3. 更换曾在对话里明文发送的 Gitee 账号密码，以及 Gitee、GitHub 的 OAuth 应用密钥：在两个网站各自的账号设置和应用设置里操作。本次发布没有使用它们；不更换则看得到对话记录的人可以使用。
 4. 更新签名的备用私钥在 MacBook Pro 的 `/tmp/roamkey-reserve-0.19.3.key`，系统可能清理该目录。请复制到离线 U 盘后删除原文件；它与主密钥同时丢失时，已安装的 RoamKey 将无法再自动更新。
+5. 决定是否发布 0.19.6，让「按网络选择 GitHub 或 Gitee」到达用户。发布需要先在 Windows 打包节点登录 SimplySign。不发布则打不开 GitHub 的电脑仍收不到升级提示；这类电脑第一次要手动安装 0.19.6。
 
 配置项：
 
-- `Cargo.toml` 的 `workspace.package.version`，以及 `workspace.dependencies` 下 `input-event`、`input-capture`、`input-emulation`、`roamkey-proto`、`roamkey-i18n`、`roamkey-ipc`、`roamkey-cli`、`roamkey-gtk` 的 `version`：无需动作，发版时统一从 0.19.3 改为 0.19.4，随代码生效，不分环境，不是密钥。
+- `scripts/packaging/update-channels.json` 的 `feed` 新增一项 `gitee`（键 `name`、`type`、`repo`、`branch`、`api`、`url`）：无需动作。含义是更新信息在 Gitee 的位置，值为仓库 `xanto-ai/roamkey`、分支 `update-info`；不分环境，不是密钥；`url` 必须与 `roamkey/src/update/keys.rs` 里的地址一致，缺失时发布不会更新 Gitee 上的那一份，测试会报错。
+- `RELEASE_GITEE_TOKEN`（环境变量，`scripts/release-update.py` 读取）：是密钥。以前只在启用 Gitee 下载点时需要，现在 `publish` 和 `withdraw` 都必须有。值取自 `/Users/liuhonglei/workspace/ai/xanto-ai/.env` 的 `GITEE_TOKEN`；缺失时脚本在改动任何内容之前停下。
+- `Cargo.toml` 的 `workspace.package.version`，以及 `workspace.dependencies` 下 `input-event`、`input-capture`、`input-emulation`、`roamkey-proto`、`roamkey-i18n`、`roamkey-ipc`、`roamkey-cli`、`roamkey-gtk` 的 `version`：无需动作，发版时统一修改，先后为 0.19.4、0.19.5，随代码生效，不分环境，不是密钥。
 - `SIGN_RETRY_DELAY`（环境变量，`scripts/package-macos.sh` 读取）：无需动作，签名重试的基础等待秒数，默认 5，缺失时用默认值，不是密钥，只在测试时改小。
 - `NOTARY_RETRY_DELAY`（环境变量，`scripts/package-macos.sh` 读取）：无需动作，公证和装订重试的基础等待秒数，默认 15，缺失时用默认值，不是密钥，只在测试时改小。
 - Jenkins 任务 `roamkey-packaging-0.19.4` 的流水线脚本（直接在服务器上修改）：无需动作。
@@ -111,9 +120,10 @@
 
 ## 怎么退回去
 
-- 停止向用户推送 0.19.5：`scripts/release-update.py withdraw --version 0.19.5`，运行时用 `--channels-file` 指定只含 GitHub 更新信息的渠道文件（未验证）。已升级的电脑不会降级，0.19.5 这个版本号也不能再次发布，这一点不可恢复。
+- 停止向用户推送 0.19.5：`scripts/release-update.py withdraw --version 0.19.5`，运行时用 `--channels-file` 指定去掉 roamkey.ai 一项、保留 GitHub 和 Gitee 的渠道文件（未验证）。已升级的电脑不会降级，0.19.5 这个版本号也不能再次发布，这一点不可恢复。
 - 设备：重新安装 `https://github.com/xanto-ai/roamkey/releases/tag/v0.19.4`。协议没有变，新旧版本可以混用，设置和授权保留。
-- 源码：对 `6bb8e930`、`f803a57b`、`0c468489`、`edb99a7e` 分别执行 `git revert`。
+- 源码：对 `6bb8e930`、`f803a57b`、`0c468489`、`edb99a7e`、`29e81988`、`ce38de92`、`2ff62dc1` 中要撤销的提交按从新到旧执行 `git revert`（未验证）。
+- 撤销 `2ff62dc1` 时，Gitee 的 `update-info` 分支可以留着：已发布的版本都不读它。发布 0.19.6 之后就不能再删。
 
 ## 关键决定
 
@@ -122,6 +132,8 @@
 - 有真实显示器时忽略虚拟屏幕，没有做成设置项；保留 AirPlay 屏幕和镜像中的虚拟屏幕，避免丢掉看得见的画面。
 - 后台进程随界面程序结束，代价是界面程序意外崩溃时共享也会停止，重新打开即可恢复。
 - 0.19.5 先装到 Mac mini 验证，再公开发布。
+- Gitee 上的更新信息放在单独的分支里，没有用发布页附件：替换分支里的文件一步完成，附件要先删后传，中间会取不到。
+- 没有做「选择 GitHub 或 Gitee」的设置项，由程序自动判断；没有去掉 roamkey.ai，等用户决定是否启用。
 - 签名失败改为重试，没有去掉时间戳或公证。
 - 第 11 次构建虽然成功，但主程序没有签名，没有发布，改好流水线后用第 12 次构建发布。
 - 标签直接打在打包提交上，没有合并 `main`，与 0.19.3 的做法一致。因此每次发布后要单独更新 `main` 上的 README 下载地址。
@@ -136,12 +148,16 @@
 - 官网 `https://roamkey.ai/` 仍提供 0.19.2 的下载，没有更新。
 - Windows 上的 0.19.3 用户不会自动收到升级，只能手动安装。
 - Jenkins 仍没有自动发布步骤，本次由 AI 运行 `scripts/release-update.py` 发布；`specs/016-jenkins-release/spec.md` 里计划的这部分没有做。
-- 更新信息只在 GitHub，`https://roamkey.ai/update/roamkey-update.json` 不存在；访问不了 GitHub 的电脑收不到升级提示。
+- 按网络选择 GitHub 或 Gitee 已完成但未发布；在那之前，访问不了 GitHub 的电脑仍收不到升级提示。没有在真的屏蔽了 GitHub 的网络里从旧版升级过（未验证）。
+- Gitee 替换文件后，旧内容最多还会显示约一分钟。
+- `https://roamkey.ai/update/roamkey-update.json` 仍不存在，发布时要用去掉这一项的渠道文件。
 - macOS 重启后首次登录之前 RoamKey 还没启动，无法从主控输入密码，这不在修复范围内。
 - Mac Studio 每约 5 秒向 MacBook Pro 发起一次随即断开的文件传输连接（`tls handshake eof`），原因未查，与本问题无关。
 
 ## 证据
 
+- 2026-12-30 在 `2ff62dc1fe0f84d034e645c66b67db8d84f95e63` 的代码上：`cargo test -p roamkey-input-capture` 186 通过，`cargo test -p roamkey --lib` 1133 通过，`cargo test --workspace`、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 退出码均为 0；`scripts/test-release-update.py` 35 项通过。
+- 用漫键自己的代码逐个访问真实网站，相当于另一个打不开：GitHub 查到新版 7.8 秒、下载 41.5 秒；Gitee 查到新版 0.7 秒、下载 9.4 秒，两边的安装包都通过核对。连续读取 Gitee 25 次均成功，内容与 GitHub 逐字节相同。
 - 0.19.5：`cargo test --workspace`、严格 clippy、`cargo fmt --all -- --check`、`git diff --check` 通过；其中 `roamkey-input-capture` 186，`roamkey` 库 1132，1 个原有忽略项。
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo fmt --all -- --check`、`git diff --check` 通过。
 - 新增测试覆盖四条路径，对应关系见 `specs/018-unlock-entry-recovery/acceptance.md`。临时去掉修复后，4 个关键测试均失败，恢复后通过。
