@@ -92,8 +92,8 @@
     "question": "Which keyboard and mouse sharing programs work under Wayland?",
     "section": "compare",
     "evidence": "Google autocomplete on 2026-12-23 suggests \"deskflow wayland support\" and \"software kvm linux\"; Recurring complaint in public discussions and issue trackers of similar tools: Wayland support.",
-    "status": "pending",
-    "article": null
+    "status": "published",
+    "article": "compare/software-kvms-wayland"
   },
   {
     "id": "t012",
