@@ -4,7 +4,7 @@
 - 更新时间：2027-01-01
 - 仓库：`/Volumes/Data/workspace/tool/roamkey`
 - 分支：`fix/macos-stale-modifiers-double-click`
-- 本次提交：`92d8a4b`、`1dcb652`
+- 本次提交：`92d8a4b`、`1dcb652`、`8312e03`
 <!-- xanto-handoff:end -->
 
 ## 结论与背景
