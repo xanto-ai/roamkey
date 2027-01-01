@@ -54,7 +54,7 @@ RoamKey برنامجنا نحن. وهو نسخة معدّلة من Mousehop، ا
 
 يشرح دليل [مشاركة لوحة مفاتيح وماوس بين Mac وكمبيوتر Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) الخطوات، بما فيها الأذونات التي يطلبها macOS. وتجد المثبّتات في [صفحة التنزيل](/download/).
 
-[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>؛ ويوصف التشفير في الدليل، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>؛ ويوصف التشفير في الدليل، <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: مستودع Deskflow، ملف README، <https://github.com/deskflow/deskflow>.
 [^dconfig]: مستودع Deskflow، وثائق الإعدادات، <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: مستودع Lan Mouse، ملف README، <https://github.com/feschber/lan-mouse>.

@@ -50,7 +50,7 @@ RoamKey X11 पर इनपुट पा सकता है, लेकिन �
 
 इस तालिका का कोई प्रोग्राम दूसरे कंप्यूटर की स्क्रीन नहीं भेजता। वे नेटवर्क पर इनपुट साझा करते हैं, इसलिए हर कंप्यूटर का कंपोज़िटर और इनपुट-कैप्चर अनुमतियाँ अब भी तय करती हैं कि क्या काम करेगा। RoamKey के लिए हर कंप्यूटर पर वही सार्वजनिक वर्शन इंस्टॉल करें और [Linux गाइड](/guides/roamkey-on-linux/) से शुरू करें। [Mac और Windows तुलना](/compare/free-software-kvm-for-mac-and-windows/) अलग कंप्यूटर जोड़ी को कवर करती है।
 
-[^rk]: RoamKey की 0.19.2 वर्शन के लिए सार्वजनिक गाइड, OS सपोर्ट और सीमाएँ, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>।
+[^rk]: RoamKey की 0.19.2 वर्शन के लिए सार्वजनिक गाइड, OS सपोर्ट और सीमाएँ, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>।
 [^deskflow]: Deskflow README, Wayland FAQ और Linux ज़रूरतें, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>।
 [^lan]: Lan Mouse README, OS सपोर्ट और विस्तृत बैकएंड मैट्रिक्स, <https://github.com/feschber/lan-mouse#detailed-os-support>।
 [^input]: Input Leap v3.0.0 रिलीज़ नोट, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>।

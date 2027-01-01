@@ -141,7 +141,7 @@ The download pages, the version in the texts and the structured data come from `
 
 1. Edit `version`, `date`, `checksumsUrl` and, for both `macos` and `windows`, `url`, `file`, `size` (in bytes) and `sha256`.
 2. Build and run `check`. The check fails if a download link on any page is not one of the addresses in `release.json`, or if the structured data and `release.json` disagree about the version.
-3. Read the texts that describe what the public version can and cannot do, and bring them in line with the version just released. The site describes the released version, not the development branch. The places that depend on the version are the support table (`src/data/support.ts`), `home.support.note`, `facts.limits.*`, and the answers under `faq.items.*` (the clipboard size limit and the note about reconnecting after a change of network in `faq.items.sleep.a` were last checked for 0.19.2). Change `en.json` first, then the same keys in every other language file.
+3. Read the texts that describe what the public version can and cannot do, and bring them in line with the version just released. The site describes the released version, not the development branch. The places that depend on the version are the support table (`src/data/support.ts`), `home.support.note`, `facts.limits.*`, and the answers under `faq.items.*` (the clipboard size limit and the note about reconnecting after a change of network in `faq.items.sleep.a` were last checked for 0.19.5). Change `en.json` first, then the same keys in every other language file.
 
 ## Deploying, rolling back, and statistics
 

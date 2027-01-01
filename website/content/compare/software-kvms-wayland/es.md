@@ -50,7 +50,7 @@ La misma guía dice que el lienzo, el paso por varios ordenadores y las tarjetas
 
 Ningún programa de esta tabla transmite la pantalla del otro ordenador. Comparten entradas por red, así que el compositor y los permisos de captura de cada equipo siguen decidiendo el resultado. Para RoamKey, instala la misma versión pública en todos los ordenadores y empieza con la [guía de Linux](/guides/roamkey-on-linux/). La [comparación de Mac y Windows](/compare/free-software-kvm-for-mac-and-windows/) trata otra pareja de sistemas.
 
-[^rk]: RoamKey public guide for version 0.19.2, OS support and caveats, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: RoamKey public guide for version 0.19.2, OS support and caveats, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: Deskflow README, Wayland FAQ and Linux requirements, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: Lan Mouse README, OS support and detailed backend matrix, <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: Input Leap v3.0.0 release notes, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Tytuł tej strony o instalacji i aktualizacji obok logo RoamKey na ciemnym tle
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Uruchomienie nowszego instalatora zastępuje zainstalowaną wersję i najpierw z
 
 ## Linux
 
-RoamKey nie jest jeszcze spakowany w repozytoriach dystrybucji (Arch, Fedora, nixpkgs). Zbuduj go ze źródeł albo użyj Nix flake, opisanego w [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Kroki opisano w [Zbuduj RoamKey ze źródeł](/docs/building-from-source/).
+RoamKey nie jest jeszcze spakowany w repozytoriach dystrybucji (Arch, Fedora, nixpkgs). Zbuduj go ze źródeł albo użyj Nix flake, opisanego w [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Kroki opisano w [Zbuduj RoamKey ze źródeł](/docs/building-from-source/).
 
 Po zbudowaniu poniższe opcjonalne polecenia instalują program, ikonę aplikacji, wpis pulpitu i regułę dla firewalld. Reguła obejmuje tylko UDP; dla długich tekstów zezwól też samodzielnie na ten sam numer portu przez TCP.
 
@@ -119,7 +119,7 @@ Autoryzowany komputer liczy się jako komputer główny, do którego ten kompute
 
 Komputer główny aktywnie utrzymuje teraz połączenie z każdym włączonym połączeniem, także tymi dodanymi ręcznie. Wcześniej połączenie nawiązywano, gdy wskaźnik po raz pierwszy przeszedł na tamtą stronę. Dzięki temu każdy kafelek pokazuje dokładny stan połączony lub offline. Komputer, który nie jest komputerem głównym, zachowuje się jak dotąd.
 
-Powrót do starszej wersji jest możliwy. Starsza wersja ignoruje nowe klucze konfiguracji i czyta plik jak zwykle, ale gdy tylko zapisze konfigurację, je usuwa. Jeśli potem zaktualizujesz ponownie, rola jest ustalana na nowo z zawartości, a zapisane odciski przy połączeniach są poznawane od nowa. Klucze opisano w [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Powrót do starszej wersji jest możliwy. Starsza wersja ignoruje nowe klucze konfiguracji i czyta plik jak zwykle, ale gdy tylko zapisze konfigurację, je usuwa. Jeśli potem zaktualizujesz ponownie, rola jest ustalana na nowo z zawartości, a zapisane odciski przy połączeniach są poznawane od nowa. Klucze opisano w [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Z wersji bez planszy układu
 

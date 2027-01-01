@@ -59,7 +59,7 @@ RoamKey non si adatta a ogni scrivania, ed è meglio saperlo prima di installarl
 
 [Supporto dei sistemi operativi](/docs/os-support/) ha l’elenco completo. Se l’idea stessa ti è nuova, parti da [Cos’è un KVM software?](/guides/what-is-a-software-kvm/). Per provare RoamKey, vai alla [pagina di download](/download/).
 
-[^rk]: README di RoamKey per la versione 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; la data di rilascio è nella pagina del rilascio, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
+[^rk]: README di RoamKey per la versione 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; la data di rilascio è nella pagina del rilascio, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Sito web di Synergy, pagina di acquisto, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Sito web di Synergy, funzioni per prodotto e livello, <https://symless.com/synergy/features>.
 [^sdownload]: Sito web di Synergy, pagina di download, <https://symless.com/synergy/download>.

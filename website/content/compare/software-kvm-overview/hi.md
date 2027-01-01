@@ -59,7 +59,7 @@ RoamKey हर डेस्क पर फ़िट नहीं बैठता,
 
 [OS सपोर्ट](/docs/os-support/) में पूरी सूची है। अगर यह विचार ही आपके लिए नया है, तो [सॉफ़्टवेयर KVM क्या है?](/guides/what-is-a-software-kvm/) से शुरू करें। RoamKey आज़माने के लिए [डाउनलोड पन्ने](/download/) पर जाएँ।
 
-[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; रिलीज़ की तारीख़ रिलीज़ पेज पर है, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>।
+[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; रिलीज़ की तारीख़ रिलीज़ पेज पर है, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>।
 [^spurchase]: Synergy वेबसाइट, ख़रीद पेज, <https://symless.com/synergy/purchase>।
 [^sfeatures]: Synergy वेबसाइट, प्रोडक्ट और टियर के हिसाब से फ़ीचर, <https://symless.com/synergy/features>।
 [^sdownload]: Synergy वेबसाइट, डाउनलोड पेज, <https://symless.com/synergy/download>।

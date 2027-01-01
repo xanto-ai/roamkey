@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Der Titel dieser Anleitung neben dem RoamKey-Logo
 topic: t003
-product: 0.19.2
+product: 0.19.5
 related: [docs/getting-started, guides/computers-cannot-connect, guides/copy-and-paste-between-computers]
 ---
 

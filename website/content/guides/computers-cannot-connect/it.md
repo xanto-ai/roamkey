@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa guida accanto al logo di RoamKey
 topic: t002
-product: 0.19.2
+product: 0.19.5
 related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 ---
 

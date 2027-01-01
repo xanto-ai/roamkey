@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: O título desta página sobre instalar e atualizar, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Executar um instalador mais novo substitui a versão instalada e fecha o RoamKey
 
 ## Linux
 
-O RoamKey ainda não está empacotado nos repositórios das distribuições (Arch, Fedora, nixpkgs). Compile-o a partir do código-fonte ou use o flake do Nix, descrito no [README do flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Os passos estão em [Compilar o RoamKey a partir do código-fonte](/docs/building-from-source/).
+O RoamKey ainda não está empacotado nos repositórios das distribuições (Arch, Fedora, nixpkgs). Compile-o a partir do código-fonte ou use o flake do Nix, descrito no [README do flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Os passos estão em [Compilar o RoamKey a partir do código-fonte](/docs/building-from-source/).
 
 Depois de compilar, os comandos opcionais abaixo instalam o programa, o ícone do app, a entrada de desktop e uma regra para o firewalld. A regra cobre apenas UDP; para textos longos, libere você mesmo também o mesmo número de porta em TCP.
 
@@ -119,7 +119,7 @@ Um computador autorizado conta como um computador principal ao qual este computa
 
 Um computador principal agora mantém ativamente uma conexão com cada conexão ativada, inclusive as que você adicionou à mão. Antes, a conexão era feita quando o cursor ia pela primeira vez para aquele lado. Por isso cada bloco mostra um estado de conectado ou off-line preciso. Um computador que não é o principal se comporta como antes.
 
-É possível voltar a uma versão mais antiga. A versão mais antiga ignora as novas chaves de configuração e lê o arquivo como de costume, mas, assim que salva a configuração, ela as descarta. Se você atualizar de novo depois, o papel é calculado outra vez a partir do conteúdo, e as impressões digitais registradas nas conexões são aprendidas de novo. As chaves estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+É possível voltar a uma versão mais antiga. A versão mais antiga ignora as novas chaves de configuração e lê o arquivo como de costume, mas, assim que salva a configuração, ela as descarta. Se você atualizar de novo depois, o papel é calculado outra vez a partir do conteúdo, e as impressões digitais registradas nas conexões são aprendidas de novo. As chaves estão descritas em [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### De uma versão sem a área de disposição
 

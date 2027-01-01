@@ -6,7 +6,7 @@ published: 2026-12-29
 updated: 2026-12-29
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t010
-product: 0.19.2
+product: 0.19.5
 related: [docs/clipboard-sync, guides/copy-and-paste-between-computers, guides/computers-cannot-connect]
 ---
 

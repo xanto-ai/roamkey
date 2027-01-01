@@ -57,7 +57,7 @@ RoamKey kan geen verbinding maken met lan-mouse, dus elke computer verandert teg
 
 RoamKey gebruikt een eigen poort, standaard 4252: UDP voor invoer en hetzelfde nummer via TCP voor bestanden en lange tekst. Controleer de firewallregel als je er met de hand een hebt gemaakt. [RoamKey op Linux](/guides/roamkey-on-linux/) behandelt Linux uitgebreider, en het [overzicht](/compare/software-kvm-overview/) heeft de andere programma’s.
 
-[^roamkey]: README van RoamKey voor versie 0.19.2, gedeelte "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
+[^roamkey]: README van RoamKey voor versie 0.19.2, gedeelte "Credits and license", <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>.
 [^lmreadme]: Repository van Lan Mouse, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Repository van Lan Mouse, licentiebestand, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Repository van Lan Mouse, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

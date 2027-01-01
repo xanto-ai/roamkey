@@ -54,7 +54,7 @@ RoamKey हमारा अपना प्रोग्राम है। य�
 
 [Mac और Windows PC के बीच कीबोर्ड और माउस साझा करना](/guides/share-keyboard-and-mouse-between-mac-and-windows/) पन्ना सारे कदम बताता है, उन अनुमतियों समेत जो macOS माँगता है। इंस्टॉलर [डाउनलोड पेज](/download/) पर हैं।
 
-[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; एन्क्रिप्शन का वर्णन गाइड में है, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>।
+[^rk]: संस्करण 0.19.2 के लिए RoamKey README, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; एन्क्रिप्शन का वर्णन गाइड में है, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>।
 [^dreadme]: Deskflow रिपॉज़िटरी, README, <https://github.com/deskflow/deskflow>।
 [^dconfig]: Deskflow रिपॉज़िटरी, कॉन्फ़िगरेशन दस्तावेज़, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>।
 [^lmreadme]: Lan Mouse रिपॉज़िटरी, README, <https://github.com/feschber/lan-mouse>।

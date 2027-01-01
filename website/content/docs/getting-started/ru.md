@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Заголовок страницы о первой настройке рядом с логотипом RoamKey на тёмном фоне
-product: 0.19.2
+product: 0.19.5
 order: 1
 guide: [getting-started, roles]
 related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control]

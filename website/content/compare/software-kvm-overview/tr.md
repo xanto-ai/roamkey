@@ -59,7 +59,7 @@ RoamKey her masaya uymaz ve bunu kurmadan önce bilmek daha iyidir.
 
 [Sistem desteği](/docs/os-support/) sayfasında tam liste vardır. Fikrin kendisi size yeniyse [Yazılım KVM nedir?](/guides/what-is-a-software-kvm/) yazısıyla başlayın. RoamKey’i denemek için [indirme sayfasına](/download/) gidin.
 
-[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
+[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; the release date is on the release page, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Synergy website, purchase page, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Synergy website, features by product and tier, <https://symless.com/synergy/features>.
 [^sdownload]: Synergy website, download page, <https://symless.com/synergy/download>.

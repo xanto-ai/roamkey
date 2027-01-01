@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: De titel van deze pagina over instellingen en taal, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.2
+product: 0.19.5
 order: 8
 guide: [settings, language]
 related: [docs/configuration, docs/clipboard-sync, docs/installation]

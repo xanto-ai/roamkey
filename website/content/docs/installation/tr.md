@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Kurulum ve yükseltmeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Daha yeni bir yükleyici çalıştırmak kurulu sürümün yerini alır ve önce
 
 ## Linux
 
-RoamKey henüz dağıtım depolarında (Arch, Fedora, nixpkgs) paketlenmedi. Kaynaktan derleyin ya da [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md) dosyasında anlatılan Nix flake’i kullanın. Adımlar [RoamKey’i kaynaktan derleyin](/docs/building-from-source/) sayfasındadır.
+RoamKey henüz dağıtım depolarında (Arch, Fedora, nixpkgs) paketlenmedi. Kaynaktan derleyin ya da [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md) dosyasında anlatılan Nix flake’i kullanın. Adımlar [RoamKey’i kaynaktan derleyin](/docs/building-from-source/) sayfasındadır.
 
 Derlemeden sonra aşağıdaki isteğe bağlı komutlar programı, uygulama simgesini, masaüstü girdisini ve firewalld için bir kuralı kurar. Kural yalnızca UDP’yi kapsar; uzun metin için aynı bağlantı noktası numarasına TCP üzerinden de kendiniz izin verin.
 
@@ -119,7 +119,7 @@ Yetkili bir bilgisayar, bu bilgisayarın zaten ait olduğu bir ana bilgisayar sa
 
 Bir ana bilgisayar artık, elle eklediğiniz bağlantılar dahil, etkin her bağlantıya etkin olarak bir bağlantı tutar. Önceden bağlantı, imleç o yana ilk kez geçtiğinde kurulurdu. Bu yüzden her kutucuk doğru bir bağlı veya çevrimdışı durumu gösterir. Ana bilgisayar olmayan bir bilgisayar eskisi gibi davranır.
 
-Eski bir sürüme dönmek mümkündür. Eski sürüm yeni yapılandırma anahtarlarını yok sayar ve dosyayı her zamanki gibi okur, ama yapılandırmayı kaydeder kaydetmez onları siler. Sonradan yeniden yükseltirseniz rol yeniden içerikten belirlenir ve bağlantılardaki kayıtlı parmak izleri yeniden öğrenilir. Anahtarlar [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) dosyasında anlatılır.
+Eski bir sürüme dönmek mümkündür. Eski sürüm yeni yapılandırma anahtarlarını yok sayar ve dosyayı her zamanki gibi okur, ama yapılandırmayı kaydeder kaydetmez onları siler. Sonradan yeniden yükseltirseniz rol yeniden içerikten belirlenir ve bağlantılardaki kayıtlı parmak izleri yeniden öğrenilir. Anahtarlar [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md) dosyasında anlatılır.
 
 ### Yerleşim tuvali olmayan bir sürümden
 

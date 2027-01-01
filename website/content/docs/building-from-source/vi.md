@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về việc dựng từ mã nguồn, cạnh logo RoamKey trên nền tối"
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ Ngoài ra, bạn có thể tự chọn các backend và giao diện bằng [carg
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-Danh sách các feature có sẵn nằm trong [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) của gói `roamkey`. Các backend được giải thích trong [RoamKey trên macOS, Windows và Linux](/docs/os-support/#capture-and-emulation-backends).
+Danh sách các feature có sẵn nằm trong [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml) của gói `roamkey`. Các backend được giải thích trong [RoamKey trên macOS, Windows và Linux](/docs/os-support/#capture-and-emulation-backends).
 
 ## Sau khi dựng xong
 

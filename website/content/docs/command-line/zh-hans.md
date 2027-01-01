@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇命令行说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ roamkey daemon
 
 ## Systemd 服务
 
-要让漫键随图形会话自动启动，请使用源码里的 [systemd 服务文件](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)。把文件复制到 `~/.config/systemd/user/`，然后启用服务：
+要让漫键随图形会话自动启动，请使用源码里的 [systemd 服务文件](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service)。把文件复制到 `~/.config/systemd/user/`，然后启用服务：
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

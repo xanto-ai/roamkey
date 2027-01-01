@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 명령줄을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Windows에서는 RoamKey가 방화벽 규칙을 스스로 추가합니다. [Roam
 
 ## Systemd 서비스
 
-그래픽 세션과 함께 RoamKey를 자동으로 시작하려면 소스에 있는 [systemd 서비스 파일](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)을 사용하세요. 이 파일을 `~/.config/systemd/user/`에 복사하고 서비스를 활성화합니다.
+그래픽 세션과 함께 RoamKey를 자동으로 시작하려면 소스에 있는 [systemd 서비스 파일](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service)을 사용하세요. 이 파일을 `~/.config/systemd/user/`에 복사하고 서비스를 활성화합니다.
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذه الصفحة عن ملف الإعدادات، بجانب شعار RoamKey على خلفية داكنة
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![يحدّد position في config.toml جهة الكمبيوتر بالنسبة إلى الكمبيوتر الرئيسي: مع left بدلًا من right تكون بطاقته على الجانب الآخر](/media/config-file.webp)
 
-تُسمّى رموز المفاتيح في `release_bind` كما في [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). وهذه الأسماء عرضة للتغيير.
+تُسمّى رموز المفاتيح في `release_bind` كما في [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs). وهذه الأسماء عرضة للتغيير.
 
 ## المفاتيح التي يكتبها RoamKey بنفسه
 
@@ -102,7 +102,7 @@ file_receive = true
 - في المستوى الأعلى: `role` و`owner` و`owner_name` و`require_join_confirm` و`suspended` و`dismissed` و`discover_round` و`declined_rounds` و`handover_to` و`handover_approved` والجدول `[arrangement]`؛
 - في الاتصالات التي أنشأها: `fingerprint` و`managed` و`entered` و`cell`.
 
-لا تكتب هذه عادةً بيدك. وهي موصوفة في [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
+لا تكتب هذه عادةً بيدك. وهي موصوفة في [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys).
 
 ## الإعدادات الافتراضية للمشاركة
 

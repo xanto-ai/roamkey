@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: पहले सेट अप के बारे में इस पन्ने का शीर्षक, गहरे बैकग्राउंड पर RoamKey लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 1
 guide: [getting-started, roles]
 related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control]

@@ -50,7 +50,7 @@ Panduan yang sama menyatakan bahwa kanvas, perpindahan melintasi beberapa komput
 
 Tidak ada program dalam tabel ini yang membawa tampilan komputer lain. Program-program tersebut berbagi input melalui jaringan, sehingga compositor dan izin input capture di setiap komputer tetap menentukan apa yang berfungsi. Untuk RoamKey, pasang versi publik yang sama di setiap komputer dan mulai dari [panduan Linux](/guides/roamkey-on-linux/). [Perbandingan Mac dan Windows](/compare/free-software-kvm-for-mac-and-windows/) membahas pasangan sistem yang berbeda.
 
-[^rk]: Panduan publik RoamKey untuk versi 0.19.2, dukungan OS dan batasan, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: Panduan publik RoamKey untuk versi 0.19.2, dukungan OS dan batasan, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: README Deskflow, FAQ Wayland dan kebutuhan Linux, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: README Lan Mouse, dukungan OS dan matriks backend terperinci, <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: Catatan rilis Input Leap v3.0.0, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

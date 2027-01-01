@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: El título de esta página sobre la instalación y la actualización, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Ejecutar un instalador más reciente sustituye la versión instalada y cierra Ro
 
 ## Linux
 
-RoamKey todavía no está empaquetado en los repositorios de las distribuciones (Arch, Fedora, nixpkgs). Compílalo desde el código fuente o usa el flake de Nix, descrito en el [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Los pasos están en [Compilar RoamKey desde el código fuente](/docs/building-from-source/).
+RoamKey todavía no está empaquetado en los repositorios de las distribuciones (Arch, Fedora, nixpkgs). Compílalo desde el código fuente o usa el flake de Nix, descrito en el [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Los pasos están en [Compilar RoamKey desde el código fuente](/docs/building-from-source/).
 
 Después de compilar, los comandos opcionales de abajo instalan el programa, el icono de la aplicación, la entrada de escritorio y una regla para firewalld. La regla cubre solo UDP; para el texto largo, permite también tú mismo el mismo número de puerto por TCP.
 
@@ -119,7 +119,7 @@ Un equipo autorizado cuenta como un equipo principal al que este equipo ya perte
 
 Ahora un equipo principal mantiene activamente una conexión con cada conexión habilitada, incluidas las que añadiste a mano. Antes, la conexión se establecía cuando el puntero se movía por primera vez hacia ese lado. Por eso cada ficha muestra con exactitud si está conectada o sin conexión. Un equipo que no es el equipo principal se comporta como antes.
 
-Se puede volver a una versión anterior. La versión anterior ignora las nuevas claves de configuración y lee el archivo como de costumbre, pero en cuanto guarda la configuración las descarta. Si después actualizas de nuevo, el papel se vuelve a calcular a partir del contenido, y las huellas digitales registradas en las conexiones se aprenden de nuevo. Las claves se describen en [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Se puede volver a una versión anterior. La versión anterior ignora las nuevas claves de configuración y lee el archivo como de costumbre, pero en cuanto guarda la configuración las descarta. Si después actualizas de nuevo, el papel se vuelve a calcular a partir del contenido, y las huellas digitales registradas en las conexiones se aprenden de nuevo. Las claves se describen en [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Desde una versión sin el lienzo de disposición
 

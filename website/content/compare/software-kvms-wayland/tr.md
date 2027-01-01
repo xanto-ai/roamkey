@@ -50,7 +50,7 @@ Aynı kılavuz, tuvalin, birden çok bilgisayardan geçişin ve duvar kağıdı 
 
 Bu tablodaki hiçbir program diğer bilgisayarın ekranını taşımaz. Girdiyi ağ üzerinden paylaşırlar, bu nedenle her bilgisayardaki birleştirici ve girdi yakalama izinleri neyin çalışacağını belirlemeye devam eder. RoamKey için her bilgisayara aynı herkese açık sürümü kurun ve [Linux kılavuzuyla](/guides/roamkey-on-linux/) başlayın. [Mac ve Windows karşılaştırması](/compare/free-software-kvm-for-mac-and-windows/) farklı bir bilgisayar çiftini ele alır.
 
-[^rk]: RoamKey'in 0.19.2 sürümü için herkese açık kılavuzu, işletim sistemi desteği ve sınırlamalar, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: RoamKey'in 0.19.2 sürümü için herkese açık kılavuzu, işletim sistemi desteği ve sınırlamalar, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: Deskflow README'si, Wayland SSS'si ve Linux gereksinimleri, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: Lan Mouse README'si, işletim sistemi desteği ve ayrıntılı arka uç matrisi, <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: Input Leap v3.0.0 sürüm notları, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

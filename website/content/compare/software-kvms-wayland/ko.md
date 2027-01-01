@@ -50,7 +50,7 @@ RoamKey는 X11에서 입력을 받을 수 있지만, 공개 가이드는 X11을 
 
 이 표의 어떤 프로그램도 다른 컴퓨터의 화면을 전송하지 않습니다. 모두 네트워크를 통해 입력을 공유하므로 각 컴퓨터의 컴포지터와 입력 캡처 권한이 실제 작동 여부를 결정합니다. RoamKey를 사용할 때는 모든 컴퓨터에 같은 공개 버전을 설치하고 [Linux 가이드](/guides/roamkey-on-linux/)부터 확인하세요. [Mac과 Windows 비교](/compare/free-software-kvm-for-mac-and-windows/)는 다른 컴퓨터 조합을 다룹니다.
 
-[^rk]: RoamKey 0.19.2 공개 가이드의 운영 체제 지원 및 제한, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: RoamKey 0.19.2 공개 가이드의 운영 체제 지원 및 제한, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: Deskflow README의 Wayland FAQ 및 Linux 요구 사항, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: Lan Mouse README의 운영 체제 지원 및 백엔드 매트릭스, <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: Input Leap v3.0.0 릴리스 노트, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

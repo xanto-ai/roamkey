@@ -54,7 +54,7 @@ RoamKey là chương trình của chính chúng tôi. Nó là bản chỉnh sử
 
 [Dùng chung bàn phím và chuột giữa Mac và PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) hướng dẫn từng bước, gồm cả các quyền mà macOS yêu cầu. Các bộ cài nằm ở [trang tải xuống](/download/).
 
-[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; việc mã hóa được mô tả trong hướng dẫn, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; việc mã hóa được mô tả trong hướng dẫn, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Kho mã Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Kho mã Deskflow, tài liệu cấu hình, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Kho mã Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

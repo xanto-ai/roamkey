@@ -59,7 +59,7 @@ related: [guides/what-is-a-software-kvm, compare/synergy, compare/deskflow]
 
 完整的列表见[系统支持](/docs/os-support/)。如果这个想法本身对你还很陌生，请从[什么是软件 KVM？](/guides/what-is-a-software-kvm/)开始。要试用漫键，请前往[下载页](/download/)。
 
-[^rk]: 漫键 0.19.2 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>；发布日期在发布页面上，<https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>。
+[^rk]: 漫键 0.19.2 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>；发布日期在发布页面上，<https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>。
 [^spurchase]: Synergy 网站，购买页面，<https://symless.com/synergy/purchase>。
 [^sfeatures]: Synergy 网站，各产品和档次的功能，<https://symless.com/synergy/features>。
 [^sdownload]: Synergy 网站，下载页面，<https://symless.com/synergy/download>。

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 这篇加密说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.2
+product: 0.19.5
 order: 9
 guide: [encryption, security-of-automatic-joining]
 related: [docs/who-may-control, docs/adding-a-computer, docs/clipboard-sync]

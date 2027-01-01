@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Заголовок страницы о файле конфигурации рядом с логотипом RoamKey на тёмном фоне
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![В config.toml параметр position указывает, с какой стороны от основного компьютера стоит компьютер: с left вместо right его плитка находится с другой стороны](/media/config-file.webp)
 
-Обозначения клавиш в `release_bind` названы так же, как в [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). Эти названия могут измениться.
+Обозначения клавиш в `release_bind` названы так же, как в [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs). Эти названия могут измениться.
 
 ## Ключи, которые RoamKey записывает сам
 
@@ -102,7 +102,7 @@ RoamKey также сам записывает несколько ключей, 
 - на верхнем уровне: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` и таблица `[arrangement]`;
 - у созданных им подключений: `fingerprint`, `managed`, `entered` и `cell`.
 
-Обычно вручную вы их не пишете. Они описаны в [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
+Обычно вручную вы их не пишете. Они описаны в [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys).
 
 ## Параметры общего доступа по умолчанию
 

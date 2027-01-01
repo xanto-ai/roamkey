@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: कंप्यूटर सजाने वाले इस पन्ने का शीर्षक, गहरी पृष्ठभूमि पर RoamKey के लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 4
 guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]

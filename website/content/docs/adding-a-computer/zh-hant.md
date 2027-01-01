@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這一頁關於新增電腦的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.2
+product: 0.19.5
 order: 2
 guide: [adding-a-new-computer, discover, adding-a-computer-by-ip-address]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]

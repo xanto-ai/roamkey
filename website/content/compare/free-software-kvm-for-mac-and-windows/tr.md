@@ -54,7 +54,7 @@ Karşılığında kurulacak şey azdır. İki bilgisayarda da açarsınız, klav
 
 [Mac ile Windows PC arasında klavye ve fare paylaşma](/guides/share-keyboard-and-mouse-between-mac-and-windows/) yazısı, macOS’un istediği izinler dahil adımları baştan sona anlatır. Yükleyiciler [indirme sayfasındadır](/download/).
 
-[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; the encryption is described in the guide, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: RoamKey README for version 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; the encryption is described in the guide, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Deskflow repository, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Deskflow repository, configuration documentation, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Lan Mouse repository, README, <https://github.com/feschber/lan-mouse>.

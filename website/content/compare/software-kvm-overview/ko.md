@@ -59,7 +59,7 @@ RoamKey가 모든 책상에 맞는 것은 아니며, 설치하기 전에 아는 
 
 전체 목록은 [OS 지원](/docs/os-support/)에 있습니다. 개념 자체가 낯설다면 [소프트웨어 KVM이란 무엇인가요?](/guides/what-is-a-software-kvm/)부터 시작하세요. RoamKey를 써 보려면 [다운로드 페이지](/download/)로 가세요.
 
-[^rk]: RoamKey 0.19.2 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>. 릴리스 날짜는 릴리스 페이지에 있습니다, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
+[^rk]: RoamKey 0.19.2 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>. 릴리스 날짜는 릴리스 페이지에 있습니다, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Synergy 웹사이트, 구매 페이지, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Synergy 웹사이트, 제품과 등급별 기능, <https://symless.com/synergy/features>.
 [^sdownload]: Synergy 웹사이트, 다운로드 페이지, <https://symless.com/synergy/download>.

@@ -50,7 +50,7 @@ Wayland 是一組合成器工作階段，所以“支援 Wayland”并不保证�
 
 表中的程式都不會传送另一台電腦的画面。它們通过網路共享輸入，因此每台電腦上的合成器和輸入捕获權限仍会决定能否使用。使用漫键时，请在每台電腦安装同一個公開版本本，并从[Linux 指南](/guides/roamkey-on-linux/)开始。[Mac 和 Windows 比較](/compare/free-software-kvm-for-mac-and-windows/)介绍的是另一种系统组合。
 
-[^rk]: 漫键 0.19.2 版公开指南中的操作系统支援与限制，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>。
+[^rk]: 漫键 0.19.2 版公开指南中的操作系统支援与限制，<https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>。
 [^deskflow]: Deskflow README 中的 Wayland 常见問題和 Linux 要求，<https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>。
 [^lan]: Lan Mouse README 中的操作系统支援和详细后端矩阵，<https://github.com/feschber/lan-mouse#detailed-os-support>。
 [^input]: Input Leap v3.0.0 發布說明，<https://github.com/input-leap/input-leap/releases/tag/v3.0.0>。

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about the command line, next to the RoamKey logo on a dark background
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ On Windows, RoamKey adds the firewall rule itself; see [Install RoamKey](/docs/i
 
 ## Systemd service
 
-To start RoamKey automatically with a graphical session, use the [systemd service file](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) from the source. Copy the file to `~/.config/systemd/user/` and enable the service:
+To start RoamKey automatically with a graphical session, use the [systemd service file](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) from the source. Copy the file to `~/.config/systemd/user/` and enable the service:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

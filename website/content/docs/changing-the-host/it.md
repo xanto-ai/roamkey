@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Il titolo di questa pagina sul cambio del computer principale, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.2
+product: 0.19.5
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]

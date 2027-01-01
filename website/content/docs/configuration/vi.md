@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về tệp cấu hình, cạnh logo RoamKey trên nền tối"
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![Trong config.toml, position cho biết một máy tính nằm ở phía nào của máy tính chính: khi ghi left thay cho right, ô của nó nằm ở phía bên kia](/media/config-file.webp)
 
-Các ký hiệu phím trong `release_bind` được đặt tên như trong [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). Các tên này có thể thay đổi.
+Các ký hiệu phím trong `release_bind` được đặt tên như trong [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs). Các tên này có thể thay đổi.
 
 ## Các khóa do RoamKey tự ghi
 
@@ -102,7 +102,7 @@ RoamKey cũng tự ghi một vài khóa khi bạn dùng các tính năng máy t�
 - ở cấp trên cùng: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` và bảng `[arrangement]`;
 - trên các kết nối do nó tạo: `fingerprint`, `managed`, `entered` và `cell`.
 
-Bình thường bạn không ghi chúng bằng tay. Chúng được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
+Bình thường bạn không ghi chúng bằng tay. Chúng được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys).
 
 ## Mặc định chia sẻ
 

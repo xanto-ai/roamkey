@@ -50,7 +50,7 @@ Wayland عائلة من جلسات المؤلفات، لذلك لا يضمن ق�
 
 لا ينقل أي برنامج في هذا الجدول شاشة الحاسوب الآخر. تتشارك البرامج الإدخال عبر الشبكة، لذلك تظل المؤلفة وأذونات التقاط الإدخال على كل حاسوب هي التي تحدد ما يعمل. بالنسبة إلى RoamKey، ثبّت الإصدار العام نفسه على كل حاسوب وابدأ بـ[دليل Linux](/guides/roamkey-on-linux/). وتغطي [مقارنة Mac وWindows](/compare/free-software-kvm-for-mac-and-windows/) زوجًا مختلفًا من الأنظمة.
 
-[^rk]: دليل RoamKey العام للإصدار 0.19.2، دعم أنظمة التشغيل والقيود، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: دليل RoamKey العام للإصدار 0.19.2، دعم أنظمة التشغيل والقيود، <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: ملف README الخاص بـ Deskflow، أسئلة Wayland الشائعة ومتطلبات Linux، <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: ملف README الخاص بـ Lan Mouse، دعم أنظمة التشغيل ومصفوفة الواجهات الخلفية التفصيلية، <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: ملاحظات إصدار Input Leap v3.0.0، <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

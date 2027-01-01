@@ -54,7 +54,7 @@ RoamKeyは、私たち自身のプログラムです。Mousehopを改変した�
 
 [MacとWindows PCの間でキーボードとマウスを共有する](/guides/share-keyboard-and-mouse-between-mac-and-windows/)では、macOSが求める権限を含め、手順を順に説明しています。インストーラーは[ダウンロードのページ](/download/)にあります。
 
-[^rk]: RoamKey バージョン0.19.2のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>。暗号化はガイドに記載されています、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>。
+[^rk]: RoamKey バージョン0.19.2のREADME、<https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>。暗号化はガイドに記載されています、<https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>。
 [^dreadme]: Deskflowのリポジトリ、README、<https://github.com/deskflow/deskflow>。
 [^dconfig]: Deskflowのリポジトリ、設定のドキュメント、<https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>。
 [^lmreadme]: Lan Mouseのリポジトリ、README、<https://github.com/feschber/lan-mouse>。

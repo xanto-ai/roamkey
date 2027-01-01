@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Заголовок страницы о сборке из исходного кода рядом с логотипом RoamKey на тёмном фоне
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ nix-build
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-Список доступных функций смотрите в [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) пакета `roamkey`. Механизмы объяснены в статье [RoamKey в macOS, Windows и Linux](/docs/os-support/#capture-and-emulation-backends).
+Список доступных функций смотрите в [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml) пакета `roamkey`. Механизмы объяснены в статье [RoamKey в macOS, Windows и Linux](/docs/os-support/#capture-and-emulation-backends).
 
 ## После сборки
 

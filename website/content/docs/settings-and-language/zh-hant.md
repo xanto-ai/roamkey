@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 這一頁關於設定與語言的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.2
+product: 0.19.5
 order: 8
 guide: [settings, language]
 related: [docs/configuration, docs/clipboard-sync, docs/installation]

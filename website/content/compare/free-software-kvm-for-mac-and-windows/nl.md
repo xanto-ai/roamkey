@@ -54,7 +54,7 @@ Daar staat tegenover dat er weinig in te stellen is. Je opent het op beide compu
 
 [Een toetsenbord en muis delen tussen een Mac en een Windows-pc](/guides/share-keyboard-and-mouse-between-mac-and-windows/) loopt de stappen door, inclusief de rechten waar macOS om vraagt. De installatieprogramma’s staan op de [downloadpagina](/download/).
 
-[^rk]: README van RoamKey voor versie 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; de versleuteling wordt beschreven in de handleiding, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: README van RoamKey voor versie 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; de versleuteling wordt beschreven in de handleiding, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Repository van Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repository van Deskflow, configuratiedocumentatie, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repository van Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: O título desta página sobre a sincronização da área de transferência, ao lado do logotipo do RoamKey sobre um fundo escuro
-product: 0.19.2
+product: 0.19.5
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]

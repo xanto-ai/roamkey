@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-25
 coverAlt: De titel van deze tutorial naast het RoamKey-logo
 topic: t005
-product: 0.19.2
+product: 0.19.5
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 

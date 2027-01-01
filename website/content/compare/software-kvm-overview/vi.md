@@ -59,7 +59,7 @@ RoamKey không hợp với mọi bàn làm việc, và tốt hơn là biết đi
 
 [Hỗ trợ hệ điều hành](/docs/os-support/) có danh sách đầy đủ. Nếu bản thân ý tưởng còn mới với bạn, hãy bắt đầu với [KVM phần mềm là gì?](/guides/what-is-a-software-kvm/). Để thử RoamKey, hãy đến [trang tải xuống](/download/).
 
-[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; ngày phát hành nằm trên trang phát hành, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
+[^rk]: README của RoamKey cho phiên bản 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; ngày phát hành nằm trên trang phát hành, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Trang web Synergy, trang mua hàng, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Trang web Synergy, tính năng theo sản phẩm và gói, <https://symless.com/synergy/features>.
 [^sdownload]: Trang web Synergy, trang tải xuống, <https://symless.com/synergy/download>.

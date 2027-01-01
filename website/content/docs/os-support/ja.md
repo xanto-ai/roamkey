@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 対応OSについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.2
+product: 0.19.5
 order: 10
 guide: [os-support, detailed-os-support]
 related: [docs/installation, docs/building-from-source, docs/copying-files]

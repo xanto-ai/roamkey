@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: De titel van deze pagina over de opdrachtregel, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Op Windows voegt RoamKey de firewallregel zelf toe; zie [RoamKey installeren](/d
 
 ## Systemd-service
 
-Om RoamKey automatisch met een grafische sessie te starten, gebruik je het [servicebestand voor systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) uit de broncode. Kopieer het bestand naar `~/.config/systemd/user/` en schakel de service in:
+Om RoamKey automatisch met een grafische sessie te starten, gebruik je het [servicebestand voor systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) uit de broncode. Kopieer het bestand naar `~/.config/systemd/user/` en schakel de service in:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

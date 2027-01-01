@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: De titel van deze pagina over installeren en bijwerken, naast het RoamKey-logo op een donkere achtergrond
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Een nieuwer installatieprogramma uitvoeren vervangt de geïnstalleerde versie en
 
 ## Linux
 
-RoamKey is nog niet verpakt in de repositories van distributies (Arch, Fedora, nixpkgs). Bouw het vanuit de broncode, of gebruik de Nix-flake, die is beschreven in de [README van de flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). De stappen staan in [RoamKey bouwen vanuit de broncode](/docs/building-from-source/).
+RoamKey is nog niet verpakt in de repositories van distributies (Arch, Fedora, nixpkgs). Bouw het vanuit de broncode, of gebruik de Nix-flake, die is beschreven in de [README van de flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). De stappen staan in [RoamKey bouwen vanuit de broncode](/docs/building-from-source/).
 
 Na het bouwen installeren de optionele opdrachten hieronder het programma, het app-pictogram, het bureaubladbestand en een regel voor firewalld. De regel dekt alleen UDP; sta voor lange tekst ook zelf hetzelfde poortnummer via TCP toe.
 
@@ -119,7 +119,7 @@ Een geautoriseerde computer geldt als een hoofdcomputer waar deze computer al bi
 
 Een hoofdcomputer houdt nu actief een verbinding met elke ingeschakelde verbinding, ook met die je met de hand hebt toegevoegd. Eerder werd de verbinding gemaakt toen de aanwijzer voor het eerst naar die kant ging. Elke tegel toont daardoor een juiste status verbonden of offline. Een computer die niet de hoofdcomputer is, gedraagt zich zoals voorheen.
 
-Terug naar een oudere versie is mogelijk. De oudere versie negeert de nieuwe configuratiesleutels en leest het bestand zoals gewoonlijk, maar zodra hij de configuratie bewaart, laat hij ze vallen. Als je daarna opnieuw bijwerkt, wordt de rol opnieuw uit de inhoud bepaald en worden de vastgelegde vingerafdrukken bij verbindingen opnieuw geleerd. De sleutels worden beschreven in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Terug naar een oudere versie is mogelijk. De oudere versie negeert de nieuwe configuratiesleutels en leest het bestand zoals gewoonlijk, maar zodra hij de configuratie bewaart, laat hij ze vallen. Als je daarna opnieuw bijwerkt, wordt de rol opnieuw uit de inhoud bepaald en worden de vastgelegde vingerafdrukken bij verbindingen opnieuw geleerd. De sleutels worden beschreven in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Vanaf een versie zonder het opstellingscanvas
 

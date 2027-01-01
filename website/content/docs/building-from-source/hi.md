@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: सोर्स से बनाने वाले इस पन्ने का शीर्षक, गहरी पृष्ठभूमि पर RoamKey के लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ nix-build
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-उपलब्ध features की सूची के लिए `roamkey` पैकेज की [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) देखें। बैकएंड [macOS, Windows और Linux पर RoamKey](/docs/os-support/#capture-and-emulation-backends) में समझाए गए हैं।
+उपलब्ध features की सूची के लिए `roamkey` पैकेज की [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml) देखें। बैकएंड [macOS, Windows और Linux पर RoamKey](/docs/os-support/#capture-and-emulation-backends) में समझाए गए हैं।
 
 ## बनाने के बाद
 

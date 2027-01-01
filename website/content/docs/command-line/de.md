@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über die Befehlszeile neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Unter Windows legt RoamKey die Firewall-Regel selbst an; siehe [RoamKey installi
 
 ## Systemd-Dienst
 
-Um RoamKey automatisch mit einer grafischen Sitzung zu starten, verwenden Sie die [systemd-Dienstdatei](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) aus dem Quellcode. Kopieren Sie die Datei nach `~/.config/systemd/user/` und aktivieren Sie den Dienst:
+Um RoamKey automatisch mit einer grafischen Sitzung zu starten, verwenden Sie die [systemd-Dienstdatei](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) aus dem Quellcode. Kopieren Sie die Datei nach `~/.config/systemd/user/` und aktivieren Sie den Dienst:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

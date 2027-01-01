@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذه الصفحة عن التشفير، بجانب شعار RoamKey على خلفية داكنة
-product: 0.19.2
+product: 0.19.5
 order: 9
 guide: [encryption, security-of-automatic-joining]
 related: [docs/who-may-control, docs/adding-a-computer, docs/clipboard-sync]

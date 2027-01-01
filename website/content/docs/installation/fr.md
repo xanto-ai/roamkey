@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Le titre de cette page sur l’installation et la mise à jour, à côté du logo RoamKey sur fond sombre
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Lancer un installateur plus récent remplace la version installée et ferme d’
 
 ## Linux
 
-RoamKey n’est pas encore empaqueté dans les dépôts des distributions (Arch, Fedora, nixpkgs). Compilez-le depuis les sources, ou utilisez le flake Nix, décrit dans le [README du flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Les étapes sont dans [Compiler RoamKey depuis les sources](/docs/building-from-source/).
+RoamKey n’est pas encore empaqueté dans les dépôts des distributions (Arch, Fedora, nixpkgs). Compilez-le depuis les sources, ou utilisez le flake Nix, décrit dans le [README du flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Les étapes sont dans [Compiler RoamKey depuis les sources](/docs/building-from-source/).
 
 Après la compilation, les commandes facultatives ci-dessous installent le programme, l’icône de l’application, l’entrée de bureau et une règle pour firewalld. La règle ne couvre que l’UDP ; pour les longs textes, autorisez aussi vous-même le même numéro de port en TCP.
 
@@ -119,7 +119,7 @@ Un ordinateur autorisé compte comme un ordinateur principal auquel cet ordinate
 
 Un ordinateur principal maintient désormais activement une connexion avec chaque connexion activée, y compris celles que vous avez ajoutées à la main. Auparavant, la connexion s’établissait quand le pointeur passait pour la première fois de ce côté. Chaque vignette affiche donc un état connecté ou hors ligne exact. Un ordinateur qui n’est pas l’ordinateur principal se comporte comme avant.
 
-Revenir à une version plus ancienne est possible. La version plus ancienne ignore les nouvelles clés de configuration et lit le fichier comme d’habitude, mais dès qu’elle enregistre la configuration, elle les abandonne. Si vous mettez ensuite de nouveau à jour, le rôle est recalculé d’après le contenu, et les empreintes enregistrées sur les connexions sont réapprises. Les clés sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Revenir à une version plus ancienne est possible. La version plus ancienne ignore les nouvelles clés de configuration et lit le fichier comme d’habitude, mais dès qu’elle enregistre la configuration, elle les abandonne. Si vous mettez ensuite de nouveau à jour, le rôle est recalculé d’après le contenu, et les empreintes enregistrées sur les connexions sont réapprises. Les clés sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Depuis une version sans zone de disposition
 

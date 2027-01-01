@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: मुख्य कंप्यूटर से जुड़ने के बारे में इस पन्ने का शीर्षक, गहरे बैकग्राउंड पर RoamKey लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]

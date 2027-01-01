@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Judul halaman tentang instalasi dan pembaruan ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Menjalankan penginstal yang lebih baru menggantikan versi yang terinstal dan men
 
 ## Linux
 
-RoamKey belum dikemas di repositori distribusi (Arch, Fedora, nixpkgs). Build dari kode sumber, atau gunakan flake Nix, yang dijelaskan di [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Langkahnya ada di [Build RoamKey dari kode sumber](/docs/building-from-source/).
+RoamKey belum dikemas di repositori distribusi (Arch, Fedora, nixpkgs). Build dari kode sumber, atau gunakan flake Nix, yang dijelaskan di [README flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Langkahnya ada di [Build RoamKey dari kode sumber](/docs/building-from-source/).
 
 Setelah build, perintah opsional di bawah ini menginstal program, ikon aplikasi, entri desktop, dan aturan untuk firewalld. Aturan itu hanya mencakup UDP; untuk teks panjang, izinkan juga nomor port yang sama lewat TCP secara manual.
 
@@ -119,7 +119,7 @@ Komputer yang diotorisasi dianggap sebagai komputer utama yang sudah menjadi tem
 
 Komputer utama kini secara aktif menjaga koneksi ke setiap koneksi yang diaktifkan, termasuk yang Anda tambahkan secara manual. Sebelumnya, koneksi dibuat saat kursor pertama kali berpindah ke sisi itu. Setiap ubin karena itu menampilkan status terhubung atau offline yang akurat. Komputer yang bukan komputer utama berperilaku seperti sebelumnya.
 
-Kembali ke versi lama dimungkinkan. Versi lama mengabaikan kunci konfigurasi yang baru dan membaca file seperti biasa, tetapi begitu menyimpan konfigurasi, kunci itu dibuang. Jika Anda memperbarui lagi setelahnya, peran dihitung ulang dari isinya, dan sidik jari yang tercatat pada koneksi dipelajari lagi. Kunci-kuncinya dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Kembali ke versi lama dimungkinkan. Versi lama mengabaikan kunci konfigurasi yang baru dan membaca file seperti biasa, tetapi begitu menyimpan konfigurasi, kunci itu dibuang. Jika Anda memperbarui lagi setelahnya, peran dihitung ulang dari isinya, dan sidik jari yang tercatat pada koneksi dipelajari lagi. Kunci-kuncinya dijelaskan di [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Dari versi tanpa kanvas susunan
 

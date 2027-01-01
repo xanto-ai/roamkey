@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 這份教學的標題，旁邊是漫鍵標誌
 topic: t002
-product: 0.19.2
+product: 0.19.5
 related: [docs/adding-a-computer, docs/who-may-control, docs/installation]
 ---
 

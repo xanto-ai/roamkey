@@ -57,7 +57,7 @@ RoamKey는 lan-mouse에 연결할 수 없으므로 모든 PC가 동시에 바뀝
 
 RoamKey는 자체 포트를 사용하며 기본값은 4252입니다. 입력에는 UDP, 파일과 긴 텍스트에는 같은 번호의 TCP를 씁니다. 방화벽 규칙을 직접 만들었다면 확인하세요. Linux에 대한 자세한 내용은 [Linux에서 RoamKey 사용하기](/guides/roamkey-on-linux/)에, 다른 프로그램은 [개요](/compare/software-kvm-overview/)에 있습니다.
 
-[^roamkey]: RoamKey 0.19.2 README, "Credits and license" 섹션, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
+[^roamkey]: RoamKey 0.19.2 README, "Credits and license" 섹션, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>.
 [^lmreadme]: Lan Mouse 저장소, README, <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: Lan Mouse 저장소, 라이선스 파일, <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: Lan Mouse 저장소, `Cargo.toml`, <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

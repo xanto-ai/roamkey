@@ -1,20 +1,20 @@
 {
-  "version": "0.19.2",
-  "date": "2026-12-25",
+  "version": "0.19.5",
+  "date": "2026-12-30",
   "releasesUrl": "https://github.com/xanto-ai/roamkey/releases",
-  "checksumsUrl": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/SHA256SUMS.txt",
+  "checksumsUrl": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.5/SHA256SUMS.txt",
   "assets": {
     "macos": {
-      "url": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-macos-arm64.dmg",
-      "file": "RoamKey-0.19.2-macos-arm64.dmg",
-      "size": 18672905,
-      "sha256": "f304ff60d31a9b247cf70f27966a3ef1f875cc8adda936d3ef6d25e92eeffb56"
+      "url": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.5/RoamKey-0.19.5-macos-arm64.dmg",
+      "file": "RoamKey-0.19.5-macos-arm64.dmg",
+      "size": 19454240,
+      "sha256": "a3e0430d0a119af624d9e57eca514195f1eacc7adff962b328ce810ba2417723"
     },
     "windows": {
-      "url": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.2/RoamKey-0.19.2-windows-x64-setup.exe",
-      "file": "RoamKey-0.19.2-windows-x64-setup.exe",
-      "size": 19949440,
-      "sha256": "de987427ab69376ddbc234da9627055ff50d53ee01403aee328b5b3df13f0aef"
+      "url": "https://github.com/xanto-ai/roamkey/releases/download/v0.19.5/RoamKey-0.19.5-windows-x64-setup.exe",
+      "file": "RoamKey-0.19.5-windows-x64-setup.exe",
+      "size": 20523896,
+      "sha256": "e09fb3d8f264f6c74458888a3e8a839467766311959b76dc66a5f4f041696b4e"
     }
   }
 }

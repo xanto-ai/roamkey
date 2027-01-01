@@ -54,7 +54,7 @@ Input Leap 和 Barrier 是免费的[^illicense][^blicense]，也都写明支持�
 
 [在 Mac 和 Windows 电脑之间共用键盘和鼠标](/guides/share-keyboard-and-mouse-between-mac-and-windows/)介绍了具体步骤，包括 macOS 会询问的权限。安装包在[下载页面](/download/)。
 
-[^rk]: RoamKey 0.19.2 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>；加密在指南中有说明，<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>。
+[^rk]: RoamKey 0.19.2 版的 README，<https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>；加密在指南中有说明，<https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>。
 [^dreadme]: Deskflow 仓库，README，<https://github.com/deskflow/deskflow>。
 [^dconfig]: Deskflow 仓库，配置文档，<https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>。
 [^lmreadme]: Lan Mouse 仓库，README，<https://github.com/feschber/lan-mouse>。

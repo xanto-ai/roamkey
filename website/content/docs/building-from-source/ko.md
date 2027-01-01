@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 소스에서 빌드하는 방법을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ nix-build
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-사용할 수 있는 기능 목록은 `roamkey` 패키지의 [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml)을 참고하세요. 백엔드는 [macOS, Windows, Linux에서의 RoamKey](/docs/os-support/#capture-and-emulation-backends)에 설명되어 있습니다.
+사용할 수 있는 기능 목록은 `roamkey` 패키지의 [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml)을 참고하세요. 백엔드는 [macOS, Windows, Linux에서의 RoamKey](/docs/os-support/#capture-and-emulation-backends)에 설명되어 있습니다.
 
 ## 빌드한 뒤
 

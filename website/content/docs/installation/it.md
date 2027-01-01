@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Il titolo di questa pagina sull’installazione e l’aggiornamento, accanto al logo di RoamKey su sfondo scuro
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Eseguire un installer più recente sostituisce la versione installata e prima ch
 
 ## Linux
 
-RoamKey non è ancora incluso nei repository delle distribuzioni (Arch, Fedora, nixpkgs). Compilalo dal codice sorgente, oppure usa il flake di Nix, descritto nel [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). I passi sono in [Compilare RoamKey dal codice sorgente](/docs/building-from-source/).
+RoamKey non è ancora incluso nei repository delle distribuzioni (Arch, Fedora, nixpkgs). Compilalo dal codice sorgente, oppure usa il flake di Nix, descritto nel [README del flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). I passi sono in [Compilare RoamKey dal codice sorgente](/docs/building-from-source/).
 
 Dopo la compilazione, i comandi facoltativi qui sotto installano il programma, l’icona dell’app, la voce del desktop e una regola per firewalld. La regola copre solo UDP; per i testi lunghi, consenti anche tu stesso lo stesso numero di porta su TCP.
 
@@ -119,7 +119,7 @@ Un computer autorizzato conta come un computer principale a cui questo computer 
 
 Un computer principale ora mantiene attivamente una connessione con ogni connessione abilitata, comprese quelle che hai aggiunto a mano. Prima, la connessione veniva fatta quando il puntatore si spostava per la prima volta verso quel lato. Ogni riquadro mostra quindi con precisione lo stato connesso o offline. Un computer che non è il computer principale si comporta come prima.
 
-Tornare a una versione più vecchia è possibile. La versione più vecchia ignora le nuove chiavi di configurazione e legge il file come al solito, ma non appena salva la configurazione le elimina. Se aggiorni di nuovo in seguito, il ruolo viene ricalcolato dal contenuto e le impronte registrate sulle connessioni vengono apprese di nuovo. Le chiavi sono descritte in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Tornare a una versione più vecchia è possibile. La versione più vecchia ignora le nuove chiavi di configurazione e legge il file come al solito, ma non appena salva la configurazione le elimina. Se aggiorni di nuovo in seguito, il ruolo viene ricalcolato dal contenuto e le impronte registrate sulle connessioni vengono apprese di nuovo. Le chiavi sono descritte in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Da una versione senza l’area di disposizione
 

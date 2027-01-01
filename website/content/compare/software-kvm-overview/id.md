@@ -59,7 +59,7 @@ RoamKey tidak cocok untuk setiap meja, dan lebih baik mengetahuinya sebelum meng
 
 [Dukungan sistem operasi](/docs/os-support/) memiliki daftar lengkapnya. Jika gagasannya sendiri baru bagi Anda, mulailah dengan [Apa itu software KVM?](/guides/what-is-a-software-kvm/). Untuk mencoba RoamKey, buka [halaman unduhan](/download/).
 
-[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; tanggal rilis ada di halaman rilis, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
+[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; tanggal rilis ada di halaman rilis, <https://github.com/xanto-ai/roamkey/releases/tag/v0.19.2>.
 [^spurchase]: Situs web Synergy, halaman pembelian, <https://symless.com/synergy/purchase>.
 [^sfeatures]: Situs web Synergy, fitur menurut produk dan tingkat, <https://symless.com/synergy/features>.
 [^sdownload]: Situs web Synergy, halaman unduhan, <https://symless.com/synergy/download>.

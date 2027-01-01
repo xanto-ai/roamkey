@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Judul halaman tentang mengganti komputer utama ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.2
+product: 0.19.5
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]

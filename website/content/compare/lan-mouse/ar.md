@@ -57,7 +57,7 @@ related: [compare/software-kvm-overview, guides/roamkey-on-linux, docs/os-suppor
 
 يستخدم RoamKey منفذه الخاص، 4252 افتراضيًا: UDP للإدخال، والرقم نفسه عبر TCP للملفات والنصوص الطويلة. تحقق من قاعدة جدار الحماية إذا أنشأتها يدويًا. ويغطي [RoamKey على Linux](/guides/roamkey-on-linux/) نظام Linux بمزيد من التفصيل، وفي [النظرة العامة](/compare/software-kvm-overview/) البرامج الأخرى.
 
-[^roamkey]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، قسم "Credits and license"، <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>.
+[^roamkey]: ملف README الخاص بـ RoamKey للإصدار 0.19.2، قسم "Credits and license"، <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>.
 [^lmreadme]: مستودع Lan Mouse، ملف README، <https://github.com/feschber/lan-mouse>.
 [^lmlicense]: مستودع Lan Mouse، ملف الترخيص، <https://github.com/feschber/lan-mouse/blob/main/LICENSE>.
 [^lmcargo]: مستودع Lan Mouse، `Cargo.toml`، <https://github.com/feschber/lan-mouse/blob/main/Cargo.toml>.

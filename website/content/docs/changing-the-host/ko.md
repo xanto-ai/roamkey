@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: 메인 PC 변경을 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.2
+product: 0.19.5
 order: 5
 guide: [changing-the-host]
 related: [docs/who-may-control, docs/arranging-computers, docs/encryption]

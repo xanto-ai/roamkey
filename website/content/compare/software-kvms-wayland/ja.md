@@ -50,7 +50,7 @@ RoamKeyはX11で入力を受信できますが、公開ガイドではX11を送�
 
 この表のどのプログラムも、もう一方のコンピューターの画面を転送するものではありません。ネットワーク経由で入力を共有するため、各コンピューターのコンポジターと入力キャプチャの権限によって動作が決まります。RoamKeyでは、すべてのコンピューターに同じ公開版をインストールし、まず[Linuxガイド](/guides/roamkey-on-linux/)を確認してください。[MacとWindowsの比較](/compare/free-software-kvm-for-mac-and-windows/)では別の組み合わせを扱っています。
 
-[^rk]: RoamKey 0.19.2の公開ガイド、OSサポートと注意点、<https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>。
+[^rk]: RoamKey 0.19.2の公開ガイド、OSサポートと注意点、<https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>。
 [^deskflow]: Deskflow README、Wayland FAQとLinux要件、<https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>。
 [^lan]: Lan Mouse README、OSサポートと詳細なバックエンド対応表、<https://github.com/feschber/lan-mouse#detailed-os-support>。
 [^input]: Input Leap v3.0.0リリースノート、<https://github.com/input-leap/input-leap/releases/tag/v3.0.0>。

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: Judul halaman tentang build dari kode sumber ini, di samping logo RoamKey dengan latar gelap
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ Selain itu, Anda dapat memilih sendiri backend dan frontend dengan [cargo featur
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-Untuk daftar fitur yang tersedia, lihat [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml) paket `roamkey`. Backend dijelaskan di [RoamKey di macOS, Windows, dan Linux](/docs/os-support/#capture-and-emulation-backends).
+Untuk daftar fitur yang tersedia, lihat [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml) paket `roamkey`. Backend dijelaskan di [RoamKey di macOS, Windows, dan Linux](/docs/os-support/#capture-and-emulation-backends).
 
 ## Setelah build
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: عنوان هذه الصفحة عن التثبيت والترقية، بجانب شعار RoamKey على خلفية داكنة
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-RoamKey غير مُحزَّم بعد في مستودعات التوزيعات (Arch وFedora وnixpkgs). ابنِه من الشفرة المصدرية، أو استخدم Nix flake الموصوف في [README الخاص بـ flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). والخطوات في [ابنِ RoamKey من الشفرة المصدرية](/docs/building-from-source/).
+RoamKey غير مُحزَّم بعد في مستودعات التوزيعات (Arch وFedora وnixpkgs). ابنِه من الشفرة المصدرية، أو استخدم Nix flake الموصوف في [README الخاص بـ flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). والخطوات في [ابنِ RoamKey من الشفرة المصدرية](/docs/building-from-source/).
 
 بعد البناء، تثبّت الأوامر الاختيارية أدناه البرنامج وأيقونة التطبيق ومدخل سطح المكتب وقاعدة لـ firewalld. تشمل القاعدة UDP فقط؛ وللنصوص الطويلة، اسمح بنفسك أيضًا برقم المنفذ نفسه عبر TCP.
 
@@ -119,7 +119,7 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 
 ويُبقي الكمبيوتر الرئيسي الآن اتصالًا نشطًا بكل اتصال مفعّل، بما فيها ما أضفته يدويًا. وكان الاتصال سابقًا يُقام عندما ينتقل المؤشر إلى تلك الجهة لأول مرة. لذلك تعرض كل بطاقة حالة دقيقة، متصلة أو غير متصلة. أما الكمبيوتر الذي ليس رئيسيًا فيتصرف كما كان.
 
-والرجوع إلى إصدار أقدم ممكن. يتجاهل الإصدار الأقدم مفاتيح الإعدادات الجديدة ويقرأ الملف كالمعتاد، لكنه يسقطها بمجرد أن يحفظ الإعدادات. وإذا رقّيت مرة أخرى بعد ذلك، يُحسب الدور من جديد من المحتوى، وتُتعلَّم البصمات المسجّلة على الاتصالات من جديد. وتوصف المفاتيح في [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+والرجوع إلى إصدار أقدم ممكن. يتجاهل الإصدار الأقدم مفاتيح الإعدادات الجديدة ويقرأ الملف كالمعتاد، لكنه يسقطها بمجرد أن يحفظ الإعدادات. وإذا رقّيت مرة أخرى بعد ذلك، يُحسب الدور من جديد من المحتوى، وتُتعلَّم البصمات المسجّلة على الاتصالات من جديد. وتوصف المفاتيح في [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### من إصدار بلا لوحة ترتيب
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: एन्क्रिप्शन के बारे में इस पन्ने का शीर्षक, गहरे बैकग्राउंड पर RoamKey लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 9
 guide: [encryption, security-of-automatic-joining]
 related: [docs/who-may-control, docs/adding-a-computer, docs/clipboard-sync]

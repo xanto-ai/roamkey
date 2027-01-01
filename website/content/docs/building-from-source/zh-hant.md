@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 這一頁關於從原始碼建置的標題，旁邊是深色背景上的漫鍵標誌
-product: 0.19.2
+product: 0.19.5
 order: 14
 guide: [dependencies--compiling-from-source]
 related: [docs/installation, docs/os-support, docs/command-line]
@@ -138,7 +138,7 @@ nix-build
 cargo build --no-default-features --features layer_shell_capture,wlroots_emulation
 ```
 
-可用 features 的清單，請見 `roamkey` 套件的 [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.2/roamkey/Cargo.toml)。後端的說明見[漫鍵在 macOS、Windows 和 Linux 上](/docs/os-support/#capture-and-emulation-backends)。
+可用 features 的清單，請見 `roamkey` 套件的 [Cargo.toml](https://github.com/xanto-ai/roamkey/blob/v0.19.5/roamkey/Cargo.toml)。後端的說明見[漫鍵在 macOS、Windows 和 Linux 上](/docs/os-support/#capture-and-emulation-backends)。
 
 ## 建置之後
 

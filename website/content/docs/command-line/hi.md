@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: कमांड लाइन वाले इस पन्ने का शीर्षक, गहरी पृष्ठभूमि पर RoamKey के लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Windows पर RoamKey फ़ायरवॉल नियम खुद जोड
 
 ## Systemd सर्विस
 
-ग्राफ़िकल सेशन के साथ RoamKey अपने आप शुरू करने के लिए सोर्स की [systemd सर्विस फ़ाइल](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) इस्तेमाल करें। फ़ाइल को `~/.config/systemd/user/` में कॉपी करें और सर्विस चालू करें:
+ग्राफ़िकल सेशन के साथ RoamKey अपने आप शुरू करने के लिए सोर्स की [systemd सर्विस फ़ाइल](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) इस्तेमाल करें। फ़ाइल को `~/.config/systemd/user/` में कॉपी करें और सर्विस चालू करें:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

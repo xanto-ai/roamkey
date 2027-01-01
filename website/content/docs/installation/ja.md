@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: インストールとアップグレードについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ macOSまたはWindows用のインストーラーを[ダウンロードページ]
 
 ## Linux
 
-RoamKeyは、ディストリビューションのリポジトリ（Arch、Fedora、nixpkgs）にまだパッケージ化されていません。ソースからビルドするか、[flakeのREADME](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md)で説明しているNix flakeを使ってください。手順は[ソースからRoamKeyをビルドする](/docs/building-from-source/)にあります。
+RoamKeyは、ディストリビューションのリポジトリ（Arch、Fedora、nixpkgs）にまだパッケージ化されていません。ソースからビルドするか、[flakeのREADME](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md)で説明しているNix flakeを使ってください。手順は[ソースからRoamKeyをビルドする](/docs/building-from-source/)にあります。
 
 ビルドしたあと、下の任意のコマンドで、プログラム、アプリのアイコン、デスクトップエントリ、firewalld用の規則をインストールできます。この規則の対象はUDPだけです。長いテキストのためには、同じ番号のポートをTCPでも自分で許可してください。
 
@@ -119,7 +119,7 @@ RoamKeyは自動では更新されません。終了して、古いバージョ�
 
 メインPCは、手動で追加したものを含め、有効なすべての接続への接続を、能動的に維持するようになりました。以前は、ポインタが初めてその側へ動いたときに接続していました。そのため、どのタイルにも、接続中かオフラインかが正確に表示されます。メインPCでないPCの動作は、以前と同じです。
 
-以前のバージョンへ戻すことはできます。以前のバージョンは、新しい設定のキーを無視して、ファイルを通常どおり読み込みますが、設定を保存した時点でそれらのキーを捨てます。そのあと再びアップグレードすると、役割は内容からもう一度判断され、接続に記録されたフィンガープリントも、改めて学習されます。キーについては[DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md)で説明しています。
+以前のバージョンへ戻すことはできます。以前のバージョンは、新しい設定のキーを無視して、ファイルを通常どおり読み込みますが、設定を保存した時点でそれらのキーを捨てます。そのあと再びアップグレードすると、役割は内容からもう一度判断され、接続に記録されたフィンガープリントも、改めて学習されます。キーについては[DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md)で説明しています。
 
 ### 並びのキャンバスがないバージョンから
 

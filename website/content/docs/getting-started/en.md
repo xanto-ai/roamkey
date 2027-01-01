@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: The title of this page about the first setup, next to the RoamKey logo on a dark background
-product: 0.19.2
+product: 0.19.5
 order: 1
 guide: [getting-started, roles]
 related: [docs/adding-a-computer, docs/arranging-computers, docs/who-may-control]

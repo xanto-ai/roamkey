@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: メインPCへの参加についてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.2
+product: 0.19.5
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]

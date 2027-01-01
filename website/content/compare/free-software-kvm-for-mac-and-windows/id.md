@@ -54,7 +54,7 @@ Sebagai gantinya, hampir tidak ada yang perlu diatur. Anda membukanya di kedua k
 
 [Membagi keyboard dan mouse antara Mac dan PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) membahas langkah-langkahnya, termasuk izin yang diminta macOS. Penginstal ada di [halaman unduhan](/download/).
 
-[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; enkripsi dijelaskan di panduan, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: README RoamKey untuk versi 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; enkripsi dijelaskan di panduan, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Repositori Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repositori Deskflow, dokumentasi konfigurasi, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repositori Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

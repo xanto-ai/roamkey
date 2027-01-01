@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Komut satırıyla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Windows’ta RoamKey güvenlik duvarı kuralını kendisi ekler; bkz. [RoamKey�
 
 ## Systemd hizmeti
 
-RoamKey’i grafik oturumuyla birlikte kendiliğinden başlatmak için kaynaktaki [systemd hizmet dosyasını](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) kullanın. Dosyayı `~/.config/systemd/user/` dizinine kopyalayın ve hizmeti etkinleştirin:
+RoamKey’i grafik oturumuyla birlikte kendiliğinden başlatmak için kaynaktaki [systemd hizmet dosyasını](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) kullanın. Dosyayı `~/.config/systemd/user/` dizinine kopyalayın ve hizmeti etkinleştirin:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

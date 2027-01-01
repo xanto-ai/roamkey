@@ -54,7 +54,7 @@ In cambio, c’è poco da configurare. Lo apri su entrambi i computer, scegli co
 
 [Condividere tastiera e mouse tra un Mac e un PC Windows](/guides/share-keyboard-and-mouse-between-mac-and-windows/) illustra i passaggi, comprese le autorizzazioni che chiede macOS. Gli installer sono nella [pagina di download](/download/).
 
-[^rk]: README di RoamKey per la versione 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>; la cifratura è descritta nella guida, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: README di RoamKey per la versione 0.19.2, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>; la cifratura è descritta nella guida, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Repository di Deskflow, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Repository di Deskflow, documentazione di configurazione, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Repository di Lan Mouse, README, <https://github.com/feschber/lan-mouse>.

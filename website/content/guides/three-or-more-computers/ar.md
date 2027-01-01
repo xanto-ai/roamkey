@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذا الدليل بجانب شعار RoamKey
 topic: t006
-product: 0.19.2
+product: 0.19.5
 related: [docs/arranging-computers, docs/changing-the-host, guides/computers-cannot-connect]
 ---
 

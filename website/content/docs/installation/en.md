@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: The title of this page about installing and upgrading, next to the RoamKey logo on a dark background
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Running a newer installer replaces the installed version and closes RoamKey firs
 
 ## Linux
 
-RoamKey is not yet packaged in distribution repositories (Arch, Fedora, nixpkgs). Build it from source, or use the Nix flake, which is described in the [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). The steps are in [Build RoamKey from source](/docs/building-from-source/).
+RoamKey is not yet packaged in distribution repositories (Arch, Fedora, nixpkgs). Build it from source, or use the Nix flake, which is described in the [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). The steps are in [Build RoamKey from source](/docs/building-from-source/).
 
 After building, the optional commands below install the program, the app icon, the desktop entry and a rule for firewalld. The rule covers UDP only; for long text, also allow the same port number over TCP yourself.
 
@@ -119,7 +119,7 @@ An authorized computer counts as a host this computer already belongs to: it rec
 
 A host now actively keeps a connection to every enabled connection, including those you added by hand. Before, the connection was made when the pointer first moved to that side. Every tile therefore shows an accurate connected or offline state. A computer that is not the host behaves as before.
 
-Going back to an older version is possible. The older version ignores the new configuration keys and reads the file as usual, but as soon as it saves the configuration it drops them. If you upgrade again afterwards, the role is worked out again from the content, and the recorded fingerprints on connections are learned again. The keys are described in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Going back to an older version is possible. The older version ignores the new configuration keys and reads the file as usual, but as soon as it saves the configuration it drops them. If you upgrade again afterwards, the role is worked out again from the content, and the recorded fingerprints on connections are learned again. The keys are described in [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### From a version without the arrangement canvas
 

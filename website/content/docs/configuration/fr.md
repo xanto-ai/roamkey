@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur le fichier de configuration, à côté du logo RoamKey sur fond sombre
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![Dans config.toml, position indique de quel côté de l’ordinateur principal se trouve un ordinateur : avec left au lieu de right, sa vignette est de l’autre côté](/media/config-file.webp)
 
-Les noms des touches dans `release_bind` sont ceux de [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs). Ces noms sont susceptibles de changer.
+Les noms des touches dans `release_bind` sont ceux de [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs). Ces noms sont susceptibles de changer.
 
 ## Clés que RoamKey écrit lui-même
 
@@ -102,7 +102,7 @@ RoamKey écrit aussi quelques clés de lui-même dès que vous utilisez les fonc
 - au niveau supérieur : `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` et la table `[arrangement]` ;
 - sur les connexions qu’il a créées : `fingerprint`, `managed`, `entered` et `cell`.
 
-Vous ne les écrivez normalement pas à la main. Elles sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys).
+Vous ne les écrivez normalement pas à la main. Elles sont décrites dans [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys).
 
 ## Réglages de partage par défaut
 

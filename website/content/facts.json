@@ -1,6 +1,6 @@
 {
   "versionsSource": "roamkey/CHANGELOG.md (public versions) and website/src/data/release.json (the current one)",
-  "versions": ["0.19.2", "0.19.0", "0.18.1", "0.18.0"],
+  "versions": ["0.19.5", "0.19.2", "0.19.0", "0.18.1", "0.18.0"],
   "numbers": [
     {
       "id": "default-port",

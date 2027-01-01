@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: El título de esta página sobre unirse a un equipo principal, junto al logotipo de RoamKey sobre fondo oscuro
-product: 0.19.2
+product: 0.19.5
 order: 3
 guide: [who-may-control-a-computer]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/encryption]

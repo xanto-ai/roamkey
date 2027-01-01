@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: कॉन्फ़िगरेशन फ़ाइल वाले इस पन्ने का शीर्षक, गहरी पृष्ठभूमि पर RoamKey के लोगो के बगल में
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![config.toml में position बताता है कि कंप्यूटर मुख्य कंप्यूटर के किस तरफ़ है: right की जगह left होने पर उसकी टाइल दूसरी तरफ़ होती है](/media/config-file.webp)
 
-`release_bind` में कुंजियों के नाम वैसे ही हैं जैसे [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs) में दिए गए हैं। ये नाम बदल सकते हैं।
+`release_bind` में कुंजियों के नाम वैसे ही हैं जैसे [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs) में दिए गए हैं। ये नाम बदल सकते हैं।
 
 ## वे कुंजियाँ जो RoamKey खुद लिखता है
 
@@ -102,7 +102,7 @@ file_receive = true
 - सबसे ऊपरी स्तर पर: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` और `[arrangement]` तालिका;
 - उसके बनाए कनेक्शनों पर: `fingerprint`, `managed`, `entered` और `cell`।
 
-इन्हें आम तौर पर हाथ से नहीं लिखना पड़ता। इनका ब्योरा [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys) में है।
+इन्हें आम तौर पर हाथ से नहीं लिखना पड़ता। इनका ब्योरा [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys) में है।
 
 ## शेयरिंग के डिफ़ॉल्ट
 

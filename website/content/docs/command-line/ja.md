@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: コマンドラインについてのこのページのタイトルと、暗い背景に置いたRoamKeyのロゴ
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Windowsでは、RoamKeyがファイアウォールの規則を自分で追加し
 
 ## systemdサービス
 
-グラフィカルセッションと一緒にRoamKeyを自動的に起動するには、ソースにある[systemdのサービスファイル](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service)を使います。ファイルを`~/.config/systemd/user/`にコピーして、サービスを有効にします。
+グラフィカルセッションと一緒にRoamKeyを自動的に起動するには、ソースにある[systemdのサービスファイル](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service)を使います。ファイルを`~/.config/systemd/user/`にコピーして、サービスを有効にします。
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

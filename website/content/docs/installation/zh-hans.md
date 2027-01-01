@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 这篇安装与升级说明的标题，旁边是深色背景上的漫键图标
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-各发行版的软件仓库（Arch、Fedora、nixpkgs）里还没有漫键的软件包。请从源码构建，或使用 Nix flake，说明见 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md)。步骤见[从源码构建漫键](/docs/building-from-source/)。
+各发行版的软件仓库（Arch、Fedora、nixpkgs）里还没有漫键的软件包。请从源码构建，或使用 Nix flake，说明见 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md)。步骤见[从源码构建漫键](/docs/building-from-source/)。
 
 构建完成后，下面的可选命令会安装程序、应用图标、桌面入口，以及 firewalld 的一条规则。这条规则只涵盖 UDP；要传长文字，请自己再放行同一端口号的 TCP。
 
@@ -119,7 +119,7 @@ sudo cp firewall/roamkey.xml /etc/firewalld/services
 
 现在，主控端会主动与每条已启用的连接保持连接，包括你手动添加的。以前，要等指针第一次移向那一侧才建立连接。所以每个方块都能准确显示已连接或离线的状态。不是主控端的电脑，行为和以前一样。
 
-可以退回旧版本。旧版本会忽略新的配置项，照常读取文件，但它一保存配置就会丢掉这些项。如果之后再次升级，角色会根据内容重新判断，连接上记录的指纹也要重新获取。这些配置项在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md) 里有说明。
+可以退回旧版本。旧版本会忽略新的配置项，照常读取文件，但它一保存配置就会丢掉这些项。如果之后再次升级，角色会根据内容重新判断，连接上记录的指纹也要重新获取。这些配置项在 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md) 里有说明。
 
 ### 从没有排列画布的版本升级
 

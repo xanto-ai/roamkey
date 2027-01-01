@@ -6,7 +6,7 @@ published: 2026-12-29
 updated: 2026-12-29
 coverAlt: عنوان هذا الدليل بجانب شعار RoamKey
 topic: t010
-product: 0.19.2
+product: 0.19.5
 related: [docs/clipboard-sync, guides/copy-and-paste-between-computers, guides/computers-cannot-connect]
 ---
 

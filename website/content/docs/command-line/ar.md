@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: عنوان هذه الصفحة عن سطر الأوامر، بجانب شعار RoamKey على خلفية داكنة
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ roamkey daemon
 
 ## خدمة systemd
 
-لبدء RoamKey تلقائيًا مع جلسة رسومية، استخدم [ملف خدمة systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) من الشفرة المصدرية. انسخ الملف إلى `~/.config/systemd/user/` وفعّل الخدمة:
+لبدء RoamKey تلقائيًا مع جلسة رسومية، استخدم [ملف خدمة systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) من الشفرة المصدرية. انسخ الملف إلى `~/.config/systemd/user/` وفعّل الخدمة:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

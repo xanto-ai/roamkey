@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Bilgisayarları yerleştirmeyle ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.2
+product: 0.19.5
 order: 4
 guide: [arranging-computers, typing-over-a-poor-connection]
 related: [docs/adding-a-computer, docs/changing-the-host, docs/os-support]

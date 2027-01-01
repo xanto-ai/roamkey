@@ -50,7 +50,7 @@ Cùng hướng dẫn đó cho biết canvas, việc đi qua nhiều máy tính v
 
 Không chương trình nào trong bảng này truyền màn hình của máy tính khác. Chúng chia sẻ đầu vào qua mạng, nên bộ kết hợp và quyền bắt giữ đầu vào trên từng máy tính vẫn quyết định điều gì hoạt động. Với RoamKey, hãy cài cùng một phiên bản công khai trên mọi máy tính và bắt đầu bằng [hướng dẫn Linux](/guides/roamkey-on-linux/). [So sánh Mac và Windows](/compare/free-software-kvm-for-mac-and-windows/) đề cập đến một cặp hệ thống khác.
 
-[^rk]: Hướng dẫn công khai RoamKey phiên bản 0.19.2, hỗ trợ hệ điều hành và các lưu ý, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#os-support>.
+[^rk]: Hướng dẫn công khai RoamKey phiên bản 0.19.2, hỗ trợ hệ điều hành và các lưu ý, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#os-support>.
 [^deskflow]: README của Deskflow, Câu hỏi thường gặp về Wayland và yêu cầu Linux, <https://github.com/deskflow/deskflow#is-wayland-for-linux-supported>.
 [^lan]: README của Lan Mouse, hỗ trợ hệ điều hành và ma trận bộ kết hợp chi tiết, <https://github.com/feschber/lan-mouse#detailed-os-support>.
 [^input]: Ghi chú phát hành Input Leap v3.0.0, <https://github.com/input-leap/input-leap/releases/tag/v3.0.0>.

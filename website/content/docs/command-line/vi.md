@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: "Tiêu đề của trang này về dòng lệnh, cạnh logo RoamKey trên nền tối"
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Trên Windows, RoamKey tự thêm quy tắc tường lửa; xem [Cài đặt Roa
 
 ## Dịch vụ systemd
 
-Để khởi động RoamKey tự động cùng một phiên đồ họa, hãy dùng [tệp dịch vụ systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) có trong mã nguồn. Chép tệp vào `~/.config/systemd/user/` và bật dịch vụ:
+Để khởi động RoamKey tự động cùng một phiên đồ họa, hãy dùng [tệp dịch vụ systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) có trong mã nguồn. Chép tệp vào `~/.config/systemd/user/` và bật dịch vụ:
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

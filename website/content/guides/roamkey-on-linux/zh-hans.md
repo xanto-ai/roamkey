@@ -6,7 +6,7 @@ published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 这篇指南的标题，旁边是漫键图标
 topic: t005
-product: 0.19.2
+product: 0.19.5
 related: [docs/os-support, docs/building-from-source, docs/command-line]
 ---
 

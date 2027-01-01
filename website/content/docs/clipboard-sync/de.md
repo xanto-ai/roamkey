@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Der Titel dieser Seite über die Zwischenablage-Synchronisierung neben dem RoamKey-Logo auf dunklem Hintergrund
-product: 0.19.2
+product: 0.19.5
 order: 6
 guide: [clipboard-sync]
 related: [docs/copying-files, docs/configuration, docs/encryption]

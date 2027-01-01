@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Le titre de cette page sur la ligne de commande, à côté du logo RoamKey sur fond sombre
-product: 0.19.2
+product: 0.19.5
 order: 13
 guide: [usage, logs, systemd-service]
 related: [docs/configuration, docs/installation, docs/building-from-source]
@@ -65,7 +65,7 @@ Sous Windows, RoamKey ajoute lui-même la règle de pare-feu ; voir [Installer
 
 ## Service systemd
 
-Pour démarrer RoamKey automatiquement avec une session graphique, utilisez le [fichier de service systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.2/service/roamkey.service) des sources. Copiez le fichier dans `~/.config/systemd/user/` et activez le service :
+Pour démarrer RoamKey automatiquement avec une session graphique, utilisez le [fichier de service systemd](https://github.com/xanto-ai/roamkey/blob/v0.19.5/service/roamkey.service) des sources. Copiez le fichier dans `~/.config/systemd/user/` et activez le service :
 
 ```sh
 cp service/roamkey.service ~/.config/systemd/user

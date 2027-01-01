@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 설치와 업그레이드를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ related: [docs/getting-started, docs/os-support, docs/building-from-source]
 
 ## Linux
 
-RoamKey는 아직 배포판 저장소(Arch, Fedora, nixpkgs)에 패키지로 올라 있지 않습니다. 소스에서 빌드하거나 Nix flake를 사용하세요. Nix flake는 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md)에 설명되어 있습니다. 절차는 [소스에서 RoamKey 빌드하기](/docs/building-from-source/)에 있습니다.
+RoamKey는 아직 배포판 저장소(Arch, Fedora, nixpkgs)에 패키지로 올라 있지 않습니다. 소스에서 빌드하거나 Nix flake를 사용하세요. Nix flake는 [flake README](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md)에 설명되어 있습니다. 절차는 [소스에서 RoamKey 빌드하기](/docs/building-from-source/)에 있습니다.
 
 빌드한 뒤에는 아래의 선택 명령으로 프로그램, 앱 아이콘, 데스크톱 항목, firewalld용 규칙을 설치할 수 있습니다. 이 규칙은 UDP에만 적용됩니다. 긴 텍스트를 쓰려면 같은 포트 번호의 TCP도 직접 허용하세요.
 
@@ -119,7 +119,7 @@ RoamKey는 스스로 업데이트하지 않습니다. RoamKey를 종료하고 �
 
 이제 메인 PC는 직접 추가한 연결을 포함해 사용하도록 설정된 모든 연결을 적극적으로 유지합니다. 전에는 포인터가 그쪽으로 처음 움직일 때 연결했습니다. 그래서 모든 타일에 연결됨 또는 오프라인 상태가 정확히 표시됩니다. 메인 PC가 아닌 PC는 전과 똑같이 동작합니다.
 
-이전 버전으로 돌아갈 수도 있습니다. 이전 버전은 새 설정 키를 무시하고 파일을 평소처럼 읽지만, 설정을 저장하는 즉시 그 키들을 버립니다. 그 뒤에 다시 업그레이드하면 역할은 내용으로부터 다시 정해지고, 연결에 기록된 지문도 다시 학습됩니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md)에 설명되어 있습니다.
+이전 버전으로 돌아갈 수도 있습니다. 이전 버전은 새 설정 키를 무시하고 파일을 평소처럼 읽지만, 설정을 저장하는 즉시 그 키들을 버립니다. 그 뒤에 다시 업그레이드하면 역할은 내용으로부터 다시 정해지고, 연결에 기록된 지문도 다시 학습됩니다. 키는 [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md)에 설명되어 있습니다.
 
 ### 배치 캔버스가 없는 버전에서
 

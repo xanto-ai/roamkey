@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-24
 coverAlt: Yapılandırma dosyasıyla ilgili bu sayfanın başlığı, koyu arka planda RoamKey logosunun yanında
-product: 0.19.2
+product: 0.19.5
 order: 12
 guide: [configuration]
 related: [docs/settings-and-language, docs/clipboard-sync, docs/command-line]
@@ -91,7 +91,7 @@ file_receive = true
 
 ![config.toml içinde position, bir bilgisayarın ana bilgisayarın hangi yanında olduğunu belirtir: right yerine left yazıldığında kutucuğu diğer yanda olur](/media/config-file.webp)
 
-`release_bind` içindeki tuş simgeleri [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.2/input-event/src/scancode.rs) dosyasındaki gibi adlandırılır. Bu adların değişmesi muhtemeldir.
+`release_bind` içindeki tuş simgeleri [input-event/src/scancode.rs](https://github.com/xanto-ai/roamkey/blob/v0.19.5/input-event/src/scancode.rs) dosyasındaki gibi adlandırılır. Bu adların değişmesi muhtemeldir.
 
 ## RoamKey’in kendi yazdığı anahtarlar
 
@@ -102,7 +102,7 @@ RoamKey, ana bilgisayar ve katılma özelliklerini kullandığınızda birkaç a
 - en üst düzeyde: `role`, `owner`, `owner_name`, `require_join_confirm`, `suspended`, `dismissed`, `discover_round`, `declined_rounds`, `handover_to`, `handover_approved` ve `[arrangement]` tablosu;
 - kendi oluşturduğu bağlantılarda: `fingerprint`, `managed`, `entered` ve `cell`.
 
-Bunları normalde elle yazmazsınız. [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md#roles-and-joining-configuration-keys) dosyasında anlatılırlar.
+Bunları normalde elle yazmazsınız. [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md#roles-and-joining-configuration-keys) dosyasında anlatılırlar.
 
 ## Paylaşım varsayılanları
 

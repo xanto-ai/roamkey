@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: "Tiêu đề của trang này về cài đặt và nâng cấp, cạnh logo RoamKey trên nền tối"
-product: 0.19.2
+product: 0.19.5
 order: 11
 guide: [installation, launch-at-login, upgrading-from-the-previous-version, upgrading-from-mousehop]
 related: [docs/getting-started, docs/os-support, docs/building-from-source]
@@ -56,7 +56,7 @@ Chạy bộ cài mới hơn sẽ thay thế phiên bản đã cài và đóng Ro
 
 ## Linux
 
-RoamKey chưa được đóng gói trong kho phần mềm của các bản phân phối (Arch, Fedora, nixpkgs). Hãy dựng từ mã nguồn, hoặc dùng Nix flake, được mô tả trong [README của flake](https://github.com/xanto-ai/roamkey/blob/v0.19.2/nix/README.md). Các bước nằm trong [Dựng RoamKey từ mã nguồn](/docs/building-from-source/).
+RoamKey chưa được đóng gói trong kho phần mềm của các bản phân phối (Arch, Fedora, nixpkgs). Hãy dựng từ mã nguồn, hoặc dùng Nix flake, được mô tả trong [README của flake](https://github.com/xanto-ai/roamkey/blob/v0.19.5/nix/README.md). Các bước nằm trong [Dựng RoamKey từ mã nguồn](/docs/building-from-source/).
 
 Sau khi dựng xong, các lệnh tùy chọn dưới đây cài chương trình, biểu tượng ứng dụng, mục desktop entry và một quy tắc cho firewalld. Quy tắc này chỉ áp dụng cho UDP; để dùng văn bản dài, hãy tự cho phép thêm cùng số cổng đó qua TCP.
 
@@ -119,7 +119,7 @@ Một máy tính đã được cấp quyền được tính là máy tính chín
 
 Giờ đây máy tính chính chủ động giữ kết nối tới mọi kết nối đang bật, kể cả những kết nối bạn đã thêm bằng tay. Trước đây, kết nối chỉ được tạo khi con trỏ lần đầu di chuyển sang phía đó. Vì vậy mỗi ô hiện đúng trạng thái đã kết nối hay ngoại tuyến. Máy tính không phải máy tính chính hoạt động như trước.
 
-Có thể quay lại phiên bản cũ hơn. Phiên bản cũ bỏ qua các khóa cấu hình mới và đọc tệp như bình thường, nhưng ngay khi nó lưu cấu hình thì các khóa đó bị mất. Nếu sau đó bạn nâng cấp lại, vai trò sẽ được tính lại từ nội dung, và các dấu vân tay đã ghi trên kết nối sẽ được học lại. Các khóa này được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.2/DOC.md).
+Có thể quay lại phiên bản cũ hơn. Phiên bản cũ bỏ qua các khóa cấu hình mới và đọc tệp như bình thường, nhưng ngay khi nó lưu cấu hình thì các khóa đó bị mất. Nếu sau đó bạn nâng cấp lại, vai trò sẽ được tính lại từ nội dung, và các dấu vân tay đã ghi trên kết nối sẽ được học lại. Các khóa này được mô tả trong [DOC.md](https://github.com/xanto-ai/roamkey/blob/v0.19.5/DOC.md).
 
 ### Từ phiên bản chưa có khung sắp xếp
 

@@ -5,7 +5,7 @@ author: team
 published: 2026-12-24
 updated: 2026-12-25
 coverAlt: 파일 복사를 다룬 이 페이지의 제목과 어두운 배경 위의 RoamKey 로고
-product: 0.19.2
+product: 0.19.5
 order: 7
 guide: [copying-files]
 related: [docs/clipboard-sync, docs/arranging-computers, docs/os-support]

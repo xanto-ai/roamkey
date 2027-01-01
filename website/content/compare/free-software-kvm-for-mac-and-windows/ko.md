@@ -54,7 +54,7 @@ RoamKey는 우리가 만든 프로그램입니다. Mousehop을 수정한 버전�
 
 [Mac과 Windows PC 사이에서 키보드와 마우스 공유하기](/guides/share-keyboard-and-mouse-between-mac-and-windows/)에서 macOS가 요청하는 권한을 포함해 단계를 차례로 설명합니다. 설치 파일은 [다운로드 페이지](/download/)에 있습니다.
 
-[^rk]: RoamKey 버전 0.19.2의 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/README.md>. 암호화는 가이드에 설명되어 있습니다, <https://github.com/xanto-ai/roamkey/blob/v0.19.2/docs/GUIDE.md#encryption>.
+[^rk]: RoamKey 버전 0.19.2의 README, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/README.md>. 암호화는 가이드에 설명되어 있습니다, <https://github.com/xanto-ai/roamkey/blob/v0.19.5/docs/GUIDE.md#encryption>.
 [^dreadme]: Deskflow 저장소, README, <https://github.com/deskflow/deskflow>.
 [^dconfig]: Deskflow 저장소, 설정 문서, <https://github.com/deskflow/deskflow/blob/master/docs/Configuration.md>.
 [^lmreadme]: Lan Mouse 저장소, README, <https://github.com/feschber/lan-mouse>.
